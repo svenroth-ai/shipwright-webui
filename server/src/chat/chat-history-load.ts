@@ -32,21 +32,42 @@ const warning = (): ChatItem[] => [{ kind: "notice", id: "h-failed", text: HISTO
 /** Where the older conversation ends and which file it is: what the page needs to ask for more. */
 export interface OlderCursor { before: number; token: string }
 
+/** A cut off turn that is not said yet: when the file was last written, and the conversation as this read showed it. */
+export interface Recheck { mtimeMs: number; conversation: string }
+
+type Location = { sizeBytes: number; path: string };
+const sectionOf = (deps: HistoryDeps, loc: Location, reader = rangeReaderOf(deps, loc.path)) =>
+  historySection(reader, { anchorEnd: loc.sizeBytes, end: Number.POSITIVE_INFINITY, windowBytes: deps.historyWindowBytes ?? HISTORY_TAIL_BYTES, now: deps.now() });
+
+/** The end of the conversation as text. The ids are byte offsets, so a line added to the file changes no earlier item. */
+const conversationOf = (items: ChatItem[]): string => JSON.stringify(items.slice(-50), (key, value: unknown) => (key === "ts" ? undefined : value));
+
+/**
+ * Read the file again: is its last turn still cut off, with nothing added to the conversation? Notes the CLI writes
+ * about itself (mode, cost, bridge) are no part of it: this chat's own resting child touches the file that way.
+ */
+export async function cutAsRead(deps: HistoryDeps, sessionUuid: string, conversation: string): Promise<boolean> {
+  const loc = await deps.findSession(sessionUuid);
+  if (!loc?.path) return false;
+  const section = await sectionOf(deps, { sizeBytes: loc.sizeBytes, path: loc.path });
+  return section.interrupted && conversationOf(section.items) === conversation;
+}
+
 /** loaded: the file was read (items may be none); absent: there is no session file; failed: an error or the limit (items hold the warning). */
-export type HistoryResult = { status: "loaded"; items: ChatItem[]; older: OlderCursor | null; interrupted: boolean; recheck?: SessionFingerprint } | { status: "absent"; items: [] } | { status: "failed"; items: ChatItem[] };
+export type HistoryResult = { status: "loaded"; items: ChatItem[]; older: OlderCursor | null; interrupted: boolean; recheck?: Recheck } | { status: "absent"; items: [] } | { status: "failed"; items: ChatItem[] };
 
 async function read(deps: HistoryDeps, sessionUuid: string, lastOwn: OwnFingerprint, held: Held): Promise<HistoryResult> {
   const loc = await deps.findSession(sessionUuid);
   if (!loc?.path) return { status: "absent", items: [] };
   const reader = rangeReaderOf(deps, loc.path);
   try {
-    const section = await historySection(reader, { anchorEnd: loc.sizeBytes, end: Number.POSITIVE_INFINITY, windowBytes: deps.historyWindowBytes ?? HISTORY_TAIL_BYTES, now: deps.now() });
+    const section = await sectionOf(deps, { sizeBytes: loc.sizeBytes, path: loc.path }, reader);
     const older = section.before === null ? null : { before: section.before, token: await historyToken(reader) };
     // Cut off is not interrupted while a live process holds the session. Nobody known to hold it, but written a moment
     // ago: not said yet, `recheck` has it looked at again.
     const cut = section.interrupted && !(await held());
     const busy = cut && sessionMayBeLiveElsewhere(loc, deps.now(), await lastOwn());
-    return { status: "loaded", items: section.items, older, interrupted: cut && !busy, ...(busy ? { recheck: { sizeBytes: loc.sizeBytes, mtimeMs: loc.mtimeMs } } : {}) };
+    return { status: "loaded", items: section.items, older, interrupted: cut && !busy, ...(busy ? { recheck: { mtimeMs: loc.mtimeMs, conversation: conversationOf(section.items) } } : {}) };
   } catch (err) {
     if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return { status: "absent", items: [] }; // the file is gone: nothing to show
     throw err;

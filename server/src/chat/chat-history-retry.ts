@@ -47,11 +47,13 @@ export class HistorySeeder {
     private readonly tail: () => ChatItem | ChatItem[] | null = () => null,
     private readonly lastOwn?: OwnFingerprint,
     rejudgeTimers?: RejudgeTimers,
+    /** The pid of this chat's own child, while it has one: it does not hold the session against its own chat. */
+    private readonly ownPid: () => number | undefined = () => undefined,
   ) {
     this.rejudge = new InterruptedRejudge(deps, this.held, () => session.markInterrupted(), rejudgeTimers);
   }
 
-  private readonly held: Held = async () => (this.uuid !== undefined && (await this.deps.sessionHeld?.(this.session.taskId, this.uuid))) === true;
+  private readonly held: Held = async () => (this.uuid !== undefined && (await this.deps.sessionHeld?.(this.session.taskId, this.uuid, this.ownPid()))) === true;
 
   private seed(items: ChatItem[], older: OlderCursor | null = null, interrupted = false): void {
     this.session.seed([...items, ...this.last()], older, interrupted);

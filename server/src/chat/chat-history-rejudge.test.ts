@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { SESSION_BUSY_MS } from "./chat-checks.js";
 import { HistorySeeder } from "./chat-history-retry.js";
+import { sessionHeldProbe, type HolderProbes } from "./chat-session-holder.js";
 import { ChatSession } from "./chat-session.js";
 import type { ChatServerFrame } from "./chat-types.js";
 
@@ -13,7 +14,8 @@ const START = 1_000_000;
 const body = `${JSON.stringify({ type: "user", message: { content: "still going" } })}\n`;
 const settle = () => new Promise<void>((r) => setImmediate(r));
 
-function setup() {
+/** `ownPid`: this chat's own child; `probe`: replaces the yes/no `held` with the real holder probe over a fake registry. */
+function setup(opts: { ownPid?: number; probe?: HolderProbes } = {}) {
   const clock = { now: START };
   const file = { mtimeMs: START - 5_000, sizeBytes: body.length, path: "/x/s.jsonl" };
   const due = new Map<number, { at: number; fn: () => void }>();
@@ -23,19 +25,24 @@ function setup() {
     clear: (handle: unknown) => void due.delete(handle as number),
   };
   const held = { value: false };
+  const disk = { text: body };
   const found = { next: async () => ({ ...file }) };
-  const deps = { now: () => clock.now, findSession: () => found.next(), sessionHeld: async () => held.value, readTail: async () => ({ bytes: Buffer.from(body), size: body.length }) };
+  const pty = { has: () => false, stoppingSince: () => null, preflight: async () => undefined };
+  const sessionHeld = opts.probe ? sessionHeldProbe(pty, opts.probe) : async () => held.value;
+  const deps = { now: () => clock.now, findSession: () => found.next(), sessionHeld, readTail: async () => ({ bytes: Buffer.from(disk.text), size: disk.text.length }) };
+  /** Another line at the end of the file, written just now. */
+  const append = (o: unknown) => { disk.text += `${JSON.stringify(o)}\n`; file.sizeBytes = disk.text.length; file.mtimeMs = clock.now; };
   const session = new ChatSession("t1", deps.now);
   const frames: ChatServerFrame[] = [];
   session.subscribe((f) => frames.push(f));
-  const seeder = new HistorySeeder(deps, session, "u", () => false, () => null, undefined, timers);
+  const seeder = new HistorySeeder(deps, session, "u", () => false, () => null, undefined, timers, () => opts.ownPid);
   const advance = async (to: number) => {
     clock.now = to;
     for (const [id, t] of due) if (t.at <= to) { due.delete(id); t.fn(); }
     await settle();
   };
   const read = async () => { seeder.start(); await seeder.pending; };
-  return { file, held, found, due, session, frames, seeder, advance, read };
+  return { file, held, found, append, due, session, frames, seeder, advance, read };
 }
 
 const AFTER = START - 5_000 + SESSION_BUSY_MS + 1_000; // past the window counted from the file's write
@@ -43,7 +50,7 @@ const saidInterrupted = (frames: ChatServerFrame[]) => frames.filter((f) => f.ty
 
 describe("a cut off turn in a file written a moment ago", () => {
   // @covers FR-01.86
-  it("is said to be interrupted once the window is over and the file is unchanged", async () => {
+  it("is said to be interrupted once the window is over and nothing was added", async () => {
     const t = setup();
     await t.read();
     expect(t.session.meta().interrupted).toBeUndefined();
@@ -56,15 +63,25 @@ describe("a cut off turn in a file written a moment ago", () => {
   });
 
   // @covers FR-01.86
-  it("stays unsaid when the file changed: another Claude is writing it", async () => {
-    for (const change of [{ sizeBytes: body.length + 10 }, { mtimeMs: START }]) {
+  it("stays unsaid when the conversation went on: another Claude wrote it", async () => {
+    const reply = { type: "assistant", message: { content: [{ type: "tool_use", id: "z", name: "Read", input: {} }] } };
+    for (const added of [{ type: "user", message: { content: "more" } }, reply]) {
       const t = setup();
       await t.read();
-      Object.assign(t.file, change);
+      t.append(added);
       await t.advance(AFTER);
       expect(t.session.meta().interrupted).toBeUndefined();
       expect(saidInterrupted(t.frames)).toHaveLength(0);
     }
+  });
+
+  // @covers FR-01.86
+  it("is still said when only the CLI's own notes were added: a resume writes them without a message", async () => {
+    const t = setup();
+    await t.read();
+    for (const type of ["mode", "cost-state", "bridge-session", "api-request-route"]) t.append({ type });
+    await t.advance(AFTER);
+    expect(t.session.meta().interrupted).toBe(true);
   });
 
   // @covers FR-01.86
@@ -88,6 +105,42 @@ describe("a cut off turn in a file written a moment ago", () => {
     await t.advance(AFTER);
     expect(t.session.meta().interrupted).toBeUndefined();
     expect(saidInterrupted(t.frames)).toHaveLength(0);
+  });
+
+  /** A registry that names one live process of pid `pid` on the session. */
+  const registered = (pid: () => number | null): HolderProbes => ({
+    sessionHolder: async (_uuid, isStale) => { const p = pid(); return p !== null && !(await isStale(p, null)) ? p : null; },
+    processStart: async () => null,
+    fileStartComparable: false,
+  });
+
+  // @covers FR-01.86
+  it("is said when the only registered process is this chat's own child", async () => {
+    let live: number | null = null;
+    const t = setup({ ownPid: 7, probe: registered(() => live) });
+    await t.read();
+    live = 7; // the reconnect started it after the read
+    await t.advance(AFTER);
+    expect(t.session.meta().interrupted).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("stays silent when another process than the own child holds the session", async () => {
+    let live: number | null = null;
+    const t = setup({ ownPid: 7, probe: registered(() => live) });
+    await t.read();
+    live = 8;
+    await t.advance(AFTER);
+    expect(saidInterrupted(t.frames)).toHaveLength(0);
+  });
+
+  // @covers FR-01.86
+  it("is said at once for a quiet file when only the own child is registered", async () => {
+    const t = setup({ ownPid: 7, probe: registered(() => 7) });
+    t.file.mtimeMs = START - 2 * SESSION_BUSY_MS;
+    await t.read();
+    expect(t.session.meta().interrupted).toBe(true);
+    expect(t.due.size).toBe(0);
   });
 
   // @covers FR-01.86
