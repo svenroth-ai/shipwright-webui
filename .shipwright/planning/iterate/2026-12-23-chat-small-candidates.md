@@ -17,8 +17,8 @@ The unit was classified small. The interrupted-turn notice turned out to need a 
 ## What was built (item 1)
 
 - `server/src/chat/chat-history-cutoff.ts` decides from the session-file lines whether the last turn was cut off: a message without an answer, a step without a result, or a finished step without a reply. The latest assistant line decides: a turn Claude ended itself (stop reason end of turn) is not cut off, a continuation after it (woken by a task notification or a meta line) is judged again. A user stop, local command output and compaction notices are handled.
-- "Without a running Claude process" is tested (`chat-session-holder.ts`): no line while this server's terminal for the task runs or stops, or while a registered live process other than the chat's own child holds the session. No answer from the probe within one second counts as held.
-- A cut-off that is not said at the first read (file written a moment ago, or held) is looked at again, at most four times, one busy window apart (`chat-history-rejudge.ts`). The holder is asked first and the file read second. The series ends when the turn is no longer cut off, a turn begins in this chat, or the chat entry is discarded.
+- "Without a running Claude process" is tested (`chat-session-holder.ts`): no line while this server's terminal for the task runs or stops, or while a registered live process other than the chat's own child holds the session. On a read of the conversation, no answer from the probe within one second counts as held. A later look has no such limit: it waits for the probe's answer, so that a registration whose lookup is always slow is still resolved.
+- A cut-off that is not said at the first read (file written a moment ago, or held) is looked at again, at most four times, one busy window apart (`chat-history-rejudge.ts`). The holder is asked first and the file read second. The series ends when the turn is no longer cut off, a turn begins in this chat, the file grew while the chat already has a live item, or the chat entry is discarded.
 - The flag travels as a field of the chat's status data; a new user message or a running status clears it.
 
 ## Also fixed (older defect, found by the reviews)
@@ -29,6 +29,9 @@ A chat whose process started before its earlier conversation was read lost that 
 
 - An unreadable or half-written process registration reads as "not held" (narrow window, stated in `chat-session-holder.ts`).
 - After four looks without a clear answer no line appears until the chat is loaded again.
+- Growth is detected by the last item only. If a foreign process adds the result of an earlier one of two parallel steps and then dies, the line is right but that one step stays marked as failed until the chat is loaded again (closing doubt review, low, accepted).
+- A re-read of a conversation larger than the read window can move the start of the window. Older messages a user had loaded are then dropped and must be loaded again; nothing is lost or doubled. This can happen at most four times per chat entry (closing doubt review, low, accepted).
+- Task header at 600 px: the measurement found no defect (content width equals the 600 px viewport, the rightmost control ends at 588 px), so this unit adds the guarding test only.
 - A read that fails or times out during a start leaves neither the earlier conversation nor a warning for that chat entry (older behaviour, unchanged).
 - A thinking-only continuation after a turn that ended in text without a stop reason, or after a user stop, reads as finished (silent, never a false line).
 - Outside Windows a reused process id cannot be told apart and counts as held.
