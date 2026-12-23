@@ -3,7 +3,7 @@
  *
  * Derived on the client from items the model already has: the compaction first, then the LAST tool
  * that is running and is not an agent or a shell (those belong to the strip of running agents), then
- * a thinking block that is not done, then the CLI's own activity text, else a plain "Working".
+ * a thinking block that is not done and has no text yet (its text shows as a reply), then the CLI's own activity text, else a plain "Working".
  * The words of a tool come from chatToolSummary, so the line and the finished step agree. Pure.
  */
 import type { ChatItem } from "../../types/chatWire";
@@ -17,7 +17,7 @@ export function liveStep(items: ChatItem[], activity: string | null | undefined,
   for (let n = items.length - 1; n >= 0; n--) {
     const i = items[n]!;
     if (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) return liveToolLine(i); // a running tool wins over any thinking
-    if (i.kind === "thinking" && !i.done) thinking = true;
+    if (i.kind === "thinking" && !i.done && i.text === "") thinking = true;
     if (i.kind === "user" && i.queued !== true && i.remote !== true && i.takenBack === undefined) break; // nothing earlier than the message this turn answers (a queued or remote one does not start it)
   }
   if (thinking) return "Thinking";

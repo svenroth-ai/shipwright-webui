@@ -2,7 +2,9 @@
  * chatGroups — the feed's rows from the item list (FR-01.86, AC-2, AC-3, AC-4).
  *
  * Text and user items stand alone. Everything Claude does between two replies (thinking, tool
- * calls and DECIDED requests) is one activity group. A pending permission is not in the feed (it is
+ * calls and DECIDED requests) is one activity group. A thinking step that carries TEXT is text Claude
+ * wrote for the user between two tool calls: it stands alone like a reply (operator decision,
+ * iterate-2026-12-24-chat-interim-text). A pending permission is not in the feed (it is
  * the card above the message field); a pending question or plan is an inline card and breaks the
  * group. Pure.
  */
@@ -12,7 +14,7 @@ type Of<K extends ChatItem["kind"]> = Extract<ChatItem, { kind: K }>;
 
 export type FeedRow =
   | { type: "user"; key: string; item: Of<"user"> }
-  | { type: "text"; key: string; item: Of<"assistant_text"> }
+  | { type: "text"; key: string; item: Of<"assistant_text"> | Of<"thinking"> }
   | { type: "notice"; key: string; item: Of<"notice"> }
   | { type: "activity"; key: string; items: ChatItem[] }
   | { type: "question"; key: string; item: Of<"question"> }
@@ -43,6 +45,9 @@ export function buildFeed(items: ChatItem[]): FeedRow[] {
         if (group) group.push(item); else { group = [item]; rows.push({ type: "activity", key: item.id, items: group }); }
         break;
       case "thinking":
+        if (item.text !== "") { close(); rows.push({ type: "text", key: item.id, item }); break; }
+        if (group) group.push(item); else { group = [item]; rows.push({ type: "activity", key: item.id, items: group }); }
+        break;
       case "tool":
         if (group) group.push(item); else { group = [item]; rows.push({ type: "activity", key: item.id, items: group }); }
         break;

@@ -33,6 +33,11 @@ describe("liveStep: the one step the line names", () => {
   });
 
   // @covers FR-01.86
+  it("a thinking item whose text already streams is shown as a reply, so the line does not say Thinking", () => {
+    expect(liveStep([user, { kind: "thinking", id: "t", text: "Noted", done: false }], null, false)).toBe("Working");
+  });
+
+  // @covers FR-01.86
   it("a running tool wins over a newer unfinished thinking item; thinking is only the fallback", () => {
     const thinking: ChatItem = { kind: "thinking", id: "t", text: "", done: false };
     expect(liveStep([user, bash(), thinking], null, false)).toBe("Run npm test");
