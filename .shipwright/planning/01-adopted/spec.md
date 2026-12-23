@@ -1139,6 +1139,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-17-design-check-settings, MODIFY)** Given any New dialog at any width, when the note that explains Save to Backlog and Launch is shown, then it is a neutral grey box with a grey left edge and dark readable text in every mode, while the coloured type icon beside the title stays.
 - (E) **(iterate-2026-12-22-tablet-density)** Given a touch tablet, when filter pills, tabs, segments, switches, the tools of a title bar and the chips of a task header are shown, then each is drawn at the size it has with a mouse, pills and tabs use the mouse font size, and each still reacts to a touch within 44 pixels in height; given a phone or a mouse, then nothing changes.
 - (E) **(iterate-2026-12-22-tablet-density)** Given a touch device, when a text field, a selection field or a text area is shown, then its text is at least 16 pixels and its height stays 44 pixels, except the chat's message field on a tablet.
+- (E) **(iterate-2026-12-23-chat-small-candidates)** Given a phone, when a switch that is off is shown, then its knob sits inside the switch at the left end and in the middle of its height, mirroring the place it has at the right end when the switch is on.
+- (E) **(iterate-2026-12-23-chat-small-candidates)** Given the page of a task at a width of 600 pixels, when its header is shown, then the title and every control of the header fit inside the page, nothing is cut off and the page does not scroll sideways.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)
 
@@ -2379,6 +2381,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-23-chat-edit-waiting-message)** Given two open pages of the same chat, when Edit is chosen on a waiting message on one of them, then the message disappears on both and its text appears only in the message field of the page where Edit was chosen.
 - (E) **(iterate-2026-12-23-chat-edit-waiting-message)** Given the page where Edit was chosen has lost its connection when Claude Code takes the message back, when the chat is shown again on any page, then the message is shown as not sent with its text and can be put back into the message field or removed.
 - (E) **(iterate-2026-12-23-chat-edit-waiting-message)** Given a message that Claude picked up in the middle of a running turn, when the conversation is loaded again after a restart of the Command Center, then that message is shown at its place in the conversation.
+- (E) **(iterate-2026-12-23-chat-small-candidates)** Given a chat whose last turn was cut off before Claude answered or while a step was still running, when the conversation is shown again without a running Claude process, then a muted line at its end says that the turn was interrupted, and the line is gone once a new turn starts.
 
 ## Quality Requirements
 

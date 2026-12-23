@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-23-chat-small-candidates",
+ "goal": "A chat says when its last turn was interrupted, switches and the task header sit right on small screens, and the one red browser test measures what was decided.",
+ "reason": "Leftover candidates from the reviews of the chat units, ordered by the operator on 23 December 2026.",
+ "ref": ".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-23-chat-small-candidates/ac-decided.json"
+}
