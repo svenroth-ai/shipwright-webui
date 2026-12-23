@@ -20,3 +20,6 @@ The server holds a message sent during a turn and writes it only when the turn e
 ## Risks
 - The undocumented request: capability fallback and live test.
 - Files near the 300-line limit (`chat-session.ts` 290, `chat-protocol.ts` 273, `chat-reducer.ts` 259): new logic goes into a new module.
+
+## After the plan reviews
+The binding amendments T-1 to T-18 in the iterate spec replace the slices where they differ: own uuids and their announcements drive the waiting state; a taken-back item is patched (hidden or kept as "Not sent"), no removal frame; no server timer; a new module `chat-take-back.ts`; a reply route to the asking page; the history maps a user message taken mid-turn.

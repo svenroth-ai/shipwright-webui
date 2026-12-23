@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "Yes, use option 1 so Claude Code remains responsible for deciding whether a queued message can still be withdrawn.\n\n**Smallest thing that would do**  \nGive each outgoing message an ID and use one take-back request for both actions. Once Claude Code confirms withdrawal, Remove clears the bubble and Edit also restores the message to the composer.\n\n**What it costs to keep**  \nThe chat maintainers must verify the undocumented cancellation contract across supported Claude Code releases. The capability flag lets the UI withdraw the feature when the CLI reports that it is unsupported. Holding messages on the server would make the chat responsible for deciding when to release every waiting message.\n\n**What it forecloses**  \nNone identified.\n\n**Findings**  \nNo findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** The feature should exist, but it is built on the wrong foundation: option 2 (the server holds waiting messages and writes them at turn end) gives the same user outcome with zero new Claude-Code contract, and I would take that instead.\n\n2. **The smallest thing that would do.** The server already knows a turn is running and already owns the item ledger. Hold a message sent during a turn in the session (it is not yet waiting in Claude Code \u2014 it is waiting in *your* ledger), and flush held messages when the turn ends. Edit and Remove then become pure local operations on the ledger: no `uuid` on every user line, no `cancel_async_message` request, no capability flag, no 10-second timeout machinery, no fake-CLI extension, no live contract test addition. The same client UI ships unchanged.\n\n3. **What it costs to keep.** As proposed: a permanent undocumented dependency on `cancel_async_message` across every future Claude Code version, a `uuid` field in the stdin contract forever, one open-request-per-item state machine with a timeout, and a stand-in CLI that must keep modelling cancellation semantics. As option 2: only a \"held messages\" list per session and a flush at turn end.\n\n4. **What it forecloses.** Option 1 couples the chat to an undocumented control request; when the CLI changes it (it is explicitly undocumented), the feature degrades on every upgrade until someone notices the capability flag. Option 2 forecloses nothing \u2014 the messages are never handed to the CLI until they are final, so ordering, replay, and cancellation are all yours.\n\n5. **Findings**\n\n- Category: simpler-alternative\n- Severity: high\n- Finding: Option 1 builds the feature on an undocumented, unguaranteed CLI request (`cancel_async_message`) plus a permanent `uuid` field in the stdin protocol, when the server can hold the message itself and the operation becomes a local ledger edit. Everything the CLI gives you \u2014 queueing, replay, cancellation semantics \u2014 is machinery you already have in the ledger and would simply not invoke.\n- Suggestion: Take option 2. Hold user lines sent during a running turn in the session; write them to Claude Code when the turn ends; Edit/Remove mutate the held item locally. Only if the server genuinely cannot know when the turn ends (it can \u2014 it already shows \"waiting for Claude to finish\") does option 1 earn its cost.\n\n- Category: proportionality\n- Severity: medium\n- Finding: The open-request state machine (one per item, edit/remove memory, timeout, process-end handling, replay-vs-late-answer ordering) exists solely to keep two copies of the message \u2014 the CLI's and the ledger's \u2014 consistent. Option 2 has one copy and therefore none of this.\n- Suggestion: If option 1 is kept despite the above, say why the server cannot hold; otherwise this whole class of state disappears.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-23-chat-edit-waiting-message",
+    "at": "2026-12-23T11:05:26.440580+00:00"
+  },
+  "verdicts": {
+    "openai": "approve",
+    "glm": "revise"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=approve"
+  }
+}

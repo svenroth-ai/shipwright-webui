@@ -92,3 +92,100 @@ See `iterate-2026-12-23-chat-edit-waiting-message/ac.json` (five added).
 - Browser (isolated stack, new `client/e2e/flows/chat-take-back.spec.ts`, desktop, phone and tablet-touch projects): Edit and
   Remove behind a running turn; "already started"; two pages; an unsupported CLI.
 - Visual: the waiting bubble with its actions, the taking-back state and the note, desktop and phone.
+
+## Further probes (23 December 2026, Claude Code 2.1.357, scratch folder)
+
+- **Own messages are announced.** A user line that carries a `uuid` makes the CLI print `command_lifecycle` lines for it
+  (`command_uuid` = our uuid; states seen: `queued`, `started`, `cancelled`, `completed`). Today's code treats an announced uuid
+  as a message from another device (`chat-reducer-remote.ts`), so without a guard every local message would be added twice.
+- **The replay carries the uuid we sent.**
+- **Already started:** a cancel sent right after the message's replay is answered `cancelled: false` (no `message_uuid`). A cancel
+  for a uuid the CLI never saw is answered `cancelled: false` too.
+- **Mid-turn pickup:** during a turn with several tool calls, the first of two waiting messages was taken at the next tool
+  boundary (its replay and `started` arrived mid-turn) and the turn's answer obeyed it. The second was cancelled before that:
+  `command_lifecycle` `cancelled`, then `cancelled: true`; it never ran.
+- **Session file:** the cancelled message left only a `queue-operation` `enqueue` line (no `user` line), so the history after a
+  restart does not bring it back. The message taken mid-turn was written as an `attachment` of type `queued_command`, NOT as a
+  `user` line: the server's chat history does not map that shape today, so such a message is missing after a restart
+  (existing defect, fixed here, T-16).
+- Not probed: a cancel while Remote Control is connected; a waiting slash command.
+
+## Amendments after the plan reviews (binding; they replace the points above where they differ)
+
+- **T-1 (own uuids).** The session knows the uuids it issued. An own uuid is never a remote message: the check runs before the
+  remote rule. `command_lifecycle` for an own uuid drives the message: `started` ends its waiting state (authoritative, before
+  any text match); `cancelled` means taken back (T-5). The text ledger stays as the fallback for a CLI that prints no lifecycle
+  lines; a replay that carries a uuid matches by that uuid or not at all (text match only for a replay without uuid).
+- **T-2 (how a message leaves).** No removal frame exists and none is added. A taken-back user item is patched through the
+  existing item update: `takenBack` with one of two values, `"hidden"` (pages do not show it) or `"kept"` (shown as "Not sent",
+  T-3), and `takingBack: true` while a request is open (actions disabled on every page). The wire mirror of both type files and
+  the server's reference client are updated together. A hidden item's text is cleared in the same patch.
+- **T-3 (the text is never lost).** For Edit the answer `cancelled: true` first turns the item into `takenBack: "kept"`: the
+  bubble reads "Not sent" and offers **Restore** (put it into the message field) and **Remove**. The asking page, when it is
+  still connected, gets the hand-back at once (text and image paths), applies it and acknowledges; the acknowledgement turns
+  the item to `"hidden"`. In the usual case the kept state is never seen. If the asking page is gone, the kept bubble stays for
+  any page: Restore asks the server for the hand-back, applies it and acknowledges. Remove on a kept bubble hides it.
+- **T-4 (no timer on the server).** An open request stays until Claude Code answers or the process ends; a late `cancelled: true`
+  is honoured. Ten seconds without an answer only change the page: a quiet line "Claude Code has not answered yet" at the bubble.
+  Open requests are cleared when the process ends and when the session is revived; `takingBack` is cleared with them.
+- **T-5 (evidence).** Only two things beat `cancelled: true`: a `started` announcement for this uuid, or a replay carrying this
+  uuid. A waiting flag that was cleared by inference (an older message confirmed by position, a turn end) does not. A
+  `cancelled` announcement for an own uuid that the chat did not ask for is treated as taken back with the item kept (T-3).
+- **T-6 (what is handed back).** The session keeps, per sent message, its uuid, the clean text and the full image paths, and hands
+  back exactly that; never the item's text, never a re-parse of the written line. A waiting user item is skipped by the size
+  budget's eviction.
+- **T-7 (capability).** The parser carries `error_code` of a control response. `unsupported_request` marks taking back as
+  unavailable for the session (meta field); the mark is reset when the session is revived with a new process.
+- **T-8 (own module).** Open requests, message records and undelivered hand-backs live in a new module (`chat-take-back.ts`),
+  with request ids of the prefix `tb-`. The control-response handler asks it first; it is never touched by the interrupt cleanup.
+- **T-9 (answer to one page).** `chat-ws.ts` passes a reply function through the manager's handler into the frame context. On
+  the page the reply is handled beside `error` and `pong`, before the sequence check, into a queue keyed by item id.
+- **T-10 (always an answer).** Every take back gets exactly one reply to its asker with the item id: taken, already started,
+  unavailable, or already being taken back. A refused frame (not waiting, typed on the phone, unknown) is answered the same way.
+  If the line cannot be written the open request is dropped and the asker is told.
+- **T-11 (repeated send).** Client ids of taken-back messages are remembered; a repeated send with such an id is answered with an
+  explicit code so the page settles its pending state. A page whose pending send turns `takenBack` settles it as well.
+- **T-12 (no surprise send).** A hand-back is inserted into the message field only when no send is pending, unconfirmed or armed.
+- **T-13 (images).** Handed-back images are attached again without a second upload. If the merged draft would pass the limit of
+  ten, the text and as many images as fit are restored and a quiet line names how many were left out; the same for an image
+  file that is no longer there.
+- **T-14 (stand-in and live test).** The stand-in records a user message when its turn starts, carries and replays the uuid,
+  prints the lifecycle lines for it, keeps an explicit queue, honours a cancel, can take a waiting message at a tool boundary,
+  and can answer `unsupported_request`. The live contract test's step for stdin messages sends a uuid and expects the lifecycle
+  lines; a take-back step is added. Neither is part of the default run.
+- **T-15 (limit, stated).** A message sent while the chat is still starting shows no waiting line and no actions, as today.
+- **T-16 (history).** The server's chat history maps a `queued_command` attachment whose prompt is a text typed by the user to
+  a user message at its place. Hand-backs of agents and task notifications use the same attachment type: they are told apart by
+  the attachment's own origin fields (read the real shapes in a session file first; fixtures are synthetic, never copied), and
+  when it cannot be told the entry is not shown as a user message.
+- **T-17 (why not hold on the server).** Claude Code takes a waiting message at the next tool boundary of the running turn
+  (probe above). A server that held the message until the turn ends would take that away, and its failure mode is a message
+  that is never sent; here the failure mode is a missing convenience.
+- **T-18 (Remote Control).** Unprobed with Remote Control connected. The actions stay available; the conversation changes only
+  on Claude Code's own `cancelled: true`.
+- **Remove stays** beside Edit (operator asked for editing; Remove costs little once Edit exists).
+
+## Internal Plan Review
+- **Ran:** yes (opus-plan-reviewer, opus). 16 findings: 6 high, 8 medium, 2 low.
+- **Status:** all taken: F1 no removal path (T-2), F2 own uuids taken for phone messages (T-1, confirmed by probe), F3 late answer
+  (T-4), F4 inferred confirmation (T-5), F5 disconnected asker (T-3), F6 what can be restored (T-6, T-13), F7 error code (T-7),
+  F8 routing (T-8), F9 reply route (T-9), F10 stuck state (T-2, T-10), F11 client id (T-11), F12 send in flight (T-12),
+  F13 everyday case (probed), F14 history and stand-in (probed, T-14, T-16), F15 (T-15), F16 file limits (T-8).
+
+## Internal Architecture Review
+- **Ran:** yes (architecture-internal-reviewer, opus). 9 findings: 3 high, 2 medium, 4 low. Verdict: build option 1.
+- **Status:** taken: uuid and announcements (T-1), late answer (T-4), lost text (T-3), missing removal mechanism solved by a state
+  patch (T-2), unknowns probed (above; Remote Control left unprobed, T-18), error code and own module (T-7, T-8), the reason for
+  option 1 recorded (T-17). Remove kept by decision.
+
+## External Plan Review
+- **Verdicts:** glm = no verdict line · openai = revise.
+- **Reconciliation:** replay uuid (probe: it is ours; T-1); late answer and unknown outcome (T-4); lost draft on disconnect
+  (T-3); uuid-or-nothing matching (T-1); live probes at the dequeue boundary (done, except Remote Control); image limit
+  (T-13); several waiting messages (probe, stand-in and tests); feedback for a second request (T-2, T-10); item ids resolved
+  inside the task's own session only (it is so today: a frame reaches one task's session); image paths are the ones the page
+  sent earlier.
+
+## Architecture Review
+- **Verdicts:** openai = approve · glm = revise (prefers holding the message on the server).
+- **Findings and reconciliation:** glm's alternative is rejected for the measured reason in T-17. No other finding.

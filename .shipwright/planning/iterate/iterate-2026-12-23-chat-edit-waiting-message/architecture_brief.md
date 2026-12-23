@@ -13,7 +13,7 @@ The operator asked to edit a waiting message.
 ## Options
 1. Ask Claude Code to take the message back and act on its answer.
 2. The server holds a message sent during a turn and writes it only when the turn ends; editing then needs no request to Claude Code.
-3. No taking back: only a Stop of the turn, as today.
+3. No taking back: only a Stop of the turn, as today. (A Stop does not drop a waiting message: Claude Code runs it next.)
 
 ## Recommendation
 Option 1.

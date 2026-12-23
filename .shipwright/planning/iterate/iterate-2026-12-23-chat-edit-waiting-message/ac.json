@@ -44,6 +44,23 @@
     "server/src/chat/",
     "client/src/components/chat/"
    ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given the page where Edit was chosen has lost its connection when Claude Code takes the message back, when the chat is shown again on any page, then the message is shown as not sent with its text and can be put back into the message field or removed.",
+   "files": [
+    "server/src/chat/",
+    "client/src/components/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a message that Claude picked up in the middle of a running turn, when the conversation is loaded again after a restart of the Command Center, then that message is shown at its place in the conversation.",
+   "files": [
+    "server/src/chat/"
+   ]
   }
  ]
 }

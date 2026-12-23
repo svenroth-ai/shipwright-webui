@@ -2374,6 +2374,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-23-chat-edit-waiting-message)** Given a waiting message that Claude has already started on, when the user chooses Edit or Remove on it, then the message stays in the conversation and runs, the message field is unchanged, and a quiet note at the message says that Claude has already started on it.
 - (E) **(iterate-2026-12-23-chat-edit-waiting-message)** Given a waiting message that was typed on the phone, or a version of Claude Code that cannot take a message back, when the conversation is shown, then that message offers neither Edit nor Remove.
 - (E) **(iterate-2026-12-23-chat-edit-waiting-message)** Given two open pages of the same chat, when Edit is chosen on a waiting message on one of them, then the message disappears on both and its text appears only in the message field of the page where Edit was chosen.
+- (E) **(iterate-2026-12-23-chat-edit-waiting-message)** Given the page where Edit was chosen has lost its connection when Claude Code takes the message back, when the chat is shown again on any page, then the message is shown as not sent with its text and can be put back into the message field or removed.
+- (E) **(iterate-2026-12-23-chat-edit-waiting-message)** Given a message that Claude picked up in the middle of a running turn, when the conversation is loaded again after a restart of the Command Center, then that message is shown at its place in the conversation.
 
 ## Quality Requirements
 

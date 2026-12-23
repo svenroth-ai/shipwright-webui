@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "**Findings**\n\n- **Edge-case / high \u2014 The probe contradicts the spec's replay assumption.** The probe explicitly says the message queued behind the cancelled one \"was replayed with `isReplay: true` and **its own `uuid`**\" \u2014 i.e. the replay's uuid is *not* the sent line's uuid. Yet the spec (point 1) states \"the replay of a message carries the same `uuid`\" and the mini-plan leans on \"the parser already yields the replay's `uuid`\". If replays arrive with a fresh uuid, uuid-first matching will always miss and silently degrade to text matching \u2014 which reintroduces the exact ambiguity (two identical-text messages) the uuid was added to fix. The design must be pinned to what the CLI actually does: either confirm the replay echoes the original uuid, or accept the replay uuid is different and match the replay by *pairing the pending sent uuid* with the replay event (e.g. match the oldest unmatched waiting item), with text as last resort. This is the crux of the ledger correctness and it is currently resting on an unverified assumption.\n\n- **Edge-case / medium \u2014 Late answer after the 10 s timeout.** Point 3 says a timed-out request is dropped and \"the item stays as it is\", and point 4 only covers \"replay before answer\". But a `cancelled: true` can arrive *after* the timeout dropped the request: the CLI did cancel the message, the item is still shown as waiting, and it will replay later with no ledger match for the original uuid \u2014 leaving a phantom item, or worse, the uuid-first match misfiring. The rule from point 4 (\"a `cancelled: true` for an item that is no longer waiting is ignored\") must also cover \"request already dropped\": any answer with no open request should be a no-op, and a late `cancelled: true` for a still-waiting item should probably still remove it (or at minimum be probed/documented).\n\n- **Risk / medium \u2014 Cancel causes the *next* queued message to run.** The probe shows cancelling a held message lets the message behind it proceed. The spec's UI states assume \"waiting\" is stable, but cancelling message 1 of 3 queued messages changes the runtime state around messages 2\u20133 (e.g. the CLI may promote, replay, or reorder them). At minimum the fake CLI and unit tests should cover the multi-queued-message case; ideally probe it live before shipping.\n\n- **Edge-case / low \u2014 Second request on the same item is \"ignored\" with no feedback.** If a user hits Edit and then Remove (or a second page asks), the second request is silently dropped. A one-line \"already being taken back\" note (or disabling the actions on the *asking* page being broadcast to all pages) avoids a confusing no-op.\n\n- **Security / low \u2014 `take_back` frame validation.** The refusal rules (not waiting / remote / unknown uuid) are good, but confirm the item id is resolved within the requesting user's own session/conversation, not by global id lookup \u2014 otherwise one authenticated user could cancel another session's message. Also, Edit returns image paths to the client; these should be the same already-exposed attachment paths, not raw filesystem paths.\n\n- **Dependency / low \u2014 `cancel_async_message` while Remote Control is connected is unprobed.** The probe notes it wasn't tested. If the app ever proxies a Remote Control session, note it as an open probe item; otherwise state explicitly that it's out of scope.\n\n- **Approach / low \u2014 Meta field granularity.** \"Taking back unavailable\" is a whole-session flag set by the first `unsupported_request`. Fine, but make sure it's per-session (a reconnect shouldn't inherit another session's flag) and that a session restart resets it (it should be runtime state, not persisted).\n\n**Overall assessment:** The approach is sound and the risk bounding is unusually careful, but the ledger's uuid-matching rule rests on an assumption the probe itself appears to contradict \u2014 that must be resolved (probe or design change) before implementation, and the post-timeout late-answer path needs an explicit rule.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Risk \u00b7 High \u2014 A missing reply leaves the cancellation outcome unknown.** Claude Code can cancel the message before the 10-second deadline while its reply arrives afterward. Dropping the request outright leaves a bubble that still says \u201cWaiting\u201d even though the message will never run. A retry returning `cancelled: false` could then incorrectly tell the user it already started.  \n   **Suggestion** \u2014 Treat the deadline as a UI timeout. Keep the request correlation until the CLI replies or the process exits, and prevent a second cancellation while the first outcome is unknown. Reconcile a late success if the item is still queued.\n\n2. **Risk \u00b7 High \u2014 Edit can lose the message if the requesting page disconnects.** The server removes the item for every page, but sends the recoverable text and images only to the original socket. A disconnect between the click and the reply leaves the user with neither the bubble nor the draft.  \n   **Suggestion** \u2014 Keep the recovered draft in server session state until the requesting page acknowledges applying it. Give that page a way to retrieve it after reconnecting, preserve privacy across tabs, and test a disconnect before the cancellation reply.\n\n3. **Edge-case \u00b7 Medium \u2014 Text fallback can misidentify a replay when UUIDs disagree.** If two queued messages have identical text, a replay with a UUID that matches neither local entry could advance the wrong bubble and disable its Edit and Remove actions.  \n   **Suggestion** \u2014 When a replay supplies a UUID, match that UUID or leave the local entries untouched. Reserve text fallback for UUID-less replays and test two identical queued messages.\n\n4. **Dependency \u00b7 Medium \u2014 The live probe establishes successful cancellation, but leaves the dequeue race unverified.** The fake CLI can encode the expected behavior without establishing that the real CLI returns the same result once it has taken the message. Remote Control is another unverified path for browser-originated messages.  \n   **Suggestion** \u2014 Run the opt-in live test before release against the supported CLI version. Cover a cancellation after the message starts and a browser-originated cancellation while Remote Control is connected. Check both the reply and whether the message actually runs.\n\n5. **Edge-case \u00b7 Medium \u2014 Restoring images can exceed the composer\u2019s attachment limit.** A user can add images to the current draft while Edit is pending. If merging the two sets exceeds the limit, normal attachment validation could discard some of the recovered images after the bubble is gone.  \n   **Suggestion** \u2014 Apply the composer\u2019s existing validation to the merged draft. Keep any recovered attachments that cannot be applied available for the user to resolve, and test an already-full draft.\n\nUsing the CLI\u2019s cancellation request is proportionate and preserves the existing queue. Resolve the unknown-outcome and draft-recovery cases before shipping, then verify the live behavior at the dequeue boundary.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-23-chat-edit-waiting-message",
+    "at": "2026-12-23T11:05:08.049291+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}
