@@ -32,9 +32,13 @@ describe("CI runs the touch tablet browser project", () => {
   it("the required smoke job also runs the tablet mode of the stack script", () => {
     const job = jobText(read(".github", "workflows", "ci.yml"), "e2e-smoke");
     expect(job).toContain("name: E2E smoke (gate)");
-    expect(job).toContain("bash .github/scripts/e2e-stack.sh smoke");
-    expect(job).toContain("bash .github/scripts/e2e-stack.sh tablet");
+    // Whole lines: a commented-out step or one ending in `|| true` must not pass.
+    expect(job).toMatch(/^ {8}run: bash \.github\/scripts\/e2e-stack\.sh smoke$/m);
+    expect(job).toMatch(/^ {8}run: bash \.github\/scripts\/e2e-stack\.sh tablet$/m);
     expect(job).not.toContain("continue-on-error");
+    // No step of this job is conditional except the report upload after a failure.
+    expect(job.match(/^ {8}if: /gm)).toEqual(["        if: "]);
+    expect(job).toContain("        if: failure()");
   });
 
   // @covers FR-01.38
@@ -50,7 +54,10 @@ describe("CI runs the touch tablet browser project", () => {
     const block = sh.slice(sh.indexOf('if [[ "${MODE}" == "tablet" ]]; then'));
     expect(block.slice(0, block.indexOf("\nfi\n"))).toContain("server/src/chat/fixtures/fake-claude.mjs");
     expect(sh.match(/SHIPWRIGHT_CHAT_CLI_OVERRIDE=/g)).toHaveLength(1);
-    expect(sh).toContain("SHIPWRIGHT_E2E_ISOLATED=1");
+    // The server's own launch line, not a comment and not the export for Playwright.
+    expect(sh).toMatch(/^SHIPWRIGHT_E2E_ISOLATED=1 \\$/m);
+    expect(sh.indexOf("unset SHIPWRIGHT_CHAT_CLI_OVERRIDE")).toBeGreaterThan(-1);
+    expect(sh.indexOf("unset SHIPWRIGHT_CHAT_CLI_OVERRIDE")).toBeLessThan(sh.indexOf('if [[ "${MODE}" == "tablet" ]]; then'));
   });
 
   // @covers FR-01.38
