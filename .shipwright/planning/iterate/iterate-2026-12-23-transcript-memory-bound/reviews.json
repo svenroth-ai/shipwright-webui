@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-23-transcript-memory-bound",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "When the file is smaller than `tailBytes`, the server window starts at byte 0 and there is no partial first line — but the response still echoes `tail: true`. If the client treats `tail: true` as \"head is missing,\" it would wrongly set `truncated`, show the muted line, and suppress the session start time on every small session.",
+          "suggestion": "Make `truncated` derived from `fromByte > 0` (or have the server echo `tail: false` / omit the flag when the window starts at byte 0), and pin it with a test: small file → `tail` baseline → `truncated === false`, feed unchanged.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "A single JSONL line longer than the window: after dropping the partial first line, the response is empty (fromByte == toByte at the last newline). The client then has nothing to derive from and, worse, a resync loop could repeatedly fetch empty chunks while the log grows through the oversized line.",
+          "suggestion": "Define behavior explicitly: return the partial line anyway in this degenerate case (relax the \"drop partial first line\" rule when it would yield an empty window), or at minimum ensure the hook treats an empty tail chunk as valid and stable (no infinite refetch), and test it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "Step 4 mentions \"watch the size ceiling of `externalApi.ts`\" but doesn't resolve it. If a client-side response-size guard exists (plausibly added for the very symptom being fixed, or for the inbox path), an 8 MiB body might be rejected by the client's own fetch wrapper.",
+          "suggestion": "Verify early — this is a one-line check that could invalidate the chosen constant if the ceiling is lower. Do it in step 1, not step 4.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The head-trim rule (\"drop at a line boundary so about the limit remains\") and the tail snapshot replacement interact: after a resync replaces the buffer with a tail snapshot, the buffer is at ~limit; between resyncs it grows to ~2×limit and is trimmed. The `truncated` flag must be sticky (set by either path) and must survive the buffer-replacement logic in `accumulate` — a `tail: true` chunk after a trim shouldn't clear `truncated` unless `fromByte === 0`.",
+          "suggestion": "Derive `truncated` from the buffer state (`bufferFromByte > 0`) rather than tracking it as an independent boolean; add a hook test for the trim→resync sequence.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Version skew: an updated client hitting an un-updated server (or a stale cached bundle) sends `tailBytes` and may get a whole-file answer. The plan's fallback (`accumulate` still replaces on `fromByte === 0`) covers correctness, but the whole-file response would still crash the phone during a rolling deploy.",
+          "suggestion": "Confirm the server tolerates the unknown parameter today (most query parsers do); accept the deploy-window risk explicitly, or gate the client on a feature check if one exists.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T22:25:20.303200+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** When the file is smaller than `tailBytes`, the server window starts at byte 0 and there is no partial first line — but the response still echoes `tail: true`. If the client treats `tail: true` as \"head is missing,\" it would wrongly set `truncated`, show the muted line, and suppress the session start time on every small session.\n  **Suggestion:** Make `truncated` derived from `fromByte > 0` (or have the server echo `tail: false` / omit the flag when the window starts at byte 0), and pin it with a test: small file → `tail` baseline → `truncated === false`, feed unchanged.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** A single JSONL line longer than the window: after dropping the partial first line, the response is empty (fromByte == toByte at the last newline). The client then has nothing to derive from and, worse, a resync loop could repeatedly fetch empty chunks while the log grows through the oversized line.\n  **Suggestion:** Define behavior explicitly: return the partial line anyway in this degenerate case (relax the \"drop partial first line\" rule when it would yield an empty window), or at minimum ensure the hook treats an empty tail chunk as valid and stable (no infinite refetch), and test it.\n\n- **Category: dependency — Severity: low**\n  **Finding:** Step 4 mentions \"watch the size ceiling of `externalApi.ts`\" but doesn't resolve it. If a client-side response-size guard exists (plausibly added for the very symptom being fixed, or for the inbox path), an 8 MiB body might be rejected by the client's own fetch wrapper.\n  **Suggestion:** Verify early — this is a one-line check that could invalidate the chosen constant if the ceiling is lower. Do it in step 1, not step 4.\n\n- **Category: edge-case — Severity: low**\n  **Finding:** The head-trim rule (\"drop at a line boundary so about the limit remains\") and the tail snapshot replacement interact: after a resync  […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding** Baselines are bounded, but deltas can still return everything appended since the last successful poll. A phone resuming after a long pause can receive and decode an oversized response before the hook trims its buffer.  \n   **Suggestion** Add an opt-in server-side limit for cursor requests from this hook. If the unread range exceeds the limit, return a bounded snapshot marked `tail: true` and keep existing callers’ behavior intact. Test by appending more than the limit between two successful polls, then verify the response size and the next cursor.\n\n2. **Category** edge-case · **Severity** medium  \n   **Finding** A tail window can contain zero complete lines. The plan calls for testing a single oversized line, but it leaves the returned offsets and next-poll behavior unspecified. An empty result can cause the hook to reread the oversized range or resume in the middle of a record.  \n   **Suggestion** Define how the reader advances past an oversized record and resumes at a newline. Test an oversized unterminated record, then append its newline and a normal record across subsequent polls. Assert bounded responses and delivery of the normal record exactly once.\n\n3. **Category** risk · **Severity** medium  \n   **Finding** The browser test checks only several polls, so it can pass without reaching the 60th-poll resync. A phone-size Chromium viewport also cannot confirm that iOS stops terminating the page.  \n   **Suggestion** Drive the periodic resync in the browser test and verify that the response stays bounded. Use the planned heap probe to measure peak memory during catch-up and snapshot replacement, and verify the original reload symptom on an affected iPhone if available.\n\nThe tail snapshot is a proportionate fix that preserves the existing activity-feed architecture. Bound cursor responses and define recovery when a window has no complete records before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T22:25:20.859132+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T22:25:21.073092+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

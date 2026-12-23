@@ -11,10 +11,31 @@ The task page mounts `useTaskTranscript` (client/src/hooks/useTaskTranscript.ts)
 No limit exists anywhere on that path: not on the route (parameters `fromByte` and `expectFingerprint` only), not on the hook, not on the parse.
 
 ## What changes
-1. **Server, transcript route** (`server/src/external/transcript/routes.ts`, reader in `server/src/core/session-watcher.ts` / `session-jsonl-io.ts`): a new optional query parameter `tailBytes=<n>`. With it the server ignores `fromByte`, reads only the last `n` bytes of the file, drops the partial first line (cut on a newline, rule 5) unless the window starts at byte 0, and answers with the chunk's real `fromByte` and `toByte` and an echoed `tail: true`. `n` is clamped by the server to a fixed upper bound. Without the parameter the route behaves exactly as today. The endpoint stays stateless (rule 4); the state transitions that ride on the poll are untouched.
-2. **Client, hook:** every baseline request (first load, the periodic resync, after a rejected chunk, after `rotated`) asks with `tailBytes` = the limit (8 MiB, one named constant) instead of `fromByte=0`. `accumulate` treats a chunk the server marked `tail: true` as a replacing snapshot, like `fromByte === 0` today, and decides from what the server echoed. Deltas continue from the byte cursor as today. When the accumulated text grows past twice the limit, its head is dropped at a line boundary so that about the limit remains; the byte cursor is unaffected. The result says whether the head is missing (`truncated`).
-3. **Mission tab:** when the head is missing, the activity feed starts with one muted line that earlier activity is not shown, and no "Session started" time is taken from the first line it happens to hold. Everything the feed derives from the server (artifacts, gates, run summary, agents list) is unchanged.
-4. Docs: CLAUDE.md rule 4 line names the new parameter (one line, numbering unchanged); `architecture.md` note via the finalization bullet.
+(Revised after the plan and architecture reviews; the reviews are recorded below.)
+
+1. **Server: one bound for every request.** The transcript route (`server/src/external/transcript/routes.ts`, reader `readChunk` in `server/src/core/session-watcher.ts`, bounded read from `core/session-jsonl-io.ts`) takes a new optional query parameter `tailBytes=<n>` next to `fromByte`. Rule: when the unread range `[fromByte, EOF)` is at most `n` bytes, the answer is the ordinary delta, as today. Otherwise the answer is the newline-cut end of the file of at most `n` bytes, marked `tail: true`, with its real `fromByte` and `toByte`. So a baseline is simply `fromByte=0` plus the bound, and a stale cursor far behind the end (a phone tab that slept) is bounded as well.
+   - Size and start offset come from the same file handle as the bytes (`readRangeFromDisk` with a negative offset, one peek byte before the window to know whether the first line is whole). Cut on the byte `0x0a` before decoding (rule 5, UTF-8 safe). The read keeps the retry rules of rule 6.
+   - **Invariant: every returned `toByte` is 0 or directly follows a newline.** When the window holds no complete line (one line longer than the window, or the file shrank during the read), the answer is `content: ""`, `fromByte: 0`, `toByte: 0`, `tail: true`.
+   - `tailBytes` present but not a positive integer: `400`. Above the server maximum (8 MiB): clamped. Absent: today's answer, byte for byte. The endpoint stays stateless (rule 4); the state transitions that ride on the poll are untouched.
+2. **Client hook** (`client/src/hooks/useTaskTranscript.ts`): every request carries `tailBytes` = one named constant (4 MiB; see the measurement duty below). `accumulate` decides from what the server echoed:
+   - `tail: true` or `fromByte === 0` with content: a snapshot. If the held text overlaps it (the snapshot's first line is found in the held text and the held text from there is a prefix of the snapshot), the held head is kept and only the new end is appended; otherwise the snapshot replaces the text. This keeps the periodic resync from cutting the head once a minute while it still replaces a file that was swapped under the same name.
+   - An empty tail while the file has a size: keep the text, set the cursor to 0 (the next poll is a baseline again).
+   - A delta at the cursor: appended, as today.
+   - **Bound while growing:** when the held text passes twice the limit (counted in string length, never used for the cursor), the next poll is a replacing baseline (no overlap keep), which brings it back to about the limit. No separate trimming code.
+   - `truncated` has one source: the buffer starts at a byte above 0 (`headByte > 0`), kept in the buffer next to the text, reset on `missing` and on a task switch, kept with the kept text on `rotated` and on a rejected chunk. The model name of a cut snapshot falls back to the one known before when the window holds none.
+   - The periodic resync is skipped while the fingerprint of the last accepted answer equals the one of the last baseline (an idle page downloads nothing).
+3. **Mission tab:** `truncated` travels with the text (`TaskDetailPage` -> `MissionBody` -> `useMissionLive`, latched together with the frozen text while the tab is hidden). When it is set: the feed carries a flag and shows one muted line that earlier activity is not shown (a flag on the feed model, not a card); no "Session started" time and no opening topic are derived from the cut text. Everything the server supplies (artifacts, gates, run summary, the list of agents) is unchanged.
+4. Docs: CLAUDE.md rule 4 line names the parameter (one line, numbering unchanged); `architecture.md` note via the finalization bullet.
+
+## Accepted limits (stated, not hidden)
+- With a cut log the lifecycle stage is derived from the window only; when the kickoff marker has left the window the stage can read coarser than before.
+- Reports of agents whose cards lie in the cut part are no longer available from the feed; the agent detail falls back to the agent's own transcript.
+- When the head is cut (about once per limit of growth) the feed's rows are rebuilt, so an expanded row collapses.
+- During a deployment an already loaded old page still asks without the bound until it reloads.
+- A phone-size desktop browser cannot prove that iOS keeps the page; the operator confirms on the phone after deployment.
+
+## Measurement duty (decides the constant)
+Before and after, on an isolated stack with a seeded log well above the limit and a phone-size headless browser with CPU throttling: largest transcript response, JS heap after load and at the worst case (text just under twice the limit, session growing), and main-thread time per poll with the Mission tab open. If the per-poll time is not comfortable at 4 MiB, lower the constant or switch `useMissionLive` to the existing incremental parser (`useParsedTranscript`); say which and why.
 
 ## Criteria
 - Given a task whose session log is larger than the limit, when its page is open on any tab, then no answer of the transcript route carries more than the limit (first load and periodic resync alike), the text the page keeps stays bounded while the session grows, and the page stays open on a phone.
@@ -26,13 +47,7 @@ No limit exists anywhere on that path: not on the route (parameters `fromByte` a
 - Not touched: Claude's JSONL (read only), the chat engine, session-info, mission-context, the inbox derivation.
 
 ## Mini-plan
-1. Reproduce first: a failing server route test (a file larger than the window returns only the window, newline-cut, `tail: true`, real offsets) and failing hook tests (a tail snapshot replaces; growth past twice the limit trims at a line boundary and sets `truncated`; the resync asks with `tailBytes`).
-2. Server: positional tail read reusing the existing bounded reader (`readRangeFromDisk` already takes a negative offset), one peek byte to know whether the window starts on a line boundary; clamp; echo `tail`.
-3. Client: `getTranscript` argument, `accumulate`, trimming, `truncated` on the result; adapt the tests that pin whole-file baselines (`useTaskTranscript.accumulate/cursor/cursor-reset/resilience`, e2e `103-transcript-cursor-single-walk`).
-4. Mission: `truncated` flows `TaskDetailPage` -> `MissionBody` -> `useMissionLive` -> feed; the muted first line; no start divider when truncated.
-5. Browser test: a seeded session log well above the limit; assert that no transcript response body exceeds the limit plus slack, that the Mission tab shows the line, and that the page works at phone size.
-
-**Alternative considered:** move the whole feed derivation to the server (the browser gets cards, never raw log). It removes the client parse entirely but needs mirrored card types, a server-side memo and a rewrite of the Mission data path: too large for a crash fix. **Also considered:** stop sending content while the Mission tab is not shown. It does not help once Mission is opened on a phone, so it cannot replace the limit; left out to keep the fix small.
+See `.shipwright/planning/iterate/2026-12-23-transcript-memory-bound-miniplan.md` (work breakdown, test strategy, the alternative considered).
 
 ## Out of scope
 - Loading older activity on demand in the Mission tab.
@@ -40,10 +55,10 @@ No limit exists anywhere on that path: not on the route (parameters `fromByte` a
 - The chat's own history window.
 
 ## Tests
-- Server unit: tail read (larger file, smaller file, exact boundary, a single line longer than the window, clamp, invalid values, no parameter = today's answer byte for byte).
-- Client unit: `accumulate` with tail snapshots, trimming, `truncated`, resync and rewind requests carry `tailBytes`, model name still found.
-- Mission unit: truncated feed has the line and no start divider; untruncated feed unchanged.
-- Browser: large seeded log, response size bound, Mission line, phone size.
+- Server unit: delta within the bound equals today's answer; unread range above the bound returns the cut tail with real offsets; stale cursor far behind; file smaller than the bound (`fromByte` 0); window starting exactly on a line; unfinished line longer than the window (empty answer, offsets 0); finished line longer than the window; shrink during the read; invalid values 400; clamp; no parameter = today's answer byte for byte.
+- Client unit: every request carries the bound (first load, delta, resync, after a rejected chunk, after `rotated`); snapshot with overlap keeps the head and appends; snapshot without overlap replaces; empty tail keeps the text and rewinds; passing twice the limit makes the next poll a replacing baseline; `truncated` from `headByte`, including small file = false; resync skipped on an unchanged fingerprint; model name carried over.
+- Mission unit: truncated feed has the flag and the line, no start time, no opening topic; a window that starts on an orphaned tool result derives without error; untruncated feed unchanged; hidden tab keeps text and flag together.
+- Browser: seeded log well above the limit on desktop and phone projects; assert `toByte - fromByte` of every transcript answer is within the limit, including a forced resync and a catch-up after the log grew by more than the limit between two polls; the Mission tab shows the line.
 
 ## Confidence Calibration
 - **Boundaries touched:** to fill after the build.
@@ -51,5 +66,29 @@ No limit exists anywhere on that path: not on the route (parameters `fromByte` a
 - **Test Completeness Ledger:** to fill after the build.
 - **Confidence-pattern check:** to fill after the build.
 
+## Internal Plan Review (opus-plan-reviewer)
+- **Ran:** yes
+- **Severity:** high
+- **Summary:** Right direction and proportionate, but not as first written: bound the deltas too, make the resync verify rather than cut the head every minute, define the cursor when the window holds no complete line.
+- **Findings:** deltas unbounded (high, fixed: one bound for every request) · resync slides the window every minute (high, fixed: overlap keep) · window without a complete line corrupts the cursor (high, fixed: invariant and empty answer) · offsets from the discovery stat (medium, fixed: same handle) · topic, stage and agent reports derive from the head (medium, fixed for topic, stage and reports disclosed) · `truncated` can disagree with frozen text (medium, fixed: latched together, single source `headByte`) · per-poll parse cost on a phone unproven (medium, fixed as a measurement duty that decides the constant) · 8 MiB and the unit of the threshold (medium, fixed: client 4 MiB, server maximum 8 MiB, threshold in string length) · idle page re-downloads every minute (low, fixed: skip on unchanged fingerprint) · invalid `tailBytes` (low, fixed: 400) · fingerprint and rewind sequences (low, fixed: tests) · body-size assertion and the line as a card (low, fixed: assert on offsets, flag on the feed).
+- **Known limitations:** stage from a cut window; agent reports in the cut part; rows rebuilt when the head is cut.
+- **Status:** 10 fixed, 2 fixed in part with 3 disclosed limits
+
+## Internal Architecture Review (architecture-internal-reviewer)
+- **Ran:** yes
+- **Severity:** medium
+- **Summary:** Build it; take option A as a cap on every request and without a separate client trimming rule.
+- **Findings:** deltas unbounded (medium, fixed) · separate trimming rule is a second mechanism (medium, fixed: passing the threshold makes the next poll a replacing baseline) · topic and stage from a cut log (low, topic fixed, stage disclosed) · 8 MiB unjustified (low, fixed: 4 MiB, decided by measurement) · alternatives B to E (low, agreed).
+- **Known limitations:** the reviewer notes that the sanitized spec copy still held the mini-plan's rejection reasons, so the pass was not fully blind. The mini-plan section has since moved out of the spec.
+- **Status:** 4 fixed, 1 disclosed
+
 ## Architecture Review
-To fill at the external review step.
+- **Brief:** `.shipwright/planning/iterate/iterate-2026-12-23-transcript-memory-bound/architecture_brief.md`
+- **Verdicts:** glm=approve · openai=approve
+- **Smallest thing that would do (per reviewers):** as proposed (option A)
+- **Findings:** glm, low: measure the phone heap after the change and keep one named constant (accepted, measurement duty above). openai: none; notes that the full activity history from the live buffer is no longer available (accepted, out of scope: loading older activity on demand).
+- **Reconciliation:** the mini-plan had rejected the server-side feed (option C) as too large for a crash fix; neither reviewer recommended it. No conflict.
+
+## External Plan Review
+- **Verdicts:** glm=approve · openai=revise
+- **Findings:** openai, high: deltas after a long pause are unbounded (fixed: one bound for every request, test with growth above the limit between two polls) · openai, medium: window with zero complete lines (fixed: invariant, tests for an unfinished and a finished oversized line) · openai, medium: the browser test must reach the resync, and a desktop browser cannot prove iOS (fixed: forced resync in the test; iOS confirmation by the operator disclosed) · glm, medium: `tail: true` on a small file must not mean cut (fixed: `truncated` from `headByte > 0`) · glm, medium: oversized single line (fixed, as above) · glm, low: check a client-side response size guard early (taken into the build brief) · glm, low: `truncated` must survive snapshot replacement (fixed: derived from the buffer) · glm, low: version skew during deployment (accepted and disclosed).
