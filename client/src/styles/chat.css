@@ -60,9 +60,9 @@
 /* ── older messages: the offer at the top of the conversation ── */
 .chat-older { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 0 12px; }
 .chat-older-note { margin: 0; color: var(--chat-muted); font-size: 12px; text-align: center; }
-.chat-older-btn { flex: 0 0 auto; min-height: 36px; font-size: 12px; }
+.chat-older .chat-older-btn { flex: 0 0 auto; min-height: 36px; font-size: 12px; }
 .chat-older-btn:focus-visible { outline: 2px solid var(--chat-focus); outline-offset: 2px; }
-@media (max-width: 640px), (pointer: coarse) { .chat-older-btn { min-height: 44px; font-size: 14px; } }
+@media (max-width: 640px), (pointer: coarse) { .chat-older .chat-older-btn { min-height: 44px; font-size: 14px; } }
 
 /* ── activity: one small muted line per group, no dot ── */
 .chat-group { margin: 0 0 14px; min-width: 0; }

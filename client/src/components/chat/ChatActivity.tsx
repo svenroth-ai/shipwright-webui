@@ -26,6 +26,7 @@ export function ChatActivity({ items, live }: Props) {
   const store = useStepStore();
   const holdsSelection = useStepValue(store, (s) => s.selected !== null && items.some((i) => i.id === s.selected));
   const open = userOpen || holdsSelection; // the group of the selected step is never hidden
+  if (holdsSelection && !userOpen) setUserOpen(true); // and stays open when the detail closes, so the step can take the focus back
   const info = groupInfo(items, live);
   const toggle = (): void => {
     if (holdsSelection) store.clear();

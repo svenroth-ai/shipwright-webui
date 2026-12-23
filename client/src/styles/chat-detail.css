@@ -2,7 +2,8 @@
    the step's line. Colours come from the chat tokens only; the wrapper carries data-chat-appearance. No motion. */
 .chat-step-btn[aria-current="true"] .chat-step-text { color: var(--chat-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .chat-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; margin: 4px 0 8px; padding: 10px 12px; border: 1px solid var(--chat-line-strong); border-radius: 10px; background: var(--chat-ground); color: var(--chat-body); font-size: 12px; text-align: left; }
-.chat-step-host .chat-detail { margin: 0; border: 0; border-radius: 0; min-height: 100%; align-content: start; }
+.chat-step-host > div { display: flex; flex-direction: column; flex-grow: 1; } /* the chat's ground fills the panel */
+.chat-step-host .chat-detail { margin: 0; border: 0; border-radius: 0; flex: 1 0 auto; align-content: start; }
 .chat-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .chat-detail-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--chat-ink); overflow-wrap: anywhere; }
 .chat-detail-meta { margin: 0; color: var(--chat-muted); overflow-wrap: anywhere; }
