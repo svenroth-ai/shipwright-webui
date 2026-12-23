@@ -1,0 +1,1 @@
+- (2026-12-23) verify — A long F0 run id makes the WSL run red for reasons unrelated to the code: the per-run temp path then exceeds the 108-character limit of a Unix socket path, the tsx and pty-host pipes collide (EADDRINUSE, timeouts). Keep F0 run ids short. [→ iterate-2026-12-23-chat-unknown-lines-reconnect]

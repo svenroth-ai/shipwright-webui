@@ -1,0 +1,37 @@
+// The fixed data of the stand-in CLI (fake-claude.mjs): the command list and the status lines of `publish`.
+
+// What `initialize` answers (unit 3b, E-16). Descriptions are plain text; the account data a real answer carries is not imitated.
+const BASE_COMMANDS = [
+  { name: "my-skill", description: "A skill with a hint", argumentHint: "<topic>" },
+  { name: "demo:review", description: "A plugin command" },
+  { name: "project-cmd", description: "The project's own command", source: "project" },
+  { name: "compact", description: "Summarise the conversation", argumentHint: "[focus]", builtin: true },
+  { name: "context", description: "Show the context usage", builtin: true },
+  { name: "clear", description: "Clear the conversation", builtin: true, aliases: ["reset", "new"] },
+  { name: "config", description: "Change settings", builtin: true },
+  { name: "rename", description: "Rename the session", builtin: true },
+  { name: "doctor", description: "Check the installation", builtin: true },
+  { name: "recap", description: "Recap the conversation so far", builtin: true },
+  { name: "goal", description: "Set a goal for the session", argumentHint: "[goal]", builtin: true },
+  { name: "skill-doctor", description: "Show the loaded skills", builtin: true },
+  { name: "reload-skills", description: "Reload the skills", builtin: true },
+  { name: "usage-credits", description: "Open the credits page", builtin: true, aliases: ["credits"] },
+];
+// A title with "[many-commands]" advertises 41 more skills (one with a very long name) (a list that has to scroll on a short screen).
+/** The list a task with this title gets. */
+export function commandList(title) {
+  const list = [...BASE_COMMANDS];
+  const many = title.includes("[many-commands]");
+  if (many) for (let i = 1; i <= 40; i++) list.push({ name: `bulk-${String(i).padStart(2, "0")}`, description: `Bulk skill number ${i}` });
+  // ...and one name that does not fit a phone row, with a hint and a description (the name must win the space).
+  if (many) list.push({ name: "demo-plugin:a-very-long-command-name-for-phones", description: "A long description that has to give way first", argumentHint: "<some argument>" });
+  return list;
+}
+
+/** A repository change, two pull request lines (one linkable on GitHub, one plain http) and a notice with a terminal hint; the repeats prove "once". */
+export function publishedLines(cwd) {
+  const pr = { type: "system", subtype: "code_change_published", provider: "github", url: "https://github.com/example-org/demo/pull/12", repo: "example-org/demo", identifier: "12", action: "created", branch: "feature/demo" };
+  const other = { ...pr, provider: "gitea", url: "http://git.example.test/demo/pulls/3", repo: "demo", identifier: "3" };
+  const notice = { type: "system", subtype: "notification", key: "stop-hook-error", text: "Stop hook failed \u00b7 ctrl+o to view", priority: "low" };
+  return [{ type: "system", subtype: "vcs_state_changed", kind: "push", branch: "feature/demo", cwd }, pr, pr, other, notice, notice];
+}

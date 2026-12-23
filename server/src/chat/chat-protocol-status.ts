@@ -35,6 +35,10 @@ export type CliStatusEvent =
   | { kind: "activity"; text: string | null }
   /** `system/bridge_state`: where the Remote Control connection stands (the value is the CLI's own word, clipped). */
   | { kind: "remote_state"; state: string; epoch: number | null }
+  /** `system/code_change_published`: a pull or merge request was created or touched. Raw strings; chat-session-status.ts cleans and bounds them. */
+  | { kind: "published"; url: string; provider: string; repo: string; identifier: string; action: string }
+  /** `system/notification`: the CLI's own notice for the user. Raw strings, cleaned where the notice is built. */
+  | { kind: "cli_notice"; key: string; text: string }
   /** `command_lifecycle`: a message that came from another device was queued, started or completed. */
   | { kind: "remote_command"; uuid: string; state: string }
   | { kind: "ignored"; reason: string }
@@ -115,6 +119,19 @@ function parseBackground(m: Json, line: string): CliStatusEvent {
   return { kind: "background_tasks", tasks };
 }
 
+/** Without its address there is nothing to name: the line is dropped. */
+function parsePublished(m: Json): CliStatusEvent {
+  const url = str(m.url);
+  if (url === null || url === "") return { kind: "ignored", reason: "system:code_change_published" };
+  const identifier = typeof m.identifier === "number" ? String(m.identifier) : (str(m.identifier) ?? "");
+  return { kind: "published", url, provider: str(m.provider) ?? "", repo: str(m.repo) ?? "", identifier, action: str(m.action) ?? "" };
+}
+
+function parseNotification(m: Json): CliStatusEvent {
+  const text = str(m.text);
+  return text === null || text === "" ? { kind: "ignored", reason: "system:notification" } : { kind: "cli_notice", key: str(m.key) ?? "", text };
+}
+
 /** A `system` line of one of the subtypes this file knows; null for any other subtype. */
 export function parseStatusSystem(subtype: string, m: Json, line: string): CliStatusEvent | null {
   switch (subtype) {
@@ -125,6 +142,10 @@ export function parseStatusSystem(subtype: string, m: Json, line: string): CliSt
       return parseTask(subtype, m, line);
     case "background_tasks_changed":
       return parseBackground(m, line);
+    case "code_change_published":
+      return parsePublished(m);
+    case "notification":
+      return parseNotification(m);
     case "bridge_state": {
       const state = str(m.state);
       return state === null || state === "" ? { kind: "diagnostic", reason: "bridge_state without state", sample: "" } : { kind: "remote_state", state: clip(state, 40), epoch: count(m.bridge_epoch) ?? null };

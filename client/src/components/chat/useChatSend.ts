@@ -1,12 +1,14 @@
 /*
  * useChatSend — what the pane knows about sending (FR-01.86, E-4, E-11): the send in flight, the one whose
  * acknowledgement was lost, the problem line, the end note and the actions. Split out of ChatPane.tsx.
- * The draft is cleared only when the matching `user` item arrives.
+ * The draft is cleared only when the matching `user` item arrives. A send pressed while the chat is not ready
+ * waits (useArmedSend.ts) and goes out once, with what the field then holds.
  */
 import { useEffect, useRef, useState } from "react";
 
 import { CHAT_INBOUND_FRAME_BYTES, type ChatClientFrame } from "../../types/chatWire";
 import { endText, errorText, errorTextWith } from "../../lib/chatRefusalText";
+import { CLOSING_END_REASONS, NOT_SENT_CONNECTED_TEXT, NOT_SENT_TEXT, useArmedSend } from "./useArmedSend";
 import type { useChatDraft, DraftSnapshot } from "./useChatDraft";
 import type { ChatSocket } from "./useChatSocket";
 
@@ -37,6 +39,7 @@ export async function stopTerminal(taskId: string): Promise<boolean> {
 export interface ChatProblem { text: string; stopTerminal?: boolean; openTerminal?: boolean; lost?: boolean }
 
 interface Args {
+  taskId: string;
   taskState: string;
   sock: ChatSocket;
   draft: ReturnType<typeof useChatDraft>;
@@ -45,7 +48,7 @@ interface Args {
   afterTerminal?: boolean;
 }
 
-export function useChatSend({ taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal }: Args) {
+export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal }: Args) {
   const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
   // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).
   const [unconfirmed, setUnconfirmed] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
@@ -61,6 +64,12 @@ export function useChatSend({ taskState, sock, draft, onUnsupported, onTaskViewS
   const ready = connected && state.ready;
   const status = state.meta?.status ?? "idle";
   const items = state.items;
+  const endedReason = state.meta?.endedReason;
+  // Ready for a send: the socket is open, its snapshot is in, and it is not about to be closed by the server (S-c).
+  const closing = status === "ended" && endedReason !== undefined && CLOSING_END_REASONS.has(endedReason);
+  const sendable = ready && !closing;
+  const armed = useArmedSend(() => setProblem({ text: connected ? NOT_SENT_CONNECTED_TEXT : NOT_SENT_TEXT }));
+  const rearmed = useRef<string | null>(null);
 
   // The user item carrying THIS send's id arrived: the server took the message, what was submitted leaves the draft (E-4).
   // Another socket sending the same text has another id and acknowledges nothing here.
@@ -88,6 +97,16 @@ export function useChatSend({ taskState, sock, draft, onUnsupported, onTaskViewS
     if (err.code === "assistant_task" || err.code === "codex_task") { onUnsupported(); return; }
     if (err.code === "task_view_terminal") { onTaskViewStale?.(); return; } // the task was switched to the terminal: the page follows the stored view
     if (QUIET.has(err.code)) return;
+    // Refused because the chat had ended and this socket is going away: not accepted, so the same send waits for the next one, once (S-e).
+    const lost = [pending, unconfirmed].find((s) => s !== null && s.clientId === err.clientId);
+    if (err.code === "session_ended" && (!connected || closing) && lost && rearmed.current !== lost.clientId) {
+      rearmed.current = lost.clientId;
+      armed.arm({ taskId, clientId: lost.clientId, submitted: lost.submitted });
+      setPending(null);
+      setUnconfirmed(null);
+      setProblem(null);
+      return;
+    }
     // Only the refusal of THIS send ends it; an error from a card action or another tab's send leaves it pending (C-1).
     if (err.clientId !== undefined && err.clientId === pending?.clientId) setPending(null); // the send failed: the draft is still there
     if (err.clientId === undefined && SEND_PARSE_ERRORS.has(err.code) && pending) { // refused before the id could be read (D-2): the id is kept, a late acceptance is still reconciled (F-2)
@@ -102,6 +121,7 @@ export function useChatSend({ taskState, sock, draft, onUnsupported, onTaskViewS
   // A lost connection while a send is in flight: the draft stays, the reason shows (E-4).
   useEffect(() => {
     if (connected || !pending) return;
+    if (armed.intent.current?.clientId === pending.clientId) { setPending(null); return; } // refused and waiting again, not lost
     setUnconfirmed(pending);
     setPending(null);
     setProblem({ lost: true, text: LOST_TEXT });
@@ -109,7 +129,6 @@ export function useChatSend({ taskState, sock, draft, onUnsupported, onTaskViewS
 
   // The stored view says terminal: at connect (a refused upgrade) or because this chat was ended for the switch (R-8).
   const refusalCode = sock.refusal?.code;
-  const endedReason = state.meta?.endedReason;
   useEffect(() => {
     if (refusalCode === "task_view_terminal" || (status === "ended" && endedReason === "view_switched")) onTaskViewStale?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per change of the refusal or of the end reason
@@ -130,26 +149,59 @@ export function useChatSend({ taskState, sock, draft, onUnsupported, onTaskViewS
   // The server may still be receiving the unconfirmed message while a chat starts or a turn runs: wait instead of inviting a duplicate.
   const holdUnconfirmed = unchanged && (status === "starting" || status === "running");
 
-  const send = (): void => {
-    if (!ready || pending || closedTask || holdUnconfirmed) return;
-    const text = draft.text.trim();
+  const hasContent = (): boolean => draft.text.trim() !== "" || draft.paths().length > 0;
+  /** One frame out. False only when the socket did not take it. */
+  const transmit = (clientId: string): boolean => {
     const paths = draft.paths();
-    if (text === "" && paths.length === 0) return;
-    const clientId = unchanged && unconfirmed ? unconfirmed.clientId : newClientId();
-    const frame: ChatClientFrame = { type: "send", text, clientId, ...(paths.length > 0 ? { images: paths } : {}) };
+    const frame: ChatClientFrame = { type: "send", text: draft.text.trim(), clientId, ...(paths.length > 0 ? { images: paths } : {}) };
     if (new TextEncoder().encode(JSON.stringify(frame)).length > CHAT_INBOUND_FRAME_BYTES) { // the server would refuse it unread: say so here, send nothing (D-2)
       setProblem({ text: errorText("frame_too_large") });
-      return;
+      return true;
     }
-    if (!sock.send(frame)) {
-      setProblem({ text: "Not connected to the chat. Wait a moment and try again." });
-      return;
-    }
+    if (!sock.send(frame)) return false;
     setProblem(null);
     setUnconfirmed(null);
     setEndedNote(null);
     setPending({ clientId, submitted: draft.snapshot() });
+    return true;
   };
 
-  return { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, problem, setProblem, endedNote, setEndedNote, act, send };
+  /** Keep the press. Never beside an unconfirmed message: nothing is sent again by itself. */
+  const wait = (clientId: string): void => {
+    if (unconfirmed) { setProblem({ lost: true, text: LOST_TEXT }); return; }
+    setProblem(null);
+    armed.arm({ taskId, clientId, submitted: draft.snapshot() });
+  };
+
+  const send = (): void => {
+    if (pending || closedTask || holdUnconfirmed || armed.intent.current || sock.connection === "refused" || !hasContent()) return;
+    if (!sendable) { // the page is reconnecting: the press is kept, the text stays in the field (S-b)
+      wait(newClientId());
+      return;
+    }
+    const clientId = unchanged && unconfirmed ? unconfirmed.clientId : newClientId();
+    if (!transmit(clientId)) wait(clientId); // the page looked ready, the socket was not
+  };
+
+  // What no waiting send survives (S-f); declared before the effect that sends it.
+  const refused = sock.connection === "refused";
+  useEffect(() => armed.drop, [taskId, armed.drop]);
+  useEffect(() => { if (closedTask || refused) armed.drop(); }, [closedTask, refused, armed.drop]);
+
+  // The waiting send goes out once the chat is ready (S-d).
+  useEffect(() => {
+    const waiting = armed.intent.current;
+    if (!waiting) return;
+    if (!sendable || draft.uploading) return;
+    if (waiting.taskId !== taskId) { armed.drop(); return; }
+    if (Date.now() > waiting.deadline) { armed.expire(); return; } // timers sleep in a hidden tab
+    if (items.some((i) => i.kind === "user" && i.clientId === waiting.clientId)) { draft.consume(waiting.submitted); armed.drop(); return; }
+    if (!hasContent()) { armed.drop(); return; }
+    armed.intent.current = null; // taken before the write: a second run of this effect finds nothing
+    if (transmit(waiting.clientId)) armed.drop();
+    else armed.intent.current = waiting;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when readiness or what it compares against changes
+  }, [sendable, items, draft.text, draft.uploading, taskId]);
+
+  return { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed: unconfirmed !== null, waiting: armed.waiting, cancelWaiting: armed.drop, problem, setProblem, endedNote, setEndedNote, act, send };
 }

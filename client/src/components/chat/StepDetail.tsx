@@ -14,13 +14,22 @@ const STATE_WORDS = { running: "Running", done: "Done", failed: "Failed", stoppe
 
 const asText = (value: unknown): string => (typeof value === "string" ? value : JSON.stringify(value, null, 2) ?? "");
 
+/** The call's own words about a command, shown apart from what was run (D-a); "" for a tool whose main field this is. */
+export function descriptionOf(item: Pick<ToolItem, "name" | "input">): string {
+  const field = inputField(item.name);
+  const main = field ? item.input[field] : undefined;
+  const text = item.input.description;
+  return field !== "description" && typeof main === "string" && typeof text === "string" && text.trim() !== "" ? text : "";
+}
+
 /** What was run or read, in full: the tool's own target first (the command, the path), then every other input. */
 export function inputText(item: Pick<ToolItem, "name" | "input">): string {
   const field = inputField(item.name);
   const main = field ? item.input[field] : undefined;
-  if (typeof main !== "string" || main === "") return Object.keys(item.input).length === 0 ? "" : asText(item.input);
-  const rest = Object.entries(item.input).filter(([k]) => k !== field).map(([k, v]) => `${k}: ${asText(v)}`);
-  return rest.length === 0 ? main : `${main}\n\n${rest.join("\n")}`;
+  // An empty command beside a description falls through: the description has its own line and is not repeated here.
+  if (typeof main !== "string" || (main === "" && descriptionOf(item) === "")) return Object.keys(item.input).length === 0 ? "" : asText(item.input);
+  const rest = Object.entries(item.input).filter(([k]) => k !== field && !(k === "description" && descriptionOf(item) !== "")).map(([k, v]) => `${k}: ${asText(v)}`);
+  return [main, rest.join("\n")].filter(Boolean).join("\n\n");
 }
 
 /** The notes about what is missing or cut; a released result has its own instead of the cut note. */
@@ -46,6 +55,7 @@ export function StepDetail({ item, taskId, onClose }: Props) {
   const state = stepState(item);
   const agent = isAgentStep(item);
   const input = inputText(item);
+  const description = descriptionOf(item);
   const result = item.result === CHAT_STUB_RESULT ? undefined : item.result;
   const label = toolLine({ ...item, status: state === "running" ? "running" : "done" });
   return (
@@ -62,6 +72,7 @@ export function StepDetail({ item, taskId, onClose }: Props) {
         <AgentStepBody item={item} taskId={taskId} />
       ) : (
         <>
+          {description !== "" && <p className="chat-detail-desc" data-testid="chat-step-description">{description}</p>}
           {input !== "" && <><p className="chat-detail-label">Input</p><pre className="chat-step-result" data-testid="chat-step-input">{input}</pre></>}
           {result !== undefined && (
             <>

@@ -110,11 +110,11 @@ describe("question and plan (AC-5)", () => {
 });
 
 describe("stop, mode and model (AC-7, E-4, E-17)", () => {
-  it("stop writes an interrupt, expires what waits for the human and keeps the session usable", () => { // @covers FR-01.86
+  it("stop writes an interrupt, withdraws what waits for the human and keeps the session usable", () => { // @covers FR-01.86
     const { session, id } = untilRequest("permission-allow", "Write");
     const body = JSON.parse(session.interrupt());
     expect(body).toMatchObject({ type: "control_request", request: { subtype: "interrupt" } });
-    expect(session.getItem(id)).toMatchObject({ state: "expired" });
+    expect(session.getItem(id)).toMatchObject({ state: "withdrawn" });
     expect(() => session.addUserMessage("next")).not.toThrow();
   });
 

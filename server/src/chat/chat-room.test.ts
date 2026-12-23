@@ -103,3 +103,29 @@ describe("makeRoom", () => {
     expect(ended).toEqual([]);
   });
 });
+
+// @covers FR-01.86
+describe("Remote Control at the limit (E-1, E-a)", () => {
+  const remote = (...ids: string[]) => (id: string) => ids.includes(id);
+
+  it("a chat without Remote Control goes first, even with an open page against a remote one without", () => {
+    const list = [entry("remote", { last: 1, listeners: 0 }), entry("plain", { last: 50, listeners: 1 })];
+    expect(pickToMakeRoom(list, "self", 2, remote("remote"))).toEqual({ kind: "end", taskId: "plain" });
+  });
+
+  it("when every resting chat has Remote Control on, the existing order holds", () => {
+    const list = [entry("a", { last: 9 }), entry("b", { last: 3 }), entry("c", { last: 1, listeners: 1 })];
+    expect(pickToMakeRoom(list, "self", 3, remote("a", "b", "c"))).toEqual({ kind: "end", taskId: "b" });
+  });
+
+  it("a remote chat that is working is never picked", () => {
+    const list = [entry("busy", { status: "running" }), entry("asking", { pending: true })];
+    expect(pickToMakeRoom(list, "self", 2, remote("busy"))).toEqual({ kind: "full", working: 2 });
+  });
+
+  it("makeRoom passes the predicate on", () => {
+    const ended: string[] = [];
+    makeRoom([entry("a", { last: 1 }), entry("b", { last: 2 })], "self", 2, (id) => ended.push(id), remote("a"));
+    expect(ended).toEqual(["b"]);
+  });
+});

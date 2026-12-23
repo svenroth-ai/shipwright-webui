@@ -33,12 +33,15 @@ const counts = (e: RoomEntry): boolean => !e.discardOnExit && (e.starting !== nu
 export const isResting = (e: RoomEntry): boolean => counts(e) && e.starting === null && !answerOpenIn(e.session);
 
 /** The chat to end so that `self` may start: `enough` when a place is free, `end` with a resting chat, else `full` with the count of working chats. */
-export function pickToMakeRoom(entries: Iterable<RoomEntry>, self: string, limit: number): RoomVerdict {
+export function pickToMakeRoom(entries: Iterable<RoomEntry>, self: string, limit: number, remoteOn: (taskId: string) => boolean = () => false): RoomVerdict {
   const others = Array.from(entries).filter((e) => e.taskId !== self && counts(e)); // E-3: the starting task's own entry is never counted or picked
   if (others.length < limit) return { kind: "enough" };
   const rest = others.filter(isResting);
   if (rest.length === 0) return { kind: "full", working: others.length };
-  const pool = rest.some((e) => e.session.listenerCount === 0) ? rest.filter((e) => e.session.listenerCount === 0) : rest;
+  const local = rest.filter((e) => !remoteOn(e.taskId)); // a chat reachable from the phone is ended only when no other rests (E-1)
+  const candidates = local.length > 0 ? local : rest;
+  const closed = candidates.filter((e) => e.session.listenerCount === 0);
+  const pool = closed.length > 0 ? closed : candidates;
   const oldest = pool.reduce((a, b) => (b.lastActivity < a.lastActivity ? b : a));
   return { kind: "end", taskId: oldest.taskId };
 }
@@ -50,8 +53,8 @@ export function requireRoom(entries: Iterable<RoomEntry>, self: string, limit: n
 }
 
 /** Ends one resting chat through `end` when the limit is reached; throws `too_many_chats` when every chat works. Never async: the caller registers its start right after. */
-export function makeRoom(entries: Iterable<RoomEntry>, self: string, limit: number, end: (taskId: string) => void): void {
-  const verdict = pickToMakeRoom(entries, self, limit);
+export function makeRoom(entries: Iterable<RoomEntry>, self: string, limit: number, end: (taskId: string) => void, remoteOn?: (taskId: string) => boolean): void {
+  const verdict = pickToMakeRoom(entries, self, limit, remoteOn);
   if (verdict.kind === "end") end(verdict.taskId);
   else if (verdict.kind === "full") {
     const n = verdict.working;

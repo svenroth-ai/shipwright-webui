@@ -14,18 +14,19 @@
 //   agent      plays one agent task (status lines of the real CLI, constructed from the field lists), ~2 s while it runs
 //   shell      leaves a background shell running after the turn   shellstop  the shell ends (an empty background list)
 //   team       a background shell and an agent in one activity group; the agent runs ~6 s and has its own transcript file
-// Control requests (interrupt, set_model, set_permission_mode, initialize, remote_control) are answered like the real CLI.
+//   elsewhere  a Write permission request that is decided elsewhere after ~2.5 s (control_cancel_request); the turn goes on
+//   publish    a repository change, two pull request lines and a notice (each sent twice), then a reply
+// Control requests are answered like the real CLI; an interrupt first withdraws every open request (control_cancel_request, turn ends error_during_execution).
 // `remote_control` on answers with a session address `https://claude.ai/code/session_FIXTURE` and then prints bridge_state ready and connected;
 // a title with "[remote-off-refuse]" refuses the switch-off (the bridge stays up); a task title with "[remote-refuse]" answers it with an error instead, one with "[remote-message]" sends a message "from the phone" 700 ms after connecting
 // (command_lifecycle queued and started, init, the user line with the announced uuid, a reply, the result, command_lifecycle completed).
-// `initialize` answers with a small fixed command list; it stays unanswered when the task title contains
-// "[no-commands]" or SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE=1 (the "no list" case).
-// On the isolated browser stack every start adds "<session> resume|new" to <home>/.claude/fake-claude-starts.log (which processes ran).
-// stdin EOF ends the process with code 0.
+// `initialize` answers with a fixed command list; unanswered with "[no-commands]" in the title or SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE=1.
+// On the isolated browser stack every start adds "<session> resume|new" to <home>/.claude/fake-claude-starts.log. stdin EOF: exit 0.
 import { createInterface } from "node:readline";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { commandList, publishedLines } from "./fake-claude-data.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
@@ -87,34 +88,19 @@ async function say(text, parts = 3) {
   record({ type: "assistant", message: { id: msg, role: "assistant", content: [{ type: "text", text }] } }); // like the real CLI's transcript: the earlier conversation reads it back
   out({ type: "stream_event", event: { type: "message_stop" } });
 }
-function ask(toolName, input) {
-  const requestId = id("req");
+function ask(toolName, input, requestId = id("req")) {
   out({ type: "control_request", request_id: requestId, request: { subtype: "can_use_tool", tool_name: toolName, input, tool_use_id: id("toolu"), ...(toolName === "Write" ? { permission_suggestions: [{ type: "setMode", mode: "acceptEdits", destination: "session" }] } : {}) } });
   return new Promise((resolve) => waiting.set(requestId, resolve));
 }
 
-// What `initialize` answers (unit 3b, E-16). Descriptions are plain text; the account data a real answer carries is not imitated.
-const COMMANDS = [
-  { name: "my-skill", description: "A skill with a hint", argumentHint: "<topic>" },
-  { name: "demo:review", description: "A plugin command" },
-  { name: "project-cmd", description: "The project's own command", source: "project" },
-  { name: "compact", description: "Summarise the conversation", argumentHint: "[focus]", builtin: true },
-  { name: "context", description: "Show the context usage", builtin: true },
-  { name: "clear", description: "Clear the conversation", builtin: true, aliases: ["reset", "new"] },
-  { name: "config", description: "Change settings", builtin: true },
-  { name: "rename", description: "Rename the session", builtin: true },
-  { name: "doctor", description: "Check the installation", builtin: true },
-  { name: "recap", description: "Recap the conversation so far", builtin: true },
-  { name: "goal", description: "Set a goal for the session", argumentHint: "[goal]", builtin: true },
-  { name: "skill-doctor", description: "Show the loaded skills", builtin: true },
-  { name: "reload-skills", description: "Reload the skills", builtin: true },
-  { name: "usage-credits", description: "Open the credits page", builtin: true, aliases: ["credits"] },
-];
-// A title with "[many-commands]" advertises 41 more skills (one with a very long name) (a list that has to scroll on a short screen).
-const MANY = (flag("--name") ?? "").includes("[many-commands]");
-if (MANY) for (let i = 1; i <= 40; i++) COMMANDS.push({ name: `bulk-${String(i).padStart(2, "0")}`, description: `Bulk skill number ${i}` });
-// ...and one name that does not fit a phone row, with a hint and a description (the name must win the space).
-if (MANY) COMMANDS.push({ name: "demo-plugin:a-very-long-command-name-for-phones", description: "A long description that has to give way first", argumentHint: "<some argument>" });
+/** The CLI takes a request back: the line it prints, and the turn's side of it. */
+function withdraw(requestId) {
+  out({ type: "control_cancel_request", request_id: requestId });
+  waiting.get(requestId)?.({ withdrawn: true });
+  waiting.delete(requestId);
+}
+
+const COMMANDS = commandList(flag("--name") ?? "");
 const noInitialize = process.env.SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE === "1" || (flag("--name") ?? "").includes("[no-commands]");
 const LOCAL_ANSWERS = { "/recap": "Recap: you said hello.", "/goal": "Goal set.", "/skill-doctor": "Skills loaded: my-skill, demo:review", "/reload-skills": "Skills reloaded." };
 const isLocal = (text) => ["/context", "/compact", ...Object.keys(LOCAL_ANSWERS)].includes(text.trim().split(/\s+/)[0]);
@@ -169,6 +155,7 @@ async function turn(text) {
     const input = { file_path: "hello.txt", content: "hi" };
     const toolId = id("toolu");
     const decision = await ask("Write", input);
+    if (decision.withdrawn) return result("error_during_execution");
     if (decision.behavior === "allow") {
       out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Write", input }] } });
       out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "File created", is_error: false }] } });
@@ -177,10 +164,22 @@ async function turn(text) {
   } else if (word === "ask") {
     const questions = [{ question: "Which colour?", header: "Colour", multiSelect: false, options: [{ label: "Red", description: "r" }, { label: "Green", description: "g" }] }];
     const decision = await ask("AskUserQuestion", { questions });
+    if (decision.withdrawn) return result("error_during_execution");
     await say(`you chose ${JSON.stringify(decision.updatedInput?.answers ?? {})}`);
   } else if (word === "plan") {
     const decision = await ask("ExitPlanMode", { plan: "1. do the thing" });
+    if (decision.withdrawn) return result("error_during_execution");
     await say(decision.behavior === "allow" ? "plan approved" : "keep planning");
+  } else if (word === "elsewhere") {
+    const requestId = id("req");
+    const answered = ask("Write", { file_path: "elsewhere.txt", content: "hi" }, requestId);
+    await Promise.race([answered, sleep(2500)]);
+    if (waiting.has(requestId)) withdraw(requestId);
+    await sleep(1500);
+    await say("Decided elsewhere, carrying on.");
+  } else if (word === "publish") {
+    for (const line of publishedLines(process.cwd())) out(line);
+    await say("Published.");
   } else if (word === "agent") {
     // Shapes of the task_* lines are constructed from the field lists of the spec, not captured.
     const toolId = id("toolu");
@@ -292,7 +291,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       return;
     }
     if (sub === "remote_control") return remoteControl(m);
-    if (sub === "interrupt") { interrupted = true; for (const [k, r] of waiting) { r({ behavior: "deny", message: "interrupted" }); waiting.delete(k); } }
+    if (sub === "interrupt") { interrupted = true; for (const k of Array.from(waiting.keys())) withdraw(k); }
     if (sub === "set_model") model = m.request.model;
     if (sub === "set_permission_mode") mode = m.request.mode;
     out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: sub === "set_model" ? { model } : sub === "set_permission_mode" ? { mode } : sub === "interrupt" ? { still_queued: [] } : {} } });

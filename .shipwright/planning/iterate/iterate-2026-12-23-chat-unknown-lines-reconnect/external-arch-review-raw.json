@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "1. **The question, answered in one sentence.** Yes \u2014 the change maps four unknown protocol lines onto machinery that already exists (item states, notices, ignore set) and adds only one small new state (`withdrawn`), which is the smallest thing that would do.\n\n2. **The smallest thing that would do.** Option 1 plus A: a `withdrawn` value on the existing decision-state enum (server + wire mirror), two new bounded notice sources on the existing notice mechanism, one ignored kind, a single held send in the existing send hook, one more sort key in the existing eviction function. Nothing new needs to run: no job, no service, no store, no replay path.\n\n3. **What it costs to keep.** The permanent obligations are: (a) every future client build must treat an unknown decision state as decided, forever \u2014 the risk section already names this and it is the one real ongoing invariant; (b) the `withdrawn`/notice wire shape is now part of the protocol contract and its drift guard; (c) the held-send path must be reasoned about in every future change to the socket lifecycle. All three are small but real.\n\n4. **What it forecloses.** None identified. Option 2's dedicated event strip would have foreclosed cheap notice reuse; option 1 keeps that open. The `withdrawn` state does not block a future richer \"request resolved elsewhere\" display \u2014 it can carry detail later.\n\n5. **Findings.**\n\n- Category: proportionality\n- Severity: low\n- Finding: H-1 and G-1 are investigation tasks bundled into a mechanism-adding change; their outcomes (\"report; fix only if\") are not standing mechanisms, but they widen the diff and the review surface for no permanent gain.\n- Suggestion: keep them, but land them as a separate follow-up once the report exists; do not let a speculative fix ride the same change.\n\n- Category: existence\n- Severity: low\n- Finding: E-1, R-1, D-1 add no mechanism at all (one sort key, one layout, one placement) \u2014 correct as scoped; nothing to shrink.\n- Suggestion: none; ship as specified.\n\nThe rejected alternatives are correctly rejected: option 3 leaves a dead interactive card (a real correctness bug, not cosmetics), option 2 duplicates the notice mechanism, B is worse UX for the same state, C creates a second write path beside the guarded socket. Nothing here warrants a standing mechanism beyond the state value itself.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Yes.** Use the existing chat machinery for the CLI lines and hold one send in the mounted chat while its socket reconnects.\n2. **Smallest implementation.** Mark cancelled requests `withdrawn`, route publication and CLI notifications through the existing bounded notices, and ignore VCS status lines. Hold one send for up to ten seconds and pass it through the existing WebSocket path with its original client ID. Add Remote Control preference to the existing eviction order. Disabling Send is simpler but requires a second attempt and leaves the requested reconnect behavior unmet.\n3. **Ongoing cost.** Maintain the shared request state and session-scoped notice deduplication, keep the pending send tied to the mounted chat and socket lifecycle, and preserve the Remote Control preference when changing eviction policy.\n4. **What it forecloses.** none identified\n5. **Findings.** No findings.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "architecture",
+  "capture": {
+    "run_id": "iterate-2026-12-23-chat-unknown-lines-reconnect",
+    "at": "2026-12-23T07:07:09.278289+00:00"
+  },
+  "verdicts": {
+    "glm": "approve",
+    "openai": "approve"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=approve"
+  }
+}

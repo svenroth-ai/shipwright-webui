@@ -1,0 +1,104 @@
+{
+  "run_id": "iterate-2026-12-23-chat-unknown-lines-reconnect",
+  "date": "2026-12-23T09:54:52.861973Z",
+  "event_at": "2026-12-23T05:50:10.253639+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "branch": "iterate/chat-unknown-lines-reconnect",
+  "spec": ".shipwright/planning/iterate/2026-12-23-chat-unknown-lines-reconnect.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-23-chat-unknown-lines-reconnect",
+  "risk_flags": [
+    "touches_auth"
+  ],
+  "exemptions": {
+    "count": 1,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-session.requests.test.ts::stop writes an interrupt, expires what waits for the human and keeps the session usable::FR-01.86",
+        "reason_code": "tag-misfit"
+      }
+    ]
+  },
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A cancel line or Stop sets an open permission, question or plan to withdrawn; a late answer writes nothing to Claude Code; both race orders",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-unknown-lines.test.ts, server/src/chat/chat-session.requests.test.ts, client/e2e/flows/chat-unknown-lines.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "A withdrawn request shows the muted line 'Claude withdrew this request' without check mark or error colour; an unknown state shows a neutral line",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatLines.test.tsx, client/e2e/flows/chat-unknown-lines.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "A pull request report is one quiet line per address and action, GitHub mark on github.com, link only for https without sign-in data",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-unknown-lines.test.ts, client/src/components/chat/ChatLines.test.tsx, client/e2e/flows/chat-unknown-lines.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "No sign-in data and no claude.ai address reach a notice, also for unparseable, percent-encoded or hidden-character addresses",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-unknown-lines.test.ts (PASSED)"
+      },
+      {
+        "behavior": "A notice from Claude Code is one quiet line per key without the terminal hint; at most 20 per source; a repository change adds nothing",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-unknown-lines.test.ts, client/e2e/flows/chat-unknown-lines.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "A send pressed while the chat reconnects waits with the text in the field and goes out once when ready",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatPane.waiting.test.tsx + ChatPane.waiting.unconfirmed.test.tsx, client/e2e/flows/chat-unknown-lines.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "After ten seconds nothing was sent and the chat says so; connected at expiry it says to send again",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatPane.waiting.test.tsx + ChatPane.waiting.unconfirmed.test.tsx, client/e2e/flows/chat-unknown-lines.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Nothing unconfirmed is sent again by itself; a refused write waits; a refusal re-arms only when the socket goes away",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatPane.waiting.test.tsx + ChatPane.waiting.unconfirmed.test.tsx (PASSED)"
+      },
+      {
+        "behavior": "Running agents and shells stand side by side in one wrapping row below the working line, 44 px on touch",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatLines.test.tsx, client/e2e/flows/chat-unknown-lines.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "The status block stands in the conversation's column",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatLines.test.tsx, client/e2e/flows/chat-progress.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "A command step's description is its own line above the command, also for an empty command; other tools unchanged",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatLines.test.tsx, client/e2e/flows/chat-unknown-lines.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "At the process limit a resting chat with Remote Control on is ended last; a working chat is never ended",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-room.test.ts, server/src/chat/chat-manager.limit.test.ts (PASSED)"
+      }
+    ],
+    "counts": {
+      "testable": 12,
+      "tested": 12,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- --project=mobile-chromium --project=tablet-touch e2e/flows/chat-",
+    "exit_code": 0,
+    "tests_run": 171,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-unknown-lines-reconnect\\.shipwright\\runs\\iterate-2026-12-23-chat-unknown-lines-reconnect\\surface_verification.log",
+    "timestamp": "2026-12-23T09:44:52.584Z",
+    "attempts": 1
+  }
+}

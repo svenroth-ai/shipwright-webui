@@ -15,6 +15,7 @@
 .chat-detail .chat-step-result { margin: 0; }
 .chat-step-host .chat-detail .chat-step-result { max-height: none; }
 .chat-detail .chat-code-copy { color: var(--chat-muted); }
+.chat-detail-desc { margin: 0; color: var(--chat-muted); overflow-wrap: anywhere; }
 .chat-detail-note { margin: 0; color: var(--chat-muted); font-style: italic; }
 .chat-detail-recent { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 1px solid var(--chat-line-strong); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; overflow-wrap: anywhere; }
 

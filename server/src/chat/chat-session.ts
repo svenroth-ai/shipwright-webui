@@ -171,8 +171,8 @@ export class ChatSession {
     } else this.emit({ type: "status", meta: this.meta() });
   }
 
-  addNotice(text: string, level: "info" | "warn" | "error" = "info"): void {
-    this.add({ kind: "notice", id: `n-${randomUUID()}`, text, level });
+  addNotice(text: string, level: "info" | "warn" | "error" = "info", href?: string): void {
+    this.add({ kind: "notice", id: `n-${randomUUID()}`, text, level, ...(href ? { href } : {}) });
   }
 
   takeControl(requestId: string): ControlKind | undefined { return this.controls.take(requestId); }
@@ -191,7 +191,7 @@ export class ChatSession {
     for (const i of this.items) if (i.kind === "user" && i.queued) this.patch(i.id, { queued: false });
   }
 
-  expirePending(): void { for (const i of this.items) if ((i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending") this.patch(i.id, { state: "expired" }); }
+  expirePending(state: "expired" | "withdrawn" = "expired"): void { for (const i of this.items) if ((i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending") this.patch(i.id, { state }); }
 
   /** The CLI reported one line; returns a signal when the session must be ended (bypass, incompatible CLI). */
   feed(ev: CliEvent): SessionSignal | null { return this.reducer.handle(ev); }
@@ -225,7 +225,7 @@ export class ChatSession {
   /** Interrupt the turn. A request still waiting for the human cannot be answered afterwards. */
   interrupt(): string {
     this.assertLive();
-    this.expirePending();
+    this.expirePending("withdrawn"); // the CLI withdraws every open request on an interrupt (W-a)
     // No reset here: the CLI keeps printing the interrupted turn (its complete assistant line, block stops);
     // the result that follows resets, and end() covers a child that never answers.
     return this.controls.interrupt();

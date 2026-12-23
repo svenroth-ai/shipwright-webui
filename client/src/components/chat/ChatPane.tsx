@@ -21,6 +21,7 @@ import { useOlderPages } from "./useOlderPages";
 import { ChatAppearanceContext, useSharedChatAppearance } from "../../hooks/useChatAppearance";
 import { errorText } from "../../lib/chatRefusalText";
 import { useChatDraft } from "./useChatDraft";
+import { WAITING_TEXT } from "./useArmedSend";
 import { LOST_TEXT, WAIT_TEXT, stopTerminal, useChatSend } from "./useChatSend";
 import { useChatSocket } from "./useChatSocket";
 
@@ -78,8 +79,8 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
   const items = state.items;
   const older = useOlderPages(taskId, state.olderBefore, state.olderToken);
   useForgetLostSelection(state.ready, items, older.pages);
-  const chat = useChatSend({ taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal });
-  const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
+  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal });
+  const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
   const permission = useMemo(() => pendingPermission(items), [items]);
 
   if (sock.connection === "refused" && sock.refusal) {
@@ -118,10 +119,11 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
         onPlan={(id, decision) => act({ type: "plan", id, decision })}
       />
       <div className="chat-dock" data-testid="chat-dock">
-        {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect. Messages cannot be sent until the chat is back.</ChatNotice>}
+        {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect.{!hasUnconfirmed && " A message you send now goes out once the chat is back."}</ChatNotice>}
         {!connected && !everConnected.current && <ChatNotice testId="chat-connecting">Connecting...</ChatNotice>}
         {closedTask && <ChatNotice testId="chat-task-done">{errorText("task_done")}</ChatNotice>}
         {endedNote && <ChatNotice testId="chat-ended" onDismiss={() => setEndedNote(null)}>{endedNote}</ChatNotice>}
+        {waiting && <ChatNotice testId="chat-waiting" action={{ label: "Cancel", testId: "chat-waiting-cancel", onClick: cancelWaiting }}>{WAITING_TEXT}</ChatNotice>}
         {problem && (
           <ChatNotice
             level="error"
@@ -138,7 +140,8 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
           meta={state.meta}
           commands={state.commands}
           ready={ready && !closedTask}
-          sending={pending !== null || holdUnconfirmed}
+          canSubmit={!closedTask}
+          sending={pending !== null || holdUnconfirmed || waiting}
           onSend={send}
           onStop={() => act({ type: "stop" })}
           onCancelStart={() => act({ type: "end" })}

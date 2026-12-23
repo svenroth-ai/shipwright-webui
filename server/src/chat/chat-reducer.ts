@@ -64,6 +64,9 @@ export class CliEventReducer {
       case "task": this.tasks.apply(this.s, ev); return null;
       case "background_tasks": this.s.st.setBackground(ev.tasks); return null;
       case "activity": if (ev.text === null || this.s.isRunning) this.s.st.setActivity(ev.text); return null; // a text between turns would be stale at the next one (C-5)
+      case "request_withdrawn": this.onWithdrawn(ev.requestId); return null;
+      case "published": this.addSourced(this.s.st.publishedNotice(ev)); return null;
+      case "cli_notice": this.addSourced(this.s.st.cliNotice(ev)); return null;
       case "diagnostic": this.s.noteUnknown(ev.reason, ev.sample); return null;
       case "ignored": return null;
     }
@@ -197,6 +200,16 @@ export class CliEventReducer {
     } else {
       this.s.add({ kind: "permission", id, toolName: ev.toolName, input: ev.input, state: "pending", ...(ev.description ? { description: ev.description } : {}), ...(ev.suggestions ? { suggestions: ev.suggestions } : {}), ...mark });
     }
+  }
+
+  /** The CLI took a request back: an open one can no longer be answered; anything else is left as it is (W-b). */
+  private onWithdrawn(requestId: string): void {
+    const item = this.s.getItem(`${REQ_PREFIX}${requestId}`);
+    if (item && (item.kind === "permission" || item.kind === "question" || item.kind === "plan") && item.state === "pending") this.s.patch(item.id, { state: "withdrawn" });
+  }
+
+  private addSourced(notice: { text: string; href?: string } | null): void {
+    if (notice) this.s.addNotice(notice.text, "info", notice.href);
   }
 
   private onControlResponse(ev: Extract<CliEvent, { kind: "control_response" }>): void {

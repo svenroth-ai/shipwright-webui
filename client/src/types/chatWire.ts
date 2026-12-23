@@ -15,7 +15,7 @@ export function isChatMode(value: unknown): value is ChatMode {
 /** idle: no turn (a process may or may not exist). starting: the child is spawned, no init yet. running: system/init until result. ended: the child is gone. */
 export type ChatStatus = "starting" | "idle" | "running" | "ended";
 
-export type DecisionState = "pending" | "allowed" | "denied" | "answered" | "approved" | "rejected" | "expired";
+export type DecisionState = "pending" | "allowed" | "denied" | "answered" | "approved" | "rejected" | "expired" | "withdrawn";
 
 export interface ChatQuestion {
   question: string;
@@ -32,7 +32,7 @@ export type ChatItem =
   | { kind: "permission"; id: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; state: DecisionState; message?: string; truncated?: boolean; remote?: true }
   | { kind: "question"; id: string; questions: ChatQuestion[]; state: DecisionState; answers?: Record<string, string>; truncated?: boolean; remote?: true }
   | { kind: "plan"; id: string; plan: string; input: Record<string, unknown>; state: DecisionState; truncated?: boolean; remote?: true }
-  | { kind: "notice"; id: string; text: string; level: "info" | "warn" | "error" };
+  | { kind: "notice"; id: string; text: string; level: "info" | "warn" | "error"; href?: string };
 
 export type ChatItemKind = ChatItem["kind"];
 

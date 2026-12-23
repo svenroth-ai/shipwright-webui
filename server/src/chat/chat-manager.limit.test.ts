@@ -279,3 +279,18 @@ describe("the idle sweep ends a resting chat whose task the chat may no longer r
     }
   });
 });
+
+// @covers FR-01.86
+describe("Remote Control at the limit (E-1)", () => {
+  it("the manager keeps the chat with Remote Control on and ends the other one, though it is the newer", async () => {
+    const { h, mgr } = setup(2);
+    const a = await startChat(h, mgr, "t1");
+    h.state.clock += 1000;
+    const b = await startChat(h, mgr, "t2");
+    mgr.remote.set("t1", true);
+    a.detach(); b.detach();
+    await startChat(h, mgr, "t3", false);
+    expect(a.child.killed).toBe(false);
+    expect(b.child.killed).toBe(true);
+  });
+});

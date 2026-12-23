@@ -1,0 +1,495 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-23-chat-unknown-lines-reconnect",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T07:15:04.845966+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "The withdrawal race isn't fully closed on the server. The mini-plan says the pending-answer bookkeeping is dropped on withdrawal, but a `control_response` arriving on the wire concurrently with `control_cancel_request` (two tabs, ordering by which frame the server processes first) needs a defined outcome. The spec says a late answer for a withdrawn item is \"refused like an answer to any decided item\" — make sure the refusal path for withdrawn reuses the same code as the decided-item refusal, not a new branch, so the two orders are both covered by one test.",
+          "suggestion": "One test per ordering (withdraw-then-answer, answer-then-withdraw) against the session, asserting nothing is written to the child in either order.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk ·",
+          "file": null,
+          "line": null,
+          "finding": "S-1 waiting send interacts with the existing \"unconfirmed send\" rule, which the plan keeps but doesn't reconcile. If a send is unconfirmed (sent, no ack) and the socket drops, is the next send allowed to wait (slotting into the one waiting-send slot) or blocked by the unconfirmed rule? The plan's \"the existing rules for a pending send and an unconfirmed send stay\" plus \"never more than one waiting send; a second press is ignored\" leaves the unconfirmed-while-disconnected case ambiguous — the user could see neither a resend nor a queue.",
+          "suggestion": "State explicitly: an unconfirmed send keeps priority; a new send while one is unconnected-and-unconfirmed is refused with the existing problem, not queued.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security ·",
+          "file": null,
+          "line": null,
+          "finding": "The https-only link check is done on the client (`new URL(href).protocol === \"https:\"`). Older clients (per the plan's own drift risk) will receive `href` before they know the rule, and any client regression silently turns an untrusted `http:`/`javascript:`-adjacent value into a link. The value originates from command output.",
+          "suggestion": "Also validate protocol server-side before putting the value in the `href` field (send the field only when it parses as `https:`), so the wire never carries a linkable non-https address. Client check stays as defense in depth.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "The once-per-key notice sets are cleared \"when the session ends\", but notices are replayed on reconnect (the plan relies on existing replay). If the replay path reads from the same bounded set, a key seen before disconnect won't re-appear after reconnect — probably fine — but if replay is a separate log, the \"cleared on session end\" set and the replay list can disagree. Also: `code_change_published` can carry the same `url` with a changed `action` (e.g. opened → merged); one notice per `url` for the session means the user never learns the PR was merged.",
+          "suggestion": "Confirm the dedupe set and the replay buffer are the same structure or derive one from the other; consider whether keying `published` by `url`+`action` (still bounded) better matches \"created or touched\".",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "W-1/W-2 cover the pending item, but a withdrawal can also race a decided elsewhere flow: `control_cancel_request` for an id the server already answered normally (state `approved`/`denied`) is specified as a no-op — good — but the sticky card on the client may already be gone. Ensure the client renders the muted line for an item that goes pending → withdrawn while the user's finger is on the answer button (optimistic send already in flight) without flashing an error for the refused answer.",
+          "suggestion": "Browser spec: withdraw while an answer press is in flight; expect the muted line, no error toast.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "notification` text clipping + the trailing ` · ctrl+<key> to ...` strip: if clipping happens before the hint strip, a long text can clip such that the regex no longer matches and a partial hint survives (or worse, the hint is all that's left). Order matters.",
+          "suggestion": "Strip the hint first, then clip; add a test with text just over the clip length ending in a hint.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency ·",
+          "file": null,
+          "line": null,
+          "finding": "E-1 requires `RoomEntry.session` to expose a Remote Control flag. If that flag lives on a mutable switch the operator can flip mid-session, the eviction pick (pure function) needs the value read at pick time, and a chat picked then disabled before the kill lands changes the semantics silently. Probably acceptable; just note where the flag is read.",
+          "suggestion": "Read the flag once inside the pick; document that a flip during eviction is not re-evaluated.  Overall assessment: The approach is sound — reusing the existing item-patch and notice machinery instead of a new frame type is the right call, and the plan already names its hardest races. The gaps are mostly about pinning the ambiguous orderings (unconfirmed-vs-waiting send, answer-vs-withdraw, hint-strip-vs-clip) with tests rather than new design.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "Socket `ready` alone does not establish that the current task can accept a send. The socket can close between the readiness check and the write, or disconnect after the write but before acknowledgment. The plan leaves the handoff between the waiting frame and the existing unconfirmed-send state unspecified, so either race can lose a draft or duplicate a message.",
+          "suggestion": "Drain the waiting frame through the existing send path once the current task’s socket is ready and the existing send guards pass. Keep the frame and its client ID if the write cannot be made. After a successful write, move it to the existing unconfirmed state and reconcile it using the existing acknowledgment rules. Verify where the server deduplicates client IDs before allowing any retry after an ambiguous write. Test disconnects on both sides of the write and ensure timeout and reconnect cannot both resolve the same waiting frame.  2. Category — risk | Severity — medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The withdrawal plan covers late answers after the item changes state, but leaves open an answer already in flight. If the answer handler yields between checking `pending` and writing to the CLI, clearing the bookkeeping in the cancel handler may leave that write scheduled.",
+          "suggestion": "Verify that the final pending check and write are serialized with withdrawal. Add a test where an answer is queued, the cancellation is processed first, and no `control_response` reaches the child.  3. Category — edge-case | Severity — medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The parser treats notification text as the required field, but deduplication also requires a valid `key`. The shared set can also suppress unrelated notices if a notification key equals a published URL. Clipping identities before deduplication can make distinct inputs with the same prefix collide.",
+          "suggestion": "Require a nonempty string `key` for notifications and drop text that becomes empty after stripping the terminal hint. Namespace the two notice kinds in the shared set and keep identity handling separate from display clipping. Specify what happens when the set fills, since evicting an identity allows its notice to appear again in the same session.  4. Category — dependency | Severity — medium",
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "The unknown-state fallback in the new client cannot change how an already-mounted older bundle interprets `withdrawn`. The card can remain actionable in that tab even when the server correctly refuses its answer.",
+          "suggestion": "Check the previous client’s card and answer predicates before relying on wire compatibility. If they do not already require `state === \"pending\"`, use the existing client refresh or version mechanism for the rollout and verify server-side refusal from a stale tab.  Reusing the existing item patches, notices, and eviction ordering is proportionate. Resolve the send lifecycle and notice identity rules before implementation, and verify that withdrawal is enforced across concurrent answers and stale clients.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T07:15:04.571932+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] **Findings**\n\n- Category: risk · Severity: medium\n  Finding: The withdrawal race isn't fully closed on the server. The mini-plan says the pending-answer bookkeeping is dropped on withdrawal, but a `control_response` arriving on the wire *concurrently* with `control_cancel_request` (two tabs, ordering by which frame the server processes first) needs a defined outcome. The spec says a late answer for a withdrawn item is \"refused like an answer to any decided item\" — make sure the refusal path for withdrawn reuses the same code as the decided-item refusal, not a new branch, so the two orders are both covered by one test.\n  Suggestion: One test per ordering (withdraw-then-answer, answer-then-withdraw) against the session, asserting nothing is written to the child in either order.\n\n- Category: risk · Severity: medium\n  Finding: S-1 waiting send interacts with the existing \"unconfirmed send\" rule, which the plan keeps but doesn't reconcile. If a send is unconfirmed (sent, no ack) and the socket drops, is the next send allowed to *wait* (slotting into the one waiting-send slot) or blocked by the unconfirmed rule? The plan's \"the existing rules for a pending send and an unconfirmed send stay\" plus \"never more than one waiting send; a second press is ignored\" leaves the unconfirmed-while-disconnected case ambiguous — the user could see neither a resend nor a queue.\n  Suggestion: State explicitly: an unconfirmed send keeps priority; a new send while one is unconnected-and-unconfirmed is refused with the existing problem, not queued.\n\n- Category: security · Severity: low\n  Finding: The https-only link check is done on the client (`new URL(href).protocol === \"https:\"`). Older clients (per the plan's own drift risk) will receive `href` before they know the rule, and any client regression silently turns an untrusted `http:`/`javascript:`-adjacent value into a link. The value originates from command output.\n  Suggestion: Also validate protocol server-side before putti […truncated]\n\n[openai] 1. **Category — risk | Severity — high**  \n   **Finding:** Socket `ready` alone does not establish that the current task can accept a send. The socket can close between the readiness check and the write, or disconnect after the write but before acknowledgment. The plan leaves the handoff between the waiting frame and the existing unconfirmed-send state unspecified, so either race can lose a draft or duplicate a message.  \n   **Suggestion:** Drain the waiting frame through the existing send path once the current task’s socket is ready and the existing send guards pass. Keep the frame and its client ID if the write cannot be made. After a successful write, move it to the existing unconfirmed state and reconcile it using the existing acknowledgment rules. Verify where the server deduplicates client IDs before allowing any retry after an ambiguous write. Test disconnects on both sides of the write and ensure timeout and reconnect cannot both resolve the same waiting frame.\n\n2. **Category — risk | Severity — medium**  \n   **Finding:** The withdrawal plan covers late answers after the item changes state, but leaves open an answer already in flight. If the answer handler yields between checking `pending` and writing to the CLI, clearing the bookkeeping in the cancel handler may leave that write scheduled.  \n   **Suggestion:** Verify that the final pending check and write are serialized with withdrawal. Add a test where an answer is queued, the cancellation is processed first, and no `control_response` reaches the child.\n\n3. **Category — edge-case | Severity — medium**  \n   **Finding:** The parser treats notification text as the required field, but deduplication also requires a valid `key`. The shared set can also suppress unrelated notices if a notification key equals a published URL. Clipping identities before deduplication can make distinct inputs with the same prefix collide.  \n   **Suggestion:** Require a nonempty string `key` for notifications and drop te […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T09:31:45.507869+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25",
+      "reviewer_notes": "Verdict on the whole diff at this pin: no open findings. The delta is limited to the stylesheet, one class-fence line and one browser assertion, and matches K-5. Review by reading only: I ran no tests and no browser, so the distances above are calculated from the CSS, not measured. No separate external review was run. No architecture-rules block exists in .shipwright/agent_docs/conventions.md, so there were no declared rules to check. No reducibility finding meets the contract.",
+      "payload_sha256": "b8126e10d6dc2f188b93bbac9dad3c3405cdbaeb048cf9229ce034ad5967e0c4",
+      "payload_reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-session.requests.test.ts::stop writes an interrupt, expires what waits for the human and keeps the session usable::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T09:31:45.977656+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25",
+      "payload_sha256": "4aa7d3caebdd98c24773d7dbc1ce93378400fa1d5beeb458c45f7e3f1f33a33c",
+      "payload_reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 12,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/chat/chat-session-status.ts (~line with `addressOf`, `/claude\\.ai/i.test(url)`)",
+          "line": null,
+          "finding": "The claude.ai redaction falls back to a substring test of the whole URL, so any link that merely contains \"claude.ai\" anywhere — e.g. `https://github.com/o/claude.ai-docs/pull/1` — is replaced with `[address]` even though it is neither claude.ai nor a Remote Control address. Legitimate PR links get silently redacted.",
+          "suggestion": "Apply the substring test only to `parsed.hostname` (and its `.claude.ai` suffix), not to the raw URL string; drop the raw-URL regex or restrict it to the case where the URL does not parse.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "client/src/components/chat/ChatPane.tsx:143 (`canSubmit={!closedTask}`)",
+          "line": null,
+          "finding": "S-a defines `canSubmit` as \"task not closed, connection not refused, nothing pending or waiting\". The pane omits \"connection not refused\" (and leans on `sending` for pending/waiting). If the composer is ever rendered while the socket is refused, the Send button is enabled but `send()` silently no-ops — no waiting note, no problem line; previously the button was at least disabled (`ready`). This needs either an early return for the refusal path (verify it exists) or `canSubmit={!closedTask && sock.connection !== \"refused\"}`.",
+          "suggestion": "Add the refused check to the prop (or confirm and document that the composer never renders on refusal).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/chat/chat-session-status.ts (`cliNotice`)",
+          "line": null,
+          "finding": "The dedupe fallback key for a notice without `key` is the clipped text (500 chars). Two genuinely different long notices whose first 500 characters agree are deduped into one; N-b says the fallback is \"the cleaned text\", which need not be the display clip.",
+          "suggestion": "Use a longer (or unclipped, control-stripped) text for the seen-set key, distinct from the display clip.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/chat/useChatSend.ts (session_ended re-arm, `armed.arm({...needsFresh: true})`)",
+          "line": null,
+          "finding": "arm()` unconditionally overwrites any existing armed intent. If the user has already pressed Send while disconnected (a new waiting intent armed) and a `session_ended` refusal for an older in-flight send then arrives, the user's new waiting send is silently replaced by the old one (different clientId and possibly different text).",
+          "suggestion": "Only re-arm when no intent is currently armed, or drop the old intent's bookkeeping explicitly and surface the replacement.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/chat/useChatSend.ts (armed-send effect deps)",
+          "line": null,
+          "finding": "The effect deps include `draft.text` and `draft.uploading` but not `draft.paths()`. Attaching an image while a send is waiting does not re-run the effect, so an armed send whose field became empty-except-image stays armed until an unrelated re-render (and `hasContent()` at that later moment is what saves it, only by luck of another dep changing).",
+          "suggestion": "Include the attachment count (or a cheap hash of `draft.paths()`) in the dependency list.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/src/components/chat/ChatLines.test.tsx (\"the running strip stands side by side (R)\")",
+          "line": null,
+          "finding": "The strip test only greps the CSS files with regexes; it validates neither the one-row layout nor the 44 px touch target against the rendered component, and would pass if the classes were applied to the wrong elements. The e2e spec covers it on real browsers, so this is a gap in the unit layer only.",
+          "suggestion": "Acceptable if the e2e is guaranteed to run; otherwise add a rendered-layout check or note the reliance on the browser spec.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": null,
+          "line": null,
+          "finding": "H-1 and G-1 are report-only investigations, but no report artifact is visible in the diff. If the report ships outside the diff, this is fine; otherwise the deliverable is missing.",
+          "suggestion": "Confirm the investigation notes accompany the change.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "[useChatSend.ts](client/src/components/chat/useChatSend.ts#L174)",
+          "line": 174,
+          "finding": "If the socket closes after the last render marked it ready but before Send or Enter writes the frame, `sock.send()` can return `false`. The draft stays, but the send intent is discarded and reconnecting does nothing. This leaves the reconnect race that S-c and S-d are meant to handle.",
+          "suggestion": "Reserve the client ID before attempting the write. If the socket refuses the write, arm the intent with that ID and add a pane test where the first write fails despite the rendered state being ready.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "[useChatSend.ts](client/src/components/chat/useChatSend.ts#L199)",
+          "line": 199,
+          "finding": "A waiting press reserves a new client ID, but the flush can substitute the ID of an earlier unconfirmed send. The snapshot check looks up the reserved ID while the outgoing frame can carry a different one. The test for an unchanged unconfirmed draft explicitly expects this substitution, contrary to S-b and S-d.",
+          "suggestion": "Resolve whether the press is a retry when arming it. Use the intent’s stored ID for both snapshot reconciliation and transmission, and test that editing the draft while waiting does not silently switch IDs.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security",
+          "file": "[chat-session-status.ts](server/src/chat/chat-session-status.ts#L45)",
+          "line": 45,
+          "finding": "The plain-text fallback can expose sign-in data from an invalid URL. If parsing fails because of an invalid port and the userinfo contains whitespace, the fallback regex cannot match across that whitespace, so the credentials reach the notice text. N-c requires stripping sign-in data even when the address cannot be linked.",
+          "suggestion": "Replace unparseable addresses with an address placeholder when their authority appears to contain userinfo. Add a test that checks that neither the username nor the password reaches the wire.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "[chat-session-status.ts](server/src/chat/chat-session-status.ts#L134)",
+          "line": 134,
+          "finding": "Notification deduplication uses the clipped, redacted display form of the key. Two distinct keys with the same first 200 characters collapse to one, suppressing the second notice before the source reaches its cap. Publication deduplication has the same problem for long addresses at line 121.",
+          "suggestion": "Derive bounded identities from the complete source keys or address/action pairs. Apply display clipping separately and test distinct identities that share a long prefix.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "[StepDetail.tsx](client/src/components/chat/StepDetail.tsx#L23)",
+          "line": 23,
+          "finding": "descriptionOf()` requires the main input to be a non-empty string. A Bash step with `{ command: \"\", description: \"Check the build\" }` therefore still prints the description inside the input block. D-a conditions this behavior on the tool’s designated main field and the description’s value.",
+          "suggestion": "Determine eligibility from the designated field and remove the extracted description from both the main-field and JSON fallback representations.  Ship-with-fixes. The supplied change also contains no investigation results for H-1 or G-1, so the header behavior and the same-site plain-HTTP GET without an Origin header remain unverified in this review.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T08:04:23.761615+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: bug\n  Severity: medium\n  File: server/src/chat/chat-session-status.ts (~line with `addressOf`, `/claude\\.ai/i.test(url)`)\n  Finding: The claude.ai redaction falls back to a substring test of the *whole* URL, so any link that merely contains \"claude.ai\" anywhere — e.g. `https://github.com/o/claude.ai-docs/pull/1` — is replaced with `[address]` even though it is neither claude.ai nor a Remote Control address. Legitimate PR links get silently redacted.\n  Suggestion: Apply the substring test only to `parsed.hostname` (and its `.claude.ai` suffix), not to the raw URL string; drop the raw-URL regex or restrict it to the case where the URL does not parse.\n\n- Category: spec\n  Severity: medium\n  File: client/src/components/chat/ChatPane.tsx:143 (`canSubmit={!closedTask}`)\n  Finding: S-a defines `canSubmit` as \"task not closed, connection not refused, nothing pending or waiting\". The pane omits \"connection not refused\" (and leans on `sending` for pending/waiting). If the composer is ever rendered while the socket is refused, the Send button is enabled but `send()` silently no-ops — no waiting note, no problem line; previously the button was at least disabled (`ready`). This needs either an early return for the refusal path (verify it exists) or `canSubmit={!closedTask && sock.connection !== \"refused\"}`.\n  Suggestion: Add the refused check to the prop (or confirm and document that the composer never renders on refusal).\n\n- Category: edge-case\n  Severity: low\n  File: server/src/chat/chat-session-status.ts (`cliNotice`)\n  Finding: The dedupe fallback key for a notice without `key` is the *clipped* text (500 chars). Two genuinely different long notices whose first 500 characters agree are deduped into one; N-b says the fallback is \"the cleaned text\", which need not be the display clip.\n  Suggestion: Use a longer (or unclipped, control-stripped) text for the seen-set key, distinct from the display clip.\n\n- Category: edge-case\n  Severity: low\n  […truncated]\n\n[openai] - Category: bug\n  Severity: high\n  File: [useChatSend.ts](client/src/components/chat/useChatSend.ts#L174):174  \n  Finding: If the socket closes after the last render marked it ready but before Send or Enter writes the frame, `sock.send()` can return `false`. The draft stays, but the send intent is discarded and reconnecting does nothing. This leaves the reconnect race that S-c and S-d are meant to handle.  \n  Suggestion: Reserve the client ID before attempting the write. If the socket refuses the write, arm the intent with that ID and add a pane test where the first write fails despite the rendered state being ready.\n\n- Category: spec\n  Severity: medium\n  File: [useChatSend.ts](client/src/components/chat/useChatSend.ts#L199):199  \n  Finding: A waiting press reserves a new client ID, but the flush can substitute the ID of an earlier unconfirmed send. The snapshot check looks up the reserved ID while the outgoing frame can carry a different one. The test for an unchanged unconfirmed draft explicitly expects this substitution, contrary to S-b and S-d.  \n  Suggestion: Resolve whether the press is a retry when arming it. Use the intent’s stored ID for both snapshot reconciliation and transmission, and test that editing the draft while waiting does not silently switch IDs.\n\n- Category: security\n  Severity: medium\n  File: [chat-session-status.ts](server/src/chat/chat-session-status.ts#L45):45  \n  Finding: The plain-text fallback can expose sign-in data from an invalid URL. If parsing fails because of an invalid port and the userinfo contains whitespace, the fallback regex cannot match across that whitespace, so the credentials reach the notice text. N-c requires stripping sign-in data even when the address cannot be linked.  \n  Suggestion: Replace unparseable addresses with an address placeholder when their authority appears to contain userinfo. Add a test that checks that neither the username nor the password reaches the wire.\n\n- Category: bug\n  Severity: med […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T09:31:45.089262+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.86.AC79",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-room.ts:41",
+          "reason": "Resting chats without Remote Control form the candidate pool first, then no open page, then longest inactivity.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-reducer.ts:206",
+          "reason": "A cancel line or an interrupt sets an open request to withdrawn, late answers are refused with nothing written, and all three kinds show the muted withdrawn line.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-session-status.ts:129",
+          "reason": "There is one line per address and action, a link only for https without sign-in data, and the GitHub mark for github.com only.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-session-status.ts:141",
+          "reason": "The notice is shown once per key without the terminal hint, and vcs_state_changed adds no item or warning.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/useChatSend.ts:192",
+          "reason": "The press waits with the text in the field, goes out once when ready and expires after ten seconds with a not-sent text; beside an unconfirmed message it deliberately does not arm, as C-1 requires.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/styles/chat.css:223",
+          "reason": "The running list is still a wrapping flex row below the status line, now inside the conversation's column, and entries that open a step keep the 44 px minimum height on touch.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/StepDetail.tsx:22",
+          "reason": "The description is its own line above the input block and is left out of that block, also when the command is empty.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "99904687bcb11795e4022cd3f181bec6004c5c114b0d6de8e83caa1741c81e01",
+      "payload_reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/chat/chat-session-status.ts:48",
+              "line": null,
+              "finding": "addressOf() runs the claude.ai check on the raw address and strips control and bidirectional characters only afterwards, when it builds the shown text. A character hidden inside the name defeats the check and is then removed. Example, traced by reading and not executed: url \"http://example.com/?u=cla\\u0007ude.ai/code/session_abc\" matches neither namesClaude(url) nor namesClaude(parsed.href), is not https, and is shown as \"http://example.com/?u=claude.ai/code/session_abc\". The same happens with \\u202E and with an address that does not parse. No link is affected, only the text. The order was already there at d654a0feb and I missed it in my first pass. Fix: strip \\p{Bidi_Control} and \\p{Cc} from the address at the top of addressOf(), before parsing and before the checks, and add this case to the test table. — spec: .shipwright/planning/iterate/2026-12-23-chat-unknown-lines-reconnect.md:L120 (C-5: 'no link and no text carries a claude.ai address even inside a query') and :L72 (N-a: strip control and bidirectional characters first, then redact)",
+              "suggestion": ".shipwright/planning/iterate/2026-12-23-chat-unknown-lines-reconnect.md:L120 (C-5: 'no link and no text carries a claude.ai address even inside a query') and :L72 (N-a: strip control and bidirectional characters first, then redact)",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-23T08:25:03.319157+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"e3e3d2024990f50cd2ddf873ec16dc6571638629\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-unknown-lines-reconnect.md:L120 (C-5: 'no link and no text carries a claude.ai address even inside a query') and :L72 (N-a: strip control and bidirectional characters first, then redact)\",\"divergence\":\"addressOf() runs the claude.ai check on the raw address and strips control and bidirectional characters only afterwards, when it builds the shown text. A character hidden inside the name defeats the check and is then removed. Example, traced by reading and not executed: url \\\"http://example.com/?u=cla\\\\u0007ude.ai/code/session_abc\\\" matches neither namesClaude(url) nor namesClaude(parsed.href), is not https, and is shown as \\\"http://example.com/?u=claude.ai/code/session_abc\\\". The same happens with \\\\u202E and with an address that does not parse. No link is affected, only the text. The order was already there at d654a0feb and I missed it in my first pass. Fix: strip \\\\p{Bidi_Control} and \\\\p{Cc} from the address at the top of addressOf(), before parsing and before the checks, and add this case to the test table.\",\"diff_location\":\"server/src/chat/chat-session-status.ts:48\",\"kind\":\"unfaithful\"}],\"summary\":\"One divergence: the claude.ai check runs before hidden characters are stripped, so shown text can still carry a claude.ai address (C-5, N-a). It needs a contrived input and a small fix. C-1, C-2, C-3, C-4, C-6 and C-7 are met, and I found no other divergence in W, P, N, V, S, R, D, E. No tests were run. Builder decisions: (1) showing the lost-message text and not arming when a write is refused beside an unconfirmed send is correct: a socket that refuses the write is not ready, so C-1 takes priority over C-2. (2) The substring match after up to three rounds of percent decoding is acceptable for C-5; it can only over-redact. Non-blocking note: in client/src/components/chat/useChatSend.ts:104 and :195, needsFresh is cleared only when the effect re-runs while the chat is not sendable. If a session_ended refusal arrived in a later render than the closing 'ended' status, the re-armed send would not go out and would end after ten seconds as 'Not sent. Send it again.' The current server cannot produce that order: endTask closes the socket synchronously and sendFrame (server/src/chat/chat-ws.ts:43) drops frames on a closing socket. The text stays in the field in any case.\",\"ac_verdicts\":[{\"ac\":\"FR-01.86.AC79\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-room.ts:41\",\"reason\":\"Resting chats without Remote Control form the candidate pool first, then no open page, then longest inactivity.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-reducer.ts:206\",\"reason\":\"A cancel line or an interrupt sets an open request to withdrawn, late answers are refused with nothing written, and all three kinds show the muted withdrawn line.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-session-status.ts:128\",\"reason\":\"There is one line per address and action, a link only for https without sign-in data, and the GitHub mark for github.com; the cited divergence concerns shown text, which this criterion does not promise.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-session-status.ts:140\",\"reason\":\"The notice is shown once per raw key without the terminal hint, and vcs_state_changed adds no item or warning.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/useChatSend.ts:192\",\"reason\":\"The press waits with the text in the field, goes out once when ready and expires after ten seconds with a not-sent text; beside an unconfirmed message it deliberately does not arm, as binding amendment C-1 requires.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"client/src/styles […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "e3e3d2024990f50cd2ddf873ec16dc6571638629",
+          "payload_sha256": "702e8f28aa7271f3980b66f8bd283c148aaafc40c6bae20f64d18ec4c0c61a59",
+          "payload_reviewed_commit": "e3e3d2024990f50cd2ddf873ec16dc6571638629",
+          "rejection_reply": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"e3e3d2024990f50cd2ddf873ec16dc6571638629\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-unknown-lines-reconnect.md:L120 (C-5: 'no link and no text carries a claude.ai address even inside a query') and :L72 (N-a: strip control and bidirectional characters first, then redact)\",\"divergence\":\"addressOf() runs the claude.ai check on the raw address and strips control and bidirectional characters only afterwards, when it builds the shown text. A character hidden inside the name defeats the check and is then removed. Example, traced by reading and not executed: url \\\"http://example.com/?u=cla\\\\u0007ude.ai/code/session_abc\\\" matches neither namesClaude(url) nor namesClaude(parsed.href), is not https, and is shown as \\\"http://example.com/?u=claude.ai/code/session_abc\\\". The same happens with \\\\u202E and with an address that does not parse. No link is affected, only the text. The order was already there at d654a0feb and I missed it in my first pass. Fix: strip \\\\p{Bidi_Control} and \\\\p{Cc} from the address at the top of addressOf(), before parsing and before the checks, and add this case to the test table.\",\"diff_location\":\"server/src/chat/chat-session-status.ts:48\",\"kind\":\"unfaithful\"}],\"summary\":\"One divergence: the claude.ai check runs before hidden characters are stripped, so shown text can still carry a claude.ai address (C-5, N-a). It needs a contrived input and a small fix. C-1, C-2, C-3, C-4, C-6 and C-7 are met, and I found no other divergence in W, P, N, V, S, R, D, E. No tests were run. Builder decisions: (1) showing the lost-message text and not arming when a write is refused beside an unconfirmed send is correct: a socket that refuses the write is not ready, so C-1 takes priority over C-2. (2) The substring match after up to three rounds of percent decoding is acceptable for C-5; it can only over-redact. Non-blocking note: in client/src/components/chat/useChatSend.ts:104 and :195, needsFresh is cleared only when the effect re-runs while the chat is not sendable. If a session_ended refusal arrived in a later render than the closing 'ended' status, the re-armed send would not go out and would end after ten seconds as 'Not sent. Send it again.' The current server cannot produce that order: endTask closes the socket synchronously and sendFrame (server/src/chat/chat-ws.ts:43) drops frames on a closing socket. The text stays in the field in any case.\",\"ac_verdicts\":[{\"ac\":\"FR-01.86.AC79\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-room.ts:41\",\"reason\":\"Resting chats without Remote Control form the candidate pool first, then no open page, then longest inactivity.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-reducer.ts:206\",\"reason\":\"A cancel line or an interrupt sets an open request to withdrawn, late answers are refused with nothing written, and all three kinds show the muted withdrawn line.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-session-status.ts:128\",\"reason\":\"There is one line per address and action, a link only for https without sign-in data, and the GitHub mark for github.com; the cited divergence concerns shown text, which this criterion does not promise.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-session-status.ts:140\",\"reason\":\"The notice is shown once per raw key without the terminal hint, and vcs_state_changed adds no item or warning.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/useChatSend.ts:192\",\"reason\":\"The press waits with the text in the field, goes out once when ready and expires after ten seconds with a not-sent text; beside an unconfirmed message it deliberately does not arm, as binding amendment C-1 requires.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"client/src/styles/chat.css:223\",\"reason\":\"The running list is a wrapping flex row below the status line, and entries that open a step keep the 44 px minimum height on touch.\",\"weakens\":false},{\"ac\":\"item-7\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/StepDetail.tsx:22\",\"reason\":\"The description is its own line above the input block and is left out of that block, now also when the command is empty.\",\"weakens\":false}]}\n"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-23T08:34:50.759252+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b",
+          "ac_verdicts": [
+            {
+              "ac": "FR-01.86.AC79",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-room.ts:41",
+              "reason": "Resting chats without Remote Control form the candidate pool first, then no open page, then longest inactivity.",
+              "weakens": false
+            },
+            {
+              "ac": "item-2",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-reducer.ts:206",
+              "reason": "A cancel line or an interrupt sets an open request to withdrawn, late answers are refused with nothing written, and all three kinds show the muted withdrawn line.",
+              "weakens": false
+            },
+            {
+              "ac": "item-3",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-session-status.ts:129",
+              "reason": "There is one line per address and action, a link only for https without sign-in data, and the GitHub mark for github.com only.",
+              "weakens": false
+            },
+            {
+              "ac": "item-4",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-session-status.ts:141",
+              "reason": "The notice is shown once per key without the terminal hint, and vcs_state_changed adds no item or warning.",
+              "weakens": false
+            },
+            {
+              "ac": "item-5",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/useChatSend.ts:192",
+              "reason": "The press waits with the text in the field, goes out once when ready and expires after ten seconds with a not-sent text; beside an unconfirmed message it deliberately does not arm, as C-1 requires, and the notice no longer promises otherwise.",
+              "weakens": false
+            },
+            {
+              "ac": "item-6",
+              "verdict": "matches",
+              "diff_location": "client/src/styles/chat.css:223",
+              "reason": "The running list is a wrapping flex row below the status line, and entries that open a step keep the 44 px minimum height on touch.",
+              "weakens": false
+            },
+            {
+              "ac": "item-7",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/StepDetail.tsx:22",
+              "reason": "The description is its own line above the input block and is left out of that block, also when the command is empty.",
+              "weakens": false
+            }
+          ],
+          "payload_sha256": "04e5e03394c55685b2de725b0f45ead74a00e95b9c9e324082f07b9e51534990",
+          "payload_reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T07:15:04.070544+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T07:15:04.312864+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
