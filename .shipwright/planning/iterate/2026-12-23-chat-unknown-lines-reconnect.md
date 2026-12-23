@@ -121,3 +121,11 @@ Sources: code review (opus, 4 medium, 3 low), doubt review (2 medium, 2 low), ex
 - C-6. The notice identity uses the raw key, bounded to 2048 characters; the cleaned text only when the key is empty (external d).
 - C-7. A command step with an empty command still shows the description as its own line and not inside the input block (external i).
 - Rebutted, no change: external b (both ids are compared before the write), e (a parseable github address is linked before the text check), f (a refused connection renders the refusal screen, no composer), g, h.
+
+## Corrections after the confirmation reviews at e3e3d2024 (BINDING)
+
+- K-1. `addressOf()` strips control and bidirectional characters before parsing and before every check (spec review REJECT: a hidden character inside "claude.ai" passed the check and was then shown).
+- K-2. claude.ai is matched as a host name, not as a bare substring, on the decoded address: a repository named `claude.ai-docs` keeps its link, a claude.ai address inside a query is still refused. This replaces the rebuttal of external finding (e) above, which no longer held after C-5.
+- K-3. While an unconfirmed send exists the disconnected notice does not promise that a message sent now goes out later (C-1 made that sentence false).
+- K-4. The `needsFresh` flag is removed: after C-3 it protected nothing and could leave a re-armed send stuck when the ended status and the refusal arrive in different renders.
+- Builder decisions confirmed by the reviewers: a write refused beside an unconfirmed send shows the lost-message text and does not arm (C-1 before C-2).

@@ -394,71 +394,32 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "completed",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": "2026-12-23T08:04:23.048159+00:00",
-      "disposition": null,
-      "recorded_by": "spec-reviewer",
-      "parse_status": "structured",
-      "raw_excerpt": null,
-      "model_tier": "opus",
-      "verdict": "pass",
-      "reviewed_commit": "d654a0feb98b4f49969370ce18ce9c16ba331d7b",
-      "ac_verdicts": [
+      "status": "not_run",
+      "findings_count": 1,
+      "findings": [
         {
-          "ac": "FR-01.86.AC79",
-          "verdict": "matches",
-          "diff_location": "server/src/chat/chat-room.ts:41",
-          "reason": "Resting chats without Remote Control form the candidate pool first, then no open page, then longest inactivity; the manager supplies the flag synchronously from the remote store.",
-          "weakens": false
-        },
-        {
-          "ac": "item-2",
-          "verdict": "matches",
-          "diff_location": "server/src/chat/chat-reducer.ts:206",
-          "reason": "A cancel line or an interrupt sets an open request to withdrawn, late answers are refused as already_decided with nothing written, and all three kinds show the muted line 'Claude withdrew this request'.",
-          "weakens": false
-        },
-        {
-          "ac": "item-3",
-          "verdict": "matches",
-          "diff_location": "server/src/chat/chat-session-status.ts:119",
-          "reason": "There is one info notice per address and action, the server allows a link only for https without sign-in data, and the client shows the GitHub mark for github.com only.",
-          "weakens": false
-        },
-        {
-          "ac": "item-4",
-          "verdict": "matches",
-          "diff_location": "server/src/chat/chat-session-status.ts:131",
-          "reason": "The notice text is stripped of the terminal hint and shown once per key, and vcs_state_changed is in the ignored set so it adds no item or warning.",
-          "weakens": false
-        },
-        {
-          "ac": "item-5",
-          "verdict": "matches",
-          "diff_location": "client/src/components/chat/useChatSend.ts:184",
-          "reason": "The press arms an intent that is taken out before the single write, the text stays editable in the field, and after ten seconds the chat says 'Not sent. The chat is not connected.'",
-          "weakens": false
-        },
-        {
-          "ac": "item-6",
-          "verdict": "matches",
-          "diff_location": "client/src/styles/chat.css:223",
-          "reason": "The running list is a wrapping flex row below the status line, and entries that open a step keep the 44 px minimum height on touch.",
-          "weakens": false
-        },
-        {
-          "ac": "item-7",
-          "verdict": "matches",
-          "diff_location": "client/src/components/chat/StepDetail.tsx:74",
-          "reason": "A non-empty string description of a command step is its own muted line above the input block and is left out of that block.",
-          "weakens": false
+          "severity": null,
+          "category": "unfaithful",
+          "file": "server/src/chat/chat-session-status.ts:48",
+          "line": null,
+          "finding": "addressOf() runs the claude.ai check on the raw address and strips control and bidirectional characters only afterwards, when it builds the shown text. A character hidden inside the name defeats the check and is then removed. Example, traced by reading and not executed: url \"http://example.com/?u=cla\\u0007ude.ai/code/session_abc\" matches neither namesClaude(url) nor namesClaude(parsed.href), is not https, and is shown as \"http://example.com/?u=claude.ai/code/session_abc\". The same happens with \\u202E and with an address that does not parse. No link is affected, only the text. The order was already there at d654a0feb and I missed it in my first pass. Fix: strip \\p{Bidi_Control} and \\p{Cc} from the address at the top of addressOf(), before parsing and before the checks, and add this case to the test table. — spec: .shipwright/planning/iterate/2026-12-23-chat-unknown-lines-reconnect.md:L120 (C-5: 'no link and no text carries a claude.ai address even inside a query') and :L72 (N-a: strip control and bidirectional characters first, then redact)",
+          "suggestion": ".shipwright/planning/iterate/2026-12-23-chat-unknown-lines-reconnect.md:L120 (C-5: 'no link and no text carries a claude.ai address even inside a query') and :L72 (N-a: strip control and bidirectional characters first, then redact)",
+          "source": "spec-reviewer"
         }
       ],
-      "payload_sha256": "8ddbbda0098c4f87211e4a3c2d825c21509fb3a4e6f07c46993dc4395eb84f5d",
-      "payload_reviewed_commit": "d654a0feb98b4f49969370ce18ce9c16ba331d7b"
+      "provider": null,
+      "completed_at": "2026-12-23T08:25:03.319157+00:00",
+      "disposition": "closed by reason_code stage-1-rejected",
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"e3e3d2024990f50cd2ddf873ec16dc6571638629\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-unknown-lines-reconnect.md:L120 (C-5: 'no link and no text carries a claude.ai address even inside a query') and :L72 (N-a: strip control and bidirectional characters first, then redact)\",\"divergence\":\"addressOf() runs the claude.ai check on the raw address and strips control and bidirectional characters only afterwards, when it builds the shown text. A character hidden inside the name defeats the check and is then removed. Example, traced by reading and not executed: url \\\"http://example.com/?u=cla\\\\u0007ude.ai/code/session_abc\\\" matches neither namesClaude(url) nor namesClaude(parsed.href), is not https, and is shown as \\\"http://example.com/?u=claude.ai/code/session_abc\\\". The same happens with \\\\u202E and with an address that does not parse. No link is affected, only the text. The order was already there at d654a0feb and I missed it in my first pass. Fix: strip \\\\p{Bidi_Control} and \\\\p{Cc} from the address at the top of addressOf(), before parsing and before the checks, and add this case to the test table.\",\"diff_location\":\"server/src/chat/chat-session-status.ts:48\",\"kind\":\"unfaithful\"}],\"summary\":\"One divergence: the claude.ai check runs before hidden characters are stripped, so shown text can still carry a claude.ai address (C-5, N-a). It needs a contrived input and a small fix. C-1, C-2, C-3, C-4, C-6 and C-7 are met, and I found no other divergence in W, P, N, V, S, R, D, E. No tests were run. Builder decisions: (1) showing the lost-message text and not arming when a write is refused beside an unconfirmed send is correct: a socket that refuses the write is not ready, so C-1 takes priority over C-2. (2) The substring match after up to three rounds of percent decoding is acceptable for C-5; it can only over-redact. Non-blocking note: in client/src/components/chat/useChatSend.ts:104 and :195, needsFresh is cleared only when the effect re-runs while the chat is not sendable. If a session_ended refusal arrived in a later render than the closing 'ended' status, the re-armed send would not go out and would end after ten seconds as 'Not sent. Send it again.' The current server cannot produce that order: endTask closes the socket synchronously and sendFrame (server/src/chat/chat-ws.ts:43) drops frames on a closing socket. The text stays in the field in any case.\",\"ac_verdicts\":[{\"ac\":\"FR-01.86.AC79\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-room.ts:41\",\"reason\":\"Resting chats without Remote Control form the candidate pool first, then no open page, then longest inactivity.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-reducer.ts:206\",\"reason\":\"A cancel line or an interrupt sets an open request to withdrawn, late answers are refused with nothing written, and all three kinds show the muted withdrawn line.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-session-status.ts:128\",\"reason\":\"There is one line per address and action, a link only for https without sign-in data, and the GitHub mark for github.com; the cited divergence concerns shown text, which this criterion does not promise.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-session-status.ts:140\",\"reason\":\"The notice is shown once per raw key without the terminal hint, and vcs_state_changed adds no item or warning.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/useChatSend.ts:192\",\"reason\":\"The press waits with the text in the field, goes out once when ready and expires after ten seconds with a not-sent text; beside an unconfirmed message it deliberately does not arm, as binding amendment C-1 requires.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"client/src/styles […truncated]",
+      "model_tier": "opus",
+      "reason_code": "stage-1-rejected",
+      "verdict": "reject",
+      "reviewed_commit": "e3e3d2024990f50cd2ddf873ec16dc6571638629",
+      "payload_sha256": "702e8f28aa7271f3980b66f8bd283c148aaafc40c6bae20f64d18ec4c0c61a59",
+      "payload_reviewed_commit": "e3e3d2024990f50cd2ddf873ec16dc6571638629",
+      "rejection_reply": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"e3e3d2024990f50cd2ddf873ec16dc6571638629\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-unknown-lines-reconnect.md:L120 (C-5: 'no link and no text carries a claude.ai address even inside a query') and :L72 (N-a: strip control and bidirectional characters first, then redact)\",\"divergence\":\"addressOf() runs the claude.ai check on the raw address and strips control and bidirectional characters only afterwards, when it builds the shown text. A character hidden inside the name defeats the check and is then removed. Example, traced by reading and not executed: url \\\"http://example.com/?u=cla\\\\u0007ude.ai/code/session_abc\\\" matches neither namesClaude(url) nor namesClaude(parsed.href), is not https, and is shown as \\\"http://example.com/?u=claude.ai/code/session_abc\\\". The same happens with \\\\u202E and with an address that does not parse. No link is affected, only the text. The order was already there at d654a0feb and I missed it in my first pass. Fix: strip \\\\p{Bidi_Control} and \\\\p{Cc} from the address at the top of addressOf(), before parsing and before the checks, and add this case to the test table.\",\"diff_location\":\"server/src/chat/chat-session-status.ts:48\",\"kind\":\"unfaithful\"}],\"summary\":\"One divergence: the claude.ai check runs before hidden characters are stripped, so shown text can still carry a claude.ai address (C-5, N-a). It needs a contrived input and a small fix. C-1, C-2, C-3, C-4, C-6 and C-7 are met, and I found no other divergence in W, P, N, V, S, R, D, E. No tests were run. Builder decisions: (1) showing the lost-message text and not arming when a write is refused beside an unconfirmed send is correct: a socket that refuses the write is not ready, so C-1 takes priority over C-2. (2) The substring match after up to three rounds of percent decoding is acceptable for C-5; it can only over-redact. Non-blocking note: in client/src/components/chat/useChatSend.ts:104 and :195, needsFresh is cleared only when the effect re-runs while the chat is not sendable. If a session_ended refusal arrived in a later render than the closing 'ended' status, the re-armed send would not go out and would end after ten seconds as 'Not sent. Send it again.' The current server cannot produce that order: endTask closes the socket synchronously and sendFrame (server/src/chat/chat-ws.ts:43) drops frames on a closing socket. The text stays in the field in any case.\",\"ac_verdicts\":[{\"ac\":\"FR-01.86.AC79\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-room.ts:41\",\"reason\":\"Resting chats without Remote Control form the candidate pool first, then no open page, then longest inactivity.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-reducer.ts:206\",\"reason\":\"A cancel line or an interrupt sets an open request to withdrawn, late answers are refused with nothing written, and all three kinds show the muted withdrawn line.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-session-status.ts:128\",\"reason\":\"There is one line per address and action, a link only for https without sign-in data, and the GitHub mark for github.com; the cited divergence concerns shown text, which this criterion does not promise.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-session-status.ts:140\",\"reason\":\"The notice is shown once per raw key without the terminal hint, and vcs_state_changed adds no item or warning.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/useChatSend.ts:192\",\"reason\":\"The press waits with the text in the field, goes out once when ready and expires after ten seconds with a not-sent text; beside an unconfirmed message it deliberately does not arm, as binding amendment C-1 requires.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"client/src/styles/chat.css:223\",\"reason\":\"The running list is a wrapping flex row below the status line, and entries that open a step keep the 44 px minimum height on touch.\",\"weakens\":false},{\"ac\":\"item-7\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/StepDetail.tsx:22\",\"reason\":\"The description is its own line above the input block and is left out of that block, now also when the command is empty.\",\"weakens\":false}]}\n"
     },
     "plan_internal": {
       "review_type": "plan_internal",
