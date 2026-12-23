@@ -34,7 +34,7 @@ import { createSanitizer } from "./chat-fixture-sanitize.js";
 import { processStartTime } from "../core/process-start-time.js";
 import { CLAUDE_SESSIONS_DIR } from "../core/session-info/remote-control.js";
 import { assistantText, diagnostics, initOf, LiveChild, resultOf, type RequestHandler } from "./chat-live-harness.js";
-import { encodeAllow, encodeCancelAsyncMessage, encodeDeny, encodeInitialize, encodeInterrupt, encodeRemoteControl, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
+import { encodeAllow, encodeDeny, encodeInitialize, encodeInterrupt, encodeRemoteControl, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
 
 function liveTestsRequested(): boolean {
   return process.env.SHIPWRIGHT_WEBUI_LIVE_CLAUDE_TESTS === "1";
@@ -346,11 +346,6 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
       const events = await child.turn("message while connected", encodeUserMessage("Reply with the single word ok and nothing else."), denyUnexpected, undefined, TURN_MS);
       expect(resultOf(events).subtype).toBe("success");
       expect(child.events.filter((e) => e.kind === "remote_command"), "a message written to stdin is not announced as a command").toEqual([]);
-      // With a uuid of ours (as the engine writes every line now) the CLI announces and replays that uuid.
-      const own = randomUUID();
-      const tagged = await child.turn("message with a uuid", encodeUserMessage("Reply with the single word ok and nothing else.", own), denyUnexpected, undefined, TURN_MS);
-      expect(tagged.flatMap((e) => (e.kind === "remote_command" && e.uuid === own ? [e.state] : [])), "command_lifecycle for our uuid").toEqual(expect.arrayContaining(["queued", "started"]));
-      expect(tagged.some((e) => e.kind === "user_replay" && e.isReplay === true && e.uuid === own), "the replay carries our uuid").toBe(true);
       child.send(encodeRemoteControl("rc-off", false));
       expect((await child.controlResponse("rc-off", 60_000)).ok, "remote_control off").toBe(true);
       noDiagnostics(child);
@@ -375,29 +370,6 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
       child.kill();
     }
   }, TURN_MS * 3 + 10_000);
-
-  it("step 10g: cancel_async_message takes a waiting message back and it never runs; a started one and an unknown one answer cancelled: false", async () => { // @covers FR-01.86
-    const child = spawnChild(randomUUID(), "chat contract take back");
-    try {
-      const [first, second] = [randomUUID(), randomUUID()];
-      let asked = false;
-      const events = await child.turn("running", encodeUserMessage("Write the numbers from 1 to 150, one per line, nothing else.", first), denyUnexpected, (ev: CliEvent) => {
-        if (asked || ev.kind !== "stream") return;
-        asked = true;
-        child.send(encodeUserMessage("Reply with exactly: NEVER-RUNS", second));
-        child.send(encodeCancelAsyncMessage("tb-contract-1", second));
-      }, TURN_MS);
-      const cancelled = await child.controlResponse("tb-contract-1", 60_000);
-      expect(cancelled.ok, cancelled.error ?? "").toBe(true);
-      expect(cancelled.response?.cancelled).toBe(true);
-      child.send(encodeCancelAsyncMessage("tb-contract-2", first));
-      expect((await child.controlResponse("tb-contract-2", 60_000)).response?.cancelled).toBe(false);
-      expect(events.some((e) => e.kind === "user_replay" && e.uuid === second), "the taken back message is never replayed").toBe(false);
-      noDiagnostics(child);
-    } finally {
-      child.kill();
-    }
-  }, 2 * TURN_MS + 60_000);
 
   it("step 11: the CLI exits on stdin EOF", async () => { // @covers FR-01.86
     main.endStdin();

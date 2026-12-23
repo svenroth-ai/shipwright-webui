@@ -71,6 +71,10 @@ folder for the temp working directory) in the real home, as for any other run of
   `SHIPWRIGHT_CHAT_RECORD_FIXTURES=<dir>` (lines are sanitized: placeholder paths,
   synthetic UUIDs, trimmed text). When the installed CLI version changes and the
   run is green, raise `CHAT_VERIFIED_CLI` in `server/src/chat/chat-cli-version.ts`.
+- `chat-cli-contract-take-back.live.test.ts` (FR-01.86): what taking a waiting message
+  back rests on. A real child announces a sent message's uuid with `command_lifecycle`
+  and replays it, `cancel_async_message` takes a waiting message back (it never runs),
+  and a started one answers `cancelled: false`.
 - `chat-commands.live.test.ts` (FR-01.86, unit 3b): the contract of the chat's slash
   command list. A real child in an empty temp folder: the `initialize` control request
   is answered with the command list (the folder's own command as `project`, the proven

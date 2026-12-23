@@ -35,3 +35,9 @@ export function publishedLines(cwd) {
   const notice = { type: "system", subtype: "notification", key: "stop-hook-error", text: "Stop hook failed \u00b7 ctrl+o to view", priority: "low" };
   return [{ type: "system", subtype: "vcs_state_changed", kind: "push", branch: "feature/demo", cwd }, pr, pr, other, notice, notice];
 }
+
+// The real CLI's echo of a typed command carries the arguments in a <command-args> element when there are any (recorded live, unit 3b).
+export const commandEcho = (cmd, text) => {
+  const args = text.trim().split(/\s+/).slice(1).join(" ");
+  return `<command-message>${cmd.name}</command-message>\n<command-name>/${cmd.name}</command-name>${args ? `\n<command-args>${args}</command-args>` : ""}`;
+};

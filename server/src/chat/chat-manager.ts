@@ -132,8 +132,7 @@ export class ChatManager {
     const cold = e.proc === null || e.proc.hasExited;
     try {
       await handleClientFrame({
-        session: e.session,
-        reply,
+        session: e.session, reply,
         ensureProcess: () => this.ensureProcess(e),
         write: (line) => writeLine(e, line),
         imageOk: (p) => taskImageOk(this.deps, taskId, p),
