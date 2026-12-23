@@ -47,7 +47,6 @@ function record(entry) {
   } catch { /* the stand-in never fails a turn over its transcript */ }
 }
 
-// The agent's own transcript, beside the session's file like the real CLI's.
 function recordAgent(agentId, content) {
   if (process.env.SHIPWRIGHT_E2E_ISOLATED !== "1") return;
   try {
@@ -198,8 +197,7 @@ async function turn(text) {
     out({ type: "system", subtype: "task_summary", detail: null });
     await say("The agent is done.");
   } else if (word === "team") {
-    const agentTool = id("toolu");
-    const shellTool = id("toolu");
+    const [agentTool, shellTool] = [id("toolu"), id("toolu")];
     const input = { description: "Check the readme", subagent_type: "general-purpose", prompt: "Read the readme and report." };
     out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: shellTool, name: "Bash", input: { command: "npm run dev", run_in_background: true, description: "Dev server" } }] } });
     out({ type: "system", subtype: "task_started", task_id: "task_shell_team", tool_use_id: shellTool, description: "Dev server", is_backgrounded: true, task_type: "local_bash" });
