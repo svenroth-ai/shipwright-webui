@@ -1,6 +1,6 @@
 {
   "section": "iterate-2026-12-23-chat-history-step-panel",
-  "reviewed_commit": "5fbabd275bcd2299a64cc183c80936c8c09dc882",
+  "reviewed_commit": "668ed86464a6c87ea90d1f4a1b97854cd9059e3d",
   "review": [],
   "misfit_verdicts": [
     {
@@ -11,7 +11,7 @@
         "server/src/chat/chat-history.test.ts::keeps the most recent items over the cap and reports the first line it kept",
         "server/src/chat/chat-older.test.ts::lines with several items are cut as a whole at the item limit and nothing is lost"
       ],
-      "reason": "Renamed in place and still tagged FR-01.86. The cap and the first and last kept item are still asserted. The notice assertion became an exact cut offset (cutAt) and a stable id, which is stricter and matches the changed criterion."
+      "reason": "Holds against the modified criterion (spec.md line 2307: only the most recent part is shown and the top of the conversation offers to show older messages). The test still asserts that only the most recent items are kept; the old notice text is no longer required, and the cut offset it now asserts is what the offer is built from. Still tagged FR-01.86."
     },
     {
       "line": "server/src/chat/chat-history.test.ts::says the same when the file read began inside the file::FR-01.86",
@@ -22,7 +22,7 @@
         "server/src/chat/chat-history-load.test.ts::reads only the tail of a big file, drops the first partial line and says where the older conversation ends (E-3)",
         "server/src/chat/chat-older-route.test.ts::carries the offset and the token with the seeded items"
       ],
-      "reason": "The olderCut option no longer exists in the mapper. That a read which began inside the file has older content is now asserted as the cursor, in the loader and in the snapshot. All replacements are tagged FR-01.86."
+      "reason": "Holds against spec.md line 2307. A read that began inside the file must now lead to an offer, not a notice; the loader and snapshot tests assert the cursor that offer needs. All replacements are tagged FR-01.86."
     },
     {
       "line": "server/src/chat/chat-history.test.ts::says older messages are not shown even when nothing in the tail could be read, and shows nothing when nothing was cut::FR-01.86",
@@ -34,7 +34,7 @@
         "server/src/chat/chat-older-route.test.ts::carries null when the whole conversation is shown",
         "client/src/components/chat/ChatOlder.test.tsx::says nothing to show and keeps the offer for an empty section"
       ],
-      "reason": "Both halves are carried by tests tagged FR-01.86: an empty window still reports an older cursor and the offer stays, and an uncut conversation yields null and no notice. The empty-window half is asserted on an older page, not on the seed itself; both go through the same historySection function."
+      "reason": "Holds against spec.md lines 2307 and 2358 (the offer disappears once the beginning of the conversation is shown). An empty window keeps a cursor and the offer; an uncut conversation yields null and no notice. The empty-window half is asserted on an older page, not on the seed itself; both go through the same historySection function. All replacements are tagged FR-01.86."
     },
     {
       "line": "server/src/chat/chat-history-load.test.ts::reads only the tail of a big file, drops the first partial line and says older messages are not shown (E-3)::FR-01.86",
@@ -43,8 +43,8 @@
       "replaced_by": [
         "server/src/chat/chat-history-load.test.ts::reads only the tail of a big file, drops the first partial line and says where the older conversation ends (E-3)"
       ],
-      "reason": "Renamed in place and still tagged FR-01.86. It still asserts the bounded read position and the dropped partial line; the notice is replaced by the exact byte offset of the first whole line."
+      "reason": "Holds against spec.md line 2307. The test still asserts the bounded read and the dropped partial line, and now the exact offset where the older conversation ends, which is what the offer uses. Renamed in place and still tagged FR-01.86."
     }
   ],
-  "notes": "Reviewed the change described for b121a9443 in MissionInfoSidebar.tsx and StepSelection.test.tsx. tabFromStep is correct: it reads step.shown from the render, stores the Viewer segment only while a step is shown, then ends the selection and keeps the panel open. In the Mission tab the segment and collapse writes go through one functional update, so neither overwrites the other; in the Files & Chat tab the segment and the card's open state belong to the host and are set separately. Without a shown step the tab bar behaves as before. Closing the last tab leaves the empty Viewer in front, which matches the added test. The two new tests start from a stored Info segment, so they would fail without the fix; they cover the embedded hosting, and the Mission hosting was confirmed by reading only. No new defect found. Static review only: I had read and search tools, so I ran no tests, type check, browser run or external LLM review, and I read the current files rather than the commit diff, relying on the working tree being at the pin. The misfit verdicts are carried over from the previous pass; I did not re-read those tests, which you report as unchanged."
+  "notes": "Read the seven spec.md lines marked with this run (line 2307, MODIFY, and lines 2358 to 2363) and confirmed by search that every named replacement test exists under its title with an FR-01.86 tag. The new wording agrees with the behaviour I reviewed in the earlier passes, and no line contradicts the code. The marked lines carry no AC number in the text, so I matched FR-01.86.AC75 to line 2307 by its MODIFY marker and content. I have no git access: that nothing under client/ or server/ changed since 5fbabd275, and that the working tree is at the pin, is your statement and was not checked by me. The absence of code findings therefore rests on my pass at 5fbabd275. The review records, finalization artifacts and test evidence files of the later commits were not reviewed, and no tests were run."
 }
