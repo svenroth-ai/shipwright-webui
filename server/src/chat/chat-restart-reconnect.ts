@@ -154,7 +154,7 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
   manager.lifecycle.use(record);
   const drop = (taskId: string, reason: string): void => {
     if (manager.isLive(taskId) || manager.lifecycle.skipsReconnect(taskId)) return;
-    log("chat not reconnected after restart", { taskId, reason });
+    log("chat not reconnected after restart", { taskId, reason: recordReason(reason) });
     manager.lifecycle.dropCandidate(taskId, reason);
   };
   let pending = true;

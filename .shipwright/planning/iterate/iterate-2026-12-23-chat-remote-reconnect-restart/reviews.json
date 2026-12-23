@@ -179,15 +179,56 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "verify every `ended(..., \"process_ended\")` call site always supplies exit, or route the `!exit` branch through `endedByItself` too when the wish is on.  2. Category: bug · Severity: low `server/src/chat/chat-restart-reconnect.ts` (`drop` helper in `run`) The `drop` helper logs `reason` raw, while `refuse` correctly wraps it in `recordReason`. Today only closed-list reasons reach `drop` (`record_too_old`, `remote_off`, `ended_repeatedly`), so no leak now — but the two paths are inconsistent and a future caller could put a free-form string into the log. The lifecycle's own `leave` correctly applies `recordReason`.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "apply `recordReason(reason)` in the `drop` log line for uniformity and defense.  3. Category: test · Severity: low `scripts/deploy-swap.test.mjs` (\"a log that could not be moved is continued, never truncated\") This test only regex-matches the source of `deploy-swap.mjs` (`/keepServerLogs\\(SERVER_LOGS, undefined, log\\) \\? \\['w', 'a'\\] : \\['a'\\]/`). It passes even if `openServerLog` mishandles the return value at runtime; a refactor of the call site (whitespace, variable name) also silently breaks it. The behavioral coverage of `keepServerLogs` itself is good, but the wiring between the helper and the open modes is only pinned by text.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "acceptable as a wiring check, but ideally extract `openServerLog` to accept injectable flags and assert behavior, or at least note the regex's fragility.  4. Category: edge-case · Severity: low `server/src/chat/chat-lifecycle.ts` (`endedByItself`) When `this.record` has no entry for the task (or the record is absent), `endedByItself` still adds the task to the in-memory `resting` set. Subsequent `wishesChanged` patches are no-ops and `endAll` \"forgets\" a chat that was never on the record (no log, harmless). No incorrect behavior results, but the resting set can hold stale ids for the server's life.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": null,
+          "category": null,
+          "file": null,
+          "line": null,
+          "finding": "no action strictly needed; if touched anyway, only add to `resting` when `record.rest` found an entry.",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T12:18:37.289984+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n**1. Category: edge-case · Severity: low**\n`server/src/chat/chat-lifecycle.ts` (in `ended`, the `if (!exit)` branch)\nThe no-exit-info path calls `forget(e.taskId, reason)` immediately, removing the entry regardless of the Remote Control wish. P-4 says *every* self-end keeps the entry (a broken pipe counts as an own end). If any caller invokes `ended` without exit info for a self-end (e.g. a fault path that has not yet seen the exit event), a wanted chat is removed instead of rested — exactly the gap this unit closes. The EPIPE test passes an exit object, so the tested path is safe; the risk is only in unshown callers.\nSuggestion: verify every `ended(..., \"process_ended\")` call site always supplies exit, or route the `!exit` branch through `endedByItself` too when the wish is on.\n\n**2. Category: bug · Severity: low**\n`server/src/chat/chat-restart-reconnect.ts` (`drop` helper in `run`)\nThe `drop` helper logs `reason` raw, while `refuse` correctly wraps it in `recordReason`. Today only closed-list reasons reach `drop` (`record_too_old`, `remote_off`, `ended_repeatedly`), so no leak now — but the two paths are inconsistent and a future caller could put a free-form string into the log. The lifecycle's own `leave` correctly applies `recordReason`.\nSuggestion: apply `recordReason(reason)` in the `drop` log line for uniformity and defense.\n\n**3. Category: test · Severity: low**\n`scripts/deploy-swap.test.mjs` (\"a log that could not be moved is continued, never truncated\")\nThis test only regex-matches the source of `deploy-swap.mjs` (`/keepServerLogs\\(SERVER_LOGS, undefined, log\\) \\? \\['w', 'a'\\] : \\['a'\\]/`). It passes even if `openServerLog` mishandles the return value at runtime; a refactor of the call site (whitespace, variable name) also silently breaks it. The behavioral coverage of `keepServerLogs` itself is good, but the wiring between the helper and the open modes is only pinned by text.\nSuggestion: acceptable as a wiring check, but ideally  […truncated]\n\n[openai] - **Category** spec · **Severity** medium · **File** `scripts/deploy-logs.mjs:44`  \n  **Finding** When moving the current log fails with `EBUSY` or `EPERM`, the swapper appends as required, but it records no warning in `deploy-swap.log`. The test named “a log that cannot be moved says so and shifts nothing” never supplies or checks the warning callback.  \n  **Suggestion** Call `warn` for non-`ENOENT` failures before returning `false`, and assert that the callback receives one warning.\n\n- **Category** bug · **Severity** medium · **File** `scripts/deploy-logs.mjs:29`  \n  **Finding** A failed rotation can discard an archived log without adding a new generation. With all three slots full, `.2` can overwrite `.3` before a held `.1` prevents the next shift. The current log is then restored and appended to, leaving only two archived logs.  \n  **Suggestion** Preserve `.3` in a temporary slot until the current log is installed as `.1`. If a shift fails, restore the archived logs as well as the current log. Add a test with all slots occupied and an injected failure moving `.1` to `.2`.\n\n- **Category** test · **Severity** low · **File** `client/e2e/flows/chat-restart-reconnect.spec.ts:79`  \n  **Finding** The browser test covers self-exit with Remote Control on and the three-exit cutoff. It omits the specified case where the process exits on its own while Remote Control is off, then stays stopped across a server restart.  \n  **Suggestion** Add an isolated browser case that leaves Remote Control off, triggers a self-exit, waits for record removal, and verifies that the restart adds no CLI start for that session.\n\n**Overall assessment — ship-with-fixes.** The reconnect design follows the binding amendments, but the log rotation failure paths need fixes before shipping. This was a static review of the supplied diff. Workspace commands were blocked, so I could not inspect the separate acceptance criteria file or run the tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
     },
     "spec": {
       "review_type": "spec",
