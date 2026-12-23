@@ -65,7 +65,7 @@ export function AgentStepBody({ item, taskId }: { item: ToolItem; taskId: string
   const prompt = typeof item.input.prompt === "string" ? item.input.prompt : "";
   const kind = task?.subagentType ?? (typeof item.input.subagent_type === "string" ? item.input.subagent_type : "agent");
   const result = item.result === CHAT_STUB_RESULT ? undefined : item.result;
-  const summary = task?.summary !== undefined && task.summary !== "" && task.summary !== result ? task.summary : undefined;
+  const summary = task?.summary !== undefined && task.summary !== "" && task.summary !== CHAT_STUB_RESULT && task.summary !== result ? task.summary : undefined;
   const count = task?.toolUses;
   return (
     <>

@@ -46,9 +46,10 @@ export interface SidebarEmbed {
   headless?: boolean;
   /** Desktop/tablet: hides the card (the shell owns the collapsed state). */
   onCollapse?: () => void;
-  /** Whether the card is on screen (the shell's collapse state) and the way to change it. */
+  /** Whether the card is on screen (the shell's collapse state; undefined: there is no panel). */
   open?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  /** The card is only open for a chat step and the user goes on working in it: open it for good. */
+  onKeepOpen?: () => void;
   /** Tree highlight: the project path of the viewer tab in front (null = none). */
   onActivePathChange?: (path: string | null) => void;
 }
@@ -108,7 +109,9 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
     setColumnDefault(column?.startsOpen);
     setColumnOpen(null);
   }
-  const collapsed = column ? !(columnOpen ?? column.startsOpen) : layout.collapsed;
+  // The selected chat step takes the Viewer while there is room for this panel beside the chat.
+  const step = useStepPanel(embed ? "home" : "mission", embed ? !embed.headless && embed.open !== undefined : !phone && !compact);
+  const collapsed = !step.shown && (column ? !(columnOpen ?? column.startsOpen) : layout.collapsed);
   const setCollapsed = (next: boolean) => (column ? setColumnOpen(!next) : layout.setCollapsed(next));
 
   const host = embed ?? phone;
@@ -116,17 +119,15 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
     if (host) host.onSegmentChange(s === "folders" ? "files" : s);
     else layout.setSegment(s);
   };
-  // The selected chat step takes the Viewer while there is room for this panel beside the chat.
-  const step = useStepPanel({
-    place: embed ? "home" : "mission",
-    available: embed ? !embed.headless && embed.open !== undefined : !phone && !compact,
-    open: embed ? Boolean(embed.open) : !collapsed,
-    setOpen: (next) => (embed ? embed.onOpenChange?.(next) : setCollapsed(!next)),
-    segment: host ? (host.segment === "files" ? "folders" : host.segment) : layout.segment,
-    setSegment: (s) => setSeg(s as MissionSidebarSegment),
-  });
-  const openTarget = (t: ViewerTarget) => {
+  // The user goes on working in a panel that may be open for the step only: end the selection, keep the panel.
+  const leaveStep = () => {
+    if (!step.shown) return;
     step.dismiss();
+    if (embed) embed.onKeepOpen?.();
+    else setCollapsed(false);
+  };
+  const openTarget = (t: ViewerTarget) => {
+    leaveStep();
     open(t);
     setSeg("viewer");
   };
@@ -188,7 +189,7 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
     ? hasFiles ? EMBED_FILES_OPTIONS : EMBED_OPTIONS
     : hasFiles ? OPTIONS : OPTIONS.filter((o) => o.value !== "folders");
   const stored: MissionSidebarSegment = !host ? layout.segment : host.segment === "files" ? "folders" : host.segment;
-  const seg: MissionSidebarSegment = !hasFiles && stored === "folders" ? "info" : stored;
+  const seg: MissionSidebarSegment = step.shown ? "viewer" : !hasFiles && stored === "folders" ? "info" : stored;
   const docLabels = Object.fromEntries(tabs.filter((t) => t.docLabel).map((t) => [t.path, t.docLabel as string]));
   const docNode = activeDoc !== null && target ? docs?.render(activeDoc, () => closeTab(target.path)) : null;
   const viewer = activeDoc !== null ? (
@@ -204,8 +205,8 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
       <ViewerTabBar
         paths={tabs.map((t) => t.path)}
         activePath={target?.path ?? null}
-        onActivate={(p) => { step.dismiss(); setTarget(tabs.find((x) => x.path === p) ?? target); }}
-        onClose={(p) => { step.dismiss(); closeTab(p); }}
+        onActivate={(p) => { leaveStep(); setTarget(tabs.find((x) => x.path === p) ?? target); }}
+        onClose={(p) => { leaveStep(); closeTab(p); }}
         labels={docLabels}
       />
       {step.shown && <div ref={step.hostRef} className="chat-step-host flex min-h-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0" data-testid="chat-step-host" />}
@@ -217,7 +218,7 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
     <MissionSegmented
       options={options}
       value={seg}
-      onChange={setSeg}
+      onChange={(s) => { if (s !== "viewer") leaveStep(); setSeg(s); }}
       ariaLabel="Info sidebar sections"
       variant="ft-seg"
     />
@@ -274,7 +275,7 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
               className="mc-side-collapse"
               data-testid="mission-side-collapse"
               aria-label="Hide info sidebar"
-              onClick={() => setCollapsed(true)}
+              onClick={() => { step.dismiss(); setCollapsed(true); }}
             >
               <PanelRightClose size={16} aria-hidden="true" />
             </button>

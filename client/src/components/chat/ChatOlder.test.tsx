@@ -74,6 +74,22 @@ describe("useOlderPages", () => {
   });
 
   // @covers FR-01.86
+  it("drops an answer for an earlier cursor of the same conversation, and measures no anchor for it", async () => {
+    let release!: (r: Response) => void;
+    const s = setup([async () => answer(200, { items: [user("b")], before: 400 }), () => new Promise<Response>((r) => { release = r; })]);
+    await s.load();
+    act(() => s.hook.result.current.load()); // asks for what ends at 400
+    s.hook.rerender({ before: 1200, token: "other" });
+    s.hook.rerender({ before: 900, token: "tk" }); // back again: the same chain, standing at 900
+    const measure = vi.fn();
+    s.hook.result.current.beforeCommit.current = measure;
+    release(answer(200, { items: [user("stale")], before: null }));
+    await flush();
+    expect(s.hook.result.current).toMatchObject({ pages: [], before: 900, status: "idle" });
+    expect(measure).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.86
   it("says failed and keeps the offer on an error answer or none; one click is one request", async () => {
     let release!: (r: Response) => void;
     const s = setup([() => new Promise<Response>((r) => { release = r; }), async () => { throw new Error("offline"); }]);

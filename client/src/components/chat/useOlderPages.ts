@@ -49,7 +49,9 @@ export function useOlderPages(taskId: string, olderBefore: number | null, olderT
     const { held: asked, olderToken: token, busy } = now.current;
     if (asked.before === null || busy === asked.chain) return;
     now.current.busy = asked.chain;
-    const change = (next: Partial<Held>): void => setStored((s) => (s.chain === asked.chain ? { ...s, ...next } : s));
+    // An answer belongs to one chain AND one cursor: the same conversation can come back with another cursor.
+    const same = (h: Held): boolean => h.chain === asked.chain && h.before === asked.before;
+    const change = (next: Partial<Held>): void => setStored((s) => (same(s) ? { ...s, ...next } : s));
     change({ status: "loading" });
     void (async () => {
       let answer: ChatOlderPage | "changed" | null = null;
@@ -67,12 +69,12 @@ export function useOlderPages(taskId: string, olderBefore: number | null, olderT
         /* no answer: failed, the user may try again */
       }
       if (now.current.busy === asked.chain) now.current.busy = "";
-      if (now.current.held.chain !== asked.chain) return; // the conversation shown now is another one
+      if (!same(now.current.held)) return; // the conversation shown now is another one, or stands elsewhere in it
       if (answer === null) return change({ status: "failed" });
       beforeCommit.current();
       if (answer === "changed") return change({ pages: [], before: null, status: "changed" });
       const { items, before } = answer;
-      setStored((s) => (s.chain === asked.chain ? { ...s, pages: items.length > 0 ? [items, ...s.pages] : s.pages, before, status: items.length === 0 ? "nothing" : "idle" } : s));
+      setStored((s) => (same(s) ? { ...s, pages: items.length > 0 ? [items, ...s.pages] : s.pages, before, status: items.length === 0 ? "nothing" : "idle" } : s));
     })();
   }, [taskId]);
 

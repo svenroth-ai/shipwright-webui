@@ -74,7 +74,7 @@ export function ViewCard({ task, compact, visible, segment, onSegmentChange, req
   // Tablet hides the card through the viewer toggle; desktop through the sidebar collapse.
   const onCollapse = viewer.available ? viewer.toggle : sidebar.available ? sidebar.toggle : undefined;
   // Whether the card is on screen; with neither toggle (the enlarged chat) there is no panel to put anything in.
-  const panel = viewer.available ? { open: viewer.open, toggle: viewer.toggle } : sidebar.available ? { open: !sidebar.collapsed, toggle: sidebar.toggle } : undefined;
+  const panel = viewer.available ? { open: viewer.open, keep: viewer.keep } : sidebar.available ? { open: !sidebar.collapsed, keep: sidebar.keep } : undefined;
   return (
     <aside className="ft-card ft-view flex h-full min-h-0 flex-col" data-testid="task-detail-viewer">
       {compact && (
@@ -88,7 +88,7 @@ export function ViewCard({ task, compact, visible, segment, onSegmentChange, req
         compact={compact}
         visible={visible}
         request={request}
-        embed={{ segment: compact ? "viewer" : segment, onSegmentChange, files, headless: compact, onCollapse, onActivePathChange, open: panel?.open, onOpenChange: (next) => { if (panel && panel.open !== next) panel.toggle(); } }}
+        embed={{ segment: compact ? "viewer" : segment, onSegmentChange, files, headless: compact, onCollapse, onActivePathChange, open: panel?.open, onKeepOpen: panel?.keep }}
         agents={agents}
       />
       <AgentsDock task={task} controller={agents} />

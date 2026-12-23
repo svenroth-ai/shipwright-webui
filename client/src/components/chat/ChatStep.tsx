@@ -30,18 +30,19 @@ function ToolStep({ item }: { item: ToolItem }) {
   const selected = useStepValue(store, (s) => s.selected === item.id);
   const beside = useStepValue(store, (s) => s.available[place] === true);
   const host = useStepValue(store, (s) => s.host[place] ?? null);
-  const reveal = useStepValue(store, (s) => (s.selected === item.id ? s.reveal : 0));
+  const reveal = useStepValue(store, (s) => (s.reveal?.id === item.id ? s.reveal.nonce : 0));
   const line = useRef<HTMLLIElement | null>(null);
   const button = useRef<HTMLButtonElement | null>(null);
   const detach = useContext(FeedDetachContext);
   const detachRef = useRef(detach);
   detachRef.current = detach;
-  // Asked into view (the running strip): after the commit that renders it. In place the reader stays on it.
+  // Asked into view (the running strip): after the commit that renders it, once. In place the reader stays on it.
   useLayoutEffect(() => {
     if (!selected || reveal === 0) return;
+    store.consumeReveal();
     if (!beside) detachRef.current();
     line.current?.scrollIntoView?.({ block: "nearest" });
-  }, [selected, reveal, beside]);
+  }, [selected, reveal, beside, store]);
 
   const state = stepState(item);
   const agent = isAgentStep(item);

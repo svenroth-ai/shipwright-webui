@@ -99,7 +99,9 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
   detached.current = !isAtBottom;
   const leaveEnd = (): void => { detached.current = true; detach(); };
   useOlderAnchor(scroller, older, leaveEnd);
-  const selected = useStepValue(useStepStore(), (s) => s.selected);
+  const steps = useStepStore();
+  const selected = useStepValue(steps, (s) => s.selected);
+  useEffect(() => steps.holdFeed(), [steps]); // a selection never outlives the conversation on screen
   useEffect(() => {
     if (active && wasAtBottom.current && !detached.current) scrollToBottom(); // E-19: back from another tab, at the bottom before
   }, [active, scrollToBottom]);

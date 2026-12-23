@@ -3,6 +3,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CHAT_STUB_RESULT, type ChatItem, type ChatTask } from "../../types/chatWire";
@@ -58,6 +59,7 @@ describe("step facts", () => {
     expect(stepNotes(tool({ resultMissing: true, result: undefined }))).toEqual(["The result is not part of this section."]);
     expect(stepNotes(tool({ status: "running", result: undefined }))).toEqual(["Still running."]);
     expect(stepNotes(tool({ result: CHAT_STUB_RESULT, truncated: true }))).toEqual(["The result was released from memory to save space."]);
+    expect(stepNotes(agent({ status: "done", result: "ok", truncated: true, task: task({ status: "completed", summary: CHAT_STUB_RESULT }) }))).toEqual(["The result was released from memory to save space."]);
   });
 
   // @covers FR-01.86
@@ -110,8 +112,10 @@ describe("the detail in place", () => {
 
 /** The panel as the sidebar drives it, with its own open and segment state. */
 function Panel({ available, start, log }: { available: boolean; start: { open: boolean; segment: string }; log: (v: string) => void }) {
-  const state = start;
-  const panel = useStepPanel({ place: "home", available, open: state.open, segment: state.segment, setOpen: (o) => { state.open = o; log(`open:${o}`); }, setSegment: (s) => { state.segment = s; log(`segment:${s}`); } });
+  const panel = useStepPanel("home", available);
+  const drawn = `${start.open || panel.shown}:${panel.shown ? "viewer" : start.segment}`;
+  const seen = useRef(`${start.open}:${start.segment}`);
+  if (seen.current !== drawn) log((seen.current = drawn));
   return panel.shown ? <div ref={panel.hostRef} data-testid="host" /> : null;
 }
 
@@ -125,9 +129,9 @@ describe("the detail beside the chat", () => {
     await waitFor(() => expect(screen.getByTestId("host")).toContainElement(screen.getByTestId("chat-step-detail")));
     expect(screen.getByTestId("chat-activity")).not.toContainElement(screen.getByTestId("chat-step-detail"));
     expect(screen.getByTestId("host").firstElementChild).toHaveAttribute("data-chat-appearance");
-    expect(log).toEqual(["open:true", "segment:viewer"]);
+    expect(log).toEqual(["true:viewer"]);
     fireEvent.click(screen.getByTestId("chat-step-close"));
-    expect(log).toEqual(["open:true", "segment:viewer", "segment:info", "open:false"]);
+    expect(log).toEqual(["true:viewer", "false:info"]);
     expect(stepButton()).toHaveFocus();
   });
 
@@ -154,7 +158,7 @@ describe("the running strip", () => {
     expect(buttons).toHaveLength(2);
     expect(screen.getByRole("status")).not.toContainElement(buttons[0]!);
     fireEvent.click(buttons[1]!);
-    expect(store.get()).toMatchObject({ selected: "bg", reveal: 1 });
+    expect(store.get()).toMatchObject({ selected: "bg", reveal: { id: "bg", nonce: 1 } });
   });
 });
 

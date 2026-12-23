@@ -25,7 +25,7 @@ export function inputText(item: Pick<ToolItem, "name" | "input">): string {
 
 /** The notes about what is missing or cut; a released result has its own instead of the cut note. */
 export function stepNotes(item: ToolItem): string[] {
-  const released = item.result === CHAT_STUB_RESULT;
+  const released = item.result === CHAT_STUB_RESULT || item.task?.summary === CHAT_STUB_RESULT;
   return [
     ...(item.inputDropped ? ["The input was too large to keep."] : []),
     ...(stepState(item) === "running" && item.result === undefined ? ["Still running."] : []),
