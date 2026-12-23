@@ -10,7 +10,7 @@ import type { TranscriptChunk } from "../lib/externalApi";
  *  asks for at most this many bytes, and the held text is brought back to about
  *  this size once it passes twice of it (iterate-2026-12-23-transcript-memory-
  *  bound). */
-export const TRANSCRIPT_TAIL_BYTES = 4 * 1024 * 1024;
+export const TRANSCRIPT_TAIL_BYTES = 2 * 1024 * 1024;
 
 /** The accumulated transcript and the byte cursor that owns it. */
 export interface TranscriptBuffer {
