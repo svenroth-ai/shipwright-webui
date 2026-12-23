@@ -94,6 +94,28 @@ describe("accumulate: bounded snapshots", () => {
     expect(next).toMatchObject({ content: "a\nhéllo\nok\n", headByte: 0, cursor: 12 });
   });
 
+  it("many identical lines in the held text are joined at the right place without a search", () => {
+    const held = "M\n".repeat(200_000);
+    const started = performance.now();
+    const { next } = accumulate(buf(held, held.length), chunk(held.length - 4, "M\nM\nz\n", { tail: true }));
+    expect(next.content.length).toBe(held.length + 2);
+    expect(next.content.endsWith("M\nM\nz\n")).toBe(true);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("an emoji in the overlap counts as four bytes", () => {
+    const { next } = accumulate(buf("a\n\u{1F600}\n", 7), chunk(2, "\u{1F600}\nok\n", { tail: true, toByte: 10, size: 10 }));
+    expect(next).toMatchObject({ content: "a\n\u{1F600}\nok\n", headByte: 0, cursor: 10 });
+  });
+
+  it("after one line longer than the window, the next snapshot replaces the held text and says the head is cut", () => {
+    // held 4 bytes; a 5000-byte line follows (empty tail), then a small line
+    const empty = accumulate(buf("a\nb\n", 4), chunk(0, "", { tail: true, size: 5004, toByte: 0 }));
+    expect(empty.next).toMatchObject({ content: "a\nb\n", cursor: 0 });
+    const { next } = accumulate(empty.next, chunk(5004, "c\n", { tail: true }));
+    expect(next).toMatchObject({ content: "c\n", headByte: 5004, cursor: 5006 });
+  });
+
   it("a snapshot of a replaced log is not joined onto the old head by an equal line", () => {
     const { next } = accumulate(buf("a\nmode\n", 7), chunk(1, "mode\nother\n", { tail: true }));
     expect(next).toMatchObject({ content: "mode\nother\n", headByte: 1 });

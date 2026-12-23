@@ -33,6 +33,10 @@ No limit exists anywhere on that path: not on the route (parameters `fromByte` a
 - When the head is cut (about once per limit of growth) the feed's rows are rebuilt, so an expanded row collapses.
 - During a deployment an already loaded old page still asks without the bound until it reloads.
 - A phone-size desktop browser cannot prove that iOS keeps the page; the operator confirms on the phone after deployment.
+- A single log line longer than the limit can never be delivered and is not shown. After such a line the next snapshot starts behind it, so the text held until then is replaced by the newer part and the feed says that earlier activity is not shown; when the log ends in such a line, the feed shows only that notice until a further line is written. Measured on the 150 largest local session logs (2.08 million lines): 14 lines above 2 MiB in 7 files, longest 3.6 MB, no log ending in one.
+- The limit counts bytes of the session log. The JSON body of an answer escapes quotes and backslashes again and can be up to about twice as large.
+- The held text peaks at about three times the limit (the replacing baseline fires above twice the limit, one more bounded answer can land before it).
+- New page against an older server process that ignores the bound: the whole log is downloaded once; after the server is restarted the text returns to the bound with the next change of the log, or with a reload.
 
 ## Measurement duty (decides the constant)
 Before and after, on an isolated stack with a seeded log well above the limit and a phone-size headless browser with CPU throttling: largest transcript response, JS heap after load and at the worst case (text just under twice the limit, session growing), and main-thread time per poll with the Mission tab open. If the per-poll time is not comfortable at 4 MiB, lower the constant or switch `useMissionLive` to the existing incremental parser (`useParsedTranscript`); say which and why.
@@ -93,3 +97,24 @@ See `.shipwright/planning/iterate/2026-12-23-transcript-memory-bound-miniplan.md
 ## External Plan Review
 - **Verdicts:** glm=approve · openai=revise
 - **Findings:** openai, high: deltas after a long pause are unbounded (fixed: one bound for every request, test with growth above the limit between two polls) · openai, medium: window with zero complete lines (fixed: invariant, tests for an unfinished and a finished oversized line) · openai, medium: the browser test must reach the resync, and a desktop browser cannot prove iOS (fixed: forced resync in the test; iOS confirmation by the operator disclosed) · glm, medium: `tail: true` on a small file must not mean cut (fixed: `truncated` from `headByte > 0`) · glm, medium: oversized single line (fixed, as above) · glm, low: check a client-side response size guard early (taken into the build brief) · glm, low: `truncated` must survive snapshot replacement (fixed: derived from the buffer) · glm, low: version skew during deployment (accepted and disclosed).
+
+## Code Review (code-reviewer, three rounds)
+- **Round 1 (pin b666b62c6):** medium: an empty tail on an empty buffer did not mark the head as cut (fixed) · low: overlap matched by text only (fixed: exact in bytes) · low: a server ignoring the bound was asked for the whole log on every poll (fixed) · low: stale comments (fixed).
+- **Round 2 (pin c19730552):** medium: the flag for a server ignoring the bound was never cleared (fixed: any cut answer clears it) · low: no multi-byte overlap test (added).
+- **Round 3 (pin 0e75e6408):** no findings.
+
+## Doubt Review (doubt-reviewer, pin 0e75e6408)
+- **Medium, a line above the limit makes the page drop held history:** disclosed under "Accepted limits" with the measured count; a test now covers the sequence (held text, empty tail, small snapshot behind the long line). Not changed in code: keeping the old text with a hole in the middle would show a history with a silent gap, and every log that holds such a line is above the limit and cut anyway.
+- **Low, the body can exceed 2 MiB through JSON escaping:** disclosed; the limit counts log bytes.
+- **Low, an idle session keeps a whole log taken from an old server:** disclosed; it ends with a reload or the next log change.
+
+## External Code Review
+- **Verdicts:** glm=approve · openai=revise
+- **openai, high, quadratic overlap search on many identical lines:** fixed. The place is computed from the byte offset and compared once; test with 200,000 identical lines.
+- **openai, medium, an empty delta may echo an offset that does not follow a newline:** not changed. The client's cursor always follows a newline (every accepted `toByte` does), so the ordinary path answers `fromByte = toByte = cursor`; the clamp after a shrink is the existing path, whose answer the client rejects and rewinds.
+- **openai, medium, `rotated` followed by an empty tail clears the shown text:** not changed. After a rotation the shown text belongs to another file; showing the notice instead of it is correct.
+- **openai, low, architecture note missing:** written at finalization.
+- **glm, low, `size` from the discovery stat:** not changed; it belongs to the fingerprint (existing, documented in `session-watcher.ts`).
+- **glm, low, overlap cost:** fixed with the item above.
+- **glm, low, the browser test cannot tell the periodic resync from a replacing baseline:** accepted as is; the hook tests separate the two.
+- **glm, low, desktop project:** checked, spec 128 runs in the desktop and the phone project (5 passed).

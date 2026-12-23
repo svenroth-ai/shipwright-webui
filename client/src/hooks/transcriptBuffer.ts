@@ -8,7 +8,7 @@ import type { TranscriptChunk } from "../lib/externalApi";
 
 /** The one bound on the session log in the browser: every transcript request
  *  asks for at most this many bytes, and the held text is brought back to about
- *  this size once it passes twice of it (iterate-2026-12-23-transcript-memory-
+ *  this size once it passes twice of it (so it peaks at about three times) (iterate-2026-12-23-transcript-memory-
  *  bound). */
 export const TRANSCRIPT_TAIL_BYTES = 2 * 1024 * 1024;
 
@@ -27,20 +27,28 @@ export interface TranscriptBuffer {
 export const EMPTY_BUFFER: TranscriptBuffer = { content: "", cursor: 0, headByte: 0, modelName: null };
 
 /** Where the snapshot continues the held text: the index in `held` at which
- *  the snapshot's first line starts, or -1. The match must be exact in BYTES
- *  (`overlapBytes` = held end minus snapshot start), not only in text: a log
+ *  the snapshot's first line starts, or -1. The place is fixed by BYTES
+ *  (`overlapBytes` = held end minus snapshot start), not searched by text: a log
  *  repeats identical lines, and a textual match at another place would drop a
- *  line or join the text of a replaced log onto the old head. */
+ *  line or join the text of a replaced log onto the old head. One comparison,
+ *  so many identical lines cost nothing extra. */
 function overlapStart(held: string, snapshot: string, overlapBytes: number): number {
-  const firstLine = snapshot.slice(0, snapshot.indexOf("\n") + 1);
-  if (!firstLine || overlapBytes <= 0) return -1;
-  const encoder = new TextEncoder();
-  for (let at = held.indexOf(firstLine); at >= 0; at = held.indexOf(firstLine, at + 1)) {
-    if (at !== 0 && held[at - 1] !== "\n") continue;
-    const rest = held.slice(at);
-    if (snapshot.startsWith(rest) && encoder.encode(rest).length === overlapBytes) return at;
+  if (overlapBytes <= 0) return -1;
+  // How many string units of the snapshot make up exactly `overlapBytes`.
+  let bytes = 0;
+  let units = 0;
+  while (units < snapshot.length && bytes < overlapBytes) {
+    const c = snapshot.charCodeAt(units);
+    if (c < 0x80) bytes += 1;
+    else if (c < 0x800) bytes += 2;
+    else if (c >= 0xd800 && c <= 0xdbff) { bytes += 4; units += 1; } // a pair is one 4-byte character
+    else bytes += 3;
+    units += 1;
   }
-  return -1;
+  const at = held.length - units;
+  if (bytes !== overlapBytes || at < 0) return -1;
+  if (at !== 0 && held[at - 1] !== "\n") return -1;
+  return held.endsWith(snapshot.slice(0, units)) ? at : -1;
 }
 
 /**
