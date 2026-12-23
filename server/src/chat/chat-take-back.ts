@@ -143,13 +143,13 @@ export class TakeBack {
     const clientId = this.records.get(id)?.clientId;
     if (clientId) this.taken.add(clientId);
     this.host.forget(id);
-    this.host.patch(id, { queued: false, takingBack: false, takenBack: how });
     if (how === "hidden") this.hide(id);
+    else this.host.patch(id, { queued: false, takingBack: false, takenBack: "kept" });
   }
 
   private hide(id: string): void {
     this.records.delete(id);
-    this.host.patch(id, { takenBack: "hidden", text: "", images: [] });
+    this.host.patch(id, { queued: false, takingBack: false, takenBack: "hidden", text: "", images: [] }); // one patch: the text goes with the state (T-2)
   }
 
   private isTaken(id: string): boolean {

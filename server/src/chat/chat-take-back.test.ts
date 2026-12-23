@@ -98,7 +98,10 @@ describe("the answer of Claude Code (T-2, T-3, T-5)", () => {
     const t = setup();
     const { id, uuid } = await t.queue("drop me");
     await t.act({ type: "take_back", id, action: "remove" });
+    const frames: ChatServerFrame[] = [];
+    t.s.subscribe((f) => frames.push(f));
     t.answer({ cancelled: true, message_uuid: uuid });
+    expect(frames.flatMap((f) => (f.type === "item_updated" ? [f.patch] : []))).toEqual([expect.objectContaining({ takenBack: "hidden", text: "" })]);
     expect(t.users()[0]).toMatchObject({ takenBack: "hidden", text: "" });
     expect(t.replies).toEqual([{ type: "take_back", id, result: "taken" }]);
   });
