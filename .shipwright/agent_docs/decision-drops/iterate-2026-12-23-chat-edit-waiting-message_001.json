@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-23-chat-edit-waiting-message",
+  "date": "2026-12-23",
+  "section": "Iterate - feature: edit or remove a chat message that waits behind a running turn",
+  "title": "A waiting chat message is taken back through Claude Code's own cancel, tracked by its uuid",
+  "context": "A message sent while a turn runs waited in Claude Code's queue and could not be changed. Probes against Claude Code 2.1.357 showed a control request cancel_async_message and command_lifecycle lines per message uuid.",
+  "decision": "Every user line carries its own uuid. Edit and Remove ask Claude Code to cancel that uuid; only its answer or announcement removes the message. Text goes back to the asking page under a reservation; a message whose page is gone, or that never ran when the process ended, reads Not sent with Restore and Remove.",
+  "consequences": "No timer on the server and no local guess decides whether a message ran. Kept messages live in memory per task and do not survive a restart of the Command Center. A late started line undoes a Not sent inferred at process end.",
+  "rationale": "Only Claude Code knows whether it started a message; taking it back locally could run a message the user believes removed.",
+  "rejected": "Stopping the turn to empty the queue (loses the running work); reporting the process end on the close event (half accepted a message sent between exit and close; reverted).",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

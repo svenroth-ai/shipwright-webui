@@ -1,0 +1,181 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-23-chat-edit-waiting-message",
+    "date": "2026-12-23",
+    "unit": {
+      "status": "passed",
+      "passed": 1386,
+      "skipped": 1,
+      "total": 1387
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 197,
+      "skipped": 34,
+      "total": 231
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Edit: the message leaves without running, text and images return to the field before the draft",
+          "evidence": "browser `chat-take-back.spec.ts` \"Edit puts it back into the field before the draft, and it never runs\"; `ChatPane.takeback.test.tsx` \"goes before an existing draft ...\", \"attaches the images again without an upload ...\"",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "Remove: the message leaves without running, the field stays as it is",
+          "evidence": "browser \"Remove takes it away and leaves the field as it is; the message behind it still runs\"; `chat-take-back.test.ts` \"Remove: the item is hidden at once and no text goes back\"",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "A message Claude has started on stays and runs, with a quiet note",
+          "evidence": "browser \"a message Claude has already started on stays, with a quiet note\"; `chat-take-back.test.ts` \"cancelled: false changes nothing and says already started\", \"a replay or a started line beats a later cancelled: true ...\"",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "No actions on a phone message or when Claude Code cannot take back",
+          "evidence": "browser \"a version that cannot take a message back offers neither action after the first try\"; `ChatPane.takeback.test.tsx` \"offers none on a message from the phone ...\"; `chat-take-back.test.ts` \"unsupported_request marks the capability ...\"",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "Two pages: the message leaves both, the text returns only where Edit was chosen",
+          "evidence": "browser \"with two pages the message leaves both ...\"; `chat-take-back.ws.test.ts` \"only the page where Edit was pressed gets the hand-back ...\"",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "The asking page is gone: \"Not sent\" with Restore and Remove on any page",
+          "evidence": "browser \"when the asking page is gone the message reads Not sent ...\"; `chat-take-back.test.ts` \"Restore from another page hands the kept text back; Remove hides it\"",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "A message picked up mid-turn is in the history after a restart",
+          "evidence": "browser \"a message picked up mid-turn is still there, at its place, after a restart\"; `chat-history-queued.test.ts` (2 tests)",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "Own uuids never read as phone messages; no second item",
+          "evidence": "`chat-take-back.test.ts` \"an own uuid announced and then replayed adds no second item and no remote mark\"",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "No timer: a late `cancelled: true` is honoured; an inferred confirmation does not beat it",
+          "evidence": "`chat-take-back.test.ts`, the two tests of those names",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "Every request gets one answer: busy, refused, line not written, process ended first",
+          "evidence": "`chat-take-back.test.ts` \"one open request per message ...\", \"refuses a message that does not wait ...\", \"a line that cannot be written ...\", \"the process ending first ...\"",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "A hand-back never overwrites a pending or armed send; ten images at most",
+          "evidence": "`ChatPane.takeback.test.tsx` \"waits while a send is pending ...\", \"waits while a send is armed ...\", \"keeps ten images at most ...\"",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "The stand-in CLI behaves as the probes measured",
+          "evidence": "`chat-fake-claude.take-back.test.ts` (3 tests)",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "The real Claude Code keeps the contract",
+          "evidence": "`chat-cli-contract-take-back.live.test.ts`, 2 passed on 23 December 2026 against 2.1.357",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "The composition: page, server, engine and stand-in CLI together",
+          "evidence": "the nine browser tests of `chat-take-back.spec.ts`",
+          "disposition": "tested",
+          "category": "integration"
+        },
+        {
+          "behavior": "A message that never ran is \"Not sent\" when the process ends; an open Remove is fulfilled, an open Edit handed back or kept",
+          "evidence": "`chat-take-back.process-end.test.ts`; `chat-take-back.delivery.test.ts` (carried to the next entry); browser \"[die-while-waiting]\" test in `chat-take-back.spec.ts`",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "A started line or own replay that arrives after the end undoes that inference",
+          "evidence": "`chat-take-back.process-end.test.ts` (lifecycle line and replay, each for waiting, open Remove, open Edit; an announced cancel is not undone); `chat-take-back.delivery.test.ts` (idle end, then a late started)",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "A held hand-back is dropped on removal or while disconnected; a busy Restore shows a note",
+          "evidence": "`ChatPane.takeback.stale.test.tsx`",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "A phone turn leaves a later idle command to be confirmed",
+          "evidence": "`chat-take-back.evidence.test.ts` \"that picks up a waiting message leaves a later idle command to be confirmed by its own turn\"",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "Take back while Remote Control is connected",
+          "evidence": "needs the Remote Control bridge and a phone; the actions stay offered (T-18) and the answer is honoured whatever it is",
+          "disposition": "untestable",
+          "reason_code": "requires-external-nondeterministic-service"
+        },
+        {
+          "behavior": "Several waiting messages, the newer one started first: the older one keeps waiting and keeps its actions",
+          "evidence": "`chat-take-back.test.ts` (out-of-order start), browser `chat-take-back.spec.ts` with the stand-in switch `[newest-first]`",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "A hand-back is delivered once: double press, two pages, lost acknowledgement",
+          "evidence": "`chat-take-back.test.ts` (two Restore requests before the acknowledgement, one page and two pages), `ChatPane.takeback.test.tsx` (two hand-backs for one message)",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "A \"Not sent\" message survives the end of its chat entry (process exit, idle end)",
+          "evidence": "`chat-take-back` manager test with no page attached",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "A cancel that Claude Code announced counts even when its answer never comes",
+          "evidence": "`chat-take-back.test.ts` (announced then process end; announced then error answer)",
+          "disposition": "tested"
+        },
+        {
+          "behavior": "How the real Claude Code orders a waiting slash command against a plain message",
+          "evidence": "not probed; since the fix below the order no longer matters: each message is confirmed by its own uuid",
+          "disposition": "untestable",
+          "reason_code": "requires-external-nondeterministic-service"
+        }
+      ],
+      "counts": {
+        "testable": 22,
+        "tested": 22,
+        "untestable": 2,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- --project=mobile-chromium --project=tablet-touch e2e/flows/chat-",
+      "exit_code": 0,
+      "tests_run": 197,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-edit-waiting-message\\.shipwright\\runs\\iterate-2026-12-23-chat-edit-waiting-message\\surface_verification.log",
+      "timestamp": "2026-12-23T14:15:30.948Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-23-chat-edit-waiting-message",
+    "commit": "18ff8ca4f146ba140b0e787e0e566d9602f3ad30",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}
