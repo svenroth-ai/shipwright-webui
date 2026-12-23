@@ -178,7 +178,7 @@ export class ChatManager {
       e.holds = (e.holds ?? 0) + 1; // a page that leaves meanwhile must not drop the entry the child will hang on
       const found = await connectBlocker(this.deps, this.ownExit, taskId).finally(() => { e.holds!--; });
       // After the await: the chat may have been ended (a stop, a closed task), and the wish must still stand: a switch-off during it spawns nothing.
-      const ended = e.discardOnExit || this.entries.get(taskId) !== e || (opts.cause === "restart" && this.lifecycle.isForgotten(taskId));
+      const ended = e.discardOnExit || this.entries.get(taskId) !== e || (opts.cause === "restart" && this.lifecycle.skipsReconnect(taskId));
       const blocker = ended ? "start_cancelled" : (found ?? (this.remote.view(taskId).on ? null : "remote_off"));
       if (blocker !== null) { opts.refused?.(blocker); this.dropIfIdle(e); return false; }
     }
@@ -263,8 +263,8 @@ export class ChatManager {
   /** End the chat of a task: tell its clients why, kill the process tree (E-12). Safe when there is none. */
   endTask(taskId: string, reason: ChatEndReason): void {
     this.hints.note(taskId, reason);
+    if (reason !== "server_shutdown") this.lifecycle.forget(taskId, reason); // first, so the log gives the true reason
     this.remote.endTask(taskId, reason);
-    if (reason !== "server_shutdown") this.lifecycle.forget(taskId);
     const e = this.entries.get(taskId);
     if (!e) return;
     e.remoteStart = undefined;
@@ -290,7 +290,7 @@ export class ChatManager {
 
   /** Setting switched away from chat: every live chat ends (E-12). */
   endAll(reason: ChatEndReason): void {
-    this.remote.dropAll();
+    this.lifecycle.forgetResting(reason); this.remote.dropAll(); // resting chats have no entry here
     for (const id of Array.from(this.entries.keys())) this.endTask(id, reason);
   }
 }

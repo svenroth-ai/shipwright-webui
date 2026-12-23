@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category** spec \u00b7 **Severity** medium \u00b7 **File** `scripts/deploy-logs.mjs:44`  \n  **Finding** When moving the current log fails with `EBUSY` or `EPERM`, the swapper appends as required, but it records no warning in `deploy-swap.log`. The test named \u201ca log that cannot be moved says so and shifts nothing\u201d never supplies or checks the warning callback.  \n  **Suggestion** Call `warn` for non-`ENOENT` failures before returning `false`, and assert that the callback receives one warning.\n\n- **Category** bug \u00b7 **Severity** medium \u00b7 **File** `scripts/deploy-logs.mjs:29`  \n  **Finding** A failed rotation can discard an archived log without adding a new generation. With all three slots full, `.2` can overwrite `.3` before a held `.1` prevents the next shift. The current log is then restored and appended to, leaving only two archived logs.  \n  **Suggestion** Preserve `.3` in a temporary slot until the current log is installed as `.1`. If a shift fails, restore the archived logs as well as the current log. Add a test with all slots occupied and an injected failure moving `.1` to `.2`.\n\n- **Category** test \u00b7 **Severity** low \u00b7 **File** `client/e2e/flows/chat-restart-reconnect.spec.ts:79`  \n  **Finding** The browser test covers self-exit with Remote Control on and the three-exit cutoff. It omits the specified case where the process exits on its own while Remote Control is off, then stays stopped across a server restart.  \n  **Suggestion** Add an isolated browser case that leaves Remote Control off, triggers a self-exit, waits for record removal, and verifies that the restart adds no CLI start for that session.\n\n**Overall assessment \u2014 ship-with-fixes.** The reconnect design follows the binding amendments, but the log rotation failure paths need fixes before shipping. This was a static review of the supplied diff. Workspace commands were blocked, so I could not inspect the separate acceptance criteria file or run the tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n**1. Category: edge-case \u00b7 Severity: low**\n`server/src/chat/chat-lifecycle.ts` (in `ended`, the `if (!exit)` branch)\nThe no-exit-info path calls `forget(e.taskId, reason)` immediately, removing the entry regardless of the Remote Control wish. P-4 says *every* self-end keeps the entry (a broken pipe counts as an own end). If any caller invokes `ended` without exit info for a self-end (e.g. a fault path that has not yet seen the exit event), a wanted chat is removed instead of rested \u2014 exactly the gap this unit closes. The EPIPE test passes an exit object, so the tested path is safe; the risk is only in unshown callers.\nSuggestion: verify every `ended(..., \"process_ended\")` call site always supplies exit, or route the `!exit` branch through `endedByItself` too when the wish is on.\n\n**2. Category: bug \u00b7 Severity: low**\n`server/src/chat/chat-restart-reconnect.ts` (`drop` helper in `run`)\nThe `drop` helper logs `reason` raw, while `refuse` correctly wraps it in `recordReason`. Today only closed-list reasons reach `drop` (`record_too_old`, `remote_off`, `ended_repeatedly`), so no leak now \u2014 but the two paths are inconsistent and a future caller could put a free-form string into the log. The lifecycle's own `leave` correctly applies `recordReason`.\nSuggestion: apply `recordReason(reason)` in the `drop` log line for uniformity and defense.\n\n**3. Category: test \u00b7 Severity: low**\n`scripts/deploy-swap.test.mjs` (\"a log that could not be moved is continued, never truncated\")\nThis test only regex-matches the source of `deploy-swap.mjs` (`/keepServerLogs\\(SERVER_LOGS, undefined, log\\) \\? \\['w', 'a'\\] : \\['a'\\]/`). It passes even if `openServerLog` mishandles the return value at runtime; a refactor of the call site (whitespace, variable name) also silently breaks it. The behavioral coverage of `keepServerLogs` itself is good, but the wiring between the helper and the open modes is only pinned by text.\nSuggestion: acceptable as a wiring check, but ideally extract `openServerLog` to accept injectable flags and assert behavior, or at least note the regex's fragility.\n\n**4. Category: edge-case \u00b7 Severity: low**\n`server/src/chat/chat-lifecycle.ts` (`endedByItself`)\nWhen `this.record` has no entry for the task (or the record is absent), `endedByItself` still adds the task to the in-memory `resting` set. Subsequent `wishesChanged` patches are no-ops and `endAll` \"forgets\" a chat that was never on the record (no log, harmless). No incorrect behavior results, but the resting set can hold stale ids for the server's life.\nSuggestion: no action strictly needed; if touched anyway, only add to `resting` when `record.rest` found an entry.\n\n## Checks that came up clean\n\n- `keepServerLogs` rotation: I traced held-renames at every slot (first, middle, oldest), the `.moving` intake paths, free-slot short-circuiting, and ENOENT-vs-EBUSY on the current log \u2014 no configuration loses a log, and the dedicated tests cover each. The `intoFirst` skip condition correctly prevents renaming onto a held destination.\n- `started` carries `exits` only for cause `restart` and reads it before `put` overwrites the entry (P-10).\n- The grace timer is tied to the process instance (`live.get(...)?.proc === proc`), and `forget`/`started` clear the timer; the three \"during the grace\" tests validate stop, replacement and shutdown races.\n- `skipsReconnect` (P-5) is checked before the wait, after the holder check, and in `startForRemote`'s restart branch; `ran` \u2287 `live`, so the widened guard in `dropCandidate` subsumes the old `live.has` check.\n- `forgetResting` (P-8) covers record-only chats and skips `server_shutdown`; the second `forget` from `endTask` is idempotent and logs no duplicate line.\n- `recordReason`'s refusal list matches the old `REASONS` set exactly; the `ENDS` record forces compile-time completeness for new end reasons.\n- `normalize` rejects non-integer/negative `exits`; schema version stays 1; old-file round trip is tested.\n- The bootstrapper staging/gitignore/package-files updates for `deploy-logs.mjs` are present and covered by a dedicated packaging test.\n- The e2e spec validates real behavior (record contents, actual process starts via the stand-in's log, RC state, three-ends cutoff), not just function calls; happy and refusal paths are both covered in the unit tests.\n\n## Overall assessment\n\nShip-with-fixes at most: the implementation is faithful to the spec and its eleven amendments, the tests are behavioral and failing-first where it matters, and the only findings are low-severity hardening points (the `!exit` branch being the one worth a quick caller audit). \n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-23-chat-remote-reconnect-restart",
+    "at": "2026-12-23T12:16:22.340808+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

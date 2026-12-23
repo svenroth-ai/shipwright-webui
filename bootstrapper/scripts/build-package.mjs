@@ -161,7 +161,7 @@ function main() {
 
   // The detached swap runtime (driven by lib/server.mjs). Shipped as-is; the
   // swapper — not the bootstrapper — owns the kill, and it runs detached.
-  for (const f of ["deploy-swap.mjs", "deploy-procs.mjs", "repair-claude-json.mjs", "kill-targets.js"]) {
+  for (const f of ["deploy-swap.mjs", "deploy-procs.mjs", "deploy-logs.mjs", "repair-claude-json.mjs", "kill-targets.js"]) {
     stageFile(path.join(REPO, "scripts", f), path.join("scripts", f));
   }
 

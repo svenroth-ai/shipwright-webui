@@ -1,0 +1,1 @@
+Chat: a task with Remote Control on whose Claude Code process ended by itself is connected again after the next server restart, instead of staying disconnected until the next message. After three such ends in a row without a new message it is left alone. (FR-01.86)
