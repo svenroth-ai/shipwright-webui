@@ -11,6 +11,7 @@ import { Bot, SquareTerminal } from "lucide-react";
 
 import type { ChatBackgroundTask, ChatItem } from "../../types/chatWire";
 import { useStepStore } from "../external/stepDetailSlot";
+import { isAgentStep } from "./stepKind";
 
 interface Entry { key: string; kind: "agent" | "shell"; text: string; progress?: string; itemId?: string }
 
@@ -19,7 +20,7 @@ export function runningEntries(items: ChatItem[], background: ChatBackgroundTask
   const seen = new Set<string>();
   const out: Entry[] = [];
   for (const i of items) {
-    if (i.kind !== "tool" || i.task?.type !== "agent" || i.task.status !== "running" || seen.has(i.task.taskId)) continue;
+    if (i.kind !== "tool" || !isAgentStep(i) || i.task?.status !== "running" || seen.has(i.task.taskId)) continue;
     seen.add(i.task.taskId);
     const t = i.task;
     const doing = [t.lastTool, t.toolUses ? `${t.toolUses} ${t.toolUses === 1 ? "step" : "steps"}` : undefined].filter((p): p is string => p !== undefined && p !== "").join(", ");

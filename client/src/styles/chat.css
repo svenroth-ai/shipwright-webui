@@ -99,7 +99,7 @@
 .chat-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--chat-muted); }
 .chat-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .chat-btn { min-height: 44px; min-width: 96px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--chat-ctl); background: transparent; color: var(--chat-ink); font-size: 14px; font-weight: 600; flex: 1 1 120px; }
-.chat-btn:disabled { opacity: .5; }
+.chat-btn:disabled, .chat-btn[aria-disabled="true"] { opacity: .5; }
 .chat-btn-primary { background: var(--chat-btn); border-color: transparent; color: var(--chat-btn-ink); }
 .chat-btn-deny { color: var(--chat-err); }
 .chat-btn-quiet { flex: 1 1 100%; font-weight: 500; color: var(--chat-muted); border-style: dashed; }

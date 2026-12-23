@@ -118,7 +118,18 @@ describe("the control and the section", () => {
     expect(screen.getByTestId("chat-older-button")).toHaveTextContent(label);
     if (note) expect(screen.getByTestId("chat-older-note")).toHaveTextContent(note);
     else expect(screen.queryByTestId("chat-older-note")).toBeNull();
-    expect(screen.getByTestId("chat-older-button").hasAttribute("disabled")).toBe(status === "loading");
+    expect(screen.getByTestId("chat-older-button").getAttribute("aria-disabled")).toBe(status === "loading" ? "true" : null);
+    expect(screen.getByTestId("chat-older-button")).not.toBeDisabled(); // a disabled control would drop the focus
+  });
+
+  // @covers FR-01.86
+  it("an empty section that reaches the beginning says so and offers nothing more @FR-01.86", async () => {
+    const s = setup([async () => answer(200, { items: [], before: null })]);
+    await s.load();
+    expect(s.hook.result.current).toMatchObject({ status: "nothing", before: null });
+    render(<ChatOlderControl older={s.hook.result.current} />);
+    expect(screen.getByTestId("chat-older-note")).toHaveTextContent("Nothing to show in this part.");
+    expect(screen.queryByTestId("chat-older-button")).toBeNull();
   });
 
   // @covers FR-01.86

@@ -164,6 +164,35 @@ test.describe("where the detail goes", () => {
   });
 
   // @covers FR-01.86
+  test("collapsing the panel or leaving its Viewer ends the selection; asking again brings it back", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.skip(!desktop(), "the collapsible panel is a desktop one");
+    test.setTimeout(90_000);
+    await withChatTask(request, "Chat step ends", true, async (taskId) => {
+      await shellStep(page, taskId);
+      const card = page.getByTestId("pane-right");
+      const strip = page.getByTestId("chat-running-open");
+      const ended = async () => {
+        await expect(detail(page)).toHaveCount(0);
+        await expect(line(page)).not.toHaveAttribute("aria-current", "true");
+      };
+      await strip.click();
+      await expect(inPanel(page)).toBeVisible();
+      await page.getByTestId("ft-side-collapse").click();
+      await ended();
+      await expect(card).toHaveAttribute("data-collapsed", "true");
+      await strip.click();
+      await expect(inPanel(page)).toBeVisible();
+      await expect(card).not.toHaveAttribute("data-collapsed", "true");
+
+      await page.getByTestId("ft-side-seg-info").click();
+      await ended();
+      await expect(page.getByTestId("ft-side-body-info")).toBeVisible();
+      await line(page).click();
+      await expect(inPanel(page)).toBeVisible();
+    });
+  });
+
+  // @covers FR-01.86
   test("closing the detail returns the Viewer to what it showed before; opening a file ends the selection", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
     test.skip(!desktop(), "the file column is a desktop one");
     test.setTimeout(120_000);

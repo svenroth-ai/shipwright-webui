@@ -21,14 +21,14 @@ const NOTES: Partial<Record<OlderPages["status"], string>> = {
 
 export function ChatOlderControl({ older }: { older: OlderPages }) {
   const { status, before } = older;
-  if (before === null && status !== "changed") return null;
+  if (before === null && status !== "changed" && status !== "nothing") return null;
   const note = NOTES[status];
   const loading = status === "loading";
   return (
     <div className="chat-older" data-testid="chat-older" data-older-control="" data-state={status}>
       {note && <p className="chat-older-note" role="status" data-testid="chat-older-note">{note}</p>}
       {before !== null && (
-        <button type="button" className="chat-btn chat-older-btn" onClick={older.load} disabled={loading} aria-busy={loading || undefined} data-testid="chat-older-button">
+        <button type="button" className="chat-btn chat-older-btn" onClick={loading ? undefined : older.load} aria-disabled={loading || undefined} aria-busy={loading || undefined} data-testid="chat-older-button">
           {loading ? "Loading older messages..." : status === "failed" ? "Try again" : "Show older messages"}
         </button>
       )}

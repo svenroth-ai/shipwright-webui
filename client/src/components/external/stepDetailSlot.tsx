@@ -74,8 +74,10 @@ interface Panel {
 
 /**
  * The panel's side of it. While a step is selected and the chat is at `place`, the panel opens and shows the
- * Viewer; when that ends it returns to what it showed before. `dismiss` is for a file or document opened in the
- * panel: it ends the selection and keeps the panel as the new content needs it.
+ * Viewer; when that ends it returns to what it showed before. Collapsing the panel or switching it away from the
+ * Viewer ends the selection, so nothing stays selected out of sight; asking for the step again (`reveal`) brings
+ * the Viewer to the front. `dismiss` is for a file or document opened in the panel: it ends the selection and
+ * keeps the panel as the new content needs it.
  */
 export function useStepPanel({ place, available, open, setOpen, segment, setSegment }: Panel): { shown: boolean; hostRef: (el: HTMLElement | null) => void; dismiss: () => void } {
   const store = useStepStore();
@@ -86,23 +88,38 @@ export function useStepPanel({ place, available, open, setOpen, segment, setSegm
     return () => store.setAvailable(place, false);
   }, [store, place, available]);
   const shown = selected !== null && available && active === place;
+  const reveal = useStepValue(store, (s) => s.reveal);
   const before = useRef<{ open: boolean; segment: string } | null>(null);
+  const asked = useRef<string | null>(null);
+  const settled = useRef(false); // the Viewer was seen in front for this request: leaving it now is the user's doing
   const api = useRef({ open, segment, setOpen, setSegment });
   api.current = { open, segment, setOpen, setSegment };
   useEffect(() => {
     const now = api.current;
     if (shown) {
-      before.current ??= { open: now.open, segment: now.segment };
-      if (!now.open) now.setOpen(true);
-      if (now.segment !== "viewer") now.setSegment("viewer");
+      const front = now.open && now.segment === "viewer";
+      const request = `${selected}|${reveal}`;
+      if (asked.current !== request) {
+        asked.current = request;
+        settled.current = front;
+        before.current ??= { open: now.open, segment: now.segment };
+        if (!now.open) now.setOpen(true);
+        if (now.segment !== "viewer") now.setSegment("viewer");
+      } else if (front) {
+        settled.current = true;
+      } else if (settled.current) {
+        before.current = null; // the panel stays as the user left it
+        store.clear();
+      }
       return;
     }
+    asked.current = null;
     const was = before.current;
     before.current = null;
     if (!was) return;
     if (now.segment === "viewer" && was.segment !== "viewer") now.setSegment(was.segment);
     if (!was.open) now.setOpen(false);
-  }, [shown, selected]);
+  }, [shown, selected, reveal, open, segment, store]);
   const dismiss = useCallback(() => {
     before.current = null;
     store.clear();

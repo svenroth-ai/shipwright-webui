@@ -114,12 +114,35 @@ test.describe("older messages of a chat", () => {
       await open(page, taskId);
       await expect(page.getByTestId("chat-user")).toHaveCount(1);
       const before = await firstRow(page);
+      const offer = (await page.getByTestId("chat-older").boundingBox())!.height;
       await button(page).click();
       await expect(page.getByTestId("chat-user")).toHaveCount(3);
       // Everything fits: there is nothing to scroll, so the message cannot keep its pixel (H-4). It moves down and stays in view.
       expect(await page.getByTestId("chat-feed").evaluate((el) => [el.scrollTop, el.scrollHeight - el.clientHeight])).toEqual([0, 0]);
-      expect(await topOf(page, before.key)).toBeGreaterThan(before.top);
+      // Down by exactly what was put above it: the section, less the offer that went away.
+      const section = (await page.getByTestId("chat-older-section").boundingBox())!.height;
+      expect(Math.abs((await topOf(page, before.key)) - before.top - (section - offer))).toBeLessThanOrEqual(2);
       await expect(page.locator(`[data-row-key="${before.key}"]`)).toBeInViewport({ ratio: 1 });
+    });
+  });
+
+  // @covers FR-01.86
+  test("loading the last part by keyboard puts the focus on the first loaded message", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withChatTask(request, "Chat older focus", true, async (taskId) => {
+      await seed(request, taskId, talk(0, 500));
+      await open(page, taskId);
+      await page.route("**/api/chat/*/older", async (route) => { await new Promise((r) => setTimeout(r, 300)); await route.continue(); }); // long enough for the loading state
+      await button(page).focus();
+      await page.keyboard.press("Enter");
+      await expect(button(page)).toHaveAttribute("aria-disabled", "true");
+      await expect(button(page)).toBeFocused();
+      await expect(page.getByTestId("chat-older")).toHaveCount(0);
+      const first = page.getByTestId("chat-feed").locator("[data-row-key]").first();
+      await expect(first).toContainText("question 0");
+      await expect(first).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(first).not.toHaveAttribute("tabindex", /./);
     });
   });
 

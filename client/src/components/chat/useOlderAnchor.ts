@@ -32,7 +32,8 @@ export function useOlderAnchor(scroller: RefObject<HTMLElement | null>, older: O
     if (el.scrollHeight - el.scrollTop - el.clientHeight > 64) detach(); // not at the end: new output must not pull the reader away
     if (held.focused && older?.before === null) {
       const first = el.querySelector<HTMLElement>("[data-row-key]");
-      first?.setAttribute("tabindex", "-1");
+      first?.setAttribute("tabindex", "-1"); // focusable only while it holds the focus
+      first?.addEventListener("blur", () => first.removeAttribute("tabindex"), { once: true });
       first?.focus({ preventScroll: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a section or the cursor arrived; `detach` is new on every render

@@ -72,7 +72,7 @@ export function useOlderPages(taskId: string, olderBefore: number | null, olderT
       beforeCommit.current();
       if (answer === "changed") return change({ pages: [], before: null, status: "changed" });
       const { items, before } = answer;
-      setStored((s) => (s.chain === asked.chain ? { ...s, pages: items.length > 0 ? [items, ...s.pages] : s.pages, before, status: items.length === 0 && before !== null ? "nothing" : "idle" } : s));
+      setStored((s) => (s.chain === asked.chain ? { ...s, pages: items.length > 0 ? [items, ...s.pages] : s.pages, before, status: items.length === 0 ? "nothing" : "idle" } : s));
     })();
   }, [taskId]);
 
