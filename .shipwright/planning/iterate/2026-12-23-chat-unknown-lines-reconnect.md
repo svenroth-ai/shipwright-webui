@@ -129,3 +129,4 @@ Sources: code review (opus, 4 medium, 3 low), doubt review (2 medium, 2 low), ex
 - K-3. While an unconfirmed send exists the disconnected notice does not promise that a message sent now goes out later (C-1 made that sentence false).
 - K-4. The `needsFresh` flag is removed: after C-3 it protected nothing and could leave a re-armed send stuck when the ended status and the refusal arrive in different renders.
 - Builder decisions confirmed by the reviewers: a write refused beside an unconfirmed send shows the lost-message text and does not arm (C-1 before C-2).
+- K-5 (Sven, 2026-12-23): the status block (working line and running strip) stands in the conversation column (668 px, centred, 12 px inset on a phone) instead of at the left edge of a wide pane. It replaces the earlier rule that the status sign sits within 20 px of the block edge; the browser check now compares it with the message field.
