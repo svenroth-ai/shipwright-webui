@@ -1,6 +1,7 @@
 import { ApiError, decodeApiError } from "./externalApi";
 import { ORG_API } from "./orgApi";
 
+export const isReusableSkillVersion = (name: string) => /^lw-version-[a-f0-9]{24}$/.test(name);
 export type EvolutionLearning = { line: number; hash: string };
 export type EvolutionRequest = { action: "status" } | ({ action: "prepare" } & EvolutionLearning) |
   { action: "activate" | "rollback"; token: string };

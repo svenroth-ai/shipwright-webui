@@ -78,3 +78,65 @@ it("refuses a legacy draft without a prompt review while retaining rollback", as
   expect(mixed.current.token).toBe(token);
   expect(mixed.draft).toBeUndefined();
 });
+
+
+// @covers FR-01.83
+it("validates scoped consolidation, explicit review and the backend capability before forwarding", async () => {
+  const scope = "personal";
+  const lesson = { decision: "learning.weekly-summary", hash };
+  const state = { scope, available: [{ ...lesson, text: "Put the decision before background." }], active: [] };
+  const { post, run } = fixture(success({ ...base, consolidation: state }),
+    success({ ...base, consolidation: { ...state, active: [{ token, valid: true, rules: 1, unavailable: [] }] } }));
+  expect((await post({ action: "consolidation-status", scope }, "cross-site")).status).toBe(403);
+  expect((await post({ action: "consolidation-prepare", scope, lessons: [{ ...lesson, text: "injected" }] })).status).toBe(400);
+  expect((await post({ action: "consolidation-activate", scope, token, reviewed: false })).status).toBe(400);
+  expect((await post({ action: "consolidation-status", scope })).status).toBe(200);
+  expect(run.mock.calls[0]?.[2]).toMatchObject({ requiredCommandUsage: "skill evolve <id> --stdin (consolidation)", timeoutMs: 30000 });
+  expect((await post({ action: "consolidation-activate", scope, token, reviewed: true })).status).toBe(200);
+});
+
+
+// @covers FR-01.83
+it("projects exact managed examples and refuses a write reply for a different scope or retired rule", async () => {
+  const scope = "shared";
+  const decision = "learning.summary";
+  const report = { ...base, affected: ["planner", "writer"], consolidation: { scope, available: [],
+    active: [{ token, rules: 1, valid: false, unavailable: [{ index: 0, decisions: [decision] }] }] } };
+  const { post } = fixture(success({ ...report, consolidation: { ...report.consolidation, draft: {
+    token, audit: "Review", answer: { outstanding: [], rules: [{ decisions: [decision],
+      instruction: "Open with the action.", examples: [{ decision, situation: "An action was assigned.", expected: "Open with the assigned action." }],
+      step: { name: "format", config: {}, transform: { code: "(input) => input.trim()", tests: [
+        { input: " A", expected: "A" }, { input: " B", expected: "B" },
+      ] } },
+    }] },
+  } } }), success(report), success(report));
+  const prepared = await post({ action: "consolidation-prepare", scope, lessons: [{ decision, hash }] });
+  expect(prepared.status).toBe(200);
+  expect(await prepared.json()).toMatchObject({ consolidation: { draft: { rules: [{
+    examples: [{ decision, expected: "Open with the assigned action." }], step: { name: "format", code: "(input) => input.trim()" },
+  }] } } });
+  expect((await post({ action: "consolidation-status", scope: "personal" })).status).toBe(502);
+  expect((await post({ action: "consolidation-retire", scope, token, rule: 0, reviewed: true })).status).toBe(502);
+});
+
+
+// @covers FR-01.83
+it("requires version support and validates the exact preview and assigned-version receipt", async () => {
+  const scope = "personal";
+  const decision = "learning.summary";
+  const name = "lw-version-" + "b".repeat(24);
+  const state = { scope, available: [], active: [] };
+  const { post, run } = fixture(success({ ...base, consolidation: { ...state, draft: { token, audit: "Checked", answer: {
+    outstanding: [], rules: [{ decisions: [decision], instruction: "Open with the decision.",
+      examples: [{ decision, situation: "Monday was chosen.", expected: "Open with Monday." }] }],
+    }, version: { name, before: "Original", after: "Original\nOpen with the decision." } } } }),
+    success({ ...base, consolidation: { ...state, version: { name, previous: "planner", token, valid: true } } }),
+    success({ ...base, consolidation: state }));
+  const prepared = await post({ action: "consolidation-prepare", scope, lessons: [{ decision, hash }], delivery: "version" });
+  expect(prepared.status).toBe(200);
+  expect(await prepared.json()).toMatchObject({ consolidation: { draft: { comparison: { name, before: "Original", after: "Original\nOpen with the decision." } } } });
+  expect(run.mock.calls[0]?.[2]).toMatchObject({ requiredCommandUsage: "skill evolve <id> --stdin (consolidation versions)" });
+  expect((await post({ action: "consolidation-activate", scope, token, reviewed: true })).status).toBe(200);
+  expect((await post({ action: "consolidation-version-rollback", scope, token, reviewed: false })).status).toBe(400);
+  expect((await post({ action: "consolidation-version-rollback", scope, token, reviewed: true })).status).toBe(200);
+});

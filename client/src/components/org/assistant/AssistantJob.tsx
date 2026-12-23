@@ -14,12 +14,14 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { assistantKeys, fetchAssistantSkillText, type AssistantPageView } from "../../../lib/assistantApi";
+import { isReusableSkillVersion } from "../../../lib/skillEvolutionApi";
 import { OrgDocViewerModal } from "../OrgDocViewerModal";
 import { EditButton } from "./assistantBits";
 import { LearningFocus } from "./LearningFocus";
 import { AssistantSkillOverview } from "./AssistantSkillOverview";
 import { AssistantSkillEdit } from "./AssistantSkillEdit";
 import { SkillImprovements } from "./SkillImprovement";
+import { SkillConsolidation } from "./SkillConsolidation";
 import { SkillEvolutionButton } from "./SkillEvolution";
 import { AssistantSkillMd } from "./AssistantSkillMd";
 
@@ -48,12 +50,13 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
             </button>
           </span>
           <EditButton ariaLabel="Edit the skill" testId="assistant-skill-edit" onClick={() => setEditOpen(true)} />
-          <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />
+          {!isReusableSkillVersion(view.skill) && <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />}
         </div>
         <LearningFocus key={view.id} view={view} />
         <AssistantSkillOverview key={JSON.stringify([view.id, view.skill])} id={view.id} skill={view.skill} />
         <SkillImprovements key={view.skill} id={view.id} initiallyOpen={params.get("skill") === "improve"}>
           <SkillEvolutionButton id={view.id} skill={view.skill} />
+          {view.skill !== "leadwright-observer" && <SkillConsolidation id={view.id} skill={view.skill} />}
         </SkillImprovements>
       </div>
       {editOpen && <AssistantSkillEdit view={view} onClose={() => setEditOpen(false)} />}

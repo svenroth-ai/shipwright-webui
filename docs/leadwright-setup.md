@@ -254,10 +254,11 @@ leaves edits uncommitted. Use the scoped preview for shared improvements.
 
 ## Improve a skill from a learning
 
-Choose **Improve skill** next to a personal learning. Review the learning and
-the cost before choosing **Create suggestion**. Each request can use up to
-USD 0.50 of the assistant's budget. A new suggestion replaces the previous
-draft for this skill. The skill stays unchanged until you approve it.
+Choose **Improve skill** next to a personal learning to edit its original
+skill in place. Review the learning and the cost before choosing **Create
+suggestion**. Preparation and prompt review can use up to USD 1 estimated
+from the assistant's budget. A new suggestion replaces the previous draft.
+To keep the original skill, use the reusable-version option below.
 
 The suggestion describes what the assistant will do differently and whether
 the skill uses code for the step or updates its instructions. Choose
@@ -275,6 +276,34 @@ previous version if it is still available.
 Claude reviews the chosen learning, skill instructions and relevant skill
 files. Only use material appropriate for model review. Generating a
 suggestion is separate from reviewing a learning or enabling an output check.
+
+## Review several confirmed learnings together
+
+In **Improve from confirmed learnings**, select up to six personal approval
+decisions whose evidence is still available. Inspect the affected assistants,
+the linked example for each decision, the earlier step tests and the audit.
+Reading candidates is free. Preparing and auditing use up to USD 1 estimated
+under the assistant's budget. An unresolved issue prevents activation. Use the
+separate output-check flow for completed submissions.
+
+Choose **Guidance in Leadwright sessions** when the original skill should stay
+assigned. Leadwright applies the reviewed rules in managed sessions and offers
+targeted removal if evidence disappears. The skill file itself stays as it is.
+
+Choose **Create and assign a reusable skill version** to review an exact
+before-and-after of the skill. Confirmation publishes a separate audited skill
+and assigns it to the reviewed assistant or the explicitly listed shared
+assignees. It retains the existing supported step files and tests. It never
+rewrites a shared original. Prepare a version from a standalone skill with
+supported managed dependencies. Resolve active managed-only guidance or
+submission checks first so a switch cannot silently drop them.
+
+Leadwright checks the version and supporting evidence at managed launch and
+step execution. If a source is withdrawn, a verified dependent version cannot
+start a new managed session. Use **Restore previous skill** to confirm the
+previous usable version and reassign its approved audience. Existing sessions
+retain material they already received. Leadwright cannot recall an external
+copy. Original learnings and individual approval history remain available.
 
 ## Observe work and review messages
 

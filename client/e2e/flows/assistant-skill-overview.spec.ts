@@ -132,6 +132,75 @@ for (const [width, height, touch] of sizes) {
       expect(requests.filter((request) => (request as { action: string }).action === "save-folders")).toHaveLength(1);
     });
 
+
+    test("reviews two confirmed learnings before activating managed guidance", { tag: "@FR-01.83" }, async ({ page }, info) => {
+      const first = { decision: "learning.report-decision", hash: "a".repeat(16), text: "Lead with the decision." };
+      const second = { decision: "learning.report-exception", hash: "b".repeat(16), text: "If no decision was made, say what is still open." };
+      const token = "f".repeat(64);
+      const draft = { token, audit: "The instruction stays within the reporting skill.", outstanding: [], rules: [{
+        instruction: "Lead with the decision. If none was made, start with the open question.",
+        decisions: [first.decision, second.decision], examples: [
+          { decision: first.decision, situation: "The release date is confirmed.", expected: "Open with the confirmed date." },
+          { decision: second.decision, situation: "The release date is still open.", expected: "Open with the question about the date." },
+        ],
+      }] };
+      const actions: string[] = [];
+      await page.route("**/api/org/leads/planner/skill/evolve", async (route) => {
+        const body = route.request().postDataJSON();
+        actions.push(body.action);
+        const common = { scope: "personal", available: [], active: [] };
+        const consolidation = body.action === "consolidation-status" ? { ...common, available: [first, second] }
+          : body.action === "consolidation-prepare" ? { ...common, draft: body.delivery === "version" ? { ...draft,
+            comparison: { name: "lw-version-" + "f".repeat(24), before: "Write release notes.", after: "Write release notes. Lead with the decision." },
+          } : draft }
+          : { ...common, active: [{ token, valid: body.action === "consolidation-retire", rules: body.action === "consolidation-retire" ? 0 : 1,
+            unavailable: body.action === "consolidation-retire" ? [] : [{ index: 0, decisions: [first.decision, second.decision] }] }] };
+        return route.fulfill({ json: { skill: "planner", affected: ["planner"], consolidation } });
+      });
+      await page.goto("/org/assistants/planner");
+      const open = page.getByRole("button", { name: "Improve from confirmed learnings" });
+      await open.focus();
+      await page.keyboard.press("Enter");
+      const modal = page.getByTestId("skill-consolidation");
+      await expect(modal).toBeVisible();
+      expect(actions).toEqual([]);
+      await modal.getByRole("button", { name: "Find confirmed learnings" }).click();
+      await modal.getByRole("checkbox", { name: first.text }).check();
+      await modal.getByRole("checkbox", { name: second.text }).check();
+      await modal.getByRole("button", { name: "Prepare suggestion" }).click();
+      const approve = modal.getByRole("button", { name: "Use this guidance" });
+      await expect(approve).toBeDisabled();
+      await expect(modal.getByText(second.text)).toHaveCount(0);
+      await expect(modal.getByText("The release date is still open.")).toBeVisible();
+      await approve.scrollIntoViewIfNeeded();
+      await expect(approve).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath("reviewed-guidance-" + width + ".png"), animations: "disabled" });
+      await modal.getByRole("checkbox", { name: /I reviewed each example/ }).check();
+      await approve.click();
+      await expect(modal.getByText("Reviewed changes recorded: 1")).toBeVisible();
+      await modal.getByRole("button", { name: "Remove unavailable guidance" }).click();
+      const remove = modal.getByRole("button", { name: "Confirm removal" });
+      await expect(remove).toBeVisible();
+      await remove.scrollIntoViewIfNeeded();
+      await expect(remove).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath("withdrawn-guidance-" + width + ".png"), animations: "disabled" });
+      await remove.click();
+      await expect(modal.getByText("Reviewed changes recorded: 0")).toBeVisible();
+      expect(actions).toEqual(["consolidation-status", "consolidation-prepare", "consolidation-activate", "consolidation-retire"]);
+      await modal.getByRole("button", { name: "Check again" }).click();
+      await modal.getByRole("checkbox", { name: first.text }).check();
+      await modal.getByLabel("How should this be used?").selectOption("version");
+      await modal.getByRole("button", { name: "Prepare suggestion" }).click();
+      await modal.getByText("Compare skill instructions").click();
+      await expect(modal.getByText("Write release notes. Lead with the decision.")).toBeVisible();
+      const saveVersion = modal.getByRole("button", { name: "Save and assign version" });
+      await expect(saveVersion).toBeDisabled();
+      await saveVersion.scrollIntoViewIfNeeded();
+      await expect(saveVersion).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath("reusable-version-" + width + ".png"), animations: "disabled" });
+      expect(actions.filter((action) => action === "consolidation-activate")).toHaveLength(1);
+    });
+
     test("compares a learning focus draft without automatic writes", async ({ page }, info) => {
       const saves: unknown[] = [];
       let calls = 0;

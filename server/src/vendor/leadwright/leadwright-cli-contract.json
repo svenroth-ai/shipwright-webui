@@ -48,6 +48,8 @@
     "skill creator --stdin": "Operator only. Send creator with action read, turn (revision, message, optional base or source on the first turn), save or discard (revision), or activate (revision, assistantRevision). Source binds one assistant and its confirmed learning line/hash references. Activate checks the saved learning-based skill and assigns it to that same assistant. Base is a skill name or approved absolute skill folder. Each explicit turn uses a USD 0.50 estimate cap plus up to USD 0.50 for auditing a ready draft. A verified audit is required for save. Saving creates a separate skill under the managed Organization folder. Discard does not remove saved files.",
     "step run <name> <input>": "An active proposing or acting task can run a named pure transformation of its own skill on one quoted text argument. No tools or file access.",
     "skill evolve <id> --stdin": "Operator only. Send evolution with action status, prepare (line, hash), activate or rollback (token). The draft and its required prompt audit each use up to USD 0.50 of the assistant's estimated budget. A changed assistant revision invalidates approval to activate a draft. Activation changes the source for all users of this skill.",
+    "skill evolve <id> --stdin (consolidation)": "Operator only. Uses skill evolve with consolidation-status, consolidation-prepare, consolidation-activate or consolidation-rollback. Applies audited skill guidance only in managed sessions.",
+    "skill evolve <id> --stdin (consolidation versions)": "Operator only. Prepare with delivery version, activate the exact audited copy and its reviewed audience, or restore the previous assignment.",
     "skill evolve <id> --stdin (audit required)": "Capability marker for operator write clients using the unchanged skill evolve invocation. Preparing includes a prompt audit. Activation requires its bound draft and current assistant policy. Rollback of a previously installed version remains available.",
     "skill improve <id> --stdin": "operator only, every action (an assistant session never reaches it); stdin {\"improvement\": {action: preview|assess|apply|undo|status, source?: skill|learning, line?, hash?, scope?: personal|shared, token?}}, strict: no other field, and no rule text or code is ever accepted. preview (default source skill, scope personal; a learning needs the exact line and hash of learning list, a skill may name one line to select among several suggestions) is read-only, no paid call: improvement.suggestions each carry kind (code, guidance, intent, approval, review), a localized title, reason and change (English or German, by the line's language), source, line, hash, scope and, on a code suggestion only, an opaque token; affected lists the assistants an apply with that scope would bind (personal: the one assistant; shared: every non-archived assistant whose skill is the same file); active lists what already binds the assistant, shared ones included, each with drift (skill-edited, skill-replaced, owners-changed). assess needs source learning, scope, line and hash. It can spend assistant budget for a cached Claude interpretation, including configuration advice or a proposed isolated JavaScript text check and its examples. Review before applying. Only the cached proposal can be activated. No model calls during apply or output submission. Local preview semantics: only an explicit, exact, positive statement of an output word limit, image width in pixels or of the 9:16 ratio is a code suggestion; guidance is a personal style learning (kept as it is), intent widens the skill, approval is a rule about approving outputs: none of these three, and no ambiguous, conflicting, negated, out-of-range or unsupported requirement (review), gets a token or is ever implemented automatically. apply needs line, hash, scope and token (source defaults to skill) and activates the improvement only when its recomputed token (skill file fingerprint, owners, line, hash, scope, source, evaluator) equals the given one; shared binds every non-archived owner of the skill file and is the operator's explicit approval for all of them. The rule is stored in the protected registry below the leads root, never in the skill, the learnings or their audit; on activation a candidate is built, serialised and self-tested (positive, negative, missing, damaged) first. undo needs token and scope and removes the rule: the previous behaviour is back at once. status returns active, no suggestions. Every reply carries the fresh improvement. Effect: while a rule is active, output propose (status proposed) and the closing step's proposal for a bound assistant on that skill refuse an output that is not a plain local file (.png for dimensions, .txt/.md/.csv/.log for a word limit) inside the assistant's own work folder meeting the check (validation, reason improvement-output-rejected); a draft is never checked; an unreadable registry refuses (failed, improvement-rules-unreadable). Nothing is said about files outside the work folder or about exports. Refusals: conflict (a stale token, a moved line, a changed shared owner set, a replayed apply, an undo of a token that is not active) with error.current {improvement} and error.reason improvement-stale, improvement-line-changed, improvement-already-active, improvement-not-active, improvement-scope-mismatch or improvement-not-bound; validation (an archived assistant, improvement-self-test-failed, improvement-registry-full, learning-line-invalid); busy; denied. Audited as skill improve apply|undo with token, scope, line, hash, evaluator and affected assistants",
     "skill write <id> --if-match <hash> --stdin": "operator only (every assistant is denied, and no session may call it); stdin.text replaces the whole SKILL.md of the assistant's skill, nothing else. --if-match is skill show's hash; another is conflict with current {hash, text}. The file keeps its byte order mark and, when it uses one line-ending style throughout, that style, whatever text carries. Refused with nothing written: validation with error.reason skill-md-too-large (over 128 KiB), skill-md-not-utf8, skill-frontmatter-invalid (the text must start with a YAML mapping between --- lines), skill-name-changed, assistant-archived, skill-roots-empty, skill-root-not-absolute, skill-name-invalid; denied with skill-outside-roots, skill-md-linked or skill-moved (the skill's link changed while writing); not-found with skill-not-found; invalid-state (damaged state file); busy (another skill write holds the lock, retry). Reply: previousHash, hash, changed, warnings (code permission-keys-changed with keys: allowed-tools, disallowed-tools or hooks changed; code skill-shared with assistants: the same file is their skill too) and check: ran true with skill check's findings, score, intent, control and steps (superseded: the file changed again while it ran), or ran false with reason and message. A failing or unavailable check keeps the write and exit code 0. No git commit and no copy of the previous text. Audited without content",
@@ -3036,6 +3038,370 @@
                   "hash"
                 ],
                 "additionalProperties": {}
+              },
+              "consolidation": {
+                "type": "object",
+                "properties": {
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "personal",
+                      "shared"
+                    ]
+                  },
+                  "available": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "decision": {
+                          "type": "string",
+                          "pattern": "^learning\\.[a-z0-9-]{1,120}$"
+                        },
+                        "hash": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{16}$"
+                        },
+                        "text": {
+                          "type": "string",
+                          "maxLength": 2000
+                        }
+                      },
+                      "required": [
+                        "decision",
+                        "hash",
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "next": {
+                    "type": "string",
+                    "pattern": "^learning\\.[a-z0-9-]{1,120}$"
+                  },
+                  "draft": {
+                    "type": "object",
+                    "properties": {
+                      "token": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "answer": {
+                        "type": "object",
+                        "properties": {
+                          "rules": {
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "decisions": {
+                                  "minItems": 1,
+                                  "maxItems": 6,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "pattern": "^learning\\.[a-z0-9-]{1,120}$"
+                                  }
+                                },
+                                "instruction": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1200
+                                },
+                                "examples": {
+                                  "minItems": 1,
+                                  "maxItems": 6,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "decision": {
+                                        "type": "string",
+                                        "pattern": "^learning\\.[a-z0-9-]{1,120}$"
+                                      },
+                                      "situation": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 360
+                                      },
+                                      "expected": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 360
+                                      }
+                                    },
+                                    "required": [
+                                      "decision",
+                                      "situation",
+                                      "expected"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "step": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string",
+                                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                                    },
+                                    "transform": {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 4096
+                                        },
+                                        "tests": {
+                                          "minItems": 2,
+                                          "maxItems": 6,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "input": {
+                                                "type": "string",
+                                                "maxLength": 1024
+                                              },
+                                              "expected": {
+                                                "type": "string",
+                                                "maxLength": 1024
+                                              }
+                                            },
+                                            "required": [
+                                              "input",
+                                              "expected"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "tests"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "config": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string",
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,39}$"
+                                      },
+                                      "additionalProperties": {
+                                        "anyOf": [
+                                          {
+                                            "type": "boolean"
+                                          },
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "string",
+                                            "maxLength": 500
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "transform",
+                                    "config"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "decisions",
+                                "instruction",
+                                "examples"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "outstanding": {
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "decisions": {
+                                  "minItems": 1,
+                                  "maxItems": 6,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "pattern": "^learning\\.[a-z0-9-]{1,120}$"
+                                  }
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "conflict",
+                                    "output-check",
+                                    "unsupported"
+                                  ]
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 360
+                                }
+                              },
+                              "required": [
+                                "decisions",
+                                "kind",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "rules",
+                          "outstanding"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "audit": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 6000
+                      },
+                      "version": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "pattern": "^lw-version-[a-f0-9]{24}$"
+                          },
+                          "before": {
+                            "type": "string",
+                            "maxLength": 48000
+                          },
+                          "after": {
+                            "type": "string",
+                            "maxLength": 48000
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "before",
+                          "after"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "token",
+                      "answer"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "version": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "previous": {
+                        "type": "string"
+                      },
+                      "token": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "valid": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "previous",
+                      "token",
+                      "valid"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "active": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "token": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "valid": {
+                          "type": "boolean"
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                          }
+                        },
+                        "rules": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "unavailable": {
+                          "maxItems": 6,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "index": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 5
+                              },
+                              "decisions": {
+                                "minItems": 1,
+                                "maxItems": 6,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^learning\\.[a-z0-9-]{1,120}$"
+                                }
+                              }
+                            },
+                            "required": [
+                              "index",
+                              "decisions"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "token",
+                        "valid",
+                        "steps",
+                        "rules",
+                        "unavailable"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "scope",
+                  "available",
+                  "active"
+                ],
+                "additionalProperties": false
               },
               "message": {
                 "type": "string"
