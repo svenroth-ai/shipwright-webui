@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { Bot, Check, X } from "lucide-react";
 
 import { useChatAppearanceValue } from "../../hooks/useChatAppearance";
-import type { ChatItem } from "../../types/chatWire";
+import type { ChatItem, DecisionState } from "../../types/chatWire";
 import { useActiveChatPlace } from "../external/chatSlot";
 import { useStepStore, useStepValue } from "../external/stepDetailSlot";
 import { decisionLine, toolLine } from "./chatToolSummary";
@@ -66,6 +66,13 @@ function ToolStep({ item }: { item: ToolItem }) {
   );
 }
 
+/** A withdrawn request and a state this build does not know are decided, muted: no check mark, no error colour (W-c). */
+function decisionTone(state: DecisionState): "done" | "error" | "withdrawn" | "closed" {
+  if (state === "allowed" || state === "answered" || state === "approved") return "done";
+  if (state === "denied" || state === "rejected" || state === "expired") return "error";
+  return state === "withdrawn" ? "withdrawn" : "closed";
+}
+
 export function ChatStep({ item }: { item: ChatItem }) {
   const [open, setOpen] = useState(false);
   if (item.kind === "tool") return <ToolStep item={item} />;
@@ -81,9 +88,10 @@ export function ChatStep({ item }: { item: ChatItem }) {
     );
   }
   if (item.kind === "permission" || item.kind === "question" || item.kind === "plan") {
+    const tone = decisionTone(item.state);
     return (
-      <li className="chat-step" data-status={item.state === "denied" || item.state === "rejected" || item.state === "expired" ? "error" : "done"} data-testid="chat-decision">
-        <span className="chat-step-static"><span className="chat-step-mark" aria-hidden="true"><Check size={12} /></span><span className="chat-step-text">{decisionLine(item)}</span></span>
+      <li className="chat-step" data-status={tone} data-testid="chat-decision">
+        <span className="chat-step-static"><span className="chat-step-mark" aria-hidden="true">{tone === "done" || tone === "error" ? <Check size={12} /> : null}</span><span className="chat-step-text">{decisionLine(item)}</span></span>
       </li>
     );
   }

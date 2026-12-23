@@ -6,6 +6,7 @@ import { Image as ImageIcon } from "lucide-react";
 
 import type { ChatItem } from "../../types/chatWire";
 import { ChatActivity } from "./ChatActivity";
+import { ChatFeedNotice } from "./ChatFeedNotice";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
@@ -59,7 +60,7 @@ export function ChatRow({ row, running, ready, previews, onAnswer, onPlan }: Row
   switch (row.type) {
     case "user": return <UserBubble item={row.item} previews={previews} />;
     case "text": return <div className="chat-row chat-row-text"><ChatText text={row.item.text} done={row.item.done} /></div>;
-    case "notice": return <div className="chat-notice-line" data-level={row.item.level} data-testid="chat-feed-notice">{row.item.text}</div>;
+    case "notice": return <ChatFeedNotice item={row.item} />;
     case "activity": return <ChatActivity items={row.items} live={running} />;
     case "question": return <div className="chat-row"><ChatQuestionCard item={row.item} ready={ready} onAnswer={onAnswer} /></div>;
     case "plan": return <div className="chat-row"><ChatPlanCard item={row.item} ready={ready} onDecide={onPlan} /></div>;
