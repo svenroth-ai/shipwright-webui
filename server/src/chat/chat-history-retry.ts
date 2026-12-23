@@ -15,7 +15,8 @@
  *    read still seeds a loaded conversation while the start is under way (no child exists before it ends); anything else late is dropped
  *    once a child exists or is being started. Simultaneous callers share one read (E-7).
  *  - `stop` clears the timer: a discarded entry is never revived.
- *  - A cut off turn in a file that may still be written is looked at again later (chat-history-rejudge.ts).
+ *  - A cut off turn in a file that may still be written is looked at again later (chat-history-rejudge.ts). If the
+ *    file has grown by then, it is read again and replaces the seed, unless the chat has a live item or a child.
  */
 import { HISTORY_TIMEOUT_MS, loadHistory, type Held, type HistoryDeps, type OlderCursor, type OwnFingerprint } from "./chat-history-load.js";
 import { InterruptedRejudge, type RejudgeTimers } from "./chat-history-rejudge.js";
@@ -53,7 +54,7 @@ export class HistorySeeder {
     /** A child exists, one only being started not counted. */
     private readonly hasChild: () => boolean = spawned,
   ) {
-    this.rejudge = new InterruptedRejudge(deps, { held: this.held, over: () => session.turnSeen, interrupted: () => session.markInterrupted() }, rejudgeTimers);
+    this.rejudge = new InterruptedRejudge(deps, { held: this.held, over: () => session.turnSeen, interrupted: () => session.markInterrupted(), reread: () => this.reread() }, rejudgeTimers);
   }
 
   private readonly held: Held = async () => (this.uuid !== undefined && (await this.deps.sessionHeld?.(this.session.taskId, this.uuid, this.ownPid()))) === true;
@@ -86,6 +87,14 @@ export class HistorySeeder {
     if ((this.state === "failed" || this.state === "absent") && this.mayRead()) return this.read(this.normalMs, false);
   }
 
+  /** The one read after a loaded one: the file grew. Only a loaded result counts, the shown conversation is never traded for a warning. */
+  private async reread(): Promise<boolean> {
+    if (this.stopped || this.hasChild() || this.session.hasLiveItem) return true; // in use: left as it is
+    let loaded = false;
+    await this.read(this.normalMs, false, (ok) => { loaded = ok; });
+    return loaded;
+  }
+
   stop(): void {
     this.stopped = true;
     this.clearTimer();
@@ -97,14 +106,16 @@ export class HistorySeeder {
     this.timer = null;
   }
 
-  private mayRead(busy = this.spawned): boolean { return !this.stopped && this.state !== "loaded" && !busy() && !this.session.hasLiveItem; }
+  private mayRead(busy = this.spawned, again = false): boolean { return !this.stopped && (again || this.state !== "loaded") && !busy() && !this.session.hasLiveItem; }
 
-  private read(limitMs: number, retry: boolean): Promise<void> {
+  /** `again`: set for `reread`, told whether the read came back loaded. */
+  private read(limitMs: number, retry: boolean, again?: (loaded: boolean) => void): Promise<void> {
     if (this.inflight) return this.inflight;
     if (this.uuid === undefined) { this.state = "absent"; return Promise.resolve(); }
     const p: Promise<void> = loadHistory(this.deps, this.uuid, limitMs, this.lastOwn, this.held).then((r) => {
       if (this.inflight === p) { this.inflight = null; this.retrying = false; }
-      if (!this.mayRead(!retry && r.status === "loaded" ? this.hasChild : this.spawned)) return; // a start waits for a normal read: it has no child yet
+      if (again) { again(r.status === "loaded"); if (r.status !== "loaded") return; }
+      if (!this.mayRead(!retry && r.status === "loaded" ? this.hasChild : this.spawned, again !== undefined)) return; // a start waits for a normal read: it has no child yet
       const was = this.state;
       this.state = r.status;
       if (r.status === "loaded") {

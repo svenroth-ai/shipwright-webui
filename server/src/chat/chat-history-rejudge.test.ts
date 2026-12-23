@@ -16,7 +16,7 @@ const body = `${JSON.stringify({ type: "user", message: { content: "still going"
 const settle = () => new Promise<void>((r) => setImmediate(r));
 
 /** `ownPid`: this chat's own child; `probe`: replaces the yes/no `held` with the real holder probe over a fake registry. */
-function setup(opts: { ownPid?: number; probe?: HolderProbes; windowBytes?: number; text?: string } = {}) {
+function setup(opts: { ownPid?: number; probe?: HolderProbes; windowBytes?: number; text?: string; hasChild?: () => boolean } = {}) {
   const clock = { now: START };
   const file = { mtimeMs: START - 5_000, sizeBytes: body.length, path: "/x/s.jsonl" };
   const due = new Map<number, { at: number; fn: () => void }>();
@@ -29,16 +29,21 @@ function setup(opts: { ownPid?: number; probe?: HolderProbes; windowBytes?: numb
   const disk = { text: opts.text ?? body };
   file.sizeBytes = disk.text.length;
   const found = { next: async () => ({ ...file }) };
+  let failing = 0;
+  const failRead = (nth: number) => { failing = nth; };
   const pty = { has: () => false, stoppingSince: () => null, preflight: async () => undefined };
   const sessionHeld = opts.probe ? sessionHeldProbe(pty, opts.probe) : async () => { held.onAsk?.(); return held.value; };
-  const deps = { now: () => clock.now, findSession: () => found.next(), sessionHeld, readTail: async (_path: string, from: number) => ({ bytes: Buffer.from(disk.text).subarray(from), size: disk.text.length }),
+  const deps = { now: () => clock.now, findSession: () => found.next(), sessionHeld, readTail: async (_path: string, from: number) => {
+      if (failing > 0 && --failing === 0) throw new Error("read failed");
+      return { bytes: Buffer.from(disk.text).subarray(from), size: disk.text.length };
+    },
     ...(opts.windowBytes ? { historyWindowBytes: opts.windowBytes } : {}) };
   /** Another line at the end of the file, written just now. */
   const append = (o: unknown) => { disk.text += `${JSON.stringify(o)}\n`; file.sizeBytes = disk.text.length; file.mtimeMs = clock.now; };
   const session = new ChatSession("t1", deps.now);
   const frames: ChatServerFrame[] = [];
   session.subscribe((f) => frames.push(f));
-  const seeder = new HistorySeeder(deps, session, "u", () => false, () => null, undefined, timers, () => opts.ownPid);
+  const seeder = new HistorySeeder(deps, session, "u", () => false, () => null, undefined, timers, () => opts.ownPid, opts.hasChild ?? (() => false));
   const advance = async (to: number) => {
     clock.now = to;
     for (const [id, t] of due) if (t.at <= to) { due.delete(id); t.fn(); }
@@ -47,7 +52,7 @@ function setup(opts: { ownPid?: number; probe?: HolderProbes; windowBytes?: numb
   const read = async () => { seeder.start(); await seeder.pending; };
   /** Past one more window, so that whatever is armed now is due. */
   const next = () => advance(clock.now + SESSION_BUSY_MS + 1_000);
-  return { file, held, found, append, due, session, frames, seeder, advance, next, read };
+  return { failRead, file, held, found, append, due, session, frames, seeder, advance, next, read };
 }
 
 const AFTER = START - 5_000 + SESSION_BUSY_MS + 1_000; // past the window counted from the file's write
@@ -67,25 +72,86 @@ describe("a cut off turn in a file written a moment ago", () => {
     expect(t.due.size).toBe(0); // judged once
   });
 
+  const texts = (s: ChatSession) => s.items.map((i) => ("text" in i ? i.text : i.kind));
+  const reply = (content: unknown[], stop_reason: string | null = null) => ({ type: "assistant", message: { id: "m2", stop_reason, content } });
+  const call = reply([{ type: "tool_use", id: "z", name: "Read", input: {} }]);
+  const snapshots = (frames: ChatServerFrame[]) => frames.filter((f) => f.type === "snapshot");
+
   // @covers FR-01.86
-  it("waits another window when the conversation grew and is still cut off, and ends when it is not", async () => {
-    const reply = { type: "assistant", message: { content: [{ type: "tool_use", id: "z", name: "Read", input: {} }] } };
-    for (const added of [{ type: "user", message: { content: "more" } }, reply]) {
+  it("shows what was added together with the line, once the grown conversation is quiet", async () => {
+    for (const [added, shown] of [[{ type: "user", message: { content: "more" } }, "more"], [call, "tool"]] as const) {
       const t = setup();
       await t.read();
       t.append(added);
       await t.advance(AFTER);
-      expect(t.session.meta().interrupted).toBeUndefined();
-      await t.next(); // quiet since the last look
+      expect(texts(t.session)).toEqual(["still going", shown]);
+      expect(t.session.meta().interrupted).toBeUndefined(); // written a moment ago
+      await t.next();
       expect(t.session.meta().interrupted).toBe(true);
-      expect(saidInterrupted(t.frames)).toHaveLength(1);
+      expect(texts(t.session)).toEqual(["still going", shown]);
       expect(t.due.size).toBe(0);
     }
+  });
+
+  // @covers FR-01.86
+  it("says both in one snapshot when the grown file is already quiet at the look", async () => {
     const t = setup();
     await t.read();
-    t.append({ type: "assistant", message: { id: "m2", stop_reason: "end_turn", content: [{ type: "text", text: "done" }] } });
+    t.append(call);
+    t.file.mtimeMs = START - 4_000; // grown, but long enough ago by the time of the look
     await t.advance(AFTER);
+    expect(snapshots(t.frames).at(-1)).toMatchObject({ meta: { interrupted: true }, items: [{ kind: "user" }, { kind: "tool" }] });
+    expect(t.due.size).toBe(0);
+  });
+
+  // @covers FR-01.86
+  it("shows the reply of another Claude that finished the turn, without the line", async () => {
+    const t = setup();
+    await t.read();
+    t.append(reply([{ type: "text", text: "done" }], "end_turn"));
+    await t.advance(AFTER);
+    expect(texts(t.session)).toEqual(["still going", "done"]);
     expect(saidInterrupted(t.frames)).toHaveLength(0);
+    expect(t.due.size).toBe(0);
+  });
+
+  // @covers FR-01.86
+  it("leaves the seed alone and ends once the chat has a live item or a child", async () => {
+    for (const child of [false, true]) {
+      const t = setup({ hasChild: () => child });
+      await t.read();
+      if (!child) t.session.add({ kind: "notice", id: "n-live", text: "a live notice", level: "info" });
+      const before = texts(t.session);
+      t.append(call);
+      await t.advance(AFTER);
+      expect(texts(t.session)).toEqual(before);
+      expect(saidInterrupted(t.frames)).toHaveLength(0);
+      expect(t.due.size).toBe(0);
+    }
+  });
+
+  // @covers FR-01.86
+  it("keeps the shown conversation when reading it again fails, and tries at the next look", async () => {
+    const t = setup();
+    await t.read();
+    t.append(call);
+    t.failRead(2); // the look reads, then the history is read again
+    await t.advance(AFTER);
+    expect(texts(t.session)).toEqual(["still going"]);
+    await t.next();
+    expect(texts(t.session)).toEqual(["still going", "tool"]);
+  });
+
+  // @covers FR-01.86
+  it("looks no more than four times at a conversation that keeps growing", async () => {
+    const t = setup();
+    await t.read();
+    t.held.value = true; // a foreign Claude stays on the session: no read of it says anything
+    for (let i = 0; i < MAX_LOOKS; i++) {
+      expect(t.due.size).toBe(1);
+      t.append({ type: "user", message: { content: `more ${i}` } });
+      await t.next();
+    }
     expect(t.due.size).toBe(0);
   });
 
