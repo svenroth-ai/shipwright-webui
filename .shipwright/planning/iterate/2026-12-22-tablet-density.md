@@ -139,3 +139,7 @@ These replace the lines above where they differ (D-5, D-7, T-6, T-7, the two not
   - (low) `data-screen` is read again on resize and orientation change, so a foldable does not keep a stale value.
   - (low) The field's height is measured again when the tablet scope changes, so a draft of several lines is not cut off when the font switches between 14 and 16 px.
   - (low) The Ship's Log buttons "New" and "Open board" are 36 by 36 in their icon-only states on a tablet (reproduced at 44 by 36 before the fix), with the touch area kept.
+
+## Visual Review
+
+First pass rejected the scope: no picture showed a running turn with the stop button. A fourth screen (running turn with a three-line draft) was added; second pass approved. The capture has a desktop and a phone viewport only, so the tablet rules are not pictured; the tablet-touch browser tests carry them. Non-blocking note, not changed: the stop button is about 30 px wide by 28 px high because of its padding.
