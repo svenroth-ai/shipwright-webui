@@ -106,6 +106,24 @@ test.describe("older messages of a chat", () => {
   });
 
   // @covers FR-01.86
+  test("in a chat that fits the screen the viewed message moves down but stays in view", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withChatTask(request, "Chat older fits", true, async (taskId) => {
+      const filler = Array.from({ length: 3000 }, () => JSON.stringify({ type: "system", note: "x".repeat(1000) }));
+      await seed(request, taskId, [...talk(0, 4), ...filler, ...talk(4, 6)]);
+      await open(page, taskId);
+      await expect(page.getByTestId("chat-user")).toHaveCount(1);
+      const before = await firstRow(page);
+      await button(page).click();
+      await expect(page.getByTestId("chat-user")).toHaveCount(3);
+      // Everything fits: there is nothing to scroll, so the message cannot keep its pixel (H-4). It moves down and stays in view.
+      expect(await page.getByTestId("chat-feed").evaluate((el) => [el.scrollTop, el.scrollHeight - el.clientHeight])).toEqual([0, 0]);
+      expect(await topOf(page, before.key)).toBeGreaterThan(before.top);
+      await expect(page.locator(`[data-row-key="${before.key}"]`)).toBeInViewport({ ratio: 1 });
+    });
+  });
+
+  // @covers FR-01.86
   test("an empty part says so and keeps the offer; a changed history withdraws it", async ({ page, request }) => {
     test.setTimeout(120_000);
     await withChatTask(request, "Chat older states", true, async (taskId) => {

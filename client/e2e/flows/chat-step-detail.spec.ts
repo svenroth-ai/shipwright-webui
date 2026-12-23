@@ -3,9 +3,11 @@
  * place under the line (FR-01.86). The CLI is the scripted stand-in fake-claude.mjs (prompts `team`, `big`).
  */
 import { test, expect, type Page } from "@playwright/test";
+import fs from "node:fs/promises";
 import path from "node:path";
 
-import { idle, openTracked, say, serverBase, showFiles, showMission, withChatTask } from "../helpers/chat-task";
+import { idle, openTracked, say, serverBase, setView, showFiles, showMission, trustFolder, withChatTask } from "../helpers/chat-task";
+import { cleanupCwd, cleanupTask, makeTaskCwd } from "../helpers/task-fixture";
 
 const phone = (): boolean => test.info().project.name === "mobile-chromium";
 const desktop = (): boolean => test.info().project.name === "chromium";
@@ -115,6 +117,153 @@ test.describe("chat step detail", () => {
       await expect(card).not.toHaveAttribute("data-collapsed", "true");
       await page.getByTestId("chat-step-close").click();
       await expect(card).toHaveAttribute("data-collapsed", "true");
+    });
+  });
+});
+
+/** A desktop task with one finished shell step, its group open. */
+async function shellStep(page: Page, taskId: string) {
+  await open(page, taskId);
+  await say(page, "shell");
+  await idle(page);
+  await openGroup(page);
+}
+const line = (page: Page) => stepLine(page, "Dev server");
+const inFeed = (page: Page) => page.getByTestId("chat-feed").getByTestId("chat-step-detail");
+
+test.describe("where the detail goes", () => {
+  // @covers FR-01.86
+  test("in the enlarged chat the step opens in place", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.skip(!desktop(), "the chat is enlarged with a mouse here");
+    test.setTimeout(90_000);
+    await withChatTask(request, "Chat step enlarged", true, async (taskId) => {
+      await shellStep(page, taskId);
+      await page.getByTestId("terminal-maximize").click();
+      await line(page).click();
+      await expect(inFeed(page)).toBeVisible();
+      await expect(page.getByTestId("chat-step-host")).toHaveCount(0);
+    });
+  });
+
+  // @covers FR-01.86
+  test("a collapsed panel on the Mission tab opens for the step, and closes again with the focus back on it", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.skip(!desktop(), "the collapsible panel is a desktop one");
+    test.setTimeout(90_000);
+    await withChatTask(request, "Chat step mission rail", true, async (taskId) => {
+      await shellStep(page, taskId);
+      await showMission(page);
+      await page.getByTestId("mission-side-collapse").click();
+      await expect(page.getByTestId("mission-side-expand")).toBeVisible();
+      await openGroup(page);
+      await line(page).click();
+      await expect(page.getByTestId("mission-side-body-viewer").getByTestId("chat-step-detail")).toBeVisible();
+      await page.getByTestId("chat-step-close").click();
+      await expect(page.getByTestId("mission-side-expand")).toBeVisible();
+      await expect(line(page)).toBeFocused();
+    });
+  });
+
+  // @covers FR-01.86
+  test("closing the detail returns the Viewer to what it showed before; opening a file ends the selection", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.skip(!desktop(), "the file column is a desktop one");
+    test.setTimeout(120_000);
+    const cwd = await makeTaskCwd("chat-step-files-");
+    let projectId = "";
+    let taskId = "";
+    try {
+      await fs.writeFile(path.join(cwd, "notes.md"), "Body of the notes file\n", "utf8");
+      const project = (await (await request.post("/api/projects", { data: { name: "chat-step-files", path: cwd, color: "#4f46e5" } })).json()) as { data?: { id: string }; id?: string };
+      projectId = project.data?.id ?? project.id!;
+      const task = (await (await request.post("/api/external/tasks", { data: { title: "Chat step file", cwd, projectId } })).json()) as { task: { taskId: string } };
+      taskId = task.task.taskId;
+      await trustFolder(cwd);
+      await setView(request, "chat");
+      await shellStep(page, taskId);
+
+      // It showed Info before: Info is back.
+      await expect(page.getByTestId("ft-side-body-info")).toBeVisible();
+      await line(page).click();
+      await expect(inPanel(page)).toBeVisible();
+      await page.getByTestId("chat-step-close").click();
+      await expect(page.getByTestId("ft-side-body-info")).toBeVisible();
+      await expect(line(page)).toBeFocused();
+
+      // A file opened while the step is selected ends the selection.
+      await line(page).click();
+      await expect(inPanel(page)).toBeVisible();
+      await page.getByTestId("folder-tree-row-notes.md").click();
+      await expect(detail(page)).toHaveCount(0);
+      await expect(line(page)).not.toHaveAttribute("aria-current", "true");
+      await expect(page.getByTestId("ft-side-body-viewer").getByText("Body of the notes file")).toBeVisible();
+
+      // It showed the file before: the file is back.
+      await line(page).click();
+      await expect(inPanel(page)).toBeVisible();
+      await expect(page.getByText("Body of the notes file")).toBeHidden();
+      await page.getByTestId("chat-step-close").click();
+      await expect(page.getByText("Body of the notes file")).toBeVisible();
+      await expect(line(page)).toBeFocused();
+    } finally {
+      await setView(request, "terminal").catch(() => undefined);
+      await cleanupTask(request, taskId);
+      if (projectId) await request.delete(`/api/projects/${encodeURIComponent(projectId)}`).catch(() => undefined);
+      await cleanupCwd(cwd);
+    }
+  });
+
+  // @covers FR-01.86
+  test("the selection moves with the chat from Files & Chat to Mission and back", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.skip(!desktop(), "both tabs have the panel on a desktop");
+    test.setTimeout(90_000);
+    await withChatTask(request, "Chat step moves", true, async (taskId) => {
+      await shellStep(page, taskId);
+      await line(page).click();
+      const files = page.getByTestId("ft-side-body-viewer").getByTestId("chat-step-detail");
+      const mission = page.getByTestId("mission-side-body-viewer").getByTestId("chat-step-detail");
+      await expect(files).toBeVisible();
+      await showMission(page);
+      await expect(mission).toBeVisible();
+      await expect(files).toHaveCount(0);
+      await expect(line(page)).toHaveAttribute("aria-current", "true");
+      await showFiles(page);
+      await expect(files).toBeVisible();
+      await expect(mission).toHaveCount(0);
+      await expect(detail(page)).toHaveCount(1);
+    });
+  });
+
+  // @covers FR-01.86
+  test("on a tablet in landscape the detail is in the panel beside the chat", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.skip(test.info().project.name !== "tablet-touch", "touch tablet only");
+    test.setTimeout(90_000);
+    await withChatTask(request, "Chat step landscape", true, async (taskId) => {
+      await page.setViewportSize({ width: 1180, height: 820 });
+      await shellStep(page, taskId);
+      await line(page).click();
+      await expect(inPanel(page)).toBeVisible();
+      await expect(inFeed(page)).toHaveCount(0);
+      await noOverflow(page);
+      await shot(page, "tablet-landscape-panel");
+    });
+  });
+
+  // @covers FR-01.86
+  test("Stop is 28 by 28 px with its square; the Cancel start text form is wider", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const size = async () => (await page.getByTestId("chat-stop").boundingBox())!;
+    await withChatTask(request, "Chat stop size", true, async (taskId) => {
+      await open(page, taskId);
+      await say(page, "step");
+      await expect(page.getByTestId("chat-stop")).toBeVisible({ timeout: 20_000 });
+      expect(Math.abs((await size()).width - 28)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs((await size()).height - 28)).toBeLessThanOrEqual(0.5);
+    });
+    await withChatTask(request, "Chat stop cancel [hang-start]", true, async (taskId) => {
+      await open(page, taskId);
+      await say(page, "hello");
+      await expect(page.getByTestId("chat-stop")).toHaveAttribute("aria-label", "Cancel start", { timeout: 40_000 });
+      expect((await size()).width).toBeGreaterThan(60);
+      await page.getByTestId("chat-stop").click();
     });
   });
 });
