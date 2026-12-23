@@ -1,7 +1,7 @@
 {
   "run_id": "iterate-2026-12-23-chat-history-step-panel",
-  "date": "2026-12-23T05:50:09.222217Z",
-  "event_at": "2026-12-23T01:49:53.219594+00:00",
+  "date": "2026-12-23T06:09:44.274721Z",
+  "event_at": "2026-12-23T05:50:10.253639+00:00",
   "type": "feature",
   "complexity": "medium",
   "branch": "iterate/chat-history-step-panel",
@@ -101,9 +101,9 @@
     "surface": "web",
     "runner": "npm.cmd --prefix client run test:e2e:chromium -- --project=mobile-chromium --project=tablet-touch e2e/flows/chat-",
     "exit_code": 0,
-    "tests_run": 160,
+    "tests_run": 156,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-history-step-panel\\.shipwright\\runs\\iterate-2026-12-23-chat-history-step-panel\\surface_verification.log",
-    "timestamp": "2026-12-23T05:16:49.134Z",
-    "attempts": 3
+    "timestamp": "2026-12-23T06:09:05.580Z",
+    "attempts": 1
   }
 }

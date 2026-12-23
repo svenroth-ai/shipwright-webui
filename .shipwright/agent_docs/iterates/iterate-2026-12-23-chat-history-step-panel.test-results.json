@@ -92,15 +92,15 @@
       "surface": "web",
       "runner": "npm.cmd --prefix client run test:e2e:chromium -- --project=mobile-chromium --project=tablet-touch e2e/flows/chat-",
       "exit_code": 0,
-      "tests_run": 160,
+      "tests_run": 156,
       "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-history-step-panel\\.shipwright\\runs\\iterate-2026-12-23-chat-history-step-panel\\surface_verification.log",
-      "timestamp": "2026-12-23T05:16:49.134Z",
-      "attempts": 3
+      "timestamp": "2026-12-23T06:09:05.580Z",
+      "attempts": 1
     }
   },
   "source_state": {
     "run_id": "iterate-2026-12-23-chat-history-step-panel",
-    "commit": "aa1f64d191ca59e4d180f0efc37abd5e270d9b2c",
+    "commit": "bc3f730ad3cf65de688082c04e9e77f724816db4",
     "dirty": false,
     "base": null,
     "release": null
