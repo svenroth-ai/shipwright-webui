@@ -1,0 +1,156 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-23-chat-edit-waiting-message",
+    "revision": "db6839d3c3fa448805d01512654c1a5607eb0188ebe590c58f448698673100d9",
+    "screens": [
+      {
+        "id": "waiting",
+        "route": "/tasks/11111111-1111-4111-8111-111111111107",
+        "state": "a message waits behind a running turn: Edit and Remove on its bubble",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "ff3eaad41a73ce45985c1a90bc84a2be0cca989c683ae343c4b513846c2553ec",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "532500a9daf1d573eabae1b7b4d087bb0672defce07061763a1486fc148c0da4",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "taking-back",
+        "route": "/tasks/11111111-1111-4111-8111-111111111108",
+        "state": "Edit was chosen and Claude Code has not answered yet: the bubble reads Taking it back",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1283be764549d1e70265ccc110f7f6283e8d498f9202949148c7b77fd1e849a3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "82abfeb3a00bc11a02533fc43be2c1863d1dc276de9505ae21d4a8f3eb93d123",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "not-sent",
+        "route": "/tasks/11111111-1111-4111-8111-111111111108",
+        "state": "the asking page is gone: the message reads Not sent with Restore and Remove",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "37c55a414b2d076fa5574af138d34e7889f29bfa61bea578ab4578be649b6212",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "6bc2c2c644221728d28b346137771f9f4570c66d40085488d569f93c6d7db28c",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "started-note",
+        "route": "/tasks/11111111-1111-4111-8111-111111111109",
+        "state": "Claude had already started on the message: it stays, with a quiet note",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "cbaefeda51924c31dc495ce6342e24beb8df8c5bfd6c156e65740afd96854a78",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "c38429949836e2e7a2d8d920e11ded157cc86dc9fd1b00712ee683b9070a764b",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "edited",
+        "route": "/tasks/11111111-1111-4111-8111-111111111110",
+        "state": "after Edit the bubble is gone and its text is back in the message field",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1e0d811495be8638bafc26a54827b37eee62544d25420b8e842cc557f0c75933",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "ccdb1fbce6e6ff270dc36a539a703d3aaebd501135da8780eb06fb62b0092cee",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "b2d499c6ec3679242c68414ef05e76c5dee03b7546accb0e0e0e70879bf7a153",
+    "verdict": "approve",
+    "scope": "All 10 pictures read. The five screens cover the visible states of the spec's test plan (waiting, taking back, started note) plus Not sent and the text returned by Edit. No design is named. Not captured, judged acceptable: the 10 s 'not answered yet' line and the 'could not take back' and 'being restored' notes (ChatWaiting.tsx gives them the same muted chat-queued class as the lines shown), restored images, and a light chat surface.",
+    "screens": {
+      "waiting": {
+        "desktop": {
+          "layout": "Dashed bubble, right-aligned under the solid sent bubble 'hold'. Text, muted line 'Waiting for Claude to finish', then Edit and Remove, right-aligned inside the bubble. No clipping or horizontal overflow; the dashed border sets it apart from a sent message.",
+          "usability": "White labels on dark outlined buttons are easy to read, and the muted line stays legible. Buttons are about 28 px high, fit for a mouse. Message field and stop button remain visible and free."
+        },
+        "phone": {
+          "layout": "Three waiting bubbles stack with even gaps inside 390 px, no overflow. Edit and Remove are near equal in width, right-aligned; in the wider bubble they start about 6 px right of the text, which is cosmetic. The extra bubbles are the announced capture effect.",
+          "usability": "Buttons are about 44 px high and 72 to 76 px wide with a 12 px gap, good for touch. Text and muted line are legible. Composer and stop button stay reachable at the bottom."
+        }
+      },
+      "taking-back": {
+        "desktop": {
+          "layout": "Same bubble with the line 'Taking it back...' in place of the waiting line; the buttons keep their place and size. Nothing clipped.",
+          "usability": "Both actions are clearly dimmed against the active style yet still readable, so the state is understood. The message field stays usable."
+        },
+        "phone": {
+          "layout": "The top bubble shows the stated state: 'Taking it back...' with both buttons dimmed. The newest bubble, just pressed, still reads 'Waiting for Claude to finish' with dimmed buttons. No overflow or clipping; the title is shortened with an ellipsis.",
+          "usability": "The newest bubble is the brief moment between the press and the server's confirmation: ChatWaiting.tsx disables the buttons at the press and changes the line with the server's patch. It is not misleading and blocks a double press. Dimmed and active buttons are easy to tell apart; touch size about 44 px."
+        }
+      },
+      "not-sent": {
+        "desktop": {
+          "layout": "Top bubble: 'Add the reviewers.', muted 'Not sent', then Restore and Remove. It stands beside a waiting and a taking-back bubble left by the capture; all three align right with even spacing and no clipping.",
+          "usability": "Restore and Remove are bright and clearly active, and the label Restore separates this state from Edit. 'Not sent' is quiet, not an error colour, as specified; dashed border and buttons make it noticeable."
+        },
+        "phone": {
+          "layout": "Two 'Not sent' bubbles with Restore and Remove around a waiting 'hold', as announced for the capture. Everything fits in 390 px; labels sit inside their buttons without wrapping.",
+          "usability": "Restore and Remove are about 44 px high with a clear gap. Text and status line are legible, and the composer remains reachable."
+        }
+      },
+      "started-note": {
+        "desktop": {
+          "layout": "Solid-border bubble like an ordinary sent message, with the muted note 'Claude has already started on this message' on one line below the text. No actions, nothing clipped.",
+          "usability": "The note is legible and quiet, not an error colour. The missing buttons and solid border show that the message can no longer be changed. The activity row reads 'Working' and stop is available."
+        },
+        "phone": {
+          "layout": "The last bubble has a solid border and the note on one line, about 278 px wide, within the screen. The older 'Use two agents.' is a plain sent bubble and the second 'hold' still waits, both capture effects.",
+          "usability": "The note is readable at 390 px, and the contrast with the dashed waiting bubble above makes the difference clear. Composer and stop button are reachable."
+        }
+      },
+      "edited": {
+        "desktop": {
+          "layout": "Only the sent 'hold' bubble is left; the waiting bubble has gone without a gap. 'On port 4000.' stands in the message field. No clipping.",
+          "usability": "The returned text is bright, unlike the placeholder, and the send button is now green and active, so the next step is clear. Stop stays beside it."
+        },
+        "phone": {
+          "layout": "'On port 4000.' is in the message field and its bubble is gone. The remaining waiting 'hold' is the announced second message. No overflow.",
+          "usability": "Send is green and active beside stop in the composer at the bottom, and the text is legible. No on-screen keyboard or focus can be judged from the picture."
+        }
+      }
+    }
+  }
+}

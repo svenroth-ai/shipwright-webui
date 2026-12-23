@@ -34,30 +34,20 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 1,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/chat/chat-process.ts",
-          "line": 143,
-          "finding": "A send that arrives between `exit` and `close` is not cleanly refused; it is half accepted. `hasExited` is still false, so ensureProcess (chat-manager.ts:212) returns without starting a process. chat-frames.ts:38 then runs `session.addUserMessage(...)` before `write` throws process_ended (Node has destroyed stdin at `exit`). By that point the user item is on every page and its clientId is in `accepted`. The page empties its field because an item with that clientId arrived (useChatSend.ts:76-82). In an idle chat the item is not queued, so it is not kept as \"Not sent\". It stays as an ordinary sent bubble for a message Claude never received, with only the \"process has ended\" line beside it. Before this round `hasExited` turned true at `exit`, so the same send started a new process and was delivered. The spec text says such a send is 'refused'. The window is normally milliseconds, and at most one second when a grandchild holds the pipe. The text stays readable in the bubble. The half-accept path already existed for a broken stdin; this round adds a new way into it. Not blocking.",
-          "suggestion": "Expose the state between `exit` and `close` on ChatProcess and handle it before `addUserMessage`. Either let ensureProcess wait for the reported end (bounded by CLOSE_GRACE_MS) and then start the new process, or throw process_ended before the item is added so the field keeps its text. Add a manager test: idle chat, child emits `exit` only, send, then `close`; expect the message to be delivered to a new child, or no item to be added.",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T13:42:07.774927+00:00",
+      "completed_at": "2026-12-23T13:44:25.418721+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "8b201692572b9a9ef7832c84164c514fb4e8e8bf",
-      "reviewer_notes": "Read-only review: no tests were run and no external LLM review was made.\n\nFinding (1) of the previous round is fixed correctly and tested. `processEnded` remembers only takes made by inference; an announced cancel is excluded. A later `started` line or own replay reaches `undo` through the uuid map. `undo` clears the record, the reservation, the task store and the taken client id, restores text and images also after Remove, lifts the mark with a patch-only \"none\", and tells only the page that got the text. The client removes the mark, drops a hand-back it still holds and leaves an already filled field alone. Tests cover both kinds of proof for waiting, removed and edited messages, the announced-cancel exception, an end by the server followed by a late started line, and the client side. The remaining limit (one-second bound fired and entry already rebuilt) is stated in the spec.\n\nFinding (2) is accepted in writing and is not raised again.\n\nLifecycle check of `close` instead […truncated]",
-      "payload_sha256": "cd7a3a32e95b67f0d8eb5c834e81ed1be88b62483e78a35764298b420a3acbd1",
-      "payload_reviewed_commit": "8b201692572b9a9ef7832c84164c514fb4e8e8bf",
+      "reviewed_commit": "868cae1b087e631bc92fad823c516b53a3354c54",
+      "reviewer_notes": "Review by reading only; no tests were run and git was not available, so the pin itself was not verified. Revert: complete. chat-process.ts and chat-fake-child.ts do not appear in the full diff against main; chat-process.ts reports the end on `exit`, the fake emits `exit` only, and a search of server/src/chat finds no grace constant, `close` listener on a child, or test helper left over. The only remaining mentions are the spec's record of the reverted change and the earlier review records. Remaining state: the undo in chat-take-back.ts clears the inferred entry, record, reservation, store entry and refused client id, restores text and images, sends `takenBack: \"none\"` in the patch only, and tells the page that got the text. An announced cancel is not undone. Client: the reducer drops the mark, and useTakeBack.ts drops a held hand-back and shows the already-started note. Tests exist for a started line and an own replay (each for waiting, Remove and Edit), for the announced  […truncated]",
+      "payload_sha256": "ad281087e84f7bfd6fd5faf7a1ac546340c222ec8ea00e626b0a73df83578112",
+      "payload_reviewed_commit": "868cae1b087e631bc92fad823c516b53a3354c54",
       "superseded": [
         {
           "review_type": "code",
@@ -169,35 +159,53 @@
           "reviewer_notes": "Method: read-only review of the files at the worktree and both patches; no tests were run and git was not available, so the pin itself was not verified. Earlier low finding (hand-back stored while disconnected): fixed. useTakeBack stores a hand-back only when `ready`, and the test 'is not stored when its reply arrives together with the closed connection' would fail without it, because the clearing effect runs before the storing effect. The five fixes, judged by reading: (1) process end: correct, apart from the late-line window in the first finding. The order is right (processEnded before the ledger and the queued flags are cleared), an open Remove is hidden, an open Edit is handed back and reserved, each open request gets one reply, revived() finds nothing left open, and the client id is remembered so a resend is refused. Covered by chat-take-back.process-end.test.ts, the manager test in chat-take-back.delivery.test.ts and a browser test. (2) A held hand-back is dropped on […truncated]",
           "payload_sha256": "169a5f834a3df10ee691b361ce5580b53afc10f2eaa8409a82b2ae41ecaecf64",
           "payload_reviewed_commit": "704e57e4b27fea58c0b0183222361855419131b4"
+        },
+        {
+          "review_type": "code",
+          "status": "completed",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "server/src/chat/chat-process.ts",
+              "line": 143,
+              "finding": "A send that arrives between `exit` and `close` is not cleanly refused; it is half accepted. `hasExited` is still false, so ensureProcess (chat-manager.ts:212) returns without starting a process. chat-frames.ts:38 then runs `session.addUserMessage(...)` before `write` throws process_ended (Node has destroyed stdin at `exit`). By that point the user item is on every page and its clientId is in `accepted`. The page empties its field because an item with that clientId arrived (useChatSend.ts:76-82). In an idle chat the item is not queued, so it is not kept as \"Not sent\". It stays as an ordinary sent bubble for a message Claude never received, with only the \"process has ended\" line beside it. Before this round `hasExited` turned true at `exit`, so the same send started a new process and was delivered. The spec text says such a send is 'refused'. The window is normally milliseconds, and at most one second when a grandchild holds the pipe. The text stays readable in the bubble. The half-accept path already existed for a broken stdin; this round adds a new way into it. Not blocking.",
+              "suggestion": "Expose the state between `exit` and `close` on ChatProcess and handle it before `addUserMessage`. Either let ensureProcess wait for the reported end (bounded by CLOSE_GRACE_MS) and then start the new process, or throw process_ended before the item is added so the field keeps its text. Add a manager test: idle chat, child emits `exit` only, send, then `close`; expect the message to be delivered to a new child, or no item to be added.",
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-23T13:42:07.774927+00:00",
+          "disposition": null,
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "8b201692572b9a9ef7832c84164c514fb4e8e8bf",
+          "reviewer_notes": "Read-only review: no tests were run and no external LLM review was made.\n\nFinding (1) of the previous round is fixed correctly and tested. `processEnded` remembers only takes made by inference; an announced cancel is excluded. A later `started` line or own replay reaches `undo` through the uuid map. `undo` clears the record, the reservation, the task store and the taken client id, restores text and images also after Remove, lifts the mark with a patch-only \"none\", and tells only the page that got the text. The client removes the mark, drops a hand-back it still holds and leaves an already filled field alone. Tests cover both kinds of proof for waiting, removed and edited messages, the announced-cancel exception, an end by the server followed by a late started line, and the client side. The remaining limit (one-second bound fired and entry already rebuilt) is stated in the spec.\n\nFinding (2) is accepted in writing and is not raised again.\n\nLifecycle check of `close` instead […truncated]",
+          "payload_sha256": "cd7a3a32e95b67f0d8eb5c834e81ed1be88b62483e78a35764298b420a3acbd1",
+          "payload_reviewed_commit": "8b201692572b9a9ef7832c84164c514fb4e8e8bf"
         }
       ]
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 1,
-      "findings": [
-        {
-          "severity": "medium",
-          "category": "concurrency & ordering",
-          "file": "server/src/chat/chat-process.ts:89-93,112,143; server/src/chat/chat-frames.ts:36-38; server/src/chat/chat-manager-entry.ts:77-84; server/src/chat/chat-user-messages.ts:72-77; client/src/components/chat/useChatSend.ts:76-82",
-          "line": null,
-          "finding": "Claim under doubt: Between `exit` and `close` a send is simply refused as `process_ended` (spec, third round), and no message is lost without the user seeing it. — By reading the code, not executed. The chat is idle and the CLI process exits by itself. Node destroys the child's stdin at `exit`, but ChatProcess.hasExited stays false until `close` or the 1 s fallback (up to a full second when a grandchild holds stdout or stderr). The session still says idle and the composer is usable. The user presses Send. (1) ensureProcess sees a process that has not exited and returns without starting a new one. (2) handleClientFrame evaluates session.addUserMessage(...) BEFORE ctx.write: the client id goes into `accepted` and an ordinary user item, not queued because the chat is idle, is broadcast as item_added. (3) ChatProcess.write then throws process_ended because stdin is destroyed. (4) writeLine calls session.end('process_ended', 'The Claude process is gone.'). UserMessages.ended() only keeps items with queued === true, so this item is not marked 'Not sent' and its record is deleted. On the page, useChatSend consumes the draft as soon as a user item with the pending clientId arrives. Result: the field is emptied and the bubble looks like a sent message without Restore. The only hint is the general process-ended error. The message was never written to any process and is missing after the entry is rebuilt from the session file. Before this fix hasExited became true at `exit`, so the same send started a new process and the message ran. The fix therefore turns a working send into a lost one inside this window. The written limit covers the refusal, but not that the message is shown as sent and the draft is taken. Secondary effect in the same window: any write (send, take back, mode, model, stop) makes writeLine end the session before the last output is read, which is the early decision this round set out to remove. For waiting messages the new undo repairs that. The exit code and stderr detail of the later onExit notice are lost, because session.end returns early.",
-          "suggestion": "Either let ensureProcess wait for the pending end (bounded by the 1 s fallback) when the child has exited but is not yet drained, and then start a new process as before, or refuse the send before addUserMessage so that no item is added and the draft stays in the field. In both cases writeLine should not end the session while the child is only draining. Add a manager test: idle chat, emit `exit` and destroy stdin without `close`, send, then `close`; expect the message to be written to a new child, or no user item plus a refusal.",
-          "source": "doubt-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T13:42:08.390192+00:00",
+      "completed_at": "2026-12-23T13:44:26.019950+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "8b201692572b9a9ef7832c84164c514fb4e8e8bf",
-      "payload_sha256": "98f02027b9b801d47c2db897e73b23fa62931a5233a5e41a96aaaec03e504277",
-      "payload_reviewed_commit": "8b201692572b9a9ef7832c84164c514fb4e8e8bf"
+      "reviewed_commit": "868cae1b087e631bc92fad823c516b53a3354c54",
+      "payload_sha256": "66845876732649ff36fe749b60acd9b2f41ed35e2a45c38fa878bf20831a527a",
+      "payload_reviewed_commit": "868cae1b087e631bc92fad823c516b53a3354c54"
     },
     "external_code": {
       "review_type": "external_code",
