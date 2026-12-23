@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-23-chat-unknown-lines-reconnect",
+ "goal": "The chat acts on a request Claude Code withdraws, shows a pull request and the CLI's notices as quiet lines, sends a message typed while the page reconnects, shows running agents and shells side by side, and ends a chat with Remote Control last at the process limit.",
+ "reason": "The operator saw four kinds of status lines the chat did not know, one of which leaves a dead card open; a send during a reconnect was refused; the running strip took too much height; a chat reachable from the phone was ended as readily as any other.",
+ "ref": ".shipwright/planning/iterate/2026-12-23-chat-unknown-lines-reconnect.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-23-chat-unknown-lines-reconnect/ac-decided.json"
+}
