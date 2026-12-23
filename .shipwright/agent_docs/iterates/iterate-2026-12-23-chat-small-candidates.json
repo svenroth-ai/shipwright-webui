@@ -1,7 +1,7 @@
 {
   "run_id": "iterate-2026-12-23-chat-small-candidates",
-  "date": "2026-12-23T17:50:46.311384Z",
-  "event_at": "2026-12-23T16:40:04.322109+00:00",
+  "date": "2026-12-23T18:09:27.244419Z",
+  "event_at": "2026-12-23T17:50:47.294844+00:00",
   "type": "feature",
   "complexity": "medium",
   "branch": "iterate/chat-small-candidates",
@@ -78,11 +78,11 @@
   },
   "surface_verification": {
     "surface": "web",
-    "runner": "node client/e2e/isolated-stack.mjs e2e/flows/V9-mobile-a11y-guards.spec.ts e2e/flows/chat-phone-header-guards.spec.ts e2e/flows/chat-turn-interrupted.spec.ts  --project=chromium --project=mobile-chromium --project=tablet-touch",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/V9-mobile-a11y-guards.spec.ts e2e/flows/chat-phone-header-guards.spec.ts e2e/flows/chat-turn-interrupted.spec.ts --project=mobile-chromium --project=tablet-touch",
     "exit_code": 0,
     "tests_run": 15,
     "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-small-candidates\\.shipwright\\runs\\iterate-2026-12-23-chat-small-candidates\\surface_verification.log",
-    "timestamp": "2026-12-23T17:49:22.432Z",
+    "timestamp": "2026-12-23T18:09:10.393Z",
     "attempts": 1
   }
 }
