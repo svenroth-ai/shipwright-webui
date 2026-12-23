@@ -56,7 +56,7 @@ export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, 
   }
   session.msgs.takeBack.adopt(kept); // before the first seed: a kept message is shown with what can be handed back
   const tail = (): ChatItem[] => [...Array.from(kept.values(), (k) => structuredClone(k.item)), ...[endedHint() ?? []].flat()];
-  // The file is read once per session when its entry is made (E-7); a loaded session is never read again (E-8).
+  // The file is read once per session when its entry is made (E-7); a loaded session is never read again (E-8), except a grown cut off one (chat-history-retry.ts).
   let entry: Entry;
   const history = new HistorySeeder(deps, session, task?.sessionUuid, () => entry.proc !== null || entry.starting !== null, tail, lastOwn, undefined, () => entry.proc?.pid, () => entry.proc !== null);
   entry = { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false, history };

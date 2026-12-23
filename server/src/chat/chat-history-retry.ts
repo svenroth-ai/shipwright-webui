@@ -3,8 +3,8 @@
  *
  * The first read starts when the entry is made. A read is `loaded`, `absent` (no session file; a failed stat
  * of the file looks the same) or `failed` (error or limit). The rules:
- *  - `loaded` is final: the timer is cleared and no read of any kind starts again (E-8); a failed read never
- *    replaces a seed that came from a loaded one.
+ *  - `loaded` is final: the timer is cleared and no read starts again (E-8), except the re-read of a grown cut off
+ *    conversation in the last rule; a failed read never replaces a seed that came from a loaded one.
  *  - After a `failed` first read the engine retries twice by itself (2 s, then 4 s later, limit 10 s each); after
  *    an `absent` first read it retries once (after 2 s, normal limit). A retry runs only while the session has no
  *    live item, no child is spawned or starting, and the entry is not stopped. At most two timer reads per entry.
