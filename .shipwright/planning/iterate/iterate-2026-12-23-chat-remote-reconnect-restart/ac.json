@@ -13,7 +13,7 @@
   {
    "kind": "add",
    "owner_fr": "FR-01.86",
-   "new_text": "Given a chat whose Claude process ended by itself three times in a row without a message from the user in between, when the Command Center is restarted, then that chat is left out and connects only with the next message or with Connect now.",
+   "new_text": "Given a chat whose Claude process ended by itself three times in a row without a message from the user or Connect now in between, when the Command Center is restarted, then that chat is left out and connects only with the next message or with Connect now.",
    "files": [
     "server/src/chat/"
    ]
@@ -21,7 +21,7 @@
   {
    "kind": "add",
    "owner_fr": "FR-01.86",
-   "new_text": "Given chats were taken off the list of chats to connect again, when the Command Center starts the next time, then the server log names each of the last twenty such chats with the reason and the time, and holds no message text and no Remote Control address.",
+   "new_text": "Given a chat is taken off the list of chats to connect again, when the server log is read, then it holds one line naming that chat and the reason, and no message text and no Remote Control address.",
    "files": [
     "server/src/chat/"
    ]
@@ -29,7 +29,7 @@
   {
    "kind": "add",
    "owner_fr": "FR-01.86",
-   "new_text": "Given the Command Center is started again by its start script, when the new server log is opened, then the log of the previous run is kept beside it under its own name, and a log that cannot be moved does not stop the start.",
+   "new_text": "Given the Command Center is started again by its start script, when the new server log is opened, then the logs of the last three runs are kept beside it under their own names, and a log that cannot be moved is continued instead of being emptied.",
    "files": [
     "scripts/"
    ]

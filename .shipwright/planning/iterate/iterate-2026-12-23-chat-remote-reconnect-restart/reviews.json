@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-23-chat-remote-reconnect-restart",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The bound `exits >= 3` is measured per server start, not per process start. Since a resting entry does nothing while the server runs (explicitly out of scope), `exits` only increments once per restart cycle — so a chat needs three server restarts before it's dropped, and during each cycle it's started exactly once. That's a wider window than \"three in a row\" suggests; if the intent is \"three consecutive self-exits,\" it works only because each cycle contributes one exit. Worth confirming the operator understands the semantics (a crashed chat survives two restarts unconditionally).",
+          "suggestion": "State this explicitly in the criterion/log line, or count exits at `planReconnect` start time rather than at `ended` if the intent is per-process.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "userActed(taskId)` resets `exits` only when a message is sent to a live process. If the user sends a message to a resting entry (process dead, server running), the manager starts it with cause `message`, which resets `exits` — good — but only if the manager path actually routes through `started()` with cause `message`. If a user message can reach the chat while it's resting without a start (queued/raced), the count survives incorrectly.",
+          "suggestion": "Verify every path a user message takes into a resting entry ends in `started(…, \"message\")`, or reset `exits` in `userActed` unconditionally when the entry exists.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "wishesChanged` removes a resting entry with reason `remote_off`, but the resting entry's `wish` field is only refreshed by `wishesChanged` — there's a window where the effective wish (e.g., a global toggle) is off yet the resting entry survives until the next wishes change. `planReconnect` reads the choice again, so it's bounded, but the entry lingers in the record.",
+          "suggestion": "Acceptable as is; just ensure `planReconnect`'s wish check happens before the `exits` check so a turned-off wish doesn't burn an exit count on a chat it won't start anyway. (Also: an entry skipped for wish-off should not count toward `exits`/`ended_repeatedly` — confirm it's simply left, not removed with that reason.)",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "The record write of a resting entry happens in `ended`, which already runs inside the 5 s grace exit handler. If the server is mid-shutdown when the process exits, the resting entry may never be written (the operator's original incident). The log-rotation fix (slice 5) helps diagnosis but doesn't guarantee the resting entry is persisted before shutdown.",
+          "suggestion": "If the shutdown path forcibly kills children, consider writing the resting entry synchronously on server stop for chats with the wish on and no pid, or accept the residual gap and note it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "Slice 5 (\"any other script that opens `server-manual.log` for truncation\") — the spec names two, but the mini-plan should include a grep step to confirm there isn't a third (e.g., a dev script or a systemd/PM2 unit with its own truncation).",
+          "suggestion": "Add a one-line verification to slice 5.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "removals` in the record file is incident-driven observability that duplicates what log rotation (slice 5) now preserves. It's small, capped, additive, and justified by this specific incident, so I don't consider it over-production — but note the redundancy: once logs survive a start, the in-file removal list is belt-and-braces. Keep it, don't extend it.",
+          "suggestion": "None; just resist any future growth of this list (no message text, no expansion of the reason list without need).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "security",
+          "file": null,
+          "line": null,
+          "finding": "No concerns. Removal reasons come from a closed list, fallback `error` avoids leaking arbitrary strings, no addresses/paths. The log-rotation script change touches deployment scripts — the non-fatal move is correctly bounded so a locked log file can't block a deploy.",
+          "suggestion": "Ensure the `prev.log` file inherits the same permissions/location; nothing else.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T10:55:39.252708+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review findings\n\n**Category: edge-case — Severity: medium**\nFinding: The bound `exits >= 3` is measured per server start, not per process start. Since a resting entry does nothing while the server runs (explicitly out of scope), `exits` only increments once per restart cycle — so a chat needs three *server restarts* before it's dropped, and during each cycle it's started exactly once. That's a wider window than \"three in a row\" suggests; if the intent is \"three consecutive self-exits,\" it works only because each cycle contributes one exit. Worth confirming the operator understands the semantics (a crashed chat survives two restarts unconditionally).\nSuggestion: State this explicitly in the criterion/log line, or count exits at `planReconnect` start time rather than at `ended` if the intent is per-process.\n\n**Category: edge-case — Severity: medium**\nFinding: `userActed(taskId)` resets `exits` only when a message is sent to a *live* process. If the user sends a message to a resting entry (process dead, server running), the manager starts it with cause `message`, which resets `exits` — good — but only if the manager path actually routes through `started()` with cause `message`. If a user message can reach the chat while it's resting *without* a start (queued/raced), the count survives incorrectly.\nSuggestion: Verify every path a user message takes into a resting entry ends in `started(…, \"message\")`, or reset `exits` in `userActed` unconditionally when the entry exists.\n\n**Category: edge-case — Severity: low**\nFinding: `wishesChanged` removes a resting entry with reason `remote_off`, but the resting entry's `wish` field is only refreshed by `wishesChanged` — there's a window where the effective wish (e.g., a global toggle) is off yet the resting entry survives until the next wishes change. `planReconnect` reads the choice again, so it's bounded, but the entry lingers in the record.\nSuggestion: Acceptable as is; just ensure `planReconnect`'s wish check h […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding.** During the five-second grace period, a user can stop the chat or start a replacement process. A delayed exit handler that writes by `taskId` could recreate the deleted entry or overwrite the replacement’s PID and exit count.  \n   **Suggestion.** Tie the delayed update to the process instance that exited. After the grace period, update the record only if that instance still owns the entry. Test both stop and replacement during grace.\n\n2. **Category** dependency · **Severity** medium  \n   **Finding.** Passing an end reason into `forget` only helps when the deliberate action reaches that call. Once the process leaves the manager’s running map, any stop, close, or session-switch path that returns early because there is no process could leave the resting entry eligible for reconnect.  \n   **Suggestion.** Trace deliberate end paths with no running process and ensure they clear the affected record. Add a regression test that deliberately ends a resting chat and verifies it stays closed across restart.\n\n3. **Category** approach · **Severity** low  \n   **Finding.** A separate resting set duplicates state already represented by the record and needs to stay synchronized with starts, removals, and reconnect cleanup.  \n   **Suggestion.** Derive resting status from the record and current lifecycle state. Verify that older records without a PID are handled as intended before using the nullable PID as the sole predicate.\n\n4. **Category** risk · **Severity** medium  \n   **Finding.** Continuing after a failed log move by opening `server-manual.log` in truncate mode can destroy the log the change is meant to preserve.  \n   **Suggestion.** If the move fails and the current log still exists, open it in append mode and report the failure. Verify the original contents survive on both startup paths.\n\nReusing the existing startup reconnect path is sound and preserves its gates. This review is based on the supplied plan  […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T10:55:38.146342+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T10:55:38.656398+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

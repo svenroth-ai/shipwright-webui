@@ -26,3 +26,6 @@ Restart the process at once when it ends by itself (no server restart needed).
 - A crash loop across server starts: bounded by `exits >= 3`.
 - A resting entry that outlives the user's intent: every deliberate end and a switched-off Remote Control remove it.
 - `chat-manager.ts` at the size ceiling: no net growth there.
+
+## After the plan reviews
+The binding amendments P-1 to P-11 in the iterate spec replace the slices where they differ: no removal list (one log line per removed entry), three log generations in `deploy-swap.mjs` only, the count resets on any user message or Connect now, an in-memory set of tasks that ran in this server life, an in-memory resting set whose wish is only patched, running chats first with a capped resting pass, `endAll` forgets resting chats.

@@ -97,3 +97,76 @@ See `iterate-2026-12-23-chat-remote-reconnect-restart/ac.json` (one changed, thr
 - Scripts: a node test for the log move in `deploy-swap.mjs` (previous log kept, missing log tolerated, failed move non-fatal).
 - Browser (isolated stack, `client/e2e/flows/chat-restart-reconnect.spec.ts`): a chat with Remote Control on whose stand-in
   process exits by itself, then a server restart: it connects again without a message; the same with Remote Control off: it does not.
+
+## Amendments after the plan reviews (binding; they replace the points above where they differ)
+
+Framing: this unit closes one known gap (a process that ended by itself takes the chat off the record for good) and makes the next
+case explainable. It is NOT claimed to fix the case of 23 December 2026, whose cause is unknown. `deploy-swap.log` shows no second
+swap before 08:56 UTC.
+
+- **P-1 (removal list cut).** Section B is replaced: no `removals` field. Whenever a record entry is actually removed (an entry
+  existed), the lifecycle logs one line `chat left the reconnect record` with `taskId` and `reason` (closed list: the chat end
+  reasons, the reconnect's `REASONS`, `record_too_old`, `record_unreadable`, `remote_off`, `ended_repeatedly`, `process_ended`;
+  anything else `error`). Closing a task that was never on the record logs nothing.
+- **P-2 (log generations).** Section C is replaced: only `scripts/deploy-swap.mjs` changes, inside the opening of the server log,
+  after the port is free. It keeps three generations (`server-manual.1.log` newest to `.3.log`), in an exported helper that takes
+  the paths and an injectable rename. When moving the current log fails for any reason but "not there", the log is opened for
+  APPEND instead of truncation (then the existing fallbacks). `start-server-production.sh` and `.ps1` are not touched (they hand
+  over to the swap). The Windows autostart's own `server.log` (`scripts/install-windows.ps1`) is out of scope. The comment at the
+  swap log cap is corrected.
+- **P-3 (what resets the count).** `exits` goes back to 0 on any new user message of the session, typed in the Command Center
+  or on the phone (it arrives as a line of the process and becomes a user item with `remote: true`), and on a start with cause
+  `message` or `remote` (Connect now is a user act). Hook: where the child's lines are handled (`chat-manager-child.ts`, beside
+  `lifecycle.sync`), on a growth of the session's user messages, never on any `user_replay` line as such (tool results and command
+  echoes share that kind). `chat-manager.ts` does not grow.
+- **P-4 (every self-end keeps the entry, whatever the exit code).** A clean exit is not told apart from a crash: what the CLI's
+  exit code is when a session is ended from the app is not measured. Accepted limitation: a chat ended from the app comes back at
+  the next start while Remote Control is on, bounded by the count and the idle ageing. A broken pipe (`onFault`) counts as an own end.
+- **P-5 (no restart while the server runs).** The lifecycle keeps an in-memory set of tasks that had a process in this server
+  life (set in `started`, never cleared). The reconnect at start skips a task in that set at each of its checks (before the wait,
+  after the holder check, and in the manager's restart branch), so a queued candidate never restarts a chat that was started and
+  ended meanwhile.
+- **P-6 (resting is in memory, the wish is only patched).** The set of resting chats is filled by `ended` in this server life,
+  never derived from the file. `wishesChanged` patches `wish` on a resting entry and never removes it; the reconnect at start
+  drops a wish-off entry with `remote_off` as it does today. So the wish read before the setting is known at boot cannot delete
+  or falsify an entry that came from the file.
+- **P-7 (running chats first).** The reconnect runs in two passes: entries with a pid first, then resting ones, newest `aliveAt`
+  first, and the resting pass is capped to the places left under the process limit. A resting entry beyond the cap stays on the
+  record for the next start (no removal, one log line `chat not reconnected after restart`, reason `too_many_chats`).
+- **P-8 (ending all chats).** `endAll` with any reason but `server_shutdown` also forgets every resting chat.
+- **P-9 (true reason).** In `endTask`, `lifecycle.forget(taskId, reason)` runs before `remote.endTask`.
+- **P-10 (details).** `started` reads `exits` from the record before it puts the new entry (carried for cause `restart`, 0
+  otherwise); entries with `exits >= 3` are filtered out before `wanted` and the loop guard are computed and are removed with
+  `ended_repeatedly`; `normalize` accepts `exits` only as a non-negative integer; the delayed write after the grace is tied to
+  the process instance that exited (a stop or a replacement during the grace wins).
+- **P-11 (not in scope, named).** A reconnect that is refused for a passing cause (`session_held_by_process`,
+  `orphan_process_alive`, `error`) still drops the entry, as today. The kept logs will show whether that happens.
+
+## Internal Plan Review
+- **Ran:** yes (opus-plan-reviewer, opus). 11 findings: 2 high, 6 medium, 3 low.
+- **Status:** all taken. High: wish read at boot before the setting is known (P-6); phone messages did not reset the count (P-3).
+  Medium: queued reconnect could restart during the server's life (P-5); resting entries could push out running ones (P-7);
+  `endAll` missed resting entries (P-8); failed log move truncated the log (P-2); wrong premise about the `.sh` script (P-2);
+  criterion and spec disagreed on Connect now (P-3, criterion reworded). Low: reason order (P-9), details (P-10), one log
+  generation is thin (P-2).
+
+## Internal Architecture Review
+- **Ran:** yes (architecture-internal-reviewer, opus). 9 findings: 1 high, 4 medium, 4 low. Verdict: build option 1 with the kept logs.
+- **Status:** taken: do not present as the fix of the incident (framing above); cut the removal list (P-1); three log generations
+  (P-2); wrong places for the log change (P-2); phone messages (P-3); queued-round race (P-5); `exits` carried explicitly (P-10);
+  refused reconnect named as remaining gap (P-11). Decided differently: clean exit versus crash is NOT told apart (P-4), because
+  the exit code after an end from the app is unmeasured and the operator's confirmed criterion says "ended by itself".
+
+## External Plan Review
+- **Verdicts:** glm = no verdict line (findings only) · openai = revise.
+- **Reconciliation:** openai high "delayed handler must be tied to the process instance" (P-10, with tests for stop and replacement
+  during the grace); "deliberate ends without a process must clear the entry" (P-8, and a test that ends a resting chat);
+  "separate resting set duplicates state" (kept in memory on purpose, P-6, because deriving it from the file is what makes the
+  boot read dangerous); "failed move must not truncate" (P-2). glm: the count's meaning made explicit (one self-end per server
+  life, P-5); reset on every user message (P-3); wish check before the count check (P-10); a self-end during shutdown leaves the
+  entry as it was, with its pid, so it still reconnects; a third script checked (`bootstrapper/lib/server.mjs` opens the log for
+  append and needs no change).
+
+## Architecture Review
+- **Verdicts:** glm = approve · openai = revise.
+- **Findings and reconciliation:** both name the removal list as the part to cut; cut (P-1). Both choose option 1. No other finding.
