@@ -195,6 +195,21 @@ describe.skipIf(!liveTestsRequested())("LIVE: the claude CLI keeps the stream-js
     expect(assistantText(again)).toMatch(/alive/i);
   }, 2 * TURN_MS + 10_000);
 
+  it("step 6b: an interrupt while a request is open withdraws it (control_cancel_request) before the turn ends", async () => { // @covers FR-01.86
+    const from = main.lines.length;
+    let asked = "";
+    const events = await main.turn("interrupt while asking", encodeUserMessage("Use the Write tool to create a file named open.txt with the content hi."), () => null, (ev: CliEvent) => {
+      if (ev.kind === "permission_request" && asked === "") {
+        asked = ev.requestId;
+        main.send(encodeInterrupt("contract-int-2"));
+      }
+    }, TURN_MS);
+    expect(asked, "a request was open").not.toBe("");
+    expect(events).toContainEqual({ kind: "request_withdrawn", requestId: asked });
+    expect(existsSync(path.join(work, "open.txt"))).toBe(false);
+    record("interrupt-open-request", main, from);
+  }, TURN_MS + 10_000);
+
   it("step 7: set_permission_mode is confirmed by a success control_response and by the next init", async () => { // @covers FR-01.86
     const from = main.lines.length;
     main.send(encodeSetPermissionMode("contract-pm-1", "acceptEdits"));

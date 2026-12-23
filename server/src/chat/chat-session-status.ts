@@ -1,10 +1,13 @@
 /*
  * chat-session-status.ts — what a session knows about the CLI's activity besides its items (FR-01.86):
  * the text of what Claude Code says it is doing, the background tasks, and which kinds of unknown status
- * line were already noted. Split out of chat-session.ts (R-14).
+ * line were already noted. Split out of chat-session.ts (R-14). It also builds the quiet notices for a
+ * pull request and for the CLI's own notice (FR-01.86, P-1, N-1).
  */
 import { knownModels, rememberModels } from "./chat-known-models.js";
 import { clip } from "./chat-limits.js";
+import type { CliEvent } from "./chat-protocol.js";
+import { redactAddresses } from "./chat-redact.js";
 import type { ChatBackgroundTask, ChatItem, ChatMeta, ChatModelChoice } from "./chat-types.js";
 
 /** Reasons that mean "a status line of a kind this version does not know" (E-8): noted once per kind, quietly. */
@@ -12,12 +15,45 @@ const STATUS_KIND = /^unknown (system subtype|line type) /;
 /** The kinds remembered per session; a flood of distinct ones cannot grow it. */
 const MAX_KINDS = 50;
 
+/** Notices one source (pull requests, CLI notices) may add per session; after that nothing more of it is shown (N-b). */
+const MAX_SOURCE_NOTICES = 20;
+const MAX_NOTICE_CHARS = 500;
+const MAX_FIELD_CHARS = 200;
+const MAX_URL_CHARS = 2048;
+/** Text is cut to this before the work below, far above what is ever shown. */
+const MAX_RAW_CHARS = 8000;
+const TERMINAL_HINT = / ?· ctrl\+\S{1,30} to [^·]*$/i;
+
+/** Untrusted text: no control or direction characters, no terminal hint, no address, then clipped (in this order, N-a). */
+function cleanText(raw: string, max: number): string {
+  const plain = raw.slice(0, MAX_RAW_CHARS).replace(/\p{Bidi_Control}/gu, "").replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim();
+  return clip(redactAddresses(plain.replace(TERMINAL_HINT, "")).trim(), max);
+}
+
+/** The link is decided here (N-c): https, no sign-in data, not a claude.ai address, at most 2048 characters. */
+function addressOf(url: string): { href?: string; shown: string } {
+  let parsed: URL | null = null;
+  try { parsed = new URL(url); } catch { /* shown as text */ }
+  const host = parsed?.hostname.replace(/\.+$/, "") ?? "";
+  const claude = host === "claude.ai" || host.endsWith(".claude.ai");
+  const signedIn = parsed !== null && (parsed.username !== "" || parsed.password !== "");
+  if (parsed && parsed.protocol === "https:" && !signedIn && !claude && url.length <= MAX_URL_CHARS && parsed.href.length <= MAX_URL_CHARS) return { href: parsed.href, shown: "" };
+  if (claude || /claude\.ai/i.test(url)) return { shown: "[address]" }; // a Remote Control address is never shown (R-5)
+  if (parsed && signedIn) { parsed.username = ""; parsed.password = ""; }
+  const text = (parsed && signedIn ? parsed.href : url).slice(0, MAX_RAW_CHARS).replace(/\p{Bidi_Control}|\p{Cc}/gu, "");
+  return { shown: clip(text.replace(/\/\/[^/?#\s]*@/, "//"), MAX_FIELD_CHARS) };
+}
+
+export interface SourceNotice { text: string; href?: string }
+
 export class SessionStatus {
   activity: string | null = null;
   compacting = false;
   models: ChatModelChoice[] = [];
   background: ChatBackgroundTask[] = [];
   private readonly kinds = new Set<string>();
+  private readonly seenPublished = new Set<string>();
+  private readonly seenNotices = new Set<string>();
 
   /** When the turn (or a compaction) began, by the server's clock; null while nothing runs (R-8). */
   private turnStartedAt: number | null = null;
@@ -68,6 +104,34 @@ export class SessionStatus {
     this.compacting = false;
     this.background = [];
     this.kinds.clear();
+    this.seenPublished.clear();
+    this.seenNotices.clear();
+  }
+
+  /** True when `key` is new and the source still has room; it is then remembered. */
+  private first(seen: Set<string>, key: string): boolean {
+    if (seen.has(key) || seen.size >= MAX_SOURCE_NOTICES) return false;
+    seen.add(key);
+    return true;
+  }
+
+  /** One line per address and action for a pull or merge request, or null (P-1). */
+  publishedNotice(ev: Extract<CliEvent, { kind: "published" }>): SourceNotice | null {
+    const action = cleanText(ev.action, 40);
+    if (!this.first(this.seenPublished, `pr:${action} ${ev.url.slice(0, MAX_URL_CHARS)}`)) return null;
+    const provider = cleanText(ev.provider, 40);
+    const identifier = cleanText(ev.identifier, 40);
+    const name = [cleanText(ev.repo, MAX_FIELD_CHARS), identifier === "" ? "" : `#${identifier.replace(/^[#!]/, "")}`].filter((s) => s !== "").join(" ");
+    const { href, shown } = addressOf(ev.url);
+    const text = [`${/gitlab/i.test(provider) ? "Merge" : "Pull"} request ${action || "reported"}:`, name, provider === "" ? "" : `(${provider})`, shown].filter((s) => s !== "").join(" ");
+    return { text, ...(href ? { href } : {}) };
+  }
+
+  /** The CLI's own notice, once per key, or null (N-1). */
+  cliNotice(ev: Extract<CliEvent, { kind: "cli_notice" }>): SourceNotice | null {
+    const text = cleanText(ev.text, MAX_NOTICE_CHARS);
+    if (text === "") return null;
+    return this.first(this.seenNotices, `note:${cleanText(ev.key, MAX_FIELD_CHARS) || text}`) ? { text } : null;
   }
 
   /**
