@@ -81,7 +81,7 @@ describe("conversation (AC-2, AC-9)", () => {
     rerender(<ChatPane {...props} />); // ... and was lost
     expect(screen.getByTestId("chat-disconnected")).toBeInTheDocument();
     expect(screen.getByTestId("chat-permission-allow")).toBeDisabled();
-    expect(screen.getByTestId("chat-send")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "x" } }); expect(screen.getByTestId("chat-send")).not.toBeDisabled(); // a press now waits (S-a)
   });
 });
 

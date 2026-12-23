@@ -31,8 +31,10 @@ interface Props {
   meta: ChatMeta | null;
   /** The slash commands on offer (empty: no list is ever shown). */
   commands?: ChatCommand[];
-  /** The snapshot of the current socket was applied AND the socket is open. */
+  /** The snapshot of the current socket was applied AND the socket is open: gates the pills. */
   ready: boolean;
+  /** Send and Enter act: also while the chat reconnects, where the send waits (S-a). Absent: the same as `ready`. */
+  canSubmit?: boolean;
   /** A message is on its way and the server has not confirmed it yet. */
   sending: boolean;
   onSend: () => void;
@@ -42,7 +44,7 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatComposer({ draft, meta, commands = [], ready, sending, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
+export function ChatComposer({ draft, meta, commands = [], ready, canSubmit = ready, sending, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
   const area = useRef<HTMLTextAreaElement | null>(null);
   const files = useRef<HTMLInputElement | null>(null);
   const enterSends = useEnterSends();
@@ -67,7 +69,7 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
   }, [draft.text, tabletDensity]); // the font is 14px in the tablet scope and 16px outside it
 
   const hasContent = draft.text.trim() !== "" || draft.paths().length > 0;
-  const canSend = ready && !sending && !draft.uploading && hasContent;
+  const canSend = canSubmit && !sending && !draft.uploading && hasContent;
   const showStop = running || starting;
 
   const listId = `${useId()}-cmds`;
