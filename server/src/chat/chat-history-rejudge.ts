@@ -1,19 +1,22 @@
 /*
- * chat-history-rejudge.ts — a second look at a cut off turn (FR-01.86). A session file written a moment ago may be
- * another Claude's, so the history read does not call its last turn interrupted (chat-history-load.ts). After a
- * server restart that is the usual cut: there is no own exit on record. So once the busy window of that write is over,
- * the file is read again: the same conversation, still cut off, and no other live process holds the session
- * (chat-session-holder.ts), then it is said. Size and time of the file do not tell: a resume without a message touches
- * it and appends the CLI's own notes. A turn that started meanwhile is the session's to know (`markInterrupted`).
+ * chat-history-rejudge.ts — further looks at a cut off turn that the history read did not dare to call interrupted
+ * (FR-01.86): the session file was written a moment ago, or a live process still held the session
+ * (chat-history-load.ts). After a server restart that is the usual cut: there is no own exit on record, and the killed
+ * server's child can be registered for a moment longer. So the file is read again, at most `MAX_LOOKS` times, one busy
+ * window apart. It is said when the last turn is still cut off, the conversation has not grown since the previous look,
+ * and no other live process holds the session (chat-session-holder.ts). Size and time of the file do not tell: a resume
+ * without a message touches it and appends the CLI's own notes.
  *
- * Limits: the look happens once. If the conversation grew in the window (a dying child's last line, say), or another
- * process held the session at the read or at the look, no line appears until the chat is loaded again.
+ * The series ends early when the turn is no longer cut off, when a turn begins in this chat, or with the chat entry.
+ * What remains: a session that stays held, or a conversation that keeps growing, through all the looks gets no line
+ * until the chat is loaded again.
  */
 import { SESSION_BUSY_MS } from "./chat-checks.js";
-import { cutAsRead, type HistoryDeps, type Recheck } from "./chat-history-load.js";
+import { cutNow, type HistoryDeps, type Recheck } from "./chat-history-load.js";
 
 /** Past the window's edge, so a coarse timer never looks too early. */
 export const REJUDGE_MARGIN_MS = 500;
+export const MAX_LOOKS = 4;
 
 export interface RejudgeTimers {
   set(fn: () => void, ms: number): unknown;
@@ -26,34 +29,59 @@ const nodeTimers: RejudgeTimers = {
   clear: (handle) => clearTimeout(handle as NodeJS.Timeout),
 };
 
+export interface RejudgeChat {
+  held(): Promise<boolean>;
+  /** A turn has begun here: the earlier conversation no longer ends the chat. */
+  over(): boolean;
+  interrupted(): void;
+}
+
 export class InterruptedRejudge {
   private handle: unknown = null;
   private cancelled = false;
+  private looks = 0;
+  private last = ""; // the end of the conversation at the previous look
 
   constructor(
     private readonly deps: HistoryDeps,
-    private readonly held: () => Promise<boolean>,
-    private readonly unchanged: () => void,
+    private readonly chat: RejudgeChat,
     private readonly timers: RejudgeTimers = nodeTimers,
   ) {}
 
   watch(sessionUuid: string, seen: Recheck): void {
     if (this.cancelled) return;
-    const wait = Math.max(0, seen.mtimeMs + SESSION_BUSY_MS + REJUDGE_MARGIN_MS - this.deps.now());
-    this.handle = this.timers.set(() => void this.look(sessionUuid, seen), wait);
+    this.looks = 0;
+    this.last = seen.last;
+    const wait = seen.mtimeMs + SESSION_BUSY_MS + REJUDGE_MARGIN_MS - this.deps.now();
+    this.arm(sessionUuid, wait > 0 ? wait : SESSION_BUSY_MS + REJUDGE_MARGIN_MS); // a quiet file that is held: a whole window
   }
 
-  private async look(sessionUuid: string, seen: Recheck): Promise<void> {
+  private arm(sessionUuid: string, ms: number): void {
+    this.clear();
+    this.handle = this.timers.set(() => void this.look(sessionUuid), ms);
+  }
+
+  private async look(sessionUuid: string): Promise<void> {
     this.handle = null;
-    if (!(await cutAsRead(this.deps, sessionUuid, seen.conversation).catch(() => false))) return;
-    const held = await this.held().catch(() => true);
-    if (!held && !this.cancelled) this.unchanged();
+    if (this.chat.over()) return;
+    this.looks++;
+    const seen = await cutNow(this.deps, sessionUuid).catch(() => null); // null: could not be read, which only costs a look
+    if (seen && !seen.cut) return;
+    const held = await this.chat.held().catch(() => true);
+    if (this.cancelled || this.chat.over()) return;
+    if (seen && !held && seen.last === this.last) return this.chat.interrupted();
+    if (seen) this.last = seen.last;
+    if (this.looks < MAX_LOOKS) this.arm(sessionUuid, SESSION_BUSY_MS + REJUDGE_MARGIN_MS);
+  }
+
+  private clear(): void {
+    if (this.handle !== null) this.timers.clear(this.handle);
+    this.handle = null;
   }
 
   /** The chat entry is gone. */
   cancel(): void {
     this.cancelled = true;
-    if (this.handle !== null) this.timers.clear(this.handle);
-    this.handle = null;
+    this.clear();
   }
 }

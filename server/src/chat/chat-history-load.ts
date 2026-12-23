@@ -33,54 +33,76 @@ const warning = (): ChatItem[] => [{ kind: "notice", id: "h-failed", text: HISTO
 export interface OlderCursor { before: number; token: string }
 
 /** A cut off turn that is not said yet: when the file was last written, and the conversation as this read showed it. */
-export interface Recheck { mtimeMs: number; conversation: string }
+export interface Recheck { mtimeMs: number; last: string }
 
 type Location = { sizeBytes: number; path: string };
 const sectionOf = (deps: HistoryDeps, loc: Location, reader = rangeReaderOf(deps, loc.path)) =>
   historySection(reader, { anchorEnd: loc.sizeBytes, end: Number.POSITIVE_INFINITY, windowBytes: deps.historyWindowBytes ?? HISTORY_TAIL_BYTES, now: deps.now() });
 
-/** The end of the conversation as text. The ids are byte offsets, so a line added to the file changes no earlier item. */
-const conversationOf = (items: ChatItem[]): string => JSON.stringify(items.slice(-50), (key, value: unknown) => (key === "ts" ? undefined : value));
+/** The last item of the conversation as text: a line added to the file moves it only when it says something. */
+const lastOf = (items: ChatItem[]): string => JSON.stringify(items.at(-1) ?? null, (key, value: unknown) => (key === "ts" ? undefined : value));
 
-/**
- * Read the file again: is its last turn still cut off, with nothing added to the conversation? Notes the CLI writes
- * about itself (mode, cost, bridge) are no part of it: this chat's own resting child touches the file that way.
- */
-export async function cutAsRead(deps: HistoryDeps, sessionUuid: string, conversation: string): Promise<boolean> {
+/** Read the file again: is its last turn cut off now, and where does the conversation end? Null without a file. */
+export async function cutNow(deps: HistoryDeps, sessionUuid: string): Promise<{ cut: boolean; last: string } | null> {
   const loc = await deps.findSession(sessionUuid);
-  if (!loc?.path) return false;
+  if (!loc?.path) return null;
   const section = await sectionOf(deps, { sizeBytes: loc.sizeBytes, path: loc.path });
-  return section.interrupted && conversationOf(section.items) === conversation;
+  return { cut: section.interrupted, last: lastOf(section.items) };
 }
 
 /** loaded: the file was read (items may be none); absent: there is no session file; failed: an error or the limit (items hold the warning). */
 export type HistoryResult = { status: "loaded"; items: ChatItem[]; older: OlderCursor | null; interrupted: boolean; recheck?: Recheck } | { status: "absent"; items: [] } | { status: "failed"; items: ChatItem[] };
 
-async function read(deps: HistoryDeps, sessionUuid: string, lastOwn: OwnFingerprint, held: Held): Promise<HistoryResult> {
+/** How long the question who holds the session may take: on Windows it can start PowerShell. No answer counts as held. */
+export const HOLDER_LIMIT_MS = 1_000;
+
+type Loaded = Extract<HistoryResult, { status: "loaded" }>;
+/** What the read found; `cutFile`: the file's time and size when its last turn is cut off, which is still to be judged. */
+type Read = Exclude<HistoryResult, Loaded> | (Loaded & { cutFile: { mtimeMs: number; sizeBytes: number } | null });
+
+async function read(deps: HistoryDeps, sessionUuid: string): Promise<Read> {
   const loc = await deps.findSession(sessionUuid);
   if (!loc?.path) return { status: "absent", items: [] };
   const reader = rangeReaderOf(deps, loc.path);
   try {
     const section = await sectionOf(deps, { sizeBytes: loc.sizeBytes, path: loc.path }, reader);
     const older = section.before === null ? null : { before: section.before, token: await historyToken(reader) };
-    // Cut off is not interrupted while a live process holds the session. Nobody known to hold it, but written a moment
-    // ago: not said yet, `recheck` has it looked at again.
-    const cut = section.interrupted && !(await held());
-    const busy = cut && sessionMayBeLiveElsewhere(loc, deps.now(), await lastOwn());
-    return { status: "loaded", items: section.items, older, interrupted: cut && !busy, ...(busy ? { recheck: { mtimeMs: loc.mtimeMs, conversation: conversationOf(section.items) } } : {}) };
+    return { status: "loaded", items: section.items, older, interrupted: false, cutFile: section.interrupted ? { mtimeMs: loc.mtimeMs, sizeBytes: loc.sizeBytes } : null };
   } catch (err) {
     if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return { status: "absent", items: [] }; // the file is gone: nothing to show
     throw err;
   }
 }
 
-/** The earlier conversation of the session. Never rejects; `limitMs` bounds the whole read, the file lookup included. */
+/**
+ * Cut off is not interrupted while a live process holds the session, or while the file was written a moment ago by
+ * someone else than this server's own stopped child. Either way it is not said yet; `recheck` has it looked at again.
+ */
+async function judged(deps: HistoryDeps, file: { mtimeMs: number; sizeBytes: number }, lastOwn: OwnFingerprint, held: Held): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), HOLDER_LIMIT_MS); });
+  const ask = async () => !(await held()) && !sessionMayBeLiveElsewhere(file, deps.now(), await lastOwn());
+  try {
+    return await Promise.race([ask(), limit]);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The earlier conversation of the session. Never rejects; `limitMs` bounds the read, the file lookup included. */
 export async function loadHistory(deps: HistoryDeps, sessionUuid: string, limitMs: number = deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS, lastOwn: OwnFingerprint = noOwnExit, held: Held = notHeld): Promise<HistoryResult> {
   let timer: NodeJS.Timeout | undefined;
   const limit = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), limitMs); });
   try {
-    const got = await Promise.race([read(deps, sessionUuid, lastOwn, held), limit]);
-    return got === "timeout" ? { status: "failed", items: warning() } : got;
+    const got = await Promise.race([read(deps, sessionUuid), limit]);
+    if (got === "timeout") return { status: "failed", items: warning() };
+    if (got.status !== "loaded") return got;
+    const { cutFile, ...loaded } = got;
+    if (cutFile === null) return loaded;
+    const interrupted = await judged(deps, cutFile, lastOwn, held);
+    return { ...loaded, interrupted, ...(interrupted ? {} : { recheck: { mtimeMs: cutFile.mtimeMs, last: lastOf(loaded.items) } }) };
   } catch {
     return { status: "failed", items: warning() };
   } finally {

@@ -56,7 +56,7 @@ export class ChatSession {
   private seeded = 0;
   private older: OlderCursor | null = null; // where the conversation before the seed ends (set with the seed)
   private interrupted = false; // the seeded conversation ends in a turn that was cut off; a new turn ends that
-  private turnSeen = false; // a turn has begun in this chat: the earlier conversation no longer ends it
+  turnSeen = false; // a turn has begun in this chat: the earlier conversation no longer ends it
 
   constructor(readonly taskId: string, readonly now: () => number = Date.now) {}
 

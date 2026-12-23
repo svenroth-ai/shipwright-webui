@@ -14,7 +14,7 @@
  *  - A start (AC-6) waits only for a read with the normal limit that is in flight, never for a retry or a timer:
  *    a retry's late result is dropped once a child exists. Simultaneous callers share one read (E-7).
  *  - `stop` clears the timer: a discarded entry is never revived.
- *  - A cut off turn in a file that may still be written is looked at once more later (chat-history-rejudge.ts).
+ *  - A cut off turn in a file that may still be written is looked at again later (chat-history-rejudge.ts).
  */
 import { HISTORY_TIMEOUT_MS, loadHistory, type Held, type HistoryDeps, type OlderCursor, type OwnFingerprint } from "./chat-history-load.js";
 import { InterruptedRejudge, type RejudgeTimers } from "./chat-history-rejudge.js";
@@ -50,7 +50,7 @@ export class HistorySeeder {
     /** The pid of this chat's own child, while it has one: it does not hold the session against its own chat. */
     private readonly ownPid: () => number | undefined = () => undefined,
   ) {
-    this.rejudge = new InterruptedRejudge(deps, this.held, () => session.markInterrupted(), rejudgeTimers);
+    this.rejudge = new InterruptedRejudge(deps, { held: this.held, over: () => session.turnSeen, interrupted: () => session.markInterrupted() }, rejudgeTimers);
   }
 
   private readonly held: Held = async () => (this.uuid !== undefined && (await this.deps.sessionHeld?.(this.session.taskId, this.uuid, this.ownPid()))) === true;

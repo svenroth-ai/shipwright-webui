@@ -117,7 +117,7 @@ describe("a session a live process holds", () => {
   it("is not called interrupted, however long the file has been quiet", async () => {
     const got = await loadHistory(deps, "u", 1000, undefined, async () => true);
     expect(got).toMatchObject({ status: "loaded", interrupted: false });
-    expect(got).not.toHaveProperty("recheck");
+    expect(got).toHaveProperty("recheck"); // looked at again
   });
 
   // @covers FR-01.86
@@ -126,10 +126,21 @@ describe("a session a live process holds", () => {
   });
 
   // @covers FR-01.86
-  it("is not looked at again when it is held and also just written", async () => {
+  it("is looked at again when it is held and also just written", async () => {
     const got = await loadHistory({ ...deps, findSession: async () => ({ ...older, mtimeMs: at - 5_000 }) }, "u", 1000, undefined, async () => true);
     expect(got).toMatchObject({ interrupted: false });
-    expect(got).not.toHaveProperty("recheck");
+    expect(got).toHaveProperty("recheck"); // looked at again
+  });
+});
+
+describe("a holder probe that does not answer", () => {
+  // @covers FR-01.86
+  it("counts as held and does not cost the conversation that was read", async () => {
+    const body = userLine("cut here");
+    const got = await loadHistory({ now: () => 10_000_000, findSession: found(body.length), readTail: async () => tail(body) }, "u", 200, undefined, () => new Promise<boolean>(() => undefined));
+    expect(got).toMatchObject({ status: "loaded", interrupted: false });
+    expect(got.items).toHaveLength(1);
+    expect(got).toHaveProperty("recheck");
   });
 });
 

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { SESSION_BUSY_MS } from "./chat-checks.js";
 import { HistorySeeder } from "./chat-history-retry.js";
+import { MAX_LOOKS } from "./chat-history-rejudge.js";
 import { sessionHeldProbe, type HolderProbes } from "./chat-session-holder.js";
 import { ChatSession } from "./chat-session.js";
 import type { ChatServerFrame } from "./chat-types.js";
@@ -15,7 +16,7 @@ const body = `${JSON.stringify({ type: "user", message: { content: "still going"
 const settle = () => new Promise<void>((r) => setImmediate(r));
 
 /** `ownPid`: this chat's own child; `probe`: replaces the yes/no `held` with the real holder probe over a fake registry. */
-function setup(opts: { ownPid?: number; probe?: HolderProbes } = {}) {
+function setup(opts: { ownPid?: number; probe?: HolderProbes; windowBytes?: number; text?: string } = {}) {
   const clock = { now: START };
   const file = { mtimeMs: START - 5_000, sizeBytes: body.length, path: "/x/s.jsonl" };
   const due = new Map<number, { at: number; fn: () => void }>();
@@ -25,11 +26,13 @@ function setup(opts: { ownPid?: number; probe?: HolderProbes } = {}) {
     clear: (handle: unknown) => void due.delete(handle as number),
   };
   const held = { value: false };
-  const disk = { text: body };
+  const disk = { text: opts.text ?? body };
+  file.sizeBytes = disk.text.length;
   const found = { next: async () => ({ ...file }) };
   const pty = { has: () => false, stoppingSince: () => null, preflight: async () => undefined };
   const sessionHeld = opts.probe ? sessionHeldProbe(pty, opts.probe) : async () => held.value;
-  const deps = { now: () => clock.now, findSession: () => found.next(), sessionHeld, readTail: async () => ({ bytes: Buffer.from(disk.text), size: disk.text.length }) };
+  const deps = { now: () => clock.now, findSession: () => found.next(), sessionHeld, readTail: async (_path: string, from: number) => ({ bytes: Buffer.from(disk.text).subarray(from), size: disk.text.length }),
+    ...(opts.windowBytes ? { historyWindowBytes: opts.windowBytes } : {}) };
   /** Another line at the end of the file, written just now. */
   const append = (o: unknown) => { disk.text += `${JSON.stringify(o)}\n`; file.sizeBytes = disk.text.length; file.mtimeMs = clock.now; };
   const session = new ChatSession("t1", deps.now);
@@ -42,7 +45,9 @@ function setup(opts: { ownPid?: number; probe?: HolderProbes } = {}) {
     await settle();
   };
   const read = async () => { seeder.start(); await seeder.pending; };
-  return { file, held, found, append, due, session, frames, seeder, advance, read };
+  /** Past one more window, so that whatever is armed now is due. */
+  const next = () => advance(clock.now + SESSION_BUSY_MS + 1_000);
+  return { file, held, found, append, due, session, frames, seeder, advance, next, read };
 }
 
 const AFTER = START - 5_000 + SESSION_BUSY_MS + 1_000; // past the window counted from the file's write
@@ -63,7 +68,7 @@ describe("a cut off turn in a file written a moment ago", () => {
   });
 
   // @covers FR-01.86
-  it("stays unsaid when the conversation went on: another Claude wrote it", async () => {
+  it("waits another window when the conversation grew and is still cut off, and ends when it is not", async () => {
     const reply = { type: "assistant", message: { content: [{ type: "tool_use", id: "z", name: "Read", input: {} }] } };
     for (const added of [{ type: "user", message: { content: "more" } }, reply]) {
       const t = setup();
@@ -71,8 +76,80 @@ describe("a cut off turn in a file written a moment ago", () => {
       t.append(added);
       await t.advance(AFTER);
       expect(t.session.meta().interrupted).toBeUndefined();
-      expect(saidInterrupted(t.frames)).toHaveLength(0);
+      await t.next(); // quiet since the last look
+      expect(t.session.meta().interrupted).toBe(true);
+      expect(saidInterrupted(t.frames)).toHaveLength(1);
+      expect(t.due.size).toBe(0);
     }
+    const t = setup();
+    await t.read();
+    t.append({ type: "assistant", message: { id: "m2", stop_reason: "end_turn", content: [{ type: "text", text: "done" }] } });
+    await t.advance(AFTER);
+    expect(saidInterrupted(t.frames)).toHaveLength(0);
+    expect(t.due.size).toBe(0);
+  });
+
+  // @covers FR-01.86
+  it("is still said when appended notes move the start of a small history window", async () => {
+    const early = `${JSON.stringify({ type: "user", message: { content: "an early message" } })}\n`;
+    const t = setup({ text: early + body, windowBytes: early.length + body.length + 20 });
+    await t.read();
+    for (const type of ["mode", "cost-state"]) t.append({ type });
+    await t.advance(AFTER);
+    expect(t.session.meta().interrupted).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("is looked at again while another process holds the session, and said once it is free", async () => {
+    for (const heldLooks of [0, 1, 2]) {
+      const t = setup();
+      t.held.value = true; // a killed server's child is still registered
+      await t.read();
+      expect(t.due.size).toBe(1);
+      for (let i = 0; i < heldLooks; i++) await t.next();
+      expect(t.session.meta().interrupted).toBeUndefined();
+      t.held.value = false;
+      await t.next();
+      expect(t.session.meta().interrupted).toBe(true);
+      expect(saidInterrupted(t.frames)).toHaveLength(1);
+      expect(t.due.size).toBe(0);
+    }
+  });
+
+  // @covers FR-01.86
+  it("arms a look for a quiet file that is held at the read", async () => {
+    const t = setup();
+    t.file.mtimeMs = START - 2 * SESSION_BUSY_MS;
+    t.held.value = true;
+    await t.read();
+    t.held.value = false;
+    await t.next();
+    expect(t.session.meta().interrupted).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("gives up after the last look and leaves no timer", async () => {
+    const t = setup();
+    t.held.value = true;
+    await t.read();
+    for (let i = 0; i < MAX_LOOKS; i++) {
+      expect(t.due.size).toBe(1);
+      await t.next();
+    }
+    expect(MAX_LOOKS).toBe(4);
+    expect(t.due.size).toBe(0);
+    expect(saidInterrupted(t.frames)).toHaveLength(0);
+  });
+
+  // @covers FR-01.86
+  it("leaves no timer when the entry is dropped in the middle of the series", async () => {
+    const t = setup();
+    t.held.value = true;
+    await t.read();
+    await t.next();
+    expect(t.due.size).toBe(1);
+    t.seeder.stop();
+    expect(t.due.size).toBe(0);
   });
 
   // @covers FR-01.86

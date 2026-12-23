@@ -32,7 +32,10 @@ export async function pidReused(probes: Pick<HolderProbes, "processStart" | "fil
   return current !== null && FILETIME.test(current) && FILETIME.test(registered) && BigInt(current) > BigInt(registered);
 }
 
-/** True when a live process holds the session, or when that cannot be told. */
+/**
+ * True when a live process holds the session, or when the probe fails. Accepted narrow window: the registry read skips
+ * a registration it cannot read (unreadable, half written) and then reports not held.
+ */
 export function sessionHeldProbe(pty: ChatDeps["pty"], probes: HolderProbes = realHolderProbes): ChatDeps["sessionHeld"] {
   return async (taskId, sessionUuid, ownPid) => {
     if (pty.has(taskId) || pty.stoppingSince(taskId) !== null) return true;
