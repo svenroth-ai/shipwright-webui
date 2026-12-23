@@ -73,7 +73,7 @@ describe("ChatRemote: the server log of state changes", () => {
   it("logs a refusal without any of the CLI's text", () => {
     const s = setup(true);
     s.remote.attach("t1", s.write);
-    expect(s.took()).toEqual(["t1 off>connecting"]);
+    expect(s.took()).toEqual(["t1 waiting>connecting"]);
     s.remote.handle("t1", s.no(`not allowed for ${URL_OK}`));
     expect(s.lines.join("\n")).not.toMatch(/https|claude\.ai|not allowed|detail|epoch|rc-/);
     expect(s.took()).toEqual(["t1 connecting>failed"]);
@@ -107,7 +107,7 @@ describe("ChatRemote: the server log of state changes", () => {
   });
 
   // @covers FR-01.86
-  it("logs a process exit: waiting with a wish, off when the record goes", () => {
+  it("logs a process exit: waiting with a wish or under the setting, else off", () => {
     const own = setup();
     own.connect();
     own.took();
@@ -118,7 +118,14 @@ describe("ChatRemote: the server log of state changes", () => {
     bySetting.took();
     bySetting.remote.onExit("t1");
     bySetting.remote.onExit("t1");
-    expect(bySetting.took()).toEqual(["t1 connecting>off"]);
+    expect(bySetting.took()).toEqual(["t1 connecting>waiting"]);
+    bySetting.remote.attach("t1", bySetting.write);
+    expect(bySetting.took()).toEqual(["t1 waiting>connecting"]);
+    bySetting.remote.set("t1", false);
+    bySetting.remote.handle("t1", bySetting.ok());
+    bySetting.took();
+    bySetting.remote.onExit("t1"); // the own switch-off stays
+    expect(bySetting.took()).toEqual([]);
   });
 
   // @covers FR-01.86
@@ -143,8 +150,82 @@ describe("ChatRemote: the server log of state changes", () => {
     s.remote.attach("t2", s.write);
     s.took();
     s.remote.settingSaved(true);
-    expect(s.took().sort()).toEqual(["t1 waiting>off", "t2 off>connecting"]);
+    expect(s.took()).toEqual(["t2 off>connecting"]); // t1 still waits: now by the setting
     s.remote.settingSaved(false);
-    expect(s.took()).toEqual(["t2 connecting>off"]);
+    expect(s.took()).toEqual(["t2 connecting>off"]); // t1 has no record any more: it moves with the setting, no line
+  });
+
+  // @covers FR-01.86
+  it("logs a chat without a process whose own choice a save replaces", () => {
+    const s = setup();
+    s.remote.set("t1", false);
+    s.remote.settingSaved(true);
+    expect(s.took()).toEqual(["t1 off>waiting"]);
+    s.remote.set("t2", true); // the setting already says so
+    expect(s.took()).toEqual([]);
+    s.remote.settingSaved(false);
+    expect(s.took()).toEqual(["t2 waiting>off"]);
+    s.remote.set("t3", true);
+    s.took();
+    s.remote.settingSaved(false);
+    expect(s.took()).toEqual(["t3 waiting>off"]);
+  });
+
+  // @covers FR-01.86
+  it("logs waiting to connecting when the process of a waiting chat starts", () => {
+    const s = setup();
+    s.remote.set("t1", true);
+    s.took();
+    s.remote.attach("t1", s.write);
+    expect(s.took()).toEqual(["t1 waiting>connecting"]);
+  });
+
+  // @covers FR-01.86
+  it("logs a new attempt after a failure", () => {
+    const s = setup();
+    s.remote.attach("t1", s.write);
+    s.remote.set("t1", true);
+    s.remote.handle("t1", s.no("refused"));
+    s.took();
+    s.remote.set("t1", true);
+    expect(s.took()).toEqual(["t1 failed>connecting"]);
+  });
+
+  // @covers FR-01.86
+  it.each([["connecting", false], ["connected", true]] as const)("logs a late answer after the timeout: %s", (to, bridged) => {
+    const s = setup();
+    s.remote.attach("t1", s.write);
+    s.remote.set("t1", true);
+    s.clock.t += REMOTE_WAIT_MS;
+    s.remote.view("t1");
+    s.took();
+    if (bridged) s.remote.handle("t1", s.bridge("connected"));
+    expect(s.took()).toEqual([]);
+    s.remote.handle("t1", s.ok());
+    expect(s.took()).toEqual([`t1 failed>${to}`]);
+  });
+
+  // @covers FR-01.86
+  it("logs a late confirmation of a switch-off", () => {
+    const s = setup();
+    s.connect();
+    s.remote.set("t1", false);
+    s.clock.t += REMOTE_WAIT_MS;
+    s.remote.view("t1");
+    s.took();
+    s.remote.handle("t1", s.ok());
+    expect(s.took()).toEqual(["t1 failed>off"]);
+  });
+
+  // @covers FR-01.86
+  it.each(["endTask", "dropAll"] as const)("logs off when %s keeps a refused switch-off's own choice", (how) => {
+    const s = setup();
+    s.connect();
+    s.remote.set("t1", false);
+    s.remote.handle("t1", s.no("refused"));
+    s.took();
+    if (how === "endTask") s.remote.endTask("t1", "task_closed");
+    else s.remote.dropAll();
+    expect(s.took()).toEqual(["t1 failed>off"]);
   });
 });

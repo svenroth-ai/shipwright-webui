@@ -16,7 +16,7 @@ import { redactAddresses } from "./chat-redact.js";
 import { encodeRemoteControl, type CliEvent } from "./chat-protocol.js";
 import { RemoteStateLog, type LogWriter } from "./chat-remote-log.js";
 import type { ChatEndReason } from "./chat-types.js";
-import type { RemoteRec as Rec, RemoteView } from "./chat-remote-types.js";
+import type { RemoteRec as Rec, RemoteState, RemoteView } from "./chat-remote-types.js";
 
 export type { RemoteState, RemoteView } from "./chat-remote-types.js";
 
@@ -43,12 +43,21 @@ export class ChatRemote {
   }
 
   private changed(): void {
-    this.log.sync(this.recs);
+    this.log.sync(new Map(Array.from(this.recs, ([id, r]) => [id, this.shown(r)])), this.unrecorded());
   }
+
+  /** The state a task is reported in: with a record, and without one. */
+  private shown(r: Rec): RemoteState {
+    if (r.write === null && r.state !== "failed") return this.wanted(r) ? "waiting" : "off"; // no process: the wish alone decides
+    return r.state;
+  }
+
+  private unrecorded(): RemoteState { return this.setting ? "waiting" : "off"; }
 
   /** The setting as the boot read saw it. Ignored once a save happened: `settingSaved` is the only other writer (R-1). */
   noteSetting(on: boolean): void {
     if (!this.saved) this.setting = on;
+    this.changed();
     this.onWishChange();
   }
 
@@ -103,10 +112,9 @@ export class ChatRemote {
   /** The state of a task. Creates nothing. */
   view(taskId: string): RemoteView {
     const r = this.recs.get(taskId);
-    if (r === undefined) return { state: this.setting ? "waiting" : "off", canSwitch: true, mayBeLive: false, on: this.setting, pending: false, own: false };
+    if (r === undefined) return { state: this.unrecorded(), canSwitch: true, mayBeLive: false, on: this.setting, pending: false, own: false };
     this.expire(r);
-    const idle = r.write === null && r.state !== "failed"; // no process: the wish alone decides
-    const state = idle ? (this.wanted(r) ? "waiting" : "off") : r.state;
+    const state = this.shown(r);
     const mayBeLive = r.state === "failed" && r.write !== null && (r.timedOut || r.offRefused);
     const on = state === "waiting" || state === "connecting" || state === "connected" || (state === "failed" && mayBeLive);
     return { state, ...(r.detail !== undefined && r.state === "failed" ? { detail: r.detail } : {}), canSwitch: true, mayBeLive, on, pending: r.write !== null && ((r.state === "connecting" && !r.answered) || r.offPending), own: r.wish !== null };
