@@ -1,0 +1,18 @@
+{
+  "section": "iterate-2026-12-23-chat-unknown-lines-reconnect",
+  "reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b",
+  "review": [],
+  "previous_findings": [
+    { "finding": "contradicting notices beside an unconfirmed send (ChatPane.tsx:122)", "status": "fixed", "evidence": "K-3: the promise is shown only while hasUnconfirmed is false; asserted in the unconfirmed test." },
+    { "finding": "claude.ai matched as a bare substring (chat-session-status.ts:48)", "status": "fixed", "evidence": "K-2: matched with name boundaries on the decoded address. claude.ai-docs and myclaude.ai keep their link; the query cases are still refused. The spec's outdated rebuttal of (e) is replaced." },
+    { "finding": "hidden characters split the claude.ai check (chat-session-status.ts:52)", "status": "fixed", "evidence": "K-1: control and direction characters are stripped before parsing and before every check. Both kinds of string are in the test table." }
+  ],
+  "misfit_verdicts": [
+    {
+      "line": "server/src/chat/chat-session.requests.test.ts::stop writes an interrupt, expires what waits for the human and keeps the session usable::FR-01.86",
+      "verdict": "accept",
+      "reason": "Checked again at this pin; the test is unchanged since the last pass. It keeps its FR-01.86 tag and all its assertions, and only the expected state changed from expired to withdrawn, as W-a requires. Expiry at the turn's end and at the session's end stays covered by other tests."
+    }
+  ],
+  "notes": "Verdict on the whole diff at this pin: no open findings. K-4 is safe: a send is re-armed only when the socket is not open or the end reason is a closing one, and in both cases sendable is false in that render, so the send can go out only after a later snapshot makes the chat ready. The removed flag was a real defect that I missed in both earlier passes: with sendable already false, the effect did not run again to clear it, so the re-armed send stayed stuck. The new test covers that order (ended status first, refusal one render later). Review by reading only: I ran no tests and no separate external review. No architecture-rules block exists in .shipwright/agent_docs/conventions.md, so there were no declared rules to check. No reducibility finding meets the contract."
+}
