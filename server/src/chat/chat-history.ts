@@ -89,6 +89,7 @@ class Builder {
   private line = 0;
   private n = 0;
   private answeredLocally = false;
+  private unreplied = false; // a step's result stands there and Claude has said or done nothing since
 
   /** The next items belong to the line at this byte offset. */
   startLine(at: number): void { this.line = at; this.n = 0; }
@@ -97,11 +98,15 @@ class Builder {
 
   notice(text: string): void { this.items.push({ kind: "notice", id: this.id(), text, level: "info" }); }
 
+  /** Claude replied, or the user stopped the turn (that reads as its own notice): no result is waiting any more. */
+  replied(): void { this.unreplied = false; }
+
   /** A local command printed something: the message before it is not waiting for an answer. */
   localOutput(): void { this.answeredLocally = true; }
 
   user(text: string, ts: number, images: string[] = []): void {
     this.answeredLocally = false;
+    this.unreplied = false;
     const body = text.length > CHAT_LIMITS.textChars ? clip(text, CHAT_LIMITS.textChars) : text;
     this.items.push({ kind: "user", id: this.id(), text: body, ts, ...(images.length > 0 ? { images } : {}), ...(body !== text ? { truncated: true } : {}) });
   }
@@ -121,6 +126,7 @@ class Builder {
 
   /** A result whose call is not in this read (it fell before the cut) is dropped, never shown as an orphan (E-3). */
   result(useId: string, content: unknown, isError: boolean): void {
+    this.unreplied = true;
     const at = this.tools.get(useId);
     const item = at === undefined ? undefined : this.items[at];
     if (item?.kind !== "tool" || item.status !== "running") return;
@@ -150,7 +156,7 @@ class Builder {
     };
   }
 
-  /** The last turn is cut off: a step without a result, or a message of the user that nothing answered. */
+  /** The last turn is cut off: a step without a result or without a reply to it, or a message of the user that nothing answered. */
   cutOff = false;
 
   private lastTurnCutOff(): boolean {
@@ -158,7 +164,7 @@ class Builder {
       const item = this.items[i]!;
       if (item.kind === "thinking") continue; // thinking alone is no answer
       if (item.kind === "tool") { if (item.status === "running") return true; continue; }
-      // A message with a finished step after it was answered; one that a local command printed to was, too.
+      // A message with a step after it is not judged here (`unreplied` is); one a local command printed to was answered.
       return item.kind === "user" && !this.answeredLocally && !this.items.slice(i + 1).some((x) => x.kind === "tool");
     }
     return false;
@@ -169,7 +175,7 @@ class Builder {
    * turn, E-10); in an older section its result is elsewhere, so it is finished and says so, never failed.
    */
   finish(endsAtFileEnd: boolean): void {
-    if (endsAtFileEnd) this.cutOff = this.lastTurnCutOff(); // before the loop below settles the open calls
+    if (endsAtFileEnd) this.cutOff = this.lastTurnCutOff() || (this.unreplied && !this.answeredLocally); // before the loop below settles the open calls
     for (const i of this.items) {
       if (i.kind !== "tool" || i.status !== "running") continue;
       if (endsAtFileEnd) i.status = "error";
@@ -186,7 +192,7 @@ function addUser(b: Builder, o: Rec, now: number, typed = false): void {
     if (COMMAND_OUTPUT.test(raw)) b.localOutput();
     const t = userText(raw, typed);
     if (typeof t === "string") { const { text: body, images } = splitAttached(t); b.user(body, when, images); }
-    else if (t) b.notice(t.notice);
+    else if (t) { b.replied(); b.notice(t.notice); }
   };
   if (typeof content === "string") return emit(content);
   if (!Array.isArray(content)) return;
@@ -207,8 +213,9 @@ function addUser(b: Builder, o: Rec, now: number, typed = false): void {
 
 function addAssistant(b: Builder, o: Rec): void {
   const content = (o.message as Rec | undefined)?.content;
-  if (typeof content === "string") return b.text("assistant_text", content);
+  if (typeof content === "string") { b.replied(); return b.text("assistant_text", content); }
   if (!Array.isArray(content)) return;
+  if (content.some((blk) => isRec(blk) && (blk.type === "text" || blk.type === "tool_use"))) b.replied();
   for (const blk of content) {
     if (!isRec(blk)) continue;
     if (blk.type === "text") b.text("assistant_text", str(blk.text));

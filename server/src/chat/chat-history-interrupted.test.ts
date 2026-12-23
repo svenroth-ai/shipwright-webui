@@ -30,9 +30,16 @@ describe("a cut off last turn", () => {
   });
 
   // @covers FR-01.86
-  it("is not an answered turn, an empty file, or a message a finished step answered", () => {
+  it("is a finished step that Claude never replied to", () => {
+    expect(cut([user("q"), asst([tool("a")]), result("a")])).toBe(true);
+    expect(cut([user("q"), asst([text("looking"), tool("a")]), result("a"), asst([{ type: "thinking", thinking: "hm" }])])).toBe(true);
+    expect(cut([user("q"), asst([tool("a")]), result("a"), { type: "system", subtype: "compact_boundary" }])).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("is not an answered turn or an empty file", () => {
     expect(cut([user("q"), asst([text("a")])])).toBe(false);
-    expect(cut([user("q"), asst([tool("a")]), result("a")])).toBe(false);
+    expect(cut([user("q"), asst([tool("a")]), result("a"), asst([text("done")])])).toBe(false);
     expect(cut([])).toBe(false);
   });
 
