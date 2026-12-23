@@ -155,6 +155,10 @@ All accepted and fixed in the fourth build round.
 
 The reviewer judged the four changed tests tagged FR-01.86 legitimate; the requirement is still carried by the named replacements.
 
+## Confirmation passes (at 5d83e85bf)
+
+Spec review PASS, code review pass with no finding. The doubt review confirmed both earlier doubts resolved and raised one new medium doubt from the fix: with nothing stored for a step, a click on a file tab (or closing one) while a step was shown ended the selection and dropped the panel back to the stored Info or Files segment instead of showing the file. Accepted and fixed: a file tab used while a step is shown first brings the Viewer in front; two tests cover the click and the close and fail without the fix.
+
 ## Known limits
 
 - A background agent from the earlier conversation is shown as finished.
