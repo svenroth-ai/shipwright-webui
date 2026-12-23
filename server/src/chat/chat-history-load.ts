@@ -18,11 +18,14 @@ export const HISTORY_TAIL_BYTES = 2 * 1024 * 1024;
 export const HISTORY_TIMEOUT_MS = 3000;
 export const HISTORY_FAILED_TEXT = "The earlier conversation could not be loaded.";
 
-export type HistoryDeps = Pick<ChatDeps, "findSession" | "readTail" | "historyTimeoutMs" | "historyWindowBytes" | "now">;
+export type HistoryDeps = Pick<ChatDeps, "findSession" | "readTail" | "historyTimeoutMs" | "historyWindowBytes" | "now"> & Partial<Pick<ChatDeps, "sessionHeld">>;
 
 /** How the session file stood when this server's own chat child of the task exited, if that was a moment ago. */
 export type OwnFingerprint = () => Promise<SessionFingerprint | null>;
 const noOwnExit: OwnFingerprint = async () => null;
+/** Whether a live process holds the session this read is of. */
+export type Held = () => Promise<boolean>;
+const notHeld: Held = async () => false;
 
 const warning = (): ChatItem[] => [{ kind: "notice", id: "h-failed", text: HISTORY_FAILED_TEXT, level: "warn" }];
 
@@ -32,16 +35,18 @@ export interface OlderCursor { before: number; token: string }
 /** loaded: the file was read (items may be none); absent: there is no session file; failed: an error or the limit (items hold the warning). */
 export type HistoryResult = { status: "loaded"; items: ChatItem[]; older: OlderCursor | null; interrupted: boolean; recheck?: SessionFingerprint } | { status: "absent"; items: [] } | { status: "failed"; items: ChatItem[] };
 
-async function read(deps: HistoryDeps, sessionUuid: string, lastOwn: OwnFingerprint): Promise<HistoryResult> {
+async function read(deps: HistoryDeps, sessionUuid: string, lastOwn: OwnFingerprint, held: Held): Promise<HistoryResult> {
   const loc = await deps.findSession(sessionUuid);
   if (!loc?.path) return { status: "absent", items: [] };
   const reader = rangeReaderOf(deps, loc.path);
   try {
     const section = await historySection(reader, { anchorEnd: loc.sizeBytes, end: Number.POSITIVE_INFINITY, windowBytes: deps.historyWindowBytes ?? HISTORY_TAIL_BYTES, now: deps.now() });
     const older = section.before === null ? null : { before: section.before, token: await historyToken(reader) };
-    // A turn another Claude may still be writing is not called interrupted yet; `recheck` has it looked at again.
-    const busy = section.interrupted && sessionMayBeLiveElsewhere(loc, deps.now(), await lastOwn());
-    return { status: "loaded", items: section.items, older, interrupted: section.interrupted && !busy, ...(busy ? { recheck: { sizeBytes: loc.sizeBytes, mtimeMs: loc.mtimeMs } } : {}) };
+    // Cut off is not interrupted while a live process holds the session. Nobody known to hold it, but written a moment
+    // ago: not said yet, `recheck` has it looked at again.
+    const cut = section.interrupted && !(await held());
+    const busy = cut && sessionMayBeLiveElsewhere(loc, deps.now(), await lastOwn());
+    return { status: "loaded", items: section.items, older, interrupted: cut && !busy, ...(busy ? { recheck: { sizeBytes: loc.sizeBytes, mtimeMs: loc.mtimeMs } } : {}) };
   } catch (err) {
     if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return { status: "absent", items: [] }; // the file is gone: nothing to show
     throw err;
@@ -49,11 +54,11 @@ async function read(deps: HistoryDeps, sessionUuid: string, lastOwn: OwnFingerpr
 }
 
 /** The earlier conversation of the session. Never rejects; `limitMs` bounds the whole read, the file lookup included. */
-export async function loadHistory(deps: HistoryDeps, sessionUuid: string, limitMs: number = deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS, lastOwn: OwnFingerprint = noOwnExit): Promise<HistoryResult> {
+export async function loadHistory(deps: HistoryDeps, sessionUuid: string, limitMs: number = deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS, lastOwn: OwnFingerprint = noOwnExit, held: Held = notHeld): Promise<HistoryResult> {
   let timer: NodeJS.Timeout | undefined;
   const limit = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), limitMs); });
   try {
-    const got = await Promise.race([read(deps, sessionUuid, lastOwn), limit]);
+    const got = await Promise.race([read(deps, sessionUuid, lastOwn, held), limit]);
     return got === "timeout" ? { status: "failed", items: warning() } : got;
   } catch {
     return { status: "failed", items: warning() };

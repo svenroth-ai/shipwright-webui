@@ -16,7 +16,7 @@
  *  - `stop` clears the timer: a discarded entry is never revived.
  *  - A cut off turn in a file that may still be written is looked at once more later (chat-history-rejudge.ts).
  */
-import { HISTORY_TIMEOUT_MS, loadHistory, type HistoryDeps, type OlderCursor, type OwnFingerprint } from "./chat-history-load.js";
+import { HISTORY_TIMEOUT_MS, loadHistory, type Held, type HistoryDeps, type OlderCursor, type OwnFingerprint } from "./chat-history-load.js";
 import { InterruptedRejudge, type RejudgeTimers } from "./chat-history-rejudge.js";
 import type { ChatSession } from "./chat-session.js";
 import type { ChatItem } from "./chat-types.js";
@@ -48,8 +48,10 @@ export class HistorySeeder {
     private readonly lastOwn?: OwnFingerprint,
     rejudgeTimers?: RejudgeTimers,
   ) {
-    this.rejudge = new InterruptedRejudge(deps, () => session.markInterrupted(), rejudgeTimers);
+    this.rejudge = new InterruptedRejudge(deps, this.held, () => session.markInterrupted(), rejudgeTimers);
   }
+
+  private readonly held: Held = async () => (this.uuid !== undefined && (await this.deps.sessionHeld?.(this.session.taskId, this.uuid))) === true;
 
   private seed(items: ChatItem[], older: OlderCursor | null = null, interrupted = false): void {
     this.session.seed([...items, ...this.last()], older, interrupted);
@@ -95,7 +97,7 @@ export class HistorySeeder {
   private read(limitMs: number, retry: boolean): Promise<void> {
     if (this.inflight) return this.inflight;
     if (this.uuid === undefined) { this.state = "absent"; return Promise.resolve(); }
-    const p: Promise<void> = loadHistory(this.deps, this.uuid, limitMs, this.lastOwn).then((r) => {
+    const p: Promise<void> = loadHistory(this.deps, this.uuid, limitMs, this.lastOwn, this.held).then((r) => {
       if (this.inflight === p) { this.inflight = null; this.retrying = false; }
       if (!this.mayRead()) return;
       const was = this.state;

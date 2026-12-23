@@ -105,6 +105,34 @@ describe("a session file written a moment ago", () => {
   });
 });
 
+describe("a session a live process holds", () => {
+  const at = 1_000_000;
+  const open = line({ type: "assistant", message: { content: [{ type: "tool_use", id: "a", name: "Bash", input: {} }] } });
+  const body = userLine("a long step") + open;
+  const readTail = async () => tail(body);
+  const older = { mtimeMs: at - 60_000, sizeBytes: body.length, path: "/x/s.jsonl" };
+  const deps = { now: () => at, findSession: async () => older, readTail };
+
+  // @covers FR-01.86
+  it("is not called interrupted, however long the file has been quiet", async () => {
+    const got = await loadHistory(deps, "u", 1000, undefined, async () => true);
+    expect(got).toMatchObject({ status: "loaded", interrupted: false });
+    expect(got).not.toHaveProperty("recheck");
+  });
+
+  // @covers FR-01.86
+  it("is called interrupted when nothing holds it", async () => {
+    expect(await loadHistory(deps, "u", 1000, undefined, async () => false)).toMatchObject({ interrupted: true });
+  });
+
+  // @covers FR-01.86
+  it("is not looked at again when it is held and also just written", async () => {
+    const got = await loadHistory({ ...deps, findSession: async () => ({ ...older, mtimeMs: at - 5_000 }) }, "u", 1000, undefined, async () => true);
+    expect(got).toMatchObject({ interrupted: false });
+    expect(got).not.toHaveProperty("recheck");
+  });
+});
+
 describe("the tail of the file", () => {
   // @covers FR-01.86
   it("drops the first partial line only when the read began inside the file", async () => {

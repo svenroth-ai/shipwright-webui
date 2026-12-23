@@ -22,7 +22,9 @@ function setup() {
     set: (fn: () => void, ms: number) => { due.set(++ids, { at: clock.now + ms, fn }); return ids; },
     clear: (handle: unknown) => void due.delete(handle as number),
   };
-  const deps = { now: () => clock.now, findSession: async () => ({ ...file }), readTail: async () => ({ bytes: Buffer.from(body), size: body.length }) };
+  const held = { value: false };
+  const found = { next: async () => ({ ...file }) };
+  const deps = { now: () => clock.now, findSession: () => found.next(), sessionHeld: async () => held.value, readTail: async () => ({ bytes: Buffer.from(body), size: body.length }) };
   const session = new ChatSession("t1", deps.now);
   const frames: ChatServerFrame[] = [];
   session.subscribe((f) => frames.push(f));
@@ -33,7 +35,7 @@ function setup() {
     await settle();
   };
   const read = async () => { seeder.start(); await seeder.pending; };
-  return { file, due, session, frames, seeder, advance, read };
+  return { file, held, found, due, session, frames, seeder, advance, read };
 }
 
 const AFTER = START - 5_000 + SESSION_BUSY_MS + 1_000; // past the window counted from the file's write
@@ -76,6 +78,29 @@ describe("a cut off turn in a file written a moment ago", () => {
       expect(t.session.meta().interrupted).toBeUndefined();
       expect(saidInterrupted(t.frames)).toHaveLength(0);
     }
+  });
+
+  // @covers FR-01.86
+  it("stays silent when a live process holds the session at the second look", async () => {
+    const t = setup();
+    await t.read();
+    t.held.value = true;
+    await t.advance(AFTER);
+    expect(t.session.meta().interrupted).toBeUndefined();
+    expect(saidInterrupted(t.frames)).toHaveLength(0);
+  });
+
+  // @covers FR-01.86
+  it("says nothing when the entry is dropped while the second look is under way", async () => {
+    const t = setup();
+    await t.read();
+    let answer!: () => void;
+    t.found.next = () => new Promise((resolve) => { answer = () => resolve({ ...t.file }); });
+    await t.advance(AFTER); // the timer fired; the file lookup has not answered
+    t.seeder.stop();
+    answer();
+    await settle();
+    expect(saidInterrupted(t.frames)).toHaveLength(0);
   });
 
   // @covers FR-01.86

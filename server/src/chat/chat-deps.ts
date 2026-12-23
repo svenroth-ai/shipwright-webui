@@ -26,6 +26,8 @@ export interface ChatDeps {
   /** Marks the task launched like the launch route does (E-3). */
   markLaunched(taskId: string): Promise<void>;
   pty: ChatPtyView;
+  /** A live process holds the task's session: this server's terminal, or a registered Claude (chat-session-holder.ts). */
+  sessionHeld(taskId: string, sessionUuid: string): Promise<boolean>;
   classifyAssistant(task: ExternalTask): AssistantTaskVerdict;
   folderTrust(realCwd: string): FolderTrust;
   /** The session JSONL of the uuid, filename-first (E-2, E-7). */
