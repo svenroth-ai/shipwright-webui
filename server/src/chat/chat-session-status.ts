@@ -30,15 +30,16 @@ function cleanText(raw: string, max: number): string {
   return clip(redactAddresses(plain.replace(TERMINAL_HINT, "")).trim(), max);
 }
 
-/** Whether the percent-decoded address mentions claude.ai; decoded byte by byte, so it never throws, and at most three times. */
+/** Whether the percent-decoded address names claude.ai as a host (not as part of a longer name); decoded byte by byte, so it never throws, and at most three times. */
 function namesClaude(address: string): boolean {
   let text = address;
   for (let round = 0; round < 3; round++) text = text.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
-  return /claude\.ai/i.test(text);
+  return /(?<![a-z0-9-])claude\.ai(?![a-z0-9-])/i.test(text);
 }
 
 /** The link is decided here (N-c): https, no sign-in data, not a claude.ai address, at most 2048 characters. */
-function addressOf(url: string): { href?: string; shown: string } {
+function addressOf(raw: string): { href?: string; shown: string } {
+  const url = raw.replace(/\p{Bidi_Control}|\p{Cc}/gu, ""); // first, so that no check can be split by a character that is not shown
   let parsed: URL | null = null;
   try { parsed = new URL(url); } catch { /* shown as text */ }
   const host = parsed?.hostname.replace(/\.+$/, "") ?? "";
@@ -49,7 +50,7 @@ function addressOf(url: string): { href?: string; shown: string } {
   if (parsed && parsed.protocol === "https:" && !signedIn && url.length <= MAX_URL_CHARS && parsed.href.length <= MAX_URL_CHARS) return { href: parsed.href, shown: "" };
   if (!parsed && url.includes("@")) return { shown: "[address]" }; // sign-in data cannot be told apart from the rest
   if (parsed && signedIn) { parsed.username = ""; parsed.password = ""; }
-  const text = (parsed && signedIn ? parsed.href : url).slice(0, MAX_RAW_CHARS).replace(/\p{Bidi_Control}|\p{Cc}/gu, "");
+  const text = (parsed && signedIn ? parsed.href : url).slice(0, MAX_RAW_CHARS);
   return { shown: clip(text.replace(/\/\/[^/?#\s]*@/, "//"), MAX_FIELD_CHARS) };
 }
 

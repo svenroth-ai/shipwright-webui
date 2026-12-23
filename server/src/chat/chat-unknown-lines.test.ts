@@ -123,6 +123,8 @@ describe("a pull request line (P)", () => {
     ["https://user:pa ss@ho st/x"],
     ["https://example.com/r?u=https://claude.ai/code/session_abc"],
     ["https://example.com/r?u=https%3A%2F%2Fclaude%2Eai%2Fcode%2Fsession_abc"],
+    ["http://example.com/?u=cla\u0007ude.ai/code/session_abc"],
+    ["clau\u202Ede.ai/code/session_x"],
   ])("neither a link nor its text for %s", (url) => {
     const s = new ChatSession("t1");
     feed(s, published({ url }));
@@ -130,6 +132,16 @@ describe("a pull request line (P)", () => {
     expect(n.href).toBeUndefined();
     expect(n.text).toBe("Pull request created: o/r #12 (github) [address]");
     expect(JSON.stringify(n)).not.toMatch(/user|pa[/ ]|ss@|claude|session_abc/);
+  });
+
+  // @covers FR-01.86
+  it.each([
+    ["https://github.com/o/claude.ai-docs/pull/3"],
+    ["https://github.com/o/myclaude.ai/pull/3"],
+  ])("keeps the link for %s, where claude.ai is only part of a name", (url) => {
+    const s = new ChatSession("t1");
+    feed(s, published({ url }));
+    expect(notices(s)[0]!.href).toBe(url);
   });
 
   // @covers FR-01.86
