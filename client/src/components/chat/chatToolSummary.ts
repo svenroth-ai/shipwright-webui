@@ -93,7 +93,7 @@ type Of<K extends ChatItem["kind"]> = Extract<ChatItem, { kind: K }>;
 /** The one-line outcome of a decided request. */
 export function decisionLine(item: Of<"permission"> | Of<"question"> | Of<"plan">): string {
   if (item.state === "expired") return "A request expired before it was answered";
-  if (item.state === "withdrawn") return `Claude withdrew this ${item.kind === "permission" ? "request" : item.kind}`;
+  if (item.state === "withdrawn") return "Claude withdrew this request"; // one line for a permission, a question and a plan (W-c)
   const known = item.kind === "permission" ? ["allowed", "denied"] : item.kind === "plan" ? ["approved", "rejected"] : ["answered"];
   if (!known.includes(item.state)) return "Closed"; // a state this build does not know never reads as denied
   if (item.kind === "permission") {

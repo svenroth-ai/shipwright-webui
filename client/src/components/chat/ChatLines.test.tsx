@@ -25,10 +25,8 @@ const unknown = "something_new" as DecisionState;
 
 describe("a withdrawn request (W)", () => {
   // @covers FR-01.86
-  it("says that Claude withdrew it, per kind", () => {
-    expect(decisionLine(permission("withdrawn"))).toBe("Claude withdrew this request");
-    expect(decisionLine(question("withdrawn"))).toBe("Claude withdrew this question");
-    expect(decisionLine(plan("withdrawn"))).toBe("Claude withdrew this plan");
+  it("says the same line for a permission, a question and a plan", () => {
+    for (const item of [permission("withdrawn"), question("withdrawn"), plan("withdrawn")]) expect(decisionLine(item)).toBe("Claude withdrew this request");
   });
 
   // @covers FR-01.86
@@ -54,7 +52,7 @@ describe("a withdrawn request (W)", () => {
   it("is named in the headline of its group, which does not count as failed", () => {
     const tool: ChatItem = { kind: "tool", id: "t", name: "Read", input: { file_path: "a.ts" }, status: "done" };
     expect(groupInfo([tool, permission("withdrawn")], false)).toMatchObject({ headline: "Read 1 file \u00b7 Claude withdrew this request", failed: false });
-    expect(groupInfo([question("withdrawn")], false).headline).toBe("Claude withdrew this question");
+    expect(groupInfo([question("withdrawn")], false).headline).toBe("Claude withdrew this request");
   });
 });
 
