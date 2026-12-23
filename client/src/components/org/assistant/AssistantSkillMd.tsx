@@ -18,7 +18,7 @@ import { AssistantSkillSaved } from "./AssistantSkillSaved";
 import { SkillBackupPanel } from "./SkillBackupPanel";
 import { SkillLearningsAside } from "./SkillLearningsAside";
 
-function skillSource(id: string, skill: string): EditorSource<SkillSaveResult> {
+function skillSource(id: string, skill: string, onLoaded: () => void): EditorSource<SkillSaveResult> {
   // The name the loaded file belongs to; the save is refused if the assistant has another skill by then.
   let loaded = skill;
   return {
@@ -29,6 +29,7 @@ function skillSource(id: string, skill: string): EditorSource<SkillSaveResult> {
     load: async () => {
       const file = await loadSkillMd(id);
       loaded = file.skill;
+      onLoaded();
       return { text: file.text, version: file.hash };
     },
     save: (text, version) => saveSkillMd(id, { skill: loaded, hash: version, text }),
@@ -43,6 +44,7 @@ function skillSource(id: string, skill: string): EditorSource<SkillSaveResult> {
 export function AssistantSkillMd({ assistantId, skill }: { assistantId: string; skill: string }) {
   // Made when the editor opens and kept until it closes: a page refresh must not reload the file under a draft.
   const [source, setSource] = useState<EditorSource<SkillSaveResult> | null>(null);
+  const [loadedSource, setLoadedSource] = useState<EditorSource<SkillSaveResult> | null>(null);
   const [result, setResult] = useState<SkillSaveResult | null>(null);
   const queryClient = useQueryClient();
 
@@ -52,7 +54,8 @@ export function AssistantSkillMd({ assistantId, skill }: { assistantId: string; 
         type="button"
         onClick={() => {
           setResult(null);
-          setSource(skillSource(assistantId, skill));
+          const opened = skillSource(assistantId, skill, () => setLoadedSource(opened));
+          setSource(opened);
         }}
         data-testid="assistant-skillmd-edit"
         className="ax-btn2"
@@ -71,7 +74,7 @@ export function AssistantSkillMd({ assistantId, skill }: { assistantId: string; 
             void queryClient.invalidateQueries({ queryKey: ["skill-backup", assistantId, skill] });
           }}
           aside={<SkillLearningsAside assistantId={assistantId}
-            before={<SkillBackupPanel assistantId={assistantId} skill={skill} editing />} />}
+            before={loadedSource === source && <SkillBackupPanel assistantId={assistantId} skill={skill} editing />} />}
         />
       )}
       {!source && <SkillBackupPanel assistantId={assistantId} skill={skill} />}

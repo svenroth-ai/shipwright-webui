@@ -17,7 +17,7 @@ export function SkillBackupPanel({ assistantId, skill, editing = false }: {
   const key = ["skill-backup", assistantId, skill];
   const chart = useOrgChart();
   const status = useQuery({
-    queryKey: key, queryFn: () => skillBackup(assistantId, { action: "status" }), enabled: editing || expanded, retry: false,
+    queryKey: key, queryFn: () => skillBackup(assistantId, { action: "status" }), enabled: editing || expanded, retry: false, refetchOnWindowFocus: false,
   });
   const restore = useMutation({
     mutationFn: (token: string) => skillBackup(assistantId, { action: "restore", token }),
@@ -34,7 +34,10 @@ export function SkillBackupPanel({ assistantId, skill, editing = false }: {
   const content = (
     <div className="flex flex-col gap-2 text-sm">
       {status.isPending && <p role="status">Checking the backup folder…</p>}
-      {status.isError && <p role="alert">{status.error.message}</p>}
+      {status.isError && <>
+        <p role="alert">{status.error.message}</p>
+        <button type="button" className="btn-outline self-start" onClick={() => void status.refetch()}>Check backup again</button>
+      </>}
       {view && !status.isError && (
         <>
           <p>Leadwright saves the previous instructions in this private folder before saving changes.</p>

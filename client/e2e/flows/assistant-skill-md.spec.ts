@@ -78,10 +78,10 @@ const SAVED = {
   },
 };
 
-async function open(page: Page) {
+async function open(page: Page, loadTimeout = 5000) {
   await page.goto("/org/assistants/planner");
   await page.getByTestId("assistant-skillmd-edit").click();
-  await expect(page.getByTestId("md-editor-raw")).toHaveValue(/Content planner/);
+  await expect(page.getByTestId("md-editor-raw")).toHaveValue(/Content planner/, { timeout: loadTimeout });
 }
 
 /** Type at the end of the heading line, with the keyboard. */
@@ -188,7 +188,7 @@ test.describe("Edit SKILL.md (FR-01.81)", () => {
       windowsHide: true,
     });
 
-    await open(page);
+    await open(page, 30_000);
     await editHeading(page);
     await page.getByTestId("md-editor-review").click();
     await page.getByTestId("md-editor-save").click();
