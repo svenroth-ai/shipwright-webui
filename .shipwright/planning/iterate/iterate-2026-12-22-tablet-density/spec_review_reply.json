@@ -1,5 +1,5 @@
 {
-  "reviewed_commit": "5880d335469cbbabe78c125df8806745ae7873ab",
+  "reviewed_commit": "7344ad70c869a3f95f8ec568ed22f66dd24e68f0",
   "stage": "spec-compliance",
   "verdict": "PASS",
   "spec_citations": [],
@@ -8,7 +8,7 @@
       "ac": "FR-01.38.AC15",
       "verdict": "matches",
       "diff_location": "client/src/styles/touch-tablet.css:95",
-      "reason": "File tree and output rows are 32px and are their own touch area; artifact rows have no tablet rule any more, so they keep their natural height with the 44px minimum of touch.css. The criterion is weaker than before only for the 32px rows, as the operator decided.",
+      "reason": "File tree and output rows are 32px and are their own touch area, artifact rows keep their height with the 44px minimum, and the show-more button is now a real 44px so it takes no tap from the last output row. Weaker than before only for the 32px rows, as the operator decided.",
       "weakens": true
     },
     {
@@ -22,7 +22,7 @@
       "ac": "FR-01.86.AC69",
       "verdict": "matches",
       "diff_location": "client/src/styles/chat.css:131",
-      "reason": "The painted sizes are as stated and each control of the row has a 44 by 44 area on touch; the new 44px minimum width of a pill keeps its area out of the neighbour's and leaves its 26px height unchanged.",
+      "reason": "The painted sizes of plus, pills, send and stop are as stated and each has a 44 by 44 area on touch; Deny and Allow stay 44px.",
       "weakens": false
     },
     {
@@ -35,7 +35,7 @@
     {
       "ac": "item-5",
       "verdict": "matches",
-      "diff_location": "client/src/styles/touch-tablet.css:106",
+      "diff_location": "client/src/styles/touch-tablet.css:108",
       "reason": "The global 16px and 44px field rules are untouched and only the chat's message field is overridden, inside the tablet scope.",
       "weakens": false
     },
@@ -43,23 +43,23 @@
       "ac": "item-6",
       "verdict": "matches",
       "diff_location": "client/src/lib/iosViewport.ts:53",
-      "reason": "The limit applies only on an Apple touch device in the tablet scope while the field has focus, now follows the scope in both directions, and is removed on blur or unmount; the real zoom behaviour is unproven until the disclosed device check.",
+      "reason": "The field is 14px on a tablet, and the viewport limit applies only on an Apple touch device in the tablet scope while the field has focus; the real zoom behaviour is unproven until the disclosed device check.",
       "weakens": false
     },
     {
       "ac": "item-7",
       "verdict": "matches",
-      "diff_location": "client/src/components/chat/ChatComposer.tsx:140",
+      "diff_location": "client/src/components/chat/ChatComposer.tsx:143",
       "reason": "Stop and send are the last elements of the bottom row after plus and the two pills, below a full-width field that can grow to several lines.",
       "weakens": false
     },
     {
       "ac": "item-8",
       "verdict": "matches",
-      "diff_location": "client/src/styles/touch-tablet.css:109",
+      "diff_location": "client/src/styles/touch-tablet.css:111",
       "reason": "The line is 12px on a tablet, Connect now inherits it through 'font: inherit', and its existing 44px area stays.",
       "weakens": false
     }
   ],
-  "summary": "PASS. Both cited divergences are resolved: touch-tablet.css has no .rec-node rule left, so a one-line artifact row keeps the 44px minimum and the selected row keeps its accent bar. A unit fence forbids such a rule, and the browser spec now asserts height, touch target and accent bar under a corrected title. The other fixes introduce no new divergence: the 44px pill minimum width serves the 'areas do not overlap' decision, the viewport limit follows the tablet scope as the amendments require, and the one-line change in fake-claude.mjs is a test fixture that only reacts to '[hang-start]' in the task name. Not blocking: the header comment of touch-tablet.css (line 14) still lists artifacts among the rows with a smaller pitch, which contradicts the correct comment at line 102. This review read the code only; no tests were run."
+  "summary": "PASS. The changes since 5880d3354 introduce no divergence. The 44px '.env-more' rule serves T-3 (no touch area may take a neighbour's tap), sits inside the tablet scope and is covered by a new hit test at 1180px; phone and mouse are unaffected. The header comment of touch-tablet.css now matches the row rules. Not blocking: one measuring log is left in tablet-density-hits.spec.ts:208 ('title bar gap'), although the spec's last section says the measuring leftovers are removed. This review read the code only; no tests were run."
 }

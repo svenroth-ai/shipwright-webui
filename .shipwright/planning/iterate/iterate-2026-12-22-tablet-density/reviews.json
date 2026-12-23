@@ -89,87 +89,101 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 6,
+      "findings_count": 1,
       "findings": [
         {
           "severity": "low",
-          "category": "correctness",
-          "file": "client/src/styles/touch-tablet.css",
-          "line": 99,
-          "finding": "On a touch tablet 1024px wide or more, the 'show more' button under the output rows takes taps from the last output row. `.env-more` is 32px high there (mission-sidebar.css line 56; the 44px minimum applies only up to 1023px), so the global 44px halo reaches 6px above it, while its top margin is 2px. The halo comes later in the DOM and covers about 4px of the last row, over the width of the button. The overlap existed before this run, but it now takes 4 of 32px instead of 4 of 44px, and the rule says the row is its own touch area. The hit tests render two outputs at 820px, so they do not reach this case. Derived from the CSS, not measured in a browser.",
-          "suggestion": "In the tablet scope give `.env-more` a real 44px height (`min-height: 44px`), as it already has below 1024px. Optionally add a hit test at 1180px with enough outputs to show the button.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/e2e/flows/tablet-density.spec.ts",
-          "line": 58,
-          "finding": "The test 'switches are 36 by 22 and segments 32px' sets the server-wide view to chat and sets it back only as its last statement, without try/finally. If any assertion fails, the setting stays on chat for the specs that follow and one failure can look like several. The sibling test in tablet-density-hits.spec.ts does this in a finally block.",
-          "suggestion": "Wrap the body in try/finally and call `setView(request, \"terminal\")` in the finally block.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
+          "category": "readability",
           "file": "client/e2e/flows/tablet-density-hits.spec.ts",
-          "line": 112,
-          "finding": "The output row edge check cannot fail for a wrong neighbour: `metAt` returns the test id `env-output`, which every row shares, and the following `toHaveText(names[i])` compares each row with text read from the same row. Only the final tap on the lower edge of the first row proves which row reacts; the upper edge of the second row is not proven.",
-          "suggestion": "Compare the text of the row found by elementFromPoint with `names[i]` at both edges, and remove the self-comparison.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/components/chat/chatComposer.css.test.ts",
-          "line": 20,
-          "finding": "The new test title 'send and stop stay at the bottom of the field row, also beside a field of several lines' is untrue for the final layout: there is no field row any more and the test itself asserts that `.chat-field` is gone. A comment inside the test has to reinterpret the title. The title in tablet-density.spec.ts, 'send and stop sit at its bottom', has the same problem in a milder form.",
-          "suggestion": "Rename to 'send and stop end the bottom row of the message box, under a field of full width' and drop the explaining comment. Both tests are new in this run, so no merge-base tag link is lost.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/e2e/helpers/tablet-density.ts",
-          "line": 12,
-          "finding": "Reducibility D/X: `IPAD_UA` is exported here and used nowhere; tablet-density.spec.ts line 16 declares an identical copy. Remove the copy in the spec and import the helper's constant: about 1 line saved, no assertion changes. In the same new specs, the alias `const selected = artifact` and the `console.log` pitch lines in tablet-density-hits.spec.ts are leftovers of measuring (about 7 more lines).",
-          "suggestion": "Import `IPAD_UA` from the helper, use `artifact` directly, and remove the console.log lines.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "client/src/styles/touch-tablet.css",
-          "line": 14,
-          "finding": "Known nit, confirmed: the header comment still lists artifact rows among the stacked rows with a smaller pitch and ends with 'A decision for the operator', although the decision is taken and lines 102 to 103 say artifact rows have no rule here.",
-          "suggestion": "Change to 'stacked rows (file tree, outputs)' and replace the last sentence with 'Decided by the operator'.",
+          "line": 208,
+          "finding": "Two small leftovers of the earlier low findings. The `console.log` with the title bar gap at line 208 is still there while the other measuring lines are gone. The title at line 265, 'Send and Stop stay at the bottom of a multi-line field', still describes the withdrawn layout: they end the bottom row of the message box, under the field.",
+          "suggestion": "Remove the console.log and, if the file is touched again, rename the test to 'Send and Stop end the bottom row of the message box, also under a multi-line field'. The test is new in this run, so no merge-base tag link is lost. Not worth another review round on its own.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-23T00:56:21.366663+00:00",
+      "completed_at": "2026-12-23T01:12:28.684073+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "5880d335469cbbabe78c125df8806745ae7873ab",
-      "reviewer_notes": "No blocking finding. Review by reading only: no tests were run and nothing was measured in a browser. The branch ref equals the pin. Checked without a finding: every tablet rule carries the full scope, so nothing in touch-tablet.css reaches phone or mouse; the scope outranks the 44px rules in task-detail.css, row-card.css, touch-type.css and sheet.css; the areas of plus, pills, stop and send are disjoint by arithmetic (4px gap, 2px each side, 12px reserve before stop); iosViewport.ts releases the limit on blur, on unmount and on leaving the scope, a double release is harmless, and the observer is disconnected on release. Whether maximum-scale=1 set in the focus handler stops the zoom on a real iPad stays open for the operator's device check, as the spec says. Architecture rules: .shipwright/agent_docs/conventions.md has no architecture-rules block, so there was nothing to check against. No external LLM review was run in this pass; the spec records one at 8eaa9b8b7.",
-      "payload_sha256": "19e05fe8870cd031aa45292de7006c54098f30cbb82e9d875c1d7a5c16080f6f",
-      "payload_reviewed_commit": "5880d335469cbbabe78c125df8806745ae7873ab"
+      "reviewed_commit": "7344ad70c869a3f95f8ec568ed22f66dd24e68f0",
+      "reviewer_notes": "Confirmation review by reading only: no tests were run by me, and the branch ref equals the pin. Finding 1 fixed: `.env-more` has min-height 44px in the full tablet scope; it outranks the 32px rule in mission-sidebar.css, does not reach phone or mouse, and changes nothing below 1024px, where the button already had 44px. At 44px the halo no longer extends above or below the button. The new 1180px test seeds eight outputs, so the button renders (preview limit five), and it checks the last four pixels of the last row, both edges of the button and that the areas are apart; it would fail without the fix. Finding 2 fixed: the view is set back in a finally block. Finding 3 fixed: both facing edges are compared with literal file names, so a wrong neighbour now fails. Finding 4 fixed: both titles named in it match the layout. Finding 5 fixed except one console.log, see the finding: IPAD_UA is imported and the alias is gone. Finding 6 fixed: the header comment lists file tree and ou […truncated]",
+      "payload_sha256": "92a90728b3306df7336ceac2ed3002d6df5ee64e58af9402d272d292d680867b",
+      "payload_reviewed_commit": "7344ad70c869a3f95f8ec568ed22f66dd24e68f0",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/chatComposer.css.test.ts::the send button is 32 px, with a 44 px hit area on touch::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/chat-progress.spec.ts::the message box has no microphone, a 32 px send button (also on touch), and the model menu names family and version::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::buttons are drawn at touch height, drop-downs have the chevron and the active segment stands out::FR-01.38",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/layouts/MainLayout.tsx",
+          "line": null,
+          "finding": "Claim under doubt: The tests would catch a regression of the tablet scope and of the zoom guard. — The two joints that make the feature work are not covered by anything CI runs. (1) MainLayout.tsx:35 is the only writer of data-screen. No unit test asserts it: data-screen / screenClass appear only in tabletScope.test.ts (pure function, attribute set by hand), iosViewport.test.ts (attribute set by hand) and tablet-density-hits.spec.ts. The scope fails OPEN, because :not([data-screen=\"phone\"]) matches when the attribute is absent. Deleting that line puts tablet density, including the 14px chat field, on every phone held sideways while CI stays green. (2) The onFocus/onBlur wiring in ChatComposer.tsx:132-133 is not asserted by a unit test: useIosFocusZoomGuard is referenced only in iosViewport.ts, its own hook test and ChatComposer.tsx. Dropping onFocus returns the iPad focus zoom, and dropping onBlur leaves maximum-scale=1 set until unmount. Both stay green in CI. (3) touch-tablet.test.ts restates strings from the stylesheet and has no assertion for the .env-more 44px rule (line 102) or the off-knob transform (line 92), both of which were added as defect fixes. .github/scripts/e2e-stack.sh runs only chromium @smoke and visual in the PR gates. conventions.md:316 discloses that tablet-touch is not in CI, but not that these joints are unguarded.",
+          "suggestion": "Two small vitest cases that run in CI: render MainLayout with a stubbed 844x390 screen and expect html[data-screen=phone]; render ChatComposer with an iPad navigator inside the tablet scope, focus then blur the textarea, and expect the viewport meta to be limited then restored. Optionally add text fences for the two fix rules. Moving the whole tablet-touch project into CI is not required.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/layouts/MainLayout.tsx",
+          "line": null,
+          "finding": "Claim under doubt: data-screen always describes the current screen. — The layout effect in MainLayout.tsx:31-36 re-reads window.screen only when [width, input] change. On a foldable the screen changes without either changing: a cover display held sideways (about 850-900px wide, short side under 600) is 'medium' and touch, and the unfolded inner display (about 700-900px) is also 'medium' and touch. The effect does not run again. Opening leaves data-screen='phone', so the unfolded tablet keeps phone sizes until a width-class change or a reload. Closing while sideways leaves data-screen='large', so a phone-sized screen gets 32px rows and a 14px chat field, which the spec amendment 'a phone held sideways stays a phone' rules out. Derived from the code, not reproduced on a device.",
+          "suggestion": "Recompute data-screen on window resize as well (a string attribute, so a repeated write is cheap), or rebut in writing that foldables are out of scope and a reload corrects it.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/components/chat/ChatComposer.tsx",
+          "line": null,
+          "finding": "Claim under doubt: The chat field's font can follow the scope live without side effects. — Before this change the field was 16px at every touch width. Now it switches between 14px and 16px when the scope flips, for example when Split View makes the window compact. ChatComposer.tsx:60-65 stores an inline pixel height computed only on [draft.text]. With an unsent draft of 6 lines, the change from 14px to 16px at line-height 1.45 adds about 2.9px per line (about 17px), but the inline height stays at the 14px value. The last line is partly cut off and must be scrolled to until the next keystroke. The other direction leaves an empty strip. Re-wrapping on a width change already existed; the font change makes it occur even for text that does not re-wrap. A single line is safe because of min-height 44px.",
+          "suggestion": "Re-run the height calculation when the field's width or font changes (a ResizeObserver on the width, or width class and input mode as effect dependencies), or rebut as cosmetic and self-healing on the next keystroke.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/styles/touch-tablet.css",
+          "line": null,
+          "finding": "Claim under doubt: Every icon tool of a tablet title bar is 36 by 36 (T-2), and the walking test proves it. — On the Ship's Log the 'New' and 'Open board' buttons become icon-only through container rules in shell.css: lines 214-215 with search open and the bar at most 780px wide, and lines 225-226 for 'Open board' at most 600px wide. Those rules set width and min-width to 44px. touch-tablet.css:34 forces their height to 36px, but neither .sl-head-create nor .sl-head-btn is in the 36px width list (lines 35-40). At 820px touch with the icon rail and search open they are therefore drawn 44 wide by 36 high beside square 36px tools; before this change they were 44 by 44. The test 'every icon tool of a title bar is 36 by 36' visits /log only with search closed at 820 and 1180, so it never reaches this state. The touch area itself stays correct. Read from the CSS, not measured in a browser.",
+          "suggestion": "Give the two buttons 36px width in exactly those collapsed states and add a search-open pass on /log to the walking test, or rebut that 44 by 36 is accepted there.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-23T01:13:22.070381+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "7344ad70c869a3f95f8ec568ed22f66dd24e68f0",
+      "payload_sha256": "3e7531300391b59e8b3ccef61c604491a37dc91001dac8493e219846900d67e0",
+      "payload_reviewed_commit": "7344ad70c869a3f95f8ec568ed22f66dd24e68f0"
     },
     "external_code": {
       "review_type": "external_code",
@@ -248,20 +262,20 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T00:54:01.241077+00:00",
+      "completed_at": "2026-12-23T01:12:27.301457+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "5880d335469cbbabe78c125df8806745ae7873ab",
+      "reviewed_commit": "7344ad70c869a3f95f8ec568ed22f66dd24e68f0",
       "ac_verdicts": [
         {
           "ac": "FR-01.38.AC15",
           "verdict": "matches",
           "diff_location": "client/src/styles/touch-tablet.css:95",
-          "reason": "File tree and output rows are 32px and are their own touch area; artifact rows have no tablet rule any more, so they keep their natural height with the 44px minimum of touch.css. The criterion is weaker than before only for the 32px rows, as the operator decided.",
+          "reason": "File tree and output rows are 32px and are their own touch area, artifact rows keep their height with the 44px minimum, and the show-more button is now a real 44px so it takes no tap from the last output row. Weaker than before only for the 32px rows, as the operator decided.",
           "weakens": true
         },
         {
@@ -275,7 +289,7 @@
           "ac": "FR-01.86.AC69",
           "verdict": "matches",
           "diff_location": "client/src/styles/chat.css:131",
-          "reason": "The painted sizes are as stated and each control of the row has a 44 by 44 area on touch; the new 44px minimum width of a pill keeps its area out of the neighbour's and leaves its 26px height unchanged.",
+          "reason": "The painted sizes of plus, pills, send and stop are as stated and each has a 44 by 44 area on touch; Deny and Allow stay 44px.",
           "weakens": false
         },
         {
@@ -288,7 +302,7 @@
         {
           "ac": "item-5",
           "verdict": "matches",
-          "diff_location": "client/src/styles/touch-tablet.css:106",
+          "diff_location": "client/src/styles/touch-tablet.css:108",
           "reason": "The global 16px and 44px field rules are untouched and only the chat's message field is overridden, inside the tablet scope.",
           "weakens": false
         },
@@ -296,26 +310,26 @@
           "ac": "item-6",
           "verdict": "matches",
           "diff_location": "client/src/lib/iosViewport.ts:53",
-          "reason": "The limit applies only on an Apple touch device in the tablet scope while the field has focus, now follows the scope in both directions, and is removed on blur or unmount; the real zoom behaviour is unproven until the disclosed device check.",
+          "reason": "The field is 14px on a tablet, and the viewport limit applies only on an Apple touch device in the tablet scope while the field has focus; the real zoom behaviour is unproven until the disclosed device check.",
           "weakens": false
         },
         {
           "ac": "item-7",
           "verdict": "matches",
-          "diff_location": "client/src/components/chat/ChatComposer.tsx:140",
+          "diff_location": "client/src/components/chat/ChatComposer.tsx:143",
           "reason": "Stop and send are the last elements of the bottom row after plus and the two pills, below a full-width field that can grow to several lines.",
           "weakens": false
         },
         {
           "ac": "item-8",
           "verdict": "matches",
-          "diff_location": "client/src/styles/touch-tablet.css:109",
+          "diff_location": "client/src/styles/touch-tablet.css:111",
           "reason": "The line is 12px on a tablet, Connect now inherits it through 'font: inherit', and its existing 44px area stays.",
           "weakens": false
         }
       ],
-      "payload_sha256": "23df27430bd697f7b94a4db97d4289eba3d44546852830183b886e29b01fa3c6",
-      "payload_reviewed_commit": "5880d335469cbbabe78c125df8806745ae7873ab",
+      "payload_sha256": "6bd79c533f7925811b6ded29f506c616c89bbf99c092888a3900aa89473ef2fa",
+      "payload_reviewed_commit": "7344ad70c869a3f95f8ec568ed22f66dd24e68f0",
       "superseded": [
         {
           "review_type": "spec",
@@ -354,6 +368,81 @@
           "payload_sha256": "32fb57c73f8845bce36c8a32cd2636e83acf5dc99e71d5e614f7c4d63c5835b0",
           "payload_reviewed_commit": "8eaa9b8b76fbdc5a6cce79bd5773b8f70c472dcd",
           "rejection_reply": "{\n  \"reviewed_commit\": \"8eaa9b8b76fbdc5a6cce79bd5773b8f70c472dcd\",\n  \"stage\": \"spec-compliance\",\n  \"verdict\": \"REJECT\",\n  \"spec_citations\": [\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-22-tablet-density.md:L121-L122 (artifact rows 'keep their height and the whole row is the touch area'; criterion 'rows have the height they have with a mouse' is withdrawn) and .shipwright/planning/01-adopted/spec.md:L1029 (FR-01.38.AC15: 44 by 44 px, exception for artifact rows of two or three lines)\",\n      \"divergence\": \"The tablet rule still implements the withdrawn criterion. '.rec-node { min-height: 0 }' removes the 44px minimum that touch.css:42-44 gives artifact rows. Rows of two or three lines are taller than 44px anyway, so the rule only affects one-line rows, and it shrinks those below 44px with no touch area beyond the row. One-line rows are normal: RecordNode renders no second line without a receipt, and recordNodes.ts gives pending nodes none. The branch's own test proves the shrink: tablet-density.spec.ts expects record-node-spec to be under 40px on a tablet (44px on the phone), under the title 'artifact rows have their mouse height'. Such a row neither keeps its height nor offers 44px. Fix: drop the min-height rule and change that assertion and title.\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:101\",\n      \"kind\": \"unfaithful\"\n    },\n    {\n      \"spec_ref\": \".shipwright/planning/iterate/2026-12-22-tablet-density.md:L11 and L26 (The rule / T-1: a control is painted as with a mouse; only its painted SIZE changes)\",\n      \"divergence\": \"'.rec-node::before { content: none }' removes the accent bar of the selected artifact row on a tablet. That bar is drawn by '.rec-node.active::before' (mission-record.css:69), which has lower specificity. Artifact rows never had the global touch halo (touch.css:29 and :32 exclude .rec-node), so the rule removes no touch area; its only effect is losing the selection marker that mouse and phone still show. The background tint of the selected row remains. The spec does not ask for this. Fix: delete the rule and take .rec-node out of the '::before content none' loop in touch-tablet.test.ts.\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:102\",\n      \"kind\": \"out-of-scope\"\n    }\n  ],\n  \"ac_verdicts\": [\n    {\n      \"ac\": \"FR-01.38.AC15\",\n      \"verdict\": \"diverges\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:101\",\n      \"reason\": \"A one-line artifact row on a tablet drops from 44px to under 40px with no larger touch area, although the exception covers only artifact rows that keep their height of two or three lines; file tree and output rows are correct at 32px.\",\n      \"weakens\": true\n    },\n    {\n      \"ac\": \"FR-01.38.AC89\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:34\",\n      \"reason\": \"Title bar tools are 36px high on a touch tablet, the icon tools 36px wide, with the 44px halo kept; the phone header is excluded by the scope.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"FR-01.86.AC69\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/chat.css:131\",\n      \"reason\": \"Plus is 28px with a 16px icon, pills are 26px with 12px text, send and stop are 28px, Deny and Allow stay 44px, and each control of the row has a 44 by 44 area on touch; the smaller painted size is the operator's decision.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-4\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:26\",\n      \"reason\": \"All named families go back to the mouse size with a 44px area, scoped away from phone and mouse; doubt: Inbox pills are 14px with a mouse (row-card.css:168) but 13px on a tablet, which follows the explicit 13px in D-3 and T-2.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-5\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:105\",\n      \"reason\": \"The global 16px and 44px field rules of touch.css are untouched and only the chat's message field is overridden, inside the tablet scope.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-6\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/lib/iosViewport.ts:23\",\n      \"reason\": \"The field is 14px on a tablet, an Apple tablet gets maximum-scale=1 only while the field has focus and the original value back on blur, and phones keep 16px; the real zoom behaviour is unproven until the disclosed device check.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-7\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/components/chat/ChatComposer.tsx:140\",\n      \"reason\": \"Stop and send are the last elements of the bottom row after plus and the two pills, below a full-width field that can grow to several lines.\",\n      \"weakens\": false\n    },\n    {\n      \"ac\": \"item-8\",\n      \"verdict\": \"matches\",\n      \"diff_location\": \"client/src/styles/touch-tablet.css:108\",\n      \"reason\": \"The line is 12px on a tablet, Connect now inherits it through 'font: inherit', and its existing 44px area stays.\",\n      \"weakens\": false\n    }\n  ],\n  \"summary\": \"REJECT: two leftover .rec-node rules in touch-tablet.css (lines 101 and 102) contradict the final operator decision on artifact rows. One shrinks one-line artifact rows below 44px, the other removes the selected row's accent bar on a tablet. Deleting both rules and adjusting the tests that assert them resolves both. Everything else matches the spec, including the withdrawn bubble change (radius is 16px). Disclosures: all three are sufficient. That the tablet-touch project does not run in CI is written in conventions.md:316, the iPad zoom check is in the spec with a one-rule fallback to 16px, and the sideways phone is handled by data-screen with unit and browser tests. Not blocking: the header comment of tablet-density.spec.ts (lines 5-6) still names the withdrawn 10px bubble corners and 'bottom of the field row'. This review read the code only; no tests were run. Code-reviewer not invoked.\"\n}\n"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-23T00:54:01.241077+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "5880d335469cbbabe78c125df8806745ae7873ab",
+          "ac_verdicts": [
+            {
+              "ac": "FR-01.38.AC15",
+              "verdict": "matches",
+              "diff_location": "client/src/styles/touch-tablet.css:95",
+              "reason": "File tree and output rows are 32px and are their own touch area; artifact rows have no tablet rule any more, so they keep their natural height with the 44px minimum of touch.css. The criterion is weaker than before only for the 32px rows, as the operator decided.",
+              "weakens": true
+            },
+            {
+              "ac": "FR-01.38.AC89",
+              "verdict": "matches",
+              "diff_location": "client/src/styles/touch-tablet.css:34",
+              "reason": "Title bar tools are 36px high on a touch tablet, the icon tools 36px wide, with the 44px halo kept; the phone header is excluded by the scope.",
+              "weakens": false
+            },
+            {
+              "ac": "FR-01.86.AC69",
+              "verdict": "matches",
+              "diff_location": "client/src/styles/chat.css:131",
+              "reason": "The painted sizes are as stated and each control of the row has a 44 by 44 area on touch; the new 44px minimum width of a pill keeps its area out of the neighbour's and leaves its 26px height unchanged.",
+              "weakens": false
+            },
+            {
+              "ac": "item-4",
+              "verdict": "matches",
+              "diff_location": "client/src/styles/touch-tablet.css:26",
+              "reason": "All named families go back to the mouse size with a 44px area, scoped away from phone and mouse; doubt: Inbox pills are 14px with a mouse but 13px on a tablet, which follows the explicit 13px in D-3 and T-2.",
+              "weakens": false
+            },
+            {
+              "ac": "item-5",
+              "verdict": "matches",
+              "diff_location": "client/src/styles/touch-tablet.css:106",
+              "reason": "The global 16px and 44px field rules are untouched and only the chat's message field is overridden, inside the tablet scope.",
+              "weakens": false
+            },
+            {
+              "ac": "item-6",
+              "verdict": "matches",
+              "diff_location": "client/src/lib/iosViewport.ts:53",
+              "reason": "The limit applies only on an Apple touch device in the tablet scope while the field has focus, now follows the scope in both directions, and is removed on blur or unmount; the real zoom behaviour is unproven until the disclosed device check.",
+              "weakens": false
+            },
+            {
+              "ac": "item-7",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/ChatComposer.tsx:140",
+              "reason": "Stop and send are the last elements of the bottom row after plus and the two pills, below a full-width field that can grow to several lines.",
+              "weakens": false
+            },
+            {
+              "ac": "item-8",
+              "verdict": "matches",
+              "diff_location": "client/src/styles/touch-tablet.css:109",
+              "reason": "The line is 12px on a tablet, Connect now inherits it through 'font: inherit', and its existing 44px area stays.",
+              "weakens": false
+            }
+          ],
+          "payload_sha256": "23df27430bd697f7b94a4db97d4289eba3d44546852830183b886e29b01fa3c6",
+          "payload_reviewed_commit": "5880d335469cbbabe78c125df8806745ae7873ab"
         }
       ]
     },
