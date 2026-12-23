@@ -4,72 +4,102 @@
   "reviews": {
     "self": {
       "review_type": "self",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-23T17:28:26.254823+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
     },
     "plan": {
       "review_type": "plan",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-23T17:28:26.756289+00:00",
+      "disposition": "Planned and built as small, where this pass does not apply. The unit was raised to medium only after the build, so no plan existed to review beforehand; the code review cascade and the external code review ran on the built diff instead.",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 0,
-      "findings": [],
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/chat/chat-history-retry.ts",
+          "line": 6,
+          "finding": "The header still says `loaded` is final and that no read of any kind starts again (E-8). The new bullet at lines 18-19 and `reread()` contradict that. The comment at server/src/chat/chat-manager-entry.ts:59 ('a loaded session is never read again (E-8)') is stale for the same reason.",
+          "suggestion": "Add the exception to both comments, e.g. 'final, except for the re-read of a grown cut off conversation, see the last rule'. No behaviour change.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/chat/chat-history-rejudge.test.ts",
+          "line": 119,
+          "finding": "Test gap, not a defect. The live-item and child cases are set up before the look, so they exercise only the early return in `reread()`. No test covers the second guard (`mayRead` after the read), i.e. a live item, a child or a `stop` that arrives while the re-read is in flight. No test asserts the older-messages cursor after a re-read either. By reading, the code handles all of these correctly.",
+          "suggestion": "Optional: hold the re-read's findSession or readTail open, add a live item (or set hasChild), release it, and expect an unchanged seed and no timer. Also assert olderBefore/olderToken in the snapshot after a re-read with a small window.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": "2026-12-23T17:06:55.132009+00:00",
+      "completed_at": "2026-12-23T17:27:47.255174+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "51074cc7fbfa0e2f21164bdc20875405a72b220f",
-      "reviewer_notes": "VERDICT: all three previous findings are resolved, and nothing of medium severity or above remains in the delta. PREVIOUS FINDINGS: (1) medium, history lost on a start without a page: resolved. A normal-limit read with status loaded now checks only entry.proc, so it seeds while the entry is just starting. (2) low, holder asked after the file: resolved in both places. look() asks for the holder first and reads second; judged() looks the file up again and returns the recheck when size or mtime changed. (3) low, thinking-only continuation: resolved as offered, by the comment in assistantLine(). SEEDING DURING STARTING: ORDER: start() awaits history.pending before it sets a status, runs the checks or spawns. pending is the promise after the seeding callback, so the seed is in before start() continues. The user message is added only after ensureProcess. No second normal read can begin during a start, because fresh() goes through mayRead() with the wider spawned() test. If a liv […truncated]",
-      "payload_sha256": "b68b7b2a54370abf9cde2db406b240957b983b02ca841fea5b8bd245ae0f7c4a",
-      "payload_reviewed_commit": "51074cc7fbfa0e2f21164bdc20875405a72b220f"
+      "reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742",
+      "reviewer_notes": "Verdict: nothing of medium severity or above remains. Judged by reading the code; I ran no tests and have no git, so the pin is taken from the request.\n\nSeed replaced after a live item or a child: no. `reread()` checks hasChild and hasLiveItem before the read, `mayRead` checks both again after it, and `ChatSession.seed` itself refuses once a live item exists.\n\nConcurrent seeding: no. `reread()` uses the same single `inflight` promise. A page that attaches meanwhile waits for it through `fresh()`, and a start waits through `pending`. The state is already `loaded` when a look runs, so no retry timer or page read can be in flight beside it.\n\nStart that waits for this read: it still gets the conversation, because a normal read checks `hasChild`, not `spawned`. If the re-read begins only after the start has passed `pending` and the child exists before it ends, the result is dropped, the shown conversation stays and no line appears. That is the documented limit.\n\nOlder-messages  […truncated]",
+      "payload_sha256": "3e0c46ec2db1fd668996a7ec7861eff4440bb666e516043db11d4a857b7c9da3",
+      "payload_reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742"
     },
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 1,
+      "findings_count": 2,
       "findings": [
         {
           "severity": "low",
-          "category": "concurrency",
-          "file": "server/src/chat/chat-history-retry.ts",
+          "category": "boundary & contract",
+          "file": "server/src/chat/chat-history-rejudge.ts",
           "line": null,
-          "finding": "Claim under doubt: dropping a failed normal read during a start costs nothing — A normal read times out or errors while a start waits for it. mayRead(spawned) is false, so the result returns before `this.state = r.status`. State stays 'none', no warning is seeded and no retry is scheduled. fresh() only re-reads on 'failed' or 'absent'. A page that opens later on that entry therefore shows an empty conversation without the 'could not be loaded' line. This needs a read error or timeout to coincide with a start. The line before this delta dropped the result the same way, so it is not a regression and does not block.",
-          "suggestion": "Optional: let a failed non-retry read also use hasChild, so the warning is seeded before the child exists (schedule() is already guarded by mayRead). Or accept it in writing as existing behaviour.",
+          "finding": "Claim under doubt: The line is only said when 'the conversation is the one the chat shows' (header of chat-history-rejudge.ts), so items and verdict always arrive together. — Growth is detected only by comparing the LAST item (`lastOf` in chat-history-load.ts). A step with two parallel tool calls a and b, neither with a result, is seeded: finish() shows both as 'error', and the last item is b. A foreign Claude appends only the result of a, then dies. Builder.result() patches a in place and adds no item, so `last` is still b. The turn is still cut off and nobody holds the session, so look() takes the `!held` branch and calls interrupted() without reread(). The line itself is true, but a stays shown as failed although the file holds its successful result. The same happens when b already had its result at the seed and a gets its result later. The display corrects itself when the chat entry is made again. Derived from reading the code, not run.",
+          "suggestion": "Optional: include the settled state of the last step's tools (or of all tool items) in `lastOf`. Or accept it in writing: the verdict is correct, only one step's mark is stale, and it needs parallel calls plus a foreign writer that dies between two results.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/components/chat/useOlderPages.ts",
+          "line": null,
+          "finding": "Claim under doubt: Replacing the seed does not disturb a page that has loaded older messages. — For a file larger than the 2 MB window, or one over the item cap, growth moves the start of the window, so the fresh snapshot can carry a new `olderBefore`. useOlderPages keys its pages on task|token|before and drops all loaded older sections on a new pair. A user reading older messages at the moment of the look loses them and has to load them again. Nothing is duplicated, lost for good or paged from a stale cursor: cursor and items change in one snapshot, and an answer in flight for the old chain is ignored.",
+          "suggestion": "A written acceptance is enough. Discarding the chain is the documented behaviour and the safe choice; it can happen at most four times per chat entry.",
           "source": "doubt-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-23T17:06:56.078741+00:00",
+      "completed_at": "2026-12-23T17:27:47.791673+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "51074cc7fbfa0e2f21164bdc20875405a72b220f",
-      "payload_sha256": "6bded61a2054e05092b5f548e3f75c54ab907c1e90e4cccdb20febb280535383",
-      "payload_reviewed_commit": "51074cc7fbfa0e2f21164bdc20875405a72b220f"
+      "reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742",
+      "payload_sha256": "3fb7242e5218c3bad7898e03d34efa8b55167ca517a4748f3b2056d36b277fe5",
+      "payload_reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742"
     },
     "external_code": {
       "review_type": "external_code",
@@ -183,27 +213,29 @@
     },
     "plan_internal": {
       "review_type": "plan_internal",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-23T17:28:27.216447+00:00",
+      "disposition": "Planned and built as small, where this pass does not apply. The unit was raised to medium only after the build, so no plan existed to review beforehand; the code review cascade and the external code review ran on the built diff instead.",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "architecture_internal": {
       "review_type": "architecture_internal",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-23T17:28:27.698875+00:00",
+      "disposition": "Planned and built as small, where this pass does not apply. The unit was raised to medium only after the build, so no plan existed to review beforehand; the code review cascade and the external code review ran on the built diff instead.",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     }
   }
 }
