@@ -117,6 +117,7 @@ test.describe("taps inside the touch area", () => {
       const count = await nodes.count();
       for (let i = 0; i < count; i++) {
         const t = await touchOf(nodes.nth(i));
+        expect(t.h, "an artifact row is at least 44px").toBeGreaterThanOrEqual(43.5);
         expect(t.areaH, "an artifact row is its own area").toBeCloseTo(t.h, 0);
         if (i > 0) await apart(nodes.nth(i - 1), nodes.nth(i), "artifact rows");
       }

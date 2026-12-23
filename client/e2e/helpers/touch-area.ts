@@ -9,7 +9,8 @@ export interface Touch {
   w: number;
   h: number;
   font: string;
-  /** the box united with its absolutely positioned pseudo areas (all centred on the control) */
+  /** Extents of the box united with its absolutely positioned pseudo areas: sizes only, no position. An area
+   *  need not be centred on its control (the chat composer's round controls lean to one side). */
   areaW: number;
   areaH: number;
 }

@@ -43,7 +43,9 @@ describe("tablet density stylesheet", () => {
 
   // @covers FR-01.38
   it("gives stacked rows no area beyond themselves", () => {
-    for (const row of [".ft-node", ".ft-more", ".env-output", ".rec-node"]) expect(rule(`${row}::before`)).toMatch(/content: none/);
+    for (const row of [".ft-node", ".ft-more", ".env-output"]) expect(rule(`${row}::before`)).toMatch(/content: none/);
     expect(css).not.toMatch(/\.sw-switch-row/);
+    // artifact rows keep touch.css's 44px minimum and their ::before (the selected row's accent bar)
+    expect(css).not.toMatch(/\.rec-node/);
   });
 });

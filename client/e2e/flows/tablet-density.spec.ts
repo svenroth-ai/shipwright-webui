@@ -3,7 +3,7 @@
  * touch area of at least 44px (FR-01.38; chat: FR-01.86). Runs on the tablet-touch project (820px, coarse
  * pointer). Real taps are in tablet-density-hits.spec.ts.
  * The phone block proves at 390px that the phone keeps its sizes; the only differences allowed there are the
- * two all-width chat changes (Send/Stop at the bottom of the field row, 10px bubble corners).
+ * all-width chat changes (Send/Stop end the box's bottom row; smaller controls in that row).
  */
 import { test, expect, type Locator } from "@playwright/test";
 
@@ -101,7 +101,7 @@ test.describe("task page", () => {
   });
 
   // @covers FR-01.38
-  test("output rows are 32px and artifact rows have their mouse height on the info panel", { tag: ["@FR-01.38"] }, async ({ page, request }) => {
+  test("output rows are 32px; an artifact row is at least 44px, its own touch target, and shows its accent bar when selected", { tag: ["@FR-01.38"] }, async ({ page, request }) => {
     test.setTimeout(90_000);
     await withTaskFiles(page, request, "Density rows", async (taskId) => {
       await page.setViewportSize(TABLET);
@@ -110,7 +110,18 @@ test.describe("task page", () => {
       const outputs = page.locator('[data-testid="env-output"]:visible');
       await expect(outputs).toHaveCount(2);
       for (const row of await outputs.all()) expect((await touchOf(row)).h).toBeCloseTo(32, 0);
-      expect((await touchOf(visible(page, "record-node-spec"))).h).toBeLessThan(40);
+      const artifact = visible(page, "record-node-spec");
+      const t = await touchOf(artifact);
+      expect(t.h).toBeGreaterThanOrEqual(43.5);
+      expect(t.areaH, "the row is the touch area").toBeCloseTo(t.h, 0);
+      await expectReach(artifact, "artifact row");
+      await artifact.click();
+      const selected = page.locator('[data-testid="record-node-spec"].active').first();
+      await expect(selected).toHaveCount(1);
+      expect(await selected.evaluate((el) => {
+        const bar = getComputedStyle(el, "::before");
+        return [bar.content, bar.width];
+      }), "accent bar").toEqual(['""', "2px"]);
     });
   });
 });

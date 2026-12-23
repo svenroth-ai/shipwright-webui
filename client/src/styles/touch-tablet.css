@@ -91,15 +91,16 @@ html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) 
 /* a role="switch" input also gets touch.css's halo ::before, whose transform pushes the unchecked knob off its track */
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) input.sw-switch[type="checkbox"]:not(:checked)::before { transform: none; }
 
-/* ── rows: file tree, outputs, artifacts. The row is the touch area. ─────── */
+/* ── rows: file tree and outputs. The row is the touch area. ─────── */
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .ft-node { min-height: 32px; }
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .ft-node::before { content: none; }
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .ft-more { width: 32px; height: 32px; }
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .ft-more::before { content: none; }
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .env-output { min-height: 32px; }
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .env-output::before { content: none; }
-html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .rec-node { min-height: 0; }
-html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .rec-node::before { content: none; }
+
+/* Artifact rows (.rec-node) have no rule here: they keep their natural height, at least the 44px of touch.css, and the
+   row is the touch area. Their ::before is the selected row's accent bar (mission-record.css). */
 
 /* ── chat: the message field (the one exception to the 16px floor) ───────── */
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .chat-pane .chat-input { font-size: 14px !important; }
