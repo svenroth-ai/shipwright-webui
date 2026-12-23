@@ -83,17 +83,17 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T23:42:52.000539+00:00",
+      "completed_at": "2026-12-23T23:48:37.133124+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "0e75e64080b6c7f76984c7446e082e78075415d6",
-      "reviewer_notes": "Stage 2, round 3. I found nothing wrong that needs a change. This was a read-only review: I ran no tests, typecheck or behavior_snapshot, and no external LLM review. I read the files in the worktree as they stand, not a diff, and could not run git to confirm that HEAD equals the pin 0e75e6408; the session's git status shows it as the top commit, with only the run's reviews.json and spec_review_reply.json changed.\n\nTraced in the client files:\n- transcriptBuffer.ts, overlap: it is accepted only when the held text from a line start is a prefix of the snapshot and its encoded length equals cursor minus snapshot start. Repeated lines, umlauts, a snapshot beyond the held end and a swapped log all resolve correctly. Invalid UTF-8 in the log only degrades to a replace.\n- transcriptBuffer.ts, empty tail: with nothing held it sets headByte above 0, and any later snapshot or whole answer overwrites that. With text held, the text and headByte stay and the cursor rewinds.\n- useTaskTran […truncated]",
-      "payload_sha256": "83a2adf2e4c1db5db9703af3b845f0f0d7b1052c38b369048ea60029715d5326",
-      "payload_reviewed_commit": "0e75e64080b6c7f76984c7446e082e78075415d6"
+      "reviewed_commit": "59db9072eb09980af2a83b907e728d00e6d9ff9d",
+      "reviewer_notes": "Read only: I had no shell, so I ran no tests and could not diff against 0e75e6408. The comparison with the previous check rests on your description of it (byte-exact overlap, line start required). I also did not confirm that the worktree HEAD equals the pin.\n\nByte counting: ASCII is 1, below U+0800 is 2, the rest of the BMP including U+FFFD is 3, and a surrogate pair is 4 bytes and 2 units. A lone high surrogate would be miscounted, but it cannot occur: the server decodes with Buffer.toString('utf-8'), which never emits lone surrogates, and an escaped surrogate in the JSONL is plain ASCII text. The server cuts on 0x0a before decoding, so a cut produces no U+FFFD. If the log itself holds invalid UTF-8 inside the overlap, a replaced byte sequence shorter than 3 bytes makes the count run high. The normal result is -1, so the snapshot replaces the held text and the head is marked as cut. A wrong join would additionally need periodic text that matches at the shorter length, whi […truncated]",
+      "payload_sha256": "8e7e1fbe14e94c88647395ca26a9477da93680a9225e040ed13bfb09ed3e256e",
+      "payload_reviewed_commit": "59db9072eb09980af2a83b907e728d00e6d9ff9d"
     },
     "doubt": {
       "review_type": "doubt",
