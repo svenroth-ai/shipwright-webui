@@ -23,8 +23,6 @@ export interface ArmedSend {
   deadline: number;
   /** The draft as it was at the press: what is cleared if the message turns out to have arrived. */
   submitted: DraftSnapshot;
-  /** The socket that refused this send is still open: wait until it has gone. */
-  needsFresh?: boolean;
 }
 
 export function useArmedSend(onExpired: () => void) {

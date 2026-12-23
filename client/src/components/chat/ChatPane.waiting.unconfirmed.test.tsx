@@ -4,6 +4,7 @@
 import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ChatItem } from "../../types/chatWire";
 import { sock, meta, state, setSock, up, down, view, rerenderPane, input, type, press, sends, note, user, resetPane } from "./chatPaneWaiting.harness";
 
 vi.mock("./useChatSocket", () => ({ useChatSocket: () => sock.current }));
@@ -40,6 +41,7 @@ describe("Send beside an unconfirmed or refused message (S, C-1 to C-4)", () => 
     press();
     expect(note()).toBeNull();
     expect(problem()).toHaveTextContent("connection was lost");
+    expect(screen.getByTestId("chat-disconnected")).not.toHaveTextContent("A message you send now");
     up([], meta("running"));
     rerenderPane();
     expect(sends()).toHaveLength(1);
@@ -110,6 +112,25 @@ describe("Send beside an unconfirmed or refused message (S, C-1 to C-4)", () => 
     rerenderPane();
     expect(sends()).toHaveLength(2);
     expect(input().value).toBe("hello");
+  });
+
+  // @covers FR-01.86
+  it("a refusal that arrives a render after the ended status still goes out once on the next socket", () => {
+    const items: ChatItem[] = [];
+    const ended = meta("ended", { endedReason: "stopped" });
+    const id = inFlight();
+    up(items, ended);
+    rerenderPane();
+    up(items, ended, refusal(id));
+    rerenderPane();
+    expect(note()).not.toBeNull();
+    setSock({ connection: "disconnected", state: state(items, ended, { ready: false }) });
+    rerenderPane();
+    up(items);
+    rerenderPane();
+    rerenderPane();
+    expect(sends()).toHaveLength(2);
+    expect(sends()[1]!.clientId).toBe(id);
   });
 
   // @covers FR-01.86

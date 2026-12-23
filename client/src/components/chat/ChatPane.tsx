@@ -80,7 +80,7 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
   const older = useOlderPages(taskId, state.olderBefore, state.olderToken);
   useForgetLostSelection(state.ready, items, older.pages);
   const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal });
-  const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
+  const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
   const permission = useMemo(() => pendingPermission(items), [items]);
 
   if (sock.connection === "refused" && sock.refusal) {
@@ -119,7 +119,7 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
         onPlan={(id, decision) => act({ type: "plan", id, decision })}
       />
       <div className="chat-dock" data-testid="chat-dock">
-        {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect. A message you send now goes out once the chat is back.</ChatNotice>}
+        {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect.{!hasUnconfirmed && " A message you send now goes out once the chat is back."}</ChatNotice>}
         {!connected && !everConnected.current && <ChatNotice testId="chat-connecting">Connecting...</ChatNotice>}
         {closedTask && <ChatNotice testId="chat-task-done">{errorText("task_done")}</ChatNotice>}
         {endedNote && <ChatNotice testId="chat-ended" onDismiss={() => setEndedNote(null)}>{endedNote}</ChatNotice>}

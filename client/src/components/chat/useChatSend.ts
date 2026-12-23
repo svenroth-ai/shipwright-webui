@@ -101,7 +101,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     const lost = [pending, unconfirmed].find((s) => s !== null && s.clientId === err.clientId);
     if (err.code === "session_ended" && (!connected || closing) && lost && rearmed.current !== lost.clientId) {
       rearmed.current = lost.clientId;
-      armed.arm({ taskId, clientId: lost.clientId, submitted: lost.submitted, needsFresh: true });
+      armed.arm({ taskId, clientId: lost.clientId, submitted: lost.submitted });
       setPending(null);
       setUnconfirmed(null);
       setProblem(null);
@@ -192,8 +192,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
   useEffect(() => {
     const waiting = armed.intent.current;
     if (!waiting) return;
-    if (!sendable) { waiting.needsFresh = false; return; }
-    if (waiting.needsFresh || draft.uploading) return;
+    if (!sendable || draft.uploading) return;
     if (waiting.taskId !== taskId) { armed.drop(); return; }
     if (Date.now() > waiting.deadline) { armed.expire(); return; } // timers sleep in a hidden tab
     if (items.some((i) => i.kind === "user" && i.clientId === waiting.clientId)) { draft.consume(waiting.submitted); armed.drop(); return; }
@@ -204,5 +203,5 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when readiness or what it compares against changes
   }, [sendable, items, draft.text, draft.uploading, taskId]);
 
-  return { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, waiting: armed.waiting, cancelWaiting: armed.drop, problem, setProblem, endedNote, setEndedNote, act, send };
+  return { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed: unconfirmed !== null, waiting: armed.waiting, cancelWaiting: armed.drop, problem, setProblem, endedNote, setEndedNote, act, send };
 }
