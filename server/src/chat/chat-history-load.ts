@@ -25,7 +25,7 @@ const warning = (): ChatItem[] => [{ kind: "notice", id: "h-failed", text: HISTO
 export interface OlderCursor { before: number; token: string }
 
 /** loaded: the file was read (items may be none); absent: there is no session file; failed: an error or the limit (items hold the warning). */
-export type HistoryResult = { status: "loaded"; items: ChatItem[]; older: OlderCursor | null } | { status: "absent"; items: [] } | { status: "failed"; items: ChatItem[] };
+export type HistoryResult = { status: "loaded"; items: ChatItem[]; older: OlderCursor | null; interrupted: boolean } | { status: "absent"; items: [] } | { status: "failed"; items: ChatItem[] };
 
 async function read(deps: HistoryDeps, sessionUuid: string): Promise<HistoryResult> {
   const loc = await deps.findSession(sessionUuid);
@@ -34,7 +34,7 @@ async function read(deps: HistoryDeps, sessionUuid: string): Promise<HistoryResu
   try {
     const section = await historySection(reader, { anchorEnd: loc.sizeBytes, end: Number.POSITIVE_INFINITY, windowBytes: deps.historyWindowBytes ?? HISTORY_TAIL_BYTES, now: deps.now() });
     const older = section.before === null ? null : { before: section.before, token: await historyToken(reader) };
-    return { status: "loaded", items: section.items, older };
+    return { status: "loaded", items: section.items, older, interrupted: section.interrupted };
   } catch (err) {
     if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return { status: "absent", items: [] }; // the file is gone: nothing to show
     throw err;

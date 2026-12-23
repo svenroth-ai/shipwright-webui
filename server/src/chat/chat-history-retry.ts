@@ -44,8 +44,8 @@ export class HistorySeeder {
     private readonly tail: () => ChatItem | ChatItem[] | null = () => null,
   ) {}
 
-  private seed(items: ChatItem[], older: OlderCursor | null = null): void {
-    this.session.seed([...items, ...this.last()], older);
+  private seed(items: ChatItem[], older: OlderCursor | null = null, interrupted = false): void {
+    this.session.seed([...items, ...this.last()], older, interrupted);
   }
 
   private last(): ChatItem[] { return [this.tail() ?? []].flat(); }
@@ -92,7 +92,7 @@ export class HistorySeeder {
       if (!this.mayRead()) return;
       const was = this.state;
       this.state = r.status;
-      if (r.status === "loaded") { this.clearTimer(); this.seed(r.items, r.older); }
+      if (r.status === "loaded") { this.clearTimer(); this.seed(r.items, r.older, r.interrupted); }
       else if (r.status === "failed") {
         if (was !== "failed") this.seed(r.items); // a repeated failure leaves the warning as it is: no new snapshot
         this.schedule();

@@ -115,6 +115,7 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
         older={older}
         activity={state.meta?.activity}
         compacting={state.meta?.compacting}
+        interrupted={state.meta?.interrupted}
         turnStartedAt={state.meta?.turnStartedAt}
         clockSkew={state.clockSkew}
         background={state.meta?.background}

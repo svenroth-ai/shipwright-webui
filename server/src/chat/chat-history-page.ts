@@ -13,6 +13,8 @@ export interface HistorySection {
   items: ChatItem[];
   /** Where the next older section ends (a line start), or null at the beginning of the file. */
   before: number | null;
+  /** The last turn of the file was cut off (only ever true for the section that ends at EOF). */
+  interrupted: boolean;
 }
 
 export async function historySection(
@@ -21,9 +23,9 @@ export async function historySection(
 ): Promise<HistorySection> {
   const w = await readWindow(read, o.anchorEnd, o.end, o.windowBytes);
   if (w.oversizedAt !== null) {
-    return { items: [{ kind: "notice", id: historyId(w.oversizedAt, 0), text: OVERSIZED_TEXT, level: "info" }], before: w.oversizedAt > 0 ? w.oversizedAt : null };
+    return { items: [{ kind: "notice", id: historyId(w.oversizedAt, 0), text: OVERSIZED_TEXT, level: "info" }], before: w.oversizedAt > 0 ? w.oversizedAt : null, interrupted: false };
   }
   const mapped = mapHistory(w.lines, { now: o.now, endsAtFileEnd: o.end === Number.POSITIVE_INFINITY });
   const before = mapped.cutAt ?? w.start;
-  return { items: mapped.items, before: before > 0 ? before : null };
+  return { items: mapped.items, before: before > 0 ? before : null, interrupted: mapped.interrupted };
 }

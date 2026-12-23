@@ -55,12 +55,13 @@ export class ChatSession {
   private unknownLines = 0;
   private seeded = 0;
   private older: OlderCursor | null = null; // where the conversation before the seed ends (set with the seed)
+  private interrupted = false; // the seeded conversation ends in a turn that was cut off; a new turn ends that
 
   constructor(readonly taskId: string, readonly now: () => number = Date.now) {}
 
   // ---- meta, frames --------------------------------------------------------------------------
   meta(): ChatMeta {
-    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...(this.msgs.takeBack.unsupported ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}) };
+    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...(this.msgs.takeBack.unsupported ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
   }
 
   get currentSeq(): number { return this.seq; }
@@ -99,14 +100,16 @@ export class ChatSession {
     this.byId.set(item.id, item);
     this.items.push(item);
     if (!seeding) this.emit({ type: "item_added", item: structuredClone(item) }); // seeded items are in the first snapshot, no frame goes to anybody
+    if (!seeding && item.kind === "user") this.newTurn();
     this.budget.track(item);
     if (!seeding) this.enforceBudget();
   }
 
   /** Put the earlier conversation (chat-history.ts) in, or swap the seed (a failed read's warning) for a later result; refused once a live item exists (E-8). Attached pages get a fresh snapshot. */
-  seed(items: ChatItem[], older: OlderCursor | null = null): void {
+  seed(items: ChatItem[], older: OlderCursor | null = null, interrupted = false): void {
     if (this.hasLiveItem) return;
     this.older = older;
+    this.interrupted = interrupted;
     for (const old of this.items.splice(0, this.seeded)) { this.byId.delete(old.id); this.budget.drop(old.id); }
     for (const i of items) this.add(i, true);
     this.seeded = items.length; this.enforceBudget();
@@ -147,12 +150,20 @@ export class ChatSession {
     }
   }
 
+  /** A new turn has begun: the old one no longer ends the conversation. */
+  private newTurn(): void {
+    if (!this.interrupted) return;
+    this.interrupted = false;
+    this.emitStatus();
+  }
+
   /** A change of the meta that is not a change of the status. */
   emitStatus(): void { this.emit({ type: "status", meta: this.meta() }); }
 
   setStatus(status: ChatStatus): void {
     if (this.status === "ended" || this.status === status) return;
     this.status = status;
+    if (status === "running") this.interrupted = false;
     this.st.syncClock();
     this.emit({ type: "status", meta: this.meta() });
   }

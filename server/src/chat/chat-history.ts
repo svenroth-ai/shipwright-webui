@@ -39,6 +39,8 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /** Wrapper lines a terminal session writes as user lines that are no message of the user (command output, background notices, memory notes). */
 const DROPPED_WRAPPERS = ["<local-command-", "<bash-stdout>", "<bash-stderr>", "<task-notification>", "<user-memory-input>"];
+/** The output of a local command: it answers the message before it, though no Claude reply follows. */
+const COMMAND_OUTPUT = /^\s*<(?:local-command-(?:stdout|stderr)|bash-stdout|bash-stderr)>/;
 
 /** The user's text of one line, or null when it is no user message (command output, reminders, empty). */
 function userText(raw: string, typed = false): string | { notice: string } | null {
@@ -86,6 +88,7 @@ class Builder {
   private readonly tools = new Map<string, number>();
   private line = 0;
   private n = 0;
+  private answeredLocally = false;
 
   /** The next items belong to the line at this byte offset. */
   startLine(at: number): void { this.line = at; this.n = 0; }
@@ -94,7 +97,11 @@ class Builder {
 
   notice(text: string): void { this.items.push({ kind: "notice", id: this.id(), text, level: "info" }); }
 
+  /** A local command printed something: the message before it is not waiting for an answer. */
+  localOutput(): void { this.answeredLocally = true; }
+
   user(text: string, ts: number, images: string[] = []): void {
+    this.answeredLocally = false;
     const body = text.length > CHAT_LIMITS.textChars ? clip(text, CHAT_LIMITS.textChars) : text;
     this.items.push({ kind: "user", id: this.id(), text: body, ts, ...(images.length > 0 ? { images } : {}), ...(body !== text ? { truncated: true } : {}) });
   }
@@ -143,11 +150,26 @@ class Builder {
     };
   }
 
+  /** The last turn is cut off: a step without a result, or a message of the user that nothing answered. */
+  cutOff = false;
+
+  private lastTurnCutOff(): boolean {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const item = this.items[i]!;
+      if (item.kind === "thinking") continue; // thinking alone is no answer
+      if (item.kind === "tool") { if (item.status === "running") return true; continue; }
+      // A message with a finished step after it was answered; one that a local command printed to was, too.
+      return item.kind === "user" && !this.answeredLocally && !this.items.slice(i + 1).some((x) => x.kind === "tool");
+    }
+    return false;
+  }
+
   /**
    * A call without a result: at the end of the file it was cut off (the error state, like a live interrupted
    * turn, E-10); in an older section its result is elsewhere, so it is finished and says so, never failed.
    */
   finish(endsAtFileEnd: boolean): void {
+    if (endsAtFileEnd) this.cutOff = this.lastTurnCutOff(); // before the loop below settles the open calls
     for (const i of this.items) {
       if (i.kind !== "tool" || i.status !== "running") continue;
       if (endsAtFileEnd) i.status = "error";
@@ -161,6 +183,7 @@ function addUser(b: Builder, o: Rec, now: number, typed = false): void {
   const ts = Date.parse(str(o.timestamp));
   const when = Number.isNaN(ts) ? now : ts;
   const emit = (raw: string): void => {
+    if (COMMAND_OUTPUT.test(raw)) b.localOutput();
     const t = userText(raw, typed);
     if (typeof t === "string") { const { text: body, images } = splitAttached(t); b.user(body, when, images); }
     else if (t) b.notice(t.notice);
@@ -198,10 +221,12 @@ export interface MappedHistory {
   items: ChatItem[];
   /** Set when the item limit cut lines off: the offset of the first line that was kept. */
   cutAt: number | null;
+  /** The lines reach the end of the file and the last turn there was cut off. */
+  interrupted: boolean;
 }
 
 /** Drop whole oldest lines until at most `max` items remain; at least one line always stays. */
-function capByLine(items: ChatItem[], at: number[], max: number): MappedHistory {
+function capByLine(items: ChatItem[], at: number[], max: number): Omit<MappedHistory, "interrupted"> {
   if (items.length <= max) return { items, cutAt: null };
   let from = items.length - max;
   while (from < items.length && at[from - 1] === at[from]) from++; // the line straddles the limit: it goes as a whole
@@ -225,9 +250,10 @@ export function mapHistory(lines: readonly HistoryLine[], opts: HistoryOptions =
     else if (o.type === "system" && o.subtype === "compact_boundary") b.notice(COMPACTED_TEXT);
     else if (o.type === "system" && o.subtype === "local_command" && typeof o.content === "string") { // a local slash command of a newer CLI: the typed command (E-2)
       const t = userText(o.content);
+      if (COMMAND_OUTPUT.test(o.content)) b.localOutput();
       if (typeof t === "string") b.user(t, Number.isNaN(Date.parse(str(o.timestamp))) ? now : Date.parse(str(o.timestamp)));
     }
   }
   b.finish(opts.endsAtFileEnd ?? true);
-  return capByLine(b.items, b.at, opts.maxItems ?? HISTORY_ITEM_CAP);
+  return { ...capByLine(b.items, b.at, opts.maxItems ?? HISTORY_ITEM_CAP), interrupted: b.cutOff };
 }

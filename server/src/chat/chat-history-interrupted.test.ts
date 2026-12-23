@@ -1,0 +1,86 @@
+/*
+ * chat-history-interrupted.test.ts - a conversation read from the session file that ends in a turn that was cut off
+ * (FR-01.86). The lines are invented text in the shape of Claude's session JSONL.
+ */
+import { describe, expect, it } from "vitest";
+
+import { mapHistory, type HistoryOptions } from "./chat-history.js";
+import { ChatSession } from "./chat-session.js";
+import type { ChatServerFrame } from "./chat-types.js";
+
+const user = (content: unknown, over: Record<string, unknown> = {}) => ({ type: "user", timestamp: "2026-01-02T03:04:05.000Z", message: { role: "user", content }, ...over });
+const asst = (content: unknown[]) => ({ type: "assistant", message: { id: "msg_1", role: "assistant", content } });
+const text = (t: string) => ({ type: "text", text: t });
+const tool = (id: string) => ({ type: "tool_use", id, name: "Read", input: { file_path: "a.txt" } });
+const result = (id: string) => user([{ type: "tool_result", tool_use_id: id, content: "ok" }]);
+const cut = (raw: unknown[], opts: HistoryOptions = {}) => mapHistory(raw.map((value, at) => ({ at, value })), opts).interrupted;
+
+describe("a cut off last turn", () => {
+  // @covers FR-01.86
+  it("is a message nothing answered, with or without thinking behind it", () => {
+    expect(cut([user("question")])).toBe(true);
+    expect(cut([user("one"), asst([text("done")]), user("two")])).toBe(true);
+    expect(cut([user("question"), asst([{ type: "thinking", thinking: "hm" }])])).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("is a step without a result, also beside one that has its result", () => {
+    expect(cut([user("q"), asst([text("looking"), tool("a")])])).toBe(true);
+    expect(cut([user("q"), asst([tool("a"), tool("b")]), result("b")])).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("is not an answered turn, an empty file, or a message a finished step answered", () => {
+    expect(cut([user("q"), asst([text("a")])])).toBe(false);
+    expect(cut([user("q"), asst([tool("a")]), result("a")])).toBe(false);
+    expect(cut([])).toBe(false);
+  });
+
+  // @covers FR-01.86
+  it("is not a turn the user stopped: that one already reads \"Request interrupted\"", () => {
+    expect(cut([user("q"), user([text("[Request interrupted by user]")])])).toBe(false);
+    expect(cut([user("q"), asst([tool("a")]), result("a"), user([text("[Request interrupted by user for tool use]")])])).toBe(false);
+  });
+
+  // @covers FR-01.86
+  it("is not a local command that printed its output", () => {
+    expect(cut([user("<command-name>/cost</command-name>"), user("<local-command-stdout>1 USD</local-command-stdout>")])).toBe(false);
+    expect(cut([user("<bash-input>ls</bash-input>"), user("<bash-stdout>a</bash-stdout><bash-stderr></bash-stderr>")])).toBe(false);
+    expect(cut([{ type: "system", subtype: "local_command", content: "<command-name>/cost</command-name>" }, { type: "system", subtype: "local_command", content: "<local-command-stdout>x</local-command-stdout>" }])).toBe(false);
+    expect(cut([user("<command-name>/cost</command-name>"), user("<local-command-stdout>x</local-command-stdout>"), user("and now?")])).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("is never read from an older section, whose end is not the end of the file", () => {
+    expect(cut([user("q")], { endsAtFileEnd: false })).toBe(false);
+  });
+});
+
+describe("the chat that shows it", () => {
+  const seeded = () => {
+    const session = new ChatSession("t1", () => 1);
+    const frames: ChatServerFrame[] = [];
+    session.subscribe((f) => frames.push(f));
+    session.seed([{ kind: "user", id: "h-0-0", text: "q", ts: 1 }], null, true);
+    return { session, frames };
+  };
+
+  // @covers FR-01.86
+  it("says so in the snapshot, and stops saying it when a turn runs", () => {
+    const { session, frames } = seeded();
+    expect(frames.at(-1)).toMatchObject({ type: "snapshot", meta: { interrupted: true } });
+    session.setStatus("starting"); // a process that starts without a message is no new turn
+    expect(session.meta().interrupted).toBe(true);
+    session.setStatus("running");
+    expect(session.meta().interrupted).toBeUndefined();
+    expect(frames.at(-1)).toMatchObject({ type: "status" });
+  });
+
+  // @covers FR-01.86
+  it("stops saying it when the user writes", () => {
+    const { session, frames } = seeded();
+    session.addUserMessage("again");
+    expect(session.meta().interrupted).toBeUndefined();
+    expect(frames.at(-1)).toMatchObject({ type: "status", meta: expect.not.objectContaining({ interrupted: true }) });
+  });
+});

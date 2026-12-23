@@ -78,6 +78,8 @@ interface Props {
   activity?: string | null;
   /** Claude is compacting the conversation: the status line says so (R-6). */
   compacting?: boolean;
+  /** The conversation was read from the session file and ends in a turn that was cut off. */
+  interrupted?: boolean;
   /** The server's start of the running turn and the server's clock minus this page's (R-8). */
   turnStartedAt?: number;
   clockSkew?: number;
@@ -87,7 +89,7 @@ interface Props {
   onPlan: (id: string, decision: "approve" | "keep_planning") => void;
 }
 
-export function ChatFeed({ items, running, ready, active, place, livePlace, emptyHint, previews, older, activity, compacting, turnStartedAt, clockSkew, background, onAnswer, onPlan }: Props) {
+export function ChatFeed({ items, running, ready, active, place, livePlace, emptyHint, previews, older, activity, compacting, interrupted, turnStartedAt, clockSkew, background, onAnswer, onPlan }: Props) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildFeed(items), [items]);
   const lastItem = items[items.length - 1];
@@ -149,6 +151,7 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
               <ChatRow row={r} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
             </div>
           ))}
+          {interrupted && !running && <div className="chat-notice-line" data-testid="chat-turn-interrupted">This turn was interrupted</div>}
         </div>
       </div>
       <ChatLiveBlock items={items} background={background} working={showWorking} step={showWorking ? liveStep(items, activity, compacting) : ""} turnStartedAt={turnStartedAt} clockSkew={clockSkew} />
