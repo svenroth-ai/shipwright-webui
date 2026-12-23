@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { COMPACTED_TEXT, HISTORY_ITEM_CAP, IMAGE_MARKER, OLDER_NOT_SHOWN, mapHistory } from "./chat-history.js";
+import { COMPACTED_TEXT, HISTORY_ITEM_CAP, IMAGE_MARKER, mapHistory } from "./chat-history.js";
 import type { HistoryOptions } from "./chat-history.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { ChatItem } from "./chat-types.js";

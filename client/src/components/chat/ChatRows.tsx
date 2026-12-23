@@ -1,0 +1,67 @@
+/*
+ * ChatRows — one row of the conversation by its kind (FR-01.86). Shared by the feed and the older sections.
+ */
+import { useState } from "react";
+import { Image as ImageIcon } from "lucide-react";
+
+import type { ChatItem } from "../../types/chatWire";
+import { ChatActivity } from "./ChatActivity";
+import { ChatPlanCard } from "./ChatPlanCard";
+import { ChatQuestionCard } from "./ChatQuestionCard";
+import { ChatRemoteLabel } from "./ChatRemoteLabel";
+import { ChatText } from "./ChatText";
+import type { FeedRow } from "./chatGroups";
+import type { ImagePreviews } from "./chatImages";
+import { UserText } from "./UserText";
+
+type User = Extract<ChatItem, { kind: "user" }>;
+
+const ImageMarker = ({ gone }: { gone?: boolean }) => (
+  <span className="chat-image-marker" data-testid="chat-image-marker" data-gone={gone ? "" : undefined}><ImageIcon size={14} aria-hidden="true" />{gone ? "image no longer kept" : "image"}</span>
+);
+
+/** A sent image; one that cannot be loaded (no longer kept, refused) turns into the marker once and is not asked for again (R-9, R-10). */
+function SentImage({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? <ImageMarker gone /> : <img className="chat-thumb" src={url} alt="attached image" onError={() => setFailed(true)} />;
+}
+
+function UserBubble({ item, previews }: { item: User; previews: ImagePreviews }) {
+  return (
+    <div className="chat-row chat-row-user" data-testid="chat-user">
+      <div className="chat-bubble" data-queued={item.queued ? "" : undefined}>
+        {item.images && item.images.length > 0 && (
+          <div className="chat-thumbs chat-thumbs-sent">
+            {item.images.map((name) => {
+              const url = previews.urlFor(name);
+              return url ? <SentImage key={name} url={url} /> : <ImageMarker key={name} />;
+            })}
+          </div>
+        )}
+        {item.remote && <ChatRemoteLabel />}
+        {item.text !== "" && <UserText text={item.text} />}
+        {item.queued && <div className="chat-queued" data-testid="chat-queued">Waiting for Claude to finish</div>}
+      </div>
+    </div>
+  );
+}
+
+interface RowProps {
+  row: FeedRow;
+  running: boolean;
+  ready: boolean;
+  previews: ImagePreviews;
+  onAnswer: (id: string, answers: Record<string, string>) => void;
+  onPlan: (id: string, decision: "approve" | "keep_planning") => void;
+}
+
+export function ChatRow({ row, running, ready, previews, onAnswer, onPlan }: RowProps) {
+  switch (row.type) {
+    case "user": return <UserBubble item={row.item} previews={previews} />;
+    case "text": return <div className="chat-row chat-row-text"><ChatText text={row.item.text} done={row.item.done} /></div>;
+    case "notice": return <div className="chat-notice-line" data-level={row.item.level} data-testid="chat-feed-notice">{row.item.text}</div>;
+    case "activity": return <ChatActivity items={row.items} live={running} />;
+    case "question": return <div className="chat-row"><ChatQuestionCard item={row.item} ready={ready} onAnswer={onAnswer} /></div>;
+    case "plan": return <div className="chat-row"><ChatPlanCard item={row.item} ready={ready} onDecide={onPlan} /></div>;
+  }
+}

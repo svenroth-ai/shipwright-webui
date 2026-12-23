@@ -60,7 +60,7 @@ const RUBBERBAND_TOLERANCE_PX = 8;
 export function useAutoScroll(
   containerRef: React.RefObject<HTMLElement | null>,
   dep: unknown,
-): { isAtBottom: boolean; scrollToBottom: () => void } {
+): { isAtBottom: boolean; scrollToBottom: () => void; detach: () => void } {
   const [isAtBottom, setIsAtBottom] = useState(true);
   // `userDetached` stays true until the user scrolls back near the bottom.
   // Initialized to false so the first mount auto-scrolls to the end.
@@ -228,5 +228,11 @@ export function useAutoScroll(
     setIsAtBottom(true);
   };
 
-  return { isAtBottom, scrollToBottom };
+  // The caller put the reader somewhere on purpose (FR-01.86: older messages, a selected step): no re-pin until they return.
+  const detach = () => {
+    userDetached.current = true;
+    setIsAtBottom(false);
+  };
+
+  return { isAtBottom, scrollToBottom, detach };
 }

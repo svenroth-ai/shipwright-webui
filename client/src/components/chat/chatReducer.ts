@@ -17,6 +17,9 @@ export interface ChatState {
   ready: boolean;
   meta: ChatMeta | null;
   items: ChatItem[];
+  /** Where the conversation before the snapshot's items ends, and which file it is; null: nothing older. */
+  olderBefore: number | null;
+  olderToken: string | null;
   /** The slash commands on offer; every snapshot replaces them (an absent list is an empty one). */
   commands: ChatCommand[];
   /** Sequence baseline of the current socket (the last frame applied). */
@@ -28,7 +31,7 @@ export interface ChatState {
   lastError: ChatServerError | null;
 }
 
-export const INITIAL_CHAT_STATE: ChatState = { ready: false, meta: null, items: [], commands: [], seq: 0, turnsEnded: 0, clockSkew: 0, lastError: null };
+export const INITIAL_CHAT_STATE: ChatState = { ready: false, meta: null, items: [], olderBefore: null, olderToken: null, commands: [], seq: 0, turnsEnded: 0, clockSkew: 0, lastError: null };
 
 /** A new socket was opened: what is shown stays until its snapshot arrives, but nothing may act on it. */
 export function socketOpened(state: ChatState): ChatState {
@@ -52,7 +55,7 @@ function updateItem(items: ChatItem[], frame: Extract<ChatServerFrame, { type: "
 export function applyFrame(state: ChatState, frame: ChatServerFrame): ChatState {
   switch (frame.type) {
     case "snapshot":
-      return { ...state, ready: true, meta: frame.meta, clockSkew: skewOf(frame.meta, state.clockSkew), items: frame.items, commands: frame.commands ?? [], seq: frame.seq };
+      return { ...state, ready: true, meta: frame.meta, clockSkew: skewOf(frame.meta, state.clockSkew), items: frame.items, olderBefore: frame.olderBefore ?? null, olderToken: frame.olderToken ?? null, commands: frame.commands ?? [], seq: frame.seq };
     case "error":
       return { ...state, lastError: { code: frame.code, message: frame.message, nonce: (state.lastError?.nonce ?? 0) + 1, ...(frame.clientId ? { clientId: frame.clientId } : {}) } };
     case "pong":

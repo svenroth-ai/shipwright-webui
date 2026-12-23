@@ -15,6 +15,7 @@ import { ChatNotice } from "./ChatNotice";
 import { ChatPermissionCard } from "./ChatPermissionCard";
 import { pendingPermission } from "./chatGroups";
 import { useImagePreviews } from "./chatImages";
+import { useOlderPages } from "./useOlderPages";
 import { ChatAppearanceContext, useSharedChatAppearance } from "../../hooks/useChatAppearance";
 import { errorText } from "../../lib/chatRefusalText";
 import { useChatDraft } from "./useChatDraft";
@@ -71,6 +72,7 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
   const previews = useImagePreviews(taskId);
   const draft = useChatDraft(taskId, previews);
   const items = state.items;
+  const older = useOlderPages(taskId, state.olderBefore, state.olderToken);
   const chat = useChatSend({ taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
   const permission = useMemo(() => pendingPermission(items), [items]);
@@ -101,6 +103,7 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
         livePlace={livePlace}
         emptyHint={emptyHint}
         previews={previews}
+        older={older}
         activity={state.meta?.activity}
         compacting={state.meta?.compacting}
         turnStartedAt={state.meta?.turnStartedAt}
