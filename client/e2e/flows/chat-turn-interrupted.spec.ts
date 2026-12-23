@@ -44,7 +44,8 @@ test.describe("an interrupted turn", () => {
       await expect(line).toHaveCount(0);
       await page.getByTestId("task-detail-menu-trigger").click();
       await page.getByText("Stop chat session").click();
-      await expect(line).toHaveText("This turn was interrupted", { timeout: 30_000 });
+      // Well inside the busy window: the server knows its own child's exit, no second look is needed.
+      await expect(line).toHaveText("This turn was interrupted", { timeout: 10_000 });
 
       await page.reload();
       await open(page, taskId);
