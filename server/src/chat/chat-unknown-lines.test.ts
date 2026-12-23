@@ -118,6 +118,21 @@ describe("a pull request line (P)", () => {
   });
 
   // @covers FR-01.86
+  it.each([
+    ["https://user:pa/ss@host/o/r"],
+    ["https://user:pa ss@ho st/x"],
+    ["https://example.com/r?u=https://claude.ai/code/session_abc"],
+    ["https://example.com/r?u=https%3A%2F%2Fclaude%2Eai%2Fcode%2Fsession_abc"],
+  ])("neither a link nor its text for %s", (url) => {
+    const s = new ChatSession("t1");
+    feed(s, published({ url }));
+    const n = notices(s)[0]!;
+    expect(n.href).toBeUndefined();
+    expect(n.text).toBe("Pull request created: o/r #12 (github) [address]");
+    expect(JSON.stringify(n)).not.toMatch(/user|pa[/ ]|ss@|claude|session_abc/);
+  });
+
+  // @covers FR-01.86
   it("an address over 2048 characters is never linked, only shown clipped", () => {
     const s = new ChatSession("t1");
     feed(s, published({ url: `https://github.com/${"a".repeat(3000)}` }));
@@ -169,6 +184,14 @@ describe("a notice for the user (N) and a repository change (V)", () => {
     feed(s, notification({ key: "k3", text: "\u0007 · ctrl+o to view" }));
     feed(s, notification({ key: "k4", text: undefined }));
     expect(notices(s).map((n) => n.text)).toEqual(["same", `${"x".repeat(500)}...`]);
+  });
+
+  // @covers FR-01.86
+  it("tells two keys apart that share their first 200 characters", () => {
+    const s = new ChatSession("t1");
+    feed(s, notification({ key: `${"k".repeat(300)}a`, text: "one" }));
+    feed(s, notification({ key: `${"k".repeat(300)}b`, text: "two" }));
+    expect(notices(s).map((n) => n.text)).toEqual(["one", "two"]);
   });
 
   // @covers FR-01.86
