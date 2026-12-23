@@ -1,0 +1,128 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-23-chat-unknown-lines-reconnect",
+    "revision": "c92079987e923e3113e03a5e4d365020fb334551e71973514293c77062adcebd",
+    "screens": [
+      {
+        "id": "withdrawn-line",
+        "route": "/tasks/11111111-1111-4111-8111-111111111107",
+        "state": "a permission request Claude withdrew: muted line, no card, no error colour",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "b0a16546f3c9706905cb4fed26fbc3f98799fb4ff8b9a69e2f7272e11e6fdda7",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "8e9074152fdda79011f7fac5f239e9f5505fb503ff4b43938e2aa37fabde48a3",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "notices",
+        "route": "/tasks/11111111-1111-4111-8111-111111111108",
+        "state": "pull request lines with the GitHub mark and link, and a quiet notice from Claude Code",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "dc049ab5d7729cced64d6ea43ca944740a97d95fc9521380a9d8965e28fd65df",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "7c275f057492efa2a6847780be17fccd14a9f70336c0f9b8d779e3931de691bb",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "strip-row",
+        "route": "/tasks/11111111-1111-4111-8111-111111111109",
+        "state": "running agent and shell side by side in one row below the working line",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "eb2b2d9f54f3ced0fe596975027f3cdf80fdeadc56c8f3fcda38faf58b458e5e",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "1aa71b30314dfb49a91bf57bd906e7cb26cc686103c9958ef93541299100460a",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "description-line",
+        "route": "/tasks/11111111-1111-4111-8111-111111111110",
+        "state": "a command step selected: its description as its own line above the command",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "5017381343c563b97817881410fe3528d7d4e4b885b8113d7c7b4c9fc5063fc9",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "6d2d162d1c350261572880239abe7e80792ae9b227efdfc54582cb1bbe89b4c2",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "24976d083f838458a392a0a011eee011ce04c5cd3aa8235df03e21566bf76c83",
+    "verdict": "approve",
+    "scope": "All 8 images show their stated states: withdrawn line, notices, strip row, description line. No design is referenced. Not pictured: the waiting send and its notes, and the status block in a pane wider than 668 px (K-5). The desktop pane here is about 470 px, so centring is not proven by image; I only read the CSS (668 px grid column, centred, same as the 700 px column less padding). Neither gap shows a defect.",
+    "screens": {
+      "withdrawn-line": {
+        "desktop": {
+          "layout": "One muted line 'Claude withdrew this request' with a chevron, left-aligned with the reply below it. No card remains above the message field; no clipping or overflow.",
+          "usability": "Legible muted grey on near-black, no check mark and no error colour. The turn visibly continues with 'Decided elsewhere, carrying on.' Message field and Send are visible; Send is dimmed because the field is empty."
+        },
+        "phone": {
+          "layout": "Same single muted line at 390 px, aligned to the 12 px inset, no wrapping or horizontal overflow. The turn appears twice because of the capture.",
+          "usability": "Text is legible, no card is left and no error colour is used. The message field, chips and Send are fully visible at the bottom."
+        }
+      },
+      "notices": {
+        "desktop": {
+          "layout": "Three quiet dashed boxes in the conversation column: GitHub pull request with mark, gitea pull request, 'Stop hook failed'. Even spacing, text aligned, nothing clipped.",
+          "usability": "The https GitHub address is an underlined, high-contrast link; the plain http address is plain text, so the difference is clear. Muted text is readable. Header 'Draft' and 'Start' is the known poll delay."
+        },
+        "phone": {
+          "layout": "Boxes fit 390 px. The GitHub address follows '(github)' on the same line and wraps at a hyphen inside the box; no overflow. Optional polish: start the address on its own line.",
+          "usability": "Mark, link and plain http address are legible and distinct. The second send correctly repeats no notice. Working line, Stop and the message field stay visible."
+        }
+      },
+      "strip-row": {
+        "desktop": {
+          "layout": "Working line on top, below it 'Check the readme (Read, 1 step)' and 'Dev server' side by side in one row. Icons align with the working sign and the conversation's left edge. This pane is too narrow to show the centring of a wide pane.",
+          "usability": "Names are underlined as controls, progress is muted but readable, icons tell agent and shell apart. Stop is prominent beside the dimmed Send. Header 'Draft' and 'Start' is the known poll delay."
+        },
+        "phone": {
+          "layout": "Both entries fit in one row at 390 px below the working line, with the 12 px inset matching the message field. No clipping or overflow; row spacing is larger for touch.",
+          "usability": "Both names are legible and recognisable as controls; Stop is clearly visible. The field still holds 'team', apparently the capture's second send during a running turn; it hides nothing."
+        }
+      },
+      "description-line": {
+        "desktop": {
+          "layout": "The Viewer shows title, 'Bash - Done', then 'Dev server' as its own muted line above Input. The input block holds 'npm run dev' and 'run_in_background: true', with no description field. Nothing clipped.",
+          "usability": "Clear order from title to description, input and result; monospace text has strong contrast. Close and Copy are visible, and the selected step is underlined in the chat. 'Awaiting launch' is the known poll delay."
+        },
+        "phone": {
+          "layout": "The detail opens in place under the selected step, inside the column at 390 px. 'Dev server' is its own muted line above the input block, which has no description field. No horizontal overflow.",
+          "usability": "All text is legible; Close and Copy are visible and well separated. The strip, Stop and the message field remain visible below the detail."
+        }
+      }
+    }
+  }
+}

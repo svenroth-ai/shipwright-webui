@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-23-chat-unknown-lines-reconnect",
+  "date": "2026-12-23",
+  "section": "Chat",
+  "title": "Unknown Claude Code lines map onto existing chat machinery; a send while reconnecting is an armed intent",
+  "context": "Claude Code 2.1.357 sends four line kinds the chat did not know, and a message sent right after a chat was stopped was lost. A probe gave the exact shapes.",
+  "decision": "A cancel line sets the request item to a new state withdrawn; pull request and notification lines become bounded notices with a server-validated link; repository lines are ignored. A press while not connected arms one intent that sends the field's content once when ready, within ten seconds; nothing unconfirmed is ever re-sent automatically.",
+  "consequences": "Every client build must treat an unknown decision state as closed. Accepted in writing: zero-width characters inside a scheme-less address can still show a claude.ai-like text (never a link). G-1 (status read over plain http without Origin answers 403) stays unfixed by decision of scope.",
+  "rationale": "Reuses item states and notices, so no new frame type, store or replay path is needed, and the send keeps one write path.",
+  "rejected": "A dedicated event strip (duplicates notices); reusing expired (false text and error colour); a frozen queued frame (would send text the user already changed); automatic re-send of an unconfirmed message (can duplicate an instruction after a restart).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

@@ -137,17 +137,17 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T08:34:51.303049+00:00",
+      "completed_at": "2026-12-23T09:31:45.507869+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b",
-      "reviewer_notes": "Verdict on the whole diff at this pin: no open findings. K-4 is safe: a send is re-armed only when the socket is not open or the end reason is a closing one, and in both cases sendable is false in that render, so the send can go out only after a later snapshot makes the chat ready. The removed flag was a real defect that I missed in both earlier passes: with sendable already false, the effect did not run again to clear it, so the re-armed send stayed stuck. The new test covers that order (ended status first, refusal one render later). Review by reading only: I ran no tests and no separate external review. No architecture-rules block exists in .shipwright/agent_docs/conventions.md, so there were no declared rules to check. No reducibility finding meets the contract.",
-      "payload_sha256": "43be33673e4afb75352307f970ca1e1608767bd526cfe896492fdb787569a872",
-      "payload_reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b",
+      "reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25",
+      "reviewer_notes": "Verdict on the whole diff at this pin: no open findings. The delta is limited to the stylesheet, one class-fence line and one browser assertion, and matches K-5. Review by reading only: I ran no tests and no browser, so the distances above are calculated from the CSS, not measured. No separate external review was run. No architecture-rules block exists in .shipwright/agent_docs/conventions.md, so there were no declared rules to check. No reducibility finding meets the contract.",
+      "payload_sha256": "b8126e10d6dc2f188b93bbac9dad3c3405cdbaeb048cf9229ce034ad5967e0c4",
+      "payload_reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25",
       "misfit_verdicts": [
         {
           "kind": "verdict",
@@ -159,29 +159,19 @@
     "doubt": {
       "review_type": "doubt",
       "status": "completed",
-      "findings_count": 1,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "boundary & contract",
-          "file": "server/src/chat/chat-session-status.ts",
-          "line": 42,
-          "finding": "Claim under doubt: After K-1 no hidden character can split 'claude.ai' past the check. — Only Bidi_Control and Cc are stripped. Other invisible format characters are in neither class: zero-width space U+200B, word joiner U+2060, soft hyphen U+00AD. A code_change_published line with url 'clau\\u200Bde.ai/code/session_x' (no scheme) does not parse, contains no '@' and does not match the host pattern. Line 53-54 then shows it as plain text that looks exactly like the claude.ai address, session id included. It gives no link. With an https scheme and the character in the host, the URL parser drops it, so the host check catches it; inside a query the character appears percent-encoded, so the address is visibly broken. Someone has to craft the line and already knows the address, so the harm is very small. It is the same class of gap K-1 was meant to close. cleanText (line 29) strips the same two classes and has the same gap for notice text.",
-          "suggestion": "In addressOf strip \\p{Cf} together with \\p{Cc} (Cf includes the bidirectional controls except none that matter here; keep Bidi_Control in the pattern to be safe) and add the U+200B case to the test table. Optional; accepting it in writing is enough.",
-          "source": "doubt-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T08:34:51.846833+00:00",
+      "completed_at": "2026-12-23T09:31:45.977656+00:00",
       "disposition": null,
       "recorded_by": "doubt-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b",
-      "payload_sha256": "6f44c27e9fd95904f8591b689f617fb437f17920409c6234c8da49d986482b5e",
-      "payload_reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b"
+      "reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25",
+      "payload_sha256": "4aa7d3caebdd98c24773d7dbc1ce93378400fa1d5beeb458c45f7e3f1f33a33c",
+      "payload_reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25"
     },
     "external_code": {
       "review_type": "external_code",
@@ -314,14 +304,14 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T08:34:50.759252+00:00",
+      "completed_at": "2026-12-23T09:31:45.089262+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b",
+      "reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25",
       "ac_verdicts": [
         {
           "ac": "FR-01.86.AC79",
@@ -355,14 +345,14 @@
           "ac": "item-5",
           "verdict": "matches",
           "diff_location": "client/src/components/chat/useChatSend.ts:192",
-          "reason": "The press waits with the text in the field, goes out once when ready and expires after ten seconds with a not-sent text; beside an unconfirmed message it deliberately does not arm, as C-1 requires, and the notice no longer promises otherwise.",
+          "reason": "The press waits with the text in the field, goes out once when ready and expires after ten seconds with a not-sent text; beside an unconfirmed message it deliberately does not arm, as C-1 requires.",
           "weakens": false
         },
         {
           "ac": "item-6",
           "verdict": "matches",
           "diff_location": "client/src/styles/chat.css:223",
-          "reason": "The running list is a wrapping flex row below the status line, and entries that open a step keep the 44 px minimum height on touch.",
+          "reason": "The running list is still a wrapping flex row below the status line, now inside the conversation's column, and entries that open a step keep the 44 px minimum height on touch.",
           "weakens": false
         },
         {
@@ -373,8 +363,8 @@
           "weakens": false
         }
       ],
-      "payload_sha256": "04e5e03394c55685b2de725b0f45ead74a00e95b9c9e324082f07b9e51534990",
-      "payload_reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b",
+      "payload_sha256": "99904687bcb11795e4022cd3f181bec6004c5c114b0d6de8e83caa1741c81e01",
+      "payload_reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25",
       "superseded": [
         {
           "review_type": "spec",
@@ -404,6 +394,74 @@
           "payload_sha256": "702e8f28aa7271f3980b66f8bd283c148aaafc40c6bae20f64d18ec4c0c61a59",
           "payload_reviewed_commit": "e3e3d2024990f50cd2ddf873ec16dc6571638629",
           "rejection_reply": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"e3e3d2024990f50cd2ddf873ec16dc6571638629\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-unknown-lines-reconnect.md:L120 (C-5: 'no link and no text carries a claude.ai address even inside a query') and :L72 (N-a: strip control and bidirectional characters first, then redact)\",\"divergence\":\"addressOf() runs the claude.ai check on the raw address and strips control and bidirectional characters only afterwards, when it builds the shown text. A character hidden inside the name defeats the check and is then removed. Example, traced by reading and not executed: url \\\"http://example.com/?u=cla\\\\u0007ude.ai/code/session_abc\\\" matches neither namesClaude(url) nor namesClaude(parsed.href), is not https, and is shown as \\\"http://example.com/?u=claude.ai/code/session_abc\\\". The same happens with \\\\u202E and with an address that does not parse. No link is affected, only the text. The order was already there at d654a0feb and I missed it in my first pass. Fix: strip \\\\p{Bidi_Control} and \\\\p{Cc} from the address at the top of addressOf(), before parsing and before the checks, and add this case to the test table.\",\"diff_location\":\"server/src/chat/chat-session-status.ts:48\",\"kind\":\"unfaithful\"}],\"summary\":\"One divergence: the claude.ai check runs before hidden characters are stripped, so shown text can still carry a claude.ai address (C-5, N-a). It needs a contrived input and a small fix. C-1, C-2, C-3, C-4, C-6 and C-7 are met, and I found no other divergence in W, P, N, V, S, R, D, E. No tests were run. Builder decisions: (1) showing the lost-message text and not arming when a write is refused beside an unconfirmed send is correct: a socket that refuses the write is not ready, so C-1 takes priority over C-2. (2) The substring match after up to three rounds of percent decoding is acceptable for C-5; it can only over-redact. Non-blocking note: in client/src/components/chat/useChatSend.ts:104 and :195, needsFresh is cleared only when the effect re-runs while the chat is not sendable. If a session_ended refusal arrived in a later render than the closing 'ended' status, the re-armed send would not go out and would end after ten seconds as 'Not sent. Send it again.' The current server cannot produce that order: endTask closes the socket synchronously and sendFrame (server/src/chat/chat-ws.ts:43) drops frames on a closing socket. The text stays in the field in any case.\",\"ac_verdicts\":[{\"ac\":\"FR-01.86.AC79\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-room.ts:41\",\"reason\":\"Resting chats without Remote Control form the candidate pool first, then no open page, then longest inactivity.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-reducer.ts:206\",\"reason\":\"A cancel line or an interrupt sets an open request to withdrawn, late answers are refused with nothing written, and all three kinds show the muted withdrawn line.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-session-status.ts:128\",\"reason\":\"There is one line per address and action, a link only for https without sign-in data, and the GitHub mark for github.com; the cited divergence concerns shown text, which this criterion does not promise.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-session-status.ts:140\",\"reason\":\"The notice is shown once per raw key without the terminal hint, and vcs_state_changed adds no item or warning.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/useChatSend.ts:192\",\"reason\":\"The press waits with the text in the field, goes out once when ready and expires after ten seconds with a not-sent text; beside an unconfirmed message it deliberately does not arm, as binding amendment C-1 requires.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"client/src/styles/chat.css:223\",\"reason\":\"The running list is a wrapping flex row below the status line, and entries that open a step keep the 44 px minimum height on touch.\",\"weakens\":false},{\"ac\":\"item-7\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/StepDetail.tsx:22\",\"reason\":\"The description is its own line above the input block and is left out of that block, now also when the command is empty.\",\"weakens\":false}]}\n"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-23T08:34:50.759252+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b",
+          "ac_verdicts": [
+            {
+              "ac": "FR-01.86.AC79",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-room.ts:41",
+              "reason": "Resting chats without Remote Control form the candidate pool first, then no open page, then longest inactivity.",
+              "weakens": false
+            },
+            {
+              "ac": "item-2",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-reducer.ts:206",
+              "reason": "A cancel line or an interrupt sets an open request to withdrawn, late answers are refused with nothing written, and all three kinds show the muted withdrawn line.",
+              "weakens": false
+            },
+            {
+              "ac": "item-3",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-session-status.ts:129",
+              "reason": "There is one line per address and action, a link only for https without sign-in data, and the GitHub mark for github.com only.",
+              "weakens": false
+            },
+            {
+              "ac": "item-4",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-session-status.ts:141",
+              "reason": "The notice is shown once per key without the terminal hint, and vcs_state_changed adds no item or warning.",
+              "weakens": false
+            },
+            {
+              "ac": "item-5",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/useChatSend.ts:192",
+              "reason": "The press waits with the text in the field, goes out once when ready and expires after ten seconds with a not-sent text; beside an unconfirmed message it deliberately does not arm, as C-1 requires, and the notice no longer promises otherwise.",
+              "weakens": false
+            },
+            {
+              "ac": "item-6",
+              "verdict": "matches",
+              "diff_location": "client/src/styles/chat.css:223",
+              "reason": "The running list is a wrapping flex row below the status line, and entries that open a step keep the 44 px minimum height on touch.",
+              "weakens": false
+            },
+            {
+              "ac": "item-7",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/StepDetail.tsx:22",
+              "reason": "The description is its own line above the input block and is left out of that block, also when the command is empty.",
+              "weakens": false
+            }
+          ],
+          "payload_sha256": "04e5e03394c55685b2de725b0f45ead74a00e95b9c9e324082f07b9e51534990",
+          "payload_reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b"
         }
       ]
     },

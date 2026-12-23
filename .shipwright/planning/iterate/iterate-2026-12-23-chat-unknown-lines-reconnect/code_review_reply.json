@@ -1,18 +1,19 @@
 {
   "section": "iterate-2026-12-23-chat-unknown-lines-reconnect",
-  "reviewed_commit": "956ba539e7baed8ccc9af7fa3fe9b552bd8f920b",
+  "reviewed_commit": "71932770c5d5cf56b301d644b1d93f61409a6e25",
   "review": [],
-  "previous_findings": [
-    { "finding": "contradicting notices beside an unconfirmed send (ChatPane.tsx:122)", "status": "fixed", "evidence": "K-3: the promise is shown only while hasUnconfirmed is false; asserted in the unconfirmed test." },
-    { "finding": "claude.ai matched as a bare substring (chat-session-status.ts:48)", "status": "fixed", "evidence": "K-2: matched with name boundaries on the decoded address. claude.ai-docs and myclaude.ai keep their link; the query cases are still refused. The spec's outdated rebuttal of (e) is replaced." },
-    { "finding": "hidden characters split the claude.ai check (chat-session-status.ts:52)", "status": "fixed", "evidence": "K-1: control and direction characters are stripped before parsing and before every check. Both kinds of string are in the test table." }
+  "delta_checks": [
+    { "question": "Does the empty block still paint nothing?", "answer": "Yes. .chat-live[data-empty] still sets padding and the top border to 0. The fixed column adds width only, no row, so the block gets no height from this change." },
+    { "question": "Phone rule against [data-empty]", "answer": "Correct. .chat-live[data-empty] (class plus attribute) is more specific than .chat-live inside the media query and also comes later, so an empty block keeps zero padding on a phone." },
+    { "question": "Is the block in the conversation's column?", "answer": "Yes. .chat-column is at most 700 px wide with 16 px inline padding, so its content is 668 px, centred; the block's column is the same. At 640 px and below both have a 12 px inset." },
+    { "question": "Is the changed browser assertion as strict as the old one?", "answer": "Yes, and it tests more. It has a lower and an upper bound and measures against the message field, so a block at the edge of a wide pane now fails, which the old check allowed. By the CSS the expected distance is 16 px at 1440 px (if the pane is wider than about 724 px) and 0 px on the phone, both inside -1 to 20." }
   ],
   "misfit_verdicts": [
     {
       "line": "server/src/chat/chat-session.requests.test.ts::stop writes an interrupt, expires what waits for the human and keeps the session usable::FR-01.86",
       "verdict": "accept",
-      "reason": "Checked again at this pin; the test is unchanged since the last pass. It keeps its FR-01.86 tag and all its assertions, and only the expected state changed from expired to withdrawn, as W-a requires. Expiry at the turn's end and at the session's end stays covered by other tests."
+      "reason": "Checked again at this pin; the test is unchanged. It keeps its FR-01.86 tag and all its assertions, and only the expected state changed from expired to withdrawn, as W-a requires. Expiry at the turn's end and at the session's end stays covered by other tests."
     }
   ],
-  "notes": "Verdict on the whole diff at this pin: no open findings. K-4 is safe: a send is re-armed only when the socket is not open or the end reason is a closing one, and in both cases sendable is false in that render, so the send can go out only after a later snapshot makes the chat ready. The removed flag was a real defect that I missed in both earlier passes: with sendable already false, the effect did not run again to clear it, so the re-armed send stayed stuck. The new test covers that order (ended status first, refusal one render later). Review by reading only: I ran no tests and no separate external review. No architecture-rules block exists in .shipwright/agent_docs/conventions.md, so there were no declared rules to check. No reducibility finding meets the contract."
+  "notes": "Verdict on the whole diff at this pin: no open findings. The delta is limited to the stylesheet, one class-fence line and one browser assertion, and matches K-5. Review by reading only: I ran no tests and no browser, so the distances above are calculated from the CSS, not measured. No separate external review was run. No architecture-rules block exists in .shipwright/agent_docs/conventions.md, so there were no declared rules to check. No reducibility finding meets the contract."
 }
