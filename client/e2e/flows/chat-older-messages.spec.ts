@@ -71,7 +71,7 @@ const buttonOnly = (page: Page) => page.addInitScript(() => { Reflect.deleteProp
 
 test.describe("older messages of a chat", () => {
   // @covers FR-01.86
-  test("scrolling to the top of a long conversation loads it section by section to its beginning, the viewed message stays put", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+  test("a long conversation is loaded section by section to its beginning, the viewed message stays put", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
     test.setTimeout(150_000);
     await withChatTask(request, "Chat older long", true, async (taskId) => {
       await seed(request, taskId, talk(0, 1000));
