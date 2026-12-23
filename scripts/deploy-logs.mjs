@@ -20,9 +20,14 @@ export function keepServerLogs([current, ...kept], rename = fs.renameSync, warn 
       return e; // nothing to shift, or held: the start goes on
     }
   };
+  // Only the oldest kept log may be replaced: a slot that could not be vacated (its file
+  // is held) is never renamed onto, so a failed shift stops the chain below it.
   const intoFirst = (from) => {
-    for (let i = kept.length - 1; i > 0; i--) tryRename(kept[i - 1], kept[i]);
-    return tryRename(from, kept[0]) === null;
+    for (let i = kept.length - 1; i > 0; i--) {
+      if (i < kept.length - 1 && fs.existsSync(kept[i])) continue;
+      tryRename(kept[i - 1], kept[i]);
+    }
+    return !fs.existsSync(kept[0]) && tryRename(from, kept[0]) === null;
   };
 
   if (fs.existsSync(moving)) {

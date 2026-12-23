@@ -197,6 +197,35 @@ test('keepServerLogs: a kept log that cannot be shifted does not stop the move o
   assert.equal(read()['server-manual.1.log'], 'd');
 });
 
+const ALL_FOUR = { 'server-manual.log': 'd', 'server-manual.1.log': 'c', 'server-manual.2.log': 'b', 'server-manual.3.log': 'a' };
+const heldRename = (isHeld) => (from, to) => {
+  if (isHeld(from, to)) throw Object.assign(new Error('busy'), { code: 'EPERM' });
+  fs.renameSync(from, to);
+};
+
+// @covers FR-01.86
+test('keepServerLogs: a held second kept log loses no log, the current one is continued', () => {
+  const { paths, read } = logDirWith(ALL_FOUR);
+  const held = heldRename((from, to) => from.endsWith('.2.log') || to.endsWith('.2.log'));
+  assert.equal(keepServerLogs(paths, held), false);
+  assert.deepEqual(read(), ALL_FOUR);
+});
+
+// @covers FR-01.86
+test('keepServerLogs: a held oldest kept log loses no newer log, the current one is continued', () => {
+  const { paths, read } = logDirWith(ALL_FOUR);
+  assert.equal(keepServerLogs(paths, heldRename((from, to) => to.endsWith('.3.log'))), false);
+  assert.deepEqual(read(), ALL_FOUR);
+});
+
+// @covers FR-01.86
+test('keepServerLogs: a held first kept log with free slots behind it loses no log', () => {
+  const { paths, read } = logDirWith({ 'server-manual.log': 'd', 'server-manual.1.log': 'c' });
+  const held = heldRename((from, to) => from.endsWith('.1.log') || to.endsWith('.1.log'));
+  assert.equal(keepServerLogs(paths, held), false);
+  assert.deepEqual(read(), { 'server-manual.log': 'd', 'server-manual.1.log': 'c' });
+});
+
 // @covers FR-01.86
 test('a log that could not be moved is continued, never truncated', () => {
   const swap = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'deploy-swap.mjs'), 'utf8');
