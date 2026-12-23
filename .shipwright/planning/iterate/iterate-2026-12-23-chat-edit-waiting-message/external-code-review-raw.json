@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- Category: bug\n- Severity: medium\n- `server/src/chat/chat-take-back.ts:78`\n- Finding: Two pages can restore the same kept message before either acknowledgement reaches the server. Both receive the text and images, so both drafts can contain the same message. The two-page test covers a single Edit request and misses concurrent Restore requests.\n- Suggestion: Reserve the hand-back for one page and require its delivery token in the acknowledgement. Release the reservation if delivery fails or the page disconnects before acknowledging.\n\n- Category: spec\n- Severity: medium\n- `server/src/chat/chat-take-back.ts:49`\n- Finding: The UUID limit can evict a message that is still waiting. During a long turn, a message followed by 2,000 newer sends loses its UUID mapping even though its bubble still offers Edit and Remove. The server then reports \u201calready started\u201d without asking Claude Code. A subsequent lifecycle announcement for that UUID can also fall through to the remote-message handler.\n- Suggestion: Keep UUID mappings for waiting messages and open cancellation requests. Apply the retention limit only to settled messages.\n\n- Category: regression\n- Severity: medium\n- `server/src/chat/chat-take-back.ts:47`\n- Finding: On a CLI that confirms sends through UUID-less replays or turn-end inference, the confirmation ledger settles but the take-back module retains the full original text and image paths until the process ends. Long-lived sessions can therefore accumulate these payloads even after the conversation budget has evicted their visible text.\n- Suggestion: Reclaim payloads for settled items while retaining records needed for open requests and kept hand-backs. Add coverage for many UUID-less confirmations in one process.\n\n- Category: spec\n- Severity: medium\n- `server/src/chat/chat-history-queued.ts:21`\n- Finding: The text-prefix filter discards messages even when the attachment explicitly says `origin.kind: \"human\"`. A user who pastes a block beginning with `<task-notification>` or `[Subagent hand-back]` can see it run mid-turn and then lose it from the conversation after restart.\n- Suggestion: Treat an explicit human origin as authoritative and use the attachment\u2019s origin fields to reject non-human or ambiguous entries. Add a test for a human-authored prompt that begins with a notification marker.\n\n- Category: spec\n- Severity: low\n- `server/src/chat/chat-frames.ts:33`\n- Finding: The taken-back client ID check runs after image validation. A retry whose attachment has since disappeared can receive `image_not_allowed` instead of the `message_taken_back` code that T-11 requires to settle the retry.\n- Suggestion: Check the taken-back client ID before revalidating the retried payload. Cover a retry with an attachment that was valid on the original send and has since been removed.\n\n**Overall assessment: ship-with-fixes.** The core cancellation flow is in place, but restore coordination, UUID retention, and history filtering need fixes before release. I reviewed the supplied diff and specification; workspace access was blocked, so I could not inspect `ac.json` separately or rerun the tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "Overall this is an unusually careful implementation: the amendments T-1..T-18 are all visibly implemented (own-uuid guard before the remote rule, replay/started evidence rules, kept-vs-hidden item states, the no-timer server with a page-side late note, the reply routing through the frame context, the repeated-send code, the budget eviction guard, the history mapping with origin discrimination), and both the unit and browser tests assert behavior, not just calls. I looked hard for the failure modes the spec itself calls out and did not find them violated. Remaining findings are low severity.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/chat/chatGroups.ts (the `case \"user\": if (item.takenBack === \"hidden\") break;` line)\n  Finding: A hidden user item `break`s without calling `close()`, so whatever group was open before the hidden message stays open and the row after it merges into that group. In the common case the neighbours belong to the same turn so merging is arguably right, but a hidden message sitting between two *different* turns (e.g. between a pending question card and the next turn's text) will silently regroup rows that were previously separated.\n  Suggestion: Call `close()` before the `break` (or verify with a visual test that grouping across a hidden position is intended).\n\n- Category: bug\n  Severity: low\n  File: server/src/chat/chat-confirm.ts (`started(uuid, onlyQueued)`)\n  Finding: `confirmedThisTurn` is set to `true` before checking `at >= 0`, so a `started` line (or an own replay, `onlyQueued=false`) for a uuid that is no longer in `sent` \u2014 already confirmed and removed, which is the *normal* order for a queued message (`started` arrives before the replay) \u2014 re-marks the turn as confirmed without matching anything. It is harmless in that order because the flag is already true, but if the ledger ever uses `confirmedThisTurn` to *decline* confirming a second message in the same turn, a stray `started`/replay for an already-confirmed uuid could wrongly block that. Move the assignment inside `if (at >= 0)` (and keep a deliberate comment if the \"its turn must confirm nothing else\" behaviour for a re-announced uuid is intended).\n  Suggestion: `if (at >= 0) { this.confirmedThisTurn = true; this.confirmAt(at); }` unless the current semantics are deliberately pinned by a test.\n\n- Category: test\n  Severity: low\n  File: client/e2e/flows/chat-take-back.spec.ts (the `open` helper's `pane-tab-terminal` click with `.catch(() => undefined)`)\n  Finding: On the phone project the helper swallows a failed tab click; if the terminal tab stops existing or is renamed, the phone tests will silently run against the chat tab anyway and pass while testing something other than the intended phone layout. Not a wrong-behaviour bug, but it hides a broken precondition.\n  Suggestion: Let the failure surface (assert the tab is visible before clicking), or drop the click if the chat is already the default tab on phone.\n\n- Category: edge-case\n  Severity: low\n  File: server/src/chat/chat-take-back.ts (`ask`, kept+edit branch)\n  Finding: After a page acknowledges one kept message (`take_back_done` \u2192 `hide`), a second page that had also pressed Restore on the same item gets `unavailable` because the record is gone \u2014 but its bubble is simultaneously hidden by the broadcast patch, so the text is not lost. This is consistent with T-3, but it relies on the `item_updated` broadcast arriving; worth one unit assertion that the second asker's bubble disappears at the same moment (the existing test only covers asker-gone \u2192 restore \u2192 remove, not two simultaneous restorers).\n  Suggestion: Add a case to `chat-take-back.test.ts`: two `take_back` asks on a kept item, first acked, second answered `unavailable` and the item hidden for both.\n\nSecurity: nothing of concern \u2014 item ids are validated against existing items, only still-waiting or kept own messages can be patched, hidden-item text is cleared server-side, and no untrusted input reaches a sensitive sink. The frame parser rejects malformed `take_back`/`take_back_done` shapes.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-23-chat-edit-waiting-message",
+    "at": "2026-12-23T12:21:46.216288+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

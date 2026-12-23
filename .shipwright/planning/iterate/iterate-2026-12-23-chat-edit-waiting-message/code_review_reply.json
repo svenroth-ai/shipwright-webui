@@ -1,0 +1,56 @@
+{
+  "section": "iterate-2026-12-23-chat-edit-waiting-message",
+  "reviewed_commit": "a87585535ce9bb6d5677abf68694b50472099a6f",
+  "verdict": "reject",
+  "review": [
+    {
+      "severity": "medium",
+      "category": "correctness",
+      "file": "server/src/chat/chat-take-back.ts",
+      "line": 66,
+      "finding": "A cancelled message can end up shown as an ordinary, run message. When a request is open, cancelledAnnounced() returns without remembering the `command_lifecycle cancelled` line. If the process then ends before the control response arrives (processEnded(), line 127), or the response is an error or is not `cancelled: true` (lines 113-119), the item is settled as 'unavailable' or 'already_started'. The record is deleted at process end, `queued` is cleared by UserMessages.ended(), and `takenBack` is never set. The bubble then looks like a message Claude received, although Claude Code itself said it was cancelled, and Restore is not offered. This breaks T-5 and T-1 ('cancelled' means taken back). The CLI announces before it answers, so the window exists on every take back. The stand-in's [slow-take-back] switch widens it to 2.5 s.",
+      "suggestion": "Remember the announcement on the open request (for example `asked.cancelled = true`). In processEnded(), and in answer() for every outcome other than cancelled: true, treat such a request as taken: hidden for Remove, kept for Edit, and reply 'taken' (with the handback for Edit). Add tests for: announced, then process end; announced, then error answer."
+    },
+    {
+      "severity": "medium",
+      "category": "correctness",
+      "file": "client/src/components/chat/useTakeBack.ts",
+      "line": 61,
+      "finding": "A double tap on Edit or Restore can put the message into the field twice. The server answers every `edit` on a kept item with a full handback (chat-take-back.ts lines 75-80) until take_back_done arrives, and Restore sets no `takingBack`, so its button stays enabled. On a connection whose round trip is longer than the gap between two taps (a phone over a VPN), the second request reaches the server before the first acknowledgement. For Edit the CLI has usually answered by then, so the item is already 'kept' rather than 'busy'. The page restores the first handback and clears the map. The second reply arrives in a later frame batch and is restored again: the text is duplicated ('text\\n\\ntext') and the images are attached twice. The Map keyed by id removes duplicates only within one batch or while the page is blocked.",
+      "suggestion": "Remember on the page which item ids were already put into the field. On a further handback for such an id, only acknowledge again and do not call draft.restore. Optionally disable the buttons locally from the click until the reply. Add a test with two handback replies for one id in two separate updates."
+    },
+    {
+      "severity": "medium",
+      "category": "correctness",
+      "file": "server/src/chat/chat-take-back.ts",
+      "line": 125,
+      "finding": "A 'Not sent' message is lost when the manager drops the session, which happens in the very case T-3 was written for (the asking page is gone). The kept text exists only in this session's memory. chat-manager-child.ts line 47 discards the entry on child exit when no page is attached, dropIfIdle discards an ended entry when its last page leaves, and endTask (idle timeout, made room, stop) always discards it. The next page builds the conversation from the session file, which per the probe holds no user line for a cancelled message. So: Edit, page goes away, idle timeout, and the text is gone without a word. The test 'Restore and Remove of a kept message still work after the process ended' covers only a bare ChatSession, not the manager that discards it. T-3 promises 'the text is never lost' and 'the kept bubble stays for any page', and this gap is not stated as a limit.",
+      "suggestion": "Carry kept records (clean text, image paths, client id) over to the task's next entry, as the manager already does for `hints` and the command memory, and add them back as kept items after the seed. Test it through ChatManager with no listener attached. If surviving a server restart is out of scope, state that in the plan. If the whole gap is to be accepted, it needs an explicit limit there, as T-15 has."
+    },
+    {
+      "severity": "low",
+      "category": "performance",
+      "file": "server/src/chat/chat-take-back.ts",
+      "line": 47,
+      "finding": "With a Claude Code that does not name our uuids (the older versions the text fallback exists for), no `started` or uuid replay ever drops a record. The full text and image paths of every message sent then stay in `records` until the process ends. They sit outside the session budget, which evicts only the item's text, and one message can be close to 256 KB. `own` is capped at 2000; `records` has no cap.",
+      "suggestion": "Drop the record of a message that is neither waiting, kept nor in an open request once its turn has ended, or cap retained records by bytes while never dropping waiting, open or kept ones. Keep the T-5 rule for messages with an open request."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "client/src/components/chat/ChatWaiting.tsx",
+      "line": 31,
+      "finding": "Accessibility of the two buttons. With several waiting messages, a screen reader hears identical 'Edit' and 'Remove' buttons with nothing that says which message they act on. The clicked button is also disabled at once and then removed with its bubble, so after Remove the keyboard focus falls back to the page body. Edit is fine on desktop because the field takes the focus.",
+      "suggestion": "Tie each button to its message, for example with aria-describedby on the bubble's text. After a successful Remove from the keyboard, move the focus to a stable place such as the message field on desktop. While a request is open, prefer aria-disabled with an ignored click over `disabled`."
+    },
+    {
+      "severity": "low",
+      "category": "readability",
+      "file": "server/src/chat/chat-reducer-remote.ts",
+      "line": 28,
+      "finding": "The comment is now wrong: 'A CLI that one day announces stdin messages too is caught by the live contract test.' The CLI does announce stdin messages that carry a uuid, and the protection is the own-uuid check that runs before this class (T-1). A later reader could take that check for redundant and remove it.",
+      "suggestion": "Replace the sentence: own stdin messages are announced too, and chat-reducer.ts keeps them away from here through msgs.lifecycle() and msgs.ownReplay()."
+    }
+  ],
+  "notes": "Static review by reading only: no tests, type check or browser run were executed here, and I had no diff file, so I read the changed files at the branch head. Not opened: chat-history-queued.test.ts, chat-take-back.ws.test.ts, chat-fake-claude.take-back.test.ts, chat-budget.test.ts, the live test, fake-claude-data.mjs, playwright.config.ts, live-test-manifest.ts and docs/live-tests.md. Checked without a finding: a started line or a uuid replay beats a later cancelled: true; an inferred confirmation does not; own uuids are tested before the phone-message rule for both lifecycle and replay lines; chatWire.ts and chat-types.ts have the same shape and differ only in comments; handed-back image paths are exactly those sent earlier in the same task and pass the existing realpath guard again; the two new client requests go through the same socket, session binding and frame chain as the existing ones; a hand-back waits for pending, unconfirmed and armed sends; touch size is 44 px with a 12 px gap and nothing animates; the files I read stay under 300 lines. The matching rule 'uuid or nothing only once the CLI has named one of our uuids' and the changed 'already started' note are reasonable deviations. Architecture rules: conventions.md contains no architecture-rules block, so there was nothing to check. The reducibility catalog was not read, so no reducibility findings are claimed. No external LLM review was run from here."
+}

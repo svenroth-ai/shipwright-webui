@@ -33,39 +33,238 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "not_run",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/chat/chat-take-back.ts",
+          "line": 66,
+          "finding": "A cancelled message can end up shown as an ordinary, run message. When a request is open, cancelledAnnounced() returns without remembering the `command_lifecycle cancelled` line. If the process then ends before the control response arrives (processEnded(), line 127), or the response is an error or is not `cancelled: true` (lines 113-119), the item is settled as 'unavailable' or 'already_started'. The record is deleted at process end, `queued` is cleared by UserMessages.ended(), and `takenBack` is never set. The bubble then looks like a message Claude received, although Claude Code itself said it was cancelled, and Restore is not offered. This breaks T-5 and T-1 ('cancelled' means taken back). The CLI announces before it answers, so the window exists on every take back. The stand-in's [slow-take-back] switch widens it to 2.5 s.",
+          "suggestion": "Remember the announcement on the open request (for example `asked.cancelled = true`). In processEnded(), and in answer() for every outcome other than cancelled: true, treat such a request as taken: hidden for Remove, kept for Edit, and reply 'taken' (with the handback for Edit). Add tests for: announced, then process end; announced, then error answer.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/chat/useTakeBack.ts",
+          "line": 61,
+          "finding": "A double tap on Edit or Restore can put the message into the field twice. The server answers every `edit` on a kept item with a full handback (chat-take-back.ts lines 75-80) until take_back_done arrives, and Restore sets no `takingBack`, so its button stays enabled. On a connection whose round trip is longer than the gap between two taps (a phone over a VPN), the second request reaches the server before the first acknowledgement. For Edit the CLI has usually answered by then, so the item is already 'kept' rather than 'busy'. The page restores the first handback and clears the map. The second reply arrives in a later frame batch and is restored again: the text is duplicated ('text\\n\\ntext') and the images are attached twice. The Map keyed by id removes duplicates only within one batch or while the page is blocked.",
+          "suggestion": "Remember on the page which item ids were already put into the field. On a further handback for such an id, only acknowledge again and do not call draft.restore. Optionally disable the buttons locally from the click until the reply. Add a test with two handback replies for one id in two separate updates.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/chat/chat-take-back.ts",
+          "line": 125,
+          "finding": "A 'Not sent' message is lost when the manager drops the session, which happens in the very case T-3 was written for (the asking page is gone). The kept text exists only in this session's memory. chat-manager-child.ts line 47 discards the entry on child exit when no page is attached, dropIfIdle discards an ended entry when its last page leaves, and endTask (idle timeout, made room, stop) always discards it. The next page builds the conversation from the session file, which per the probe holds no user line for a cancelled message. So: Edit, page goes away, idle timeout, and the text is gone without a word. The test 'Restore and Remove of a kept message still work after the process ended' covers only a bare ChatSession, not the manager that discards it. T-3 promises 'the text is never lost' and 'the kept bubble stays for any page', and this gap is not stated as a limit.",
+          "suggestion": "Carry kept records (clean text, image paths, client id) over to the task's next entry, as the manager already does for `hints` and the command memory, and add them back as kept items after the seed. Test it through ChatManager with no listener attached. If surviving a server restart is out of scope, state that in the plan. If the whole gap is to be accepted, it needs an explicit limit there, as T-15 has.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/chat/chat-take-back.ts",
+          "line": 47,
+          "finding": "With a Claude Code that does not name our uuids (the older versions the text fallback exists for), no `started` or uuid replay ever drops a record. The full text and image paths of every message sent then stay in `records` until the process ends. They sit outside the session budget, which evicts only the item's text, and one message can be close to 256 KB. `own` is capped at 2000; `records` has no cap.",
+          "suggestion": "Drop the record of a message that is neither waiting, kept nor in an open request once its turn has ended, or cap retained records by bytes while never dropping waiting, open or kept ones. Keep the T-5 rule for messages with an open request.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/chat/ChatWaiting.tsx",
+          "line": 31,
+          "finding": "Accessibility of the two buttons. With several waiting messages, a screen reader hears identical 'Edit' and 'Remove' buttons with nothing that says which message they act on. The clicked button is also disabled at once and then removed with its bubble, so after Remove the keyboard focus falls back to the page body. Edit is fine on desktop because the field takes the focus.",
+          "suggestion": "Tie each button to its message, for example with aria-describedby on the bubble's text. After a successful Remove from the keyboard, move the focus to a stable place such as the message field on desktop. While a request is open, prefer aria-disabled with an ignored click over `disabled`.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/chat/chat-reducer-remote.ts",
+          "line": 28,
+          "finding": "The comment is now wrong: 'A CLI that one day announces stdin messages too is caught by the live contract test.' The CLI does announce stdin messages that carry a uuid, and the protection is the own-uuid check that runs before this class (T-1). A later reader could take that check for redundant and remove it.",
+          "suggestion": "Replace the sentence: own stdin messages are announced too, and chat-reducer.ts keeps them away from here through msgs.lifecycle() and msgs.ownReplay().",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "completed_at": "2026-12-23T12:25:00.826320+00:00",
+      "disposition": "closed by reason_code stage-2-rejected",
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": "{\n  \"section\": \"iterate-2026-12-23-chat-edit-waiting-message\",\n  \"reviewed_commit\": \"a87585535ce9bb6d5677abf68694b50472099a6f\",\n  \"verdict\": \"reject\",\n  \"review\": [\n    {\n      \"severity\": \"medium\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/chat/chat-take-back.ts\",\n      \"line\": 66,\n      \"finding\": \"A cancelled message can end up shown as an ordinary, run message. When a request is open, cancelledAnnounced() returns without remembering the `command_lifecycle cancelled` line. If the process then ends before the control response arrives (processEnded(), line 127), or the response is an error or is not `cancelled: true` (lines 113-119), the item is settled as 'unavailable' or 'already_started'. The record is deleted at process end, `queued` is cleared by UserMessages.ended(), and `takenBack` is never set. The bubble then looks like a message Claude received, although Claude Code itself said it was cancelled, and Restore is not offered. This breaks T-5 and T-1 ('cancelled' means taken back). The CLI announces before it answers, so the window exists on every take back. The stand-in's [slow-take-back] switch widens it to 2.5 s.\",\n      \"suggestion\": \"Remember the announcement on the open request (for example `asked.cancelled = true`). In processEnded(), and in answer() for every outcome other than cancelled: true, treat such a request as taken: hidden for Remove, kept for Edit, and reply 'taken' (with the handback for Edit). Add tests for: announced, then process end; announced, then error answer.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"correctness\",\n      \"file\": \"client/src/components/chat/useTakeBack.ts\",\n      \"line\": 61,\n      \"finding\": \"A double tap on Edit or Restore can put the message into the field twice. The server answers every `edit` on a kept item with a full handback (chat-take-back.ts lines 75-80) until take_back_done arrives, and Restore sets no `takingBack`, so its button stays enabled. On a connection whose round trip is longer than the gap between two taps (a phone over a VPN), the second request reaches the server before the first acknowledgement. For Edit the CLI has usually answered by then, so the item is already 'kept' rather than 'busy'. The page restores the first handback and clears the map. The second reply arrives in a later frame batch and is restored again: the text is duplicated ('text\\\\n\\\\ntext') and the images are attached twice. The Map keyed by id removes duplicates only within one batch or while the page is blocked.\",\n      \"suggestion\": \"Remember on the page which item ids were already put into the field. On a further handback for such an id, only acknowledge again and do not call draft.restore. Optionally disable the buttons locally from the click until the reply. Add a test with two handback replies for one id in two separate updates.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/chat/chat-take-back.ts\",\n      \"line\": 125,\n      \"finding\": \"A 'Not sent' message is lost when the manager drops the session, which happens in the very case T-3 was written for (the asking page is gone). The kept text exists only in this session's memory. chat-manager-child.ts line 47 discards the entry on child exit when no page is attached, dropIfIdle discards an ended entry when its last page leaves, and endTask (idle timeout, made room, stop) always discards it. The next page builds the conversation from the session file, which per the probe holds no user line for a cancelled message. So: Edit, page goes away, idle timeout, and the text is gone without a word. The test 'Restore and Remove of a kept message still work after the process ended' covers only a bare ChatSession, not the manager that discards it. T-3 promises 'the text is never lost' and 'the kept bubble stays for any page', and this gap is not stated as a limit.\",\n      \"suggestion\": \"Carry kept records (clean text, image paths, client id) over  […truncated]",
+      "model_tier": "opus",
+      "reason_code": "stage-2-rejected",
+      "verdict": "reject",
+      "reviewed_commit": "a87585535ce9bb6d5677abf68694b50472099a6f",
+      "payload_sha256": "1507324b5eb4a13c5bb00e7902199b896a76e73e819b3ad47cd63018c671dcdf",
+      "payload_reviewed_commit": "a87585535ce9bb6d5677abf68694b50472099a6f",
+      "rejection_reply": "{\n  \"section\": \"iterate-2026-12-23-chat-edit-waiting-message\",\n  \"reviewed_commit\": \"a87585535ce9bb6d5677abf68694b50472099a6f\",\n  \"verdict\": \"reject\",\n  \"review\": [\n    {\n      \"severity\": \"medium\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/chat/chat-take-back.ts\",\n      \"line\": 66,\n      \"finding\": \"A cancelled message can end up shown as an ordinary, run message. When a request is open, cancelledAnnounced() returns without remembering the `command_lifecycle cancelled` line. If the process then ends before the control response arrives (processEnded(), line 127), or the response is an error or is not `cancelled: true` (lines 113-119), the item is settled as 'unavailable' or 'already_started'. The record is deleted at process end, `queued` is cleared by UserMessages.ended(), and `takenBack` is never set. The bubble then looks like a message Claude received, although Claude Code itself said it was cancelled, and Restore is not offered. This breaks T-5 and T-1 ('cancelled' means taken back). The CLI announces before it answers, so the window exists on every take back. The stand-in's [slow-take-back] switch widens it to 2.5 s.\",\n      \"suggestion\": \"Remember the announcement on the open request (for example `asked.cancelled = true`). In processEnded(), and in answer() for every outcome other than cancelled: true, treat such a request as taken: hidden for Remove, kept for Edit, and reply 'taken' (with the handback for Edit). Add tests for: announced, then process end; announced, then error answer.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"correctness\",\n      \"file\": \"client/src/components/chat/useTakeBack.ts\",\n      \"line\": 61,\n      \"finding\": \"A double tap on Edit or Restore can put the message into the field twice. The server answers every `edit` on a kept item with a full handback (chat-take-back.ts lines 75-80) until take_back_done arrives, and Restore sets no `takingBack`, so its button stays enabled. On a connection whose round trip is longer than the gap between two taps (a phone over a VPN), the second request reaches the server before the first acknowledgement. For Edit the CLI has usually answered by then, so the item is already 'kept' rather than 'busy'. The page restores the first handback and clears the map. The second reply arrives in a later frame batch and is restored again: the text is duplicated ('text\\\\n\\\\ntext') and the images are attached twice. The Map keyed by id removes duplicates only within one batch or while the page is blocked.\",\n      \"suggestion\": \"Remember on the page which item ids were already put into the field. On a further handback for such an id, only acknowledge again and do not call draft.restore. Optionally disable the buttons locally from the click until the reply. Add a test with two handback replies for one id in two separate updates.\"\n    },\n    {\n      \"severity\": \"medium\",\n      \"category\": \"correctness\",\n      \"file\": \"server/src/chat/chat-take-back.ts\",\n      \"line\": 125,\n      \"finding\": \"A 'Not sent' message is lost when the manager drops the session, which happens in the very case T-3 was written for (the asking page is gone). The kept text exists only in this session's memory. chat-manager-child.ts line 47 discards the entry on child exit when no page is attached, dropIfIdle discards an ended entry when its last page leaves, and endTask (idle timeout, made room, stop) always discards it. The next page builds the conversation from the session file, which per the probe holds no user line for a cancelled message. So: Edit, page goes away, idle timeout, and the text is gone without a word. The test 'Restore and Remove of a kept message still work after the process ended' covers only a bare ChatSession, not the manager that discards it. T-3 promises 'the text is never lost' and 'the kept bubble stays for any page', and this gap is not stated as a limit.\",\n      \"suggestion\": \"Carry kept records (clean text, image paths, client id) over to the task's next entry, as the manager already does for `hints` and the command memory, and add them back as kept items after the seed. Test it through ChatManager with no listener attached. If surviving a server restart is out of scope, state that in the plan. If the whole gap is to be accepted, it needs an explicit limit there, as T-15 has.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"performance\",\n      \"file\": \"server/src/chat/chat-take-back.ts\",\n      \"line\": 47,\n      \"finding\": \"With a Claude Code that does not name our uuids (the older versions the text fallback exists for), no `started` or uuid replay ever drops a record. The full text and image paths of every message sent then stay in `records` until the process ends. They sit outside the session budget, which evicts only the item's text, and one message can be close to 256 KB. `own` is capped at 2000; `records` has no cap.\",\n      \"suggestion\": \"Drop the record of a message that is neither waiting, kept nor in an open request once its turn has ended, or cap retained records by bytes while never dropping waiting, open or kept ones. Keep the T-5 rule for messages with an open request.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"readability\",\n      \"file\": \"client/src/components/chat/ChatWaiting.tsx\",\n      \"line\": 31,\n      \"finding\": \"Accessibility of the two buttons. With several waiting messages, a screen reader hears identical 'Edit' and 'Remove' buttons with nothing that says which message they act on. The clicked button is also disabled at once and then removed with its bubble, so after Remove the keyboard focus falls back to the page body. Edit is fine on desktop because the field takes the focus.\",\n      \"suggestion\": \"Tie each button to its message, for example with aria-describedby on the bubble's text. After a successful Remove from the keyboard, move the focus to a stable place such as the message field on desktop. While a request is open, prefer aria-disabled with an ignored click over `disabled`.\"\n    },\n    {\n      \"severity\": \"low\",\n      \"category\": \"readability\",\n      \"file\": \"server/src/chat/chat-reducer-remote.ts\",\n      \"line\": 28,\n      \"finding\": \"The comment is now wrong: 'A CLI that one day announces stdin messages too is caught by the live contract test.' The CLI does announce stdin messages that carry a uuid, and the protection is the own-uuid check that runs before this class (T-1). A later reader could take that check for redundant and remove it.\",\n      \"suggestion\": \"Replace the sentence: own stdin messages are announced too, and chat-reducer.ts keeps them away from here through msgs.lifecycle() and msgs.ownReplay().\"\n    }\n  ],\n  \"notes\": \"Static review by reading only: no tests, type check or browser run were executed here, and I had no diff file, so I read the changed files at the branch head. Not opened: chat-history-queued.test.ts, chat-take-back.ws.test.ts, chat-fake-claude.take-back.test.ts, chat-budget.test.ts, the live test, fake-claude-data.mjs, playwright.config.ts, live-test-manifest.ts and docs/live-tests.md. Checked without a finding: a started line or a uuid replay beats a later cancelled: true; an inferred confirmation does not; own uuids are tested before the phone-message rule for both lifecycle and replay lines; chatWire.ts and chat-types.ts have the same shape and differ only in comments; handed-back image paths are exactly those sent earlier in the same task and pass the existing realpath guard again; the two new client requests go through the same socket, session binding and frame chain as the existing ones; a hand-back waits for pending, unconfirmed and armed sends; touch size is 44 px with a 12 px gap and nothing animates; the files I read stay under 300 lines. The matching rule 'uuid or nothing only once the CLI has named one of our uuids' and the changed 'already started' note are reasonable deviations. Architecture rules: conventions.md contains no architecture-rules block, so there was nothing to check. The reducibility catalog was not read, so no reducibility findings are claimed. No external LLM review was run from here.\"\n}"
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "concurrency & ordering",
+          "file": "server/src/chat/chat-take-back.ts",
+          "line": null,
+          "finding": "Claim under doubt: (3) The user's text is never duplicated. — The hand-back is not claimed on the server and not deduplicated on the page. TakeBack.ask() for a `kept` item (chat-take-back.ts:75-80) replies with the full handback to every ask until `take_back_done` arrives, and it sets no `takingBack` or other marker. ChatWaiting disables its buttons only on item.takingBack, so nothing changes locally on click. Sequence on one page: a kept bubble is shown and the user double-clicks Restore. Both `take_back edit` frames leave before the first reply is back (any round trip longer than the double-click gap, for example a phone over VPN). The server handles frame 1 (handback #1) and frame 2 (still kept, handback #2) before the acknowledgement. On the page, useTakeBack.ts:57-82 applies #1, clears `handbacks`, then applies #2 because only the nonce is checked, not the item id. The field ends up with 'text\\n\\ntext' and the images are attached twice. A double-click on Edit does the same when the CLI answers between the two frames: the second frame meets the kept branch instead of `busy`. Two pages pressing Restore on the same kept bubble inside one round trip both get the text, which breaks 'the text returns only where Edit was pressed'. The tests cover only a sequential Restore, and ChatPane.takeback.test.tsx:32-35 shows that two clicks do send two frames.",
+          "suggestion": "On the page, ignore a handback for an item id that was already applied and only re-acknowledge it, and disable the buttons from the click until the reply. On the server, mark a delivered hand-back as outstanding per item: answer `busy` to other sockets until it is acknowledged or the asking socket closes. Add tests for two Restore frames before the acknowledgement, from the same page and from two pages.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "reversibility",
+          "file": "server/src/chat/chat-manager-child.ts",
+          "line": null,
+          "finding": "Claim under doubt: (3) The text is never lost when the asker disconnects: 'the kept bubble stays for any page' (T-3). — The kept text exists only in the in-memory session, and nothing that discards the session looks at it. childCallbacks.onExit (chat-manager-child.ts:47) discards the entry when listenerCount is 0. dropIfIdle does so for an ended session, IdleReaper.sweep ends a chat without listeners after idleMs, and pickToMakeRoom prefers exactly the chats without listeners. Sequence: the user presses Edit, the page closes before the reply, and the item becomes `kept`. The chat then reaches the idle limit, is ended to make room, or its process exits before a page returns, and the entry is discarded. The history cannot bring the message back, because a cancelled message leaves only a `queue-operation` line and no user line (the plan's own probe). The message disappears without a trace, in exactly the situation the kept state was built for. The test 'still work after the process ended' uses a bare ChatSession and never goes through the manager's discard. This limit is not listed under 'Built differently from the plan'.",
+          "suggestion": "Carry undelivered kept messages over to the task's next entry (EndedHints already carries a notice that way), or do not discard an entry that holds one. Otherwise state the limit in the plan and the criterion: 'kept until the chat is ended or the server restarts'.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "server/src/chat/chat-take-back.ts",
+          "line": null,
+          "finding": "Claim under doubt: (1) A cancelled message is never shown as run, in every order, including when the control response never comes. — cancelledAnnounced() returns early while a request is open (chat-take-back.ts:66) and does not record that the CLI announced `cancelled`. If the control response then never arrives, processEnded() (lines 126-130) settles the request as `unavailable` and deletes the record, and UserMessages.ended() has already cleared `queued`. The same happens if the response is an error. Sequence: take_back, `command_lifecycle cancelled`, process exit or Stop/End before the response. The bubble then looks like an ordinary delivered message with no 'Not sent' and no Restore, although the CLI said it was cancelled. Remove likewise leaves the message visible. T-5 makes the announcement alone sufficient evidence when nobody asked, so having asked must not make it weaker. The tests feed `cancelled` only together with a following answer, and 'the process ending first' has no announcement. On the real CLI the two lines are normally close together, so the window is small; the stand-in's [slow-take-back] opens it for 2.5 s.",
+          "suggestion": "Remember the announcement on the open request. When the request closes without `cancelled: true` (process end, error, `cancelled: false`) and the announcement was seen, take the item (`kept` for Edit, `hidden` for Remove) instead of settling it. Add a test: announce, then end().",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "server/src/chat/chat-confirm.ts",
+          "line": null,
+          "finding": "Claim under doubt: Waiting state and actions stay correct with several waiting messages; a waiting slash command 'takes the same path as the tests above' (completeness ledger). — A replay or `started` line for one own uuid still confirms every older message by position: ConfirmLedger.started() calls confirmAt(at), which splices 0..at and clears `queued` on all of them (chat-confirm.ts:44-48, 90-92). If the CLI takes a newer message first, the older one loses its waiting line and both actions while it still waits, and ask() answers 'already_started' (chat-take-back.ts:83), which is false. It is also gone from `sent`, so hasUnconfirmedSend() no longer reports it. The mid-turn pickup shown by the probe makes this order plausible: if Claude Code does not take a slash command at a tool boundary but does take a plain text queued behind it, '/compact' followed by 'also do X' triggers it. I did not verify that CLI behaviour, and the plan lists 'a waiting slash command' as not probed. The ledger row nevertheless says `covered-by-existing-test`, and no listed test sends a waiting slash command. The stand-in cannot reveal it, because its `pickup` always takes the first queued entry, slash command or not. No message is lost, but the user is told something untrue and cannot take the message back.",
+          "suggestion": "Once honoursUuids is true, confirm only the message the uuid names and leave older ones waiting until their own `started`, `cancelled` or process end. Alternatively, probe '/compact' plus a plain text behind a tool turn on the real CLI and record the order. Correct the ledger row either way.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/chat/chat-manager.ts",
+          "line": null,
+          "finding": "Claim under doubt: (4) Every take-back request gets exactly one reply carrying the item id (T-10). — ChatManager.handle() refuses before the frame reaches TakeBack when the entry was replaced or is being discarded (chat-manager.ts:127-128), and chat-ws.ts:124 does the same when there is no session. The asker then gets a generic `error` frame with code session_ended. errorFrame() adds an id only for `send`, so the page shows a general problem line and no note at the bubble. The bubble does not get stuck, because takingBack was never set and the socket reconnects, so this is a deviation from the stated contract and not a deadlock.",
+          "suggestion": "Answer a refused take_back with {type:'take_back', id, result:'unavailable'}, or record the exception in the plan.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-23T12:25:01.723070+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "a87585535ce9bb6d5677abf68694b50472099a6f",
+      "payload_sha256": "cf3c4ad8e2ef58f804b34955b12aa2b3b9edbb23f8f79eddb16174fa86eb88a9",
+      "payload_reviewed_commit": "a87585535ce9bb6d5677abf68694b50472099a6f"
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 9,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/src/components/chat/chatGroups.ts (the `case \"user\": if (item.takenBack === \"hidden\") break;` line)",
+          "line": null,
+          "finding": "A hidden user item `break`s without calling `close()`, so whatever group was open before the hidden message stays open and the row after it merges into that group. In the common case the neighbours belong to the same turn so merging is arguably right, but a hidden message sitting between two different turns (e.g. between a pending question card and the next turn's text) will silently regroup rows that were previously separated.",
+          "suggestion": "Call `close()` before the `break` (or verify with a visual test that grouping across a hidden position is intended).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "server/src/chat/chat-confirm.ts (`started(uuid, onlyQueued)`)",
+          "line": null,
+          "finding": "confirmedThisTurn` is set to `true` before checking `at >= 0`, so a `started` line (or an own replay, `onlyQueued=false`) for a uuid that is no longer in `sent` — already confirmed and removed, which is the normal order for a queued message (`started` arrives before the replay) — re-marks the turn as confirmed without matching anything. It is harmless in that order because the flag is already true, but if the ledger ever uses `confirmedThisTurn` to decline confirming a second message in the same turn, a stray `started`/replay for an already-confirmed uuid could wrongly block that. Move the assignment inside `if (at >= 0)` (and keep a deliberate comment if the \"its turn must confirm nothing else\" behaviour for a re-announced uuid is intended).",
+          "suggestion": "if (at >= 0) { this.confirmedThisTurn = true; this.confirmAt(at); }` unless the current semantics are deliberately pinned by a test.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/chat-take-back.spec.ts (the `open` helper's `pane-tab-terminal` click with `.catch(() => undefined)`)",
+          "line": null,
+          "finding": "On the phone project the helper swallows a failed tab click; if the terminal tab stops existing or is renamed, the phone tests will silently run against the chat tab anyway and pass while testing something other than the intended phone layout. Not a wrong-behaviour bug, but it hides a broken precondition.",
+          "suggestion": "Let the failure surface (assert the tab is visible before clicking), or drop the click if the chat is already the default tab on phone.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/chat/chat-take-back.ts (`ask`, kept+edit branch)",
+          "line": null,
+          "finding": "After a page acknowledges one kept message (`take_back_done` → `hide`), a second page that had also pressed Restore on the same item gets `unavailable` because the record is gone — but its bubble is simultaneously hidden by the broadcast patch, so the text is not lost. This is consistent with T-3, but it relies on the `item_updated` broadcast arriving; worth one unit assertion that the second asker's bubble disappears at the same moment (the existing test only covers asker-gone → restore → remove, not two simultaneous restorers).",
+          "suggestion": "Add a case to `chat-take-back.test.ts`: two `take_back` asks on a kept item, first acked, second answered `unavailable` and the item hidden for both.  Security: nothing of concern — item ids are validated against existing items, only still-waiting or kept own messages can be patched, hidden-item text is cleared server-side, and no untrusted input reaches a sensitive sink. The frame parser rejects malformed `take_back`/`take_back_done` shapes.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": null,
+          "line": null,
+          "finding": "Two pages can restore the same kept message before either acknowledgement reaches the server. Both receive the text and images, so both drafts can contain the same message. The two-page test covers a single Edit request and misses concurrent Restore requests.",
+          "suggestion": "Reserve the hand-back for one page and require its delivery token in the acknowledgement. Release the reservation if delivery fails or the page disconnects before acknowledging.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": null,
+          "line": null,
+          "finding": "The UUID limit can evict a message that is still waiting. During a long turn, a message followed by 2,000 newer sends loses its UUID mapping even though its bubble still offers Edit and Remove. The server then reports “already started” without asking Claude Code. A subsequent lifecycle announcement for that UUID can also fall through to the remote-message handler.",
+          "suggestion": "Keep UUID mappings for waiting messages and open cancellation requests. Apply the retention limit only to settled messages.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": null,
+          "line": null,
+          "finding": "On a CLI that confirms sends through UUID-less replays or turn-end inference, the confirmation ledger settles but the take-back module retains the full original text and image paths until the process ends. Long-lived sessions can therefore accumulate these payloads even after the conversation budget has evicted their visible text.",
+          "suggestion": "Reclaim payloads for settled items while retaining records needed for open requests and kept hand-backs. Add coverage for many UUID-less confirmations in one process.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": null,
+          "line": null,
+          "finding": "The text-prefix filter discards messages even when the attachment explicitly says `origin.kind: \"human\"`. A user who pastes a block beginning with `<task-notification>` or `[Subagent hand-back]` can see it run mid-turn and then lose it from the conversation after restart.",
+          "suggestion": "Treat an explicit human origin as authoritative and use the attachment’s origin fields to reject non-human or ambiguous entries. Add a test for a human-authored prompt that begins with a notification marker.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": null,
+          "line": null,
+          "finding": "The taken-back client ID check runs after image validation. A retry whose attachment has since disappeared can receive `image_not_allowed` instead of the `message_taken_back` code that T-11 requires to settle the retry.",
+          "suggestion": "Check the taken-back client ID before revalidating the retried payload. Cover a retry with an attachment that was valid on the original send and has since been removed.  Overall assessment: ship-with-fixes. The core cancellation flow is in place, but restore coordination, UUID retention, and history filtering need fixes before release. I reviewed the supplied diff and specification; workspace access was blocked, so I could not inspect `ac.json` separately or rerun the tests.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T12:25:02.418218+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] Overall this is an unusually careful implementation: the amendments T-1..T-18 are all visibly implemented (own-uuid guard before the remote rule, replay/started evidence rules, kept-vs-hidden item states, the no-timer server with a page-side late note, the reply routing through the frame context, the repeated-send code, the budget eviction guard, the history mapping with origin discrimination), and both the unit and browser tests assert behavior, not just calls. I looked hard for the failure modes the spec itself calls out and did not find them violated. Remaining findings are low severity.\n\n- Category: edge-case\n  Severity: low\n  File: client/src/components/chat/chatGroups.ts (the `case \"user\": if (item.takenBack === \"hidden\") break;` line)\n  Finding: A hidden user item `break`s without calling `close()`, so whatever group was open before the hidden message stays open and the row after it merges into that group. In the common case the neighbours belong to the same turn so merging is arguably right, but a hidden message sitting between two *different* turns (e.g. between a pending question card and the next turn's text) will silently regroup rows that were previously separated.\n  Suggestion: Call `close()` before the `break` (or verify with a visual test that grouping across a hidden position is intended).\n\n- Category: bug\n  Severity: low\n  File: server/src/chat/chat-confirm.ts (`started(uuid, onlyQueued)`)\n  Finding: `confirmedThisTurn` is set to `true` before checking `at >= 0`, so a `started` line (or an own replay, `onlyQueued=false`) for a uuid that is no longer in `sent` — already confirmed and removed, which is the *normal* order for a queued message (`started` arrives before the replay) — re-marks the turn as confirmed without matching anything. It is harmless in that order because the flag is already true, but if the ledger ever uses `confirmedThisTurn` to *decline* confirming a second message in the same turn, a stray `started`/replay for an a […truncated]\n\n[openai] - Category: bug\n- Severity: medium\n- `server/src/chat/chat-take-back.ts:78`\n- Finding: Two pages can restore the same kept message before either acknowledgement reaches the server. Both receive the text and images, so both drafts can contain the same message. The two-page test covers a single Edit request and misses concurrent Restore requests.\n- Suggestion: Reserve the hand-back for one page and require its delivery token in the acknowledgement. Release the reservation if delivery fails or the page disconnects before acknowledging.\n\n- Category: spec\n- Severity: medium\n- `server/src/chat/chat-take-back.ts:49`\n- Finding: The UUID limit can evict a message that is still waiting. During a long turn, a message followed by 2,000 newer sends loses its UUID mapping even though its bubble still offers Edit and Remove. The server then reports “already started” without asking Claude Code. A subsequent lifecycle announcement for that UUID can also fall through to the remote-message handler.\n- Suggestion: Keep UUID mappings for waiting messages and open cancellation requests. Apply the retention limit only to settled messages.\n\n- Category: regression\n- Severity: medium\n- `server/src/chat/chat-take-back.ts:47`\n- Finding: On a CLI that confirms sends through UUID-less replays or turn-end inference, the confirmation ledger settles but the take-back module retains the full original text and image paths until the process ends. Long-lived sessions can therefore accumulate these payloads even after the conversation budget has evicted their visible text.\n- Suggestion: Reclaim payloads for settled items while retaining records needed for open requests and kept hand-backs. Add coverage for many UUID-less confirmations in one process.\n\n- Category: spec\n- Severity: medium\n- `server/src/chat/chat-history-queued.ts:21`\n- Finding: The text-prefix filter discards messages even when the attachment explicitly says `origin.kind: \"human\"`. A user who pastes a block beginning with `<ta […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
     },
     "spec": {
       "review_type": "spec",
