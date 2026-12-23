@@ -195,6 +195,7 @@ See `iterate-2026-12-23-chat-edit-waiting-message/ac.json` (five added).
 - **Point 9, the "already started" note:** in the usual order the replay arrives before the `cancelled: false` answer, so the bubble has stopped waiting when the note is due and the planned rule ("the note goes when the bubble stops waiting") would never show it. Built: a note that arrives while the bubble waits goes when waiting ends; one that arrives after stays until that turn ends.
 - **Two client requests instead of one:** `take_back` and `take_back_done` (the acknowledgement of T-3).
 - **Other errors than "not supported"** read "Claude Code could not take this message back".
+- **The stdin line of a user message** carries `session_id` beside `uuid` (the real Claude Code expects the pair; pinned by a unit test).
 - **Live contract test** lives in its own file `chat-cli-contract-take-back.live.test.ts` (listed in `scripts/live-test-manifest.ts` and `docs/live-tests.md`); the existing live file is unchanged.
 
 ## Confidence Calibration
@@ -217,7 +218,7 @@ See `iterate-2026-12-23-chat-edit-waiting-message/ac.json` (five added).
 | A hand-back never overwrites a pending or armed send; ten images at most | tested | `ChatPane.takeback.test.tsx` "waits while a send is pending ...", "waits while a send is armed ...", "keeps ten images at most ..." |
 | The stand-in CLI behaves as the probes measured | tested | `chat-fake-claude.take-back.test.ts` (3 tests) |
 | The real Claude Code keeps the contract | tested (live, on demand) | `chat-cli-contract-take-back.live.test.ts`, 2 passed on 23 December 2026 against 2.1.357 |
-| The composition: page, server, engine and stand-in CLI together | tested (integration) | the seven browser tests of `chat-take-back.spec.ts` |
+| The composition: page, server, engine and stand-in CLI together | tested (integration) | the nine browser tests of `chat-take-back.spec.ts` |
 | Take back while Remote Control is connected | untestable (`requires-external-nondeterministic-service`) | needs the Remote Control bridge and a phone; the actions stay offered (T-18) and the answer is honoured whatever it is |
 | Several waiting messages, the newer one started first: the older one keeps waiting and keeps its actions | tested | `chat-take-back.test.ts` (out-of-order start), browser `chat-take-back.spec.ts` with the stand-in switch `[newest-first]` |
 | A hand-back is delivered once: double press, two pages, lost acknowledgement | tested | `chat-take-back.test.ts` (two Restore requests before the acknowledgement, one page and two pages), `ChatPane.takeback.test.tsx` (two hand-backs for one message) |
@@ -240,3 +241,12 @@ Code review at a87585535: reject. Doubt review: five doubts. External code revie
 - **Known limit, accepted:** if an acknowledgement is lost and the user empties the field before pressing Restore again on the same page, the page only acknowledges and the text is not put in a second time. It needs a lost frame, a manual clearing of the field and a second press; the alternative (putting the text in again) is the duplication fixed above.
 - **Order of work, for the record:** the server fixes of this round were written before their tests; the builder then showed the new tests red against the committed sources in a scratch copy (16 failed).
 - **Live contract test** against Claude Code 2.1.357 after the fixes: 2 passed.
+
+### Confirming round at 3ee39c0a7 (after the merge of main) and second round of fixes
+Spec review: pass (three low notes). Code review: pass (one low). Doubt review: one medium, four low. These three replies were written in a shape the recorder does not take (my prompt named the wrong keys); they are kept as candidates and the final round is the recorded one. Fixes in commits ce74cb338, a84f36794, e0135f9cf and the wording commit after them.
+- **Medium, fixed (doubt):** a message that still waited when the Claude Code process ended looked like a sent message and vanished when the chat entry was rebuilt, because it never ran. Once Claude Code has named one of our uuids, such a message becomes "Not sent" with Restore and Remove at process end and is carried to the next entry; an open Remove is fulfilled, an open Edit hands the text back to its page or keeps the message. Probe against Claude Code 2.1.357 on 23 December 2026: a message that was enqueued and never started does not run when the session is resumed, so Restore cannot send it twice. Without a named uuid the earlier behaviour stays.
+- **Low, fixed (doubt):** a hand-back held behind a pending send is dropped when the message is removed meanwhile, on this page or another.
+- **Low, fixed (doubt, spec):** Restore answered `busy` shows the quiet note "This message is being restored" on the "Not sent" bubble. The wording names no page, because the reservation can also be this page's own.
+- **Low, fixed (doubt):** the end of a turn started from the phone resets the per-turn confirmation flag, so a later idle command is confirmed and the chat can rest.
+- **Low, fixed (code):** a hand-back whose reply arrives together with the closed connection is not stored; the text stays kept on the server.
+- **Known limit, accepted (doubt):** if a page has put the text into its field and loses its connection before its acknowledgement arrives, another page can restore the same text before the first reconnects; the text is then in two fields. The server cannot tell this from a page that never received the text, and no text is lost.

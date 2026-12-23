@@ -71,7 +71,7 @@ describe("Restore answered busy", () => {
     open([msg({ queued: false, takenBack: "kept" })]);
     fireEvent.click(screen.getByTestId("chat-restore"));
     update([msg({ queued: false, takenBack: "kept" })], [reply({ result: "busy" })]);
-    expect(screen.getByTestId("chat-take-back-note")).toHaveTextContent("This message is being restored on another page");
+    expect(screen.getByTestId("chat-take-back-note")).toHaveTextContent("This message is being restored");
     up([msg({ queued: false, takenBack: "kept" })], meta("idle"), { takeBacks: [reply({ result: "busy" })], turnsEnded: 1 });
     rerenderPane();
     expect(q("chat-take-back-note")).toBeNull();
