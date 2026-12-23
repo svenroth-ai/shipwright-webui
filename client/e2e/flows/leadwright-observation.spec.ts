@@ -51,7 +51,8 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   await expect(page.getByTestId("inbox-header-count")).toContainText("1 open");
   await page.getByRole("button", { name: "Review learnings" }).click();
   const dialog = page.getByRole("dialog", { name: "Pending learnings" });
-  await expect(dialog.getByRole("button", { name: /Countersign proposal/ })).toHaveCount(1);
+  await expect(dialog.getByRole("button", { name: /Approve proposal/ })).toHaveCount(1);
+  await dialog.getByText(/^Evidence details/).click();
   await dialog.getByRole("button", { name: "Check original" }).click();
   await expect(dialog.getByText("Original synthetic operator text")).toBeVisible();
   await expect(dialog.getByText("Preceding assistant context (untrusted)")).toBeVisible();

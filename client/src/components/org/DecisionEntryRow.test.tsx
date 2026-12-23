@@ -1,6 +1,8 @@
 import { render, screen, within, cleanup } from "@testing-library/react";
 import { describe, it, expect, afterEach } from "vitest";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
 import { DecisionEntryRow } from "./DecisionEntryRow";
 import type { ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 
@@ -16,7 +18,7 @@ function entry(inner: string[], evidence: string | null): ProposedDecisionEntry 
 }
 
 function renderRow(e: ProposedDecisionEntry) {
-  render(<ul><DecisionEntryRow rowKey="k0" entry={e} status={{ kind: "idle" }} onCountersign={() => {}} onReject={() => {}} isRepeat={false} /></ul>);
+  render(<QueryClientProvider client={new QueryClient()}><ul><DecisionEntryRow rowKey="k0" entry={e} status={{ kind: "idle" }} onCountersign={() => {}} onReject={() => {}} isRepeat={false} /></ul></QueryClientProvider>);
   return screen.getByTestId("org-decisions-proposed-entry-k0");
 }
 
@@ -49,7 +51,7 @@ describe("DecisionEntryRow structured view", () => {
   // @covers FR-01.71
   it("exposes the entry as a named list item and the button with a descriptive name", () => {
     renderRow(entry(["Digest."], "a1b2c3d4:2026-11-19T16:02:11Z:14"));
-    expect(screen.getByRole("listitem", { name: /Proposal from 2026-11-20T09:15:00.000Z — acme-lead/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Countersign proposal from acme-lead at 2026-11-20T09:15:00.000Z" })).toBeEnabled();
+    expect(screen.getByRole("listitem", { name: "Proposal from acme-lead at 2026-11-20T09:15:00.000Z" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve proposal from acme-lead at 2026-11-20T09:15:00.000Z" })).toBeEnabled();
   });
 });

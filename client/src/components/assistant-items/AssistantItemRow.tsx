@@ -99,7 +99,7 @@ export function AssistantItemRow({ profile = false, item, onOpen, selected = fal
               </h3>
             </div>
             {(!profile || item.kind !== "message" || !item.messageToName || showsReason(item)) && <p className="rowc-excerpt">
-              <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} className="rowc-who" data-testid={`inbox-assistant-item-open-${key}`}>
+              <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} state={profile ? undefined : { from: "/inbox" }} className="rowc-who" data-testid={`inbox-assistant-item-open-${key}`}>
                 {item.assistantName}
               </Link>{" "}
               {itemSentence(item, { above: pair })}

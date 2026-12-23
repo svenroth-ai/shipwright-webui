@@ -53,10 +53,10 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
   const learning = view.fenced && !!view.proposedLine && isLearningEntry(entry.block);
 
   const provenance = (
-      <dl className={`grid gap-x-3 gap-y-0.5 text-[12px] ${compactLearning ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-[auto_1fr]"}`} style={MUTED}>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[12px]" style={MUTED}>
         <dt>Lead</dt>
         <dd data-testid={`org-decisions-proposed-lead-${rowKey}`}>{entry.leadId}</dd>
-        {compactLearning && <><dt>Proposed</dt><dd><time dateTime={entry.timestamp}>{entry.timestamp}</time></dd></>}
+        <dt>Proposed</dt><dd><time dateTime={entry.timestamp}>{entry.timestamp}</time></dd>
         {view.beat !== null && (
           <>
             <dt>Beat</dt>
@@ -99,9 +99,9 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
           ) : <p role="alert" className="org-meta">This review request is missing valid review text or an observation quote.</p>}
         </div>
       ) : lineSlot ?? (view.fenced ? (view.proposedLine === "" ? null : learning ? (
-        <LearningLabelView ruleFirst={compactLearning} line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
+        <LearningLabelView ruleFirst line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
       ) : (
-        <p className="whitespace-pre-wrap break-words text-[12px] font-medium" data-testid={`org-decisions-proposed-line-${rowKey}`}>
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm font-medium" data-testid={`org-decisions-proposed-line-${rowKey}`}>
           {view.proposedLine}
         </p>
       )) : (
@@ -109,25 +109,22 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
           <DocumentMarkdown text={entry.body} />
         </div>
       ))}
-      {compactLearning ? (
-        <p className="org-meta [overflow-wrap:anywhere]" data-testid={`org-learning-source-${rowKey}`}>
-          <LearningSourceSummary source={view.source} />
-        </p>
-      ) : provenance}
-
-      {showOriginal && view.source.kind === "known" && (
-        <OriginalObservationView key={blockDigest(entry.block)} entry={entry} quote={view.evidenceQuote} />
-      )}
-      {record !== null && view.evidenceQuote !== null && (
-        <OperatorWordsEvidence rowKey={rowKey} form={record.form} pointer={record.pointer} quote={view.evidenceQuote} />
-      )}
-
-      {compactLearning ? (
-        <details className="min-w-0">
-          <summary className="btn-outline btn-row-level cursor-pointer">Evidence details{view.quotes.length > 0 ? ` (${view.quotes.length} ${view.quotes.length === 1 ? "quote" : "quotes"})` : ""}</summary>
-          <div className="mt-2 grid gap-2 [overflow-wrap:anywhere]">{provenance}{quotes}</div>
-        </details>
-      ) : quotes}
+      <p className="org-meta [overflow-wrap:anywhere]" data-testid={`org-learning-source-${rowKey}`}>
+        <LearningSourceSummary source={view.source} />
+      </p>
+      <details className="min-w-0">
+        <summary className="btn-outline btn-row-level cursor-pointer">Evidence details{view.quotes.length > 0 ? ` (${view.quotes.length} ${view.quotes.length === 1 ? "quote" : "quotes"})` : ""}</summary>
+        <div className="mt-2 grid gap-2 [overflow-wrap:anywhere]">
+          {provenance}
+          {showOriginal && view.source.kind === "known" && (
+            <OriginalObservationView key={blockDigest(entry.block)} entry={entry} quote={view.evidenceQuote} />
+          )}
+          {record !== null && view.evidenceQuote !== null && (
+            <OperatorWordsEvidence rowKey={rowKey} form={record.form} pointer={record.pointer} quote={view.evidenceQuote} />
+          )}
+          {quotes}
+        </div>
+      </details>
     </div>
   );
 }

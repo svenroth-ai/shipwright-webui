@@ -100,9 +100,9 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
       onOpenChange={onOpenChange}
       testId="org-decisions-proposed-modal"
       closeTestId="org-decisions-proposed-close"
-      title={hasPluginReview ? "Pending proposals" : learningOnly ? "Pending learnings" : "decisions-proposed.md"}
-      subtitle={hasPluginReview ? "Plugin review requests and learning proposals." : learningOnly ? "Learning proposals for your review." : "Waiting decisions."}
-      mono={!learningOnly}
+      title={hasPluginReview ? "Pending proposals" : learningOnly ? "Pending learnings" : "Pending decisions"}
+      subtitle={hasPluginReview ? "Plugin review requests and learning proposals." : learningOnly ? "Learning proposals for your review." : "Review proposed wording and evidence before deciding."}
+      size="max-h-[80vh] w-[min(900px,92vw,var(--safe-w))]"
       icon={<Inbox size={14} className="shrink-0 text-[var(--color-accent,#857568)]" aria-hidden="true" />}
     >
           <div className="min-h-0 flex-1 overflow-auto p-4">

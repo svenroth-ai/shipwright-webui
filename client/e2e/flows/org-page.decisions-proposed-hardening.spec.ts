@@ -68,7 +68,7 @@ test.describe("Org page - proposals window hardening", () => {
     writeFileSync(PROPOSED_PATH, entry(TS1, "use-weekly-digest", "Send one digest per week.", "session 9z9z0000 at 2026-11-19T16:02:11Z, message 99"), "utf8");
     await page.getByTestId(`org-decisions-proposed-countersign-${row}`).click();
     // The refetch put the rewritten version under the row: it is marked, and no decision is possible until it is acknowledged.
-    await expect(page.getByTestId(`org-decisions-proposed-changed-${row}`)).toContainText("This proposal changed since you opened it — reload");
+    await expect(page.getByTestId(`org-decisions-proposed-changed-${row}`)).toContainText("Review the current wording before deciding");
     await expect(page.getByTestId(`org-decisions-proposed-countersign-${row}`)).toBeDisabled();
     await expect(page.getByTestId(`org-decisions-proposed-evidence-${row}`)).toContainText("9z9z0000"); // refetched
     expect(existsSync(LOGGED_PATH)).toBe(false);

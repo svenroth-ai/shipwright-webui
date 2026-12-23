@@ -83,7 +83,7 @@ export function FoldReminders({ reminders, error }: { reminders: LearningFoldRem
           <div className="inbox-banner-body">
             <b>{r.assistantName}</b> has five or more learnings awaiting review.
           </div>
-          <Link to={`/org/assistants/${encodeURIComponent(r.assistantId)}`} className="inbox-banner-link" aria-label="Open to review learnings" data-testid={`inbox-fold-reminder-open-${r.assistantId}`}>
+          <Link to={`/org/assistants/${encodeURIComponent(r.assistantId)}`} state={{ from: "/inbox" }} className="inbox-banner-link" aria-label="Open to review learnings" data-testid={`inbox-fold-reminder-open-${r.assistantId}`}>
             <BannerLabel full="Open to review" short="Review" />
           </Link>
         </div>

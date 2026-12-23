@@ -79,7 +79,7 @@ export function AssistantItemDialog({ item, onClose, profile = false }: { profil
       </div>
       <dl className="detail-facts">
         <DetailFact label={message ? "From" : "Assistant"}>
-          <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} className="font-semibold text-[var(--link,#0b6355)] underline hover:text-[var(--link-hover,#084c42)]">
+          <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} state={profile ? undefined : { from: "/inbox" }} className="font-semibold text-[var(--link,#0b6355)] underline hover:text-[var(--link-hover,#084c42)]">
             {item.assistantName}
           </Link>
         </DetailFact>
