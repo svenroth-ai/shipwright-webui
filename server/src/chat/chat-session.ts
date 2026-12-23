@@ -15,9 +15,8 @@ import type { OlderCursor } from "./chat-history-load.js";
 import { CHAT_LIMITS, clipBytes } from "./chat-limits.js";
 import { assertNotClear } from "./chat-clear-check.js";
 import { CommandState } from "./chat-command-state.js";
-import { AcceptedIds } from "./chat-accepted-ids.js";
-import { ConfirmLedger } from "./chat-confirm.js";
-import { encodeInitialize, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
+import { UserMessages } from "./chat-user-messages.js";
+import { encodeInitialize, type CliEvent } from "./chat-protocol.js";
 import { ChatControls, type ControlKind } from "./chat-session-controls.js";
 import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
 import { CliEventReducer, type SessionSignal } from "./chat-reducer.js";
@@ -39,10 +38,10 @@ export class ChatSession {
   private readonly controls = new ChatControls();
   /** The slash commands on offer (unit 3b). */
   readonly cmds = new CommandState((commands) => this.emit({ type: "commands", commands }), () => this.now());
-  private readonly ledger = new ConfirmLedger((id) => { const i = this.byId.get(id); if (i?.kind === "user" && i.queued) this.patch(id, { queued: false }); });
+  /** The messages of the user: what the CLI confirmed, and taking a waiting one back (chat-user-messages.ts). */
+  readonly msgs: UserMessages = new UserMessages(this);
   /** The session id the task is bound to; a start line with another one ends the chat (E-7). */
   boundSessionId: string | null = null;
-  private readonly accepted = new AcceptedIds();
   private seq = 0;
   private readonly budget = new SessionBudget();
   private diagnosticItems = 0;
@@ -57,17 +56,17 @@ export class ChatSession {
   private seeded = 0;
   private older: OlderCursor | null = null; // where the conversation before the seed ends (set with the seed)
 
-  constructor(readonly taskId: string, private readonly now: () => number = Date.now) {}
+  constructor(readonly taskId: string, readonly now: () => number = Date.now) {}
 
   // ---- meta, frames --------------------------------------------------------------------------
   meta(): ChatMeta {
-    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...(this.endedReason ? { endedReason: this.endedReason } : {}) };
+    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...(this.msgs.takeBack.unsupported ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}) };
   }
 
   get currentSeq(): number { return this.seq; }
   get isEnded(): boolean { return this.status === "ended"; } get isRunning(): boolean { return this.status === "running"; }
   getItem(id: string): ChatItem | undefined { return this.byId.get(id); }
-  hasUnconfirmedSend(): boolean { return this.ledger.awaiting; } // a written message the CLI has not confirmed: a turn is starting (R-19b)
+  hasUnconfirmedSend(): boolean { return this.msgs.awaiting; } // a written message the CLI has not confirmed: a turn is starting (R-19b)
   hasPending(): boolean { return this.items.some((i) => (i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending"); }
 
   snapshot(): ChatServerFrame {
@@ -148,6 +147,9 @@ export class ChatSession {
     }
   }
 
+  /** A change of the meta that is not a change of the status. */
+  emitStatus(): void { this.emit({ type: "status", meta: this.meta() }); }
+
   setStatus(status: ChatStatus): void {
     if (this.status === "ended" || this.status === status) return;
     this.status = status;
@@ -178,18 +180,13 @@ export class ChatSession {
   takeControl(requestId: string): ControlKind | undefined { return this.controls.take(requestId); }
 
   /** A user line the CLI printed, and the end of a turn: which message of ours it confirms (E-10). */
-  userLine(replay: boolean, text: string | null): void { this.ledger.userLine(replay, text); }
-  turnEnded(localCommand: string | null = null): void { this.ledger.turnEnded(localCommand); }
+  userLine(replay: boolean, text: string | null): void { this.msgs.ledger.userLine(replay, text); }
+  turnEnded(localCommand: string | null = null): void { this.msgs.ledger.turnEnded(localCommand); }
 
   /** The `initialize` request that asks the CLI for its command list (E-1); its answer is read by the reducer. */
   requestCommands(): string { return encodeInitialize(this.cmds.ask()); }
   /** The write of that request failed: it is no longer pending. */
   cancelCommands(): void { this.cmds.cancelAsked(); }
-
-  clearQueued(): void {
-    this.ledger.clear();
-    for (const i of this.items) if (i.kind === "user" && i.queued) this.patch(i.id, { queued: false });
-  }
 
   expirePending(state: "expired" | "withdrawn" = "expired"): void { for (const i of this.items) if ((i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending") this.patch(i.id, { state }); }
 
@@ -197,21 +194,12 @@ export class ChatSession {
   feed(ev: CliEvent): SessionSignal | null { return this.reducer.handle(ev); }
 
   // ---- the user's side: each returns the stdin line the manager writes ----------------------------
-  hasAccepted(clientId: string): boolean { return this.accepted.has(clientId); }
+  hasAccepted(clientId: string): boolean { return this.msgs.accepted.has(clientId); }
 
   addUserMessage(text: string, imagePaths: string[] = [], clientId?: string): string {
     this.assertLive();
     assertNotClear(text, this.cmds.clearNames); // the second line of E-8: nothing reaches the CLI that clears the conversation
-    if (clientId) this.accepted.add(clientId);
-    const clean = text.trim();
-    const names = imagePaths.map((p) => p.replace(/^.*[\\/]/, ""));
-    const id = `u-${randomUUID()}`;
-    const queued = this.status === "running";
-    this.add({ kind: "user", id, text: clean, ts: this.now(), ...(names.length > 0 ? { images: names } : {}), ...(clientId ? { clientId } : {}), ...(queued ? { queued: true } : {}) });
-    const attach = imagePaths.map((p) => `[Attached image: ${p}]`).join("\n");
-    const written = attach === "" ? clean : `${clean}${clean === "" ? "" : "\n\n"}${attach}`;
-    this.ledger.sentMessage(id, written, queued);
-    return encodeUserMessage(written);
+    return this.msgs.add(text, imagePaths, clientId);
   }
 
   decidePermission(id: string, decision: "allow" | "deny", message?: string, remember = false): string { return decidePermission(this, id, decision, message, remember); }
@@ -261,6 +249,7 @@ export class ChatSession {
     this.status = next;
     this.endedReason = undefined;
     this.controls.clear();
+    this.msgs.revived();
     this.reducer.endSession();
     this.emit({ type: "status", meta: this.meta() });
   }
@@ -273,7 +262,7 @@ export class ChatSession {
       if (i.kind === "tool" && i.status === "running" && i.task?.status !== "running") this.patch(i.id, { status: "error" }); // a running task is settled below
       if ((i.kind === "assistant_text" || i.kind === "thinking") && !i.done) this.patch(i.id, { done: true });
     }
-    this.clearQueued();
+    this.msgs.ended();
     for (const p of stoppedTaskPatches(this.items)) this.patch(p.id, p.patch); // a task cannot outlive its session
     this.reducer.endSession();
     this.st.endSession();

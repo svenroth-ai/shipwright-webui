@@ -16,6 +16,10 @@
 //   team       a background shell and an agent in one activity group; the agent runs ~6 s and has its own transcript file
 //   elsewhere  a Write permission request that is decided elsewhere after ~2.5 s (control_cancel_request); the turn goes on
 //   publish    a repository change, two pull request lines and a notice (each sent twice), then a reply
+//   pickup     a tool runs, then the next waiting message is taken AT THE TOOL BOUNDARY (replay, started, a `queued_command` attachment in the session file) and answered in the same turn
+// A user line with a `uuid` is announced like the real CLI does it (command_lifecycle queued, started, completed) and replayed with that uuid. It waits in a queue
+// while a turn runs, is written to the session file only when it starts, and `cancel_async_message` takes it out of the queue (cancelled: true; false once started).
+// Title switches: "[no-take-back]" answers the cancel with unsupported_request; "[take-late]" starts the message first and then answers cancelled: false.
 // Control requests are answered like the real CLI; an interrupt first withdraws every open request (control_cancel_request, turn ends error_during_execution).
 // `remote_control` on answers with a session address `https://claude.ai/code/session_FIXTURE` and then prints bridge_state ready and connected;
 // a title with "[remote-off-refuse]" refuses the switch-off (the bridge stays up); a task title with "[remote-refuse]" answers it with an error instead, one with "[remote-message]" sends a message "from the phone" 700 ms after connecting
@@ -111,7 +115,7 @@ const commandEcho = (cmd, text) => {
   return `<command-message>${cmd.name}</command-message>\n<command-name>/${cmd.name}</command-name>${args ? `\n<command-args>${args}</command-args>` : ""}`;
 };
 
-async function turn(text) {
+async function turn(text, uuid) {
   if ((flag("--name") ?? "").includes("[hang-start]")) return new Promise(() => {}); // no init: the chat stays "starting"
   interrupted = false;
   const word = text.trim().split(/\s+/)[0];
@@ -128,7 +132,7 @@ async function turn(text) {
   init();
   if (!isLocal(text)) { // the replay sits INSIDE the message's own turn, after its start line (probe, CLI 2.1.353); a local command prints none
     const cmd = typedCommand(text);
-    out({ type: "user", message: { role: "user", content: cmd ? commandEcho(cmd, text) : text }, parent_tool_use_id: null, isReplay: true });
+    out({ type: "user", message: { role: "user", content: cmd ? commandEcho(cmd, text) : text }, parent_tool_use_id: null, ...(uuid ? { uuid } : {}), isReplay: true });
   }
   if (word === "/context") {
     out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "text", text: "Context usage: 12,000 of 200,000 tokens (6%)" }] } });
@@ -177,6 +181,14 @@ async function turn(text) {
     if (waiting.has(requestId)) withdraw(requestId);
     await sleep(1500);
     await say("Decided elsewhere, carrying on.");
+  } else if (word === "pickup") {
+    const toolId = id("toolu");
+    out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Bash", input: { command: "sleep 4", description: "Wait" } }] } });
+    for (let i = 0; i < 300 && !queue.some((q) => q.uuid); i++) await sleep(100);
+    await sleep(2500); // the message stays visibly waiting for a moment
+    out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "done waiting", is_error: false }] } });
+    const picked = takeMidTurn(queue.find((q) => q.uuid)?.uuid);
+    await say(picked === null ? "Nothing was waiting." : `Picked up: ${picked}`);
   } else if (word === "publish") {
     for (const line of publishedLines(process.cwd())) out(line);
     await say("Published.");
@@ -269,18 +281,64 @@ function remoteControl(m) {
   setTimeout(() => {
     if (!bridgeOn) return;
     out({ type: "system", subtype: "bridge_state", state: "connected", bridge_epoch: 1 });
-    if (remoteTitle.includes("[remote-message]")) setTimeout(() => { if (bridgeOn) chain = chain.then(phoneTurn); }, 700);
+    if (remoteTitle.includes("[remote-message]")) setTimeout(() => { if (bridgeOn) enqueue({ run: phoneTurn }); }, 700);
   }, 400);
 }
 
-let chain = Promise.resolve();
+// The CLI's queue: one turn at a time, a message waiting in it can still be cancelled or be taken mid-turn.
+const queue = [];
+const midTurn = [];
+let pumping = false;
+let closing = false;
+const lifecycle = (uuid, state) => { if (uuid) out({ type: "command_lifecycle", command_uuid: uuid, state }); };
+function enqueue(entry) { queue.push(entry); void pump(); }
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  while (queue.length > 0) {
+    const next = queue.shift();
+    if (next.run) await next.run();
+    else {
+      lifecycle(next.uuid, "started");
+      record({ type: "user", message: { role: "user", content: next.content } });
+      await turn(next.content, next.uuid);
+      lifecycle(next.uuid, "completed");
+      for (const uuid of midTurn.splice(0)) lifecycle(uuid, "completed");
+    }
+  }
+  pumping = false;
+  if (closing) process.exit(0);
+}
+/** Takes the waiting message `uuid` into the running turn, as the real CLI does at a tool boundary; returns its text or null. */
+function takeMidTurn(uuid) {
+  const at = queue.findIndex((q) => q.uuid && q.uuid === uuid);
+  if (at < 0) return null;
+  const [entry] = queue.splice(at, 1);
+  out({ type: "user", message: { role: "user", content: entry.content }, parent_tool_use_id: null, uuid: entry.uuid, isReplay: true });
+  lifecycle(entry.uuid, "started");
+  midTurn.push(entry.uuid);
+  record({ type: "attachment", isSidechain: false, timestamp: new Date().toISOString(), attachment: { type: "queued_command", prompt: entry.content, source_uuid: entry.uuid, commandMode: "prompt", rowSource: "local" } });
+  return entry.content;
+}
+function cancel(m) {
+  const uuid = m.request.message_uuid;
+  if (remoteTitle.includes("[no-take-back]")) return out({ type: "control_response", response: { subtype: "error", request_id: m.request_id, error: "Unsupported control request subtype: cancel_async_message", error_code: "unsupported_request" } });
+  if (remoteTitle.includes("[take-late]")) takeMidTurn(uuid); // it has started by the time the cancel arrives
+  const at = queue.findIndex((q) => q.uuid && q.uuid === uuid);
+  if (at < 0) return out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { cancelled: false } } });
+  queue.splice(at, 1);
+  lifecycle(uuid, "cancelled");
+  out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { cancelled: true, message_uuid: uuid } } });
+}
+
 createInterface({ input: process.stdin }).on("line", (line) => {
   let m;
   try { m = JSON.parse(line); } catch { return; }
   if (m.type === "user") {
     const content = typeof m.message?.content === "string" ? m.message.content : "";
-    record({ type: "user", message: { role: "user", content } });
-    chain = chain.then(() => turn(content));
+    const uuid = typeof m.uuid === "string" ? m.uuid : undefined;
+    lifecycle(uuid, "queued");
+    enqueue({ uuid, content });
   } else if (m.type === "control_response") {
     waiting.get(m.response?.request_id)?.(m.response?.response ?? {});
     waiting.delete(m.response?.request_id);
@@ -291,9 +349,10 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       return;
     }
     if (sub === "remote_control") return remoteControl(m);
+    if (sub === "cancel_async_message") return cancel(m);
     if (sub === "interrupt") { interrupted = true; for (const k of Array.from(waiting.keys())) withdraw(k); }
     if (sub === "set_model") model = m.request.model;
     if (sub === "set_permission_mode") mode = m.request.mode;
     out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: sub === "set_model" ? { model } : sub === "set_permission_mode" ? { mode } : sub === "interrupt" ? { still_queued: [] } : {} } });
   }
-}).on("close", () => { chain.then(() => process.exit(0)); });
+}).on("close", () => { closing = true; if (!pumping) process.exit(0); });

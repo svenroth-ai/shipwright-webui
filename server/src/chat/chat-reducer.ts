@@ -59,7 +59,7 @@ export class CliEventReducer {
       case "permission_request": this.onRequest(ev); return null;
       case "control_response": this.onControlResponse(ev); return null;
       case "result": this.onResult(ev); return null;
-      case "remote_command": this.remote.announce(ev.uuid, ev.state); return null; // the connection state itself never reaches the reducer (chat-remote.ts)
+      case "remote_command": if (!this.s.msgs.lifecycle(ev.uuid, ev.state)) this.remote.announce(ev.uuid, ev.state); return null; // our own uuids are never a phone message (T-1); the connection state itself never reaches the reducer (chat-remote.ts)
       case "remote_state": return null;
       case "task": this.tasks.apply(this.s, ev); return null;
       case "background_tasks": this.s.st.setBackground(ev.tasks); return null;
@@ -184,8 +184,9 @@ export class CliEventReducer {
       if (t && t.kind === "tool") this.s.setToolResult(t.id, r.content, r.isError);
     }
     if (ev.toolResults.length > 0) return;
+    if (this.s.msgs.ownReplay(ev)) return; // our own message: matched by its uuid, never by text and never a phone message (T-1)
     if (this.remote.takes(ev)) this.s.add({ kind: "user", id: `u-${randomUUID()}`, text: (ev.text ?? "").slice(0, CHAT_LIMITS.textChars), ts: Date.now(), remote: true }); // from another device: no ledger (R-7)
-    else this.s.userLine(ev.isReplay !== false, ev.text); // the CLI replays a user message when it starts on it (E-10)
+    else if (ev.uuid === undefined || !this.s.msgs.honoursUuids) this.s.userLine(ev.isReplay !== false, ev.text); // the CLI replays a user message when it starts on it (E-10)
   }
 
   private onRequest(ev: Extract<CliEvent, { kind: "permission_request" }>): void {
@@ -213,6 +214,7 @@ export class CliEventReducer {
   }
 
   private onControlResponse(ev: Extract<CliEvent, { kind: "control_response" }>): void {
+    if (this.s.msgs.takeBack.answer(ev)) return; // asked first (T-8)
     const asked = this.s.cmds.take(ev.requestId); // the command list (E-1, E-2): only a valid array inside the window counts
     if (asked !== "none") {
       const set = asked === "ok" && ev.ok ? readCommands(ev.response) : null; // anything else means "no list" and changes nothing

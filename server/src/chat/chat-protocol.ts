@@ -57,7 +57,7 @@ export type CliEvent =
   /** `control_cancel_request`: the CLI no longer waits for the answer to this request (W). */
   | { kind: "request_withdrawn"; requestId: string }
   | { kind: "permission_request"; requestId: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; toolUseId?: string }
-  | { kind: "control_response"; requestId: string; ok: boolean; response: Json | null; error: string | null }
+  | { kind: "control_response"; requestId: string; ok: boolean; response: Json | null; error: string | null; /** e.g. `unsupported_request` */ errorCode?: string | null }
   | { kind: "result"; subtype: string; isError: boolean; usage: CliUsage; costUsd: number | null; durationMs: number | null; text: string | null; /** The `local_command` field of a result for a command answered without a model turn (compact, clear, ...). */ localCommand?: string | null }
   | { kind: "ignored"; reason: string }
   | { kind: "diagnostic"; reason: string; sample: string }
@@ -225,7 +225,7 @@ export function parseCliLine(line: string): CliEvent {
     case "control_response": {
       const r = isObj(m.response) ? m.response : null;
       if (r === null) return { kind: "diagnostic", reason: "control_response without response", sample: "" }; // may quote a Remote Control request: never a sample (R-6)
-      return { kind: "control_response", requestId: str(r.request_id) ?? "", ok: r.subtype === "success", response: isObj(r.response) ? r.response : null, error: str(r.error) };
+      return { kind: "control_response", requestId: str(r.request_id) ?? "", ok: r.subtype === "success", response: isObj(r.response) ? r.response : null, error: str(r.error), errorCode: str(r.error_code) };
     }
     case "result":
       return parseResult(m);
@@ -246,10 +246,13 @@ export function parseCliLine(line: string): CliEvent {
 
 const line = (o: unknown): string => `${JSON.stringify(o)}\n`;
 
-/** A user turn. `content` is the text, with `[Attached image: <path>]` lines for pasted images. */
-export function encodeUserMessage(content: string): string {
-  return line({ type: "user", message: { role: "user", content }, parent_tool_use_id: null });
+/** A user turn. `content` is the text, with `[Attached image: <path>]` lines for pasted images; `uuid` is the id the CLI announces, replays and cancels it by. */
+export function encodeUserMessage(content: string, uuid?: string, sessionId?: string | null): string {
+  return line({ type: "user", ...(uuid ? { uuid, ...(sessionId ? { session_id: sessionId } : {}) } : {}), message: { role: "user", content }, parent_tool_use_id: null });
 }
+
+/** Takes back a message that still waits in the CLI's queue (undocumented, probed on 2.1.357; the live contract test covers it). */
+export const encodeCancelAsyncMessage = (requestId: string, messageUuid: string): string => line({ type: "control_request", request_id: requestId, request: { subtype: "cancel_async_message", message_uuid: messageUuid } });
 
 function respond(requestId: string, response: Json): string {
   return line({ type: "control_response", response: { subtype: "success", request_id: requestId, response } });

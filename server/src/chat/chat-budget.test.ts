@@ -3,9 +3,10 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { STUB_TEXT } from "./chat-budget.js";
+import { SessionBudget, STUB_TEXT } from "./chat-budget.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import { ChatSession } from "./chat-session.js";
+import type { ChatItem } from "./chat-types.js";
 
 const big = (n: number) => "x".repeat(n);
 /** Text whose JSON form is twice its size (every character is a quote or a backslash). */
@@ -90,5 +91,20 @@ describe("the client buffer relation (D1)", () => {
     for (let i = 0; i < 80; i++) s.add({ kind: "assistant_text", id: `a${i}`, text: escapeHeavy(chunk), done: true });
     expect(s.retainedBytes).toBeLessThanOrEqual(CHAT_LIMITS.sessionBudgetBytes);
     expect(Buffer.byteLength(JSON.stringify(s.snapshot()), "utf8")).toBeLessThan(CHAT_LIMITS.clientBufferBytes);
+  });
+});
+
+// @covers FR-01.86
+describe("a message of the user that can still be handed back", () => {
+  // @covers FR-01.86
+  it("is not evicted while it waits or is kept as not sent", () => {
+    const b = new SessionBudget();
+    const items: ChatItem[] = [
+      { kind: "user", id: "a", text: "x".repeat(50), ts: 0, queued: true },
+      { kind: "user", id: "b", text: "y".repeat(50), ts: 0, takenBack: "kept" },
+      { kind: "user", id: "c", text: "z".repeat(50), ts: 0 },
+    ];
+    for (const i of items) b.track(i);
+    expect(b.evict(items, 10).map((p) => p.id)).toEqual(["c"]);
   });
 });

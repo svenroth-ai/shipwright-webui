@@ -13,6 +13,7 @@
  * so an earlier item never collides with one the CLI prints later (E-9).
  */
 import { AGENT_ID_RE } from "../core/session-info/subagent-transcript.js";
+import { queuedUserContent } from "./chat-history-queued.js";
 import type { HistoryLine } from "./chat-history-window.js";
 import { CHAT_LIMITS, clip, clipBytes } from "./chat-limits.js";
 import type { ChatItem } from "./chat-types.js";
@@ -217,6 +218,10 @@ export function mapHistory(lines: readonly HistoryLine[], opts: HistoryOptions =
     b.startLine(at);
     if (o.type === "user") addUser(b, o, now);
     else if (o.type === "assistant") addAssistant(b, o);
+    else if (o.type === "attachment") { // a message picked up mid-turn is no `user` line (T-16)
+      const content = queuedUserContent(o.attachment);
+      if (content !== null) addUser(b, { timestamp: o.timestamp, message: { content } }, now);
+    }
     else if (o.type === "system" && o.subtype === "compact_boundary") b.notice(COMPACTED_TEXT);
     else if (o.type === "system" && o.subtype === "local_command" && typeof o.content === "string") { // a local slash command of a newer CLI: the typed command (E-2)
       const t = userText(o.content);

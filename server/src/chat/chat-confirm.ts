@@ -23,7 +23,7 @@ export const isLocalCommandEcho = (text: string | null): boolean => text !== nul
 const norm = (s: string): string => s.replace(/\s+/g, " ").trim();
 const firstWord = (s: string): string => (s.trim().split(/\s+/)[0] ?? "").toLowerCase();
 
-interface Sent { id: string; text: string; queued: boolean }
+interface Sent { id: string; text: string; queued: boolean; uuid?: string }
 
 export class ConfirmLedger {
   private sent: Sent[] = [];
@@ -33,8 +33,24 @@ export class ConfirmLedger {
   constructor(private readonly unqueue: (id: string) => void) {}
 
   /** A message was accepted and written as `text`; `queued` = it was sent behind a running turn. */
-  sentMessage(id: string, text: string, queued: boolean): void {
-    this.sent.push({ id, text, queued });
+  sentMessage(id: string, text: string, queued: boolean, uuid?: string): void {
+    this.sent.push({ id, text, queued, ...(uuid ? { uuid } : {}) });
+  }
+
+  /**
+   * The CLI names OUR uuid: it has the message (a replay, or a `started` line with `onlyQueued`, which leaves a
+   * message sent while idle to its own replay or turn end). Authoritative, before any text match.
+   */
+  started(uuid: string, onlyQueued: boolean): void {
+    const at = this.sent.findIndex((m) => m.uuid === uuid);
+    if (onlyQueued && !this.sent[at]?.queued) return;
+    this.confirmedThisTurn = true; // also when a `started` line already confirmed it: its turn must confirm nothing else
+    if (at >= 0) this.confirmAt(at);
+  }
+
+  /** The message was taken back: nothing is awaited for it. */
+  forget(id: string): void {
+    this.sent = this.sent.filter((m) => m.id !== id);
   }
 
   /** A message was sent and the CLI has not confirmed it yet (R-19b): its turn is about to start although the status may still say idle. */

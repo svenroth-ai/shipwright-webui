@@ -28,7 +28,7 @@ import { takenReasonOf } from "./chat-facts.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
 import { settingAllowsChat, taskViewOf } from "./task-view.js";
 import { ChatRefusal, type ChatEndReason, type ChatClientFrame } from "./chat-types.js";
-import { handleClientFrame } from "./chat-frames.js";
+import { handleClientFrame, type FrameContext } from "./chat-frames.js";
 import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
 
 interface StartOpts { evict?: boolean; needsConversation?: boolean; cause?: StartCause }
@@ -122,7 +122,7 @@ export class ChatManager {
   }
 
   /** One client frame. Returns an error code to send back, or null. Never throws. */
-  async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession): Promise<ChatRefusal | null> {
+  async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession, reply?: FrameContext["reply"]): Promise<ChatRefusal | null> {
     // A socket bound to a session the registry no longer holds creates nothing: it must reconnect.
     const reg = this.entries.get(taskId);
     if (reg?.session !== bound || reg.discardOnExit) return new ChatRefusal("session_ended", "this chat was closed; reconnect");
@@ -133,6 +133,7 @@ export class ChatManager {
     try {
       await handleClientFrame({
         session: e.session,
+        reply,
         ensureProcess: () => this.ensureProcess(e),
         write: (line) => writeLine(e, line),
         imageOk: (p) => taskImageOk(this.deps, taskId, p),

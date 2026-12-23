@@ -28,7 +28,7 @@ export interface ChatQuestion {
 }
 
 export type ChatItem =
-  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean; clientId?: string; remote?: true }
+  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean; clientId?: string; remote?: true; /** Claude Code is being asked to take it back. */ takingBack?: boolean; /** Taken back: "hidden" is not shown, "kept" reads "Not sent" until its text is back in a field or it is removed. */ takenBack?: "hidden" | "kept" }
   | { kind: "assistant_text"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "thinking"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean; task?: ChatTask; resultMissing?: boolean; inputDropped?: boolean }
@@ -121,6 +121,8 @@ export interface ChatMeta {
   compacting?: boolean;
   /** When the running turn (or the compaction) began, as the server's clock read it (ms since the epoch); absent when nothing runs. */
   turnStartedAt?: number;
+  /** This Claude Code cannot take a waiting message back (absent: it can, as far as we know). */
+  takeBackUnavailable?: boolean;
   /** The server's clock when this meta was made: with `turnStartedAt` the page corrects for a clock that differs from its own (R-8). */
   serverNow?: number;
 }
@@ -149,8 +151,20 @@ export type ChatServerFrame =
   | { type: "commands"; seq: number; commands: ChatCommand[] }
   | { type: "turn_end"; seq: number; ok: boolean; subtype: string; usage: ChatUsage; costUsd: number | null; durationMs: number | null }
   | { type: "error"; code: ChatErrorCode; message: string; clientId?: string }
+  /** Answer to the page that asked to take a message back: no sequence number, sent to that socket only. */
+  | { type: "take_back"; id: string; result: ChatTakeBackResult; handback?: ChatHandback }
   /** Answer to a client `ping`: liveness only, no sequence number (E-1). */
   | { type: "pong" };
+
+/** taken: it never runs; already_started: it runs; unavailable: it cannot be taken back; busy: it is already being asked. */
+export type ChatTakeBackResult = "taken" | "already_started" | "unavailable" | "busy";
+
+/** What goes back into the message field: the text as typed and the stored image paths that are still there. */
+export interface ChatHandback {
+  text: string;
+  images: string[];
+  missingImages: number;
+}
 
 /** Client -> server frames. */
 export type ChatClientFrame =
@@ -158,6 +172,10 @@ export type ChatClientFrame =
   | { type: "permission"; id: string; decision: "allow" | "deny"; message?: string; remember?: boolean }
   | { type: "answer"; id: string; answers: Record<string, string> }
   | { type: "plan"; id: string; decision: "approve" | "keep_planning" }
+  /** A waiting message: edit or remove. A message kept as "Not sent": edit restores it, remove hides it. */
+  | { type: "take_back"; id: string; action: "edit" | "remove" }
+  /** The page has put a handed-back message into its field. */
+  | { type: "take_back_done"; id: string }
   | { type: "stop" }
   | { type: "end" }
   | { type: "set_mode"; mode: string }
@@ -207,6 +225,7 @@ export const CHAT_ERROR_CODES = [
   "chat_still_running",
   "terminal_still_running",
   "too_many_chats",
+  "message_taken_back",
 ] as const;
 export type ChatErrorCode = (typeof CHAT_ERROR_CODES)[number];
 
