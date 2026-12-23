@@ -25,12 +25,13 @@ import { ORG_CHART_QUERY_KEY } from "../../../hooks/useOrgChart";
 /** How often a running intent task's result is asked for. */
 export const CHECK_TASK_POLL_MS = 5_000;
 
-export function useCreateAvailability(enabled: boolean) {
+export function useCreateAvailability(enabled: boolean, confirmOnMount = false) {
   return useQuery({
     queryKey: ["org", "assistants", "create-availability"],
     queryFn: fetchCreateAvailability,
     enabled,
     retry: false,
+    refetchOnMount: confirmOnMount ? "always" : true,
     staleTime: 30_000,
   });
 }

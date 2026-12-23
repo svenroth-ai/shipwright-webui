@@ -1608,6 +1608,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 
 ### FR-01.71 Organization overview for AI leads
 
+- (E) Given the operator opens Org, when the chart and roster have not both confirmed absence, then Org keeps confirmed assistant data visible and withholds first-assistant setup. If a missing chart disagrees with a populated or confirmed roster, Org rechecks the chart automatically. An unresolved load error offers retry. The first-assistant invitation requires confirmed setup and creation availability.
+
 - (E) Given any assigned skill or stage, when the operator opens Its job, then the stored learning focus remains visible and manually editable. Optional Claude questions and an editable draft show the saved line for comparison. Cancel writes nothing. Only explicit acceptance saves against the original revision.
 
 - (E) Given the operator opens Org before or after the first assistant is created, when the page renders, then the chart and roster use light cards with dark text, the group panels preserve a visible deck backdrop on larger screens, and the setup form uses the shared Leadwright form styling. Given an assistant overview or the Watcher wizard is open, when the operator reads the page or edits settings, then reading cards and settings summaries use dark text on a light surface, active stage has a checkmark, and editing forms have distinct sections and visible separators. The Watcher form and assistant edit dialogs use the same light form styling as Task dialogs across desktop and touch layouts, with group headings inside the form sections. Given the operator refreshes sessions in either observation picker, when the catalogue reloads, then it uses the same read permissions and retains the current selection.
