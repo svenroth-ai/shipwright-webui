@@ -162,7 +162,7 @@ it("shares an edited draft with Org, and keeps the same wording after a failed a
   let dialog = within(await screen.findByRole("dialog", { name: "Pending learnings" }));
   fireEvent.click(dialog.getByRole("button", { name: /^Edit line/ }));
   fireEvent.change(dialog.getByLabelText("What should the assistant learn?"), { target: { value: edited } });
-  fireEvent.click(dialog.getByRole("button", { name: "Save draft", exact: true }));
+  fireEvent.click(dialog.getByRole("button", { name: "Save draft" }));
   expect(writes).toBe(0);
   rerender(<QueryClientProvider client={client}><OrgDecisionsProposedModal open onOpenChange={() => {}} /></QueryClientProvider>);
   dialog = within(await screen.findByRole("dialog", { name: "Pending decisions" }));

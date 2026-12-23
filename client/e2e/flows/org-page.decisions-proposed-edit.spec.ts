@@ -86,12 +86,13 @@ test.describe("Org page - edit before approving", () => {
 
 for (const [width, height] of [[390, 844], [820, 1180], [1180, 820], [1440, 900]] as const) {
   test.describe(`Decision proposal at ${width}`, () => {
-    test.use({ viewport: { width, height }, hasTouch: width < 1440, reducedMotion: "reduce" });
+    test.use({ viewport: { width, height }, hasTouch: width < 1440 });
     test.beforeEach(() => writeFixture());
     test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
     // @covers FR-01.71
     test("saves in the tab and independently approves the visible wording", async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/org");
       const open = page.getByTestId("org-shared-doc-view-decisions-proposed.md");
       await open.click();

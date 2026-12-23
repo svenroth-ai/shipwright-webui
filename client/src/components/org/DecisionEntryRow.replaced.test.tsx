@@ -30,7 +30,7 @@ function fixture() {
   return { approve, ui };
 }
 
-const button = (name: string) => screen.getByRole("button", { name, exact: true });
+const button = (name: string) => screen.getByRole("button", { name });
 const edit = () => screen.getByTestId(`org-decisions-proposed-edit-${ROW}`);
 const approve = () => screen.getByTestId(`org-decisions-proposed-countersign-${ROW}`);
 const wording = () => screen.getByLabelText("Line for the decisions log");

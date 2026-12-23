@@ -114,7 +114,7 @@ describe("edit before approving (W4)", () => {
     fireEvent.click(await screen.findByTestId(id("edit")));
     expect(screen.getByLabelText("Line for the decisions log")).toHaveFocus();
     expect(screen.queryByTestId(id("countersign"))).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.getByTestId(id("edit"))).toHaveFocus());
     fireEvent.click(screen.getByTestId(id("countersign")));
     expect(await screen.findByRole("alert")).toHaveTextContent("The line is empty");
