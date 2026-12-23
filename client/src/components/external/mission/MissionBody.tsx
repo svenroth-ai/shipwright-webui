@@ -64,6 +64,8 @@ interface Props {
   /** Raw JSONL from TaskDetailPage's single `useTaskTranscript` poll (rule 4 /
    *  DO-NOT #1). Passed IN so the Mission tab opens NO second poller. */
   transcriptContent: string;
+  /** The head of that JSONL was cut (large session log). */
+  transcriptTruncated?: boolean;
   /** "Open full document" routes to the existing Files & Terminal / SmartViewer
    *  surface (no second viewer). */
   onOpenDocument: () => void;
@@ -80,7 +82,7 @@ interface Props {
  *  whichever rail is mounted (FR-01.68 AC5). */
 const LEGACY_RAIL_KEYS = ["req", "spec", "tests", "review", "commit"] as const;
 
-export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView, onPhoneInfo, shown = true }: Props) {
+export function MissionBody({ task, transcriptContent, transcriptTruncated, onOpenDocument, phoneView, onPhoneInfo, shown = true }: Props) {
   const phone = phoneView !== undefined;
   const { view: taskView } = useTaskViewContext();
   const narrow = useIsCompactViewport();
@@ -124,6 +126,7 @@ export function MissionBody({ task, transcriptContent, onOpenDocument, phoneView
     runId: context?.scenario === "iterate" ? context.runId : undefined,
     context,
     active: shown,
+    truncated: transcriptTruncated,
   });
   const agents = useMissionAgents(shown ? task.taskId : null, task.state, model.feed.cards);
   const closeAgents = agents.setOpen;
