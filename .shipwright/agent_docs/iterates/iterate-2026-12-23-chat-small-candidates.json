@@ -1,0 +1,88 @@
+{
+  "run_id": "iterate-2026-12-23-chat-small-candidates",
+  "date": "2026-12-23T17:50:46.311384Z",
+  "event_at": "2026-12-23T16:40:04.322109+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "branch": "iterate/chat-small-candidates",
+  "spec": ".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-23-chat-small-candidates",
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A conversation whose last turn was cut off while a step ran or before a reply ends with the line 'This turn was interrupted'",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-history-interrupted.test.ts + client/src/components/chat/ChatFeed.interrupted.test.tsx (F0 u9-f2 green)"
+      },
+      {
+        "behavior": "A turn that ended normally, or was stopped by the user, shows no such line",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-history-interrupted.test.ts (F0 u9-f2 green)"
+      },
+      {
+        "behavior": "No line while a terminal of this server or a registered live process other than the chat's own child holds the session; a probe error or a reused pid counts as held",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-session-holder.test.ts (F0 u9-f2 green)"
+      },
+      {
+        "behavior": "A holder probe without an answer within one second on a read counts as held; a file written a moment ago is not judged yet",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-history-load.test.ts (F0 u9-f2 green)"
+      },
+      {
+        "behavior": "A cut off turn not said at the first read is looked at again, at most four times, and a grown conversation is read again so text and line change together",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-history-rejudge.test.ts (F0 u9-f2 green)"
+      },
+      {
+        "behavior": "History read, holder probe, session and feed compose: the line reaches an attached page and is cleared by a new message or a running turn",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-manager.interrupted.test.ts (manager with real session, seeder and rejudge) + client/e2e/flows/chat-turn-interrupted.spec.ts (browser gate)",
+        "category": "integration"
+      },
+      {
+        "behavior": "A chat whose process starts before its earlier conversation was read still shows that conversation",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-manager.history.test.ts (F0 u9-f2 green)"
+      },
+      {
+        "behavior": "At 390 px the knob of an off switch sits inside the switch at the left end, vertically centred, with a 44 px touch target",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-phone-header-guards.spec.ts (browser gate, three projects) + client/src/styles/touch-tablet.test.ts"
+      },
+      {
+        "behavior": "At 600 px the task header neither overflows nor cuts off a control, with terminal and with chat",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/chat-phone-header-guards.spec.ts (browser gate)"
+      },
+      {
+        "behavior": "The phone guard for the Remote Control pill measures the real hit area",
+        "disposition": "tested",
+        "evidence": "client/e2e/flows/V9-mobile-a11y-guards.spec.ts (browser gate)"
+      },
+      {
+        "behavior": "Lookup of a registered process in the real Claude Code registry on this machine",
+        "disposition": "untestable",
+        "reason_code": "requires-external-nondeterministic-service",
+        "evidence": "unit-tested against a stub registry in chat-session-holder.test.ts; the live registry depends on other running Claude processes"
+      }
+    ],
+    "counts": {
+      "testable": 10,
+      "tested": 10,
+      "untestable": 1,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "node client/e2e/isolated-stack.mjs e2e/flows/V9-mobile-a11y-guards.spec.ts e2e/flows/chat-phone-header-guards.spec.ts e2e/flows/chat-turn-interrupted.spec.ts  --project=chromium --project=mobile-chromium --project=tablet-touch",
+    "exit_code": 0,
+    "tests_run": 15,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-small-candidates\\.shipwright\\runs\\iterate-2026-12-23-chat-small-candidates\\surface_verification.log",
+    "timestamp": "2026-12-23T17:49:22.432Z",
+    "attempts": 1
+  }
+}
