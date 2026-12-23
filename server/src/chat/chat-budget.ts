@@ -8,9 +8,9 @@
  * question or plan, a notice and an item still streaming are never evicted.
  */
 import { CHAT_LIMITS } from "./chat-limits.js";
-import type { ChatItem } from "./chat-types.js";
+import { CHAT_STUB_RESULT, type ChatItem } from "./chat-types.js";
 
-export const STUB_RESULT = "[result dropped: the session reached its size limit]";
+export const STUB_RESULT = CHAT_STUB_RESULT;
 export const STUB_TEXT = "[earlier text dropped: the session reached its size limit]";
 
 const bytes = (s: string): number => Buffer.byteLength(s, "utf8");
@@ -79,7 +79,7 @@ export class SessionBudget {
       // A request that has been answered no longer needs its payload (the decision stays visible).
       (i) => ((i.kind === "permission" || i.kind === "plan" || i.kind === "question") && i.state !== "pending" && i.truncated !== true ? stubRequest(i) : null),
       (i) => ((i.kind === "user" || ((i.kind === "assistant_text" || i.kind === "thinking") && i.done)) && i.text !== STUB_TEXT ? { text: STUB_TEXT, truncated: true } : null),
-      (i) => (i.kind === "tool" && i.status !== "running" && Object.keys(i.input).length > 0 ? { input: {}, truncated: true } : null),
+      (i) => (i.kind === "tool" && i.status !== "running" && Object.keys(i.input).length > 0 ? { input: {}, inputDropped: true } : null),
     ];
     for (const pass of passes) {
       for (const i of items) {

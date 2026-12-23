@@ -16,6 +16,7 @@
 @import "./styles/mission-a11y.css";   /* Mission 3px focus ring on light surfaces (V9) */
 @import "./styles/chat-tokens.css"; /* the two colour blocks of the chat (FR-01.86, E-1) */
 @import "./styles/chat.css";           /* chat pane in the task page centre card (FR-01.86) */
+@import "./styles/chat-detail.css";    /* detail of one chat step, in the info panel or in place (FR-01.86) */
 @import "./styles/files-terminal.css"; /* Files & Terminal three-card row — glass · beige · glass (A18) */
 @import "./styles/folder-tree.css";    /* shared FileTree rows + context menu + touch sheet (V5) */
 @import "./styles/task-detail.css";    /* Task Detail on phone and tablet (FR-01.38) */

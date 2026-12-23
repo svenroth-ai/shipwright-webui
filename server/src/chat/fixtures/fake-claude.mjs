@@ -13,6 +13,7 @@
 //   die        exits with code 3 mid-turn        split   a text turn with a multi-byte character cut across two writes
 //   agent      plays one agent task (status lines of the real CLI, constructed from the field lists), ~2 s while it runs
 //   shell      leaves a background shell running after the turn   shellstop  the shell ends (an empty background list)
+//   team       a background shell and an agent in one activity group; the agent runs ~6 s and has its own transcript file
 // Control requests (interrupt, set_model, set_permission_mode, initialize, remote_control) are answered like the real CLI.
 // `remote_control` on answers with a session address `https://claude.ai/code/session_FIXTURE` and then prints bridge_state ready and connected;
 // a title with "[remote-off-refuse]" refuses the switch-off (the bridge stays up); a task title with "[remote-refuse]" answers it with an error instead, one with "[remote-message]" sends a message "from the phone" 700 ms after connecting
@@ -44,6 +45,15 @@ function record(entry) {
     mkdirSync(dir, { recursive: true });
     appendFileSync(join(dir, `${sessionId}.jsonl`), `${JSON.stringify({ sessionId, ...entry })}\n`);
   } catch { /* the stand-in never fails a turn over its transcript */ }
+}
+
+function recordAgent(agentId, content) {
+  if (process.env.SHIPWRIGHT_E2E_ISOLATED !== "1") return;
+  try {
+    const dir = join(homedir(), ".claude", "projects", process.cwd().replace(/[^A-Za-z0-9]/g, "-"), sessionId, "subagents");
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(join(dir, `agent-${agentId}.jsonl`), `${JSON.stringify({ type: "assistant", message: { role: "assistant", content } })}\n`);
+  } catch { /* as above */ }
 }
 
 if (process.env.SHIPWRIGHT_E2E_ISOLATED === "1") {
@@ -186,6 +196,21 @@ async function turn(text) {
     out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "## Findings\n\n- **Setup** is described\n- Licence is MIT", is_error: false }] } });
     out({ type: "system", subtype: "task_summary", detail: null });
     await say("The agent is done.");
+  } else if (word === "team") {
+    const [agentTool, shellTool] = [id("toolu"), id("toolu")];
+    const input = { description: "Check the readme", subagent_type: "general-purpose", prompt: "Read the readme and report." };
+    out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: shellTool, name: "Bash", input: { command: "npm run dev", run_in_background: true, description: "Dev server" } }] } });
+    out({ type: "system", subtype: "task_started", task_id: "task_shell_team", tool_use_id: shellTool, description: "Dev server", is_backgrounded: true, task_type: "local_bash" });
+    out({ type: "system", subtype: "background_tasks_changed", tasks: [{ task_id: "task_shell_team", task_type: "local_bash", description: "Dev server", start_time: 1 }] });
+    out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: shellTool, content: "Started in the background", is_error: false }] } });
+    out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: agentTool, name: "Agent", input }] } });
+    recordAgent("agentteam1", [{ type: "tool_use", id: "toolu_sub_1", name: "Read", input: { file_path: "README.md" } }]);
+    out({ type: "system", subtype: "task_started", task_id: "agentteam1", tool_use_id: agentTool, description: "Check the readme", subagent_type: "general-purpose", is_backgrounded: false, task_type: "local_agent", prompt: input.prompt });
+    out({ type: "system", subtype: "task_progress", task_id: "agentteam1", tool_use_id: agentTool, description: "Check the readme", usage: { total_tokens: 1200, tool_uses: 1, duration_ms: 500 }, last_tool_name: "Read" });
+    await sleep(6000);
+    out({ type: "system", subtype: "task_updated", task_id: "agentteam1", patch: { status: "completed", end_time: 1 } });
+    out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: agentTool, content: "## Findings\n\n- **Setup** is described", is_error: false }] } });
+    await say("The team is done.");
   } else if (word === "step") {
     const toolId = id("toolu");
     out({ type: "assistant", message: { id: id("msg"), role: "assistant", content: [{ type: "tool_use", id: toolId, name: "Bash", input: { command: "npm test", description: "Run the tests" } }] } });

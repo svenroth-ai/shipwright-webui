@@ -17,6 +17,12 @@ describe("composer measures", () => {
   });
 
   // @covers FR-01.86
+  it("Stop with its square is 28 px wide like send; only the text form is wider", () => {
+    expect(css).toMatch(/\.chat-stop \{[^}]*width: 28px; padding: 0; \}/);
+    expect(css).toMatch(/\.chat-stop:has\(\.chat-stop-text\) \{ width: auto; padding: 0 8px; \}/);
+  });
+
+  // @covers FR-01.86
   it("send and stop end the bottom row of the message box, under a field of full width", () => {
     expect(css).toMatch(/\.chat-actions-end \{[^}]*margin-left: auto;[^}]*flex-shrink: 0;/);
     expect(css).not.toMatch(/\.chat-field\b/);

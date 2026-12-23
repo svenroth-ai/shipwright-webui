@@ -34,6 +34,8 @@ export interface ChatDeps {
   readTail?(path: string, fromByte: number): Promise<TailRead>;
   /** The limit of that read in ms; absent: chat-history-load.ts's default. */
   historyTimeoutMs?: number;
+  /** The window of one section of the earlier conversation; absent: chat-history-load.ts's default. */
+  historyWindowBytes?: number;
   /** Where the task's pasted images live (E-20); `create` makes the folder. */
   pastesDir(task: ExternalTask): { dir: string; central: boolean };
   /** The program and leading args of the CLI, or why there is none (E-18 seam inside). */

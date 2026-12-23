@@ -1,0 +1,109 @@
+{
+  "run_id": "iterate-2026-12-23-chat-history-step-panel",
+  "date": "2026-12-23T06:09:44.274721Z",
+  "event_at": "2026-12-23T05:50:10.253639+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "branch": "iterate/chat-history-step-panel",
+  "spec": ".shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-23-chat-history-step-panel",
+  "risk_flags": [
+    "touches_public_api"
+  ],
+  "exemptions": {
+    "count": 4,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-history.test.ts::keeps the most recent items over the cap and says at the top that older messages are not shown::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-history.test.ts::says the same when the file read began inside the file::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-history.test.ts::says older messages are not shown even when nothing in the tail could be read, and shows nothing when nothing was cut::FR-01.86",
+        "reason_code": "tag-misfit"
+      },
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-history-load.test.ts::reads only the tail of a big file, drops the first partial line and says older messages are not shown (E-3)::FR-01.86",
+        "reason_code": "tag-misfit"
+      }
+    ]
+  },
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC-1 Given the earlier conversation is larger than the limit, when the chat opens, then only the most recent part is shown and the top of the conversation offers to show older messages.",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-history.test.ts; server/src/chat/chat-history-load.test.ts; client/src/components/chat/ChatOlder.test.tsx; client/e2e/flows/chat-older-messages.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-2 Given a chat that offers older messages, when the user asks for them, then the next older part appears above what is shown, in order, without a gap and without a repeated message, the message the user was looking at stays in view, and the offer disappears once the beginning of the conversation is shown.",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-older.test.ts; server/src/chat/chat-older-route.test.ts; client/src/components/chat/ChatOlder.test.tsx; client/e2e/flows/chat-older-messages.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-3 Given older messages are asked for, when the session file cannot be read, then the chat says so and offers to try again, and the conversation keeps working; and given any such request, when it is served, then the session file is only read and no Claude process is started.",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-older-route.test.ts; client/src/components/chat/ChatOlder.test.tsx; client/e2e/flows/chat-older-messages.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-4 Given the address that returns older messages, when it is asked from another website or for a task that does not exist, then nothing of a conversation is returned.",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-older-route.test.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-5 Given a wide screen with the info panel beside the chat, when the user selects a step of an opened group, then the panel shows that step with what was run or read in full, its result, whether it failed and whether the result was cut, the step is marked in the chat, and a step that is still running shows its result there when it arrives.",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/StepDetail.test.tsx; client/src/components/chat/StepSelection.test.tsx; client/e2e/flows/chat-step-detail.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "AC-6 Given a phone or a chat without the info panel beside it, when the user selects a step, then the step opens in place under its line and shows the same content.",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/StepDetail.test.tsx; client/e2e/flows/chat-step-detail.spec.ts on mobile-chromium and tablet-touch (PASSED)"
+      },
+      {
+        "behavior": "AC-7 Given a running agent shown above the message field, when the user selects it, then its step is shown with its task, what it is doing now, its recent steps and, once it has finished, what it returned.",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatActivity.task.test.tsx; client/src/components/chat/StepDetail.test.tsx; client/e2e/flows/chat-step-detail.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "The stop button of a running turn is 28 by 28 pixels, as the send button",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/chatComposer.css.test.ts (PASSED)"
+      },
+      {
+        "behavior": "A selection ends when its conversation leaves the page, a panel drawn open for a step stores nothing, a file tab used while a step is shown brings the Viewer in front, and bring into view acts once",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/StepSelection.test.tsx (PASSED)"
+      },
+      {
+        "behavior": "The tail read clamps a negative offset to the start and a range read counts it from the end",
+        "disposition": "tested",
+        "evidence": "server/src/core/session-jsonl-io.test.ts (PASSED)"
+      }
+    ],
+    "counts": {
+      "testable": 10,
+      "tested": 10,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- --project=mobile-chromium --project=tablet-touch e2e/flows/chat-",
+    "exit_code": 0,
+    "tests_run": 156,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-history-step-panel\\.shipwright\\runs\\iterate-2026-12-23-chat-history-step-panel\\surface_verification.log",
+    "timestamp": "2026-12-23T06:09:05.580Z",
+    "attempts": 1
+  }
+}

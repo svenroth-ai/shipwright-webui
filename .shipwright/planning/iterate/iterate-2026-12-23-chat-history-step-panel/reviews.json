@@ -1,0 +1,419 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-23-chat-history-step-panel",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T03:34:22.123402+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T02:27:15.457988+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Review Findings\n\n- **Category: edge-case** — **Severity: high** — The plan lists \"a tool call split across a page boundary\" as a risk but proposes no handling. This is a concrete, common failure: a page that starts in the middle of a tool_use/tool_result pair will produce a call shown without a result (spec says \"never as running\", good), but a page that *ends* mid-pair leaves an orphaned result with no call in the next window. The spec and plan should state the rule explicitly: map pages with knowledge of the boundary line, and either pull the paired line across the page cut or mark both sides. This affects the H-2 \"no gap, no repeat\" guarantee at the *item* level, not just the line level.\n\n- **Category: edge-case** — **Severity: medium** — Byte offsets go stale when the session file is appended to (the live tail). `before` is a byte offset from a previous read; if the client requests older pages after a reconnect or long session, offsets *backward* are stable (appends don't move earlier bytes) — the plan implicitly relies on this and it holds for append-only JSONL, but only if the file is never rewritten, rotated, or truncated. The route should handle `before` beyond EOF or before file start gracefully (empty page with `before: null` or 400). Also: what happens if the session file was deleted between pages? The spec mentions \"missing file\" for tests; the plan should specify the client-facing behavior (the offer disappears or shows a terminal error, not an infinite retry).\n\n- **Category: approach** — **Severity: medium** — The `olderBefore` snapshot field and the client-side pages have a reconciliation gap: H-4 says \"older pages survive a reconnect snapshot of the same conversation,\" but on reconnect the seed's window may have moved forward (new lines appended). Does the client dedupe by the stable byte-offset ids when the new seed overlaps already-loaded older pages? The plan's hook \"holds the pages per task and window start\" — it should explicitly […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** — A 2 MiB read can begin inside a JSONL record. If one record exceeds the read budget, the window may contain no complete line, leaving the client with a cursor that cannot advance. An item-count cut can also skip records if the cursor uses the raw window start.  \n   **Suggestion** — Define how the reader makes progress past an oversized record within the existing I/O budget. For ordinary cuts, use the byte offset of the first retained source record. Test oversized records, windows that map to zero items, and the 400-item cut separately.\n\n2. **Category** risk · **Severity** high  \n   **Finding** — The client cache is keyed by task and window start. A replacement conversation under the same task can reuse the same offsets, and an older-page response can arrive after a conversation switch. Either case can mix histories.  \n   **Suggestion** — Scope cached pages and in-flight requests to a stable conversation identity. Preserve pages across reconnects for that identity, and discard responses if the active conversation or expected cursor changed.\n\n3. **Category** approach · **Severity** medium  \n   **Finding** — The round-trip test promises equality with the whole-file mapping, but H-4 permits a tool call to lack its result when the two records fall on different pages. A full-file mapper can pair those records, so literal equality would conflict with the required display behavior.  \n   **Suggestion** — Verify source-record coverage, order, and unique item IDs across pages and seed. Add a separate boundary test that verifies the split call appears as finished with no result.\n\n4. **Category** dependency · **Severity** medium  \n   **Finding** — The plan lists the detail fields but leaves their data path unspecified. In particular, a result that arrives while a step is selected must update the Viewer, and the component needs explicit omission flags to distinguish a size-limited payload from an empty  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T06:26:47.991778+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "115db3a5c54ad6505b0c2b5236da7ffa6b5a3956",
+      "reviewer_notes": "Checked in this pass: the worktree's git log records the pin as the merge of origin/main onto b8cce2441. None of the merged files you listed is one this run changed. A search under client/src finds no reference to the listed Org modules from components/chat, the step detail or the info panel, and the imports of the six listed source files do not reach the chat, step detail, info panel or session reading code. All seven spec.md lines of this run are present with unchanged wording, shifted by two lines (2309 and 2360 to 2365). Spot check: the fixes from the review rounds are still in place in useOlderPages.ts, MissionInfoSidebar.tsx, stepDetailSlot.tsx and session-jsonl-io.ts. Not checked: I cannot run git diff, so the list of merged files and the absence of conflicts are your statement; I did not review PR #810 itself and ran no tests on the merged state. The misfit verdicts carry over from the previous pass, where I confirmed the replacement tests and tags by search.",
+      "payload_sha256": "277bf42f88f5dcc028c42651abfbb155a39dda668ca537aa06c7e48225ac8f80",
+      "payload_reviewed_commit": "115db3a5c54ad6505b0c2b5236da7ffa6b5a3956",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-history.test.ts::keeps the most recent items over the cap and says at the top that older messages are not shown::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-history.test.ts::says the same when the file read began inside the file::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-history.test.ts::says older messages are not shown even when nothing in the tail could be read, and shows nothing when nothing was cut::FR-01.86",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-history-load.test.ts::reads only the tail of a big file, drops the first partial line and says older messages are not shown (E-3)::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T04:40:49.733929+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "5fbabd275bcd2299a64cc183c80936c8c09dc882",
+      "payload_sha256": "766916e4576db219867217d8b1f718ffe40b2195c1fd7847c77f23e32191aa1a",
+      "payload_reviewed_commit": "5fbabd275bcd2299a64cc183c80936c8c09dc882"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 11,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "shown` is `selected && available && active === place` and the open/segment restore effect only re-runs on `[shown, selected]`. If the user collapses the info panel while a step is selected, `shown` stays true, the effect never re-fires to re-open the panel, the host element unmounts, and `beside ? host && createPortal(...)` renders nothing — the selection stays active but the detail is visible nowhere, and the step line keeps `aria-current` with no way to see the content (closing via the step button still works, but the user sees a \"lost\" detail). The e2e test only covers collapse-then-select, not select-then-collapse.",
+          "suggestion": "include `open` in `shown`'s inputs or add `open` to the effect's deps so a collapse while shown re-opens the panel (or clears the selection).",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case ·",
+          "file": null,
+          "line": null,
+          "finding": "If the file shrinks between `findSession` (which supplies `sizeBytes`) and the read (e.g. a compaction rewrite), `from`/`readFrom` can exceed the real size; `readRangeFromDisk` clamps and returns empty bytes, but `readWindow` still reports `start = readFrom + first` with the stale offset, so the seed's `olderBefore` can point past EOF. The route then answers 409 `history_changed`, which the client handles, but the first click always dead-ends.",
+          "suggestion": "clamp `readFrom`/`start` to the `size` returned by the read, or derive the anchor from the read's size rather than the pre-read `sizeBytes`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug ·",
+          "file": null,
+          "line": null,
+          "finding": "The focus-restore path sets `tabindex=\"-1\"` on the first loaded row and never removes it; the attribute persists for the life of the page. Harmless for tab order, but it is a permanent DOM side effect.",
+          "suggestion": "Remove the attribute after `focus()`, or use a `ref` set only for the focus call.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug ·",
+          "file": null,
+          "line": null,
+          "finding": "The deadline uses `Date.now()` directly while everything else in the module goes through `deps.now()`; a test that fakes `now` cannot control the walk-back deadline. It also means the \"stop a little before the limit\" arithmetic uses wall clock, inconsistent with the route's own timeout.",
+          "suggestion": "Use `deps.now()` for the deadline passed to `readOlder`.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test ·",
+          "file": null,
+          "line": null,
+          "finding": "The retry test stubs the route with `page.route`, so it validates client state handling but not the real server interaction for that scenario (fine, since the server side is covered by vitest); more notably, the second and third tests duplicate the same fixture almost verbatim and differ only in assertions — a wrong anchor implementation could still pass the \"fits the screen\" test since `scrollTop` is 0 and the tolerance is effectively unbounded.",
+          "suggestion": "Make the fits-screen test assert the top delta is exactly the height of the prepended section (bounded), not just `toBeGreaterThan(before.top)`.  Everything else checks out: route guard/task checks per A-1, `before` validation (400 on non-safe-integer), 409 conditions, no-spawn, read-only (mtime/content asserted in tests), chain rule including stale-answer ignore, `resultMissing`/`inputDropped` mirroring, and the reducer/portal tests exercise behaviour rather than just calls. The split of ChatPane/ChatSession keeps the 300-line convention seams intact.  Overall: sound work with one medium UX edge case (collapse-during-selection) and a few low-severity refinements; ship-with-fixes at most.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "spec |",
+          "file": null,
+          "line": null,
+          "finding": "The seed passes an unbounded end offset to the positional reader. Its start is calculated from the size returned by session lookup, so bytes appended between lookup and read can push the seed past the 2 MiB limit. The outer timeout can return a warning while the oversized read continues.",
+          "suggestion": "Read a bounded tail using the size obtained from the same open file handle. Add a test where the file grows between lookup and read.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": null,
+          "line": null,
+          "finding": "Recent steps are never fetched for agents reconstructed from history. The history mapper creates tool items without `task`, and this component requires `task.taskId` to mount the transcript lookup. An agent whose transcript still exists therefore loses its recent steps after a reload that reseeds from disk, contrary to A-11.",
+          "suggestion": "Recover the transcript agent ID from persisted session data when available and carry it into the historical item. Test reopening an agent from a fresh disk seed with an existing transcript.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug |",
+          "file": null,
+          "line": null,
+          "finding": "Manually collapsing the panel or switching its segment away from Viewer leaves the step selected with its detail invisible. `shown` depends on the selection, layout availability, and chat place. The effect that opens the Viewer does not rerun when the panel’s open state or segment changes, and the tool step still expects to render through the panel host.",
+          "suggestion": "Define the behavior for explicit panel navigation. Clear the selection when the user leaves the Viewer, or move the detail inline when the panel stops showing it. Test both segment switching and collapse with a selected step.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": null,
+          "line": null,
+          "finding": "The seed-equivalent timeout starts after task refresh and request-body reading. A stalled refresh or a client that sends the declared body slowly can hold the route open beyond the limit required by A-1.",
+          "suggestion": "Start one request deadline at handler entry and apply the remaining budget to task refresh, body reading, and history lookup. Add a test with a stalled task refresh.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec |",
+          "file": null,
+          "line": null,
+          "finding": "A seed call whose result occupies an oversized final line is displayed as failed. The reader defers that oversized line to the next older request when it is outside the seed window, and the mapper uses EOF proximity alone to classify unmatched calls. The same false failure occurs when the oversized result is skipped while scanning back from EOF and its call is loaded separately without evidence of the result.",
+          "suggestion": "Preserve enough boundary information to distinguish skipped results from genuinely interrupted calls. Add a seed-and-page test with a call followed by an oversized result.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec |",
+          "file": null,
+          "line": null,
+          "finding": "An empty page that reaches the beginning produces `idle` with a null cursor, so the control disappears without the “Nothing to show in this part.” feedback required by A-2. The empty-page test only exercises a non-null cursor.",
+          "suggestion": "Retain the empty-page status at EOF and render its message without a fetch button.  Overall assessment: ship-with-fixes. The paging and shared detail approach is viable, but the read bounds, reload behavior, and selection handling need fixes before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T03:37:02.664876+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] The diff is large but coherent; I traced the paging arithmetic, the selection/portal mechanism, and the route checks against the amendments. Most of A-1…A-16 is genuinely implemented (progress guarantee, whole-line cuts, byte-offset ids, chain rule, portal host, agent transcript refetch, token/409 handling), and the test suite is unusually substantive — the round-trip walk over real files with LF/CRLF, non-ASCII, oversized lines at start/middle/end, and the window-start-on-line-start case would catch real regressions.\n\nFindings:\n\n- Category: edge-case · Severity: medium · File: client/src/components/external/stepDetailSlot.tsx (`useStepPanel`) + client/src/components/chat/ChatStep.tsx (ToolStep portal)\n  Finding: `shown` is `selected && available && active === place` and the open/segment restore effect only re-runs on `[shown, selected]`. If the user collapses the info panel *while* a step is selected, `shown` stays true, the effect never re-fires to re-open the panel, the host element unmounts, and `beside ? host && createPortal(...)` renders nothing — the selection stays active but the detail is visible nowhere, and the step line keeps `aria-current` with no way to see the content (closing via the step button still works, but the user sees a \"lost\" detail). The e2e test only covers collapse-then-select, not select-then-collapse.\n  Suggestion: include `open` in `shown`'s inputs or add `open` to the effect's deps so a collapse while shown re-opens the panel (or clears the selection).\n\n- Category: edge-case · Severity: low · File: server/src/chat/chat-history-window.ts (`readWindow`) / chat-history-load.ts\n  Finding: If the file shrinks between `findSession` (which supplies `sizeBytes`) and the read (e.g. a compaction rewrite), `from`/`readFrom` can exceed the real size; `readRangeFromDisk` clamps and returns empty bytes, but `readWindow` still reports `start = readFrom + first` with the stale offset, so the seed's `olderBefore` can point past EOF. The r […truncated]\n\n[openai] - **Category:** spec | **Severity:** high | `server/src/chat/chat-history-load.ts:37`\n  - **Finding:** The seed passes an unbounded end offset to the positional reader. Its start is calculated from the size returned by session lookup, so bytes appended between lookup and read can push the seed past the 2 MiB limit. The outer timeout can return a warning while the oversized read continues.\n  - **Suggestion:** Read a bounded tail using the size obtained from the same open file handle. Add a test where the file grows between lookup and read.\n\n- **Category:** spec | **Severity:** medium | `client/src/components/chat/AgentStepBody.tsx:77`\n  - **Finding:** Recent steps are never fetched for agents reconstructed from history. The history mapper creates tool items without `task`, and this component requires `task.taskId` to mount the transcript lookup. An agent whose transcript still exists therefore loses its recent steps after a reload that reseeds from disk, contrary to A-11.\n  - **Suggestion:** Recover the transcript agent ID from persisted session data when available and carry it into the historical item. Test reopening an agent from a fresh disk seed with an existing transcript.\n\n- **Category:** bug | **Severity:** medium | `client/src/components/external/stepDetailSlot.tsx:87`\n  - **Finding:** Manually collapsing the panel or switching its segment away from Viewer leaves the step selected with its detail invisible. `shown` depends on the selection, layout availability, and chat place. The effect that opens the Viewer does not rerun when the panel’s open state or segment changes, and the tool step still expects to render through the panel host.\n  - **Suggestion:** Define the behavior for explicit panel navigation. Clear the selection when the user leaves the Viewer, or move the detail inline when the panel stops showing it. Test both segment switching and collapse with a selected step.\n\n- **Category:** spec | **Severity:** medium | `server/src/chat/chat-o […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T04:40:47.296541+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "5fbabd275bcd2299a64cc183c80936c8c09dc882",
+      "ac_verdicts": [
+        {
+          "ac": "FR-01.86.AC75",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatOlder.tsx:31",
+          "reason": "Carried over from the previous pass: only the most recent part is shown and the top offers 'Show older messages'.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/useOlderPages.ts:77",
+          "reason": "Carried over: sections are put above in order without gap or repeat, the viewed row is anchored, and the offer ends at the beginning.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/useOlderPages.ts:73",
+          "reason": "Carried over: a failed read shows the failure with 'Try again', and the route only reads and starts no process.",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/chat/chat-older-route.ts:64",
+          "reason": "Carried over: foreign origins and unknown tasks are refused before the session file is read.",
+          "weakens": false
+        },
+        {
+          "ac": "item-5",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionInfoSidebar.tsx:214",
+          "reason": "The panel still draws its Viewer with the host for the selected step; the new helper only changes what a file tab does.",
+          "weakens": false
+        },
+        {
+          "ac": "item-6",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatStep.tsx:64",
+          "reason": "Carried over: without an available panel the same detail renders under the step's line.",
+          "weakens": false
+        },
+        {
+          "ac": "item-7",
+          "verdict": "matches",
+          "diff_location": "client/src/components/chat/ChatRunning.tsx:60",
+          "reason": "Carried over: the strip control selects the agent's step, whose detail shows task, activity, recent steps and result.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "392380632108cda958b8c9fdf7e2754a514e78aa450da38141e616f23cf2c08e",
+      "payload_reviewed_commit": "5fbabd275bcd2299a64cc183c80936c8c09dc882",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 3,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "client/src/components/external/stepDetailSlot.tsx:105",
+              "line": null,
+              "finding": "On a wide screen the strip control does nothing when its step is already the selected one but the panel no longer shows it. Path: click the agent in the strip (detail opens in the Viewer), then collapse the panel or switch it to Info (neither ends the selection: setSeg and setCollapsed do not call step.dismiss), then click the agent in the strip again. store.select(id, true) only bumps `reveal`; the effect in useStepPanel depends on [shown, selected], both unchanged, so the panel does not open and the segment does not return to the Viewer. No host element is mounted, so ChatStep renders no detail at all. Fix: let the panel effect also react to `reveal`, and add a test for re-selecting with the panel collapsed and with Info in front. — spec: .shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L32 (R-1: selecting a running agent in the strip shows its step as in P-2) and L87 (A-9 table: 'Wide screen, panel collapsed | the panel opens, detail in its Viewer')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L32 (R-1: selecting a running agent in the strip shows its step as in P-2) and L87 (A-9 table: 'Wide screen, panel collapsed | the panel opens, detail in its Viewer')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "client/src/components/chat/useOlderAnchor.ts:22 (with client/src/components/chat/ChatOlder.tsx:31)",
+              "line": null,
+              "finding": "Whether the control had the focus is measured only when the answer arrives (`contains(document.activeElement)` in beforeCommit), but the button was `disabled` for the whole time of loading. Browsers take the focus away from a focused control that becomes disabled (HTML focus fixup, Chromium does it at the next rendering update), so `focused` is false by then and the focus stays on the body instead of going to the first loaded row. Judged by reading, not run in a browser; no unit or browser test covers this requirement. Fix: note the focus at the click, or use aria-disabled instead of disabled while loading, and add a real-browser test that loads the last page by keyboard and asserts the focus. — spec: .shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L98 (A-14: 'focus goes to the first loaded row when the offer disappears')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L98 (A-14: 'focus goes to the first loaded row when the offer disappears')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "client/src/components/chat/ChatRunning.tsx:22",
+              "line": null,
+              "finding": "The strip does not use isAgentStep; runningEntries still has its own inline check `i.task?.type !== \"agent\"`, while the header of stepKind.ts says it is the one place for the list, the strip and the detail. Behaviour is the same today; this is a small one-line fix, but the shared rule is an explicit amendment. — spec: .shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L96 (A-12: 'One helper decides whether a step is an agent ...; list, strip and detail share it')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L96 (A-12: 'One helper decides whether a step is an agent ...; list, strip and detail share it')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-23T03:37:02.475774+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"7e93b3a44ab62bfdfe272c052ccfacb54e4b67bc\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L32 (R-1: selecting a running agent in the strip shows its step as in P-2) and L87 (A-9 table: 'Wide screen, panel collapsed | the panel opens, detail in its Viewer')\",\"divergence\":\"On a wide screen the strip control does nothing when its step is already the selected one but the panel no longer shows it. Path: click the agent in the strip (detail opens in the Viewer), then collapse the panel or switch it to Info (neither ends the selection: setSeg and setCollapsed do not call step.dismiss), then click the agent in the strip again. store.select(id, true) only bumps `reveal`; the effect in useStepPanel depends on [shown, selected], both unchanged, so the panel does not open and the segment does not return to the Viewer. No host element is mounted, so ChatStep renders no detail at all. Fix: let the panel effect also react to `reveal`, and add a test for re-selecting with the panel collapsed and with Info in front.\",\"diff_location\":\"client/src/components/external/stepDetailSlot.tsx:105\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L98 (A-14: 'focus goes to the first loaded row when the offer disappears')\",\"divergence\":\"Whether the control had the focus is measured only when the answer arrives (`contains(document.activeElement)` in beforeCommit), but the button was `disabled` for the whole time of loading. Browsers take the focus away from a focused control that becomes disabled (HTML focus fixup, Chromium does it at the next rendering update), so `focused` is false by then and the focus stays on the body instead of going to the first loaded row. Judged by reading, not run in a browser; no unit or browser test covers this requirement. Fix: note the focus at the click, or use aria-disabled instead of disabled while loading, and add a real-browser test that loads the last page by keyboard and asserts the focus.\",\"diff_location\":\"client/src/components/chat/useOlderAnchor.ts:22 (with client/src/components/chat/ChatOlder.tsx:31)\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L96 (A-12: 'One helper decides whether a step is an agent ...; list, strip and detail share it')\",\"divergence\":\"The strip does not use isAgentStep; runningEntries still has its own inline check `i.task?.type !== \\\"agent\\\"`, while the header of stepKind.ts says it is the one place for the list, the strip and the detail. Behaviour is the same today; this is a small one-line fix, but the shared rule is an explicit amendment.\",\"diff_location\":\"client/src/components/chat/ChatRunning.tsx:22\",\"kind\":\"unfaithful\"}],\"summary\":\"3 divergences: a strip control that does nothing when its step is already selected but the panel was collapsed or switched to Info (R-1, A-9), the focus hand-over after the last older page that very likely never happens and is untested (A-14), and the strip not using the shared agent helper (A-12, small). The paging part (A-1 to A-7) matches the spec as read. The four reported deviations are accepted: (1) a chat that fits the screen has nothing to scroll, the message stays in view as item-2 asks; (2) null olderBefore and olderToken when nothing is older follows H-3; (3) the required content length only refuses malformed requests; (4) an agent from the earlier conversation without a task record shows no recent steps, which the A-11 fallback allows. Review by reading only; no tests were run. Code-reviewer not invoked.\",\"ac_verdicts\":[{\"ac\":\"FR-01.86.AC75\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatOlder.tsx:22\",\"reason\":\"The seed shows only the most recent part, the snapshot carries olderBefore and olderToken, and the top of the feed offers 'Show older messages'.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\" […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "7e93b3a44ab62bfdfe272c052ccfacb54e4b67bc",
+          "payload_sha256": "187398bf8be1dcc7078da6ab26560c577c5035ef6b473b3545b99c901a6efc44",
+          "payload_reviewed_commit": "7e93b3a44ab62bfdfe272c052ccfacb54e4b67bc",
+          "rejection_reply": "{\"stage\":\"spec-compliance\",\"reviewed_commit\":\"7e93b3a44ab62bfdfe272c052ccfacb54e4b67bc\",\"verdict\":\"REJECT\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L32 (R-1: selecting a running agent in the strip shows its step as in P-2) and L87 (A-9 table: 'Wide screen, panel collapsed | the panel opens, detail in its Viewer')\",\"divergence\":\"On a wide screen the strip control does nothing when its step is already the selected one but the panel no longer shows it. Path: click the agent in the strip (detail opens in the Viewer), then collapse the panel or switch it to Info (neither ends the selection: setSeg and setCollapsed do not call step.dismiss), then click the agent in the strip again. store.select(id, true) only bumps `reveal`; the effect in useStepPanel depends on [shown, selected], both unchanged, so the panel does not open and the segment does not return to the Viewer. No host element is mounted, so ChatStep renders no detail at all. Fix: let the panel effect also react to `reveal`, and add a test for re-selecting with the panel collapsed and with Info in front.\",\"diff_location\":\"client/src/components/external/stepDetailSlot.tsx:105\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L98 (A-14: 'focus goes to the first loaded row when the offer disappears')\",\"divergence\":\"Whether the control had the focus is measured only when the answer arrives (`contains(document.activeElement)` in beforeCommit), but the button was `disabled` for the whole time of loading. Browsers take the focus away from a focused control that becomes disabled (HTML focus fixup, Chromium does it at the next rendering update), so `focused` is false by then and the focus stays on the body instead of going to the first loaded row. Judged by reading, not run in a browser; no unit or browser test covers this requirement. Fix: note the focus at the click, or use aria-disabled instead of disabled while loading, and add a real-browser test that loads the last page by keyboard and asserts the focus.\",\"diff_location\":\"client/src/components/chat/useOlderAnchor.ts:22 (with client/src/components/chat/ChatOlder.tsx:31)\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md:L96 (A-12: 'One helper decides whether a step is an agent ...; list, strip and detail share it')\",\"divergence\":\"The strip does not use isAgentStep; runningEntries still has its own inline check `i.task?.type !== \\\"agent\\\"`, while the header of stepKind.ts says it is the one place for the list, the strip and the detail. Behaviour is the same today; this is a small one-line fix, but the shared rule is an explicit amendment.\",\"diff_location\":\"client/src/components/chat/ChatRunning.tsx:22\",\"kind\":\"unfaithful\"}],\"summary\":\"3 divergences: a strip control that does nothing when its step is already selected but the panel was collapsed or switched to Info (R-1, A-9), the focus hand-over after the last older page that very likely never happens and is untested (A-14), and the strip not using the shared agent helper (A-12, small). The paging part (A-1 to A-7) matches the spec as read. The four reported deviations are accepted: (1) a chat that fits the screen has nothing to scroll, the message stays in view as item-2 asks; (2) null olderBefore and olderToken when nothing is older follows H-3; (3) the required content length only refuses malformed requests; (4) an agent from the earlier conversation without a task record shows no recent steps, which the A-11 fallback allows. Review by reading only; no tests were run. Code-reviewer not invoked.\",\"ac_verdicts\":[{\"ac\":\"FR-01.86.AC75\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatOlder.tsx:22\",\"reason\":\"The seed shows only the most recent part, the snapshot carries olderBefore and olderToken, and the top of the feed offers 'Show older messages'.\",\"weakens\":false},{\"ac\":\"item-2\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-history-page.ts:18\",\"reason\":\"Pages end at the previous window's first used line, ids are byte offsets, the anchor row is corrected in a layout effect, and the offer disappears when before is null.\",\"weakens\":false},{\"ac\":\"item-3\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-older-route.ts:61\",\"reason\":\"A missing file, an error or a timeout gives an error answer that the client shows with 'Try again'; the route only reads and starts no process.\",\"weakens\":false},{\"ac\":\"item-4\",\"verdict\":\"matches\",\"diff_location\":\"server/src/chat/chat-older-route.ts:78\",\"reason\":\"The guard refuses foreign and missing origins with 403, and the handler answers 404 for an unknown task before anything is read.\",\"weakens\":false},{\"ac\":\"item-5\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatStep.tsx:63\",\"reason\":\"Selecting a step portals its detail (input, result, state, cut note) from the live item into the panel's Viewer and marks the line with aria-current.\",\"weakens\":false},{\"ac\":\"item-6\",\"verdict\":\"matches\",\"diff_location\":\"client/src/components/chat/ChatStep.tsx:63\",\"reason\":\"Without an available panel the same StepDetail component renders under the step's line.\",\"weakens\":false},{\"ac\":\"item-7\",\"verdict\":\"diverges\",\"diff_location\":\"client/src/components/external/stepDetailSlot.tsx:105\",\"reason\":\"The first selection works, but selecting the agent again after the panel was collapsed or switched to Info shows nothing, because the panel effect ignores a repeated selection of the same step.\",\"weakens\":false}]}\n"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-23T04:03:33.090647+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "51ab5ca8631d45e1d67fc86555f5aa150815ed22",
+          "ac_verdicts": [
+            {
+              "ac": "FR-01.86.AC75",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/ChatOlder.tsx:31",
+              "reason": "The seed shows only the most recent part and the top of the conversation offers 'Show older messages'.",
+              "weakens": false
+            },
+            {
+              "ac": "item-2",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-history-page.ts:27",
+              "reason": "Each section ends where the previous one began, ids are byte offsets, the viewed row is anchored, and the button is gone once before is null.",
+              "weakens": false
+            },
+            {
+              "ac": "item-3",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-older-route.ts:76",
+              "reason": "A missing file, a read error or the time limit gives an error answer that the client shows with 'Try again'; the route only reads and starts no process.",
+              "weakens": false
+            },
+            {
+              "ac": "item-4",
+              "verdict": "matches",
+              "diff_location": "server/src/chat/chat-older-route.ts:64",
+              "reason": "The guard refuses foreign origins and the handler refuses an unknown task before anything of the session file is read.",
+              "weakens": false
+            },
+            {
+              "ac": "item-5",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/ChatStep.tsx:63",
+              "reason": "The selected step's live detail is portalled into the panel's Viewer with input, result, state and cut note, and the line is marked.",
+              "weakens": false
+            },
+            {
+              "ac": "item-6",
+              "verdict": "matches",
+              "diff_location": "client/src/components/chat/ChatStep.tsx:63",
+              "reason": "Without a panel beside the chat the same detail component renders under the step's line.",
+              "weakens": false
+            },
+            {
+              "ac": "item-7",
+              "verdict": "matches",
+              "diff_location": "client/src/components/external/stepDetailSlot.tsx:102",
+              "reason": "Selecting the agent in the strip opens its step, now also after the panel was collapsed or switched away; the detail shows task, current activity, recent steps and result.",
+              "weakens": false
+            }
+          ],
+          "payload_sha256": "99b9a25dad39fbd46dd385e0b762933a66c4667f2eb354a855974ad1e1243371",
+          "payload_reviewed_commit": "51ab5ca8631d45e1d67fc86555f5aa150815ed22"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T02:27:13.982522+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T02:27:15.217895+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

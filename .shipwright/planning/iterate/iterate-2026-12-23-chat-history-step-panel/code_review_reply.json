@@ -1,0 +1,50 @@
+{
+  "section": "iterate-2026-12-23-chat-history-step-panel",
+  "reviewed_commit": "115db3a5c54ad6505b0c2b5236da7ffa6b5a3956",
+  "review": [],
+  "misfit_verdicts": [
+    {
+      "line": "server/src/chat/chat-history.test.ts::keeps the most recent items over the cap and says at the top that older messages are not shown::FR-01.86",
+      "verdict": "legitimate",
+      "requirement_still_carried": true,
+      "replaced_by": [
+        "server/src/chat/chat-history.test.ts::keeps the most recent items over the cap and reports the first line it kept",
+        "server/src/chat/chat-older.test.ts::lines with several items are cut as a whole at the item limit and nothing is lost"
+      ],
+      "reason": "Holds against the modified criterion (spec.md, now line 2309: only the most recent part is shown and the top of the conversation offers to show older messages). The test still asserts that only the most recent items are kept; the old notice text is no longer required, and the cut offset it now asserts is what the offer is built from. Still tagged FR-01.86."
+    },
+    {
+      "line": "server/src/chat/chat-history.test.ts::says the same when the file read began inside the file::FR-01.86",
+      "verdict": "legitimate",
+      "requirement_still_carried": true,
+      "replaced_by": [
+        "server/src/chat/chat-history.test.ts::adds no notice of its own for older messages",
+        "server/src/chat/chat-history-load.test.ts::reads only the tail of a big file, drops the first partial line and says where the older conversation ends (E-3)",
+        "server/src/chat/chat-older-route.test.ts::carries the offset and the token with the seeded items"
+      ],
+      "reason": "Holds against spec.md line 2309. A read that began inside the file must now lead to an offer, not a notice; the loader and snapshot tests assert the cursor that offer needs. All replacements are tagged FR-01.86."
+    },
+    {
+      "line": "server/src/chat/chat-history.test.ts::says older messages are not shown even when nothing in the tail could be read, and shows nothing when nothing was cut::FR-01.86",
+      "verdict": "legitimate",
+      "requirement_still_carried": true,
+      "replaced_by": [
+        "server/src/chat/chat-history.test.ts::adds no notice of its own for older messages",
+        "server/src/chat/chat-older-route.test.ts::walks on through windows without anything to show, at most four of them",
+        "server/src/chat/chat-older-route.test.ts::carries null when the whole conversation is shown",
+        "client/src/components/chat/ChatOlder.test.tsx::says nothing to show and keeps the offer for an empty section"
+      ],
+      "reason": "Holds against spec.md lines 2309 and 2360 (the offer disappears once the beginning of the conversation is shown). An empty window keeps a cursor and the offer; an uncut conversation yields null and no notice. The empty-window half is asserted on an older page, not on the seed itself; both go through the same historySection function. All replacements are tagged FR-01.86."
+    },
+    {
+      "line": "server/src/chat/chat-history-load.test.ts::reads only the tail of a big file, drops the first partial line and says older messages are not shown (E-3)::FR-01.86",
+      "verdict": "legitimate",
+      "requirement_still_carried": true,
+      "replaced_by": [
+        "server/src/chat/chat-history-load.test.ts::reads only the tail of a big file, drops the first partial line and says where the older conversation ends (E-3)"
+      ],
+      "reason": "Holds against spec.md line 2309. The test still asserts the bounded read and the dropped partial line, and now the exact offset where the older conversation ends, which is what the offer uses. Renamed in place and still tagged FR-01.86."
+    }
+  ],
+  "notes": "Checked in this pass: the worktree's git log records the pin as the merge of origin/main onto b8cce2441. None of the merged files you listed is one this run changed. A search under client/src finds no reference to the listed Org modules from components/chat, the step detail or the info panel, and the imports of the six listed source files do not reach the chat, step detail, info panel or session reading code. All seven spec.md lines of this run are present with unchanged wording, shifted by two lines (2309 and 2360 to 2365). Spot check: the fixes from the review rounds are still in place in useOlderPages.ts, MissionInfoSidebar.tsx, stepDetailSlot.tsx and session-jsonl-io.ts. Not checked: I cannot run git diff, so the list of merged files and the absence of conflicts are your statement; I did not review PR #810 itself and ran no tests on the merged state. The misfit verdicts carry over from the previous pass, where I confirmed the replacement tests and tags by search."
+}

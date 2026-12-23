@@ -10,24 +10,22 @@
  * whether it is at the end, else the first visible message and its offset; when the place changes or the
  * feed turns active again it puts that position back (a hidden or moved scroller loses its offset).
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, Image as ImageIcon } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { ArrowDown } from "lucide-react";
 
 import { useAutoScroll } from "../../hooks/useAutoScroll";
 import type { ChatBackgroundTask, ChatItem } from "../../types/chatWire";
-import { ChatActivity } from "./ChatActivity";
-import { ChatPlanCard } from "./ChatPlanCard";
-import { ChatQuestionCard } from "./ChatQuestionCard";
-import { ChatRemoteLabel } from "./ChatRemoteLabel";
+import { useStepStore, useStepValue } from "../external/stepDetailSlot";
 import { CARD_TOOLS } from "./chatToolSummary";
+import { FeedDetachContext } from "./ChatStep";
 import { ChatLiveBlock } from "./ChatLiveBlock";
-import { ChatText } from "./ChatText";
-import { buildFeed, type FeedRow } from "./chatGroups";
+import { ChatOlderControl, ChatOlderSections } from "./ChatOlder";
+import { ChatRow } from "./ChatRows";
+import { buildFeed } from "./chatGroups";
 import { liveStep, waitsForCard } from "./chatLiveStep";
 import type { ImagePreviews } from "./chatImages";
-import { UserText } from "./UserText";
-
-type User = Extract<ChatItem, { kind: "user" }>;
+import type { OlderPages } from "./useOlderPages";
+import { useOlderAnchor } from "./useOlderAnchor";
 
 interface ReadingPosition { atEnd: boolean; anchor: string | null; offset: number; top: number }
 const END_PX = 64;
@@ -74,6 +72,8 @@ interface Props {
   /** What the empty conversation says; the default invites a first question (E-16). */
   emptyHint?: string;
   previews: ImagePreviews;
+  /** The offer for older messages and what it brought in. */
+  older?: OlderPages;
   /** What Claude Code says it is doing now; the status line shows it when no tool or thinking step is running. */
   activity?: string | null;
   /** Claude is compacting the conversation: the status line says so (R-6). */
@@ -87,59 +87,23 @@ interface Props {
   onPlan: (id: string, decision: "approve" | "keep_planning") => void;
 }
 
-const ImageMarker = ({ gone }: { gone?: boolean }) => (
-  <span className="chat-image-marker" data-testid="chat-image-marker" data-gone={gone ? "" : undefined}><ImageIcon size={14} aria-hidden="true" />{gone ? "image no longer kept" : "image"}</span>
-);
-
-/** A sent image; one that cannot be loaded (no longer kept, refused) turns into the marker once and is not asked for again (R-9, R-10). */
-function SentImage({ url }: { url: string }) {
-  const [failed, setFailed] = useState(false);
-  return failed ? <ImageMarker gone /> : <img className="chat-thumb" src={url} alt="attached image" onError={() => setFailed(true)} />;
-}
-
-function UserBubble({ item, previews }: { item: User; previews: ImagePreviews }) {
-  return (
-    <div className="chat-row chat-row-user" data-testid="chat-user">
-      <div className="chat-bubble" data-queued={item.queued ? "" : undefined}>
-        {item.images && item.images.length > 0 && (
-          <div className="chat-thumbs chat-thumbs-sent">
-            {item.images.map((name) => {
-              const url = previews.urlFor(name);
-              return url ? <SentImage key={name} url={url} /> : <ImageMarker key={name} />;
-            })}
-          </div>
-        )}
-        {item.remote && <ChatRemoteLabel />}
-        {item.text !== "" && <UserText text={item.text} />}
-        {item.queued && <div className="chat-queued" data-testid="chat-queued">Waiting for Claude to finish</div>}
-      </div>
-    </div>
-  );
-}
-
-function Row({ row, running, ready, previews, onAnswer, onPlan }: { row: FeedRow } & Omit<Props, "items" | "active" | "emptyHint" | "activity" | "background" | "compacting" | "turnStartedAt" | "clockSkew">) {
-  switch (row.type) {
-    case "user": return <UserBubble item={row.item} previews={previews} />;
-    case "text": return <div className="chat-row chat-row-text"><ChatText text={row.item.text} done={row.item.done} /></div>;
-    case "notice": return <div className="chat-notice-line" data-level={row.item.level} data-testid="chat-feed-notice">{row.item.text}</div>;
-    case "activity": return <ChatActivity items={row.items} live={running} />;
-    case "question": return <div className="chat-row"><ChatQuestionCard item={row.item} ready={ready} onAnswer={onAnswer} /></div>;
-    case "plan": return <div className="chat-row"><ChatPlanCard item={row.item} ready={ready} onDecide={onPlan} /></div>;
-  }
-}
-
-export function ChatFeed({ items, running, ready, active, place, livePlace, emptyHint, previews, activity, compacting, turnStartedAt, clockSkew, background, onAnswer, onPlan }: Props) {
+export function ChatFeed({ items, running, ready, active, place, livePlace, emptyHint, previews, older, activity, compacting, turnStartedAt, clockSkew, background, onAnswer, onPlan }: Props) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildFeed(items), [items]);
   const lastItem = items[items.length - 1];
   const tail = lastItem && "text" in lastItem ? lastItem.text.length : 0;
-  const { isAtBottom, scrollToBottom } = useAutoScroll(scroller, items.length * 1_000_000 + tail);
+  const { isAtBottom, scrollToBottom, detach } = useAutoScroll(scroller, items.length * 1_000_000 + tail);
   const wasAtBottom = useRef(true);
   if (active) wasAtBottom.current = isAtBottom;
   const detached = useRef(false); // the reader left the end by useAutoScroll's own rule: a switch never snaps them back
   detached.current = !isAtBottom;
+  const leaveEnd = (): void => { detached.current = true; detach(); };
+  useOlderAnchor(scroller, older, leaveEnd);
+  const steps = useStepStore();
+  const selected = useStepValue(steps, (s) => s.selected);
+  useEffect(() => steps.holdFeed(), [steps]); // a selection never outlives the conversation on screen
   useEffect(() => {
-    if (active && wasAtBottom.current) scrollToBottom(); // E-19: back from another tab, at the bottom before
+    if (active && wasAtBottom.current && !detached.current) scrollToBottom(); // E-19: back from another tab, at the bottom before
   }, [active, scrollToBottom]);
   const position = useRef<ReadingPosition>({ atEnd: true, anchor: null, offset: 0, top: 0 });
   const now = useRef({ active, place, livePlace }); // read by the scroll listener, which outlives a render
@@ -170,16 +134,19 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
   const showWorking = (running || compacting === true) && (compacting === true || !waitsForCard(items));
 
   // The group whose step the status line names stays out of the feed (the block shows it); a card waiting for the user never counts, and without a status line nothing is hidden.
-  const hiddenKey = showWorking ? [...rows].reverse().find((r) => r.type === "activity" && r.items.some((i) => (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) || (i.kind === "thinking" && !i.done)))?.key : undefined;
+  const hiddenKey = showWorking ? [...rows].reverse().find((r) => r.type === "activity" && r.items.some((i) => (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) || (i.kind === "thinking" && !i.done)) && !r.items.some((i) => i.id === selected))?.key : undefined;
 
   return (
+    <FeedDetachContext.Provider value={leaveEnd}>
     <div className="chat-feed-wrap">
       <div ref={scroller} className="chat-feed [&>*]:shrink-0" data-testid="chat-feed" tabIndex={0} aria-label="Conversation">
         <div className="chat-column" data-testid="chat-column">
-          {rows.length === 0 && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
+          {older && <ChatOlderControl older={older} />}
+          {older && <ChatOlderSections pages={older.pages} previews={previews} />}
+          {rows.length === 0 && !older?.pages.length && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
           {rows.map((r) => r.key === hiddenKey ? null : ( /* the running group is shown in the live block only (O-8) */
             <div key={r.key} data-row-key={r.key}>
-              <Row row={r} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
+              <ChatRow row={r} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
             </div>
           ))}
         </div>
@@ -191,5 +158,6 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
         </button>
       )}
     </div>
+    </FeedDetachContext.Provider>
   );
 }

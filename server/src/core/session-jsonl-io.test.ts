@@ -4,7 +4,7 @@ import { open } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
-import { readTailFromDisk, type TailFileHandle } from "./session-jsonl-io.js";
+import { readRangeFromDisk, readTailFromDisk, type TailFileHandle } from "./session-jsonl-io.js";
 
 /**
  * A scriptable stand-in for a `FileHandle`, so the concurrency and failure
@@ -76,10 +76,19 @@ describe("readTailFromDisk — positional read over real files", () => {
     expect(r.size).toBe(6);
   });
 
+  // @covers FR-01.86
   it("clamps a negative fromByte to 0", async () => {
-    const fp = seed("d.jsonl", "xy\n");
+    const fp = seed("d.jsonl", "0123456789abcdefghi\n");
     const r = await readTailFromDisk(fp, -10);
-    expect(r.bytes.toString("utf-8")).toBe("xy\n");
+    expect(r.bytes.toString("utf-8")).toBe("0123456789abcdefghi\n");
+  });
+
+  // @covers FR-01.86
+  it("a range read counts a negative offset from the end and stops at the end bound", async () => {
+    const fp = seed("f.jsonl", "0123456789abcdefghi\n");
+    const r = await readRangeFromDisk(fp, -10, 15);
+    expect(r.bytes.toString("utf-8")).toBe("abcde");
+    expect(r).toMatchObject({ start: 10, size: 20 });
   });
 
   it("handles an empty file", async () => {

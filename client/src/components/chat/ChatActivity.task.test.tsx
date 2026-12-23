@@ -87,7 +87,7 @@ describe("ChatRunning (R-11)", () => {
     const rows = runningEntries(items, [{ taskId: "b1", type: "shell", description: "Dev server" }, { taskId: "b1", type: "shell", description: "Dev server" }, { taskId: "k1", type: "agent", description: "dup" }, { taskId: "o1", type: "other", description: "" }]);
     expect(rows.map((r) => [r.kind, r.key])).toEqual([["agent", "k1"], ["shell", "b1"], ["shell", "o1"]]);
     render(<ChatRunning items={items} background={[{ taskId: "b1", type: "shell", description: "Dev server" }]} />);
-    expect(screen.getByTestId("chat-running")).toHaveAttribute("role", "status");
+    expect(within(screen.getByTestId("chat-running")).getByRole("status", { name: "Running now" })).toHaveTextContent("Check the readme");
     expect(screen.getByTestId("chat-running").querySelector("ul")).not.toHaveAttribute("role"); // a plain list: its items stay list items (C-3)
     expect(screen.getByTestId("chat-running-agent").closest("ul")).not.toBeNull();
     expect(screen.getByTestId("chat-running-agent")).toHaveTextContent("Check the readme");

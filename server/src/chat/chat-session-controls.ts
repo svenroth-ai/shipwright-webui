@@ -1,0 +1,49 @@
+/*
+ * chat-session-controls.ts — the control requests of ONE chat that still await the CLI's answer (FR-01.86):
+ * interrupt, set_model, set_permission_mode. Split out of chat-session.ts; pure, returns the stdin lines.
+ */
+import { randomUUID } from "node:crypto";
+
+import { encodeInterrupt, encodeSetModel, encodeSetPermissionMode } from "./chat-protocol.js";
+import type { ChatMode } from "./chat-types.js";
+
+export type ControlKind = "model" | "mode" | "interrupt";
+
+export class ChatControls {
+  /** Request id -> what it changes. */
+  private readonly pending = new Map<string, ControlKind>();
+
+  /** The CLI's answer to a control request of ours; undefined when it was not one we track (the echo of a response). */
+  take(requestId: string): ControlKind | undefined {
+    const kind = this.pending.get(requestId);
+    this.pending.delete(requestId);
+    return kind;
+  }
+
+  /** An interrupt of ours the CLI has not answered yet. */
+  get interruptOutstanding(): boolean { return Array.from(this.pending.values()).includes("interrupt"); }
+
+  clearInterrupts(): void {
+    for (const [id, k] of this.pending) if (k === "interrupt") this.pending.delete(id);
+  }
+
+  clear(): void { this.pending.clear(); }
+
+  interrupt(): string {
+    const id = `int-${randomUUID()}`;
+    this.pending.set(id, "interrupt");
+    return encodeInterrupt(id);
+  }
+
+  mode(mode: ChatMode): string {
+    const id = `mode-${randomUUID()}`;
+    this.pending.set(id, "mode");
+    return encodeSetPermissionMode(id, mode);
+  }
+
+  model(model: string): string {
+    const id = `model-${randomUUID()}`;
+    this.pending.set(id, "model");
+    return encodeSetModel(id, model);
+  }
+}

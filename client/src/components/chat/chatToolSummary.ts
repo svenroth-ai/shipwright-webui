@@ -39,6 +39,11 @@ function baseName(path: string): string {
   return parts[parts.length - 1] || path;
 }
 
+/** The input field that says what the tool was run on or read ("" for a tool this screen does not know). */
+export function inputField(name: string): string {
+  return TOOLS[name]?.field ?? "";
+}
+
 export function toolCategory(name: string): Category {
   return TOOLS[name]?.category ?? "other";
 }

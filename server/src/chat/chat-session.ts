@@ -11,12 +11,14 @@
  */
 import { randomUUID } from "node:crypto";
 
+import type { OlderCursor } from "./chat-history-load.js";
 import { CHAT_LIMITS, clipBytes } from "./chat-limits.js";
 import { assertNotClear } from "./chat-clear-check.js";
 import { CommandState } from "./chat-command-state.js";
 import { AcceptedIds } from "./chat-accepted-ids.js";
 import { ConfirmLedger } from "./chat-confirm.js";
-import { encodeInitialize, encodeInterrupt, encodeSetModel, encodeSetPermissionMode, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
+import { encodeInitialize, encodeUserMessage, type CliEvent } from "./chat-protocol.js";
+import { ChatControls, type ControlKind } from "./chat-session-controls.js";
 import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
 import { CliEventReducer, type SessionSignal } from "./chat-reducer.js";
 import { SessionBudget } from "./chat-budget.js";
@@ -33,8 +35,8 @@ export class ChatSession {
   private readonly byId = new Map<string, ChatItem>();
   private readonly listeners = new Set<FrameListener>();
   private readonly reducer = new CliEventReducer(this);
-  /** Control requests we sent and still await an answer for: request id -> what they change. */
-  private readonly controls = new Map<string, "model" | "mode" | "interrupt">();
+  /** Control requests we sent and still await an answer for (chat-session-controls.ts). */
+  private readonly controls = new ChatControls();
   /** The slash commands on offer (unit 3b). */
   readonly cmds = new CommandState((commands) => this.emit({ type: "commands", commands }), () => this.now());
   private readonly ledger = new ConfirmLedger((id) => { const i = this.byId.get(id); if (i?.kind === "user" && i.queued) this.patch(id, { queued: false }); });
@@ -53,6 +55,7 @@ export class ChatSession {
   private endedReason: ChatEndReason | undefined;
   private unknownLines = 0;
   private seeded = 0;
+  private older: OlderCursor | null = null; // where the conversation before the seed ends (set with the seed)
 
   constructor(readonly taskId: string, private readonly now: () => number = Date.now) {}
 
@@ -68,7 +71,7 @@ export class ChatSession {
   hasPending(): boolean { return this.items.some((i) => (i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending"); }
 
   snapshot(): ChatServerFrame {
-    return { type: "snapshot", seq: this.seq, meta: this.meta(), items: structuredClone(this.items), ...this.cmds.forSnapshot() };
+    return { type: "snapshot", seq: this.seq, meta: this.meta(), items: structuredClone(this.items), olderBefore: this.older?.before ?? null, olderToken: this.older?.token ?? null, ...this.cmds.forSnapshot() };
   }
 
   /** Attach a listener; it gets the snapshot first, then every later frame. */
@@ -102,8 +105,9 @@ export class ChatSession {
   }
 
   /** Put the earlier conversation (chat-history.ts) in, or swap the seed (a failed read's warning) for a later result; refused once a live item exists (E-8). Attached pages get a fresh snapshot. */
-  seed(items: ChatItem[]): void {
+  seed(items: ChatItem[], older: OlderCursor | null = null): void {
     if (this.hasLiveItem) return;
+    this.older = older;
     for (const old of this.items.splice(0, this.seeded)) { this.byId.delete(old.id); this.budget.drop(old.id); }
     for (const i of items) this.add(i, true);
     this.seeded = items.length; this.enforceBudget();
@@ -171,12 +175,7 @@ export class ChatSession {
     this.add({ kind: "notice", id: `n-${randomUUID()}`, text, level });
   }
 
-  /** The CLI's answer to a control request of ours; undefined when it was not one we track (the echo of a response). */
-  takeControl(requestId: string): "model" | "mode" | "interrupt" | undefined {
-    const kind = this.controls.get(requestId);
-    this.controls.delete(requestId);
-    return kind;
-  }
+  takeControl(requestId: string): ControlKind | undefined { return this.controls.take(requestId); }
 
   /** A user line the CLI printed, and the end of a turn: which message of ours it confirms (E-10). */
   userLine(replay: boolean, text: string | null): void { this.ledger.userLine(replay, text); }
@@ -219,39 +218,30 @@ export class ChatSession {
   answerQuestion(id: string, answers: Record<string, string>): string { return answerQuestion(this, id, answers); }
   decidePlan(id: string, approve: boolean): string { return decidePlan(this, id, approve); }
 
-  /** An interrupt of ours the CLI has not answered yet. */
-  get interruptOutstanding(): boolean { return Array.from(this.controls.values()).includes("interrupt"); }
+  get interruptOutstanding(): boolean { return this.controls.interruptOutstanding; }
 
-  clearInterrupts(): void {
-    for (const [id, k] of this.controls) if (k === "interrupt") this.controls.delete(id);
-  }
+  clearInterrupts(): void { this.controls.clearInterrupts(); }
 
   /** Interrupt the turn. A request still waiting for the human cannot be answered afterwards. */
   interrupt(): string {
     this.assertLive();
     this.expirePending();
-    const id = `int-${randomUUID()}`;
-    this.controls.set(id, "interrupt");
     // No reset here: the CLI keeps printing the interrupted turn (its complete assistant line, block stops);
     // the result that follows resets, and end() covers a child that never answers.
-    return encodeInterrupt(id);
+    return this.controls.interrupt();
   }
 
   static checkMode(mode: string): ChatMode { return checkMode(mode); } static checkModel(model: string): string { return checkModel(model); } dropModel(): void { this.model = null; } // chat-value-check.ts; dropModel: a remembered model the CLI no longer offers
   setMode(raw: string): string {
     const mode = ChatSession.checkMode(raw);
     this.assertLive();
-    const id = `mode-${randomUUID()}`;
-    this.controls.set(id, "mode");
-    return encodeSetPermissionMode(id, mode);
+    return this.controls.mode(mode);
   }
 
   setModel(model: string): string {
     const clean = ChatSession.checkModel(model);
     this.assertLive();
-    const id = `model-${randomUUID()}`;
-    this.controls.set(id, "model");
-    return encodeSetModel(id, clean);
+    return this.controls.model(clean);
   }
 
   /**

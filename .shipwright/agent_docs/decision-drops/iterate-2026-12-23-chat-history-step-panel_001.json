@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-23-chat-history-step-panel",
+  "date": "2026-12-23",
+  "section": "Iterate — feature: chat history and step detail",
+  "title": "Older chat messages load on request; a step's detail opens in the info panel",
+  "context": "The chat showed only the most recent part of a long conversation and a step's result only inside its group. A running agent was visible but not selectable.",
+  "decision": "Older messages are read on request by a stateless POST route with a cursor and a token over the session file. A selected step is an id in a page-level store; the info panel's Viewer registers a host and the chat portals the detail into it, or opens it in place without a panel.",
+  "consequences": "The server keeps no per-client history state and starts no process for a read. The panel is drawn open for a step without storing anything. Results are not joined across pages.",
+  "rationale": "A cursor over byte offsets with whole-line cuts gives no gap and no repeat; an id-only selection keeps the live item as the single source of the detail.",
+  "rejected": "A server-side list of an agent's steps (the existing subagent transcript route serves it); storing the panel's temporary open state (it leaked into the user's preference).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

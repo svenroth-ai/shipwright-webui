@@ -1,0 +1,66 @@
+{
+ "items": [
+  {
+   "kind": "change",
+   "owner_fr": "FR-01.86",
+   "ac": "FR-01.86.AC75",
+   "old_text": "Given the earlier conversation is larger than the limit, when the chat opens, then only the most recent part is shown and a notice at the top says that older messages are not shown.",
+   "new_text": "Given the earlier conversation is larger than the limit, when the chat opens, then only the most recent part is shown and the top of the conversation offers to show older messages.",
+   "files": [
+    "server/src/chat/",
+    "client/src/components/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a chat that offers older messages, when the user asks for them, then the next older part appears above what is shown, in order, without a gap and without a repeated message, the message the user was looking at stays in view, and the offer disappears once the beginning of the conversation is shown.",
+   "files": [
+    "server/src/chat/",
+    "client/src/components/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given older messages are asked for, when the session file cannot be read, then the chat says so and offers to try again, and the conversation keeps working; and given any such request, when it is served, then the session file is only read and no Claude process is started.",
+   "files": [
+    "server/src/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given the address that returns older messages, when it is asked from another website or for a task that does not exist, then nothing of a conversation is returned.",
+   "files": [
+    "server/src/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a wide screen with the info panel beside the chat, when the user selects a step of an opened group, then the panel shows that step with what was run or read in full, its result, whether it failed and whether the result was cut, the step is marked in the chat, and a step that is still running shows its result there when it arrives.",
+   "files": [
+    "client/src/components/chat/",
+    "client/src/components/external/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a phone or a chat without the info panel beside it, when the user selects a step, then the step opens in place under its line and shows the same content.",
+   "files": [
+    "client/src/components/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a running agent shown above the message field, when the user selects it, then its step is shown with its task, what it is doing now, its recent steps and, once it has finished, what it returned.",
+   "files": [
+    "server/src/chat/",
+    "client/src/components/chat/"
+   ]
+  }
+ ]
+}

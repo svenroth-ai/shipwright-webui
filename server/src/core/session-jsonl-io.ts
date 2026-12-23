@@ -63,12 +63,27 @@ export async function readTailFromDisk(
   fromByte: number,
   openForRead: OpenForRead = openForReadOnly,
 ): Promise<TailRead> {
+  return readRangeFromDisk(p, Math.max(0, fromByte), Number.POSITIVE_INFINITY, openForRead);
+}
+
+/**
+ * Read `[fromByte, min(endByte, EOF))` of `p` (the older pages of a chat's history). `size` is the file's
+ * readable size, not the end bound; both bounds are clamped to it. A negative `fromByte` counts from the end of
+ * the file as this handle sees it, and the answer then says where the read began (`start`).
+ */
+export async function readRangeFromDisk(
+  p: string,
+  fromByte: number,
+  endByte: number,
+  openForRead: OpenForRead = openForReadOnly,
+): Promise<TailRead & { start?: number }> {
   const fh = await openForRead(p);
   try {
     const { size } = await fh.stat();
-    const start = Math.min(Math.max(fromByte, 0), size);
-    const length = size - start;
-    if (length <= 0) return { bytes: Buffer.alloc(0), size };
+    const start = Math.min(Math.max(fromByte < 0 ? size + fromByte : fromByte, 0), size);
+    const began = fromByte < 0 ? { start } : {};
+    const length = Math.min(size, endByte) - start;
+    if (length <= 0) return { bytes: Buffer.alloc(0), size, ...began };
 
     // allocUnsafe, deliberately: every byte in [0, off) is written by the loop
     // below and ONLY that region is ever returned, so no uninitialised memory
@@ -81,7 +96,7 @@ export async function readTailFromDisk(
       if (bytesRead === 0) break; // EOF — the file shrank under us
       off += bytesRead;
     }
-    if (off === length) return { bytes: buf, size };
+    if (off === length) return { bytes: buf, size, ...began };
 
     // Short read ⇒ truncation. Re-stat so the caller clamps against what exists
     // now; never let the re-stat INFLATE the clamp past what this read covered.
@@ -97,7 +112,7 @@ export async function readTailFromDisk(
     // relabelling it: the whole-file reader, clamping `from` against the
     // shrunken length it read, delivered exactly this much and no more.
     const deliverable = Math.max(0, Math.min(off, effective - start));
-    return { bytes: buf.subarray(0, deliverable), size: effective };
+    return { bytes: buf.subarray(0, deliverable), size: effective, ...began };
   } finally {
     try {
       await fh.close();

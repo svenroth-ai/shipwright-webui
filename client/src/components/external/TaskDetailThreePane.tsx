@@ -1,7 +1,7 @@
 /* Resizable three-pane layout shell. Phone mode keeps every pane mounted and
  * shows one at a time (the page's PhoneTaskTabs picks it); tablet mode uses the
  * fixed column plan of useTaskDetailLayout and never writes the saved widths. */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Panel, PanelGroup, type ImperativePanelHandle } from "react-resizable-panels";
 
 import {
@@ -21,6 +21,7 @@ import {
 import { PaneSplitter, SPLITTER_GUTTER_PX } from "./PaneSplitter";
 import { useSplitterKeydown } from "./useSplitterKeydown";
 import { FocusModeContext } from "./focus-mode-context";
+import { useRightCard } from "./useRightCard";
 import { compactPaneA11y, type PaneId } from "./compactPane";
 
 interface Props {
@@ -49,9 +50,8 @@ export function TaskDetailThreePane({
 }: Props) {
   const layout = useThreePaneLayout();
   const { phone: compact, tablet } = useTaskDetailLayout();
-  // Tablet: the right card starts open; hiding it is transient and never written
-  // to the persisted `rightCollapsed` desktop preference.
-  const [tabletRightOpen, setTabletRightOpen] = useState(true);
+  const rightCard = useRightCard(layout);
+  const { tabletOpen: tabletRightOpen, setTabletRightOpen, toggleTablet: toggleTabletViewer } = rightCard;
   const lastViewerRequest = useRef(viewerRequestKey);
   useEffect(() => {
     if (viewerRequestKey === lastViewerRequest.current) return;
@@ -59,7 +59,7 @@ export function TaskDetailThreePane({
     if (tablet) setTabletRightOpen(true);
     // Desktop: opening a file reveals a collapsed right card so the file is never invisible.
     else if (!compact && layout.rightCollapsed) layout.toggleRightCollapsed();
-  }, [viewerRequestKey, tablet, compact, layout.rightCollapsed, layout.toggleRightCollapsed]);
+  }, [viewerRequestKey, tablet, compact, layout.rightCollapsed, layout.toggleRightCollapsed, setTabletRightOpen]);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [measuredWidth, setMeasuredWidth] = useState<number>(
     containerWidth ?? 1280,
@@ -100,7 +100,7 @@ export function TaskDetailThreePane({
   }
   // The tablet columns are fixed: a desktop "collapsed" choice does not apply.
   const effLeftCollapsed = maxed || filesInRight || (!tablet && layout.leftCollapsed);
-  const effRightCollapsed = maxed || (tablet ? !tabletRightOpen : layout.rightCollapsed);
+  const effRightCollapsed = maxed || (tablet ? !tabletRightOpen : rightCard.collapsed);
   const hideLeftSplitter = compact || maxed || filesInRight;
   const hideRightSplitter = compact || maxed || (tablet && !tabletRightOpen);
   // Panel percentages apply to the width LEFT OVER by the visible gutter handles.
@@ -171,16 +171,12 @@ export function TaskDetailThreePane({
     layout.setLeftWidth((sizePct / 100) * total);
   };
   const handleRightDrag = (sizePct: number) => {
-    if (compact || tablet || layout.rightCollapsed || maxed) return;
+    if (compact || tablet || rightCard.collapsed || maxed) return;
     layout.setRightWidth((sizePct / 100) * total);
   };
 
-  const toggleTabletViewer = useCallback(
-    () => setTabletRightOpen((open) => !open),
-    [],
-  );
   const { leftSplitterKeydown, rightSplitterKeydown } = useSplitterKeydown({
-    layout,
+    layout: { ...layout, rightCollapsed: rightCard.collapsed, toggleRightCollapsed: rightCard.toggle },
     tablet,
     toggleTabletViewer,
   });
@@ -194,16 +190,18 @@ export function TaskDetailThreePane({
         available: tablet && !maxed,
         open: tabletRightOpen,
         toggle: toggleTabletViewer,
+        keep: rightCard.keepTablet,
       },
       filesInRight,
       // Desktop right-card collapse (the sidebar's own hide button + the head toggle to bring it back).
       sidebar: {
         available: !tablet && !compact && !maxed,
-        collapsed: layout.rightCollapsed,
-        toggle: layout.toggleRightCollapsed,
+        collapsed: rightCard.collapsed,
+        toggle: rightCard.toggle,
+        keep: rightCard.keep,
       },
     }),
-    [maxed, layout.toggleMaximized, layout.rightCollapsed, layout.toggleRightCollapsed, tablet, compact, tabletRightOpen, toggleTabletViewer, filesInRight],
+    [maxed, layout.toggleMaximized, rightCard.collapsed, rightCard.toggle, rightCard.keep, rightCard.keepTablet, tablet, compact, tabletRightOpen, toggleTabletViewer, filesInRight],
   );
 
   return (

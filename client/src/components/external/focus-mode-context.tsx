@@ -24,6 +24,8 @@ export interface ViewerToggleApi {
   available: boolean;
   open: boolean;
   toggle: () => void;
+  /** Open for good (the card may be drawn open for a chat step only). */
+  keep?: () => void;
 }
 
 /** Desktop collapse of the right card (V8): `available` only on the 3-pane desktop. */
@@ -31,6 +33,7 @@ export interface SidebarToggleApi {
   available: boolean;
   collapsed: boolean;
   toggle: () => void;
+  keep?: () => void;
 }
 
 export interface FocusModeApi {
