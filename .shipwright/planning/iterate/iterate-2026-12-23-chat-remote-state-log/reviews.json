@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-23-chat-remote-state-log",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T21:49:46.942075+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T21:49:47.140630+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T21:49:23.573216+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "a9a5ec94ad226dcd294df90b8cec89ee8095f3a6",
+      "reviewer_notes": "Verdict: pass. No findings; read only, no tests run. Log: every mutating path syncs against the state view() shows, no duplicate or missed lines found; a line holds only time, task and two states, so no address or CLI text. Auto-load: watched only while idle with an older part, one request at a time, no loop after failed, nothing or changed; the anchor keeps the position and a reader at the end stays pinned. Files under 300 lines. No architecture-rules block matched in conventions.md, so that check had no rules.",
+      "payload_sha256": "a933d7d66c51956a8054392c0971788ebdc936dd7b200396f729d7cdace9bc31",
+      "payload_reviewed_commit": "a9a5ec94ad226dcd294df90b8cec89ee8095f3a6"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T21:49:48.633465+00:00",
+      "disposition": "closed by reason_code diff-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T21:49:48.429128+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T21:49:22.953276+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "a9a5ec94ad226dcd294df90b8cec89ee8095f3a6",
+      "payload_sha256": "c8c449e72e043b511f7b4b6195dcf787723201f01715fac94672ddcd132fb9bb",
+      "payload_reviewed_commit": "a9a5ec94ad226dcd294df90b8cec89ee8095f3a6",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "missing",
+              "file": "server/src/chat/chat-remote.log.test.ts:83",
+              "line": null,
+              "finding": "Test gap only; the production code is correct. The log test does not cover every transition path. Untested: (1) waiting -> connecting, when a process is spawned after the switch was set without one (set, then attach, chat-remote.ts:135-146); (2) failed -> connecting, when the switch is turned on again after a failure (chat-remote.ts:128); (3) failed -> connecting or connected, when a late answer arrives after the 30 s timeout (chat-remote.ts:202-210); (4) failed -> off, when a late confirmation of the switch-off arrives (chat-remote.ts:189-193). No test in the file delivers an answer after a timeout, retries after a failure, or attaches a process to a waiting record. Fix: add these cases to the log test, each asserting exactly one line. — spec: .shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L25 (Tests, Unit: 'state log (every transition path of ChatRemote writes exactly one line ...)')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L25 (Tests, Unit: 'state log (every transition path of ChatRemote writes exactly one line ...)')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-23T21:47:40.711802+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"reviewed_commit\": \"d8c266a4cfea5256d29776808e32361a898bd2d1\",\n \"stage\": \"spec-compliance\",\n \"verdict\": \"REJECT\",\n \"spec_citations\": [\n  {\n   \"spec_ref\": \".shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L25 (Tests, Unit: 'state log (every transition path of ChatRemote writes exactly one line ...)')\",\n   \"divergence\": \"Test gap only; the production code is correct. The log test does not cover every transition path. Untested: (1) waiting -> connecting, when a process is spawned after the switch was set without one (set, then attach, chat-remote.ts:135-146); (2) failed -> connecting, when the switch is turned on again after a failure (chat-remote.ts:128); (3) failed -> connecting or connected, when a late answer arrives after the 30 s timeout (chat-remote.ts:202-210); (4) failed -> off, when a late confirmation of the switch-off arrives (chat-remote.ts:189-193). No test in the file delivers an answer after a timeout, retries after a failure, or attaches a process to a waiting record. Fix: add these cases to the log test, each asserting exactly one line.\",\n   \"diff_location\": \"server/src/chat/chat-remote.log.test.ts:83\",\n   \"kind\": \"missing\"\n  }\n ],\n \"summary\": \"Both acceptance criteria are met by the production code. The only divergence is the unit-test coverage the spec asks for. This is from reading the code; no tests were run. STATE LOG: I found no path in chat-remote.ts that changes a record's state without reaching changed(). The mutators are settingSaved, expire (via view, sweep and settingSaved), set, attach, handle (onBridge, onAnswer, markConnected), onExit, endTask and dropAll. send and keepOff are only called from those. noteSetting changes no record. The records map is private. The line holds only level, message, at, taskId, from and to; no detail, address, epoch, request id or CLI text. Two behaviours that follow the spec and are not divergences: (a) states are logged per record (spec L13), so with the setting on and no record, view() shows 'waiting' while the log stands at 'off'; for example, an exit without an own choice logs connected -> off, and noteSetting or settingSaved logs nothing for chats without a record. (b) settingSaved(true) on a request that has already timed out logs two lines, connecting -> failed and failed -> connecting, because both changes really happen. LOAD ON SCROLL: the hook watches only while the status is idle and before is not null, with the scroller as root and a 200 px top margin. It watches again after each part that arrived, never after failed, nothing or changed, and does nothing without IntersectionObserver. The button, its loading text and the anchor logic are unchanged. The browser spec covers scrolling to the beginning, the kept position and no repeat after a failure, and is listed for tablet-touch. RELOAD GUARD: client/e2e/flows/chat-reload-during-turn.spec.ts exists and checks that the turn continues, its answer appears and no interrupted line is shown. The iterate spec does not mention it; it is test-only and was named in the review request, so it is not treated as scope creep.\"\n}",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "d8c266a4cfea5256d29776808e32361a898bd2d1",
+          "payload_sha256": "f79c37f0ded4b986ae9e39b1a043415391e696abae12bb73c6fdce85b95f331e",
+          "payload_reviewed_commit": "d8c266a4cfea5256d29776808e32361a898bd2d1",
+          "rejection_reply": "{\n \"reviewed_commit\": \"d8c266a4cfea5256d29776808e32361a898bd2d1\",\n \"stage\": \"spec-compliance\",\n \"verdict\": \"REJECT\",\n \"spec_citations\": [\n  {\n   \"spec_ref\": \".shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L25 (Tests, Unit: 'state log (every transition path of ChatRemote writes exactly one line ...)')\",\n   \"divergence\": \"Test gap only; the production code is correct. The log test does not cover every transition path. Untested: (1) waiting -> connecting, when a process is spawned after the switch was set without one (set, then attach, chat-remote.ts:135-146); (2) failed -> connecting, when the switch is turned on again after a failure (chat-remote.ts:128); (3) failed -> connecting or connected, when a late answer arrives after the 30 s timeout (chat-remote.ts:202-210); (4) failed -> off, when a late confirmation of the switch-off arrives (chat-remote.ts:189-193). No test in the file delivers an answer after a timeout, retries after a failure, or attaches a process to a waiting record. Fix: add these cases to the log test, each asserting exactly one line.\",\n   \"diff_location\": \"server/src/chat/chat-remote.log.test.ts:83\",\n   \"kind\": \"missing\"\n  }\n ],\n \"summary\": \"Both acceptance criteria are met by the production code. The only divergence is the unit-test coverage the spec asks for. This is from reading the code; no tests were run. STATE LOG: I found no path in chat-remote.ts that changes a record's state without reaching changed(). The mutators are settingSaved, expire (via view, sweep and settingSaved), set, attach, handle (onBridge, onAnswer, markConnected), onExit, endTask and dropAll. send and keepOff are only called from those. noteSetting changes no record. The records map is private. The line holds only level, message, at, taskId, from and to; no detail, address, epoch, request id or CLI text. Two behaviours that follow the spec and are not divergences: (a) states are logged per record (spec L13), so with the setting on and no record, view() shows 'waiting' while the log stands at 'off'; for example, an exit without an own choice logs connected -> off, and noteSetting or settingSaved logs nothing for chats without a record. (b) settingSaved(true) on a request that has already timed out logs two lines, connecting -> failed and failed -> connecting, because both changes really happen. LOAD ON SCROLL: the hook watches only while the status is idle and before is not null, with the scroller as root and a 200 px top margin. It watches again after each part that arrived, never after failed, nothing or changed, and does nothing without IntersectionObserver. The button, its loading text and the anchor logic are unchanged. The browser spec covers scrolling to the beginning, the kept position and no repeat after a failure, and is listed for tablet-touch. RELOAD GUARD: client/e2e/flows/chat-reload-during-turn.spec.ts exists and checks that the turn continues, its answer appears and no interrupted line is shown. The iterate spec does not mention it; it is test-only and was named in the review request, so it is not treated as scope creep.\"\n}"
+        },
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 2,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/chat/chat-remote-log.ts:24",
+              "line": null,
+              "finding": "When the setting flips, the state view() reports for a task without a record changes (waiting to off, or off to waiting), but no line is written. Example: setting on, process exits (logged connected>waiting, record deleted), setting saved off: the panel now shows off and the log's last word for that task stays waiting. The next line for it then starts from `off`, with no line explaining the step. The code does this on purpose (chat-remote-log.ts:7-8 \"tasks without a record move with it and get NO line\", and the test at chat-remote.log.test.ts:155), but neither the iterate spec nor the criterion states the exception. Fix, either one: (a) state the exception in item 1 and in the criterion (a change of the setting writes no line for a chat that has neither a process nor a choice of its own), which is the smaller change and fits a store that cannot list tasks it has no record of; or (b) log it for the tasks the log has already seen. — spec: .shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L13 (\"Every change of a task's state writes one JSON line\"; \"a task without a record stands at `waiting` while the setting ... is on, and at `off` otherwise\"; \"No line when the state did not change\") and L18 / .shipwright/planning/01-adopted/spec.md:L2367 (criterion: \"when the state of its Remote Control changes (off, waiting, ...), then the server log gets one line\")",
+              "suggestion": ".shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L13 (\"Every change of a task's state writes one JSON line\"; \"a task without a record stands at `waiting` while the setting ... is on, and at `off` otherwise\"; \"No line when the state did not change\") and L18 / .shipwright/planning/01-adopted/spec.md:L2367 (criterion: \"when the state of its Remote Control changes (off, waiting, ...), then the server log gets one line\")",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "missing",
+              "file": "server/src/chat/chat-remote.log.test.ts:226",
+              "line": null,
+              "finding": "The four paths of the previous round are now covered, but some paths still have no assertion on their line. By reading, the code logs each of them correctly; only the tests are missing. Complete list, so one round closes it: (1) set(false) with a process from connected (connected>off): produced at test lines 99, 211 and 224 but discarded by took() or never asserted; the only asserted connected>off is endTask at line 140. (2) set(false) from failed (failed>off). (3) set(false) without a process from waiting (waiting>off). (4) A refused switch-off (off>failed through onAnswer): produced at line 225, discarded at line 226. (5) attach whose write throws (waiting>failed). (6) `connected` line held before an in-time answer (connecting>connected through onAnswer). (7) onExit from failed (failed>waiting with an on-wish, failed>off with an off-wish). (8) settingSaved with a process on connected (>off) and on failed (>connecting, >off). (9) endTask/dropAll while the setting is on (connected>waiting). A table-driven test covers all of them. Alternatively narrow the spec sentence to a named set of paths. — spec: .shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L25 (Tests, Unit: \"every transition path of ChatRemote writes exactly one line\")",
+              "suggestion": ".shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L25 (Tests, Unit: \"every transition path of ChatRemote writes exactly one line\")",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-23T21:47:41.349081+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"reviewed_commit\": \"4e774459f355865ca64ac505b3819b49468fe592\",\n \"stage\": \"spec-compliance\",\n \"verdict\": \"REJECT\",\n \"spec_citations\": [\n  {\n   \"spec_ref\": \".shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L13 (\\\"Every change of a task's state writes one JSON line\\\"; \\\"a task without a record stands at `waiting` while the setting ... is on, and at `off` otherwise\\\"; \\\"No line when the state did not change\\\") and L18 / .shipwright/planning/01-adopted/spec.md:L2367 (criterion: \\\"when the state of its Remote Control changes (off, waiting, ...), then the server log gets one line\\\")\",\n   \"divergence\": \"When the setting flips, the state view() reports for a task without a record changes (waiting to off, or off to waiting), but no line is written. Example: setting on, process exits (logged connected>waiting, record deleted), setting saved off: the panel now shows off and the log's last word for that task stays waiting. The next line for it then starts from `off`, with no line explaining the step. The code does this on purpose (chat-remote-log.ts:7-8 \\\"tasks without a record move with it and get NO line\\\", and the test at chat-remote.log.test.ts:155), but neither the iterate spec nor the criterion states the exception. Fix, either one: (a) state the exception in item 1 and in the criterion (a change of the setting writes no line for a chat that has neither a process nor a choice of its own), which is the smaller change and fits a store that cannot list tasks it has no record of; or (b) log it for the tasks the log has already seen.\",\n   \"diff_location\": \"server/src/chat/chat-remote-log.ts:24\",\n   \"kind\": \"unfaithful\"\n  },\n  {\n   \"spec_ref\": \".shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L25 (Tests, Unit: \\\"every transition path of ChatRemote writes exactly one line\\\")\",\n   \"divergence\": \"The four paths of the previous round are now covered, but some paths still have no assertion on their line. By reading, the code logs each of them correctly; only the tests are missing. Complete list, so one round closes it: (1) set(false) with a process from connected (connected>off): produced at test lines 99, 211 and 224 but discarded by took() or never asserted; the only asserted connected>off is endTask at line 140. (2) set(false) from failed (failed>off). (3) set(false) without a process from waiting (waiting>off). (4) A refused switch-off (off>failed through onAnswer): produced at line 225, discarded at line 226. (5) attach whose write throws (waiting>failed). (6) `connected` line held before an in-time answer (connecting>connected through onAnswer). (7) onExit from failed (failed>waiting with an on-wish, failed>off with an off-wish). (8) settingSaved with a process on connected (>off) and on failed (>connecting, >off). (9) endTask/dropAll while the setting is on (connected>waiting). A table-driven test covers all of them. Alternatively narrow the spec sentence to a named set of paths.\",\n   \"diff_location\": \"server/src/chat/chat-remote.log.test.ts:226\",\n   \"kind\": \"missing\"\n  }\n ],\n \"checks\": {\n  \"logged_state_equals_view\": \"Met for every task with a record: view() and the log both use shown() (chat-remote.ts:46, 50-53, 117), and expire() logs the lazy timeout. Without a record both use unrecorded() (chat-remote.ts:55, 115).\",\n  \"absent_state\": \"Met: waiting while the setting is on, off otherwise. Only the flip of the setting goes unlogged (citation 1).\",\n  \"line_content\": \"Met: the line has level, message, at, taskId, from, to only (chat-remote-log.ts:30). sync() receives only task ids and states, so detail, address, epoch, request id and CLI text cannot reach it. Tests at lines 32-37 and 73-80.\",\n  \"load_on_scroll\": \"Met by reading: scroller as root, 200 px top margin, watched only while idle with an older part, a new watch after each part, nothing after failed, nothing or changed, button kept with 'Try again' and 'Loading older messages...'. ChatFeed still calls useOlderAnchor as before. The b […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "4e774459f355865ca64ac505b3819b49468fe592",
+          "payload_sha256": "4982ed155917a3d2ba40e2a838f90016468a7348ebc65ed8a3cc2d7038f98fa1",
+          "payload_reviewed_commit": "4e774459f355865ca64ac505b3819b49468fe592",
+          "rejection_reply": "{\n \"reviewed_commit\": \"4e774459f355865ca64ac505b3819b49468fe592\",\n \"stage\": \"spec-compliance\",\n \"verdict\": \"REJECT\",\n \"spec_citations\": [\n  {\n   \"spec_ref\": \".shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L13 (\\\"Every change of a task's state writes one JSON line\\\"; \\\"a task without a record stands at `waiting` while the setting ... is on, and at `off` otherwise\\\"; \\\"No line when the state did not change\\\") and L18 / .shipwright/planning/01-adopted/spec.md:L2367 (criterion: \\\"when the state of its Remote Control changes (off, waiting, ...), then the server log gets one line\\\")\",\n   \"divergence\": \"When the setting flips, the state view() reports for a task without a record changes (waiting to off, or off to waiting), but no line is written. Example: setting on, process exits (logged connected>waiting, record deleted), setting saved off: the panel now shows off and the log's last word for that task stays waiting. The next line for it then starts from `off`, with no line explaining the step. The code does this on purpose (chat-remote-log.ts:7-8 \\\"tasks without a record move with it and get NO line\\\", and the test at chat-remote.log.test.ts:155), but neither the iterate spec nor the criterion states the exception. Fix, either one: (a) state the exception in item 1 and in the criterion (a change of the setting writes no line for a chat that has neither a process nor a choice of its own), which is the smaller change and fits a store that cannot list tasks it has no record of; or (b) log it for the tasks the log has already seen.\",\n   \"diff_location\": \"server/src/chat/chat-remote-log.ts:24\",\n   \"kind\": \"unfaithful\"\n  },\n  {\n   \"spec_ref\": \".shipwright/planning/iterate/2026-12-23-chat-remote-state-log.md:L25 (Tests, Unit: \\\"every transition path of ChatRemote writes exactly one line\\\")\",\n   \"divergence\": \"The four paths of the previous round are now covered, but some paths still have no assertion on their line. By reading, the code logs each of them correctly; only the tests are missing. Complete list, so one round closes it: (1) set(false) with a process from connected (connected>off): produced at test lines 99, 211 and 224 but discarded by took() or never asserted; the only asserted connected>off is endTask at line 140. (2) set(false) from failed (failed>off). (3) set(false) without a process from waiting (waiting>off). (4) A refused switch-off (off>failed through onAnswer): produced at line 225, discarded at line 226. (5) attach whose write throws (waiting>failed). (6) `connected` line held before an in-time answer (connecting>connected through onAnswer). (7) onExit from failed (failed>waiting with an on-wish, failed>off with an off-wish). (8) settingSaved with a process on connected (>off) and on failed (>connecting, >off). (9) endTask/dropAll while the setting is on (connected>waiting). A table-driven test covers all of them. Alternatively narrow the spec sentence to a named set of paths.\",\n   \"diff_location\": \"server/src/chat/chat-remote.log.test.ts:226\",\n   \"kind\": \"missing\"\n  }\n ],\n \"checks\": {\n  \"logged_state_equals_view\": \"Met for every task with a record: view() and the log both use shown() (chat-remote.ts:46, 50-53, 117), and expire() logs the lazy timeout. Without a record both use unrecorded() (chat-remote.ts:55, 115).\",\n  \"absent_state\": \"Met: waiting while the setting is on, off otherwise. Only the flip of the setting goes unlogged (citation 1).\",\n  \"line_content\": \"Met: the line has level, message, at, taskId, from, to only (chat-remote-log.ts:30). sync() receives only task ids and states, so detail, address, epoch, request id and CLI text cannot reach it. Tests at lines 32-37 and 73-80.\",\n  \"load_on_scroll\": \"Met by reading: scroller as root, 200 px top margin, watched only while idle with an older part, a new watch after each part, nothing after failed, nothing or changed, button kept with 'Try again' and 'Loading older messages...'. ChatFeed still calls useOlderAnchor as before. The browser spec covers no-click loading, the kept position and no repeat after a failure. I did not run any test.\",\n  \"file_limit\": \"Met: chat-remote.ts is 298 lines, and the comparison and the writer are in their own module.\"\n },\n \"notes\": [\n  \"Not a reject reason: client/e2e/flows/chat-reload-during-turn.spec.ts is not mentioned in the iterate spec. It is test-only and changes no contract; one line under Tests would record it.\",\n  \"The pin was checked against the branch ref file, which holds the same SHA. The worktree files were read directly; I could not check that they are free of uncommitted changes.\"\n ],\n \"summary\": \"Two divergences, no wrong behaviour found beyond them. (1) A flip of the setting changes the shown state of chats without a record but writes no line; the code does this deliberately, the spec does not say so. (2) The spec asks for a unit test on every transition path, and nine paths are still unasserted. The logged state otherwise equals view(), no forbidden field can reach a line, and the load-on-scroll criterion is met. Code-reviewer not to be invoked until resolved.\"\n}"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T21:49:47.688071+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T21:49:47.930021+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

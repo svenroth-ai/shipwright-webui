@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec Compliance",
+   "verdict": "pass",
+   "note": "Both new criteria hold: one log line per Remote Control state change with time, task, before and after; older messages load on scrolling to the top and stop after a failure. The spec reviewer passed at the final commit after two rejections that were fixed."
+  },
+  {
+   "name": "Error Handling",
+   "verdict": "pass",
+   "note": "A failed load of older messages sets the status away from idle, so the observer is not created again and only the button retries. The log writer is called after the state changed; it holds no state of its own beyond the last seen state per task."
+  },
+  {
+   "name": "Security Basics",
+   "verdict": "pass",
+   "note": "The log line is built from six fixed fields (level, message, at, taskId, from, to). The session address, the detail text and anything Claude Code sent are never passed to the log module; a test asserts the line's keys."
+  },
+  {
+   "name": "Test Quality",
+   "verdict": "pass",
+   "note": "Server: every transition path asserts exactly one line with from and to (13-case table plus single tests). Client: hook tests with a fake observer, browser tests on three browser projects scroll for real. A reload during a turn is tested in the browser."
+  },
+  {
+   "name": "Performance Basics",
+   "verdict": "pass",
+   "note": "One observer on one element, active only while idle with an older part; load allows one request at a time. The log compares a small map per mutation. No polling was added."
+  },
+  {
+   "name": "Naming & Structure",
+   "verdict": "pass",
+   "note": "Two new modules of 34 and 30 lines; chat-remote.ts stays at 298 of 300 lines by sharing shown() and unrecorded() between view() and the log."
+  },
+  {
+   "name": "Affected Boundaries",
+   "verdict": "pass",
+   "note": "Server log output (new line kind, JSON like the other lines) and the chat feed's scroll container. No stored file, no route and no socket message changed."
+  },
+  {
+   "name": "Test Hygiene Probe",
+   "verdict": "pass",
+   "note": "Full suite green in WSL at 4e774459f (762 server files passed, 5 skipped; 849 client files). One test outside this change (chat-live-record) failed once under load in the builder's run and passed 5 of 5 alone; not touched."
+  }
+ ]
+}
