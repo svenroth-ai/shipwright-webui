@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-23-chat-history-step-panel",
+ "goal": "The chat can load older messages above the ones shown, a step of Claude's work opens with what was run and what came back (on the right beside the chat on a wide screen, in place on a phone), and a running agent above the message field can be opened.",
+ "reason": "The operator cannot reach the earlier conversation, cannot see what a step ran, and cannot open the strip that shows a running agent.",
+ "ref": ".shipwright/planning/iterate/2026-12-23-chat-history-step-panel.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-23-chat-history-step-panel/ac-decided.json"
+}

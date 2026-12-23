@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-23-chat-history-step-panel",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T02:27:15.457988+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] ## Review Findings\n\n- **Category: edge-case** — **Severity: high** — The plan lists \"a tool call split across a page boundary\" as a risk but proposes no handling. This is a concrete, common failure: a page that starts in the middle of a tool_use/tool_result pair will produce a call shown without a result (spec says \"never as running\", good), but a page that *ends* mid-pair leaves an orphaned result with no call in the next window. The spec and plan should state the rule explicitly: map pages with knowledge of the boundary line, and either pull the paired line across the page cut or mark both sides. This affects the H-2 \"no gap, no repeat\" guarantee at the *item* level, not just the line level.\n\n- **Category: edge-case** — **Severity: medium** — Byte offsets go stale when the session file is appended to (the live tail). `before` is a byte offset from a previous read; if the client requests older pages after a reconnect or long session, offsets *backward* are stable (appends don't move earlier bytes) — the plan implicitly relies on this and it holds for append-only JSONL, but only if the file is never rewritten, rotated, or truncated. The route should handle `before` beyond EOF or before file start gracefully (empty page with `before: null` or 400). Also: what happens if the session file was deleted between pages? The spec mentions \"missing file\" for tests; the plan should specify the client-facing behavior (the offer disappears or shows a terminal error, not an infinite retry).\n\n- **Category: approach** — **Severity: medium** — The `olderBefore` snapshot field and the client-side pages have a reconciliation gap: H-4 says \"older pages survive a reconnect snapshot of the same conversation,\" but on reconnect the seed's window may have moved forward (new lines appended). Does the client dedupe by the stable byte-offset ids when the new seed overlaps already-loaded older pages? The plan's hook \"holds the pages per task and window start\" — it should explicitly […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** — A 2 MiB read can begin inside a JSONL record. If one record exceeds the read budget, the window may contain no complete line, leaving the client with a cursor that cannot advance. An item-count cut can also skip records if the cursor uses the raw window start.  \n   **Suggestion** — Define how the reader makes progress past an oversized record within the existing I/O budget. For ordinary cuts, use the byte offset of the first retained source record. Test oversized records, windows that map to zero items, and the 400-item cut separately.\n\n2. **Category** risk · **Severity** high  \n   **Finding** — The client cache is keyed by task and window start. A replacement conversation under the same task can reuse the same offsets, and an older-page response can arrive after a conversation switch. Either case can mix histories.  \n   **Suggestion** — Scope cached pages and in-flight requests to a stable conversation identity. Preserve pages across reconnects for that identity, and discard responses if the active conversation or expected cursor changed.\n\n3. **Category** approach · **Severity** medium  \n   **Finding** — The round-trip test promises equality with the whole-file mapping, but H-4 permits a tool call to lack its result when the two records fall on different pages. A full-file mapper can pair those records, so literal equality would conflict with the required display behavior.  \n   **Suggestion** — Verify source-record coverage, order, and unique item IDs across pages and seed. Add a separate boundary test that verifies the split call appears as finished with no result.\n\n4. **Category** dependency · **Severity** medium  \n   **Finding** — The plan lists the detail fields but leaves their data path unspecified. In particular, a result that arrives while a step is selected must update the Viewer, and the component needs explicit omission flags to distinguish a size-limited payload from an empty  […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T02:27:13.982522+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T02:27:15.217895+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
