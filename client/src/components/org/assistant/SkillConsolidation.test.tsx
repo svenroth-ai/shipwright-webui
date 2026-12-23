@@ -105,6 +105,6 @@ it("reports a missing backend capability and leaves the dialog closable", async 
   fireEvent.click(button("Find confirmed learnings"));
   expect(await screen.findByRole("alert")).toHaveTextContent("Update Leadwright");
   expect(calls).toHaveLength(1);
-  fireEvent.click(screen.getAllByRole("button", { name: "Close", exact: true }).at(-1)!);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Close$/ }).at(-1)!);
   expect(screen.queryByTestId("skill-consolidation")).toBeNull();
 });
