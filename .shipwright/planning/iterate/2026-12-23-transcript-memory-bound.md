@@ -61,10 +61,11 @@ See `.shipwright/planning/iterate/2026-12-23-transcript-memory-bound-miniplan.md
 - Browser: seeded log well above the limit on desktop and phone projects; assert `toByte - fromByte` of every transcript answer is within the limit, including a forced resync and a catch-up after the log grew by more than the limit between two polls; the Mission tab shows the line.
 
 ## Confidence Calibration
-- **Boundaries touched:** to fill after the build.
-- **Empirical probes run:** to fill after the build (before/after heap and response size with the phone probe on an isolated stack).
-- **Test Completeness Ledger:** to fill after the build.
-- **Confidence-pattern check:** to fill after the build.
+- **Boundaries touched:** transcript route query (`tailBytes`), the positional reader in `core/session-jsonl-io.ts`, the client fold in `hooks/transcriptBuffer.ts`, the Mission feed model (`truncated` flag).
+- **Empirical probes run:** isolated stack, synthetic 60 MB log, Pixel 5 size, 4x CPU throttle, Mission open. Before: largest response 61 MB, heap after load 189 MB (worst 213), 3.8 to 5.4 s main thread per poll, longest task 6.9 s, 66,630 DOM nodes. At 4 MiB: 4.06 MB, 22/35 MB, 0.58 s (worst 1.42 s), 1.8 s. At 2 MiB: 2.03 MB, 15/23 MB, 0.37/0.40 s, 0.64 s, 4,335 nodes. At 1 MiB: 1.01 MB, 12/16 MB, 0.28/0.52 s. **Decision: the constant is 2 MiB**, because at 4 MiB the worst poll took longer than the 1 s poll interval; 1 MiB gains little and shows half the history. `useParsedTranscript` was not adopted: parsing is about a tenth of the per-poll cost (16 ms against 126 ms in a Node benchmark at 4 MB). Per-poll figures are single runs.
+- **Departures from "What changes":** the limit is 2 MiB, not 4 MiB; `readRangeFromDisk` takes a start function instead of a negative offset (size and start still from one handle); the overlap keep also requires the snapshot to start at or before the held cursor, because Claude logs repeat identical bookkeeping lines.
+- **Test Completeness Ledger:** recorded in the run's test results at finalization (reader, route, fold, Mission flag, browser bound; integration row: route plus hook in the browser spec 128).
+- **Confidence-pattern check:** depth: reproduce-first tests failed before the fix (16 server, 10 hook); breadth: both consumers of the text (Mission feed, header model name) covered; remaining cost stated: about 0.4 s per poll at 4x throttle while a large session grows.
 
 ## Internal Plan Review (opus-plan-reviewer)
 - **Ran:** yes
