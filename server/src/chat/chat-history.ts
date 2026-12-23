@@ -1,29 +1,32 @@
 /*
  * chat-history.ts — the earlier conversation of a task as chat items (FR-01.86, "the earlier conversation").
  *
- * Pure: the parsed lines of Claude's session JSONL in, `ChatItem[]` out. Nothing here reads a file; the
- * caller (chat-history-load.ts) reads the bounded tail. What is shown: user messages (a typed slash command
+ * Pure: the parsed lines of Claude's session JSONL in (each with its byte offset), `ChatItem[]` out. Nothing
+ * here reads a file; chat-history-window.ts does. What is shown: user messages (a typed slash command
  * as the command), assistant text and thinking, tool calls with their result, and the compaction notice.
  * What is not: subagent lines, meta lines, the compaction summary, local command output, system reminders.
  * Every tool call is a finished activity line: an answerable card is never rebuilt (permission requests,
  * questions and plans are tool calls in the file and stay tool lines).
  *
- * Ids start with `h-`, which no live id does (a live id is a tool_use id, `<message id>:<n>`, `u-`, `n-`,
- * `req:`), so an earlier item never collides with one the CLI prints later (E-9).
+ * Ids are `h-<byte offset of the line>-<index within the line>` (`historyId`), the same for the seed and for an
+ * older page. No live id starts with `h-` (a live id is a tool_use id, `<message id>:<n>`, `u-`, `n-`, `req:`),
+ * so an earlier item never collides with one the CLI prints later (E-9).
  */
+import type { HistoryLine } from "./chat-history-window.js";
 import { CHAT_LIMITS, clip, clipBytes } from "./chat-limits.js";
 import type { ChatItem } from "./chat-types.js";
 
-/** At most this many earlier items are shown; older ones are cut (AC-3). */
+/** At most this many items per seed or page; older lines are cut as whole lines (AC-3). */
 export const HISTORY_ITEM_CAP = 400;
-export const OLDER_NOT_SHOWN = "Older messages are not shown.";
 export const COMPACTED_TEXT = "Conversation compacted"; // the live notice of chat-reducer.ts
 export const IMAGE_MARKER = "[image]";
 
+export const historyId = (at: number, index: number): string => `h-${at}-${index}`;
+
 export interface HistoryOptions {
-  /** The read began inside the file: older lines exist that are not part of `lines`. */
-  olderCut?: boolean;
   maxItems?: number;
+  /** The lines reach the end of the file: a call without a result was cut off there. Otherwise its result is elsewhere. Default true. */
+  endsAtFileEnd?: boolean;
   /** The `ts` of a user message whose line has no readable timestamp. */
   now?: number;
 }
@@ -76,10 +79,16 @@ function resultText(content: unknown): string {
 
 class Builder {
   readonly items: ChatItem[] = [];
+  /** The line offset of each item, parallel to `items`. */
+  readonly at: number[] = [];
   private readonly tools = new Map<string, number>();
+  private line = 0;
   private n = 0;
 
-  private id(): string { return `h-${this.n++}`; }
+  /** The next items belong to the line at this byte offset. */
+  startLine(at: number): void { this.line = at; this.n = 0; }
+
+  private id(): string { this.at.push(this.line); return historyId(this.line, this.n++); }
 
   notice(text: string): void { this.items.push({ kind: "notice", id: this.id(), text, level: "info" }); }
 
@@ -97,7 +106,7 @@ class Builder {
   tool(useId: string, name: string, input: unknown): void {
     const rec = isRec(input) ? input : {};
     const big = Buffer.byteLength(JSON.stringify(rec), "utf8") > CHAT_LIMITS.toolResultBytes;
-    this.items.push({ kind: "tool", id: this.id(), name, input: big ? {} : rec, status: "running", ...(big ? { truncated: true } : {}) });
+    this.items.push({ kind: "tool", id: this.id(), name, input: big ? {} : rec, status: "running", ...(big ? { inputDropped: true } : {}) });
     if (useId !== "") this.tools.set(useId, this.items.length - 1);
   }
 
@@ -112,10 +121,16 @@ class Builder {
     if (truncated) item.truncated = true;
   }
 
-  /** A call without a result at the end of the read was cut off: the error state, like a live interrupted turn (E-10). */
-  finish(): ChatItem[] {
-    for (const i of this.items) if (i.kind === "tool" && i.status === "running") i.status = "error";
-    return this.items;
+  /**
+   * A call without a result: at the end of the file it was cut off (the error state, like a live interrupted
+   * turn, E-10); in an older section its result is elsewhere, so it is finished and says so, never failed.
+   */
+  finish(endsAtFileEnd: boolean): void {
+    for (const i of this.items) {
+      if (i.kind !== "tool" || i.status !== "running") continue;
+      if (endsAtFileEnd) i.status = "error";
+      else { i.status = "done"; i.resultMissing = true; }
+    }
   }
 }
 
@@ -152,12 +167,28 @@ function addAssistant(b: Builder, o: Rec): void {
   }
 }
 
+export interface MappedHistory {
+  items: ChatItem[];
+  /** Set when the item limit cut lines off: the offset of the first line that was kept. */
+  cutAt: number | null;
+}
+
+/** Drop whole oldest lines until at most `max` items remain; at least one line always stays. */
+function capByLine(items: ChatItem[], at: number[], max: number): MappedHistory {
+  if (items.length <= max) return { items, cutAt: null };
+  let from = items.length - max;
+  while (from < items.length && at[from - 1] === at[from]) from++; // the line straddles the limit: it goes as a whole
+  if (from === items.length) from = at.indexOf(at[items.length - 1]!); // ...unless it is the last one
+  return from === 0 ? { items, cutAt: null } : { items: items.slice(from), cutAt: at[from]! };
+}
+
 /** Parsed JSONL lines to chat items, oldest first. Lines that cannot be understood are skipped (AC-5). */
-export function mapHistory(lines: readonly unknown[], opts: HistoryOptions = {}): ChatItem[] {
+export function mapHistory(lines: readonly HistoryLine[], opts: HistoryOptions = {}): MappedHistory {
   const now = opts.now ?? Date.now();
   const b = new Builder();
-  for (const o of lines) {
+  for (const { at, value: o } of lines) {
     if (!isRec(o) || o.isSidechain === true || o.isMeta === true || o.isCompactSummary === true) continue; // E-1
+    b.startLine(at);
     if (o.type === "user") addUser(b, o, now);
     else if (o.type === "assistant") addAssistant(b, o);
     else if (o.type === "system" && o.subtype === "compact_boundary") b.notice(COMPACTED_TEXT);
@@ -166,10 +197,6 @@ export function mapHistory(lines: readonly unknown[], opts: HistoryOptions = {})
       if (typeof t === "string") b.user(t, Number.isNaN(Date.parse(str(o.timestamp))) ? now : Date.parse(str(o.timestamp)));
     }
   }
-  let items = b.finish();
-  const max = opts.maxItems ?? HISTORY_ITEM_CAP;
-  const cut = opts.olderCut === true || items.length > max;
-  if (items.length > max) items = items.slice(-max);
-  if (cut) items.unshift({ kind: "notice", id: "h-cut", text: OLDER_NOT_SHOWN, level: "info" });
-  return items;
+  b.finish(opts.endsAtFileEnd ?? true);
+  return capByLine(b.items, b.at, opts.maxItems ?? HISTORY_ITEM_CAP);
 }

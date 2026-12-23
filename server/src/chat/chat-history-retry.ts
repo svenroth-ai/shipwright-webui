@@ -15,7 +15,7 @@
  *    a retry's late result is dropped once a child exists. Simultaneous callers share one read (E-7).
  *  - `stop` clears the timer: a discarded entry is never revived.
  */
-import { HISTORY_TIMEOUT_MS, loadHistory, type HistoryDeps } from "./chat-history-load.js";
+import { HISTORY_TIMEOUT_MS, loadHistory, type HistoryDeps, type OlderCursor } from "./chat-history-load.js";
 import type { ChatSession } from "./chat-session.js";
 import type { ChatItem } from "./chat-types.js";
 
@@ -44,9 +44,9 @@ export class HistorySeeder {
     private readonly tail: () => ChatItem | null = () => null,
   ) {}
 
-  private seed(items: ChatItem[]): void {
+  private seed(items: ChatItem[], older: OlderCursor | null = null): void {
     const last = this.tail();
-    this.session.seed(last ? [...items, last] : items);
+    this.session.seed(last ? [...items, last] : items, older);
   }
 
   private get normalMs(): number { return this.deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS; }
@@ -91,7 +91,7 @@ export class HistorySeeder {
       if (!this.mayRead()) return;
       const was = this.state;
       this.state = r.status;
-      if (r.status === "loaded") { this.clearTimer(); this.seed(r.items); }
+      if (r.status === "loaded") { this.clearTimer(); this.seed(r.items, r.older); }
       else if (r.status === "failed") {
         if (was !== "failed") this.seed(r.items); // a repeated failure leaves the warning as it is: no new snapshot
         this.schedule();

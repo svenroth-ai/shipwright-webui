@@ -31,13 +31,22 @@ export type ChatItem =
   | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean; clientId?: string; remote?: true }
   | { kind: "assistant_text"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "thinking"; id: string; text: string; done: boolean; truncated?: boolean }
-  | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean; task?: ChatTask }
+  | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean; task?: ChatTask; resultMissing?: boolean; inputDropped?: boolean }
   | { kind: "permission"; id: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; state: DecisionState; message?: string; truncated?: boolean; remote?: true }
   | { kind: "question"; id: string; questions: ChatQuestion[]; state: DecisionState; answers?: Record<string, string>; truncated?: boolean; remote?: true }
   | { kind: "plan"; id: string; plan: string; input: Record<string, unknown>; state: DecisionState; truncated?: boolean; remote?: true }
   | { kind: "notice"; id: string; text: string; level: "info" | "warn" | "error" };
 
 export type ChatItemKind = ChatItem["kind"];
+
+/** A result that the session released from memory in a long conversation reads as this text. */
+export const CHAT_STUB_RESULT = "[result dropped: the session reached its size limit]";
+
+/** The answer of `POST /api/chat/:taskId/older`: the next older section and where the one before it ends (null: the beginning). */
+export interface ChatOlderPage {
+  items: ChatItem[];
+  before: number | null;
+}
 
 export type ChatTaskType = "agent" | "shell" | "other";
 export type ChatTaskStatus = "running" | "completed" | "failed" | "stopped";
@@ -133,7 +142,7 @@ export type ChatEndReason =
 
 /** Server -> client frames. Every frame but `error` carries the session sequence number (E-13). */
 export type ChatServerFrame =
-  | { type: "snapshot"; seq: number; meta: ChatMeta; items: ChatItem[]; commands?: ChatCommand[] }
+  | { type: "snapshot"; seq: number; meta: ChatMeta; items: ChatItem[]; commands?: ChatCommand[]; olderBefore?: number | null; olderToken?: string | null }
   | { type: "item_added"; seq: number; item: ChatItem }
   | { type: "item_updated"; seq: number; id: string; kind: ChatItemKind; appendText?: string; patch?: Partial<ChatItem> }
   | { type: "status"; seq: number; meta: ChatMeta }

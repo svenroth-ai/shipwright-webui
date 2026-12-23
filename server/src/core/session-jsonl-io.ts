@@ -63,11 +63,24 @@ export async function readTailFromDisk(
   fromByte: number,
   openForRead: OpenForRead = openForReadOnly,
 ): Promise<TailRead> {
+  return readRangeFromDisk(p, fromByte, Number.POSITIVE_INFINITY, openForRead);
+}
+
+/**
+ * Read `[fromByte, min(endByte, EOF))` of `p` (the older pages of a chat's history). `size` is the file's
+ * readable size, not the end bound; both bounds are clamped to it.
+ */
+export async function readRangeFromDisk(
+  p: string,
+  fromByte: number,
+  endByte: number,
+  openForRead: OpenForRead = openForReadOnly,
+): Promise<TailRead> {
   const fh = await openForRead(p);
   try {
     const { size } = await fh.stat();
     const start = Math.min(Math.max(fromByte, 0), size);
-    const length = size - start;
+    const length = Math.min(size, endByte) - start;
     if (length <= 0) return { bytes: Buffer.alloc(0), size };
 
     // allocUnsafe, deliberately: every byte in [0, off) is written by the loop

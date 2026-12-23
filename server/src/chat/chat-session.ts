@@ -11,6 +11,7 @@
  */
 import { randomUUID } from "node:crypto";
 
+import type { OlderCursor } from "./chat-history-load.js";
 import { CHAT_LIMITS, clipBytes } from "./chat-limits.js";
 import { assertNotClear } from "./chat-clear-check.js";
 import { CommandState } from "./chat-command-state.js";
@@ -54,6 +55,7 @@ export class ChatSession {
   private endedReason: ChatEndReason | undefined;
   private unknownLines = 0;
   private seeded = 0;
+  private older: OlderCursor | null = null; // where the conversation before the seed ends (set with the seed)
 
   constructor(readonly taskId: string, private readonly now: () => number = Date.now) {}
 
@@ -69,7 +71,7 @@ export class ChatSession {
   hasPending(): boolean { return this.items.some((i) => (i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending"); }
 
   snapshot(): ChatServerFrame {
-    return { type: "snapshot", seq: this.seq, meta: this.meta(), items: structuredClone(this.items), ...this.cmds.forSnapshot() };
+    return { type: "snapshot", seq: this.seq, meta: this.meta(), items: structuredClone(this.items), olderBefore: this.older?.before ?? null, olderToken: this.older?.token ?? null, ...this.cmds.forSnapshot() };
   }
 
   /** Attach a listener; it gets the snapshot first, then every later frame. */
@@ -103,8 +105,9 @@ export class ChatSession {
   }
 
   /** Put the earlier conversation (chat-history.ts) in, or swap the seed (a failed read's warning) for a later result; refused once a live item exists (E-8). Attached pages get a fresh snapshot. */
-  seed(items: ChatItem[]): void {
+  seed(items: ChatItem[], older: OlderCursor | null = null): void {
     if (this.hasLiveItem) return;
+    this.older = older;
     for (const old of this.items.splice(0, this.seeded)) { this.byId.delete(old.id); this.budget.drop(old.id); }
     for (const i of items) this.add(i, true);
     this.seeded = items.length; this.enforceBudget();

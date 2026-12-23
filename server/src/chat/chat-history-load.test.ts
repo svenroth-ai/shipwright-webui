@@ -4,8 +4,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { TailRead } from "../core/session-jsonl-io.js";
-import { HISTORY_FAILED_TEXT, HISTORY_TAIL_BYTES, loadHistory, parseTail } from "./chat-history-load.js";
-import { OLDER_NOT_SHOWN } from "./chat-history.js";
+import { HISTORY_FAILED_TEXT, HISTORY_TAIL_BYTES, loadHistory } from "./chat-history-load.js";
+import { readWindow } from "./chat-history-window.js";
 
 const line = (o: unknown): string => `${JSON.stringify(o)}\n`;
 const userLine = (t: string) => line({ type: "user", message: { content: t } });
@@ -25,12 +25,14 @@ describe("loading the earlier conversation", () => {
   });
 
   // @covers FR-01.86
-  it("reads only the tail of a big file, drops the first partial line and says older messages are not shown (E-3)", async () => {
+  it("reads only the tail of a big file, drops the first partial line and says where the older conversation ends (E-3)", async () => {
     const size = HISTORY_TAIL_BYTES + 5000;
     const readTail = vi.fn(async () => tail(`rtial","x":1}}\n${userLine("kept")}`));
-    const items = await loadItems({ now, findSession: found(size), readTail }, "uuid");
-    expect(readTail).toHaveBeenCalledWith("/x/s.jsonl", size - HISTORY_TAIL_BYTES);
-    expect(items.map((i) => (i.kind === "user" ? i.text : i.kind === "notice" ? i.text : i.kind))).toEqual([OLDER_NOT_SHOWN, "kept"]);
+    const got = await loadHistory({ now, findSession: found(size), readTail }, "uuid");
+    const items = got.items;
+    expect(got).toMatchObject({ older: { before: size - HISTORY_TAIL_BYTES - 1 + 'rtial","x":1}}\n'.length } });
+    expect(readTail).toHaveBeenCalledWith("/x/s.jsonl", size - HISTORY_TAIL_BYTES - 1); // one byte more: does a line begin at the window?
+    expect(items.map((i) => (i.kind === "user" ? i.text : i.kind))).toEqual(["kept"]);
   });
 
   // @covers FR-01.86
@@ -85,10 +87,12 @@ describe("loading the earlier conversation", () => {
 
 describe("the tail of the file", () => {
   // @covers FR-01.86
-  it("drops the first partial line only when the read began inside the file", () => {
+  it("drops the first partial line only when the read began inside the file", async () => {
     const whole = Buffer.from(userLine("a") + userLine("b"));
-    expect(parseTail(whole, 0)).toHaveLength(2);
-    expect(parseTail(whole, 7)).toHaveLength(1);
-    expect(parseTail(Buffer.from("no newline in here"), 7)).toEqual([]);
+    const read = async (from: number, end: number): Promise<TailRead> => ({ bytes: whole.subarray(from, end), size: whole.length });
+    expect((await readWindow(read, whole.length, whole.length, whole.length)).lines).toHaveLength(2);
+    const cut = await readWindow(read, whole.length, whole.length, whole.length - 7);
+    expect(cut.lines).toHaveLength(1);
+    expect(cut.start).toBe(userLine("a").length);
   });
 });
