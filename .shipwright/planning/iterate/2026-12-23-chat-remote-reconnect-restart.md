@@ -170,3 +170,26 @@ swap before 08:56 UTC.
 ## Architecture Review
 - **Verdicts:** glm = approve · openai = revise.
 - **Findings and reconciliation:** both name the removal list as the part to cut; cut (P-1). Both choose option 1. No other finding.
+
+## Confidence Calibration
+- **Boundaries touched:** the reconnect record `chat-live-<port>.json` (new field `exits`, old files read as 0); the production log files beside `server-manual.log` (three kept generations, written by `scripts/deploy-swap.mjs` only); the server log (one new line per removed record entry).
+- **Empirical probes run:** production log and record read on 23 December 2026 (the record was empty at the 08:56 UTC start, the previous log overwritten: cause not provable, see Problem); a real browser run against the isolated stack in which the stand-in CLI exits on its own, the test server restarts and the chat is connected again without a click, twice, and is left out after the third end; an old record file without `exits` read back through a fresh reader.
+- **Test Completeness Ledger:**
+
+| Behaviour | Status | Evidence |
+|---|---|---|
+| A self-end with Remote Control wanted keeps a resting entry | tested | `chat-lifecycle-resting.test.ts` "keeps a resting entry while Remote Control is wanted, and logs no removal" |
+| A self-end with Remote Control off removes the entry with one log line | tested | same file, "leaves the record when Remote Control is off, with one line naming the reason" |
+| Stop, a new process or a server shutdown during the grace decide as before | tested | same file, the three "during the grace" tests |
+| The count of self-ends is carried by a reconnect start and reset by a local message, a phone message and Connect now | tested | same file, the six "is reset / is carried / is not reset" tests |
+| A resting chat is connected again at the next start | tested | `chat-reconnect-resting.test.ts` "connects again without a message and carries its count"; browser `chat-restart-reconnect.spec.ts` |
+| Three self-ends in a row end the reconnecting, with reason `ended_repeatedly` | tested | `chat-reconnect-resting.test.ts` "is left out after three own ends in a row ..."; browser spec, third end |
+| Running chats first, resting chats newest first and only as far as places are free | tested | same file, "comes after the running chats, newest first ..." |
+| A chat that had a process in this server life is not started by the reconnect | tested | same file, "is not started again for a chat that had a process since this server started" |
+| "End all chats" forgets resting chats, a shutdown does not | tested | `chat-lifecycle-resting.test.ts` "of all chats forgets the resting ones too, a server shutdown does not" |
+| An old record without a count reads as zero; only whole numbers are taken | tested | `chat-live-record.test.ts` "reads an entry without a count as never ended by itself ..." |
+| Three log generations are kept; a failed move appends instead of truncating | tested | `scripts/deploy-swap.test.mjs`, the five `keepServerLogs` / "never truncated" tests |
+| The composition: record, lifecycle, reconnect and a real restart together | tested (integration) | browser `chat-restart-reconnect.spec.ts` "a chat whose process ended by itself is connected again after a restart, but not after three such ends in a row" |
+| The log rotation on the production machine at a real deploy | untestable (`requires-prod-credential`) | a deploy from this session is forbidden; the helper is tested with an injected rename and real temp files |
+
+- **Confidence-pattern check:** depth: the cap, the reset and the grace races each have a failing-first test; breadth: every amendment P-1 to P-10 maps to at least one row above; composition is shown in a real browser with two server restarts. Not shown: why the record was empty on 23 December 2026. This unit closes the one known gap (a self-ended chat left the record) and makes the next case explainable (removal log line, three kept logs); it does not claim to have fixed that incident.
