@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import { clip } from "./chat-limits.js";
 import { redactAddresses } from "./chat-redact.js";
 import { encodeRemoteControl, type CliEvent } from "./chat-protocol.js";
+import { RemoteStateLog, type LogWriter } from "./chat-remote-log.js";
 import type { ChatEndReason } from "./chat-types.js";
 import type { RemoteRec as Rec, RemoteView } from "./chat-remote-types.js";
 
@@ -34,7 +35,16 @@ export class ChatRemote {
   /** Called after anything that may change what a chat wants (the record of running chats follows it). */
   onWishChange: () => void = () => undefined;
 
-  constructor(private readonly now: () => number) {}
+  /** Every change of a state reaches the server log: each method that may change a record ends with `changed`. */
+  private readonly log: RemoteStateLog;
+
+  constructor(private readonly now: () => number, write?: LogWriter) {
+    this.log = new RemoteStateLog(now, write);
+  }
+
+  private changed(): void {
+    this.log.sync(this.recs);
+  }
 
   /** The setting as the boot read saw it. Ignored once a save happened: `settingSaved` is the only other writer (R-1). */
   noteSetting(on: boolean): void {
@@ -58,6 +68,7 @@ export class ChatRemote {
       const standsOn = r.state === "connecting" || r.state === "connected";
       if (on ? !standsOn : (standsOn || r.state === "failed")) this.send(r, on);
     }
+    this.changed();
     this.onWishChange();
   }
 
@@ -85,7 +96,8 @@ export class ChatRemote {
       r.offPending = false; // no longer awaited: the switch is free again; a late answer of the same request still settles it
       r.offRefused = true;
       r.detail = "Claude Code did not confirm switching off.";
-    }
+    } else return;
+    this.changed();
   }
 
   /** The state of a task. Creates nothing. */
@@ -114,6 +126,7 @@ export class ChatRemote {
       r.state = "waiting";
       r.detail = undefined;
     } else if (r.state !== "connecting" && r.state !== "connected") this.send(r, true);
+    this.changed();
     this.onWishChange();
     return this.view(taskId);
   }
@@ -129,6 +142,7 @@ export class ChatRemote {
     r.offRefused = false;
     r.eff = this.wanted(r);
     if (r.eff) this.send(r, true);
+    this.changed();
   }
 
   private send(r: Rec, enabled: boolean): void {
@@ -160,10 +174,12 @@ export class ChatRemote {
     const r = this.recs.get(taskId);
     if (ev.kind === "remote_state") {
       if (r !== undefined) this.onBridge(r, ev.state, ev.epoch);
+      this.changed();
       return true;
     }
     if (ev.kind !== "control_response" || !ev.requestId.startsWith(ID_PREFIX)) return false;
     if (r !== undefined && r.requestId === ev.requestId) this.onAnswer(r, ev);
+    this.changed();
     return true;
   }
 
@@ -229,7 +245,7 @@ export class ChatRemote {
   onExit(taskId: string): void {
     const r = this.recs.get(taskId);
     if (r === undefined) return;
-    if (r.wish === null) { this.recs.delete(taskId); return; } // nothing was chosen: the setting alone decides again
+    if (r.wish === null) { this.recs.delete(taskId); this.changed(); return; } // nothing was chosen: the setting alone decides again
     r.write = null;
     r.requestId = null;
     r.held = null;
@@ -239,6 +255,7 @@ export class ChatRemote {
     r.epoch = null;
     r.detail = undefined;
     r.state = r.wish ? "waiting" : "off";
+    this.changed();
   }
 
   /** The chat of the task ended for `reason`: when that takes the task away from the chat, wish and state go too (R-3). */
@@ -247,6 +264,7 @@ export class ChatRemote {
     const r = this.recs.get(taskId);
     if (r?.wish !== false) this.recs.delete(taskId);
     else this.keepOff(r);
+    this.changed();
     this.onWishChange();
   }
 
@@ -261,6 +279,7 @@ export class ChatRemote {
       if (r.wish !== false) this.recs.delete(id);
       else { this.keepOff(r); r.write = null; }
     }
+    this.changed();
     this.onWishChange();
   }
 
