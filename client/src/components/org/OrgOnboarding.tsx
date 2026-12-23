@@ -12,7 +12,7 @@ import { Sheet } from "./assistant/assistantBits";
 
 const lines = (input: string) => input.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 
-export function OrgOnboarding() {
+export function OrgOnboarding({ onOrganizationChanged }: { onOrganizationChanged?: () => void }) {
   const cache = useQueryClient();
   const status = useOrgOnboardingStatus();
   const [projectIds, setProjectIds] = useState<string[]>([]);
@@ -29,7 +29,7 @@ export function OrgOnboarding() {
     }
   }, onSettled: () => void cache.invalidateQueries({ queryKey: ORG_ONBOARDING_QUERY_KEY }) });
   if (status.isPending) return <p className="org-note" data-testid="org-page-not-installed" role="status">Checking Leadwright setup…</p>;
-  if (status.data?.setup === "ready") return <OrgFirstAssistant />;
+  if (!status.isError && status.data?.setup === "ready") return <OrgFirstAssistant onOrganizationChanged={onOrganizationChanged} />;
   const setup = status.isError ? undefined : status.data;
   const findings = setup?.findings ?? ["setup-unavailable"];
   const saveFindings = save.data?.setup === "blocked" ? save.data.findings : [];

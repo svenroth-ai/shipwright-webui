@@ -4,13 +4,15 @@ import { Link } from "react-router-dom";
 import { useCreateAvailability } from "../wizard/AssistantWizard/useAssistantWizardQueries";
 import { PrincipalEditorButton } from "./PrincipalEditor";
 
-export function OrgFirstAssistant() {
-  const availability = useCreateAvailability(true);
-  const canCreate = availability.isSuccess && availability.data.availability === "cli_ready";
+export function OrgFirstAssistant({ onOrganizationChanged }: { onOrganizationChanged?: () => void }) {
+  const availability = useCreateAvailability(true, true);
+  const checking = availability.isPending || availability.isFetching;
+  const canCreate = !checking && availability.isSuccess && availability.data.availability === "cli_ready";
 
   return (
     <section className="org-card org-first-assistant" aria-labelledby="org-first-assistant-title" data-testid="org-first-assistant-panel">
-      <h2 id="org-first-assistant-title" className="display">Create your first assistant</h2>
+      <h2 id="org-first-assistant-title" className="display">{canCreate ? "Create your first assistant" : "Leadwright setup"}</h2>
+      {canCreate && <>
       <p className="org-muted mt-2">Start with one task you’d like help with.</p>
       <ul className="org-first-assistant-choices">
         <li>
@@ -28,7 +30,8 @@ export function OrgFirstAssistant() {
           </div>
         </li>
       </ul>
-      {availability.isPending && (
+      </>}
+      {checking && (
         <p role="status" data-testid="org-first-assistant-pending" className="org-muted">
           Checking whether Leadwright is installed…
         </p>
@@ -38,11 +41,13 @@ export function OrgFirstAssistant() {
           Create assistant <ArrowRight size={16} aria-hidden="true" />
         </Link>
       )}
-      {!availability.isPending && !canCreate && (
+      {!checking && !canCreate && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="org-muted" role="status">Assistant creation is unavailable. Check Leadwright and try again.</p>
+          <p className="org-muted" role="status">{availability.data?.availability === "present"
+            ? "The organization is already set up. Check again to load it."
+            : "Assistant creation is unavailable. Check Leadwright and try again."}</p>
           <button type="button" className="btn-outline btn-row-level" disabled={availability.isFetching}
-            onClick={() => void availability.refetch()}>Check again</button>
+            onClick={() => { onOrganizationChanged?.(); void availability.refetch(); }}>Check again</button>
         </div>
       )}
       <section aria-labelledby="org-first-assistant-profile" className="org-first-assistant-profile">

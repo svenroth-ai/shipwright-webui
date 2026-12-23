@@ -2,16 +2,10 @@
  * OrgPage — the operator's Organization overview (FR-01.71). Chart → shared
  * documents (view-only) → one card per lead, in that fixed order (AC-1).
  *
- * Presence handling mirrors `useOrgChartPresence()`'s 4-state contract
- * (iterate spec Design Notes, "Nav presence"): `loading` → page-level
- * loading state; `present` → render; `broken` → render WITH the page-level
- * error naming the failure (AC-7, never a blank/broken screen); `absent` →
- * the "not installed" empty state (AC-6b) — this is the SAME hook the nav
- * entries filter on, so a direct `/org` visit and the nav entry agree. The
- * header's "Last night" / "New assistant" links render only when `present`
- * (assistant-sessions WU B1). The one exception (WU 9A): with no state file
- * but a Leadwright CLI that answers contract version 1, the "not set up"
- * state offers to create the first assistant (`OrgFirstAssistant`).
+ * The shared chart query supplies navigation presence. The page also
+ * considers the independent roster read before rendering onboarding.
+ * Keep confirmed data visible during refreshes and recheck a conflicting
+ * missing result once. Onboarding requires confirmed absence on both reads.
  *
  * WU 14A (AS-8, AS-18): the chart is the tree of who steers whom; archived assistants are off it and sit behind the
  * "n archived assistants" link right below it, each with Restore. Both
@@ -23,7 +17,7 @@
  * title bar and shows Activity and Last night above the chart.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { History, Moon, Plus } from "lucide-react";
 
@@ -42,16 +36,42 @@ import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgRoster } from "../hooks/useOrgRoster";
 import { useOrgThreads } from "../hooks/useOrgThreads";
 import { useWidthClass } from "../hooks/useWidthClass";
+import { ApiError } from "../lib/externalApi";
+import type { LeadsRosterResponse } from "../lib/orgApi";
 
 export default function OrgPage() {
   const presence = useOrgChartPresence();
   const [activityOpen, setActivityOpen] = useState(false);
-  const { data: roster } = useOrgRoster();
+  const chart = useOrgChart(true, true);
+  const { data: roster, error: rosterError, isFetching: rosterFetching, refetch: refetchRoster } = useOrgRoster(true);
+  const { refetch: refetchChart } = chart;
+  const triedMismatch = useRef(new Set<"chart" | "roster">());
+  const rosterAbsent = rosterError instanceof ApiError && rosterError.status === 404 && rosterError.code === "leadwright_absent";
+  const chartDisagrees = presence === "absent" && roster !== undefined;
+  const rosterDisagrees = chart.data !== undefined && rosterAbsent;
+  useEffect(() => {
+    if (presence === "present" && roster && !rosterError) triedMismatch.current.clear();
+    if (chartDisagrees && !triedMismatch.current.has("chart")) {
+      triedMismatch.current.add("chart");
+      void refetchChart();
+    }
+    if (rosterDisagrees && !triedMismatch.current.has("roster")) {
+      triedMismatch.current.add("roster");
+      void refetchRoster();
+    }
+  }, [chartDisagrees, rosterDisagrees, presence, roster, rosterError, refetchChart, refetchRoster]);
+  const absent = presence === "absent" && rosterAbsent && !chart.data && !roster;
+  const checkingAbsence = absent && (chart.isFetching || rosterFetching);
+  const confirmedAbsent = absent && !checkingAbsence;
+  const loading = checkingAbsence || presence === "loading" || (presence === "absent" && !roster && !rosterError);
+  const chartProblem = presence === "broken" || (presence === "absent" && (chart.data || chartDisagrees));
+  const retry = () => { void refetchChart(); void refetchRoster(); };
+  const retrying = chart.isFetching || rosterFetching;
   const phone = useWidthClass() === "compact";
 
   // Leadwright features activate only when Leadwright is present (assistant-sessions
   // WU B1): no links while absent, loading, or broken.
-  const present = presence === "present";
+  const present = presence === "present" || chart.data !== undefined;
   const activity = (className: string) =>
     present && roster && roster.leads.length > 0 ? (
       <button type="button" onClick={() => setActivityOpen(true)} data-testid="org-activity-button" className={className}>
@@ -109,48 +129,47 @@ export default function OrgPage() {
               {lastNight("btn-outline btn-row-level")}
             </div>
           ) : null}
-          {presence === "loading" && <p className="org-note">Loading…</p>}
-          {presence === "absent" && <OrgOnboarding />}
-          {(present || presence === "absent") && <OrgClaudeTrust />}
-          {presence === "broken" && <OrgPageErrorState />}
-          {present && <><OrgDaemonControls /><OrgPageContent /></>}
+          {loading && !roster && <p className="org-note" role="status">Loading…</p>}
+          {confirmedAbsent && <OrgOnboarding onOrganizationChanged={retry} />}
+          {(present || confirmedAbsent) && <OrgClaudeTrust />}
+          {chartProblem && (
+            <OrgLoadError testId="org-page-broken" label="Couldn't load your organization"
+              error={chartDisagrees ? "Organization data changed while loading." : chart.error?.message}
+              retry={retry} retrying={retrying} />
+          )}
+          {!absent && rosterError && !chartProblem && (
+            <OrgLoadError testId="org-roster-error" label="Couldn't load your assistants" error={rosterError.message}
+              retry={retry} retrying={retrying} />
+          )}
+          {present && <OrgDaemonControls />}
+          {present && !roster && !rosterError && !loading && <p className="org-note" role="status">Loading assistants…</p>}
+          {chart.data && <><OrgChart chart={chart.data} roster={roster?.leads ?? []} /><OrgArchivedList /><OrgSharedDocs /></>}
+          {roster && <OrgPageContent roster={roster} />}
         </div>
       </div>
     </div>
   );
 }
 
-function OrgPageErrorState() {
-  const { error } = useOrgChart();
+function OrgLoadError({ testId, label, error, retry, retrying }: {
+  testId: string; label: string; error: string | undefined; retry: () => void; retrying: boolean;
+}) {
   return (
-    <p className="org-note" data-testid="org-page-broken" role="alert">
-      Couldn't load your organization: {error instanceof Error ? error.message : "unknown error"}
-    </p>
+    <div className="org-card org-actions p-3" data-testid={testId}>
+      <p role="alert">{label}{error ? `: ${error}` : "."}</p>
+      <button type="button" className="btn-outline btn-row-level" onClick={retry} disabled={retrying}>
+        {retrying ? "Checking…" : "Try again"}
+      </button>
+    </div>
   );
 }
 
-function OrgPageContent() {
-  const { data: roster, isLoading, error } = useOrgRoster();
-  const { data: chart } = useOrgChart();
+function OrgPageContent({ roster }: { roster: LeadsRosterResponse }) {
   const { data: threads } = useOrgThreads();
-
-  if (isLoading || !chart) {
-    return <p className="org-note">Loading…</p>;
-  }
-  if (error || !roster) {
-    return (
-      <p className="org-note" role="alert">
-        Couldn't load your leads: {error instanceof Error ? error.message : "unknown error"}
-      </p>
-    );
-  }
 
   const nameOf = new Map(roster.leads.map((l) => [l.leadId, l.name]));
   return (
     <>
-      <OrgChart chart={chart} roster={roster.leads} />
-      <OrgArchivedList />
-      <OrgSharedDocs />
       <section className="org-panel" aria-labelledby="org-assistants-h">
         <div className="org-panel-h">
           <h2 id="org-assistants-h">Assistants</h2>

@@ -18,24 +18,28 @@
  * terminating within the test's timeout. `retry: false` alone does not
  * prevent it — that governs only the INNER retry decision within one fetch
  * attempt, not whether a newly-mounted observer re-triggers the OUTER fetch
- * at all. `retryOnMount: false` stops a new mount from re-fetching an
- * already-erroring query; the existing `staleTime: 60_000` still lets a
- * later genuine revisit refetch once that window passes.
+ * at all. Navigation observers never retry on mount. The routed Org page
+ * can recheck when it opens or regains focus.
  */
 
 import { useQuery } from "@tanstack/react-query";
 
-import { fetchOrgChart } from "../lib/orgApi";
+import { ApiError } from "../lib/externalApi";
+import { fetchOrgChart, LeadwrightAbsentError } from "../lib/orgApi";
 
 export const ORG_CHART_QUERY_KEY = ["org", "chart"] as const;
 
-export function useOrgChart(enabled = true) {
+export function useOrgChart(enabled = true, recheckOnFocus = false) {
   return useQuery({
     queryKey: ORG_CHART_QUERY_KEY,
     queryFn: fetchOrgChart,
     enabled,
-    retry: false,
-    retryOnMount: false,
+    retry: (failures, error) => failures === 0 && !(error instanceof LeadwrightAbsentError) &&
+      (!(error instanceof ApiError) || [500, 502, 503, 504].includes(error.status)),
+    retryDelay: 300,
+    // Only the routed page opts in; shared navigation observers still cannot retry on mount.
+    retryOnMount: recheckOnFocus,
     staleTime: 60_000,
+    refetchOnWindowFocus: recheckOnFocus,
   });
 }
