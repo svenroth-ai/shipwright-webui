@@ -7,8 +7,10 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { idle, say, serverBase, withChatTask } from "../helpers/chat-task";
 import { expectActionsInBar } from "../helpers/chat-composer";
+import { expectAreasApart, shortLabels } from "../helpers/composer-areas";
 import { rowCentreOffset } from "../helpers/switch-row";
 
+const ROW = ["chat-attach", "chat-chip-model", "chat-chip-mode", "chat-stop", "chat-send"];
 const phone = () => test.info().project.name === "mobile-chromium";
 const open = async (page: Page, taskId: string) => {
   await page.goto(`${serverBase()}/tasks/${taskId}`);
@@ -88,33 +90,41 @@ test.describe("touch areas of the composer row", () => {
       await expect(page.getByTestId("chat-stop")).toBeVisible({ timeout: 20_000 });
       await page.getByTestId("chat-input").fill("next");
       await expectActionsInBar(page, "chat-stop");
-      const areas = await page.evaluate((ids) => ids.map((id) => {
-        const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
-        const r = el.getBoundingClientRect();
-        const box = getComputedStyle(el);
-        const a = getComputedStyle(el, "::after");
-        const move = new DOMMatrixReadOnly(a.transform === "none" ? undefined : a.transform);
-        const x = r.left + parseFloat(box.borderLeftWidth) + parseFloat(a.left) + move.m41;
-        const y = r.top + parseFloat(box.borderTopWidth) + parseFloat(a.top) + move.m42;
-        const w = parseFloat(a.width);
-        const h = parseFloat(a.height);
-        const taken = [[x + 1, y + 1], [x + w - 1, y + 1], [x + 1, y + h - 1], [x + w - 1, y + h - 1], [x + w / 2, y + h / 2]]
-          .map(([px, py]) => document.elementFromPoint(px, py)?.closest("[data-testid]")?.getAttribute("data-testid") ?? "nothing")
-          .filter((hit) => hit !== id);
-        const cut = [...el.querySelectorAll("span")].some((span) => span.clientWidth > 0 && span.scrollWidth > span.clientWidth);
-        return { id, x, y, w, h, taken, cut };
-      }), ["chat-attach", "chat-chip-model", "chat-chip-mode", "chat-stop", "chat-send"]);
-      for (const [i, a] of areas.entries()) {
-        expect(Math.min(a.w, a.h), `${a.id} area`).toBeGreaterThanOrEqual(43.9);
-        expect(a.taken, `${a.id}: a tap inside its area goes elsewhere`).toEqual([]);
-        expect(a.cut, `${a.id}: label is cut`).toBe(false);
-        for (const b of areas.slice(i + 1)) {
-          const over = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-          expect(over, `${a.id} and ${b.id} overlap`).toBeLessThanOrEqual(0.5);
-        }
-      }
+      await expectAreasApart(page, ROW, "running");
       await page.getByTestId("chat-stop").click();
       await idle(page);
+    });
+  });
+});
+
+test.describe("touch areas with short labels and a narrow row", () => {
+  // @covers FR-01.86
+  test("no two areas overlap with the shortest pill labels, idle, running, narrow, and beside Cancel start", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withChatTask(request, "Touch short labels", true, async (taskId) => {
+      await open(page, taskId);
+      await page.getByTestId("chat-input").fill("x");
+      await shortLabels(page);
+      await expectAreasApart(page, ROW.filter((id) => id !== "chat-stop"), "idle");
+      await say(page, "long");
+      await expect(page.getByTestId("chat-stop")).toBeVisible({ timeout: 20_000 });
+      await page.getByTestId("chat-input").fill("next");
+      await shortLabels(page);
+      await expectAreasApart(page, ROW, "running");
+      await page.locator(".chat-composer").evaluate((el) => { (el as HTMLElement).style.width = "230px"; });
+      await expectAreasApart(page, ROW, "narrow row");
+      await page.locator(".chat-composer").evaluate((el) => { (el as HTMLElement).style.width = ""; });
+      await page.getByTestId("chat-stop").click();
+      await idle(page);
+    });
+    await withChatTask(request, "Touch cancel start [hang-start]", true, async (taskId) => {
+      await open(page, taskId);
+      await say(page, "hello");
+      await expect(page.getByTestId("chat-stop")).toHaveText("Cancel start", { timeout: 20_000 });
+      await page.getByTestId("chat-input").fill("next");
+      await shortLabels(page);
+      await expectAreasApart(page, ROW, "cancel start");
+      await page.getByTestId("chat-stop").click();
     });
   });
 });

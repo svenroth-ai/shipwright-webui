@@ -196,6 +196,7 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
   .chat-stop::after { left: -14px; right: -2px; }
   .chat-actions-end:has(.chat-stop) { padding-left: 12px; } /* the room Stop's area needs beside a long mode pill */
   .chat-icon-btn::before, .chat-chip::before, .chat-send::before, .chat-stop::before { content: none; } /* the app's global 44x44 halo (touch.css) is centred and would cross the 4 px between send and stop: the ::after areas replace it */
+  .chat-chip { min-width: 44px; } /* a pill is never narrower than its touch area, so the area cannot reach into the 4 px gap */
   .chat-chip::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100% + 2px, 44px); height: 44px; transform: translate(-50%, -50%); }
   .chat-opt, .chat-other, .chat-menu-item, .chat-notice-btn, .chat-cmd { min-height: 44px; }
   .chat-notice-x { width: 44px; height: 44px; }

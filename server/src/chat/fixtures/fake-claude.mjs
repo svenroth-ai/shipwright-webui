@@ -116,6 +116,7 @@ const commandEcho = (cmd, text) => {
 };
 
 async function turn(text) {
+  if ((flag("--name") ?? "").includes("[hang-start]")) return new Promise(() => {}); // no init: the chat stays "starting"
   interrupted = false;
   const word = text.trim().split(/\s+/)[0];
   if (word === "/compact") {
