@@ -58,6 +58,39 @@ const post = (hono: Hono, body: unknown, headers: Record<string, string> = BROWS
   hono.request(`/api/org/leads/${id}/skill/write`, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
 
 const BODY = { skill: "planner", hash: HASH, text: TEXT };
+const backupUsage = "skill backup <id> --stdin";
+const backupCapable = (): Scripted => {
+  const reply = contractReply();
+  return { ...reply, stdout: { ...(reply.stdout as object), commands: [backupUsage] } };
+};
+
+const postBackup = (hono: Hono, body: object, headers: Record<string, string> = BROWSER) =>
+  hono.request("/api/org/leads/planner/skill/backup", { method: "POST", headers, body: JSON.stringify(body) });
+
+it("guards and validates skill backup reads and restores before calling Leadwright", async () => { // @covers FR-01.81
+  const directory = "C:/skills/.leadwright-skill-backup-000000";
+  const result = { contractVersion: 2, ok: true, command: "skill backup", id: "planner", skill: "planner",
+    affected: ["planner"], backupDirectory: directory, token: HASH, contents: "private" };
+  const { hono, calls, options } = app([backupCapable(), { stdout: result, code: 0 }, backupCapable(),
+    { stdout: { ...result, token: null }, code: 0 }]);
+  expect((await postBackup(hono, { action: "restore", token: HASH, path: directory })).status).toBe(400);
+  expect((await postBackup(hono, { action: "status" }, { ...BROWSER, origin: "https://elsewhere.invalid", "sec-fetch-site": "cross-site" })).status).toBe(403);
+  expect(calls).toHaveLength(0);
+  const status = await postBackup(hono, { action: "status" });
+  expect(status.headers.get("cache-control")).toBe("no-store");
+  expect(await status.json()).toEqual({ skill: "planner", affected: ["planner"], backupDirectory: directory, token: HASH });
+  expect((await postBackup(hono, { action: "restore", token: HASH })).status).toBe(200);
+  expect(options[1]?.input).toEqual({ backup: { action: "restore", token: HASH } });
+});
+
+it("refuses an unprotected write on an older CLI before sending the draft", async () => { // @covers FR-01.81
+  const { hono, calls } = app([contractReply()]);
+  const reply = await post(hono, BODY);
+  expect(reply.status).toBe(503);
+  expect(await reply.json()).toEqual({ error: "skill_backup_update_needed" });
+  expect(calls.map((call) => call.args.slice(1))).toEqual([["contract"]]);
+});
+
 
 const success = (extra: Record<string, unknown> = {}) => ({
   contractVersion: 2,
@@ -91,7 +124,7 @@ const refused = (code: Parameters<typeof refusal>[0], extra: Record<string, unkn
 describe("POST /api/org/leads/:leadId/skill/write", () => {
   // @covers FR-01.81
   it("passes the loaded hash and the exact text on, secret on stdin only, with a deadline past the skill check, and answers no host path", async () => {
-    const { hono, calls, audit, options } = app([contractReply(), { stdout: success(), code: 0 }]);
+    const { hono, calls, audit, options } = app([backupCapable(), { stdout: success(), code: 0 }]);
     const res = await post(hono, BODY);
     expect(res.status).toBe(200);
     const text = await res.text();
@@ -118,7 +151,7 @@ describe("POST /api/org/leads/:leadId/skill/write", () => {
   it("a check that did not run keeps the success and forwards only its slug; a drifted check never turns a done write into an error", async () => {
     const notRun = success({ warnings: [], check: { ran: false, reason: "skill-check-timeout", message: "C:/sc/control.py hung", durationMs: 1 } });
     const drifted = success({ warnings: "?", check: 7 });
-    const { hono } = app([contractReply(), { stdout: notRun, code: 0 }, contractReply(), { stdout: drifted, code: 0 }]);
+    const { hono } = app([backupCapable(), { stdout: notRun, code: 0 }, backupCapable(), { stdout: drifted, code: 0 }]);
     const first = await (await post(hono, BODY)).text();
     expect(first).not.toContain("C:/");
     expect(JSON.parse(first).check).toMatchObject({ ran: false, reason: "skill-check-timeout" });
@@ -130,7 +163,7 @@ describe("POST /api/org/leads/:leadId/skill/write", () => {
   // @covers FR-01.81
   it("a changed file is 412 with the file as it is now", async () => {
     const current = { hash: NEXT_HASH, text: "now\r\n" };
-    const { hono } = app([contractReply(), { stdout: refused("conflict", { current }), code: 4 }]);
+    const { hono } = app([backupCapable(), { stdout: refused("conflict", { current }), code: 4 }]);
     const res = await post(hono, BODY);
     expect(res.status).toBe(412);
     expect(await res.json()).toEqual({ error: "conflict", current });
@@ -139,7 +172,7 @@ describe("POST /api/org/leads/:leadId/skill/write", () => {
   // @covers FR-01.81
   it.each(["skill-frontmatter-invalid", "skill-name-changed"])("%s keeps Leadwright's sentence, which names the line", async (reason) => {
     const message = "the new SKILL.md is refused: the frontmatter is not valid YAML (BAD_INDENT at line 3)";
-    const { hono } = app([contractReply(), { stdout: refused("validation", { reason, message }), code: 3 }]);
+    const { hono } = app([backupCapable(), { stdout: refused("validation", { reason, message }), code: 3 }]);
     const res = await post(hono, BODY);
     expect(res.status).toBe(422);
     expect(await res.json()).toEqual({ error: "validation", reason, message });
@@ -153,7 +186,7 @@ describe("POST /api/org/leads/:leadId/skill/write", () => {
     ["busy", 8, {}, 409, { error: "busy" }],
     ["failed", 1, { applied: true }, 502, { error: "leadwright_failed", applied: true, outcomeUnknown: false }],
   ] as const)("maps %s without the CLI's message", async (code, exit, extra, status, expected) => {
-    const { hono } = app([contractReply(), { stdout: refused(code, { ...extra, message: "failed at C:/skills/planner" }), code: exit }]);
+    const { hono } = app([backupCapable(), { stdout: refused(code, { ...extra, message: "failed at C:/skills/planner" }), code: exit }]);
     const res = await post(hono, BODY);
     expect(res.status).toBe(status);
     const text = await res.text();
@@ -163,7 +196,7 @@ describe("POST /api/org/leads/:leadId/skill/write", () => {
 
   // @covers FR-01.81
   it("lets the largest SKILL.md Leadwright accepts through the body cap", async () => {
-    const { hono, calls } = app([contractReply(), { stdout: success(), code: 0 }]);
+    const { hono, calls } = app([backupCapable(), { stdout: success(), code: 0 }]);
     const text = "\u0001".repeat(128 * 1024); // 6 bytes each once JSON-escaped, the worst case
     expect((await post(hono, { ...BODY, text })).status).toBe(200);
     expect(JSON.parse(calls[1].stdin).text).toBe(text);
@@ -171,7 +204,7 @@ describe("POST /api/org/leads/:leadId/skill/write", () => {
 
   // @covers FR-01.81
   it("an unreadable success reply says the outcome is unknown", async () => {
-    const { hono } = app([contractReply(), { stdout: success({ hash: "nope" }), code: 0 }]);
+    const { hono } = app([backupCapable(), { stdout: success({ hash: "nope" }), code: 0 }]);
     const res = await post(hono, BODY);
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: "leadwright_reply_invalid", outcomeUnknown: true });

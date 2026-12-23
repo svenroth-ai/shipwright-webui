@@ -4,9 +4,7 @@
  * FlightPlanRail). Replaces the legacy seven-question lead wizard, whose
  * frozen Finish wrote the old org files; this one creates the assistant
  * through Leadwright's CLI (`state create`) and writes no charter.
- *
- * The intent task's state is polled here, not in step 3, so step 5's Finish
- * stays blocked while it runs even after the operator moved on.
+
  */
 import { useReducer, useState } from "react";
 import { Link } from "react-router-dom";
@@ -23,7 +21,7 @@ import { SkillStep, type ExistingAssistant } from "./SkillStep";
 import { WatcherWizard } from "./WatcherWizard";
 import { WakeStep } from "./WakeStep";
 import { INITIAL_STATE, assistantWizardReducer, deriveRows } from "./assistantWizardState";
-import { useCheckTaskResult, useCreateAssistant, useCreateCheckTask } from "./useAssistantWizardQueries";
+import { useCreateAssistant } from "./useAssistantWizardQueries";
 import "./assistant-wizard.css";
 
 export function AssistantWizard({ firstAssistant = false, onWatcherMode }: { firstAssistant?: boolean; onWatcherMode?: (watcher: boolean) => void }) {
@@ -32,8 +30,6 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode }: { fir
   const chart = useOrgChart();
   // With leadwright.json absent (first assistant) the chart read is a 404: no assistants yet.
   const assistants: ExistingAssistant[] = Object.entries(chart.data?.leads ?? {}).map(([id, l]) => ({ id, name: l.name, skill: l.skill }));
-  const task = useCheckTaskResult(state.answers.checkTaskId);
-  const createTask = useCreateCheckTask((created) => dispatch({ t: "set", patch: { checkTaskId: created.taskId, checkTaskSkill: created.skill } }));
   const create = useCreateAssistant();
   const daemon = useDaemonStatus(create.isSuccess);
   const a = state.answers;
@@ -101,10 +97,11 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode }: { fir
       body = (
         <SkillCheckStep
           answers={a}
-          assistants={assistants}
           dispatch={dispatch}
-          createTask={createTask}
-          task={{ data: task.data, error: task.error, pollingStopped: task.pollingStopped, refetch: () => void task.refetch() }}
+          onTailor={(base) => {
+            setCreator({ base });
+            dispatch({ t: "back" });
+          }}
         />
       );
       break;
@@ -112,7 +109,7 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode }: { fir
       body = <WakeStep answers={a} dispatch={dispatch} />;
       break;
     default:
-      body = <PlaceStep answers={a} dispatch={dispatch} assistants={assistants} taskStatus={task.data?.status} create={create} sources={sources} setSources={setSources} />;
+      body = <PlaceStep answers={a} dispatch={dispatch} assistants={assistants} taskStatus={undefined} create={create} sources={sources} setSources={setSources} />;
   }
 
   return (

@@ -394,3 +394,24 @@ selected rules and learning focus to propose a skill. Each reply and prompt
 review uses the assistant's budget. Save the separate skill, then check and
 explicitly use it on the same assistant. Stage, access, reporting and learnings
 stay with that assistant. Review later changes with **Improve skill**.
+
+
+## Safely change an existing skill
+
+Use **Use skill as is** to keep its original files. Choose **Tailor a copy with
+Claude** to build a separate skill from its instructions. The wizard does not
+submit an editing task against the original. Existing tasks on the Board
+keep their original setup.
+
+For manual changes, open **Edit SKILL.md** on the assistant page and review the
+differences. Leadwright keeps the previous instructions in a private
+`.env.leadwright-skill-backup-…` folder next to the skill. The editor and save
+result show the location. For a skill in Git, that folder must already be
+ignored and untracked. Leadwright leaves the draft available if it cannot
+create the backup.
+
+To restore the previous instructions, close the editor and choose **Skill
+backup > Restore previous instructions**. Review who uses the skill before
+confirming. The restore requires the file and its users to match the reviewed
+backup. It only replaces `SKILL.md`. This is separate from undoing an audited
+skill version.

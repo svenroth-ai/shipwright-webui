@@ -12,7 +12,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantWizard } from "./AssistantWizard";
 
-const TASK_ID = "0b3c9a8e-0000-4000-8000-000000000001";
 const CHECK = {
   skill: "content-publisher",
   durationMs: 900,
@@ -110,131 +109,19 @@ describe("AssistantWizard — step 3, the skill check", () => {
   });
 
   // @covers FR-01.73
-  it("while the intent task runs the wizard cannot finish", async () => {
-    stubFetch({
-      "GET /api/org/org-chart": { status: 200, body: OWNED_CHART },
-      "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
-      "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: TASK_ID, skill: "content-publisher", assistant: "content-publisher" } },
-      [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 200, body: { taskId: TASK_ID, status: "pending", intent: null, changed: [], skillCommit: null, resultProblem: false } },
-      "GET /api/org/assistants/wake-options": { status: 200, body: { options: [] } },
-    });
-    renderWizard();
-    await walkToCheck();
-    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-create"));
-    await waitFor(() => expect(screen.getByTestId("assistant-wizard-intent-task")).toHaveAttribute("data-status", "pending"));
-    next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "published post" } });
-    next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Content publisher" } });
-    expect(screen.getByTestId("assistant-wizard-next")).toBeDisabled();
-    expect(screen.getByTestId("assistant-wizard-blocker")).toHaveTextContent(/still running/);
-    // Re-picking the same skill folder in step 2 does not drop the task.
-    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
-    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
-    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
-    fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "C:\\skills\\content-publisher" } });
-    next();
-    next();
-    next();
-    expect(screen.getByTestId("assistant-wizard-blocker")).toHaveTextContent(/still running/);
-    // WU 9B: a task that stays pending never blocks Finish for good; only the operator's own "stop waiting" lifts the block.
-    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
-    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
-    expect(screen.getByTestId("assistant-wizard-intent-task-detach")).toHaveTextContent("Stop waiting for it (the task stays on the board)");
-    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-detach"));
-    expect(screen.getByTestId("assistant-wizard-intent-task")).toHaveAttribute("data-status", "detached");
-    next();
-    next();
-    expect(screen.getByTestId("assistant-wizard-next")).not.toBeDisabled();
-  });
-
-  // @covers FR-01.73
-  it("the intent task targets the chosen assistant, warns it may change that skill, and one failed read does not let it go", async () => {
-    const chart = { ...CHART, leads: { "content-planner": { ...CHART.leads["content-planner"], skill: "planning-skill" } } };
-    const calls = stubFetch({
-      "GET /api/org/org-chart": { status: 200, body: chart },
-      "GET /api/org/assistants/skill-check": { status: 200, body: { ...CHECK, skill: "planning-skill" } },
-      "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: TASK_ID, skill: "content-planner", assistant: "content-planner" } },
-      [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 502, body: { error: "leadwright_transport_failed" } },
-    });
-    renderWizard();
-    fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
-    fireEvent.click((await screen.findAllByTestId("assistant-wizard-skill-opt"))[0]);
-    next();
-    await screen.findByTestId("assistant-wizard-check-result");
-    expect(screen.getByTestId("assistant-wizard-intent-task-owner")).toHaveTextContent("original skill");
-    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-create"));
-    // One failed read is not "cannot be read" (that waits for polling to give up); stopping is offered all the same (WU 9B).
-    await screen.findByText(/Finish waits until the intent step/);
-    expect(screen.getByTestId("assistant-wizard-intent-task-detach")).not.toHaveTextContent("cannot be read");
-    const post = calls.find((c) => c.init?.method === "POST" && c.url.endsWith("/skill-check-task"));
-    expect(JSON.parse(String(post?.init?.body))).toEqual({ skill: "content-planner" });
-  });
-
-  // @covers FR-01.71
-  it("a create whose outcome is unknown keeps the button disabled and points to the board, never inviting a second task (WU 9B)", async () => {
+  it("offers a separate skill copy from the check without starting an editing task", async () => {
     const calls = stubFetch({
       "GET /api/org/org-chart": { status: 200, body: OWNED_CHART },
       "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
-      "POST /api/org/assistants/skill-check-task": { status: 502, body: { error: "leadwright_reply_invalid", outcomeUnknown: true } },
+      "POST /api/org/skill-creator": { status: 200, body: { revision: 0, messages: [], ready: false, costUsd: null } },
     });
     renderWizard();
     await walkToCheck();
-    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-create"));
-    const error = await screen.findByTestId("assistant-wizard-intent-task-error");
-    expect(error).toHaveTextContent("Look for the task on the board before trying again");
-    expect(error).not.toHaveTextContent("Org page");
-    expect(screen.getByTestId("assistant-wizard-intent-task-create")).toBeDisabled();
-    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-create"));
-    expect(calls.filter((c) => c.init?.method === "POST")).toHaveLength(1);
-  });
-
-  // @covers FR-01.71
-  it("a task created for one skill says so when another skill is checked afterwards (WU 9B)", async () => {
-    stubFetch({
-      "GET /api/org/org-chart": { status: 200, body: OWNED_CHART },
-      "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
-      "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: TASK_ID, skill: "older-skill", assistant: "content-planner" } },
-      [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 200, body: { taskId: TASK_ID, status: "pending", intent: null, changed: [], skillCommit: null, resultProblem: false } },
-    });
-    renderWizard();
-    await walkToCheck();
-    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-create"));
-    expect(await screen.findByTestId("assistant-wizard-intent-task-other-skill")).toHaveTextContent("This intent task is for /older-skill");
-  });
-});
-
-describe("AssistantWizard — leaving step 3 while the intent task is being created", () => {
-  // @covers FR-01.73
-  it("Back before the create reply still records the task, and Finish waits for it", async () => {
-    let release: () => void = () => {};
-    const gate = new Promise<void>((r) => (release = r));
-    stubFetch({
-      "GET /api/org/org-chart": { status: 200, body: OWNED_CHART },
-      "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
-      "POST /api/org/assistants/skill-check-task": async () => {
-        await gate;
-        return { status: 200, body: { taskId: TASK_ID, skill: "content-publisher", assistant: "content-publisher" } };
-      },
-      [`GET /api/org/assistants/skill-check-task/${TASK_ID}`]: { status: 200, body: { taskId: TASK_ID, status: "pending", intent: null, changed: [], skillCommit: null, resultProblem: false } },
-      "GET /api/org/assistants/wake-options": { status: 200, body: { options: [] } },
-    });
-    renderWizard();
-    await walkToCheck();
-    fireEvent.click(screen.getByTestId("assistant-wizard-intent-task-create"));
-    await waitFor(() => expect(screen.getByTestId("assistant-wizard-next")).toBeDisabled());
-    fireEvent.click(screen.getByTestId("assistant-wizard-back"));
-    release();
-    await waitFor(() => expect(screen.getByTestId("assistant-wizard-step-skill")).toBeInTheDocument());
-    await new Promise((r) => setTimeout(r, 20));
-    next();
-    await waitFor(() => expect(screen.getByTestId("assistant-wizard-intent-task")).toHaveAttribute("data-status", "pending"));
-    next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "published post" } });
-    next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Content publisher" } });
-    expect(screen.getByTestId("assistant-wizard-next")).toBeDisabled();
-    expect(screen.getByTestId("assistant-wizard-blocker")).toHaveTextContent(/still running/);
+    expect(screen.getByRole("button", { name: "Use skill as is" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Tailor a copy with Claude" }));
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/org/skill-creator"))).toBe(true));
+    expect(calls.filter((c) => c.url.endsWith("/api/org/skill-creator")).map((c) => JSON.parse(String(c.init?.body)).action)).toEqual(["read"]);
+    expect(calls.some((c) => c.url.includes("skill-check-task"))).toBe(false);
   });
 });
 

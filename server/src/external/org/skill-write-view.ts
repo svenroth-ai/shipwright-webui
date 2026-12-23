@@ -58,7 +58,9 @@ function check(raw: unknown): SkillWriteCheckView {
 export function skillWriteView(reply: LeadwrightCliReply): SkillWriteView | null {
   const { hash, changed } = reply;
   if (typeof hash !== "string" || !HASH_RE.test(hash) || typeof changed !== "boolean") return null;
-  return { hash, changed, warnings: warnings(reply.warnings), check: check(reply.check) };
+  const location = reply.backupDirectory;
+  return { hash, changed, warnings: warnings(reply.warnings), check: check(reply.check),
+    ...(typeof location === "string" && location.length <= 4096 ? { backupDirectory: location } : {}) };
 }
 
 /** A conflict's `current`; null when it does not read as the file (the 412 then goes without it). */

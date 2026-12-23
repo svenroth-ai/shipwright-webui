@@ -110,7 +110,7 @@ for (const [width, height] of [[390, 844], [820, 1180], [1180, 820], [1440, 900]
       await check.getByRole("button", { name: "Check again" }).click();
       await expect(check.getByText("Plan one brief per active project.")).toBeVisible();
       await check.getByText("Capabilities, examples and limits").click();
-      await check.getByText("Advanced model task").click();
+      await expect(check.getByRole("button", { name: "Tailor a copy with Claude" })).toBeVisible();
       await verifySkillContrast(check);
       await page.screenshot({ path: info.outputPath(`skill-check-${width}.png`), animations: "disabled" });
     });
