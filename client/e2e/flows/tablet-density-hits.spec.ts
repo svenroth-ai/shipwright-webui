@@ -92,7 +92,6 @@ test.describe("taps inside the touch area", () => {
       const rows = page.locator(".ft-node:visible");
       await expect(rows).toHaveCount(2);
       const [first, second] = [await box(rows.nth(0)), await box(rows.nth(1))];
-      console.log(`pitch file rows ${second.y - first.y}`);
       expect(await metAt(page, first.x + 40, first.y + first.height - 1)).toContain("notes.md");
       expect(await metAt(page, second.x + 40, second.y + 1)).toContain("README.md");
       for (const [row, name] of [[first, "notes.md"], [second, "README.md"]] as const) {
@@ -105,14 +104,12 @@ test.describe("taps inside the touch area", () => {
       const outputs = page.locator('[data-testid="env-output"]:visible');
       await expect(outputs).toHaveCount(2);
       const [one, two] = [await box(outputs.nth(0)), await box(outputs.nth(1))];
-      console.log(`pitch output rows ${two.y - one.y}, height ${one.height}`);
       expect((await touchOf(outputs.nth(0))).areaH).toBeCloseTo(one.height, 0);
       await apart(outputs.nth(0), outputs.nth(1), "output rows");
       const names = await outputs.allTextContents();
-      for (const [row, i] of [[one, 0], [two, 1]] as const) {
-        for (const y of [row.y + 1, row.y + row.height - 1]) expect(await metAt(page, row.x + 30, y)).toBe("env-output");
-        await expect(outputs.nth(i)).toHaveText(names[i]);
-      }
+      const rowAt = (x: number, y: number) => page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('[data-testid="env-output"]')?.textContent ?? "", [x, y]);
+      expect(await rowAt(one.x + 30, one.y + one.height - 1), "bottom edge of the first row").toContain("notes.md");
+      expect(await rowAt(two.x + 30, two.y + 1), "top edge of the second row").toContain("README.md");
       const nodes = page.locator(".rec-node:visible");
       const count = await nodes.count();
       for (let i = 0; i < count; i++) {
@@ -121,13 +118,30 @@ test.describe("taps inside the touch area", () => {
         expect(t.areaH, "an artifact row is its own area").toBeCloseTo(t.h, 0);
         if (i > 0) await apart(nodes.nth(i - 1), nodes.nth(i), "artifact rows");
       }
-      if (count > 1) console.log(`pitch artifact rows ${(await box(nodes.nth(1))).y - (await box(nodes.nth(0))).y}, rows ${count}`);
-      else console.log(`artifact rows visible: ${count}`);
       // the lower edge of the first output row opens that file, not the next one
       await page.touchscreen.tap(one.x + 30, one.y + one.height - 2);
       await expect(page.locator('[data-testid^="viewer-tab-close-"]')).toHaveCount(1);
       await expect(page.getByTestId(`viewer-tab-close-${names[0].trim()}`)).toBeVisible();
     });
+  });
+
+  // @covers FR-01.38
+  test("the show-more button under the output rows takes no tap from the last row", { tag: ["@FR-01.38"] }, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const extra = ["a.md", "b.md", "c.md", "d.md", "e.md", "f.md"];
+    await withTaskFiles(page, request, "Density more", async (taskId) => {
+      await page.setViewportSize({ width: 1180, height: 820 });
+      await openChat(page, taskId);
+      const more = page.locator(".env-more:visible");
+      await more.scrollIntoViewIfNeeded();
+      const row = page.locator('[data-testid="env-output"]:visible').last();
+      const [r, m] = [await box(row), await box(more)];
+      const at = (y: number) => page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest("button")?.textContent ?? "", [m.x + m.width / 2, y]);
+      for (const dy of [1, 2, 3, 4]) expect(await at(r.y + r.height - dy), `${dy}px above the last row's bottom edge`).toBe(await row.textContent());
+      expect(await at(m.y + 1)).toBe(await more.textContent());
+      expect(await at(m.y + m.height - 1)).toBe(await more.textContent());
+      await apart(row, more, "last output row and the button");
+    }, extra);
   });
 
   // @covers FR-01.38
@@ -144,7 +158,6 @@ test.describe("taps inside the touch area", () => {
     const rows = page.locator(".org-choice");
     const tops = await rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
     expect(tops[1] - tops[0]).toBeGreaterThanOrEqual(43.5);
-    console.log(`pitch switch rows ${tops[1] - tops[0]}`);
     for (let i = 0; i < 3; i++) {
       const sw = rows.nth(i).locator("input");
       expect((await touchOf(sw)).h).toBeCloseTo(22, 0);

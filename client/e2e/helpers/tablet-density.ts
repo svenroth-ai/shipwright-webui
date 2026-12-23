@@ -27,9 +27,9 @@ export async function drawn(locator: Locator, where: string, height: number, fon
  * A chat task in a registered project, with files in its folder: the project filter, the file tree rows and
  * the info panel's output rows (their files must exist) all render.
  */
-export async function withTaskFiles(page: Page, request: APIRequestContext, title: string, body: (taskId: string, projectId: string) => Promise<void>) {
+export async function withTaskFiles(page: Page, request: APIRequestContext, title: string, body: (taskId: string, projectId: string) => Promise<void>, extra: string[] = []) {
   const project = await seedProject(request, { name: title, color: "#0f766e" });
-  const files = { "README.md": "# readme\n", "notes.md": "notes\n" };
+  const files = Object.fromEntries([["README.md", "# readme\n"], ["notes.md", "notes\n"], ...extra.map((name) => [name, "more\n"])]);
   const task = await seedTask(request, { title, projectId: project.projectId, cwd: project.path, files });
   try {
     await trustFolder(project.path);

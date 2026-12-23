@@ -11,9 +11,9 @@
    - tabs, segments and the switch get ONE vertical-only ::after area, below (never
      wider than the control, no layout change). Tabs and segments that are buttons
      also keep the halo; the ::after is what an input or a clipped one relies on.
-   - stacked rows (file tree, outputs, artifacts): rows cannot keep a 44px area at a
+   - stacked rows (file tree, outputs): rows cannot keep a 44px area at a
      smaller pitch without covering their neighbours, so the row IS the touch area
-     and its pitch is the compromise below. A decision for the operator.
+     and its pitch is the compromise below. Decided by the operator.
    - text fields keep 16px (iOS zooms the page into a field below 16px) and their
      44px height: a field cannot carry a pseudo-element. The ONE exception is the
      chat's message field (mouse size, 14px): on iOS and iPadOS the focus zoom is
@@ -98,6 +98,8 @@ html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) 
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .ft-more::before { content: none; }
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .env-output { min-height: 32px; }
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .env-output::before { content: none; }
+/* from 1024px the button under the output rows is 32px (mission-sidebar.css): its halo would reach into the last row */
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .env-more { min-height: 44px; }
 
 /* Artifact rows (.rec-node) have no rule here: they keep their natural height, at least the 44px of touch.css, and the
    row is the touch area. Their ::before is the selected row's accent bar (mission-record.css). */
