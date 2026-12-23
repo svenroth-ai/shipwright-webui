@@ -14,7 +14,8 @@ export const NOTE_TEXT = {
   unavailable: "Claude Code could not take this message back",
 } as const;
 
-export function ChatWaiting({ item }: { item: Extract<ChatItem, { kind: "user" }> }) {
+/** `textId`: the element with the message's text, which describes the two buttons. */
+export function ChatWaiting({ item, textId }: { item: Extract<ChatItem, { kind: "user" }>; textId?: string }) {
   const api = useContext(TakeBackContext);
   const [late, setLate] = useState(false);
   const asking = item.takingBack === true;
@@ -28,7 +29,7 @@ export function ChatWaiting({ item }: { item: Extract<ChatItem, { kind: "user" }
   const note = api?.noteFor(item) ?? null;
   const offered = api !== null && !item.remote && (kept || (item.queued === true && !api.unavailable));
   const button = (action: "edit" | "remove", label: string, testId: string) => (
-    <button type="button" className="chat-msg-btn" disabled={!api?.ready || asking} onClick={() => api?.ask(item.id, action)} data-testid={testId}>{label}</button>
+    <button type="button" className="chat-msg-btn" disabled={!api?.ready || asking || api.asking(item.id)} aria-describedby={textId} onClick={(e) => api?.ask(item.id, action, e.detail === 0)} data-testid={testId}>{label}</button>
   );
   return (
     <>

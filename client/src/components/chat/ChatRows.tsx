@@ -29,6 +29,7 @@ function SentImage({ url }: { url: string }) {
 }
 
 function UserBubble({ item, previews }: { item: User; previews: ImagePreviews }) {
+  const textId = item.text === "" ? undefined : `chat-msg-text-${item.id}`;
   return (
     <div className="chat-row chat-row-user" data-testid="chat-user">
       <div className="chat-bubble" data-queued={item.queued || item.takenBack === "kept" ? "" : undefined}>
@@ -41,8 +42,8 @@ function UserBubble({ item, previews }: { item: User; previews: ImagePreviews })
           </div>
         )}
         {item.remote && <ChatRemoteLabel />}
-        {item.text !== "" && <UserText text={item.text} />}
-        <ChatWaiting item={item} />
+        {item.text !== "" && <UserText id={textId} text={item.text} />}
+        <ChatWaiting item={item} textId={textId} />
       </div>
     </div>
   );

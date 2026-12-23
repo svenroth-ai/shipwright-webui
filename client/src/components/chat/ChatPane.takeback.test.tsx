@@ -31,6 +31,7 @@ describe("which actions a message offers", () => {
   it("offers Edit and Remove on the own waiting message and sends the request", () => {
     open([msg()]);
     fireEvent.click(screen.getByTestId("chat-edit-waiting"));
+    update([msg()], [reply({ result: "busy" })]); // both are off until the reply is in
     fireEvent.click(screen.getByTestId("chat-remove-waiting"));
     expect(frames()).toEqual([{ type: "take_back", id: "u1", action: "edit" }, { type: "take_back", id: "u1", action: "remove" }]);
     expect(screen.getByTestId("chat-edit-waiting")).toHaveClass("chat-msg-btn");
@@ -188,5 +189,68 @@ describe("a repeated send of a taken-back message", () => {
     expect(input().value).toBe("again");
     fireEvent.click(screen.getByTestId("chat-send"));
     expect((sent.at(-1) as { clientId: string }).clientId).not.toBe(first);
+  });
+});
+
+describe("one click, one hand-back", () => {
+  // @covers FR-01.86
+  it("disables both actions from the click until the reply", () => {
+    open([msg()]);
+    fireEvent.click(screen.getByTestId("chat-edit-waiting"));
+    fireEvent.click(screen.getByTestId("chat-edit-waiting"));
+    expect(screen.getByTestId("chat-edit-waiting")).toBeDisabled();
+    expect(screen.getByTestId("chat-remove-waiting")).toBeDisabled();
+    expect(frames()).toHaveLength(1);
+    update([msg()], [reply({ result: "busy" })]);
+    expect(screen.getByTestId("chat-edit-waiting")).toBeEnabled();
+  });
+
+  // @covers FR-01.86
+  it("puts a text into the field once: a second hand-back for the message only acknowledges again", () => {
+    open([msg()]);
+    update([msg({ takenBack: "kept" })], [reply({ handback: hand("once") })]);
+    type("once, edited");
+    update([msg({ takenBack: "kept" })], [reply({ nonce: 2, handback: hand("once") })]);
+    expect(input().value).toBe("once, edited");
+    expect(frames()).toEqual([{ type: "take_back_done", id: "u1" }, { type: "take_back_done", id: "u1" }]);
+  });
+
+  // @covers FR-01.86
+  it("drops a hand-back it has not applied when the connection goes: the server has released it", () => {
+    open([msg()]);
+    type("in flight");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    const clientId = (sent.at(-1) as { clientId: string }).clientId;
+    update([msg()], [reply({ handback: hand("later") })]);
+    down();
+    rerenderPane();
+    update([msg(), msg({ id: "u2", text: "in flight", clientId })], [reply({ handback: hand("later") })]);
+    expect(input().value).toBe("");
+    expect(frames()).toEqual([]);
+  });
+});
+
+describe("accessibility of the actions", () => {
+  // @covers FR-01.86
+  it("describes each button by the text of its message", () => {
+    open([msg()]);
+    for (const id of ["chat-edit-waiting", "chat-remove-waiting"]) expect(screen.getByTestId(id)).toHaveAccessibleDescription("second thought");
+  });
+
+  // @covers FR-01.86
+  it("moves the focus to the message field after a Remove chosen with the keyboard", () => {
+    open([msg()]);
+    fireEvent.click(screen.getByTestId("chat-remove-waiting"), { detail: 0 });
+    update([msg({ takenBack: "hidden", text: "" })], [reply()]);
+    expect(document.activeElement).toBe(input());
+  });
+
+  // @covers FR-01.86
+  it("leaves the focus alone after a Remove by pointer", () => {
+    open([msg()]);
+    const before = document.activeElement;
+    fireEvent.click(screen.getByTestId("chat-remove-waiting"), { detail: 1 });
+    update([msg({ takenBack: "hidden", text: "" })], [reply()]);
+    expect(document.activeElement).toBe(before);
   });
 });

@@ -1,7 +1,9 @@
 /*
  * useTakeBack - the page's side of taking a waiting message back (FR-01.86, T-3, T-9, T-12, T-13): it asks, keeps the
  * quiet note under a bubble, and puts a handed-back message into the field - only while no send is in flight, waiting
- * or unconfirmed, so a hand-back never becomes part of another send - then tells the server it has it.
+ * or unconfirmed, so a hand-back never becomes part of another send - then tells the server it has it. A message's text
+ * goes into the field once. A hand-back not yet put there is dropped with the connection: the server has released it
+ * and the message stays "Not sent".
  */
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
 
@@ -20,7 +22,10 @@ export interface TakeBackApi {
   /** Claude Code cannot take messages back. */
   unavailable: boolean;
   noteFor: (item: Extract<ChatItem, { kind: "user" }>) => Note | null;
-  ask: (id: string, action: "edit" | "remove") => void;
+  /** Asked and not answered yet: the actions are off. */
+  asking: (id: string) => boolean;
+  /** `keyboard`: the action was chosen with the keyboard. */
+  ask: (id: string, action: "edit" | "remove", keyboard: boolean) => void;
 }
 
 export const TakeBackContext = createContext<TakeBackApi | null>(null);
@@ -46,20 +51,37 @@ export function useTakeBack({ taskId, sock, draft, blocked }: Args) {
   const handled = useRef(0);
   const handbacks = useRef(new Map<string, ChatHandback>());
   const acks = useRef(new Set<string>());
+  const applied = useRef(new Set<string>());
+  /** Removes chosen with the keyboard: their success moves the focus to the field (the bubble it was in is gone). */
+  const byKeyboard = useRef(new Set<string>());
+  const [asked, setAsked] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     handbacks.current.clear();
     acks.current.clear();
+    applied.current.clear();
+    byKeyboard.current.clear();
+    setAsked(new Set());
     setNotes({});
     setImagesNote(null);
   }, [taskId]);
 
   useEffect(() => {
+    if (ready) return;
+    handbacks.current.clear();
+    byKeyboard.current.clear();
+    setAsked(new Set());
+  }, [ready]);
+
+  useEffect(() => {
     for (const reply of state.takeBacks) {
       if (reply.nonce <= handled.current) continue;
       handled.current = reply.nonce;
+      setAsked((all) => (all.has(reply.id) ? new Set(Array.from(all).filter((id) => id !== reply.id)) : all));
+      if (byKeyboard.current.delete(reply.id) && reply.result === "taken" && !coarse) setFocusKey((k) => k + 1);
       if (reply.handback) {
-        handbacks.current.set(reply.id, reply.handback);
+        if (applied.current.has(reply.id)) acks.current.add(reply.id); // already in the field: only say so again
+        else handbacks.current.set(reply.id, reply.handback);
         setArrived((n) => n + 1);
       } else if (reply.result === "already_started" || reply.result === "unavailable") {
         const item = state.items.find((i) => i.id === reply.id);
@@ -67,7 +89,7 @@ export function useTakeBack({ taskId, sock, draft, blocked }: Args) {
         setNotes((all) => ({ ...all, [reply.id]: note }));
       }
     }
-  }, [state.takeBacks, state.items, state.turnsEnded]);
+  }, [state.takeBacks, state.items, state.turnsEnded, coarse]);
 
   useEffect(() => {
     if (blocked || handbacks.current.size === 0) return;
@@ -76,7 +98,7 @@ export function useTakeBack({ taskId, sock, draft, blocked }: Args) {
     const text = all.map(([, h]) => h.text).filter((t) => t !== "").join("\n\n"); // in the order they were handed back
     const left = draft.restore(text, all.flatMap(([, h]) => h.images)) + all.reduce((n, [, h]) => n + h.missingImages, 0);
     setImagesNote(left > 0 ? imagesText(left) : null);
-    for (const [id] of all) acks.current.add(id);
+    for (const [id] of all) { acks.current.add(id); applied.current.add(id); }
     if (!coarse) setFocusKey((k) => k + 1); // never raise a touch keyboard by itself
     setArrived((n) => n + 1);
   }, [arrived, blocked, draft, coarse]);
@@ -87,8 +109,10 @@ export function useTakeBack({ taskId, sock, draft, blocked }: Args) {
     for (const id of Array.from(acks.current)) if (sock.send({ type: "take_back_done", id })) acks.current.delete(id);
   }, [ready, arrived, sock]);
 
-  const ask = useCallback((id: string, action: "edit" | "remove"): void => {
+  const ask = useCallback((id: string, action: "edit" | "remove", keyboard: boolean): void => {
     if (!sock.send({ type: "take_back", id, action })) return;
+    setAsked((all) => new Set(all).add(id));
+    if (keyboard && action === "remove") byKeyboard.current.add(id);
     setNotes((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id)));
   }, [sock]);
 
@@ -99,6 +123,6 @@ export function useTakeBack({ taskId, sock, draft, blocked }: Args) {
     return shown ? note.result : null;
   };
 
-  const api: TakeBackApi = { ready, unavailable: state.meta?.takeBackUnavailable === true, noteFor, ask };
+  const api: TakeBackApi = { ready, unavailable: state.meta?.takeBackUnavailable === true, noteFor, ask, asking: (id) => asked.has(id) };
   return { api, focusKey, imagesNote, dismissImagesNote: () => setImagesNote(null) };
 }
