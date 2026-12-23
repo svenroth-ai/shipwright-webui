@@ -30,7 +30,7 @@ const warning = (): ChatItem[] => [{ kind: "notice", id: "h-failed", text: HISTO
 export interface OlderCursor { before: number; token: string }
 
 /** loaded: the file was read (items may be none); absent: there is no session file; failed: an error or the limit (items hold the warning). */
-export type HistoryResult = { status: "loaded"; items: ChatItem[]; older: OlderCursor | null; interrupted: boolean } | { status: "absent"; items: [] } | { status: "failed"; items: ChatItem[] };
+export type HistoryResult = { status: "loaded"; items: ChatItem[]; older: OlderCursor | null; interrupted: boolean; recheck?: SessionFingerprint } | { status: "absent"; items: [] } | { status: "failed"; items: ChatItem[] };
 
 async function read(deps: HistoryDeps, sessionUuid: string, lastOwn: OwnFingerprint): Promise<HistoryResult> {
   const loc = await deps.findSession(sessionUuid);
@@ -39,9 +39,9 @@ async function read(deps: HistoryDeps, sessionUuid: string, lastOwn: OwnFingerpr
   try {
     const section = await historySection(reader, { anchorEnd: loc.sizeBytes, end: Number.POSITIVE_INFINITY, windowBytes: deps.historyWindowBytes ?? HISTORY_TAIL_BYTES, now: deps.now() });
     const older = section.before === null ? null : { before: section.before, token: await historyToken(reader) };
-    // A turn another Claude may still be writing is not called interrupted: a loaded read is final.
-    const interrupted = section.interrupted && !sessionMayBeLiveElsewhere(loc, deps.now(), await lastOwn());
-    return { status: "loaded", items: section.items, older, interrupted };
+    // A turn another Claude may still be writing is not called interrupted yet; `recheck` has it looked at again.
+    const busy = section.interrupted && sessionMayBeLiveElsewhere(loc, deps.now(), await lastOwn());
+    return { status: "loaded", items: section.items, older, interrupted: section.interrupted && !busy, ...(busy ? { recheck: { sizeBytes: loc.sizeBytes, mtimeMs: loc.mtimeMs } } : {}) };
   } catch (err) {
     if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return { status: "absent", items: [] }; // the file is gone: nothing to show
     throw err;

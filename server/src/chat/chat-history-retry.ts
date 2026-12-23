@@ -14,8 +14,10 @@
  *  - A start (AC-6) waits only for a read with the normal limit that is in flight, never for a retry or a timer:
  *    a retry's late result is dropped once a child exists. Simultaneous callers share one read (E-7).
  *  - `stop` clears the timer: a discarded entry is never revived.
+ *  - A cut off turn in a file that may still be written is looked at once more later (chat-history-rejudge.ts).
  */
 import { HISTORY_TIMEOUT_MS, loadHistory, type HistoryDeps, type OlderCursor, type OwnFingerprint } from "./chat-history-load.js";
+import { InterruptedRejudge, type RejudgeTimers } from "./chat-history-rejudge.js";
 import type { ChatSession } from "./chat-session.js";
 import type { ChatItem } from "./chat-types.js";
 
@@ -33,6 +35,7 @@ export class HistorySeeder {
   private timer: NodeJS.Timeout | null = null;
   private retries = 0;
   private stopped = false;
+  private readonly rejudge: InterruptedRejudge;
 
   /** `spawned`: a child exists or is being started for the entry. */
   constructor(
@@ -43,7 +46,10 @@ export class HistorySeeder {
     /** Optional last items of every seed ("Not sent" messages, why the chat was ended); seeded, never live (E-4). */
     private readonly tail: () => ChatItem | ChatItem[] | null = () => null,
     private readonly lastOwn?: OwnFingerprint,
-  ) {}
+    rejudgeTimers?: RejudgeTimers,
+  ) {
+    this.rejudge = new InterruptedRejudge(deps, () => session.markInterrupted(), rejudgeTimers);
+  }
 
   private seed(items: ChatItem[], older: OlderCursor | null = null, interrupted = false): void {
     this.session.seed([...items, ...this.last()], older, interrupted);
@@ -76,6 +82,7 @@ export class HistorySeeder {
   stop(): void {
     this.stopped = true;
     this.clearTimer();
+    this.rejudge.cancel();
   }
 
   private clearTimer(): void {
@@ -93,7 +100,11 @@ export class HistorySeeder {
       if (!this.mayRead()) return;
       const was = this.state;
       this.state = r.status;
-      if (r.status === "loaded") { this.clearTimer(); this.seed(r.items, r.older, r.interrupted); }
+      if (r.status === "loaded") {
+        this.clearTimer();
+        this.seed(r.items, r.older, r.interrupted);
+        if (r.recheck) this.rejudge.watch(this.uuid!, r.recheck);
+      }
       else if (r.status === "failed") {
         if (was !== "failed") this.seed(r.items); // a repeated failure leaves the warning as it is: no new snapshot
         this.schedule();

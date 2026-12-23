@@ -56,6 +56,7 @@ export class ChatSession {
   private seeded = 0;
   private older: OlderCursor | null = null; // where the conversation before the seed ends (set with the seed)
   private interrupted = false; // the seeded conversation ends in a turn that was cut off; a new turn ends that
+  private turnSeen = false; // a turn has begun in this chat: the earlier conversation no longer ends it
 
   constructor(readonly taskId: string, readonly now: () => number = Date.now) {}
 
@@ -152,8 +153,16 @@ export class ChatSession {
 
   /** A new turn has begun: the old one no longer ends the conversation. */
   private newTurn(): void {
+    this.turnSeen = true;
     if (!this.interrupted) return;
     this.interrupted = false;
+    this.emitStatus();
+  }
+
+  /** The session file proved unchanged after all (chat-history-rejudge.ts): say it, unless a turn has begun meanwhile. */
+  markInterrupted(): void {
+    if (this.turnSeen) return;
+    this.interrupted = true;
     this.emitStatus();
   }
 
@@ -163,7 +172,7 @@ export class ChatSession {
   setStatus(status: ChatStatus): void {
     if (this.status === "ended" || this.status === status) return;
     this.status = status;
-    if (status === "running") this.interrupted = false;
+    if (status === "running") { this.interrupted = false; this.turnSeen = true; }
     this.st.syncClock();
     this.emit({ type: "status", meta: this.meta() });
   }
