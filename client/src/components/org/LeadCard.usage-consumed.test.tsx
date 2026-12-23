@@ -94,7 +94,7 @@ describe("LeadCard — consumed-spend label + gap disclosure (FR-04.30)", () => 
         <LeadCard lead={leadWithUnpriced} />
       </Wrapper>,
     );
-    expect(screen.getByTestId("lead-usage-note")).toHaveTextContent("3 unpriced calls");
+    expect(screen.getByTestId("lead-usage-note")).toHaveTextContent("3 unpriced calls estimated at fallback rates");
 
     const leadWithZeroUnpriced: LeadRosterEntry = {
       ...UNMEASURED_LEAD,

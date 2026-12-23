@@ -46,13 +46,13 @@ describe("usageNoteText", () => {
 
   it("uses singular 'call' for exactly one unpriced call", () => {
     expect(usageNoteText({ ...MEASURED, unpricedCallsTotal: 1 })).toBe(
-      "Excludes subagent spend · 1 unpriced call",
+      "Excludes subagent spend · 1 unpriced call estimated at fallback rates",
     );
   });
 
   it("uses plural 'calls' for more than one", () => {
     expect(usageNoteText({ ...MEASURED, unpricedCallsTotal: 3 })).toBe(
-      "Excludes subagent spend · 3 unpriced calls",
+      "Excludes subagent spend · 3 unpriced calls estimated at fallback rates",
     );
   });
 

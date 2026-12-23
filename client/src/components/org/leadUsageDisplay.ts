@@ -38,7 +38,7 @@ export function usageNoteText(usage: UsageResponse): string | null {
   if (!usage.measured) return null;
   const parts = [usage.anyNotMeasured ? "Partial window — excludes subagent spend" : "Excludes subagent spend"];
   if (usage.unpricedCallsTotal !== undefined && usage.unpricedCallsTotal > 0) {
-    parts.push(`${usage.unpricedCallsTotal} unpriced call${usage.unpricedCallsTotal === 1 ? "" : "s"}`);
+    parts.push(`${usage.unpricedCallsTotal} unpriced call${usage.unpricedCallsTotal === 1 ? "" : "s"} estimated at fallback rates`);
   }
   return parts.join(" · ");
 }
