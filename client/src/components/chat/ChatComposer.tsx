@@ -12,6 +12,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEven
 import { ArrowUp, Plus, Square, X } from "lucide-react";
 
 import { useIosFocusZoomGuard } from "../../lib/iosViewport";
+import { useTabletScope } from "../../lib/tabletScope";
 import type { ChatCommand, ChatMeta, ChatMode } from "../../types/chatWire";
 import { ChatCommandMenu, optionId } from "./ChatCommandMenu";
 import { ChatChips } from "./ChatChips";
@@ -46,6 +47,7 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
   const files = useRef<HTMLInputElement | null>(null);
   const enterSends = useEnterSends();
   const zoomGuard = useIosFocusZoomGuard(); // the field is 14px on a tablet (styles/touch-tablet.css)
+  const tabletDensity = useTabletScope();
   const status = meta?.status ?? "idle";
   const running = status === "running";
   const starting = status === "starting";
@@ -62,7 +64,7 @@ export function ChatComposer({ draft, meta, commands = [], ready, sending, onSen
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, MAX_FIELD_PX)}px`;
-  }, [draft.text]);
+  }, [draft.text, tabletDensity]); // the font is 14px in the tablet scope and 16px outside it
 
   const hasContent = draft.text.trim() !== "" || draft.paths().length > 0;
   const canSend = ready && !sending && !draft.uploading && hasContent;

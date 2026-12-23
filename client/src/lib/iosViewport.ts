@@ -7,7 +7,7 @@
 import { useEffect, useRef } from "react";
 
 import { isAppleTouchDevice } from "./installApp";
-import { TABLET_SCOPE } from "./tabletScope";
+import { observeTabletScope, TABLET_SCOPE } from "./tabletScope";
 
 type Device = Parameters<typeof isAppleTouchDevice>[0];
 
@@ -43,9 +43,6 @@ export function holdIosZoom(doc: Document = document, device: Device = navigator
   };
 }
 
-/** The <html> attributes TABLET_SCOPE reads. */
-const SCOPE_ATTRIBUTES = ["data-input", "data-width", "data-screen"];
-
 /**
  * Holds the limit while the tablet scope applies, and follows the scope until disposed: a window made narrow
  * with the field still focused (split view) releases the limit, one made wide again applies it.
@@ -57,10 +54,9 @@ function holdWhileInScope(): () => void {
     if (root.matches(TABLET_SCOPE)) release ??= holdIosZoom();
     else { release?.(); release = null; }
   };
-  const observer = new MutationObserver(reconcile);
-  observer.observe(root, { attributes: true, attributeFilter: SCOPE_ATTRIBUTES });
+  const stop = observeTabletScope(reconcile);
   reconcile();
-  return () => { observer.disconnect(); release?.(); release = null; };
+  return () => { stop(); release?.(); release = null; };
 }
 
 /** Focus and blur handlers of a field below 16px; unmounting while focused releases too. */
