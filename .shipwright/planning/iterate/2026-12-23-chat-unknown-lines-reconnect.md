@@ -108,3 +108,16 @@ External, two models, both `approve`. GLM: H-1 and G-1 widen the diff; kept as r
 
 ## External Plan Review
 External, two models. GPT `revise`: send lifecycle (S-b to S-g), answer in flight against withdrawal (W-b, both orders tested), notice identity (N-b), stale client (W-f). GLM: refusal path reused (W-b), unconfirmed against waiting (S-d), server-side link check (N-c), dedupe key with action (N-b), answer press in flight (W-b), strip before clip (N-a), remote flag source (E-a).
+
+## Amendments after the code reviews (BINDING)
+
+Sources: code review (opus, 4 medium, 3 low), doubt review (2 medium, 2 low), external code review (GPT revise, GLM) at d654a0feb.
+
+- C-1. An unconfirmed send keeps priority: while one exists and the chat is not ready for sending, a press does NOT arm a waiting send; the existing text for a message that may be lost is shown and the field keeps its content. The user sends again once the restored conversation is on screen. This replaces S-d step 2 and removes the automatic re-send of an unconfirmed text (doubt 2, code findings at useChatSend.ts:192 and :70).
+- C-2. A direct press whose write the socket refuses although the page looked ready arms the waiting send with that client id instead of showing an error (code finding at :175, external a).
+- C-3. S-e narrowed: a `session_ended` refusal re-arms only when the socket is going away (not open, or status ended with a reason in the closing list). With an open socket and any other end reason the refusal is shown as before and the field keeps its content (doubt 1, code finding at :103).
+- C-4. When the ten seconds end while the page is connected (for example a slow image upload), the text is "Not sent. Send it again."; "The chat is not connected." only when it is not (doubt 4).
+- C-5. Addresses: an address that does not parse and contains `@` is shown as `[address]`; the claude.ai check runs on the whole percent-decoded address BEFORE a link is returned, so no link and no text carries a claude.ai address even inside a query (code finding at chat-session-status.ts:44, doubt 3, external c).
+- C-6. The notice identity uses the raw key, bounded to 2048 characters; the cleaned text only when the key is empty (external d).
+- C-7. A command step with an empty command still shows the description as its own line and not inside the input block (external i).
+- Rebutted, no change: external b (both ids are compared before the write), e (a parseable github address is linked before the text check), f (a refused connection renders the refusal screen, no composer), g, h.
