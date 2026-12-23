@@ -1,0 +1,1 @@
+- **iterate-2026-12-23-chat-edit-waiting-message** (2026-12-23): Data-flow — Chat: a waiting message is taken back through Claude Code (client frames take_back / take_back_done, CLI request cancel_async_message, chat-take-back.ts); kept messages live per task in memory. → decision_log (ADR via Run-ID: iterate-2026-12-23-chat-edit-waiting-message)
