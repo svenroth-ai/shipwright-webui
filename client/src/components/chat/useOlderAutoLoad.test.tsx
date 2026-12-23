@@ -97,9 +97,25 @@ describe("useOlderAutoLoad", () => {
   // @covers FR-01.86
   it("does not watch after an empty part", async () => {
     stubObserver();
-    setup([async () => new Response(JSON.stringify({ items: [], before: 1 }), { status: 200 })]);
+    const fetchFn = setup([async () => new Response(JSON.stringify({ items: [], before: 1 }), { status: 200 })]);
     await see();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toHaveTextContent("Nothing to show in this part.");
     expect(live()).toHaveLength(0);
+    await see();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.86
+  it("does not watch after a changed history", async () => {
+    stubObserver();
+    const fetchFn = setup([async () => new Response(JSON.stringify({ error: "history_changed" }), { status: 409 })]);
+    await see();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toHaveTextContent("The history changed");
+    expect(live()).toHaveLength(0);
+    await see();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   // @covers FR-01.86
