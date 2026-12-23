@@ -136,3 +136,28 @@ Accepted and fixed in the third build round: the seed reads a bounded tail from 
 ## Spec Review, second pass (PASS at 51ab5ca86)
 
 All three divergences resolved; no new divergence in the fix round. Known limits accepted there: a background agent from the earlier conversation is shown as finished; a tablet rotation that closes the panel ends the selection.
+
+## Doubt Review (2 doubts at b8a373cbd, advisory-must-address)
+
+Both accepted and fixed in the fourth build round.
+
+- Medium: a selection outlived the conversation it belonged to (switch to the terminal, refused connection), so the Viewer showed an empty host. Fixed: the feed holds the selection and it ends when the feed leaves the page; the check runs one microtask later so the unmount and remount of StrictMode does not end it.
+- Low: the panel's earlier state was kept in a component and the temporary open state reached localStorage. Fixed differently than proposed: while a step is shown the panel only draws itself open on the Viewer and stores nothing, so nothing has to be restored. Consequence for the state table: the rule "a rotation that closes the panel ends the selection" no longer applies; the card's own toggle, the splitter keys and the tablet viewer button close a card drawn open and end the selection.
+
+## Code Review (4 findings at b8a373cbd, pass)
+
+All accepted and fixed in the fourth build round.
+
+- Medium: the request to bring a step into view was never consumed and replayed on later plain selections. Fixed: the request carries an id and a number, only the strip sets it, and the line that acts on it consumes it in the store.
+- Low: the tail read no longer clamped a negative offset to the start. Fixed, with a test that fails without the clamp and a direct test of the range read.
+- Low: an answer for older messages was accepted on the conversation chain alone. Fixed: chain and cursor must both match before it is applied and before the anchor is measured.
+- Low: the placeholder for released content was shown as an agent's result when it stood in the task summary. Fixed: it is treated as absent and reported as released.
+
+The reviewer judged the four changed tests tagged FR-01.86 legitimate; the requirement is still carried by the named replacements.
+
+## Known limits
+
+- A background agent from the earlier conversation is shown as finished.
+- Content released from memory in a long session is noted in the detail, not loaded again.
+- Results are not joined across pages of older messages.
+- With a light panel and a dark chat the detail is a dark block inside the panel.

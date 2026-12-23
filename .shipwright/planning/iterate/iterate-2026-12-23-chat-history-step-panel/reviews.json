@@ -33,27 +33,94 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/external/stepDetailSlot.tsx",
+          "line": 35,
+          "finding": "The 'bring into view' request is never consumed, so its effect replays. select(id, false) keeps the old `reveal` counter. ToolStep (client/src/components/chat/ChatStep.tsx:32-44) treats any non-zero `reveal` on the selected item as a request. After the running strip has been used once in a page, every later plain click on a step line has reveal > 0, so it runs scrollIntoView and, where the detail opens in place (phone, tablet, enlarged chat), detachRef.current(). The feed then stops following a streaming turn and shows 'Jump to latest', although nobody asked for a reveal. Before the first strip use the same click does neither. The effect also depends on `beside`, so enlarging the chat or rotating the device while a strip-opened step is selected scrolls and detaches again.",
+          "suggestion": "Tie the request to its trigger. For example, keep `reveal` as { id, nonce } | null, set it only by select(id, true) and clear it in select(id, false) and clear(). In ToolStep remember the last handled nonce in a ref, so a change of `beside` does not run it again. Keep a separate request counter for useStepPanel if it needs one. Add a test: select via the strip, then plain-select another step, and expect no detach and no scrollIntoView.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/session-jsonl-io.ts",
+          "line": 66,
+          "finding": "readTailFromDisk silently changed its contract for a negative fromByte. It documents 'clamped into [0, size]' and used to read from 0. It now delegates to readRangeFromDisk, where a negative value counts from the end of the file. SessionWatcher.readChunk still clamps `from` to 0 for its labels (session-watcher.ts:244), so a negative cursor would return tail bytes labelled as offset 0. No current caller sends one (parseIntSafe rejects negatives; the inbox and mission-context callers pass values >= 0), so this is latent. The guarding test 'clamps a negative fromByte to 0' (session-jsonl-io.test.ts:79) passes only because its file is 3 bytes long and it asks for -10.",
+          "suggestion": "Pass Math.max(0, fromByte) from readTailFromDisk to readRangeFromDisk, and make the test's file longer than the negative offset (for example 20 bytes with -10) so it fails without the clamp. Add a direct unit test for readRangeFromDisk with a negative offset and an end bound.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/chat/useOlderPages.ts",
+          "line": 75,
+          "finding": "An answer is accepted on the chain string alone, not on the cursor it was asked for. If the chain changes and returns to the same pair while a request is in flight (for example a snapshot from a failed seed without a cursor, then the retry's snapshot with the old pair), the held state restarts at `olderBefore` with no pages. The late answer for the deeper cursor is then put on top: the section between that cursor and `olderBefore` is missing and `before` skips past it. This breaks H-2 (no gap). It is rare, because it needs two snapshots within one request.",
+          "suggestion": "In the updater apply the answer only when s.chain === asked.chain && s.before === asked.before, and make the same comparison before calling beforeCommit.current(), so no anchor is measured for a dropped answer. When the chain matches but the cursor does not, leave the status as it is.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/chat/AgentStepBody.tsx",
+          "line": 68,
+          "finding": "The placeholder for released content is filtered for `item.result` but not for `task.summary`. chat-budget.ts:78 replaces the summary with the same STUB_RESULT text. In a long session an agent's detail then shows '[result dropped: the session reached its size limit]' as formatted text under 'Result', with a copy button. If only a summary existed, stepNotes adds 'The result was cut at the size limit.' instead of the released note, which A-13 keeps apart.",
+          "suggestion": "Treat task.summary === CHAT_STUB_RESULT as undefined in AgentStepBody, and let stepNotes report 'released' when either the result or the task summary is the placeholder. Add one case to the stepNotes test.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-23T04:09:51.850011+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "b8a373cbdb61932338aca216799a496f9397625a",
+      "reviewer_notes": "Architecture rules check: .shipwright/agent_docs/conventions.md contains no architecture-rules block, so no declared rules were checked; the diff was judged against the architecture rules and the DO-NOT list in CLAUDE.md and no violation was found. This was a static review: only read and search tools were available, so no test, type check, behaviour snapshot or external LLM review was run. Read without a finding: window arithmetic, line boundaries, the progress guarantee and whole-line cuts; the token check; the route's task checks, validation and deadline; the scroll anchor and its detach; host registration and portal cleanup. The splits chat-session-controls.ts and useChatSend.ts were compared with the removed lines in the diff and are behaviour-free. No contract-complete reducibility finding.",
+      "payload_sha256": "8f0765ddfe16203ed0b48fed34285207cee17ed2702dbf2dd53faa89858c00b1",
+      "payload_reviewed_commit": "b8a373cbdb61932338aca216799a496f9397625a"
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/components/chat/useForgetLostSelection.ts (with client/src/components/external/stepDetailSlot.tsx useStepPanel, client/src/components/external/mission/MissionInfoSidebar.tsx lines 211-213, client/src/components/external/TaskCenterPane.tsx line 92, client/src/components/chat/ChatPane.tsx line 85)",
+          "line": null,
+          "finding": "Claim under doubt: The panel never shows an empty step host: a selection ends when its content is gone. — The selection lives in the page-level StepStore (TaskDetailPage.tsx), but the only code that ends an orphaned selection (useForgetLostSelection) runs inside ChatPane and only checks item ids. Nothing clears the store when the chat itself goes away. Scenario: on a wide screen, select a step, then use 'Open in terminal' (or another tab switches the view). useTaskView flips to 'terminal' live without a reload, and TaskCenterPane unmounts ChatPane while the store and ViewCard stay mounted. With ChatPane gone, SlotStore's active place is 'home' as long as the Files & Chat tab is shown (Mission registers its place only for a chat), so useStepPanel keeps shown = true. MissionInfoSidebar then renders the empty chat-step-host and hides the real viewer with className 'hidden'. The Viewer is blank and has no close button, because the close button is part of the missing portal content. From the Mission tab it is worse: switchView succeeds, showWorkspace moves to Files, and that panel is opened and forced to its Viewer to show nothing. The user recovers only by switching segment, collapsing the panel or opening a file. Same class of failure: when a reconnect is refused (sock.connection === 'refused'), ChatPaneInner returns the refusal screen without ChatFeed, so no ToolStep portals anything while the ids are still in state and the selection survives. Found by reading the code; not executed.",
+          "suggestion": "End the selection when the feed is not rendered: clear the store in an unmount cleanup of the component that renders the feed (this covers both the terminal switch and the refusal branch; check that StrictMode's simulated unmount and the Mission/Files move do not trigger a false clear). Alternatively, hide the viewer only while a step has actually portalled into the host. Add a test: select a step, unmount the chat, expect the normal viewer to be visible.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/components/external/stepDetailSlot.tsx (useStepPanel, `before` ref); client/src/hooks/useMissionSidebar.ts lines 50-60",
+          "line": null,
+          "finding": "Claim under doubt: Closing the detail returns the panel to what it showed before, also across a move from Mission to Files & Chat (A-9 table). — useStepPanel keeps the previous panel state in a component ref (`before`), but on desktop MissionBody unmounts when the Mission tab is left (TaskDetailPage mountMission keeps it only for phone or tablet). Opening the panel for a step calls layout.setCollapsed(false) and layout.setSegment('viewer'), and useMissionSidebar writes both to localStorage. Scenario: the Mission sidebar is collapsed or on Info, the user selects a step, then goes to Files & Chat. The Mission panel unmounts before its restore branch can run, so `before` is lost. The temporary state becomes the stored preference for every task: the sidebar is open on an empty Viewer on the next visit to Mission. If the step is still selected on return, `before` is captured as {open: true, segment: 'viewer'}, so closing the detail does not restore the original state either.",
+          "suggestion": "Keep `before` per place in the StepStore, or restore the panel in the hook's unmount cleanup, or do not persist an open/segment change made for a step. Or accept it in writing as a known limit.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-23T04:06:26.040954+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "b8a373cbdb61932338aca216799a496f9397625a",
+      "payload_sha256": "59a9ba4dc93a55f616a46023b5ba0f3b5bda42a6e7ff2854730adbdbd7620680",
+      "payload_reviewed_commit": "b8a373cbdb61932338aca216799a496f9397625a"
     },
     "external_code": {
       "review_type": "external_code",
