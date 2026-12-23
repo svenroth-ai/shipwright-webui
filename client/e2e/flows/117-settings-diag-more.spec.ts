@@ -215,7 +215,7 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
 test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
   test.use({ hasTouch: true, isMobile: true, viewport: TABLET });
 
-  test("buttons are drawn at touch height, drop-downs have the chevron and the active segment stands out", async ({ page }) => {
+  test("buttons react at touch height, drop-downs have the chevron and the active segment stands out", async ({ page }) => {
     await open(page, "/settings/task-states");
     await page.getByTestId("task-state-add").click();
     const drawn = [page.getByTestId("task-state-add"), page.getByRole("button", { name: "Move up" }).first()];

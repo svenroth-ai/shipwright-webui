@@ -11,7 +11,7 @@ const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "..", 
 
 describe("composer measures", () => {
   // @covers FR-01.86
-  it("the send button is 32 px, with a 44 px hit area on touch", () => {
+  it("the send button is 28 px, with a 44 px hit area on touch", () => {
     expect(css).toMatch(/\.chat-send, \.chat-stop \{[^}]*min-width: 28px; height: 28px;/);
     expect(css).toMatch(/\.chat-send::after[^}]*height: 44px;/);
   });

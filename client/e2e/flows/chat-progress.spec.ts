@@ -86,7 +86,7 @@ test.describe("chat progress", () => {
   });
 
   // @covers FR-01.86
-  test("the message box has no microphone, a 32 px send button (also on touch), and the model menu names family and version", async ({ page, request }) => {
+  test("the message box has no microphone, a 28 px send button (also on touch), and the model menu names family and version", async ({ page, request }) => {
     test.setTimeout(120_000);
     await withChatTask(request, "Chat composer", true, async (taskId) => {
       await open(page, taskId);
