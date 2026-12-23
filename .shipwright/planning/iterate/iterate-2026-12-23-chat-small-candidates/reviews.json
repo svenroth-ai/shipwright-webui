@@ -169,7 +169,7 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T17:33:42.776676+00:00",
+      "completed_at": "2026-12-23T17:56:50.514115+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
@@ -225,6 +225,52 @@
           "reviewed_commit": "7551655824235bc833fb0d5c86c9ff5d07b07601",
           "payload_sha256": "bf0d790386d35655032573bf39b6b94a0ac2d54006a20b2714543d7087918406",
           "payload_reviewed_commit": "7551655824235bc833fb0d5c86c9ff5d07b07601"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-23T17:33:42.776676+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "f6780fcce4c066e85d74e5a67e00eee2e4ec0dd1",
+          "payload_sha256": "30d7ab43b5445897a00187d8020aef5cf41a6fca4b0d0d7b716e93afaf369ea9",
+          "payload_reviewed_commit": "f6780fcce4c066e85d74e5a67e00eee2e4ec0dd1"
+        },
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/chat/chat-history-rejudge.ts:75",
+              "line": null,
+              "finding": "The one-second limit (HOLDER_LIMIT_MS) exists only in judged(), which runs on a history read. The later looks await chat.held() with no limit. The probe can take much longer there, because processStartTime allows its child process 15 s. A 'not held' answer that arrives after, for example, 3 s is accepted, and the line is shown, although the spec says such a probe counts as held. The only test of the limit (chat-history-load.test.ts, 'a holder probe that does not answer') covers the read, not a look. No acceptance criterion breaks: a late answer is still a real answer, the file is read after it, and a failed start-time lookup counts as held. Smallest fix: correct the sentence to say that the limit applies to the history read and that a later look waits for the answer. Applying the same limit in look() would also satisfy the sentence, but a stale registration whose lookup is always slow would then never be resolved. — spec: .shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L20 (What was built: 'No answer from the probe within one second counts as held.')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L20 (What was built: 'No answer from the probe within one second counts as held.')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-23T17:56:49.944482+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"stage\": \"spec-compliance\",\n \"reviewed_commit\": \"6974603a3a61bcaabacecf47558abb0601722742\",\n \"verdict\": \"REJECT\",\n \"spec_citations\": [\n  {\n   \"spec_ref\": \".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L20 (What was built: 'No answer from the probe within one second counts as held.')\",\n   \"divergence\": \"The one-second limit (HOLDER_LIMIT_MS) exists only in judged(), which runs on a history read. The later looks await chat.held() with no limit. The probe can take much longer there, because processStartTime allows its child process 15 s. A 'not held' answer that arrives after, for example, 3 s is accepted, and the line is shown, although the spec says such a probe counts as held. The only test of the limit (chat-history-load.test.ts, 'a holder probe that does not answer') covers the read, not a look. No acceptance criterion breaks: a late answer is still a real answer, the file is read after it, and a failed start-time lookup counts as held. Smallest fix: correct the sentence to say that the limit applies to the history read and that a later look waits for the answer. Applying the same limit in look() would also satisfy the sentence, but a stale registration whose lookup is always slow would then never be resolved.\",\n   \"diff_location\": \"server/src/chat/chat-history-rejudge.ts:75\",\n   \"kind\": \"unfaithful\"\n  }\n ],\n \"summary\": \"One divergence, between a statement in 'What was built' and the code; correcting that one spec sentence resolves it. By reading (I ran no tests), all three acceptance criteria are met. FR-01.86: the cut-off judgement, holder check, own-child exemption, later looks, clearing on a user message or running status, and the muted line at the end of the feed are all present, with unit, manager-level and browser tests. FR-01.38 switch: the base rule in switch.css places the off knob as the mirror of the on state, measured at 390 px on three switches, including the 44 px touch target. FR-01.38 header at 600 px: guard test only, with the terminal and with the chat; I read the existing one-line ellipsis of a long title as fitting, not as cut off. V9 now measures the pill's hit area and its title is unchanged. 'Also fixed' holds: a finished normal read seeds while the chat is only starting, and tests cover both the start for Remote Control and the start with a message. The reconciliation points on code behaviour hold: a grown conversation is read again so that text and verdict change together, a chat with a child keeps its shown conversation without a line, and only a user stop clears the unreplied state. No scope creep found. Two wording notes for the same spec edit, neither a reject reason: (1) L10 says the unit 'says so' if nothing is wrong with the 600 px header, but the spec never states that outcome; (2) L21 and L41 do not mention that the series also ends when the file grew and the chat already has a live item without a process, which the code does and tests. Code-reviewer not invoked.\"\n}",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742",
+          "payload_sha256": "2bff5b5a09da2fa72e555658dcfd8a55bf845902b84cfb5b1b01fc15fcebce25",
+          "payload_reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742",
+          "rejection_reply": "{\n \"stage\": \"spec-compliance\",\n \"reviewed_commit\": \"6974603a3a61bcaabacecf47558abb0601722742\",\n \"verdict\": \"REJECT\",\n \"spec_citations\": [\n  {\n   \"spec_ref\": \".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L20 (What was built: 'No answer from the probe within one second counts as held.')\",\n   \"divergence\": \"The one-second limit (HOLDER_LIMIT_MS) exists only in judged(), which runs on a history read. The later looks await chat.held() with no limit. The probe can take much longer there, because processStartTime allows its child process 15 s. A 'not held' answer that arrives after, for example, 3 s is accepted, and the line is shown, although the spec says such a probe counts as held. The only test of the limit (chat-history-load.test.ts, 'a holder probe that does not answer') covers the read, not a look. No acceptance criterion breaks: a late answer is still a real answer, the file is read after it, and a failed start-time lookup counts as held. Smallest fix: correct the sentence to say that the limit applies to the history read and that a later look waits for the answer. Applying the same limit in look() would also satisfy the sentence, but a stale registration whose lookup is always slow would then never be resolved.\",\n   \"diff_location\": \"server/src/chat/chat-history-rejudge.ts:75\",\n   \"kind\": \"unfaithful\"\n  }\n ],\n \"summary\": \"One divergence, between a statement in 'What was built' and the code; correcting that one spec sentence resolves it. By reading (I ran no tests), all three acceptance criteria are met. FR-01.86: the cut-off judgement, holder check, own-child exemption, later looks, clearing on a user message or running status, and the muted line at the end of the feed are all present, with unit, manager-level and browser tests. FR-01.38 switch: the base rule in switch.css places the off knob as the mirror of the on state, measured at 390 px on three switches, including the 44 px touch target. FR-01.38 header at 600 px: guard test only, with the terminal and with the chat; I read the existing one-line ellipsis of a long title as fitting, not as cut off. V9 now measures the pill's hit area and its title is unchanged. 'Also fixed' holds: a finished normal read seeds while the chat is only starting, and tests cover both the start for Remote Control and the start with a message. The reconciliation points on code behaviour hold: a grown conversation is read again so that text and verdict change together, a chat with a child keeps its shown conversation without a line, and only a user stop clears the unreplied state. No scope creep found. Two wording notes for the same spec edit, neither a reject reason: (1) L10 says the unit 'says so' if nothing is wrong with the 600 px header, but the spec never states that outcome; (2) L21 and L41 do not mention that the series also ends when the file grew and the chat already has a live item without a process, which the code does and tests. Code-reviewer not invoked.\"\n}"
         }
       ]
     },
