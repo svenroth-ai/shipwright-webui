@@ -21,9 +21,11 @@
 // a title with "[remote-off-refuse]" refuses the switch-off (the bridge stays up); a task title with "[remote-refuse]" answers it with an error instead, one with "[remote-message]" sends a message "from the phone" 700 ms after connecting
 // (command_lifecycle queued and started, init, the user line with the announced uuid, a reply, the result, command_lifecycle completed).
 // `initialize` answers with a fixed command list; unanswered with "[no-commands]" in the title or SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE=1.
+// A title with "[remote-quit]" ends the process by itself (exit 0) once the file <home>/.claude/fake-claude-quit-<session> appears
+// (isolated browser stack only; the file is removed, so the next process of the session waits for a new one).
 // On the isolated browser stack every start adds "<session> resume|new" to <home>/.claude/fake-claude-starts.log. stdin EOF: exit 0.
 import { createInterface } from "node:readline";
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { commandList, publishedLines } from "./fake-claude-data.mjs";
@@ -62,6 +64,14 @@ if (process.env.SHIPWRIGHT_E2E_ISOLATED === "1") {
     mkdirSync(join(homedir(), ".claude"), { recursive: true });
     appendFileSync(join(homedir(), ".claude", "fake-claude-starts.log"), `${sessionId} ${argv.includes("--resume") ? "resume" : "new"}\n`);
   } catch { /* the trace is for the browser test only */ }
+}
+
+if (process.env.SHIPWRIGHT_E2E_ISOLATED === "1" && (flag("--name") ?? "").includes("[remote-quit]")) {
+  const quit = join(homedir(), ".claude", `fake-claude-quit-${sessionId}`);
+  setInterval(() => {
+    try { rmSync(quit); } catch { return; } // not asked yet
+    process.exit(0);
+  }, 200).unref();
 }
 
 const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
