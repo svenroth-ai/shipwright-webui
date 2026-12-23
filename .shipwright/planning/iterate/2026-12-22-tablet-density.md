@@ -120,3 +120,12 @@ These replace the lines above where they differ (D-5, D-7, T-6, T-7, the two not
 - **Send and stop** end the bottom row of the message box, beside plus and the two pills, at every width (replaces "bottom of the field row").
 - **Row exception:** file tree rows and output rows are 32 px high and the row is the touch area. Artifact rows are NOT forced to 32 px: they hold two or three lines (measured 54.6 to 71.4 px at 1180 px), so they keep their height and the whole row is the touch area. Decided by the main session under the operator's standing word for the night ("decide and report"); reported to the operator.
 - The criterion "output and artifact rows have the height they have with a mouse" is withdrawn; it contradicted the row exception.
+
+## External Code Review
+- **Reviewed commit:** `8eaa9b8b7`. **Verdicts:** openai revise, glm revise.
+- **Accepted and fixed (`36bbe660e`, `cbd05e3b8`, `e11a5ed79`, `e02e00022`):** a pill narrower than 44 px let its touch area reach into the neighbour's; a pill is now at least 44 px wide on touch and a hit test sweeps every state of the bottom row, also beside "Cancel start" (openai, medium). The viewport limit of the Apple tablet follows the tablet scope while the field stays focused, both ways (openai, medium). Stale comments on the bubble, the field row and the touch helper corrected (glm, low).
+- **Checked, no change needed:** the specs `112-touch-foundations`, `118-inbox-devices` and `116b-board-touch-sizes` named in T-9 are unaffected: the first runs on phone and mouse only, the second already measures the touch area by tapping outward from the centre, the third pins controls that were 32 px painted before this run (glm, medium). `data-screen` is written in the same layout effect as `data-width`, before the first paint, and `data-input` is unset before it, so no frame shows tablet density on a phone held sideways (glm, low).
+- **Rejected:** "the convention note is missing" (openai, glm): it is in `.shipwright/agent_docs/conventions.md`; the review diff was limited to `client/`. Logging when no viewport element exists (glm, low): the element is static in `index.html`.
+
+## Spec Review, first pass
+- **Reviewed commit:** `8eaa9b8b7`. **Verdict:** reject, two leftover rules for artifact rows (a one-line row shrank below 44 px; the selected row lost its accent bar). Both rules are deleted in `36bbe660e`; an artifact row is at least 44 px, its own touch target, and keeps its accent bar.
