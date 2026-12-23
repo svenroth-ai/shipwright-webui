@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-23-chat-remote-state-log",
+    "revision": "fc09b0193682b8304e9db8bc77bcc2ff956ea2ebf309c959c5e3a11174bb398c",
+    "screens": [
+      {
+        "id": "older-parts-loaded",
+        "route": "/tasks/11111111-1111-4111-8111-111111111101",
+        "state": "a chat with older parts whose messages fit the screen: the older parts loaded by themselves on opening, the conversation shows from its first message and no offer for older messages is left",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "e0790241eccbbf8a8cbb64b0a786d9e71328f0a371fc46bea8a42c2b3723902b",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "dcc0dbe91572025ed1ff68371da8641ebbf6ec5cba073b2244195630ec66bd33",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "short-chat",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "a chat that has no older part: unchanged, no offer for older messages",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "441e4dcbfe9c9c8c07fb4291f1470f21f6660f826d9c283eefdb45a2f4b612f7",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "fa19205bb3ece741705b923f9cc7b34617c5ecac21fa533e5eb1e498d28f6eb8",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "efa3fc97be80ee495d4eb1ed9230f153efb43081655fcdee72dcd4d5d7680fdf",
+    "verdict": "approve",
+    "scope": "The visible change is when older messages load, not how they look. The two screens show the end state after self-loading and a chat with nothing older. All four shots are complete, in the declared state, with 0 console errors. The loading and failed labels are not pictured; per the spec only their trigger changes. Scrolling an overflowing history is not shown here and rests on the browser tests. The server log line has no screen. No design exists.",
+    "screens": {
+      "older-parts-loaded": {
+        "desktop": {
+          "layout": "Files, chat and info panels sit side by side without overlap. All six messages show in order from 'Where do we keep the release notes?' with even spacing. No leftover gap or offer above the first message. No horizontal overflow; only the long project folder path is shortened with an ellipsis.",
+          "usability": "Message text is clearly legible on the dark feed. The composer is fully visible at the bottom of the chat panel with its mode chips; the send button is visible and greyed while the field is empty. No 'Show older messages' button is left, as declared."
+        },
+        "phone": {
+          "layout": "Single column at 390 px: title, tab row, feed, composer. All six messages show from the first one, the last reply wraps cleanly to two lines, and nothing is clipped or runs past the edge. No leftover offer or gap at the top.",
+          "usability": "Text is legible and the user bubbles stand apart from the replies. The Chat tab is marked active. The composer and send button are fully in view at the bottom and reachable without scrolling. No older-messages offer is left, as declared."
+        }
+      },
+      "short-chat": {
+        "desktop": {
+          "layout": "Same three-panel layout, intact. The feed shows one user message, the collapsed step line 'Read 1 file, edited 1 file, ran 1 command' and the reply. No overlap, clipping or horizontal overflow, and no older-messages offer at the top.",
+          "usability": "Messages are legible; the step line is smaller and dimmer but readable, with a chevron showing that it opens. The composer and its greyed send button are fully visible at the bottom of the panel. State matches the declaration."
+        },
+        "phone": {
+          "layout": "Single column with title, tabs, feed and composer. The message, step line and reply fit the width on one line each, with no clipping or overflow. No older-messages offer or empty gap at the top.",
+          "usability": "Text is legible, the Chat tab is marked active, and the step line keeps its chevron. The composer and send button are fully visible at the bottom and reachable without scrolling. State matches the declaration."
+        }
+      }
+    }
+  }
+}

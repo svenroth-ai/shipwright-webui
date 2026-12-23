@@ -1,0 +1,14 @@
+{
+ "stage": "spec-compliance",
+ "reviewed_commit": "a9a5ec94ad226dcd294df90b8cec89ee8095f3a6",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "Both round-2 points are closed. (a) Spec item 1 and the criterion in spec.md:2367 state the setting-flip exception, and the code matches. (b) All nine listed paths are asserted by the 13-case table. The logged state equals view(), and the line holds only level, message, at, taskId, from, to. Load on scroll meets its criterion: idle only, no repeat after failure, button kept, anchor unchanged. One low test note. Judged by reading; no tests were run and the pin was not checked.",
+ "notes": [
+  {
+   "severity": "low",
+   "file": "server/src/chat/chat-remote.log.test.ts",
+   "summary": "Not blocking. Two rarer arms have no asserted log line: (a) request answered, 30 s without a bridge line (failed), then a late 'connected' line gives failed>connected directly through onBridge (chat-remote.ts:230, 243-245); the test at lines 195-206 reaches failed>connected only through onAnswer; (b) a switch-off whose write throws while connected (connected>failed, chat-remote.ts:171-177). By reading, both log exactly one line, since handle() and set() end in changed(), and those call sites are asserted by other tests. Neither was in the round-2 list. Two more rows in PATHS would cover them; (a) is worth having because it is the recovery after a dropped connection."
+  }
+ ]
+}

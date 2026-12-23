@@ -1,0 +1,94 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-23-chat-remote-state-log",
+    "date": "2026-12-23",
+    "unit": {
+      "status": "passed",
+      "passed": 430,
+      "skipped": 0,
+      "total": 430
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 19,
+      "skipped": 0,
+      "total": 19
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Every change of a chat's Remote Control state writes one server log line with time, task, state before and state after",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.log.test.ts (13-case transition table plus single tests), 1025 chat tests passed"
+        },
+        {
+          "behavior": "The log line never holds the session address or text from Claude Code",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.log.test.ts asserts the line's keys and that the address is absent"
+        },
+        {
+          "behavior": "A setting flip writes no line for a chat without a record",
+          "disposition": "tested",
+          "evidence": "server/src/chat/chat-remote.log.test.ts"
+        },
+        {
+          "behavior": "Older messages load by themselves when the reader scrolls to the top, the message in view stays in view, repeated until the beginning",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/chat-older-messages.spec.ts on chromium, mobile-chromium and tablet-touch; client/src/components/chat/useOlderAutoLoad.test.tsx",
+          "category": "integration"
+        },
+        {
+          "behavior": "After a failed load nothing loads again by itself and the chat offers to try again",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/useOlderAutoLoad.test.tsx; client/e2e/flows/chat-older-messages.spec.ts"
+        },
+        {
+          "behavior": "Without IntersectionObserver the button stays the way to load older messages",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/chat-older-messages.spec.ts (two tests remove the observer)"
+        },
+        {
+          "behavior": "A page reload during a running turn does not interrupt the turn",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/chat-reload-during-turn.spec.ts"
+        }
+      ],
+      "counts": {
+        "testable": 7,
+        "tested": 7,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/chat-older-messages.spec.ts flows/chat-reload-during-turn.spec.ts --project=chromium --project=mobile-chromium --project=tablet-touch",
+      "exit_code": 0,
+      "tests_run": 19,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-remote-state-log\\.shipwright\\runs\\iterate-2026-12-23-chat-remote-state-log\\surface_verification.log",
+      "timestamp": "2026-12-23T22:13:14.006Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-23-chat-remote-state-log",
+    "commit": "edbdf9e4663417ed28c71ff93e203edd5e4181db",
+    "dirty": true,
+    "base": null,
+    "release": null
+  }
+}

@@ -3,7 +3,7 @@
  *
  * They belong to one chain: task, file token and the offset where the snapshot's items begin. A snapshot with
  * the same pair keeps them, another pair discards them, and an answer for a chain that is no longer current is
- * ignored. One request per click; nothing loads by itself.
+ * ignored. One request at a time, asked for by the button or by the offer coming into view (useOlderAutoLoad).
  */
 import { useCallback, useRef, useState, type MutableRefObject } from "react";
 

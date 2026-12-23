@@ -26,6 +26,7 @@ import { liveStep, waitsForCard } from "./chatLiveStep";
 import type { ImagePreviews } from "./chatImages";
 import type { OlderPages } from "./useOlderPages";
 import { useOlderAnchor } from "./useOlderAnchor";
+import { useOlderAutoLoad } from "./useOlderAutoLoad";
 
 interface ReadingPosition { atEnd: boolean; anchor: string | null; offset: number; top: number }
 const END_PX = 64;
@@ -101,6 +102,7 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
   detached.current = !isAtBottom;
   const leaveEnd = (): void => { detached.current = true; detach(); };
   useOlderAnchor(scroller, older, leaveEnd);
+  useOlderAutoLoad(scroller, older);
   const steps = useStepStore();
   const selected = useStepValue(steps, (s) => s.selected);
   useEffect(() => steps.holdFeed(), [steps]); // a selection never outlives the conversation on screen

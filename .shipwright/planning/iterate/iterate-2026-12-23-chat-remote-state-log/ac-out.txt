@@ -1,0 +1,70 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a chat that offers older messages, when the user scrolls up to the top of what is shown, then the next older part loads by itself without a click, the message the user was looking at stays in view, and this repeats until the beginning of the conversation is shown; and given loading failed, then nothing loads again by itself and the chat offers to try again.",
+      "files": [
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a chat, when the state of its Remote Control changes (off, waiting, connecting, connected, failed), then the server log gets one line with the time, the task, the state before and the state after, and that line never contains the session address or any text Claude Code sent.",
+      "files": [
+        "server/src/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 2,
+    "auto": 2,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-23-chat-remote-state-log",
+  "bind_id": "iterate-2026-12-23-chat-remote-state-log",
+  "exemption_check": "tested against the current diff (6 file(s), 6 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 6
+  }
+}
