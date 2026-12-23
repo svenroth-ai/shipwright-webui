@@ -9,7 +9,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { OVERSIZED_TEXT, historySection } from "./chat-history-page.js";
 import { historyToken, rangeReaderOf } from "./chat-history-window.js";
 import { asst, call, file, label, removeFiles, result, text, user } from "./chat-older-fixtures.js";
-import type { ChatItem } from "./chat-types.js";
 
 afterEach(removeFiles);
 
