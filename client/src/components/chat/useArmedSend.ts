@@ -10,6 +10,8 @@ import type { DraftSnapshot } from "./useChatDraft";
 
 export const WAITING_TEXT = "Sends as soon as the chat is connected.";
 export const NOT_SENT_TEXT = "Not sent. The chat is not connected.";
+/** The wait ended although the page is connected (a slow image upload, for one). */
+export const NOT_SENT_CONNECTED_TEXT = "Not sent. Send it again.";
 export const SEND_WAIT_MS = 10_000;
 
 /** The end reasons after which the server always closes the socket (chat-manager.ts `endTask`): a send must wait for the next one (S-c). */

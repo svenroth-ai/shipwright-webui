@@ -133,7 +133,7 @@ describe("a message is sent when the server says so (E-4)", () => {
     setSock({ send: () => false, state: state() });
     view();
     typeAndSend("hello");
-    expect(screen.getByTestId("chat-problem")).toHaveTextContent("Not connected");
+    expect(screen.getByTestId("chat-waiting")).toHaveTextContent("Sends as soon as the chat is connected.");
     expect((screen.getByTestId("chat-input") as HTMLTextAreaElement).value).toBe("hello");
   });
 
