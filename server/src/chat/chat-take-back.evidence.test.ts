@@ -57,6 +57,19 @@ describe("once our uuids are named, only the named message is confirmed", () => 
   });
 });
 
+describe("a turn started from the phone", () => {
+  // @covers FR-01.86
+  it("that picks up a waiting message leaves a later idle command to be confirmed by its own turn", async () => {
+    const t = setup();
+    t.feed(initLine(), life("phone", "queued"), replayOf("phone", "from the phone"));
+    const { uuid } = await t.queue("picked up");
+    t.feed(life(uuid, "started"), resultLine());
+    await t.act({ type: "send", text: "/context" });
+    t.feed(initLine(), resultLine());
+    expect(t.s.hasUnconfirmedSend()).toBe(false);
+  });
+});
+
 describe("what is held, and for how long", () => {
   // @covers FR-01.86
   it("a message that no longer waits is dropped when its turn ends, also on a CLI that never names a uuid", async () => {

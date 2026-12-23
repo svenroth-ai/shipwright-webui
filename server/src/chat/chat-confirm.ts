@@ -91,6 +91,11 @@ export class ConfirmLedger {
     this.confirmedThisTurn = false;
   }
 
+  /** A turn of another device is over: it confirms nothing by position, and what it started counts for that turn only. */
+  remoteTurnEnded(): void {
+    this.confirmedThisTurn = false;
+  }
+
   /** The session ended or restarted: nothing is awaited any more. */
   clear(): void {
     this.sent = [];
