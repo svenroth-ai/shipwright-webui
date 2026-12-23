@@ -1,7 +1,7 @@
 /*
  * The waiting send beside an unconfirmed or refused message (FR-01.86, amendments C-1 to C-4).
  */
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sock, meta, state, setSock, up, down, view, rerenderPane, input, type, press, sends, note, user, resetPane } from "./chatPaneWaiting.harness";

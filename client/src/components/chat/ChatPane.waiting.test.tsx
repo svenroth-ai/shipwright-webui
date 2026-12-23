@@ -4,7 +4,7 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sock, meta, state, sent, setSock, up, down, view, rerenderPane, input, type, press, sends, note, user, armed, resetPane } from "./chatPaneWaiting.harness";
+import { sock, meta, state, setSock, up, down, view, rerenderPane, input, type, press, sends, note, user, armed, resetPane } from "./chatPaneWaiting.harness";
 
 vi.mock("./useChatSocket", () => ({ useChatSocket: () => sock.current }));
 vi.mock("../../hooks/useAutoScroll", () => ({ useAutoScroll: () => ({ isAtBottom: true, scrollToBottom: vi.fn() }) }));
