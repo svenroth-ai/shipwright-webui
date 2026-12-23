@@ -27,7 +27,7 @@ export interface ChatChild {
   stdin: Writable;
   stdout: Readable;
   stderr: Readable;
-  on(event: "exit" | "close", cb: (code: number | null, signal: NodeJS.Signals | null) => void): unknown;
+  on(event: "exit", cb: (code: number | null, signal: NodeJS.Signals | null) => void): unknown;
   on(event: "error", cb: (err: Error) => void): unknown;
   kill(signal?: NodeJS.Signals): boolean;
 }
@@ -53,16 +53,11 @@ export interface ChatProcessHandlers {
   onFault(err: Error): void;
 }
 
-/** After `exit`, how long the last stdout may take before the end is reported without `close` (a grandchild can hold the pipe open). */
-const CLOSE_GRACE_MS = 1000;
-
 export class ChatProcess {
   private readonly child: ChatChild;
   private readonly queue: string[] = [];
   private blocked = false;
   private ended = false;
-  private exited = false;
-  private closeTimer: ReturnType<typeof setTimeout> | undefined;
   private stderrTail = "";
   private stderrCut = false;
   private pending = "";
@@ -85,18 +80,12 @@ export class ChatProcess {
       // session is released. A child that did start keeps the exit-based lock (it may still be running).
       if (this.child.pid === undefined) this.finish(null, null);
     });
-    // The end is `close` (the streams are read), not `exit`: the CLI's last lines say whether a waiting message ran.
-    this.child.on("exit", (code, signal) => {
-      this.exited = true;
-      if (!this.ended) this.closeTimer = setTimeout(() => this.finish(code, signal), CLOSE_GRACE_MS);
-    });
-    this.child.on("close", (code, signal) => this.finish(code, signal));
+    this.child.on("exit", (code, signal) => this.finish(code, signal));
   }
 
   private finish(code: number | null, signal: NodeJS.Signals | null): void {
     if (this.ended) return;
     this.ended = true;
-    clearTimeout(this.closeTimer);
     this.queue.length = 0;
     this.h.onExit({ code, signal, stderrTail: this.cleanTail() });
   }
@@ -134,7 +123,7 @@ export class ChatProcess {
   }
 
   private fault(err: Error): void {
-    if (this.ended || this.exited) return; // a pipe that breaks because the child is gone is the exit, not a fault
+    if (this.ended) return;
     this.h.onFault(err);
   }
 

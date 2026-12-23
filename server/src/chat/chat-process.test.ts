@@ -51,31 +51,6 @@ describe("a spawn that fails asynchronously (AC-10)", () => {
   });
 });
 
-describe("the end waits for stdout to be read", () => {
-  it("a line that arrives after `exit` is delivered before the exit is reported", async () => { // @covers FR-01.86
-    const { proc, child, lines, exits } = harness();
-    child.emit("exit", 1, null);
-    child.stdout.write('{"late":1}\n');
-    await wait(5);
-    expect(lines).toEqual(['{"late":1}']);
-    expect(exits).toHaveLength(0);
-    child.emit("close", 1, null);
-    expect(exits).toMatchObject([{ code: 1 }]);
-    expect(proc.hasExited).toBe(true);
-  });
-
-  it("a pipe that never closes still ends, and a pipe error after `exit` is no fault", async () => { // @covers FR-01.86
-    const { child, exits, faults } = harness();
-    child.emit("exit", 2, null);
-    child.stdin.emit("error", new Error("write EPIPE"));
-    await until(() => exits.length === 1);
-    expect(exits).toMatchObject([{ code: 2 }]);
-    expect(faults).toHaveLength(0);
-    child.emit("close", 2, null);
-    expect(exits).toHaveLength(1);
-  });
-});
-
 describe("stdout: split on LF (E-14)", () => {
   it("reassembles a line cut across chunks, strips a trailing CR and skips blank lines", async () => { // @covers FR-01.86
     const { child, lines } = harness();
