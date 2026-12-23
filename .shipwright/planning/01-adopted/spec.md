@@ -1141,6 +1141,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-22-tablet-density)** Given a touch device, when a text field, a selection field or a text area is shown, then its text is at least 16 pixels and its height stays 44 pixels, except the chat's message field on a tablet.
 - (E) **(iterate-2026-12-23-chat-small-candidates)** Given a phone, when a switch that is off is shown, then its knob sits inside the switch at the left end and in the middle of its height, mirroring the place it has at the right end when the switch is on.
 - (E) **(iterate-2026-12-23-chat-small-candidates)** Given the page of a task at a width of 600 pixels, when its header is shown, then the title and every control of the header fit inside the page, nothing is cut off and the page does not scroll sideways.
+- (E) **(iterate-2026-12-23-ci-tablet-touch-e2e)** Given a pull request, when one of the browser tests for touch tablets fails, then the browser check that every pull request must pass is red and the pull request cannot be merged.
 
 ### FR-01.43 Compliance Grade surface (badge + detail modal)
 

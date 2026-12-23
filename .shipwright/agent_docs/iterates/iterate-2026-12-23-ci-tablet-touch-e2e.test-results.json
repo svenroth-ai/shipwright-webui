@@ -1,0 +1,79 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-23-ci-tablet-touch-e2e",
+    "date": "2026-12-23",
+    "unit": {
+      "status": "passed",
+      "passed": 17,
+      "skipped": 0,
+      "total": 17
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 50,
+      "skipped": 6,
+      "total": 56
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "A red touch tablet browser test turns the required browser check red: the tablet step sits in the required job, unconditional, and the script exits with the Playwright status",
+          "disposition": "tested",
+          "evidence": "server/src/test/ci-tablet-touch-gate.test.ts (4 tests passed); first CI run of PR #817 ran the step: 56 tests, 50 passed, 6 skipped"
+        },
+        {
+          "behavior": "The CI stack script and the test server compose: tablet mode hands the isolated loopback server the stand-in for Claude Code and the tablet project's chat specs run against it",
+          "disposition": "tested",
+          "category": "integration",
+          "evidence": "surface verification on the tablet project through client/e2e/isolated-stack.mjs: 50 tests, exit 0; CI job 'E2E smoke (gate)' green on the pull request"
+        },
+        {
+          "behavior": "Only the tablet mode sets the stand-in variable; every other mode unsets it",
+          "disposition": "tested",
+          "evidence": "server/src/test/ci-tablet-touch-gate.test.ts: only the tablet mode hands the server the stand-in"
+        },
+        {
+          "behavior": "The action-pinning posture is unchanged (no action added or re-pinned)",
+          "disposition": "tested",
+          "evidence": "server/src/test/ci-action-pinning-posture.test.ts passed"
+        }
+      ],
+      "counts": {
+        "testable": 4,
+        "tested": 4,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=tablet-touch",
+      "exit_code": 0,
+      "tests_run": 50,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\ci-tablet-touch-e2e\\.shipwright\\runs\\iterate-2026-12-23-ci-tablet-touch-e2e\\surface_verification.log",
+      "timestamp": "2026-12-23T16:38:41.162Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-23-ci-tablet-touch-e2e",
+    "commit": "f48d8f3978cf8a16876e5e82f926765acf9f1d93",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
