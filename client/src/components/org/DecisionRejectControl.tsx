@@ -45,7 +45,7 @@ export function DecisionRejectControl({
     <div
       role="group"
       aria-label="Confirm reject"
-      className="flex w-full flex-col gap-1.5"
+      className="col-span-full flex w-full flex-col gap-1.5"
       data-testid={`org-decisions-proposed-reject-confirm-${rowKey}`}
     >
       <label className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>

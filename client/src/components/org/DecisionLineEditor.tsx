@@ -15,6 +15,7 @@ export function DecisionLineEditor({
   original,
   disabled,
   learning = false,
+  compactLearning = false,
   onChange,
   onSave,
   onApprove,
@@ -27,6 +28,7 @@ export function DecisionLineEditor({
   disabled: boolean;
   /** A learning proposal: the label is read back live, as leadwright will read the logged line. */
   learning?: boolean;
+  compactLearning?: boolean;
   onChange: (next: string) => void;
   onSave: () => void;
   onApprove: () => void;
@@ -74,8 +76,8 @@ export function DecisionLineEditor({
       {reserved && <p role="alert" className="org-meta">Enter the learning in your own words. The scope is shown separately.</p>}
       {learning && (
         <div className="flex flex-col gap-0.5">
-          <span className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>Learning scope and priority</span>
-          <LearningLabelView line={validLearning ? original : value} testId={`org-decisions-proposed-edit-learning-${rowKey}`} showRule={false} />
+          {!compactLearning && <span className="org-meta">Learning scope and priority</span>}
+          <LearningLabelView compactMeta={compactLearning} line={validLearning ? original : value} testId={`org-decisions-proposed-edit-learning-${rowKey}`} showRule={false} />
         </div>
       )}
       <div className="flex flex-wrap gap-2">

@@ -64,14 +64,14 @@ for (const [width, height, touch] of sizes) {
       await expect(first).toContainText("Implementation requires separate approval.");
       await expect(first.getByRole("button", { name: /^Edit line/ })).toHaveCount(0);
       await expect(row(learning).getByRole("button", { name: /^Edit line/ })).toBeEnabled();
-      await expect(row(learning)).toContainText("for this lead only");
+      await expect(row(learning)).toContainText("Only this assistant");
       if (touch) {
         const box = await record.boundingBox();
         expect(box?.width).toBeGreaterThanOrEqual(44);
         expect(box?.height).toBeGreaterThanOrEqual(44);
       }
       expect(await overflow(page)).toEqual([]);
-      await first.getByText("Evidence details (1 quote)").click();
+      await first.getByTestId(/^org-decisions-proposed-evidence-toggle-/).click();
       await expect(first.getByText(quote)).toBeVisible();
       await first.screenshot({ path: info.outputPath("pending-with-evidence.png"), animations: "disabled" });
       const countersignRoute = "**/api/org/decisions/countersign";
@@ -130,14 +130,30 @@ for (const [width, height, touch] of sizes) {
       const rows = dialog.getByTestId(/^org-decisions-proposed-entry-/);
       await expect(rows).toHaveCount(3);
       const row = dialog.getByTestId("org-decisions-proposed-entry-2026-12-15T10:01:00.000Z|planner|0");
-      await expect(row.getByText("for this lead only")).toBeVisible();
-      await expect(row.getByRole("button", { name: /^Approve proposal/ })).toBeInViewport();
+      await expect(row.getByText("Only this assistant")).toBeVisible();
+      const approve = row.getByRole("button", { name: /^Approve proposal/ });
+      await expect(approve).toBeInViewport();
+      if (width === 390) {
+        const edit = row.getByRole("button", { name: /^Edit line/ });
+        const reject = row.getByRole("button", { name: "Reject", exact: true });
+        const note = row.getByRole("button", { name: /^Add note/ });
+        const [approveBox, editBox, rejectBox, noteBox] = await Promise.all(
+          [approve, edit, reject, note].map((action) => action.boundingBox()),
+        );
+        expect(approveBox!.y).toBe(editBox!.y);
+        expect(rejectBox!.y).toBe(noteBox!.y);
+        expect(rejectBox!.y).toBeGreaterThan(editBox!.y);
+        for (const box of [approveBox, editBox, rejectBox, noteBox]) {
+          expect(box!.height).toBeGreaterThanOrEqual(44);
+          expect(box!.width).toBeGreaterThanOrEqual(44);
+        }
+      }
       await page.screenshot({ path: info.outputPath(`inbox-${width}-review.png`), animations: "disabled" });
       await row.getByRole("button", { name: /^Edit line/ }).click();
       const field = row.getByLabel("What should the assistant learn?");
       await expect(field).toHaveValue(digest);
       await field.fill(changed);
-      await expect(row.getByText("for this lead only")).toBeVisible();
+      await expect(row.getByText("Only this assistant")).toBeVisible();
       await expect(row.getByRole("button", { name: "Save and approve", exact: true })).toBeInViewport();
       await page.screenshot({ path: info.outputPath(`inbox-${width}-edit.png`), animations: "disabled" });
       await field.fill(digest);

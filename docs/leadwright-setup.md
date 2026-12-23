@@ -200,8 +200,8 @@ skill guidance through the checked skill editor. **Record review request** in
 the Inbox logs a plugin review request. You can inspect its observation evidence
 in the same Inbox entry. Implementing a plugin change needs separate approval.
 
-For a decision or learning proposal, open **Evidence details** to check the
-source and quotes. Use **Edit** to revise the wording. A learning's existing
+For a decision or learning proposal, open the source line to check the
+evidence and quotes. Use **Edit** to revise the wording. A learning's existing
 scope and priority stay visible. **Save draft** keeps the wording in the current
 tab until you reload or close it. **Save and approve** sends the visible wording
 for approval. If the assistant changes the proposal, review the new version

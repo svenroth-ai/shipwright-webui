@@ -49,7 +49,7 @@ it("lists the actionable learning once and sends one guarded decision from its d
   expect(within(dialog).getByTestId(/^org-learning-source-/)).toHaveTextContent(/Codex observation.*Dec 15, 2026.*Message 1/);
   const pointer = within(dialog).getByText(/session _codex-12345678/);
   expect(pointer).not.toBeVisible();
-  fireEvent.click(within(dialog).getByText("Evidence details (1 quote)"));
+  fireEvent.click(within(dialog).getByTestId(/^org-decisions-proposed-evidence-toggle-/));
   expect(pointer).toBeVisible();
   expect(within(dialog).getByText("Keep these short.")).toBeVisible();
   const action = within(dialog).getByRole("button", { name: /Approve proposal from planner/ });
@@ -103,12 +103,12 @@ it.each(["record", "reject"] as const)("keeps a plugin review distinct and can %
   const dialog = await screen.findByRole("dialog", { name: "Pending proposals" });
   const review = within(dialog).getByText(title).closest("li")!;
   const learning = within(dialog).getByText("Keep synthetic summaries short.").closest("li")!;
-  expect(within(learning).getByText("for this lead only")).toBeVisible();
+  expect(within(learning).getByText("Only this assistant")).toBeVisible();
   expect(within(learning).getByRole("button", { name: /Edit line/ })).toBeEnabled();
-  expect(within(review).queryByText("for this lead only")).toBeNull();
+  expect(within(review).queryByText("Only this assistant")).toBeNull();
   expect(within(review).queryByRole("button", { name: /Edit line/ })).toBeNull();
   expect(within(review).getByText(/Implementation requires separate approval/)).toBeVisible();
-  fireEvent.click(within(review).getByText("Evidence details (1 quote)"));
+  fireEvent.click(within(review).getByTestId(/^org-decisions-proposed-evidence-toggle-/));
   expect(within(review).getByText("Keep these short.")).toBeVisible();
   if (action === "record") {
     const record = within(review).getByRole("button", { name: /^Record review request/ });

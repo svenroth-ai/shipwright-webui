@@ -62,7 +62,7 @@ test.describe("Org page — structured proposal view", () => {
     await expect(r1.getByTestId(`org-decisions-proposed-beat-${TS1}|${LEAD_ID}|0`)).toHaveText("beat-0042");
     await expect(r1.getByTestId(`org-decisions-proposed-evidence-${TS1}|${LEAD_ID}|0`)).toContainText("message 14");
 
-    await r1.getByText(/^Evidence details/).click();
+    await r1.getByTestId(/^org-decisions-proposed-evidence-toggle-/).click();
     const quotes = r1.getByRole("listitem").filter({ has: page.locator("blockquote") });
     await expect(quotes).toHaveCount(2);
     await expect(quotes.nth(0)).toContainText("We should batch these");
@@ -95,7 +95,7 @@ test.describe("Org page — structured proposal view", () => {
     const c2 = page.getByRole("button", { name: `Approve proposal from ${LEAD_ID} at ${TS2}` });
     await page.getByRole("button", { name: "Close" }).focus();
     await page.keyboard.press("Tab");
-    const details = row.getByText("Evidence details (2 quotes)", { exact: true });
+    const details = row.getByTestId(/^org-decisions-proposed-evidence-toggle-/);
     await expect(details).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(row.getByRole("heading", { name: /Quotes from the lead/ })).toBeVisible();

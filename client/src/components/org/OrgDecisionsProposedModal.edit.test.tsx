@@ -63,7 +63,7 @@ describe("edit before approving (W4)", () => {
     expect(field.value).not.toContain("quote");
     const quote = screen.getByTestId(`org-decisions-proposed-quote-${TS}|acme-lead|0-0`);
     expect(quote).not.toBeVisible();
-    fireEvent.click(screen.getByText("Evidence details (1 quote)"));
+    fireEvent.click(screen.getByTestId(/^org-decisions-proposed-evidence-toggle-/));
     expect(quote).toBeVisible();
     fireEvent.change(field, { target: { value: "One digest per week." } });
     fireEvent.click(screen.getByRole("button", { name: "Save and approve" }));

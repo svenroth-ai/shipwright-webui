@@ -52,7 +52,7 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   await page.getByRole("button", { name: "Review learnings" }).click();
   const dialog = page.getByRole("dialog", { name: "Pending learnings" });
   await expect(dialog.getByRole("button", { name: /Approve proposal/ })).toHaveCount(1);
-  await dialog.getByText(/^Evidence details/).click();
+  await dialog.getByTestId(/^org-decisions-proposed-evidence-toggle-/).click();
   await dialog.getByRole("button", { name: "Check original" }).click();
   await expect(dialog.getByText("Original synthetic operator text")).toBeVisible();
   await expect(dialog.getByText("Preceding assistant context (untrusted)")).toBeVisible();

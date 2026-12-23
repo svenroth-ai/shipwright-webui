@@ -99,13 +99,13 @@ export function DecisionEntryRow({
     labelId={labelId}
     compactLearning={compactLearning}
     showOriginal={!settled && !pending && !locked}
-    lineSlot={showEditor ? <DecisionLineEditor rowKey={rowKey} value={typed} original={original ?? ""} disabled={pending} learning={learning}
+    lineSlot={showEditor ? <DecisionLineEditor rowKey={rowKey} value={typed} original={original ?? ""} disabled={pending} learning={learning} compactLearning={compactLearning}
       onChange={(text) => setDraft(text === original && draft?.saved === undefined
         ? undefined : { digest, text, saved: draft?.saved })}
       onSave={() => save(false)} onApprove={() => save(true)} onCancel={cancel} />
       : saved !== undefined ? <div className="grid gap-1" data-testid={`org-decisions-proposed-saved-${rowKey}`}>
         <p role="status" className="org-meta">Saved draft · awaiting approval</p>
-        {learning ? <LearningLabelView ruleFirst line={saved} testId={`org-decisions-proposed-learning-${rowKey}`} />
+        {learning ? <LearningLabelView ruleFirst compactMeta={compactLearning} line={saved} testId={`org-decisions-proposed-learning-${rowKey}`} />
           : <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm font-medium">{saved}</p>}
         <details><summary className="btn-outline btn-row-level cursor-pointer">Original proposal</summary>
           <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{original}</p></details>
@@ -135,7 +135,7 @@ export function DecisionEntryRow({
         )}
       </div>
       {detail}
-      {!settled && <div className="mt-3 flex flex-wrap items-start gap-2">
+      {!settled && <div className={`mt-2 flex flex-wrap items-start gap-2 ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
         {!showEditor && (
           <button
             type="button"
@@ -161,6 +161,7 @@ export function DecisionEntryRow({
             {dirty ? "Resume editing" : "Edit"}
           </button>
         )}
+        {!showEditor && <DecisionRejectControl rowKey={rowKey} pending={pending} locked={locked || (hasLine && dirty)} onReject={onReject} sharedButtons />}
         {!review && (
           <button
             type="button"
@@ -173,7 +174,6 @@ export function DecisionEntryRow({
             {noteOpen ? "Hide note" : "Add note"}
           </button>
         )}
-        {!showEditor && <DecisionRejectControl rowKey={rowKey} pending={pending} locked={locked || (hasLine && dirty)} onReject={onReject} sharedButtons />}
       </div>}
       {dirty && !showEditor && !locked && !settled && <p role="status" className="org-meta mt-2">You have unsaved edits. Resume editing to save or cancel them.</p>}
       {noteOpen && !settled && !review && (
