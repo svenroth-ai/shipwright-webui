@@ -1,13 +1,13 @@
 {
   "run_id": "iterate-2026-12-23-ci-tablet-touch-e2e",
-  "date": "2026-12-23T16:40:03.544817Z",
-  "event_at": "2026-12-23T14:19:46.404500+00:00",
+  "date": "2026-12-23T16:54:27.115117Z",
+  "event_at": "2026-12-23T16:40:04.322109+00:00",
   "type": "change",
   "complexity": "small",
   "branch": "iterate/ci-tablet-touch-e2e",
   "spec": ".shipwright/planning/iterate/iterate-2026-12-23-ci-tablet-touch-e2e/plan.md",
   "tests_passed": true,
-  "adr": "decision drop of this run",
+  "adr": "iterate-2026-12-23-ci-tablet-touch-e2e",
   "test_completeness": {
     "status": "complete",
     "behaviors": [
