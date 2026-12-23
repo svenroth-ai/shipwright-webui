@@ -15,7 +15,7 @@
  *    a retry's late result is dropped once a child exists. Simultaneous callers share one read (E-7).
  *  - `stop` clears the timer: a discarded entry is never revived.
  */
-import { HISTORY_TIMEOUT_MS, loadHistory, type HistoryDeps, type OlderCursor } from "./chat-history-load.js";
+import { HISTORY_TIMEOUT_MS, loadHistory, type HistoryDeps, type OlderCursor, type OwnFingerprint } from "./chat-history-load.js";
 import type { ChatSession } from "./chat-session.js";
 import type { ChatItem } from "./chat-types.js";
 
@@ -42,6 +42,7 @@ export class HistorySeeder {
     private readonly spawned: () => boolean,
     /** Optional last items of every seed ("Not sent" messages, why the chat was ended); seeded, never live (E-4). */
     private readonly tail: () => ChatItem | ChatItem[] | null = () => null,
+    private readonly lastOwn?: OwnFingerprint,
   ) {}
 
   private seed(items: ChatItem[], older: OlderCursor | null = null, interrupted = false): void {
@@ -87,7 +88,7 @@ export class HistorySeeder {
   private read(limitMs: number, retry: boolean): Promise<void> {
     if (this.inflight) return this.inflight;
     if (this.uuid === undefined) { this.state = "absent"; return Promise.resolve(); }
-    const p: Promise<void> = loadHistory(this.deps, this.uuid, limitMs).then((r) => {
+    const p: Promise<void> = loadHistory(this.deps, this.uuid, limitMs, this.lastOwn).then((r) => {
       if (this.inflight === p) { this.inflight = null; this.retrying = false; }
       if (!this.mayRead()) return;
       const was = this.state;

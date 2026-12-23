@@ -85,6 +85,26 @@ describe("loading the earlier conversation", () => {
   });
 });
 
+describe("a session file written a moment ago", () => {
+  const at = 1_000_000;
+  const body = userLine("still going");
+  const file = { mtimeMs: at - 5_000, sizeBytes: body.length, path: "/x/s.jsonl" };
+  const deps = { now: () => at, findSession: async () => file, readTail: async () => tail(body) };
+
+  // @covers FR-01.86
+  it("is not called interrupted while another Claude may be writing it", async () => {
+    expect(await loadHistory(deps, "u")).toMatchObject({ status: "loaded", interrupted: false });
+    const other = async () => ({ mtimeMs: file.mtimeMs - 1, sizeBytes: file.sizeBytes });
+    expect(await loadHistory(deps, "u", 1000, other)).toMatchObject({ interrupted: false });
+  });
+
+  // @covers FR-01.86
+  it("is called interrupted when this server's own stopped child left it that way", async () => {
+    const own = async () => ({ mtimeMs: file.mtimeMs, sizeBytes: file.sizeBytes });
+    expect(await loadHistory(deps, "u", 1000, own)).toMatchObject({ status: "loaded", interrupted: true });
+  });
+});
+
 describe("the tail of the file", () => {
   // @covers FR-01.86
   it("drops the first partial line only when the read began inside the file", async () => {
