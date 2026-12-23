@@ -94,3 +94,27 @@ it("validates scoped consolidation, explicit review and the backend capability b
   expect(run.mock.calls[0]?.[2]).toMatchObject({ requiredCommandUsage: "skill evolve <id> --stdin (consolidation)", timeoutMs: 30000 });
   expect((await post({ action: "consolidation-activate", scope, token, reviewed: true })).status).toBe(200);
 });
+
+
+// @covers FR-01.83
+it("projects exact managed examples and refuses a write reply for a different scope or retired rule", async () => {
+  const scope = "shared";
+  const decision = "learning.summary";
+  const report = { ...base, affected: ["planner", "writer"], consolidation: { scope, available: [],
+    active: [{ token, rules: 1, valid: false, unavailable: [{ index: 0, decisions: [decision] }] }] } };
+  const { post } = fixture(success({ ...report, consolidation: { ...report.consolidation, draft: {
+    token, audit: "Review", answer: { outstanding: [], rules: [{ decisions: [decision],
+      instruction: "Open with the action.", examples: [{ decision, situation: "An action was assigned.", expected: "Open with the assigned action." }],
+      step: { name: "format", config: {}, transform: { code: "(input) => input.trim()", tests: [
+        { input: " A", expected: "A" }, { input: " B", expected: "B" },
+      ] } },
+    }] },
+  } } }), success(report), success(report));
+  const prepared = await post({ action: "consolidation-prepare", scope, lessons: [{ decision, hash }] });
+  expect(prepared.status).toBe(200);
+  expect(await prepared.json()).toMatchObject({ consolidation: { draft: { rules: [{
+    examples: [{ decision, expected: "Open with the assigned action." }], step: { name: "format", code: "(input) => input.trim()" },
+  }] } } });
+  expect((await post({ action: "consolidation-status", scope: "personal" })).status).toBe(502);
+  expect((await post({ action: "consolidation-retire", scope, token, rule: 0, reviewed: true })).status).toBe(502);
+});
