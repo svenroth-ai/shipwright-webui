@@ -1740,7 +1740,7 @@ write surface; gated, path-guarded, and concurrency-safe.
   it names; a pointer that cannot be read shows as "unknown source" and is
   never hidden; quote and pointer text is shown as plain text, never as
   markup. Each proposal is a labelled list item with a descriptive
-  Countersign button, its quotes a labelled group, and the window can be
+  Approve button, its evidence and quotes in a labelled disclosure, and the window can be
   used with the keyboard alone, with focus returning to the opener on close.
 
 - (E) **(iterate-2026-11-23-w4-edit-before-approve)** Given a proposal with a
@@ -1749,6 +1749,17 @@ write surface; gated, path-guarded, and concurrency-safe.
   (no quote, no original wording, no evidence text), and the audit record says
   the line was edited and points to the observation by session, time and
   message number, never by text.
+- (E) **(decision proposal drafts)** Given a pending decision or learning proposal in Inbox or Org, when the
+  operator saves an edit as a draft, then the proposed file and the decision log
+  stay unchanged and reopening either review in the same tab shows the saved
+  wording. When the operator explicitly approves, only the shown version is
+  submitted. If the underlying proposal has changed, the earlier draft is
+  visible for recovery and approval stays blocked until the operator discards
+  it and acknowledges the new proposal.
+- (E) **(assistant back navigation)** Given an assistant detail is open at any
+  width, when the operator uses Back beside the heading, then a visit from Org
+  or Inbox returns there, preserving the prior route where possible. A direct
+  link or wizard entry returns to Org.
 - (E) **(iterate-2026-11-23-w4-edit-before-approve)** Given a proposal whose
   line is not changed, when it is countersigned, then the audit record says it
   was approved as proposed and the log still holds the line without the quotes;

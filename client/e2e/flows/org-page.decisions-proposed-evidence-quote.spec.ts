@@ -34,6 +34,7 @@ test.describe("Org page — Evidence-line quote", () => {
     const row = page.getByTestId(`org-decisions-proposed-entry-${TS2}|${LEAD_ID}|0`);
     await expect(row).toBeVisible();
     await expect(row.getByTestId(`org-decisions-proposed-evidence-${TS2}|${LEAD_ID}|0`)).not.toContainText("unknown source");
+    await row.getByTestId(/^org-decisions-proposed-evidence-toggle-/).click();
     const quotes = row.getByRole("listitem").filter({ has: page.locator("blockquote") });
     await expect(quotes).toHaveCount(1);
     await expect(quotes.first()).toContainText("keep status updates as one weekly digest");

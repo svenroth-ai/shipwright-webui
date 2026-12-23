@@ -2,6 +2,7 @@ import { render, screen, within, cleanup, waitFor, fireEvent } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, afterEach, vi } from "vitest";
 
+
 import { DecisionEntryRow } from "./DecisionEntryRow";
 import type { ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 
@@ -123,23 +124,17 @@ describe("learning label", () => {
   });
 
   // @covers FR-01.71
-  it("reads the edited label live under the edit field", () => {
+  it("edits only the rule and keeps its original learning scope, priority and pin", () => {
     serve({ status: "no_words", form: "rejected", file: "decisions-rejected.md" });
-    const row = renderRow(entry("Learning (all leads, importance 4, pinned): Every update names its reader."));
-    fireEvent.click(within(row).getByRole("button", { name: /edit/i }));
-    const input = within(row).getByTestId("org-decisions-proposed-edit-input-k0");
+    const row = renderRow(entry("Learning (all leads, importance 5, pinned): This is the original."));
+    fireEvent.click(within(row).getByTestId("org-decisions-proposed-edit-k0"));
+    const input = within(row).getByLabelText("What should the assistant learn?");
+    expect(input).toHaveValue("This is the original.");
+    fireEvent.change(input, { target: { value: "Use the checked work queue." } });
     expect(within(row).getByTestId("org-decisions-proposed-edit-learning-k0-scope")).toHaveTextContent("for all leads");
-    fireEvent.change(input, { target: { value: "Learning (this lead, importance 2): Every update names its reader." } });
-    expect(within(row).getByTestId("org-decisions-proposed-edit-learning-k0-scope")).toHaveTextContent("for this lead only");
-    expect(within(row).getByTestId("org-decisions-proposed-edit-learning-k0-importance")).toHaveTextContent("importance 2 of 5");
-    expect(within(row).queryByTestId("org-decisions-proposed-edit-learning-k0-pinned")).toBeNull();
-    // read as the countersign will LOG it: a newline, a space run, NBSP or a zero-width character never narrows the reach
-    for (const typed of ["Learning (all leads, importance 5):\nRule", "Learning  (all leads, importance 5): Rule", "Learning\u00a0(all leads, importance 5): Rule", "\u200bLearning (all leads, importance 5): Rule"]) {
-      fireEvent.change(input, { target: { value: typed } });
-      expect(within(row).getByTestId("org-decisions-proposed-edit-learning-k0-scope")).toHaveTextContent("for all leads");
-      expect(within(row).getByTestId("org-decisions-proposed-edit-learning-k0-importance")).toHaveTextContent("importance 5 of 5");
-    }
-    fireEvent.change(input, { target: { value: "Learning (this lead, urgent): x" } });
-    expect(within(row).getByTestId("org-decisions-proposed-edit-learning-k0")).toHaveAttribute("data-state", "unreadable");
+    expect(within(row).getByTestId("org-decisions-proposed-edit-learning-k0-importance")).toHaveTextContent("importance 5 of 5");
+    expect(within(row).getByTestId("org-decisions-proposed-edit-learning-k0-pinned")).toBeInTheDocument();
+    fireEvent.click(within(row).getByTestId("org-decisions-proposed-edit-reset-k0"));
+    expect(input).toHaveValue("This is the original.");
   });
 });

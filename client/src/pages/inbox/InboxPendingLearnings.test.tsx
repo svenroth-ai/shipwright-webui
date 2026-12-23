@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { OrgDecisionsProposedModal } from "../../components/org/OrgDecisionsProposedModal";
 import { InboxPendingLearnings, usePendingLearnings } from "./InboxPendingLearnings";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -48,12 +49,12 @@ it("lists the actionable learning once and sends one guarded decision from its d
   expect(within(dialog).getByTestId(/^org-learning-source-/)).toHaveTextContent(/Codex observation.*Dec 15, 2026.*Message 1/);
   const pointer = within(dialog).getByText(/session _codex-12345678/);
   expect(pointer).not.toBeVisible();
-  fireEvent.click(within(dialog).getByText("Evidence details (1 quote)"));
+  fireEvent.click(within(dialog).getByTestId(/^org-decisions-proposed-evidence-toggle-/));
   expect(pointer).toBeVisible();
   expect(within(dialog).getByText("Keep these short.")).toBeVisible();
-  const action = within(dialog).getByRole("button", { name: /Countersign proposal from planner/ });
+  const action = within(dialog).getByRole("button", { name: /Approve proposal from planner/ });
   expect(text.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(within(dialog).getAllByRole("button", { name: /Countersign proposal/ })).toHaveLength(1);
+  expect(within(dialog).getAllByRole("button", { name: /Approve proposal/ })).toHaveLength(1);
   fireEvent.click(action);
   fireEvent.click(action);
   expect(await within(dialog).findByText("Countersigned as ADR-0001.")).toBeVisible();
@@ -102,12 +103,12 @@ it.each(["record", "reject"] as const)("keeps a plugin review distinct and can %
   const dialog = await screen.findByRole("dialog", { name: "Pending proposals" });
   const review = within(dialog).getByText(title).closest("li")!;
   const learning = within(dialog).getByText("Keep synthetic summaries short.").closest("li")!;
-  expect(within(learning).getByText("for this lead only")).toBeVisible();
+  expect(within(learning).getByText("Only this assistant")).toBeVisible();
   expect(within(learning).getByRole("button", { name: /Edit line/ })).toBeEnabled();
-  expect(within(review).queryByText("for this lead only")).toBeNull();
+  expect(within(review).queryByText("Only this assistant")).toBeNull();
   expect(within(review).queryByRole("button", { name: /Edit line/ })).toBeNull();
   expect(within(review).getByText(/Implementation requires separate approval/)).toBeVisible();
-  fireEvent.click(within(review).getByText("Evidence details (1 quote)"));
+  fireEvent.click(within(review).getByTestId(/^org-decisions-proposed-evidence-toggle-/));
   expect(within(review).getByText("Keep these short.")).toBeVisible();
   if (action === "record") {
     const record = within(review).getByRole("button", { name: /^Record review request/ });
@@ -130,5 +131,47 @@ it.each(["record", "reject"] as const)("keeps a plugin review distinct and can %
   }
   expect(within(dialog).getByText("Keep synthetic summaries short.")).toBeVisible();
   await waitFor(() => expect(screen.queryByText("1 plugin review request is pending.")).toBeNull());
+  client.clear();
+});
+
+
+// @covers FR-01.71
+it("shares an edited draft with Org, and keeps the same wording after a failed approval", async () => {
+  const edited = "Name one next step in the synthetic summary.";
+  let waiting = true;
+  let writes = 0;
+  const fetch = vi.fn(async (url: string, options?: RequestInit) => {
+    if (url.endsWith("/pending-learnings")) return Response.json({ blocks: waiting ? [learningBlock] : [], ambiguous: 0 });
+    if (url.endsWith("/file?path=decisions-proposed.md")) return new Response(waiting ? learningBlock : "");
+    if (url.includes("/rejected-keys?")) return Response.json({ byLead: {} });
+    if (url.endsWith("/countersign")) {
+      expect(JSON.parse(options!.body as string)).toMatchObject({ line: edited, fingerprint: expect.any(String) });
+      if (++writes === 1) return Response.json({ number: 1, adr: "ADR-0001" });
+      waiting = false;
+      return Response.json({ countersigned: true, number: 1, adr: "ADR-0001", edited: true });
+    }
+    throw new Error("Unexpected request " + url);
+  });
+  vi.stubGlobal("fetch", fetch);
+  function Widget() {
+    return <InboxPendingLearnings query={usePendingLearnings(true)} />;
+  }
+  const client = new QueryClient();
+  const { rerender } = render(<QueryClientProvider client={client}><Widget /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Review learnings" }));
+  let dialog = within(await screen.findByRole("dialog", { name: "Pending learnings" }));
+  fireEvent.click(dialog.getByRole("button", { name: /^Edit line/ }));
+  fireEvent.change(dialog.getByLabelText("What should the assistant learn?"), { target: { value: edited } });
+  fireEvent.click(dialog.getByRole("button", { name: "Save draft" }));
+  expect(writes).toBe(0);
+  rerender(<QueryClientProvider client={client}><OrgDecisionsProposedModal open onOpenChange={() => {}} /></QueryClientProvider>);
+  dialog = within(await screen.findByRole("dialog", { name: "Pending decisions" }));
+  expect(await dialog.findByText(edited)).toBeVisible();
+  fireEvent.click(dialog.getByRole("button", { name: /^Approve edited text/ }));
+  expect(await dialog.findByText(/Couldn't complete/)).toBeVisible();
+  expect(dialog.getByText(edited)).toBeVisible();
+  fireEvent.click(dialog.getByRole("button", { name: /^Approve edited text/ }));
+  expect(await dialog.findByText("Countersigned as ADR-0001 with your edited line.")).toBeVisible();
+  expect(writes).toBe(2);
   client.clear();
 });

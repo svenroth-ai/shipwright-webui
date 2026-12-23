@@ -200,6 +200,13 @@ skill guidance through the checked skill editor. **Record review request** in
 the Inbox logs a plugin review request. You can inspect its observation evidence
 in the same Inbox entry. Implementing a plugin change needs separate approval.
 
+For a decision or learning proposal, open the source line to check the
+evidence and quotes. Use **Edit** to revise the wording. A learning's existing
+scope and priority stay visible. **Save draft** keeps the wording in the current
+tab until you reload or close it. **Save and approve** sends the visible wording
+for approval. If the assistant changes the proposal, review the new version
+before deciding. Back on an assistant page returns to Org or Inbox.
+
 ### Reporting lines and output decisions
 
 In the assistant's **Settings**, use **Reports to** to choose who it reports to. Choose **You** to move it to the top level. A move keeps the assistant and its history. Output approval returns to you, and the previous approver's trust and open recommendations end. Set **Approved by** separately if you want the new direct superior to review outputs.

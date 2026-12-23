@@ -45,11 +45,12 @@ export function DecisionRejectControl({
     <div
       role="group"
       aria-label="Confirm reject"
-      className="flex w-full flex-col gap-1.5"
+      className="col-span-full flex w-full flex-col gap-1.5"
       data-testid={`org-decisions-proposed-reject-confirm-${rowKey}`}
     >
       <label className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
-        Why reject? (optional, one line, max 600 characters) - the leads read it in the shared list of rejected decisions, so do not paste quotes
+        Reason for rejection (optional)
+        <span className="mt-1 block font-normal">Assistants can read the reason. Use your own words.</span>
         <input
           type="text"
           maxLength={600}

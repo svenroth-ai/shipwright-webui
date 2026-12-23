@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, type Location } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AssistantPage from "./AssistantPage";
@@ -88,14 +88,19 @@ function setup({ pageView = view(), underControl = false }: { pageView?: Assista
   skill.mockResolvedValue("# Content planner\n\nPlans the week.");
 }
 
-function renderPage(path = "/org/assistants/planner") {
+function InboxRoute() {
+  return <p data-testid="inbox-route">{useLocation().search}</p>;
+}
+
+function renderPage(path: string | Partial<Location> = "/org/assistants/planner", previous?: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={previous ? [previous, path] : [path]}>
         <Routes>
           <Route path="/org/assistants/:assistantId" element={<AssistantPage />} />
           <Route path="/org" element={<p data-testid="org-route">Org</p>} />
+          <Route path="/inbox" element={<InboxRoute />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -200,6 +205,22 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
   });
 
   // @covers FR-01.71
+  it("goes back to the known Inbox entry and keeps its URL state", async () => {
+    setup();
+    renderPage({ pathname: "/org/assistants/planner", state: { from: "/inbox" } }, "/inbox?view=approvals");
+    fireEvent.click(screen.getByRole("button", { name: "Back to Inbox" }));
+    expect(await screen.findByTestId("inbox-route")).toHaveTextContent("?view=approvals");
+  });
+
+  // @covers FR-01.71
+  it("uses the Org fallback from a wizard, query-only or unknown origin", async () => {
+    setup();
+    renderPage({ pathname: "/org/assistants/planner", search: "?skill=improve", state: { from: "https://example.test/" } }, "/org/assistants/planner");
+    fireEvent.click(screen.getByRole("button", { name: "Back to Org" }));
+    expect(await screen.findByTestId("org-route")).toBeVisible();
+  });
+
+  // @covers FR-01.71
   it("names the settings, gives every setting a working Edit, and heads the page with whom it reports to and steers", async () => {
     setup();
     renderPage();
@@ -222,8 +243,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect((screen.getByTestId("assistant-skill-edit") as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByTestId("assistant-title").textContent).toBe("Content planner");
     expect(screen.getByText("Reports to you · steers Content writer and Content publisher")).toBeTruthy();
-    // The way back is a phone control (the next test); a wider screen has the sidebar.
-    expect(screen.queryByTestId("assistant-back")).toBeNull();
+    expect(screen.getByRole("button", { name: "Back to Org" })).toBeVisible();
     // WU 14D filled the sheet (its items and actions: AssistantWaiting.test.tsx).
     expect(screen.getByTestId("assistant-waiting")).toBeTruthy();
     expect(screen.queryByTestId("assistant-waiting-placeholder")).toBeNull();

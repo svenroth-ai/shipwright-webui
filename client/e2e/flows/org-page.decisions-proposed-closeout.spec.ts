@@ -52,7 +52,7 @@ test.describe("Org page - proposals window, changed row", () => {
     await page.getByTestId(`org-decisions-proposed-reject-${rowA}`).click();
     await page.getByTestId(`org-decisions-proposed-reject-confirm-btn-${rowA}`).click();
 
-    await expect(page.getByTestId(`org-decisions-proposed-changed-${rowB}`)).toContainText("changed since you opened it");
+    await expect(page.getByTestId(`org-decisions-proposed-changed-${rowB}`)).toContainText("Review the current wording before deciding");
     await expect(page.getByTestId(`org-decisions-proposed-countersign-${rowB}`)).toBeDisabled();
     await expect(page.getByTestId(`org-decisions-proposed-line-${rowB}`)).toContainText("rewritten by the lead");
 

@@ -10,7 +10,8 @@ import type { ReactNode } from "react";
 import type { ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import { buildEntryView, describeSource, type SourceRef } from "../../lib/orgProposedView";
 import { decisionKeyOf } from "../../lib/orgDecisionKey";
-import { isLearningKey, normalizeDecisionKey } from "../../lib/orgLearningLabel";
+import { isLearningKey, normalizeDecisionKey, parseLearningLabel } from "../../lib/orgLearningLabel";
+import { normalizeLine } from "../../lib/orgProposedGrammar";
 import { DocumentMarkdown } from "../external/SmartViewer/DocumentMarkdown";
 import { LearningLabelView } from "./LearningLabelView";
 import { blockDigest } from "../../lib/orgBlockDigest";
@@ -51,18 +52,22 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
   const record = recordPointer(view.source);
   const review = pluginReviewOf(entry, view);
   const learning = view.fenced && !!view.proposedLine && isLearningEntry(entry.block);
+  const parsed = compactLearning && learning && view.proposedLine ? parseLearningLabel(normalizeLine(view.proposedLine)) : null;
+  const label = parsed?.ok ? parsed.label : undefined;
 
   const provenance = (
-      <dl className={`grid gap-x-3 gap-y-0.5 text-[12px] ${compactLearning ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-[auto_1fr]"}`} style={MUTED}>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[12px]" style={MUTED}>
         <dt>Lead</dt>
         <dd data-testid={`org-decisions-proposed-lead-${rowKey}`}>{entry.leadId}</dd>
-        {compactLearning && <><dt>Proposed</dt><dd><time dateTime={entry.timestamp}>{entry.timestamp}</time></dd></>}
+        <dt>Proposed</dt><dd><time dateTime={entry.timestamp}>{entry.timestamp}</time></dd>
         {view.beat !== null && (
           <>
             <dt>Beat</dt>
             <dd data-testid={`org-decisions-proposed-beat-${rowKey}`}>{view.beat}</dd>
           </>
         )}
+        {label?.pinned && <><dt>Pinned</dt><dd>Yes</dd></>}
+        {label?.replaces && <><dt>Replaces</dt><dd>{label.replaces}</dd></>}
         <dt>Evidence</dt>
         <dd>
           <SourceLabel source={view.source} testId={`org-decisions-proposed-evidence-${rowKey}`} />
@@ -99,9 +104,9 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
           ) : <p role="alert" className="org-meta">This review request is missing valid review text or an observation quote.</p>}
         </div>
       ) : lineSlot ?? (view.fenced ? (view.proposedLine === "" ? null : learning ? (
-        <LearningLabelView ruleFirst={compactLearning} line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
+        <LearningLabelView ruleFirst compactMeta={compactLearning} line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
       ) : (
-        <p className="whitespace-pre-wrap break-words text-[12px] font-medium" data-testid={`org-decisions-proposed-line-${rowKey}`}>
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm font-medium" data-testid={`org-decisions-proposed-line-${rowKey}`}>
           {view.proposedLine}
         </p>
       )) : (
@@ -109,25 +114,24 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
           <DocumentMarkdown text={entry.body} />
         </div>
       ))}
-      {compactLearning ? (
-        <p className="org-meta [overflow-wrap:anywhere]" data-testid={`org-learning-source-${rowKey}`}>
-          <LearningSourceSummary source={view.source} />
-        </p>
-      ) : provenance}
-
-      {showOriginal && view.source.kind === "known" && (
-        <OriginalObservationView key={blockDigest(entry.block)} entry={entry} quote={view.evidenceQuote} />
-      )}
-      {record !== null && view.evidenceQuote !== null && (
-        <OperatorWordsEvidence rowKey={rowKey} form={record.form} pointer={record.pointer} quote={view.evidenceQuote} />
-      )}
-
-      {compactLearning ? (
-        <details className="min-w-0">
-          <summary className="btn-outline btn-row-level cursor-pointer">Evidence details{view.quotes.length > 0 ? ` (${view.quotes.length} ${view.quotes.length === 1 ? "quote" : "quotes"})` : ""}</summary>
-          <div className="mt-2 grid gap-2 [overflow-wrap:anywhere]">{provenance}{quotes}</div>
-        </details>
-      ) : quotes}
+      <details className="min-w-0">
+        <summary data-testid={`org-decisions-proposed-evidence-toggle-${rowKey}`}
+          className="org-meta min-h-11 cursor-pointer content-center [overflow-wrap:anywhere]">
+          <span className="sr-only">Evidence details: </span>
+          <span data-testid={`org-learning-source-${rowKey}`}><LearningSourceSummary source={view.source} /></span>
+          {view.quotes.length > 0 ? ` · ${view.quotes.length} ${view.quotes.length === 1 ? "quote" : "quotes"}` : ""}
+        </summary>
+        <div className="mt-2 grid gap-2 [overflow-wrap:anywhere]">
+          {provenance}
+          {showOriginal && view.source.kind === "known" && (
+            <OriginalObservationView key={blockDigest(entry.block)} entry={entry} quote={view.evidenceQuote} />
+          )}
+          {record !== null && view.evidenceQuote !== null && (
+            <OperatorWordsEvidence rowKey={rowKey} form={record.form} pointer={record.pointer} quote={view.evidenceQuote} />
+          )}
+          {quotes}
+        </div>
+      </details>
     </div>
   );
 }
