@@ -19,6 +19,11 @@ export const SESSION_BUSY_MS = 30_000;
 /** The JSONL as it stood when our own chat child exited (E-7): a later start trusts the file only while it is unchanged. */
 export interface SessionFingerprint { sizeBytes: number; mtimeMs: number }
 
+/** E-7: the file was written a moment ago, and not by this server's own stopped child (`lastOwn`): another Claude may be writing it. */
+export function sessionMayBeLiveElsewhere(found: SessionFingerprint, now: number, lastOwn: SessionFingerprint | null): boolean {
+  return now - found.mtimeMs < SESSION_BUSY_MS && !(lastOwn !== null && found.sizeBytes === lastOwn.sizeBytes && found.mtimeMs === lastOwn.mtimeMs);
+}
+
 /** The cwd on disk, symlinks resolved, or null (E-16: trust is checked on the real path). */
 export function realCwdOf(task: Pick<ExternalTask, "cwd">): string | null {
   if (!task.cwd || task.cwd.includes("\0")) return null;
@@ -89,7 +94,7 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
     throw err;
   }
   const found = await deps.findSession(task.sessionUuid);
-  if (found && deps.now() - found.mtimeMs < SESSION_BUSY_MS && !(lastOwn !== null && found.sizeBytes === lastOwn.sizeBytes && found.mtimeMs === lastOwn.mtimeMs)) {
+  if (found && sessionMayBeLiveElsewhere(found, deps.now(), lastOwn)) {
     throw new ChatRefusal("session_maybe_live_elsewhere", "this session was written to a moment ago; it may be open in another terminal");
   }
   const cli = deps.resolveCli();

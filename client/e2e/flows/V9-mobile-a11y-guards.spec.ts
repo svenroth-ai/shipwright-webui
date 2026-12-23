@@ -140,7 +140,15 @@ test.describe("V9 - mobile + accessibility (phone)", () => {
     await expect(info).toBeVisible();
     const chip = info.getByTestId("agents-bar-button");
     await expect(chip).toBeVisible({ timeout: 20_000 });
-    expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // The pill is painted compact; its 44px touch target is a pseudo-element around it (mission-sidebar.css).
+    await chip.scrollIntoViewIfNeeded();
+    const hit = await chip.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+      return [-21, 21].map((dy) => el.contains(document.elementFromPoint(x, y + dy)));
+    });
+    expect(hit, "a tap 21px above and below the centre of the pill reaches it").toEqual([true, true]);
+    expect(await chip.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height)), "the hit area's height").toBeGreaterThanOrEqual(44);
     await chip.focus(); // focus() then Shift+Tab / Tab puts the browser in keyboard (:focus-visible) mode
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");

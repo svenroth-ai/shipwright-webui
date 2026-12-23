@@ -114,7 +114,7 @@ export class ChatManager {
   private entry(taskId: string): Entry {
     let e = this.entries.get(taskId);
     if (!e) {
-      e = newEntry(this.deps, this.memory, taskId, () => this.hints.itemOf(taskId), this.hints.keptOf(taskId));
+      e = newEntry(this.deps, this.memory, taskId, () => this.hints.itemOf(taskId), this.hints.keptOf(taskId), () => this.ownExit.fingerprint(taskId));
       this.lifecycle.applyRestored(taskId, e.session); // mode and model from before a restart
       this.entries.set(taskId, e);
     }

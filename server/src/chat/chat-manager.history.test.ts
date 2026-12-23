@@ -203,6 +203,7 @@ describe("a start waits for the read and nothing shows twice (AC-4, AC-6)", () =
     open();
     expect(await sending).toBeNull();
     expect(h.children).toHaveLength(1);
+    expect(texts(mgr.sessionOf("t1")!.items)).toEqual(["an earlier question", "an earlier answer", "tool", "hi"]); // the read that the start waited for is not dropped
   });
 
   // @covers FR-01.86

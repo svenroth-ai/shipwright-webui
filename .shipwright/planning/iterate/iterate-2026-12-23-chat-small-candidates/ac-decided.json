@@ -1,0 +1,90 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a chat whose last turn was cut off before Claude answered or while a step was still running, when the conversation is shown again without a running Claude process, then a muted line at its end says that the turn was interrupted, and the line is gone once a new turn starts.",
+      "files": [
+        "server/src/chat/",
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given a phone, when a switch that is off is shown, then its knob sits inside the switch at the left end and in the middle of its height, mirroring the place it has at the right end when the switch is on.",
+      "files": [
+        "client/src/styles/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given the page of a task at a width of 600 pixels, when its header is shown, then the title and every control of the header fit inside the page, nothing is cut off and the page does not scroll sideways.",
+      "files": [
+        "client/src/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.38.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.38.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 3,
+    "auto": 3,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-23-chat-small-candidates",
+  "bind_id": "iterate-2026-12-23-chat-small-candidates",
+  "exemption_check": "tested against the current diff (6 file(s), 6 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 6
+  }
+}

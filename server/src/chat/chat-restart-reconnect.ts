@@ -18,14 +18,14 @@
  */
 import os from "node:os";
 
-import { processStartTime } from "../core/process-start-time.js";
-import { defaultIsPidAlive, liveSessionPid } from "../core/session-info/remote-control.js";
+import { defaultIsPidAlive } from "../core/session-info/remote-control.js";
 import { SESSION_BUSY_MS } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatLiveRecord, LiveChat } from "./chat-live-record.js";
 import type { ChatManager } from "./chat-manager.js";
 import { recordReason } from "./chat-record-reasons.js";
 import { SETTLE_FALLBACK_MS } from "./chat-remote-start.js";
+import { FILETIME, pidReused, realHolderProbes, type HolderProbes } from "./chat-session-holder.js";
 import { isChatMode } from "./chat-types.js";
 
 export const RECONNECT_CONCURRENCY = 2;
@@ -35,28 +35,21 @@ export const LOOP_WINDOW_MS = 10 * 60_000;
 export const MAX_SELF_EXITS = 3;
 /** How long a chat waits for its session file to stop changing. */
 export const QUIET_CAP_MS = 3 * 60_000;
-/** The registration's and Windows' start time: 100 ns since 1601. */
-const FILETIME = /^\d{17,19}$/;
 const FILETIME_EPOCH = 116_444_736_000_000_000n;
 const SETTLE_POLL_MS = 100;
 /** The longest one look at a busy session file waits. */
 const QUIET_STEP_MS = 3_000;
 /** Past the quiet window by a little: the gate compares strictly. */
 const QUIET_MARGIN_MS = 250;
-export interface ReconnectProbes {
-  /** The pid of a live Claude process registered on the session id, else null; `isStale` drops a registration whose pid was reused. */
-  sessionHolder(sessionUuid: string, isStale: (pid: number, procStart: string | null) => Promise<boolean>): Promise<number | null>;
+export interface ReconnectProbes extends HolderProbes {
   isPidAlive(pid: number): boolean;
-  processStart(pid: number): Promise<string | null>;
-  /** The registration's own `procStart` is in the same format as `processStart` (confirmed on Windows, CLI 2.1.355). */
-  fileStartComparable: boolean;
   /** Seconds since the system booted. */
   uptimeSec(): number;
   /** Test seam of the wait for a quiet session file. */
   sleep?(ms: number): Promise<void>;
 }
 
-const realProbes: ReconnectProbes = { sessionHolder: (uuid, isStale) => liveSessionPid(uuid, { isStale }), isPidAlive: defaultIsPidAlive, processStart: processStartTime, fileStartComparable: process.platform === "win32", uptimeSec: () => os.uptime() };
+const realProbes: ReconnectProbes = { ...realHolderProbes, isPidAlive: defaultIsPidAlive, uptimeSec: () => os.uptime() };
 
 type Manager = Pick<ChatManager, "remote" | "lifecycle" | "isLive" | "sessionOf" | "startForRemote">;
 type Deps = Pick<ChatDeps, "getTask" | "findSession" | "now" | "idleMs" | "maxProcesses">;
@@ -88,8 +81,6 @@ async function untilQuiet(manager: Manager, deps: Deps, probes: ReconnectProbes,
 /** The pids recorded before the last system boot, and when that was. */
 interface Boot { pids: Set<number>; at: number }
 
-const laterThan = (current: string, earlier: string): boolean => FILETIME.test(current) && FILETIME.test(earlier) && BigInt(current) > BigInt(earlier);
-
 /** Why a live process forbids this start, or null. A pid that lives but whose start time is not known (not recorded, or not readable now) counts as the same one. */
 async function holder(deps: Deps, probes: ReconnectProbes, taskId: string, was: LiveChat, boot: Boot): Promise<string | null> {
   const uuid = deps.getTask(taskId)?.sessionUuid;
@@ -99,9 +90,7 @@ async function holder(deps: Deps, probes: ReconnectProbes, taskId: string, was: 
   const isStale = async (pid: number, registered: string | null): Promise<boolean> => {
     const sinceBoot = registered !== null && FILETIME.test(registered) && BigInt(registered) >= BigInt(boot.at) * 10_000n + FILETIME_EPOCH;
     if (boot.pids.has(pid) && registered !== null && FILETIME.test(registered) && !sinceBoot) return true; // unknown: ask the process
-    if (!probes.fileStartComparable || registered === null) return false;
-    const current = await probes.processStart(pid);
-    return current !== null && laterThan(current, registered);
+    return pidReused(probes, pid, registered);
   };
   if (uuid && (await probes.sessionHolder(uuid, isStale)) !== null) return "session_held_by_process";
   if (was.pid === null || boot.pids.has(was.pid) || !probes.isPidAlive(was.pid)) return null;

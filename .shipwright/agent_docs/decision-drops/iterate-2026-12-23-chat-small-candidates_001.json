@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-23-chat-small-candidates",
+  "date": "2026-12-23",
+  "section": "Chat",
+  "title": "An interrupted turn is said in the chat, judged from the session file and its holder",
+  "context": "A chat whose last turn was cut off (server restart, crashed process) ended silently, so the user could not tell a finished answer from a broken one. On phones the knob of an off switch sat outside its track.",
+  "decision": "The history read judges the last turn (chat-history-cutoff.ts). The line 'This turn was interrupted' shows only when no terminal and no foreign live process holds the session and the file is at rest; otherwise up to four later looks decide. switch.css places the off knob in the base rule.",
+  "consequences": "Unclear cases show no line instead of a wrong one. A conversation that grew is read again so text and line change together. After four looks without an answer the line appears only on the next load.",
+  "rationale": "A wrong 'interrupted' on a session that another process still writes would mislead more than a missing line, so every doubt resolves to silence.",
+  "rejected": "Writing a marker into Claude's session file (forbidden, read-only observer). Judging by file age alone (a slow tool step looks the same as a dead process).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

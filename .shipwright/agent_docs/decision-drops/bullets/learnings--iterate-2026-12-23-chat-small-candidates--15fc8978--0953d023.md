@@ -1,0 +1,1 @@
+- (2026-12-23) review-scope — A review diff taken across a merge of main contains main's files and draws false out-of-scope findings; restrict the diff to the unit's paths. [→ iterate-2026-12-23-chat-small-candidates]

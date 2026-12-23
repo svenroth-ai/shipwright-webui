@@ -42,6 +42,7 @@ export function harness(over: Partial<ExternalTask> = {}): Harness {
     getTask: (id) => tasks.get(id),
     markLaunched: async (id) => void launched.push(id),
     pty: { has: (id) => pty.has.has(id), stoppingSince: (id) => pty.stopping.get(id) ?? null, preflight: (id) => pty.preflight(id) },
+    sessionHeld: async () => false,
     classifyAssistant: () => ({ kind: state.verdict }) as ReturnType<ChatDeps["classifyAssistant"]>,
     folderTrust: () => (state.trusted ? { trusted: true, by: "test" } : { trusted: false, reason: "not trusted" }),
     findSession: async () => (state.sessionMtime === null ? null : { mtimeMs: state.sessionMtime, sizeBytes: state.sessionSize }),

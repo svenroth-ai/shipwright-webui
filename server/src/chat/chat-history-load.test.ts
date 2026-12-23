@@ -85,6 +85,78 @@ describe("loading the earlier conversation", () => {
   });
 });
 
+describe("a session file written a moment ago", () => {
+  const at = 1_000_000;
+  const body = userLine("still going");
+  const file = { mtimeMs: at - 5_000, sizeBytes: body.length, path: "/x/s.jsonl" };
+  const deps = { now: () => at, findSession: async () => file, readTail: async () => tail(body) };
+
+  // @covers FR-01.86
+  it("is not called interrupted while another Claude may be writing it", async () => {
+    expect(await loadHistory(deps, "u")).toMatchObject({ status: "loaded", interrupted: false });
+    const other = async () => ({ mtimeMs: file.mtimeMs - 1, sizeBytes: file.sizeBytes });
+    expect(await loadHistory(deps, "u", 1000, other)).toMatchObject({ interrupted: false });
+  });
+
+  // @covers FR-01.86
+  it("is called interrupted when this server's own stopped child left it that way", async () => {
+    const own = async () => ({ mtimeMs: file.mtimeMs, sizeBytes: file.sizeBytes });
+    expect(await loadHistory(deps, "u", 1000, own)).toMatchObject({ status: "loaded", interrupted: true });
+  });
+});
+
+describe("a session a live process holds", () => {
+  const at = 1_000_000;
+  const open = line({ type: "assistant", message: { content: [{ type: "tool_use", id: "a", name: "Bash", input: {} }] } });
+  const body = userLine("a long step") + open;
+  const readTail = async () => tail(body);
+  const older = { mtimeMs: at - 60_000, sizeBytes: body.length, path: "/x/s.jsonl" };
+  const deps = { now: () => at, findSession: async () => older, readTail };
+
+  // @covers FR-01.86
+  it("is not called interrupted, however long the file has been quiet", async () => {
+    const got = await loadHistory(deps, "u", 1000, undefined, async () => true);
+    expect(got).toMatchObject({ status: "loaded", interrupted: false });
+    expect(got).toHaveProperty("recheck"); // looked at again
+  });
+
+  // @covers FR-01.86
+  it("is called interrupted when nothing holds it", async () => {
+    expect(await loadHistory(deps, "u", 1000, undefined, async () => false)).toMatchObject({ interrupted: true });
+  });
+
+  // @covers FR-01.86
+  it("is looked at again when it is held and also just written", async () => {
+    const got = await loadHistory({ ...deps, findSession: async () => ({ ...older, mtimeMs: at - 5_000 }) }, "u", 1000, undefined, async () => true);
+    expect(got).toMatchObject({ interrupted: false });
+    expect(got).toHaveProperty("recheck"); // looked at again
+  });
+});
+
+describe("a holder probe that does not answer", () => {
+  // @covers FR-01.86
+  it("counts as held and does not cost the conversation that was read", async () => {
+    const body = userLine("cut here");
+    const got = await loadHistory({ now: () => 10_000_000, findSession: found(body.length), readTail: async () => tail(body) }, "u", 200, undefined, () => new Promise<boolean>(() => undefined));
+    expect(got).toMatchObject({ status: "loaded", interrupted: false });
+    expect(got.items).toHaveLength(1);
+    expect(got).toHaveProperty("recheck");
+  });
+});
+
+describe("a file that changes while the holder is asked", () => {
+  // @covers FR-01.86
+  it("is not called interrupted from the older read: it is looked at again", async () => {
+    const body = userLine("cut here");
+    for (const change of [{ sizeBytes: body.length + 10 }, { mtimeMs: 2 }]) {
+      const file = { mtimeMs: 1, sizeBytes: body.length, path: "/x/s.jsonl" };
+      const got = await loadHistory({ now: () => 10_000_000, findSession: async () => ({ ...file }), readTail: async () => tail(body) }, "u", 200, undefined, async () => { Object.assign(file, change); return false; });
+      expect(got).toMatchObject({ status: "loaded", interrupted: false });
+      expect(got).toHaveProperty("recheck");
+    }
+  });
+});
+
 describe("the tail of the file", () => {
   // @covers FR-01.86
   it("drops the first partial line only when the read began inside the file", async () => {

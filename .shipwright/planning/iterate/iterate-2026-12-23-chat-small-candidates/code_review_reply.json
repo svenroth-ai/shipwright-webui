@@ -1,0 +1,23 @@
+{
+ "section": "iterate-2026-12-23-chat-small-candidates",
+ "reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742",
+ "review": [
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "server/src/chat/chat-history-retry.ts",
+   "line": 6,
+   "finding": "The header still says `loaded` is final and that no read of any kind starts again (E-8). The new bullet at lines 18-19 and `reread()` contradict that. The comment at server/src/chat/chat-manager-entry.ts:59 ('a loaded session is never read again (E-8)') is stale for the same reason.",
+   "suggestion": "Add the exception to both comments, e.g. 'final, except for the re-read of a grown cut off conversation, see the last rule'. No behaviour change."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/chat/chat-history-rejudge.test.ts",
+   "line": 119,
+   "finding": "Test gap, not a defect. The live-item and child cases are set up before the look, so they exercise only the early return in `reread()`. No test covers the second guard (`mayRead` after the read), i.e. a live item, a child or a `stop` that arrives while the re-read is in flight. No test asserts the older-messages cursor after a re-read either. By reading, the code handles all of these correctly.",
+   "suggestion": "Optional: hold the re-read's findSession or readTail open, add a live item (or set hasChild), release it, and expect an unchanged seed and no timer. Also assert olderBefore/olderToken in the snapshot after a re-read with a small window."
+  }
+ ],
+ "notes": "Verdict: nothing of medium severity or above remains. Judged by reading the code; I ran no tests and have no git, so the pin is taken from the request.\n\nSeed replaced after a live item or a child: no. `reread()` checks hasChild and hasLiveItem before the read, `mayRead` checks both again after it, and `ChatSession.seed` itself refuses once a live item exists.\n\nConcurrent seeding: no. `reread()` uses the same single `inflight` promise. A page that attaches meanwhile waits for it through `fresh()`, and a start waits through `pending`. The state is already `loaded` when a look runs, so no retry timer or page read can be in flight beside it.\n\nStart that waits for this read: it still gets the conversation, because a normal read checks `hasChild`, not `spawned`. If the re-read begins only after the start has passed `pending` and the child exists before it ends, the result is dropped, the shown conversation stays and no line appears. That is the documented limit.\n\nOlder-messages cursor: kept consistent. Items, cursor and verdict are replaced in one snapshot. The client keys its loaded older pages by token and cursor, so a moved cursor resets them; pages already loaded must be fetched again, but there is no gap.\n\nTimer after stop: none. `cancel()` clears the handle, and both `watch` and the re-arm in `look` check `cancelled`.\n\nLook bound: `looks` is no longer reset and `watch` refuses at MAX_LOOKS, so 4 holds across re-reads. A failed re-read leaves state and seed untouched and arms the next look.\n\nFalse passes: failRead(2) does hit the re-read, since a look makes exactly one readTail call for this small file. The growing-conversation test would fail if the counter were reset. The touch-target check returns early without a coarse pointer, so it proves something only in a touch project.\n\nArchitecture rules: conventions.md has no architecture-rules block, so there were no declared rules to check. No external LLM review was run by me."
+}

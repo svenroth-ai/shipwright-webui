@@ -1,0 +1,29 @@
+{
+ "items": [
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a chat whose last turn was cut off before Claude answered or while a step was still running, when the conversation is shown again without a running Claude process, then a muted line at its end says that the turn was interrupted, and the line is gone once a new turn starts.",
+   "files": [
+    "server/src/chat/",
+    "client/src/components/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.38",
+   "new_text": "Given a phone, when a switch that is off is shown, then its knob sits inside the switch at the left end and in the middle of its height, mirroring the place it has at the right end when the switch is on.",
+   "files": [
+    "client/src/styles/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.38",
+   "new_text": "Given the page of a task at a width of 600 pixels, when its header is shown, then the title and every control of the header fit inside the page, nothing is cut off and the page does not scroll sideways.",
+   "files": [
+    "client/src/"
+   ]
+  }
+ ]
+}

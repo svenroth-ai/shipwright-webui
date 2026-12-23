@@ -1,0 +1,304 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-23-chat-small-candidates",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T17:28:26.254823+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T17:28:26.756289+00:00",
+      "disposition": "Planned and built as small, where this pass does not apply. The unit was raised to medium only after the build, so no plan existed to review beforehand; the code review cascade and the external code review ran on the built diff instead.",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "server/src/chat/chat-history-retry.ts",
+          "line": 6,
+          "finding": "The header still says `loaded` is final and that no read of any kind starts again (E-8). The new bullet at lines 18-19 and `reread()` contradict that. The comment at server/src/chat/chat-manager-entry.ts:59 ('a loaded session is never read again (E-8)') is stale for the same reason.",
+          "suggestion": "Add the exception to both comments, e.g. 'final, except for the re-read of a grown cut off conversation, see the last rule'. No behaviour change.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/chat/chat-history-rejudge.test.ts",
+          "line": 119,
+          "finding": "Test gap, not a defect. The live-item and child cases are set up before the look, so they exercise only the early return in `reread()`. No test covers the second guard (`mayRead` after the read), i.e. a live item, a child or a `stop` that arrives while the re-read is in flight. No test asserts the older-messages cursor after a re-read either. By reading, the code handles all of these correctly.",
+          "suggestion": "Optional: hold the re-read's findSession or readTail open, add a live item (or set hasChild), release it, and expect an unchanged seed and no timer. Also assert olderBefore/olderToken in the snapshot after a re-read with a small window.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-23T17:27:47.255174+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742",
+      "reviewer_notes": "Verdict: nothing of medium severity or above remains. Judged by reading the code; I ran no tests and have no git, so the pin is taken from the request.\n\nSeed replaced after a live item or a child: no. `reread()` checks hasChild and hasLiveItem before the read, `mayRead` checks both again after it, and `ChatSession.seed` itself refuses once a live item exists.\n\nConcurrent seeding: no. `reread()` uses the same single `inflight` promise. A page that attaches meanwhile waits for it through `fresh()`, and a start waits through `pending`. The state is already `loaded` when a look runs, so no retry timer or page read can be in flight beside it.\n\nStart that waits for this read: it still gets the conversation, because a normal read checks `hasChild`, not `spawned`. If the re-read begins only after the start has passed `pending` and the child exists before it ends, the result is dropped, the shown conversation stays and no line appears. That is the documented limit.\n\nOlder-messages  […truncated]",
+      "payload_sha256": "3e0c46ec2db1fd668996a7ec7861eff4440bb666e516043db11d4a857b7c9da3",
+      "payload_reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/chat/chat-history-rejudge.ts",
+          "line": null,
+          "finding": "Claim under doubt: The line is only said when 'the conversation is the one the chat shows' (header of chat-history-rejudge.ts), so items and verdict always arrive together. — Growth is detected only by comparing the LAST item (`lastOf` in chat-history-load.ts). A step with two parallel tool calls a and b, neither with a result, is seeded: finish() shows both as 'error', and the last item is b. A foreign Claude appends only the result of a, then dies. Builder.result() patches a in place and adds no item, so `last` is still b. The turn is still cut off and nobody holds the session, so look() takes the `!held` branch and calls interrupted() without reread(). The line itself is true, but a stays shown as failed although the file holds its successful result. The same happens when b already had its result at the seed and a gets its result later. The display corrects itself when the chat entry is made again. Derived from reading the code, not run.",
+          "suggestion": "Optional: include the settled state of the last step's tools (or of all tool items) in `lastOf`. Or accept it in writing: the verdict is correct, only one step's mark is stale, and it needs parallel calls plus a foreign writer that dies between two results.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "hidden coupling & blast radius",
+          "file": "client/src/components/chat/useOlderPages.ts",
+          "line": null,
+          "finding": "Claim under doubt: Replacing the seed does not disturb a page that has loaded older messages. — For a file larger than the 2 MB window, or one over the item cap, growth moves the start of the window, so the fresh snapshot can carry a new `olderBefore`. useOlderPages keys its pages on task|token|before and drops all loaded older sections on a new pair. A user reading older messages at the moment of the look loses them and has to load them again. Nothing is duplicated, lost for good or paged from a stale cursor: cursor and items change in one snapshot, and an answer in flight for the old chain is ignored.",
+          "suggestion": "A written acceptance is enough. Discarding the chain is the documented behaviour and the safe choice; it can happen at most four times per chat entry.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-23T17:27:47.791673+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742",
+      "payload_sha256": "3fb7242e5218c3bad7898e03d34efa8b55167ca517a4748f3b2056d36b277fe5",
+      "payload_reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "server/src/test/ci-tablet-touch-gate.test.ts:1-67",
+          "line": null,
+          "finding": "The spec explicitly puts \"Running the tablet-touch browser project in CI (a workflow change; the operator decides it separately)\" out of scope, yet this diff adds a test that hard-asserts `.github/workflows/ci.yml` and `.github/scripts/e2e-stack.sh` contain tablet-mode steps, the `fake-claude.mjs` CLI override, exact `if:` counts, etc. No changes to those files appear in this diff, so unless they already contain that exact content the test fails the build — and even if they do, the test encodes a decision the spec says is not this unit's to make.",
+          "suggestion": "Delete this test (or reduce it to the one in-scope assertion, e.g. that the `tablet-touch` project exists in playwright.config.ts). If the tablet-CI change lands, it belongs in its own run with its own workflow diff.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "client/src/styles/switch.css:18-23 (and touch-tablet.css deletion)",
+          "line": null,
+          "finding": "The tablet-scoped `transform: none` rule (which excluded `data-screen=\"phone\"` and `data-width=\"compact\"`) is replaced by an unconditional `transform: none` in the base `switch.css` rule. On a phone (touch input, compact width) the halo rule in touch.css apparently relied on a centring transform on `::before` to place the 44 px touch area; the base rule may now override it (depending on specificity/order), shifting the phone's hit area — precisely the surface spec point 2 is about. The new e2e test only checks the knob, not the halo's placement.",
+          "suggestion": "Either scope the `transform: none` to the non-phone/non-compact context as before, or add an assertion that the phone halo's 44 px area still covers the switch (e.g. `elementFromPoint` probes at ±21 px like the V9 pill test).",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": "server/src/chat/chat-history.ts:174-178 (`b.turn.stopped()` on any user line yielding a notice)",
+          "line": null,
+          "finding": "stopped()` clears `unreplied` for any user line that `userText` maps to a notice, not only \"[Request interrupted by user]\". If a wrapper line (e.g. a memory note or other CLI notice) is the last line after a finished-but-unreplied tool result, `unreplied` is wrongly cleared and `lastTurnOpen` returns false for a notice item, so a genuinely cut-off turn (step replied to, Claude never answered) is reported as finished.",
+          "suggestion": "Only call `stopped()` when the notice text is the known interruption markers, or make `stopped()` a no-op when the notice isn't an interruption.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "client/e2e/flows/chat-turn-interrupted.spec.ts:25-30 (`seedUnanswered`)",
+          "line": null,
+          "finding": "The response is cast without validation: if the API returns an error body, `task.cwd` is undefined and `path.join` throws an opaque TypeError rather than a useful failure. Minor test robustness.",
+          "suggestion": "Assert the fetched body has `cwd`/`sessionUuid` before using it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/chat-phone-header-guards.spec.ts:8-16 (`knob`)",
+          "line": null,
+          "finding": "The knob geometry is computed from the `::before` computed style, but if the switch's `--switch-thumb`/inset or border differ from the assumed 1px border, `parseFloat(own.borderLeftWidth)` is read correctly — fine — yet the test never asserts the knob's size matches the visible track assumption; a broken CSS (e.g. thumb larger than track minus insets) would still pass the \"inside\" check if right/left go negative... actually those are asserted ≥ 0. This one is acceptable; the remaining gap is that `expectKnobInPlace` clicks the switch twice in Settings and relies on the click landing on the switch itself — if the 44 px halo overlaps an adjacent control on a 390 px screen, the test would click the wrong element only silently if the wrong element toggles the same switch. Low risk; add `toBeChecked` after the second click (already present via `not.toBeChecked`). No change required.  The server-side interrupted-turn machinery (cutoff state, holder probe, rejudge series, loadHistory gating) is well covered by real behaviour tests including error, timeout, and race paths, and matches the spec's conditions (muted line, no second line after a user stop, clears on new turn). The stale V9 pill test is correctly reworked to measure the hit area, and the tablet-touch project registration is in place.  Overall: ship-with-fixes — the out-of-scope CI gate test must go (or be proven green by the workflow files it asserts against), and the phone halo regression risk should be verified before merge.  SHIPWRIGHT_VERDICT: revise",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T17:13:55.961127+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] Findings:\n\n- Category: spec\n  Severity: high\n  File: server/src/test/ci-tablet-touch-gate.test.ts:1-67\n  Finding: The spec explicitly puts \"Running the tablet-touch browser project in CI (a workflow change; the operator decides it separately)\" out of scope, yet this diff adds a test that hard-asserts `.github/workflows/ci.yml` and `.github/scripts/e2e-stack.sh` contain tablet-mode steps, the `fake-claude.mjs` CLI override, exact `if:` counts, etc. No changes to those files appear in this diff, so unless they already contain that exact content the test fails the build — and even if they do, the test encodes a decision the spec says is not this unit's to make.\n  Suggestion: Delete this test (or reduce it to the one in-scope assertion, e.g. that the `tablet-touch` project exists in playwright.config.ts). If the tablet-CI change lands, it belongs in its own run with its own workflow diff.\n\n- Category: regression\n  Severity: medium\n  File: client/src/styles/switch.css:18-23 (and touch-tablet.css deletion)\n  Finding: The tablet-scoped `transform: none` rule (which excluded `data-screen=\"phone\"` and `data-width=\"compact\"`) is replaced by an unconditional `transform: none` in the base `switch.css` rule. On a phone (touch input, compact width) the halo rule in touch.css apparently relied on a centring transform on `::before` to place the 44 px touch area; the base rule may now override it (depending on specificity/order), shifting the phone's hit area — precisely the surface spec point 2 is about. The new e2e test only checks the *knob*, not the halo's placement.\n  Suggestion: Either scope the `transform: none` to the non-phone/non-compact context as before, or add an assertion that the phone halo's 44 px area still covers the switch (e.g. `elementFromPoint` probes at ±21 px like the V9 pill test).\n\n- Category: edge-case\n  Severity: medium\n  File: server/src/chat/chat-history.ts:174-178 (`b.turn.stopped()` on any user line yielding a notice)\n  Finding: `stopped( […truncated]\n\n[openai] 1. **Category** spec · **Severity** high · `server/src/test/ci-tablet-touch-gate.test.ts:37`  \n   **Finding** The new test requires the tablet project to run in the CI merge gate, which the specification explicitly leaves to the operator. On the unchanged workflow, the test fails because the required tablet step is absent.  \n   **Suggestion** Remove this CI contract test from the change and leave it to the separate workflow decision.\n\n2. **Category** bug · **Severity** medium · `server/src/chat/chat-history-rejudge.ts:72`  \n   **Finding** A delayed recheck can show an interruption notice beneath the wrong turn. If the page loads unanswered message A and an external process then answers A and writes message B before exiting, the rechecks eventually classify B as interrupted. They publish only the notice, so the page still displays A as the last message.  \n   **Suggestion** Refresh the displayed history and its pagination cursor before publishing a verdict for a changed transcript. Apply the refreshed history and verdict together.\n\n3. **Category** spec · **Severity** medium · `server/src/chat/chat-history-cutoff.ts:46`  \n   **Finding** A tool result itself sets the interruption flag. A transcript ending with `user → tool_use → successful tool_result` therefore shows the notice even though the user received a response and the step has a result. The specification identifies unanswered user messages and steps without results as the interruption cases.  \n   **Suggestion** Treat a matched tool result as resolving its step and base the notice on an unanswered user message or a step that still lacks a result.\n\n4. **Category** test · **Severity** low · `client/e2e/flows/V9-mobile-a11y-guards.spec.ts:148`  \n   **Finding** Probing only 21 px above and below the center lets a centered 43 px hit target pass, weakening the original 44 px minimum.  \n   **Suggestion** Assert that the computed pseudo-element geometry provides at least 44 CSS pixels of hit area and retain […truncated]",
+      "verdicts": {
+        "glm": "revise",
+        "openai": "revise"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T17:56:50.514115+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "f6780fcce4c066e85d74e5a67e00eee2e4ec0dd1",
+      "payload_sha256": "30d7ab43b5445897a00187d8020aef5cf41a6fca4b0d0d7b716e93afaf369ea9",
+      "payload_reviewed_commit": "f6780fcce4c066e85d74e5a67e00eee2e4ec0dd1",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/chat/chat-history.ts:195 (flag not cleared in tool(), server/src/chat/chat-history.ts:132)",
+              "line": null,
+              "finding": "A step still running at the cut is not reported when Claude started it after an earlier end_turn with no typed user message in between. Trace: an assistant line with stop_reason end_turn sets `ended = true`. A `<task-notification>` user line (a background task finished) is dropped by userText and an isMeta line is skipped in mapHistory, so Builder.user() never resets `ended`. The following assistant tool_use goes through replied() and tool(), and neither clears `ended`; only user() and result() do. finish() then computes `!this.ended && (...)` = false although lastTurnCutOff() returns true for the running tool. Example: [user q, assistant text with end_turn, user '<task-notification>...', assistant tool_use without result] gives interrupted=false and no line appears. The clarification exempts only a turn Claude ended itself; here Claude began a new step after that end. No test covers a tool_use after an end_turn. Fix: clear `ended` when a new step starts (in Builder.tool()) and add this sequence to chat-history-interrupted.test.ts. — spec: .shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L8 (item 1: 'or a step without a result') and iterate-2026-12-23-chat-small-candidates/ac.json:L6 (FR-01.86: 'cut off ... while a step was still running')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L8 (item 1: 'or a step without a result') and iterate-2026-12-23-chat-small-candidates/ac.json:L6 (FR-01.86: 'cut off ... while a step was still running')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-23T16:35:05.379411+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"5023b733333cef7d407e90529c5f94b0d5ed2dd1\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L8 (item 1: 'or a step without a result') and iterate-2026-12-23-chat-small-candidates/ac.json:L6 (FR-01.86: 'cut off ... while a step was still running')\",\"divergence\":\"A step still running at the cut is not reported when Claude started it after an earlier end_turn with no typed user message in between. Trace: an assistant line with stop_reason end_turn sets `ended = true`. A `<task-notification>` user line (a background task finished) is dropped by userText and an isMeta line is skipped in mapHistory, so Builder.user() never resets `ended`. The following assistant tool_use goes through replied() and tool(), and neither clears `ended`; only user() and result() do. finish() then computes `!this.ended && (...)` = false although lastTurnCutOff() returns true for the running tool. Example: [user q, assistant text with end_turn, user '<task-notification>...', assistant tool_use without result] gives interrupted=false and no line appears. The clarification exempts only a turn Claude ended itself; here Claude began a new step after that end. No test covers a tool_use after an end_turn. Fix: clear `ended` when a new step starts (in Builder.tool()) and add this sequence to chat-history-interrupted.test.ts.\",\"diff_location\":\"server/src/chat/chat-history.ts:195 (flag not cleared in tool(), server/src/chat/chat-history.ts:132)\",\"kind\":\"unfaithful\"}],\"summary\":\"One divergence, in item 1 / the FR-01.86 criterion: the end_turn flag survives into a following step that no typed message started (after a background task notification or a meta line), so a step cut off while running gets no interrupted line. Found by reading the code; no tests were run in this review. The rest of item 1 matches by reading: unanswered message, open step, unreplied step, user stop without a second line, own idle child, other live holder, second look after the busy window, line gone on a new turn. Item 2 matches: the base rule in switch.css puts the off knob at the left end, vertically centred, mirroring the on state, and the browser test measures both states at 390 px. Item 3 matches as a guard-only test at 600 px; a long title is still shortened with the existing ellipsis, which I did not count as cut off because that is the established title behaviour. Item 4 matches: the test measures the hit area and its title is unchanged. No scope creep found. Code-reviewer stays gated until this is fixed.\"}",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "5023b733333cef7d407e90529c5f94b0d5ed2dd1",
+          "payload_sha256": "f149ceec1c56220cba27da127a2a528cb9063f2733b7c7e6efe167cbc2e038a0",
+          "payload_reviewed_commit": "5023b733333cef7d407e90529c5f94b0d5ed2dd1",
+          "rejection_reply": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"5023b733333cef7d407e90529c5f94b0d5ed2dd1\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L8 (item 1: 'or a step without a result') and iterate-2026-12-23-chat-small-candidates/ac.json:L6 (FR-01.86: 'cut off ... while a step was still running')\",\"divergence\":\"A step still running at the cut is not reported when Claude started it after an earlier end_turn with no typed user message in between. Trace: an assistant line with stop_reason end_turn sets `ended = true`. A `<task-notification>` user line (a background task finished) is dropped by userText and an isMeta line is skipped in mapHistory, so Builder.user() never resets `ended`. The following assistant tool_use goes through replied() and tool(), and neither clears `ended`; only user() and result() do. finish() then computes `!this.ended && (...)` = false although lastTurnCutOff() returns true for the running tool. Example: [user q, assistant text with end_turn, user '<task-notification>...', assistant tool_use without result] gives interrupted=false and no line appears. The clarification exempts only a turn Claude ended itself; here Claude began a new step after that end. No test covers a tool_use after an end_turn. Fix: clear `ended` when a new step starts (in Builder.tool()) and add this sequence to chat-history-interrupted.test.ts.\",\"diff_location\":\"server/src/chat/chat-history.ts:195 (flag not cleared in tool(), server/src/chat/chat-history.ts:132)\",\"kind\":\"unfaithful\"}],\"summary\":\"One divergence, in item 1 / the FR-01.86 criterion: the end_turn flag survives into a following step that no typed message started (after a background task notification or a meta line), so a step cut off while running gets no interrupted line. Found by reading the code; no tests were run in this review. The rest of item 1 matches by reading: unanswered message, open step, unreplied step, user stop without a second line, own idle child, other live holder, second look after the busy window, line gone on a new turn. Item 2 matches: the base rule in switch.css puts the off knob at the left end, vertically centred, mirroring the on state, and the browser test measures both states at 390 px. Item 3 matches as a guard-only test at 600 px; a long title is still shortened with the existing ellipsis, which I did not count as cut off because that is the established title behaviour. Item 4 matches: the test measures the hit area and its title is unchanged. No scope creep found. Code-reviewer stays gated until this is fixed.\"}"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-23T16:53:58.134435+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "7551655824235bc833fb0d5c86c9ff5d07b07601",
+          "payload_sha256": "bf0d790386d35655032573bf39b6b94a0ac2d54006a20b2714543d7087918406",
+          "payload_reviewed_commit": "7551655824235bc833fb0d5c86c9ff5d07b07601"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-23T17:33:42.776676+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "f6780fcce4c066e85d74e5a67e00eee2e4ec0dd1",
+          "payload_sha256": "30d7ab43b5445897a00187d8020aef5cf41a6fca4b0d0d7b716e93afaf369ea9",
+          "payload_reviewed_commit": "f6780fcce4c066e85d74e5a67e00eee2e4ec0dd1"
+        },
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/chat/chat-history-rejudge.ts:75",
+              "line": null,
+              "finding": "The one-second limit (HOLDER_LIMIT_MS) exists only in judged(), which runs on a history read. The later looks await chat.held() with no limit. The probe can take much longer there, because processStartTime allows its child process 15 s. A 'not held' answer that arrives after, for example, 3 s is accepted, and the line is shown, although the spec says such a probe counts as held. The only test of the limit (chat-history-load.test.ts, 'a holder probe that does not answer') covers the read, not a look. No acceptance criterion breaks: a late answer is still a real answer, the file is read after it, and a failed start-time lookup counts as held. Smallest fix: correct the sentence to say that the limit applies to the history read and that a later look waits for the answer. Applying the same limit in look() would also satisfy the sentence, but a stale registration whose lookup is always slow would then never be resolved. — spec: .shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L20 (What was built: 'No answer from the probe within one second counts as held.')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L20 (What was built: 'No answer from the probe within one second counts as held.')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-23T17:56:49.944482+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"stage\": \"spec-compliance\",\n \"reviewed_commit\": \"6974603a3a61bcaabacecf47558abb0601722742\",\n \"verdict\": \"REJECT\",\n \"spec_citations\": [\n  {\n   \"spec_ref\": \".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L20 (What was built: 'No answer from the probe within one second counts as held.')\",\n   \"divergence\": \"The one-second limit (HOLDER_LIMIT_MS) exists only in judged(), which runs on a history read. The later looks await chat.held() with no limit. The probe can take much longer there, because processStartTime allows its child process 15 s. A 'not held' answer that arrives after, for example, 3 s is accepted, and the line is shown, although the spec says such a probe counts as held. The only test of the limit (chat-history-load.test.ts, 'a holder probe that does not answer') covers the read, not a look. No acceptance criterion breaks: a late answer is still a real answer, the file is read after it, and a failed start-time lookup counts as held. Smallest fix: correct the sentence to say that the limit applies to the history read and that a later look waits for the answer. Applying the same limit in look() would also satisfy the sentence, but a stale registration whose lookup is always slow would then never be resolved.\",\n   \"diff_location\": \"server/src/chat/chat-history-rejudge.ts:75\",\n   \"kind\": \"unfaithful\"\n  }\n ],\n \"summary\": \"One divergence, between a statement in 'What was built' and the code; correcting that one spec sentence resolves it. By reading (I ran no tests), all three acceptance criteria are met. FR-01.86: the cut-off judgement, holder check, own-child exemption, later looks, clearing on a user message or running status, and the muted line at the end of the feed are all present, with unit, manager-level and browser tests. FR-01.38 switch: the base rule in switch.css places the off knob as the mirror of the on state, measured at 390 px on three switches, including the 44 px touch target. FR-01.38 header at 600 px: guard test only, with the terminal and with the chat; I read the existing one-line ellipsis of a long title as fitting, not as cut off. V9 now measures the pill's hit area and its title is unchanged. 'Also fixed' holds: a finished normal read seeds while the chat is only starting, and tests cover both the start for Remote Control and the start with a message. The reconciliation points on code behaviour hold: a grown conversation is read again so that text and verdict change together, a chat with a child keeps its shown conversation without a line, and only a user stop clears the unreplied state. No scope creep found. Two wording notes for the same spec edit, neither a reject reason: (1) L10 says the unit 'says so' if nothing is wrong with the 600 px header, but the spec never states that outcome; (2) L21 and L41 do not mention that the series also ends when the file grew and the chat already has a live item without a process, which the code does and tests. Code-reviewer not invoked.\"\n}",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742",
+          "payload_sha256": "2bff5b5a09da2fa72e555658dcfd8a55bf845902b84cfb5b1b01fc15fcebce25",
+          "payload_reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742",
+          "rejection_reply": "{\n \"stage\": \"spec-compliance\",\n \"reviewed_commit\": \"6974603a3a61bcaabacecf47558abb0601722742\",\n \"verdict\": \"REJECT\",\n \"spec_citations\": [\n  {\n   \"spec_ref\": \".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L20 (What was built: 'No answer from the probe within one second counts as held.')\",\n   \"divergence\": \"The one-second limit (HOLDER_LIMIT_MS) exists only in judged(), which runs on a history read. The later looks await chat.held() with no limit. The probe can take much longer there, because processStartTime allows its child process 15 s. A 'not held' answer that arrives after, for example, 3 s is accepted, and the line is shown, although the spec says such a probe counts as held. The only test of the limit (chat-history-load.test.ts, 'a holder probe that does not answer') covers the read, not a look. No acceptance criterion breaks: a late answer is still a real answer, the file is read after it, and a failed start-time lookup counts as held. Smallest fix: correct the sentence to say that the limit applies to the history read and that a later look waits for the answer. Applying the same limit in look() would also satisfy the sentence, but a stale registration whose lookup is always slow would then never be resolved.\",\n   \"diff_location\": \"server/src/chat/chat-history-rejudge.ts:75\",\n   \"kind\": \"unfaithful\"\n  }\n ],\n \"summary\": \"One divergence, between a statement in 'What was built' and the code; correcting that one spec sentence resolves it. By reading (I ran no tests), all three acceptance criteria are met. FR-01.86: the cut-off judgement, holder check, own-child exemption, later looks, clearing on a user message or running status, and the muted line at the end of the feed are all present, with unit, manager-level and browser tests. FR-01.38 switch: the base rule in switch.css places the off knob as the mirror of the on state, measured at 390 px on three switches, including the 44 px touch target. FR-01.38 header at 600 px: guard test only, with the terminal and with the chat; I read the existing one-line ellipsis of a long title as fitting, not as cut off. V9 now measures the pill's hit area and its title is unchanged. 'Also fixed' holds: a finished normal read seeds while the chat is only starting, and tests cover both the start for Remote Control and the start with a message. The reconciliation points on code behaviour hold: a grown conversation is read again so that text and verdict change together, a chat with a child keeps its shown conversation without a line, and only a user stop clears the unreplied state. No scope creep found. Two wording notes for the same spec edit, neither a reject reason: (1) L10 says the unit 'says so' if nothing is wrong with the 600 px header, but the spec never states that outcome; (2) L21 and L41 do not mention that the series also ends when the file grew and the chat already has a live item without a process, which the code does and tests. Code-reviewer not invoked.\"\n}"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T17:28:27.216447+00:00",
+      "disposition": "Planned and built as small, where this pass does not apply. The unit was raised to medium only after the build, so no plan existed to review beforehand; the code review cascade and the external code review ran on the built diff instead.",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T17:28:27.698875+00:00",
+      "disposition": "Planned and built as small, where this pass does not apply. The unit was raised to medium only after the build, so no plan existed to review beforehand; the code review cascade and the external code review ran on the built diff instead.",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

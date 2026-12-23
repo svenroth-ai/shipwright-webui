@@ -121,6 +121,8 @@ export interface ChatMeta {
   compacting?: boolean;
   /** When the running turn (or the compaction) began, as the server's clock read it (ms since the epoch); absent when nothing runs. */
   turnStartedAt?: number;
+  /** The conversation was read from the session file and its last turn was cut off (absent: not). */
+  interrupted?: boolean;
   /** This Claude Code cannot take a waiting message back (absent: it can, as far as we know). */
   takeBackUnavailable?: boolean;
   /** The server's clock when this meta was made: with `turnStartedAt` the page corrects for a clock that differs from its own (R-8). */

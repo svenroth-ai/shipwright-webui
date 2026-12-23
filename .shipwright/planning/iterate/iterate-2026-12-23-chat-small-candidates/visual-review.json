@@ -1,0 +1,100 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-23-chat-small-candidates",
+    "revision": "a3270241e17c7652fc8b5d543991a0061eb73dd24381f79340e87fd8dbee6cfe",
+    "screens": [
+      {
+        "id": "turn-interrupted",
+        "route": "/tasks/11111111-1111-4111-8111-111111111111",
+        "state": "a chat whose last turn was cut off while a step ran: the muted line This turn was interrupted ends the conversation",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "9fe0b8387e7f52a371642f68d305e39bf9281310633d99965743b2a571f78697",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "9574ed5ec2fde4d1263f5b33381f5388bfc2bb7a6674efec06bbd1342a9b8ff6",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "answered-turn",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "a chat whose last turn ended normally: no interrupted line",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "441e4dcbfe9c9c8c07fb4291f1470f21f6660f826d9c283eefdb45a2f4b612f7",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "fa19205bb3ece741705b923f9cc7b34617c5ecac21fa533e5eb1e498d28f6eb8",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-switches",
+        "route": "/settings/terminal",
+        "state": "Settings with its switches, off and on: every knob sits inside its switch",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "26d840413580d40a8a9523e0fc79474b77de49fc79a1432364a49f9aa9fc789f",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "b80c9e08d8c0d47212f60d09d56d35472a917bfb6cd9a3906638fc880afc722d",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "abd66ac24db5c0f86ef4450b8f547fb223c8c80780136a3598edaeab19d40be7",
+    "verdict": "approve",
+    "scope": "The three screens cover the visible diff: the new interrupted line, the state without it, and the switch knob fix, at 1440 and 390 px. No mockups exist. Limits, not blocking: settings images show only off switches (on is seen at desktop only); the info panel's Remote Control row at 390 px is not pictured; touch emulation at 390 px is not evident. The diff has a browser test for these; I did not check its result. Tablet pictures are out of scope.",
+    "screens": {
+      "turn-interrupted": {
+        "desktop": {
+          "layout": "The line 'This turn was interrupted' is the last element of the conversation, in a dashed muted box as wide as the chat column, below the step summary. No overlap, clipping or horizontal overflow.",
+          "usability": "The line is legible in muted grey and weaker than the user message, as the spec asks. The message field and send button are visible at the bottom; send is dimmed while the field is empty. The off Remote Control knob sits inside its track at the left, vertically centred; the on switch 'Show ignored entries' has its knob inside at the right."
+        },
+        "phone": {
+          "layout": "The line ends the conversation, spans the column within the side margins and fits on one line. Header, tabs and message field fit 390 px with nothing cut off and no sideways overflow.",
+          "usability": "The text is readable and clearly separate from the red step summary above it. The message field and send button are fully visible at the bottom, so continuing the conversation is directly reachable."
+        }
+      },
+      "answered-turn": {
+        "desktop": {
+          "layout": "The conversation ends with the answer 'The helper added one too many. It is fixed.' and no interrupted line is present, as required. The three columns align, with no overlap, clipping or overflow.",
+          "usability": "Question, step summary and answer are legible and clearly ranked. The message field and send button are visible at the bottom of the chat, and the off Remote Control knob sits inside its track."
+        },
+        "phone": {
+          "layout": "The conversation ends with the answer and no interrupted line is present. Title, tabs, chat and message field fit 390 px without clipping or sideways overflow.",
+          "usability": "Text is legible, the active Chat tab is clearly marked, and the message field with its send button is fully visible at the bottom."
+        }
+      },
+      "settings-switches": {
+        "desktop": {
+          "layout": "Both off switches ('Remote Control for every chat' and 'Use GPU acceleration') show the knob fully inside the track, at the left end and vertically centred. The switches align at the right edge of the card, with no clipping or overflow. No on switch is shown on this screen.",
+          "usability": "Labels and explanations are legible, each switch stands beside its label, and the off state is clear from the grey track and left knob. All controls of the section are visible without scrolling."
+        },
+        "phone": {
+          "layout": "The off switch 'Remote Control for every chat' shows its knob fully inside the track, at the left end and vertically centred; the described defect is not present. The card fits 390 px without sideways overflow. The page continues below the bottom navigation, so the GPU switch is outside this picture.",
+          "usability": "Text is legible and the switch is visible beside its label without scrolling. The back button and bottom navigation are visible; the content cut at the bottom navigation is the normal continuation of a scrolling page."
+        }
+      }
+    }
+  }
+}

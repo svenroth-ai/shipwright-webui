@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "feedback": "Findings:\n\n- Category: spec\n  Severity: high\n  File: server/src/test/ci-tablet-touch-gate.test.ts:1-67\n  Finding: The spec explicitly puts \"Running the tablet-touch browser project in CI (a workflow change; the operator decides it separately)\" out of scope, yet this diff adds a test that hard-asserts `.github/workflows/ci.yml` and `.github/scripts/e2e-stack.sh` contain tablet-mode steps, the `fake-claude.mjs` CLI override, exact `if:` counts, etc. No changes to those files appear in this diff, so unless they already contain that exact content the test fails the build \u2014 and even if they do, the test encodes a decision the spec says is not this unit's to make.\n  Suggestion: Delete this test (or reduce it to the one in-scope assertion, e.g. that the `tablet-touch` project exists in playwright.config.ts). If the tablet-CI change lands, it belongs in its own run with its own workflow diff.\n\n- Category: regression\n  Severity: medium\n  File: client/src/styles/switch.css:18-23 (and touch-tablet.css deletion)\n  Finding: The tablet-scoped `transform: none` rule (which excluded `data-screen=\"phone\"` and `data-width=\"compact\"`) is replaced by an unconditional `transform: none` in the base `switch.css` rule. On a phone (touch input, compact width) the halo rule in touch.css apparently relied on a centring transform on `::before` to place the 44 px touch area; the base rule may now override it (depending on specificity/order), shifting the phone's hit area \u2014 precisely the surface spec point 2 is about. The new e2e test only checks the *knob*, not the halo's placement.\n  Suggestion: Either scope the `transform: none` to the non-phone/non-compact context as before, or add an assertion that the phone halo's 44 px area still covers the switch (e.g. `elementFromPoint` probes at \u00b121 px like the V9 pill test).\n\n- Category: edge-case\n  Severity: medium\n  File: server/src/chat/chat-history.ts:174-178 (`b.turn.stopped()` on any user line yielding a notice)\n  Finding: `stopped()` clears `unreplied` for *any* user line that `userText` maps to a notice, not only \"[Request interrupted by user]\". If a wrapper line (e.g. a memory note or other CLI notice) is the last line after a finished-but-unreplied tool result, `unreplied` is wrongly cleared and `lastTurnOpen` returns false for a notice item, so a genuinely cut-off turn (step replied to, Claude never answered) is reported as finished.\n  Suggestion: Only call `stopped()` when the notice text is the known interruption markers, or make `stopped()` a no-op when the notice isn't an interruption.\n\n- Category: edge-case\n  Severity: low\n  File: client/e2e/flows/chat-turn-interrupted.spec.ts:25-30 (`seedUnanswered`)\n  Finding: The response is cast without validation: if the API returns an error body, `task.cwd` is undefined and `path.join` throws an opaque TypeError rather than a useful failure. Minor test robustness.\n  Suggestion: Assert the fetched body has `cwd`/`sessionUuid` before using it.\n\n- Category: test\n  Severity: low\n  File: client/e2e/flows/chat-phone-header-guards.spec.ts:8-16 (`knob`)\n  Finding: The knob geometry is computed from the `::before` computed style, but if the switch's `--switch-thumb`/inset or border differ from the assumed 1px border, `parseFloat(own.borderLeftWidth)` is read correctly \u2014 fine \u2014 yet the test never asserts the knob's size matches the visible track assumption; a broken CSS (e.g. thumb larger than track minus insets) would still pass the \"inside\" check if right/left go negative... actually those are asserted \u2265 0. This one is acceptable; the remaining gap is that `expectKnobInPlace` clicks the switch twice in Settings and relies on the click landing on the switch itself \u2014 if the 44 px halo overlaps an adjacent control on a 390 px screen, the test would click the wrong element only silently if the wrong element toggles the same switch. Low risk; add `toBeChecked` after the second click (already present via `not.toBeChecked`). No change required.\n\nThe server-side interrupted-turn machinery (cutoff state, holder probe, rejudge series, loadHistory gating) is well covered by real behaviour tests including error, timeout, and race paths, and matches the spec's conditions (muted line, no second line after a user stop, clears on new turn). The stale V9 pill test is correctly reworked to measure the hit area, and the tablet-touch project registration is in place.\n\nOverall: ship-with-fixes \u2014 the out-of-scope CI gate test must go (or be proven green by the workflow files it asserts against), and the phone halo regression risk should be verified before merge.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "openrouter",
+      "status": "success"
+    },
+    "openai": {
+      "feedback": "1. **Category** spec \u00b7 **Severity** high \u00b7 `server/src/test/ci-tablet-touch-gate.test.ts:37`  \n   **Finding** The new test requires the tablet project to run in the CI merge gate, which the specification explicitly leaves to the operator. On the unchanged workflow, the test fails because the required tablet step is absent.  \n   **Suggestion** Remove this CI contract test from the change and leave it to the separate workflow decision.\n\n2. **Category** bug \u00b7 **Severity** medium \u00b7 `server/src/chat/chat-history-rejudge.ts:72`  \n   **Finding** A delayed recheck can show an interruption notice beneath the wrong turn. If the page loads unanswered message A and an external process then answers A and writes message B before exiting, the rechecks eventually classify B as interrupted. They publish only the notice, so the page still displays A as the last message.  \n   **Suggestion** Refresh the displayed history and its pagination cursor before publishing a verdict for a changed transcript. Apply the refreshed history and verdict together.\n\n3. **Category** spec \u00b7 **Severity** medium \u00b7 `server/src/chat/chat-history-cutoff.ts:46`  \n   **Finding** A tool result itself sets the interruption flag. A transcript ending with `user \u2192 tool_use \u2192 successful tool_result` therefore shows the notice even though the user received a response and the step has a result. The specification identifies unanswered user messages and steps without results as the interruption cases.  \n   **Suggestion** Treat a matched tool result as resolving its step and base the notice on an unanswered user message or a step that still lacks a result.\n\n4. **Category** test \u00b7 **Severity** low \u00b7 `client/e2e/flows/V9-mobile-a11y-guards.spec.ts:148`  \n   **Finding** Probing only 21 px above and below the center lets a centered 43 px hit target pass, weakening the original 44 px minimum.  \n   **Suggestion** Assert that the computed pseudo-element geometry provides at least 44 CSS pixels of hit area and retain the hit-test probes to catch clipping or overlap.\n\n**Ship-with-fixes.** Remove the out-of-scope CI requirement and correct the interruption verdict before merging. The workspace shell was blocked, so this review used the supplied diff and specification summary. I could not inspect `ac.json` or run the tests.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-23-chat-small-candidates",
+    "at": "2026-12-23T17:10:32.466626+00:00"
+  },
+  "verdicts": {
+    "glm": "revise",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "success",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=revise, openai=revise"
+  }
+}

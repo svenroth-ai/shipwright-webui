@@ -1,0 +1,25 @@
+{
+ "stage": "doubt",
+ "gating": "advisory-must-address",
+ "reviewed_commit": "6974603a3a61bcaabacecf47558abb0601722742",
+ "trigger": "async / concurrency",
+ "doubts": [
+  {
+   "severity": "low",
+   "lens": "boundary & contract",
+   "claim_under_doubt": "The line is only said when 'the conversation is the one the chat shows' (header of chat-history-rejudge.ts), so items and verdict always arrive together.",
+   "disproof_attempt": "Growth is detected only by comparing the LAST item (`lastOf` in chat-history-load.ts). A step with two parallel tool calls a and b, neither with a result, is seeded: finish() shows both as 'error', and the last item is b. A foreign Claude appends only the result of a, then dies. Builder.result() patches a in place and adds no item, so `last` is still b. The turn is still cut off and nobody holds the session, so look() takes the `!held` branch and calls interrupted() without reread(). The line itself is true, but a stays shown as failed although the file holds its successful result. The same happens when b already had its result at the seed and a gets its result later. The display corrects itself when the chat entry is made again. Derived from reading the code, not run.",
+   "file": "server/src/chat/chat-history-rejudge.ts",
+   "what_would_resolve_it": "Optional: include the settled state of the last step's tools (or of all tool items) in `lastOf`. Or accept it in writing: the verdict is correct, only one step's mark is stale, and it needs parallel calls plus a foreign writer that dies between two results."
+  },
+  {
+   "severity": "low",
+   "lens": "hidden coupling & blast radius",
+   "claim_under_doubt": "Replacing the seed does not disturb a page that has loaded older messages.",
+   "disproof_attempt": "For a file larger than the 2 MB window, or one over the item cap, growth moves the start of the window, so the fresh snapshot can carry a new `olderBefore`. useOlderPages keys its pages on task|token|before and drops all loaded older sections on a new pair. A user reading older messages at the moment of the look loses them and has to load them again. Nothing is duplicated, lost for good or paged from a stale cursor: cursor and items change in one snapshot, and an answer in flight for the old chain is ignored.",
+   "file": "client/src/components/chat/useOlderPages.ts",
+   "what_would_resolve_it": "A written acceptance is enough. Discarding the chain is the documented behaviour and the safe choice; it can happen at most four times per chat entry."
+  }
+ ],
+ "summary": "Nothing of medium severity or above remains in this delta. Two low doubts, both can be answered by a written rebuttal. Reviewed by reading only; no tests were run. Attacked along concurrency & ordering, boundary & contract, hidden coupling and reversibility. These orderings did not break it: (1) Live item or child appearing during the re-read: mayRead() is checked again after the read and session.seed() refuses on hasLiveItem, both in the same synchronous step as the swap. (2) Page attach during the re-read: fresh() waits for the in-flight read, so the page gets the new seed; pages already attached get a full snapshot. (3) Start during the re-read: start() waits for `pending`; a re-read that begins after that wait can only seed before a child exists, and `running` or a user message clears the flag. (4) Stop or discard during the look or the re-read: `stopped` and `cancelled` block the seed, watch() and the re-arm, and stop() clears the armed timer. (5) Timer survival: arm() clears first, and `looks` is never reset, so at most four looks run per entry; watch() refuses at the bound. (6) Failed, absent or timed-out re-read: it returns before state, seed or schedule() are touched, so there is no warning, no retry timer and the shown conversation stays. (7) File growing between the look and the re-read, or between the re-read and its verdict: judged() re-checks time, size and holder, and otherwise asks for another look. (8) Kept 'Not sent' messages across the swap: the tail is rebuilt from the store, which take-back updates, so a removed message does not come back and a kept one can still be handed back. (9) Older cursor: set together with the items in the same seed."
+}

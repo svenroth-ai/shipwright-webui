@@ -15,8 +15,11 @@ input.sw-switch[type="checkbox"] {
 input.sw-switch[type="checkbox"]::before {
   content: "";
   position: absolute;
-  top: var(--switch-inset, 2px);
-  left: var(--switch-inset, 2px);
+  /* inside the 1px border: 1px leaves the same 2px to the edge as at the "on" end */
+  top: var(--switch-inset, 1px);
+  left: var(--switch-inset, 1px);
+  /* a role="switch" input also gets touch.css's 44px halo on ::before, whose centring transform would push the knob off its track */
+  transform: none;
   width: var(--switch-thumb, 27px);
   height: var(--switch-thumb, 27px);
   border-radius: 50%;

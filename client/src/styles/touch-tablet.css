@@ -96,9 +96,6 @@ html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) 
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) input.sw-switch[type="checkbox"]::after { left: -6px; right: -6px; }
 /* switch ROWS keep their 44px pitch (stacked rows: two areas must not overlap); only the switch is painted small */
 
-/* a role="switch" input also gets touch.css's halo ::before, whose transform pushes the unchecked knob off its track */
-html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) input.sw-switch[type="checkbox"]:not(:checked)::before { transform: none; }
-
 /* ── rows: file tree and outputs. The row is the touch area. ─────── */
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .ft-node { min-height: 32px; }
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .ft-node::before { content: none; }

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { TABLET_SCOPE } from "../lib/tabletScope";
 
 const css = readFileSync(path.join(__dirname, "touch-tablet.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const switchCss = readFileSync(path.join(__dirname, "switch.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const index = readFileSync(path.join(__dirname, "..", "index.css"), "utf8");
 const rule = (selector: string) => css.split("}").find((r) => r.includes(selector)) ?? "";
 
@@ -48,7 +49,9 @@ describe("tablet density stylesheet", () => {
 
   // @covers FR-01.38
   it("keeps the unchecked knob of a switch on its track", () => {
-    expect(rule("input.sw-switch[type=\"checkbox\"]:not(:checked)::before")).toMatch(/transform: none/);
+    // The base rule of switch.css does it for every switch; a role="switch" input also gets touch.css's halo ::before.
+    const base = switchCss.split("}").find((r) => r.trim().startsWith("input.sw-switch[type=\"checkbox\"]::before")) ?? "";
+    expect(base).toMatch(/transform: none/);
   });
 
   // @covers FR-01.38
