@@ -90,6 +90,8 @@ class Builder {
   private n = 0;
   private unreplied = false; // a step's result stands there and Claude has said or done nothing since
   private unrepliedBeforeUser = false;
+  private ended = false; // Claude ended the turn itself (`stop_reason`), whatever it wrote
+  private endedBeforeUser = false;
   private readonly local = new Set<number>(); // indexes of the user items that are a local command which printed
 
   /** The next items belong to the line at this byte offset. */
@@ -108,12 +110,15 @@ class Builder {
     while (this.items[i]?.kind === "notice") i--;
     if (this.items[i]?.kind !== "user") return;
     this.local.add(i);
-    this.unreplied = this.unrepliedBeforeUser;
+    this.unreplied ||= this.unrepliedBeforeUser; // a step's result may have come in between
+    this.ended ||= this.endedBeforeUser;
   }
 
   user(text: string, ts: number, images: string[] = []): void {
     this.unrepliedBeforeUser = this.unreplied;
+    this.endedBeforeUser = this.ended;
     this.unreplied = false;
+    this.ended = false;
     const body = text.length > CHAT_LIMITS.textChars ? clip(text, CHAT_LIMITS.textChars) : text;
     this.items.push({ kind: "user", id: this.id(), text: body, ts, ...(images.length > 0 ? { images } : {}), ...(body !== text ? { truncated: true } : {}) });
   }
@@ -132,8 +137,11 @@ class Builder {
   }
 
   /** A result whose call is not in this read (it fell before the cut) is dropped, never shown as an orphan (E-3). */
+  turnEnded(): void { this.ended = true; this.unreplied = false; }
+
   result(useId: string, content: unknown, isError: boolean): void {
     this.unreplied = true;
+    this.ended = false;
     const at = this.tools.get(useId);
     const item = at === undefined ? undefined : this.items[at];
     if (item?.kind !== "tool" || item.status !== "running") return;
@@ -184,7 +192,7 @@ class Builder {
    * turn, E-10); in an older section its result is elsewhere, so it is finished and says so, never failed.
    */
   finish(endsAtFileEnd: boolean): void {
-    if (endsAtFileEnd) this.cutOff = this.lastTurnCutOff() || this.unreplied; // before the loop below settles the open calls
+    if (endsAtFileEnd) this.cutOff = !this.ended && (this.lastTurnCutOff() || this.unreplied); // before the loop below settles the open calls
     for (const i of this.items) {
       if (i.kind !== "tool" || i.status !== "running") continue;
       if (endsAtFileEnd) i.status = "error";
@@ -220,7 +228,11 @@ function addUser(b: Builder, o: Rec, now: number, typed = false): void {
   if (texts.length > 0) emit(texts.join("\n"));
 }
 
+/** The stop reasons with which Claude ends a turn itself. */
+const TURN_ENDS = ["end_turn", "stop_sequence"];
+
 function addAssistant(b: Builder, o: Rec): void {
+  if (TURN_ENDS.includes(str((o.message as Rec | undefined)?.stop_reason))) b.turnEnded();
   const content = (o.message as Rec | undefined)?.content;
   if (typeof content === "string") { b.replied(); return b.text("assistant_text", content); }
   if (!Array.isArray(content)) return;

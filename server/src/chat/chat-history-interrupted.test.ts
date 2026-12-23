@@ -76,6 +76,26 @@ describe("a cut off last turn", () => {
   });
 
   // @covers FR-01.86
+  it("keeps the result of a step that came in between a local command and its output", () => {
+    const [command, output] = [user("<command-name>/status</command-name>"), user("<local-command-stdout>fine</local-command-stdout>")];
+    expect(cut([user("q"), asst([tool("a")]), command, result("a"), output])).toBe(true);
+  });
+
+  // @covers FR-01.86
+  it("is not a turn Claude ended itself, even with nothing but thinking to show for it", () => {
+    const thinking = (stop_reason: string | null) => ({ type: "assistant", message: { id: "msg_2", role: "assistant", stop_reason, content: [{ type: "thinking", thinking: "hm" }] } });
+    const step = [user("q"), asst([tool("a")]), result("a")];
+    for (const reason of ["end_turn", "stop_sequence"]) {
+      expect(cut([...step, thinking(reason)])).toBe(false);
+      expect(cut([user("q"), thinking(reason)])).toBe(false);
+      expect(cut([user("q"), thinking(reason), user("<command-name>/cost</command-name>"), user("<local-command-stdout>x</local-command-stdout>")])).toBe(false);
+      expect(cut([user("q"), thinking(reason), user("and now?")])).toBe(true);
+    }
+    expect(cut([...step, thinking(null)])).toBe(true);
+    expect(cut([...step, thinking("tool_use")])).toBe(true);
+  });
+
+  // @covers FR-01.86
   it("is never read from an older section, whose end is not the end of the file", () => {
     expect(cut([user("q")], { endsAtFileEnd: false })).toBe(false);
   });
