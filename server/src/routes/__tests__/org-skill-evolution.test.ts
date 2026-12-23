@@ -78,3 +78,19 @@ it("refuses a legacy draft without a prompt review while retaining rollback", as
   expect(mixed.current.token).toBe(token);
   expect(mixed.draft).toBeUndefined();
 });
+
+
+// @covers FR-01.83
+it("validates scoped consolidation, explicit review and the backend capability before forwarding", async () => {
+  const scope = "personal";
+  const lesson = { decision: "learning.weekly-summary", hash };
+  const state = { scope, available: [{ ...lesson, text: "Put the decision before background." }], active: [] };
+  const { post, run } = fixture(success({ ...base, consolidation: state }),
+    success({ ...base, consolidation: { ...state, active: [{ token, valid: true, rules: 1, unavailable: [] }] } }));
+  expect((await post({ action: "consolidation-status", scope }, "cross-site")).status).toBe(403);
+  expect((await post({ action: "consolidation-prepare", scope, lessons: [{ ...lesson, text: "injected" }] })).status).toBe(400);
+  expect((await post({ action: "consolidation-activate", scope, token, reviewed: false })).status).toBe(400);
+  expect((await post({ action: "consolidation-status", scope })).status).toBe(200);
+  expect(run.mock.calls[0]?.[2]).toMatchObject({ requiredCommandUsage: "skill evolve <id> --stdin (consolidation)", timeoutMs: 30000 });
+  expect((await post({ action: "consolidation-activate", scope, token, reviewed: true })).status).toBe(200);
+});

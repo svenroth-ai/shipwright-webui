@@ -276,6 +276,37 @@ Claude reviews the chosen learning, skill instructions and relevant skill
 files. Only use material appropriate for model review. Generating a
 suggestion is separate from reviewing a learning or enabling an output check.
 
+## Review several confirmed learnings together
+
+In the assistant's skill area, choose **Improve from confirmed learnings**. Choose
+who should use the guidance, then select up to six personal learnings whose
+original observations are still available. The list includes earlier approvals.
+Finding a learning is free. Preparing a suggestion and auditing the result use
+the assistant's existing budget, up to USD 1 estimated in total, after you select
+**Prepare suggestion**. An ordinary learning approval does not call Claude.
+
+Review the exact guidance and each synthetic example before applying it. A pure
+step includes its code and exact expected results. Existing step examples and
+new step examples run in isolation. Check judgement and exceptions against the
+examples yourself. Use the separate output-check flow to enforce conditions on a
+completed submission. If the suggestion reports a conflict, clarify the rule or
+exception in a new, explicitly approved learning and select the corrected guidance.
+An unresolved suggestion cannot be applied.
+
+Personal is the default. Shared guidance requires confirmation for the listed
+Leadwright assistants, and is delivered in their managed sessions. The original
+skill file, external users, assistant rights and stage stay as they were. Use
+**Create a skill from learnings** for a Watcher that uses the built-in skill.
+Organisation-wide rules stay in the shared profile. Plugin reviews stay separate.
+
+A managed session checks the supporting decisions when it loads the guidance.
+When evidence becomes unavailable, the affected rule stops loading. In the same
+dialog, remove unavailable guidance and prepare a new suggestion from remaining
+authorised learnings, or confirm **Undo latest activation** to remove the last
+batch. Removing one rule keeps independently supported rules. Sessions that
+already received instructions retain their previous context. A deterministic step
+rechecks access when it runs. The source learnings and original skill are kept.
+
 ## Observe work and review messages
 
 Open an assistant and choose **Manage observation access**. For each client,

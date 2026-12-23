@@ -7,6 +7,7 @@ import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
 import { requireChartLead } from "./org-chart-lead-guard.js";
 import { createCliReadLimiter } from "./org-cli-read-gate.js";
 import type { SkillWriteRouteDeps } from "./org-skill-write.js";
+import { consolidationReply, consolidationRequest } from "./org-skill-consolidation.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 
 const object = (value: unknown): Record<string, unknown> | null =>
@@ -79,20 +80,33 @@ export function registerSkillEvolutionRoute(app: Hono, deps: SkillWriteRouteDeps
     const id = c.req.param("leadId");
     const gate = requireChartLead(c, id, deps);
     if (!gate.ok) return gate.response;
-    const request = requestOf(await c.req.json().catch(() => null));
+    const raw = await c.req.json().catch(() => null);
+    const request = requestOf(raw) ?? consolidationRequest(raw);
     if (!request) return c.json({ error: "invalid_evolution" }, 400);
     const args = ["skill", "evolve", id];
+    const reading = request.action === "status" || request.action === "consolidation-status";
+    const preparing = request.action === "prepare" || request.action === "consolidation-prepare";
     const execute = () => run(deps.leadwrightCheckoutRoot, args, {
-      leadsRoot: deps.leadsRoot, requiredCommandUsage: request.action === "activate" || request.action === "prepare" ? "skill evolve <id> --stdin (audit required)" : "skill evolve <id> --stdin",
-      timeoutMs: request.action === "status" ? 30_000 : 255_000, input: { evolution: request },
+      leadsRoot: deps.leadsRoot, requiredCommandUsage: "scope" in request ? "skill evolve <id> --stdin (consolidation)" : request.action === "activate" || request.action === "prepare" ? "skill evolve <id> --stdin (audit required)" : "skill evolve <id> --stdin",
+      timeoutMs: reading ? 30_000 : 255_000, input: { evolution: request },
     });
-    const slot = request.action === "prepare"
+    const slot = preparing
       ? await prepares.run(JSON.stringify([id, request]), execute) : { ok: true as const, value: await execute() };
     if (!slot.ok) return c.json({ error: "evolution_busy" }, 429);
     if (slot.value.kind === "transport_failed" && slot.value.code === "command_unsupported") return c.json({ error: "skill_evolution_unavailable" }, 503);
     const result = answerCliOutcome(c, slot.value, args,
-      (reply) => (reply.id === undefined || reply.id === id) ? evolutionOf(reply.evolution, request, id) : null,
-      { checkId: false, write: request.action !== "status", tag: "org-skill-evolution" });
+      (reply) => {
+        if (reply.id !== undefined && reply.id !== id) return null;
+        if (!("scope" in request)) return evolutionOf(reply.evolution, request, id);
+        const value = object(reply.evolution);
+        if (!value || !text(value.skill, 300) || !Array.isArray(value.affected) || value.affected.length > 128 ||
+            !value.affected.includes(id) || !value.affected.every((owner) => text(owner, 128) && LEAD_ID_RE.test(owner)) ||
+            new Set(value.affected).size !== value.affected.length ||
+            (request.scope === "personal" && value.affected.length !== 1)) return null;
+        const consolidation = consolidationReply(value.consolidation, request);
+        return consolidation ? { skill: value.skill, affected: value.affected, consolidation } : null;
+      },
+      { checkId: false, write: !reading, tag: "org-skill-evolution" });
     return result.ok ? c.json(result.value, 200, { "Cache-Control": "no-store" }) : result.response;
   });
 }
