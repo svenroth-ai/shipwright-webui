@@ -12,6 +12,7 @@ export const NO_ANSWER_AFTER_MS = 10_000;
 export const NOTE_TEXT = {
   already_started: "Claude has already started on this message",
   unavailable: "Claude Code could not take this message back",
+  busy: "This message is being restored on another page",
 } as const;
 
 /** `textId`: the element with the message's text, which describes the two buttons. */

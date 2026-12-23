@@ -3,7 +3,7 @@
  * quiet note under a bubble, and puts a handed-back message into the field - only while no send is in flight, waiting
  * or unconfirmed, so a hand-back never becomes part of another send - then tells the server it has it. A message's text
  * goes into the field once. A hand-back not yet put there is dropped with the connection: the server has released it
- * and the message stays "Not sent".
+ * and the message stays "Not sent". So is one whose message is removed while it waits for the field.
  */
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
 
@@ -12,7 +12,8 @@ import type { useChatDraft } from "./useChatDraft";
 import type { ChatSocket } from "./useChatSocket";
 import { useMediaQuery } from "./useMediaQuery";
 
-type Note = "already_started" | "unavailable";
+/** `busy`: only for a "Not sent" message, whose hand-back is reserved. */
+type Note = "already_started" | "unavailable" | "busy";
 /** `waiting`: the bubble still waited when the note came (it goes when that ends); else it stays until that turn is over. */
 interface NoteState { result: Note; waiting: boolean; turns: number }
 
@@ -81,17 +82,21 @@ export function useTakeBack({ taskId, sock, draft, blocked }: Args) {
       if (byKeyboard.current.delete(reply.id) && reply.result === "taken" && !coarse) setFocusKey((k) => k + 1);
       if (reply.handback) {
         if (applied.current.has(reply.id)) acks.current.add(reply.id); // already in the field: only say so again
-        else handbacks.current.set(reply.id, reply.handback);
+        else if (ready) handbacks.current.set(reply.id, reply.handback); // not ready: the socket is gone, the server has released it
         setArrived((n) => n + 1);
-      } else if (reply.result === "already_started" || reply.result === "unavailable") {
-        const item = state.items.find((i) => i.id === reply.id);
-        const note: NoteState = { result: reply.result, waiting: item?.kind === "user" && item.queued === true, turns: state.turnsEnded };
-        setNotes((all) => ({ ...all, [reply.id]: note }));
+        continue;
       }
+      if (reply.result === "taken") { handbacks.current.delete(reply.id); continue; } // removed: a held hand-back is not wanted any more
+      const item = state.items.find((i) => i.id === reply.id);
+      if (reply.result === "busy" && !(item?.kind === "user" && item.takenBack === "kept")) continue;
+      const note: NoteState = { result: reply.result, waiting: item?.kind === "user" && item.queued === true, turns: state.turnsEnded };
+      setNotes((all) => ({ ...all, [reply.id]: note }));
     }
-  }, [state.takeBacks, state.items, state.turnsEnded, coarse]);
+  }, [state.takeBacks, state.items, state.turnsEnded, coarse, ready]);
 
   useEffect(() => {
+    if (handbacks.current.size === 0) return;
+    for (const i of state.items) if (i.kind === "user" && i.takenBack === "hidden") handbacks.current.delete(i.id); // removed on another page
     if (blocked || handbacks.current.size === 0) return;
     const all = Array.from(handbacks.current);
     handbacks.current.clear();
@@ -101,7 +106,7 @@ export function useTakeBack({ taskId, sock, draft, blocked }: Args) {
     for (const [id] of all) { acks.current.add(id); applied.current.add(id); }
     if (!coarse) setFocusKey((k) => k + 1); // never raise a touch keyboard by itself
     setArrived((n) => n + 1);
-  }, [arrived, blocked, draft, coarse]);
+  }, [arrived, blocked, draft, coarse, state.items]);
 
   // The server is told once the socket can carry it; until then the message stays "Not sent" there.
   useEffect(() => {
@@ -118,7 +123,7 @@ export function useTakeBack({ taskId, sock, draft, blocked }: Args) {
 
   const noteFor = (item: Extract<ChatItem, { kind: "user" }>): Note | null => {
     const note = notes[item.id];
-    if (!note || item.takenBack !== undefined) return null;
+    if (!note || item.takenBack === "hidden" || (item.takenBack === "kept") !== (note.result === "busy")) return null;
     const shown = note.waiting ? item.queued === true : note.turns === state.turnsEnded;
     return shown ? note.result : null;
   };
