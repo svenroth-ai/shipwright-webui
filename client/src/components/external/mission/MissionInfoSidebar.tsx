@@ -32,6 +32,7 @@ import type { MissionAgents } from "../../../hooks/useMissionAgents";
 import { MissionInfoPanel } from "./MissionInfoPanel";
 import { MissionSegmented } from "./MissionSegmented";
 import { SidebarSplitter } from "./SidebarSplitter";
+import { useStepPanel } from "../stepDetailSlot";
 import type { RightSegment } from "../compactPane";
 import { usePhoneSegmentCarry } from "../../../hooks/usePhoneSegmentCarry";
 
@@ -45,6 +46,9 @@ export interface SidebarEmbed {
   headless?: boolean;
   /** Desktop/tablet: hides the card (the shell owns the collapsed state). */
   onCollapse?: () => void;
+  /** Whether the card is on screen (the shell's collapse state) and the way to change it. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** Tree highlight: the project path of the viewer tab in front (null = none). */
   onActivePathChange?: (path: string | null) => void;
 }
@@ -112,7 +116,17 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
     if (host) host.onSegmentChange(s === "folders" ? "files" : s);
     else layout.setSegment(s);
   };
+  // The selected chat step takes the Viewer while there is room for this panel beside the chat.
+  const step = useStepPanel({
+    place: embed ? "home" : "mission",
+    available: embed ? !embed.headless && embed.open !== undefined : !phone && !compact,
+    open: embed ? Boolean(embed.open) : !collapsed,
+    setOpen: (next) => (embed ? embed.onOpenChange?.(next) : setCollapsed(!next)),
+    segment: host ? (host.segment === "files" ? "folders" : host.segment) : layout.segment,
+    setSegment: (s) => setSeg(s as MissionSidebarSegment),
+  });
   const openTarget = (t: ViewerTarget) => {
+    step.dismiss();
     open(t);
     setSeg("viewer");
   };
@@ -126,6 +140,7 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
   };
   useEffect(() => {
     if (!request) return;
+    step.dismiss();
     setTarget(request.target);
     addTab(request.target);
     setFocusKey(request.nonce);
@@ -137,6 +152,7 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
   const docRequest = docs?.request ?? null;
   useEffect(() => {
     if (!docRequest) return;
+    step.dismiss();
     const t = docTarget(docRequest.key, docRequest.label);
     setTarget(t);
     addTab(t);
@@ -188,11 +204,13 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
       <ViewerTabBar
         paths={tabs.map((t) => t.path)}
         activePath={target?.path ?? null}
-        onActivate={(p) => setTarget(tabs.find((x) => x.path === p) ?? target)}
-        onClose={closeTab}
+        onActivate={(p) => { step.dismiss(); setTarget(tabs.find((x) => x.path === p) ?? target); }}
+        onClose={(p) => { step.dismiss(); closeTab(p); }}
         labels={docLabels}
       />
-      <div className="min-h-0 flex-1">{viewer}</div>
+      {step.shown && <div ref={step.hostRef} className="chat-step-host flex min-h-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0" data-testid="chat-step-host" />}
+      {/* The viewer stays mounted behind the step detail, so it returns as it was. */}
+      <div className={step.shown ? "hidden" : "min-h-0 flex-1"}>{viewer}</div>
     </>
   );
   const segmented = (
