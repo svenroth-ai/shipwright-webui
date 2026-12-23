@@ -39,6 +39,7 @@ export class FakeChatChild extends EventEmitter {
 
   emitExit(code: number | null, signal: NodeJS.Signals | null = null): void {
     this.emit("exit", code, signal);
+    this.emit("close", code, signal);
   }
 
   /** One CLI stdout line. */
