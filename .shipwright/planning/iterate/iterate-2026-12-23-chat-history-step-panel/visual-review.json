@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-23-chat-history-step-panel",
-    "revision": "1b1267a372cc82cd53c07d01db163fd5f7f6a528ccf16994203f30aed1b42ebf",
+    "revision": "ed63b7d40c9787d3e8d6904c0cfe51d8e853b33d5b7d9a9484ff0c7d3cf0ad29",
     "screens": [
       {
         "id": "older-offer",
@@ -12,7 +12,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "4d7d61edc3492a07477221a131abc53ae4e7d20c7030a0a2d5741eefd5ca9e87",
+            "built": "e1ca277189f820fc118958c483e7ac56c84dc7bc521aeb57a1a193f76e79b405",
             "console_errors": 0
           },
           "phone": {
@@ -48,12 +48,12 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "ee724c5daee7305ce48211bce102f6903577afe9b14d9e5791437f87152bf87d",
+            "built": "a69c89c0c4b37213b99de6cb2a9fdd0d609e63e35a5e0c5ba92bd5be78359395",
             "console_errors": 0
           },
           "phone": {
             "width": 390,
-            "built": "7c6cad7dddb367025f3108163fc9f6d3df55db652b95161c3db70dd60f91a3c0",
+            "built": "cbf104b52d654615e61b73684210f246ff40dbdfbbc714350bf031d67ecfadb9",
             "console_errors": 0
           }
         }
@@ -89,7 +89,7 @@
           },
           "phone": {
             "width": 390,
-            "built": "2c078145d532dc409e36667aa97d2bb32a3a62f3f9835e2bbb5f8da75504d639",
+            "built": "a093dc0b0ed0b9cea67c8a6d03fb28cda3e237a584fd23dfe7c171329e682131",
             "console_errors": 0
           }
         }
@@ -120,12 +120,12 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "22f6c55c76ba55054895c8b077a49745e355686fed0d43702418021168425927",
+            "built": "785b5a025e4b02e4312f0b9e329e04190c19512a94047a8d74537020b59482c4",
             "console_errors": 0
           },
           "phone": {
             "width": 390,
-            "built": "1f4cc8df0bef477cc461dbeac4bbdb4654113fbd377e3c9868bae60648acfa45",
+            "built": "6c1a73451aa4407a5383017cb8eeb30fca208855863e956c2dafd1ed3c7085c0",
             "console_errors": 0
           }
         }
@@ -151,88 +151,88 @@
     ]
   },
   "review": {
-    "digest": "e699888f0924ef126590b1529ef3b7e6c6a6b19c19d4c251a7d6f1e761c20d79",
+    "digest": "52207a4fdb0b84e139aceb99127e5f82c2e8bc392090661c33234031f0007a81",
     "verdict": "approve",
     "scope": "The eight screens show their declared states and cover older messages, step and agent detail (panel and in place), the strip and the stop button. Loading, failed read, history changed and the light appearance are covered only by supplementary pictures, not by the bundle. Visually unverified: failed step detail, the cut/dropped/released/missing notes, a long scrolling result, light on a phone; not blocking, judged from code. No designs exist.",
     "screens": {
       "older-offer": {
         "desktop": {
-          "layout": "The outlined button is centred at the top of the feed, above the first message, with clear spacing. No clipping or overflow in the three columns.",
-          "usability": "The label 'Show older messages' is plain and high contrast. The quiet outline does not compete with the message field, which stays visible at the bottom."
+          "layout": "The outlined button is centred at the top of the feed above the first message. The three columns show no clipping or overflow.",
+          "usability": "'Show older messages' is plain and high contrast, and does not compete with the message field at the bottom."
         },
         "phone": {
-          "layout": "The button is centred under the tab bar, the conversation follows directly, and there is no horizontal overflow at 390.",
-          "usability": "The button is about 44 px high with larger text, easy to tap and legible. The composer stays reachable."
+          "layout": "The button is centred under the tab bar with the conversation directly below. No horizontal overflow at 390.",
+          "usability": "The button is about 44 px high with larger text, easy to tap. The composer stays reachable."
         }
       },
       "older-loaded": {
         "desktop": {
-          "layout": "Two earlier exchanges stand above the original one with the same spacing and bubble style; no visible seam or gap. The offer is gone.",
-          "usability": "The conversation reads continuously from the first question to the summary. The message field is unchanged and reachable."
+          "layout": "Two earlier exchanges stand above the original one with the same spacing and bubble style. No visible seam or gap; the offer is gone.",
+          "usability": "The conversation reads continuously from the first question to the summary, and the message field is unchanged."
         },
         "phone": {
-          "layout": "All three exchanges fit with consistent spacing, nothing is clipped, and the offer is gone.",
-          "usability": "Text is legible and the order is clear. The composer stays in place."
+          "layout": "All three exchanges fit with even spacing, nothing is clipped, and the offer is gone.",
+          "usability": "Text is legible, the order is clear and the composer stays in place."
         }
       },
       "older-nothing": {
         "desktop": {
-          "layout": "The small muted note 'Nothing to show in this part.' sits centred directly above the retained button; nothing overlaps.",
-          "usability": "The note is readable on the dark ground and the kept button makes the next action clear."
+          "layout": "The muted note 'Nothing to show in this part.' sits centred directly above the retained button without overlap.",
+          "usability": "The note is readable on the dark ground, and the kept button makes the next action clear."
         },
         "phone": {
-          "layout": "Note and button are stacked and centred under the tabs with no clipping; the conversation moves down slightly.",
+          "layout": "Note and button are stacked and centred under the tabs; nothing is clipped.",
           "usability": "The note is small but legible, and the button keeps its height of about 44 px."
         }
       },
       "step-detail-files": {
         "desktop": {
-          "layout": "The Viewer segment is active and the detail fills the panel: title, 'Bash - Done', Input block, Result block with Copy. No overflow, and the dark ground fills the panel to the bottom.",
-          "usability": "The selected step is marked in the chat by bold, underlined text. Command and output are legible in monospace; Close and Copy are visible at the right edge."
+          "layout": "Viewer is active and the detail fills the panel: title, 'Bash - Done', Input block, Result block with Copy. No overflow; the dark ground reaches the bottom of the panel.",
+          "usability": "The selected step is marked in the chat by bold, underlined text. Command and output are legible; Close and Copy are visible at the right edge."
         },
         "phone": {
-          "layout": "The detail opens as a bordered card directly under its step line, with the other steps following below. It fits the width. The user bubble at the top is only partly scrolled out of view.",
-          "usability": "Step rows are spaced for touch and the close control is 44x44 by the CSS. Copy is visible, text is legible, and the composer is not covered."
+          "layout": "The detail opens as a bordered card directly under its step line and fits the width, with the other steps below. The user bubble at the top is only partly scrolled out of view.",
+          "usability": "Step rows are spaced for touch and the close control is 44x44 by the CSS. Copy is visible and the composer is not covered."
         }
       },
       "step-detail-mission": {
         "desktop": {
-          "layout": "The same detail appears in the Mission tab's Viewer beside the chat, with identical structure, no clipping, and the Mission column intact.",
+          "layout": "The same detail appears in the Mission tab's Viewer beside the chat with identical structure. No clipping; the Mission column is intact.",
           "usability": "The selection carried over: the step is still marked in the chat and the Viewer is in front. Close and Copy are reachable."
         },
         "phone": {
-          "layout": "This is the Mission tab with its status card and session preview. As declared, a phone has neither chat nor step detail here. No overflow.",
-          "usability": "Content is legible, the Chat tab is one tap away, and no empty detail host or stray panel appears."
+          "layout": "The Mission tab with its status card and session preview. As declared, a phone has neither chat nor step detail here. No overflow.",
+          "usability": "Content is legible, the Chat tab is one tap away, and no empty detail host appears."
         }
       },
       "agent-detail-finished": {
         "desktop": {
-          "layout": "Clear order: title, 'Agent - Done', kind and step count, Task, Recent steps, Result. The formatted heading and list sit inside the bordered result block without overflow.",
+          "layout": "Clear order: title, 'Agent - Done', kind and step count, Task, Recent steps, Result. The formatted heading and list stay inside the result block.",
           "usability": "Section labels make it easy to scan and the result is rendered as formatted text as R-1 requires. Copy and Close are visible."
         },
         "phone": {
-          "layout": "The full agent detail fits in place under its step; task text wraps correctly and nothing is cut at the right edge.",
-          "usability": "Readable without horizontal scrolling. Close and Copy have generous spacing, and the closing answer and composer remain visible."
+          "layout": "The full agent detail fits in place under its step; the task text wraps and nothing is cut at the right edge.",
+          "usability": "Readable without horizontal scrolling. Close and Copy have generous spacing; the closing answer and composer remain visible."
         }
       },
       "agent-detail-running": {
         "desktop": {
-          "layout": "The Viewer shows Running, 'Still running.', 'general-purpose - 1 step - now: Read', the task and recent steps. The strip and composer are undisturbed.",
-          "usability": "The running state is unmistakable, the matching step is marked in the chat, and the stop button stays visible with strong contrast."
+          "layout": "The Viewer shows Running, 'Still running.', 'general-purpose - 1 step - now: Read', the task and recent steps. Strip and composer are undisturbed.",
+          "usability": "The running state is unmistakable, the matching step is marked in the chat, and the stop button is visible with strong contrast."
         },
         "phone": {
           "layout": "The agent's step is in view and opened in place. The two-line title wraps cleanly beside the close control, and the strip sits below the feed without overlap.",
-          "usability": "Selecting from the strip leads to the opened step as R-1 requires. Strip rows are spaced for touch and stop is reachable. The second 'team' bubble is the disclosed capture artifact."
+          "usability": "The strip's agent is opened in the feed as R-1 requires. Strip rows are spaced for touch and stop is reachable. The second 'team' bubble is the disclosed capture artifact."
         }
       },
       "running-strip-stop": {
         "desktop": {
-          "layout": "Working line, agent entry and shell entry are aligned above the message field. The round stop button matches send in size at 28 px, 4 px apart, without overlap.",
-          "usability": "Underlined names show that the entries can be opened, with progress in quieter text beside them. The light stop button stands out from the disabled send button."
+          "layout": "Working line, agent entry and shell entry are aligned above the message field. The round stop button matches send in size at 28 px, without overlap.",
+          "usability": "Underlined names show that the entries open, with quieter progress text beside them. The light stop button stands out from the disabled send button."
         },
         "phone": {
-          "layout": "Strip entries stand in separate tall rows above the composer. The stop and send circles are equal in size and nothing is clipped at 390.",
-          "usability": "Entries are 44 px high by the CSS. Stop is 28 px visually with a 44 px touch area that does not cross into send. The names are legible and recognisable as controls."
+          "layout": "Strip entries stand in separate tall rows above the composer. Stop and send are equal in size and nothing is clipped at 390.",
+          "usability": "Entries are 44 px high by the CSS. Stop is 28 px visually with a 44 px touch area that does not cross into send. The names are recognisable as controls."
         }
       }
     }
