@@ -1,0 +1,31 @@
+{
+ "reviewed_commit": "2f337951f78e6a73b4e1caba0e1cf6a65ec4f573",
+ "section": "iterate-2026-12-23-ci-tablet-touch-e2e",
+ "review": [
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/test/ci-tablet-touch-gate.test.ts",
+   "line": 36,
+   "finding": "The workflow assertion is a bare substring match over raw job text. A commented-out step ('# run: bash .github/scripts/e2e-stack.sh tablet'), a step run with '|| true', or a tablet step with an added 'if:' that skips it would all keep this test green, although the test claims the required job runs the tablet mode. The gate works today; only the regression guard is weaker than its title.",
+   "suggestion": "Match the whole line, e.g. expect(job).toMatch(/^\\s*run: bash \\.github\\/scripts\\/e2e-stack\\.sh tablet\\s*$/m), which rejects comments and '|| true'. Optionally also assert that the tablet step's own text has no 'if:'. Apply the same line match to the smoke assertion."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/test/ci-tablet-touch-gate.test.ts",
+   "line": 53,
+   "finding": "expect(sh).toContain(\"SHIPWRIGHT_E2E_ISOLATED=1\") is satisfied by comments (e2e-stack.sh lines 21 and 51) and by the Playwright export on line 87. Removing the assignment on the server's launch line (line 64), the one that makes the server honour the stand-in, would not fail this test. The tablet specs themselves would probably catch it, so the impact is limited to a vacuous assertion.",
+   "suggestion": "Pin the server's launch line: expect(sh).toMatch(/^SHIPWRIGHT_E2E_ISOLATED=1 \\\\$/m)."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": ".github/scripts/e2e-stack.sh",
+   "line": 53,
+   "finding": "The comment says every other mode leaves SHIPWRIGHT_CHAT_CLI_OVERRIDE unset, but the script only refrains from setting it. A value inherited from the calling shell still reaches the server in smoke, visual and full mode. This cannot happen between the CI steps, because each step is its own process and nothing is written to GITHUB_ENV, and the server's checks still limit the value to the running node binary plus a script in the fixtures folder. So it is an inaccurate statement, not a trust-boundary hole.",
+   "suggestion": "Add 'unset SHIPWRIGHT_CHAT_CLI_OVERRIDE' before the if block, which makes the comment true, or reword the comment to 'no other mode sets it'."
+  }
+ ],
+ "notes": "No blocking findings. Static review only: nothing was executed, and the CI figures are the caller's.\n\nBash: under set -e a failing node call aborts the script, because the assignment is separate from the export. process.argv[1] is the correct index for node -e, the path is quoted, and JSON.stringify escapes it. The exported variable reaches the server through npx tsx. FIXTURES_DIR resolves correctly from src/chat, and process.execPath matches when both use the same node.\n\nTrust boundary: the variable lives only in the tablet step's process. The server requires SHIPWRIGHT_E2E_ISOLATED=1, a loopback host, its own node binary and a script inside the fixtures folder. The stand-in also reaches the Playwright process, as it does in the local harness.\n\nFalse pass: Playwright exits non-zero when no tests match (no --pass-with-no-tests is given), and STATUS is captured and propagated. The 6 skips match the source exactly: 5 desktop-only tests in chat-step-detail.spec.ts and 1 chromium-only restart test in chat-take-back.spec.ts. None depends on a missing tool. Existing policy, unchanged here: retries are 2 in CI, so a flaky tablet test that passes on retry stays green.\n\nLine endings: .gitattributes pins *.sh to LF, and the working copy has no CR. jobText splits on \\r?\\n, so a CRLF ci.yml is handled. The guard test works on Windows and Linux.\n\nWorkflow: the change adds no 'uses:' entry, so DO-NOT rule 25 and ci-action-pinning-posture.test.ts are unaffected. If the smoke step fails, the tablet step is skipped and the job is still red; the uploaded report then belongs to the step that failed. That 'E2E smoke (gate)' is a required check rests on the workflow comment and the caller's statement; the ruleset was not readable from here.\n\nArchitecture rules check: .shipwright/agent_docs/conventions.md has no architecture-rules marker block, so no declared rules were checked. shared/reducibility-catalog.md was not read; no reducibility finding is raised. No external LLM review was run."
+}

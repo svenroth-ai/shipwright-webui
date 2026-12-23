@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Boot the isolated WebUI stack and run an E2E project against it.
-# A00 (iterate-2026-07-10-harness-hardening). Usage: e2e-stack.sh smoke|visual|full
+# A00 (iterate-2026-07-10-harness-hardening). Usage: e2e-stack.sh smoke|tablet|visual|full
 #
 # ── The recipe, and why each piece is load-bearing ──────────────────────────
 # SINGLE PROCESS. The built client is served by Hono itself via
@@ -46,6 +46,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# TABLET mode drives the chat, so the chat engine needs a Claude Code to start.
+# The scripted stand-in takes that place, exactly as client/e2e/isolated-stack.mjs
+# does locally. The server honours the variable only with SHIPWRIGHT_E2E_ISOLATED=1
+# on a loopback bind and only for a script inside server/src/chat/fixtures
+# (server/src/chat/chat-cli.ts). Every other mode runs without it, also when the
+# calling shell carries one.
+unset SHIPWRIGHT_CHAT_CLI_OVERRIDE
+if [[ "${MODE}" == "tablet" ]]; then
+  SHIPWRIGHT_CHAT_CLI_OVERRIDE="$(node -e 'console.log(JSON.stringify([process.execPath, process.argv[1]]))' "${REPO_ROOT}/server/src/chat/fixtures/fake-claude.mjs")"
+  export SHIPWRIGHT_CHAT_CLI_OVERRIDE
+fi
+
 echo "== booting isolated stack on ${BASE_URL} (home=${TMPHOME}) =="
 cd "${REPO_ROOT}/server"
 PORT="${PORT}" \
@@ -85,6 +97,8 @@ export USERPROFILE="${TMPHOME}"
 STATUS=0
 case "${MODE}" in
   smoke)  npx playwright test --project=chromium --grep @smoke || STATUS=$? ;;
+  # The touch tablet project (FR-01.38, FR-01.86): its whole spec list, not a tagged subset.
+  tablet) npx playwright test --project=tablet-touch || STATUS=$? ;;
   visual) npx playwright test --project=visual || STATUS=$? ;;
   full)   npx playwright test --project=chromium --project=mobile-chromium || STATUS=$? ;;
   # visual-update REGENERATES the committed baselines in the pinned container — the
@@ -94,7 +108,7 @@ case "${MODE}" in
   # mismatch (it rewrites the baseline), so STATUS stays 0 and the fresh
   # __screenshots__ are uploaded for the branch to commit.
   visual-update) npx playwright test --project=visual --update-snapshots || STATUS=$? ;;
-  *) echo "unknown mode: ${MODE} (expected smoke|visual|full|visual-update)"; exit 2 ;;
+  *) echo "unknown mode: ${MODE} (expected smoke|tablet|visual|full|visual-update)"; exit 2 ;;
 esac
 
 if [[ "${STATUS}" -ne 0 ]]; then

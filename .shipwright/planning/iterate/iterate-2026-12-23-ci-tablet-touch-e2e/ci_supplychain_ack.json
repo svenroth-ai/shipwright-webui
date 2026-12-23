@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-23-ci-tablet-touch-e2e",
+  "ci_supplychain_ack": {
+    "run_id": "iterate-2026-12-23-ci-tablet-touch-e2e",
+    "paths_fingerprint": "63a4fda00a3f4f3d2175bec3284b16c2af8a032de1cf64f665d86a915edd6046",
+    "consistent_with": "iterate-2026-07-18-unpin-actions-no-dependabot",
+    "statement": "Adds one step to the existing, already required job 'E2E smoke (gate)' that runs the touch tablet Playwright project through the repository's own stack script. No action is added, removed or re-pinned, no permission, secret or trigger changes, and the Dependabot configuration is untouched. The stack script gains a tablet mode that hands the isolated loopback test server the scripted stand-in for Claude Code from server/src/chat/fixtures; the server accepts that only on an isolated test stack.",
+    "ci_paths": [
+      ".github/workflows/ci.yml"
+    ],
+    "provenance": "worktree",
+    "provenance_ref": null
+  }
+}

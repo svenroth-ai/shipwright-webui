@@ -1,0 +1,1 @@
+- (2026-12-23) ci — Until this run CI could not run a single chat browser spec: the CI stack script set no stand-in for Claude Code, only the local harness did. A new Playwright project is not gated by existing; check that the CI script can start what its specs need. [→ iterate-2026-12-23-ci-tablet-touch-e2e]

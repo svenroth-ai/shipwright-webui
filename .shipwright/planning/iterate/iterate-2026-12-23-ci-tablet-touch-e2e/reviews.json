@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-23-ci-tablet-touch-e2e",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T15:44:30.712050+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T15:44:33.346066+00:00",
+      "disposition": "Small unit; plan and external reviews start at medium.",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/test/ci-tablet-touch-gate.test.ts",
+          "line": 36,
+          "finding": "The workflow assertion is a bare substring match over raw job text. A commented-out step ('# run: bash .github/scripts/e2e-stack.sh tablet'), a step run with '|| true', or a tablet step with an added 'if:' that skips it would all keep this test green, although the test claims the required job runs the tablet mode. The gate works today; only the regression guard is weaker than its title.",
+          "suggestion": "Match the whole line, e.g. expect(job).toMatch(/^\\s*run: bash \\.github\\/scripts\\/e2e-stack\\.sh tablet\\s*$/m), which rejects comments and '|| true'. Optionally also assert that the tablet step's own text has no 'if:'. Apply the same line match to the smoke assertion.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/test/ci-tablet-touch-gate.test.ts",
+          "line": 53,
+          "finding": "expect(sh).toContain(\"SHIPWRIGHT_E2E_ISOLATED=1\") is satisfied by comments (e2e-stack.sh lines 21 and 51) and by the Playwright export on line 87. Removing the assignment on the server's launch line (line 64), the one that makes the server honour the stand-in, would not fail this test. The tablet specs themselves would probably catch it, so the impact is limited to a vacuous assertion.",
+          "suggestion": "Pin the server's launch line: expect(sh).toMatch(/^SHIPWRIGHT_E2E_ISOLATED=1 \\\\$/m).",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": ".github/scripts/e2e-stack.sh",
+          "line": 53,
+          "finding": "The comment says every other mode leaves SHIPWRIGHT_CHAT_CLI_OVERRIDE unset, but the script only refrains from setting it. A value inherited from the calling shell still reaches the server in smoke, visual and full mode. This cannot happen between the CI steps, because each step is its own process and nothing is written to GITHUB_ENV, and the server's checks still limit the value to the running node binary plus a script in the fixtures folder. So it is an inaccurate statement, not a trust-boundary hole.",
+          "suggestion": "Add 'unset SHIPWRIGHT_CHAT_CLI_OVERRIDE' before the if block, which makes the comment true, or reword the comment to 'no other mode sets it'.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-23T15:43:34.951925+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "2f337951f78e6a73b4e1caba0e1cf6a65ec4f573",
+      "reviewer_notes": "No blocking findings. Static review only: nothing was executed, and the CI figures are the caller's.\n\nBash: under set -e a failing node call aborts the script, because the assignment is separate from the export. process.argv[1] is the correct index for node -e, the path is quoted, and JSON.stringify escapes it. The exported variable reaches the server through npx tsx. FIXTURES_DIR resolves correctly from src/chat, and process.execPath matches when both use the same node.\n\nTrust boundary: the variable lives only in the tablet step's process. The server requires SHIPWRIGHT_E2E_ISOLATED=1, a loopback host, its own node binary and a script inside the fixtures folder. The stand-in also reaches the Playwright process, as it does in the local harness.\n\nFalse pass: Playwright exits non-zero when no tests match (no --pass-with-no-tests is given), and STATUS is captured and propagated. The 6 skips match the source exactly: 5 desktop-only tests in chat-step-detail.spec.ts and 1 chrom […truncated]",
+      "payload_sha256": "2184553a8d5cba3315dac168483d1a745943be5f1ecc44efa3de6a80e26cd0d9",
+      "payload_reviewed_commit": "2f337951f78e6a73b4e1caba0e1cf6a65ec4f573"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T15:44:32.863431+00:00",
+      "disposition": "Small unit of 3 files; the code review required by the CI risk flag ran and its three low findings are fixed.",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T15:44:33.346066+00:00",
+      "disposition": "Small unit; plan and external reviews start at medium.",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T16:54:00.224846+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "cc594f5c4a86306d48f664c16c5cad1c7e5bc3ec",
+      "payload_sha256": "3cf6132180d60d927dee01273070a3b5e6a66475ca9859209971a4f6cce9e507",
+      "payload_reviewed_commit": "cc594f5c4a86306d48f664c16c5cad1c7e5bc3ec"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T15:44:33.346066+00:00",
+      "disposition": "Small unit; plan and external reviews start at medium.",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T15:44:33.346066+00:00",
+      "disposition": "Small unit; plan and external reviews start at medium.",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

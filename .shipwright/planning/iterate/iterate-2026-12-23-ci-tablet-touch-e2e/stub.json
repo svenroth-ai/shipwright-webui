@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-23-ci-tablet-touch-e2e",
+ "goal": "The touch tablet browser tests run on every pull request inside the required browser gate.",
+ "reason": "Operator's yes on 23 December 2026; until now the tablet project ran on a developer machine only and CI could not run a chat spec.",
+ "ref": ".github/scripts/e2e-stack.sh",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-23-ci-tablet-touch-e2e/ac-decided.json"
+}
