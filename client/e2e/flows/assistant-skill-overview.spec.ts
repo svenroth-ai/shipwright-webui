@@ -150,7 +150,9 @@ for (const [width, height, touch] of sizes) {
         actions.push(body.action);
         const common = { scope: "personal", available: [], active: [] };
         const consolidation = body.action === "consolidation-status" ? { ...common, available: [first, second] }
-          : body.action === "consolidation-prepare" ? { ...common, draft }
+          : body.action === "consolidation-prepare" ? { ...common, draft: body.delivery === "version" ? { ...draft,
+            comparison: { name: "lw-version-" + "f".repeat(24), before: "Write release notes.", after: "Write release notes. Lead with the decision." },
+          } : draft }
           : { ...common, active: [{ token, valid: body.action === "consolidation-retire", rules: body.action === "consolidation-retire" ? 0 : 1,
             unavailable: body.action === "consolidation-retire" ? [] : [{ index: 0, decisions: [first.decision, second.decision] }] }] };
         return route.fulfill({ json: { skill: "planner", affected: ["planner"], consolidation } });
@@ -185,6 +187,18 @@ for (const [width, height, touch] of sizes) {
       await remove.click();
       await expect(modal.getByText("Reviewed changes recorded: 0")).toBeVisible();
       expect(actions).toEqual(["consolidation-status", "consolidation-prepare", "consolidation-activate", "consolidation-retire"]);
+      await modal.getByRole("button", { name: "Check again" }).click();
+      await modal.getByRole("checkbox", { name: first.text }).check();
+      await modal.getByLabel("How should this be used?").selectOption("version");
+      await modal.getByRole("button", { name: "Prepare suggestion" }).click();
+      await modal.getByText("Compare skill instructions").click();
+      await expect(modal.getByText("Write release notes. Lead with the decision.")).toBeVisible();
+      const saveVersion = modal.getByRole("button", { name: "Save and assign version" });
+      await expect(saveVersion).toBeDisabled();
+      await saveVersion.scrollIntoViewIfNeeded();
+      await expect(saveVersion).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath("reusable-version-" + width + ".png"), animations: "disabled" });
+      expect(actions.filter((action) => action === "consolidation-activate")).toHaveLength(1);
     });
 
     test("compares a learning focus draft without automatic writes", async ({ page }, info) => {

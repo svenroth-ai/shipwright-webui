@@ -118,3 +118,25 @@ it("projects exact managed examples and refuses a write reply for a different sc
   expect((await post({ action: "consolidation-status", scope: "personal" })).status).toBe(502);
   expect((await post({ action: "consolidation-retire", scope, token, rule: 0, reviewed: true })).status).toBe(502);
 });
+
+
+// @covers FR-01.83
+it("requires version support and validates the exact preview and assigned-version receipt", async () => {
+  const scope = "personal";
+  const decision = "learning.summary";
+  const name = "lw-version-" + "b".repeat(24);
+  const state = { scope, available: [], active: [] };
+  const { post, run } = fixture(success({ ...base, consolidation: { ...state, draft: { token, audit: "Checked", answer: {
+    outstanding: [], rules: [{ decisions: [decision], instruction: "Open with the decision.",
+      examples: [{ decision, situation: "Monday was chosen.", expected: "Open with Monday." }] }],
+    }, version: { name, before: "Original", after: "Original\nOpen with the decision." } } } }),
+    success({ ...base, consolidation: { ...state, version: { name, previous: "planner", token, valid: true } } }),
+    success({ ...base, consolidation: state }));
+  const prepared = await post({ action: "consolidation-prepare", scope, lessons: [{ decision, hash }], delivery: "version" });
+  expect(prepared.status).toBe(200);
+  expect(await prepared.json()).toMatchObject({ consolidation: { draft: { comparison: { name, before: "Original", after: "Original\nOpen with the decision." } } } });
+  expect(run.mock.calls[0]?.[2]).toMatchObject({ requiredCommandUsage: "skill evolve <id> --stdin (consolidation versions)" });
+  expect((await post({ action: "consolidation-activate", scope, token, reviewed: true })).status).toBe(200);
+  expect((await post({ action: "consolidation-version-rollback", scope, token, reviewed: false })).status).toBe(400);
+  expect((await post({ action: "consolidation-version-rollback", scope, token, reviewed: true })).status).toBe(200);
+});

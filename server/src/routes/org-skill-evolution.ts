@@ -87,7 +87,8 @@ export function registerSkillEvolutionRoute(app: Hono, deps: SkillWriteRouteDeps
     const reading = request.action === "status" || request.action === "consolidation-status";
     const preparing = request.action === "prepare" || request.action === "consolidation-prepare";
     const execute = () => run(deps.leadwrightCheckoutRoot, args, {
-      leadsRoot: deps.leadsRoot, requiredCommandUsage: "scope" in request ? "skill evolve <id> --stdin (consolidation)" : request.action === "activate" || request.action === "prepare" ? "skill evolve <id> --stdin (audit required)" : "skill evolve <id> --stdin",
+      leadsRoot: deps.leadsRoot, requiredCommandUsage: request.action === "consolidation-version-rollback" || ("delivery" in request && request.delivery === "version")
+        ? "skill evolve <id> --stdin (consolidation versions)" : "scope" in request ? "skill evolve <id> --stdin (consolidation)" : request.action === "activate" || request.action === "prepare" ? "skill evolve <id> --stdin (audit required)" : "skill evolve <id> --stdin",
       timeoutMs: reading ? 30_000 : 255_000, input: { evolution: request },
     });
     const slot = preparing

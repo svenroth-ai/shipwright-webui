@@ -17,16 +17,18 @@ export function consolidationRequest(raw: unknown) {
   if (action === "consolidation-status" && (count === 2 || (count === 3 && id(value.after)))) {
     return { action, scope, ...(id(value.after) ? { after: value.after } : {}) };
   }
-  if (action === "consolidation-prepare" && count === 3 && Array.isArray(value.lessons) &&
+  if (action === "consolidation-prepare" && (count === 3 || (count === 4 && value.delivery === "version")) && Array.isArray(value.lessons) &&
       value.lessons.length > 0 && value.lessons.length <= 6 && value.lessons.every((row) => Object.keys(object(row) ?? {}).length === 2)) {
     const lessons = value.lessons.map(lesson);
-    if (lessons.every((row) => row !== null) && new Set(lessons.map((row) => row.decision)).size === lessons.length) return { action, scope, lessons };
+    if (lessons.every((row) => row !== null) && new Set(lessons.map((row) => row.decision)).size === lessons.length) return { action, scope, lessons, ...(value.delivery === "version" ? { delivery: value.delivery } : {}) };
   }
   if (action === "consolidation-activate" && count === 4 && token(value.token) && value.reviewed === true) return { action, scope, token: value.token, reviewed: true };
   if (action === "consolidation-retire" && count === 5 && token(value.token) && value.reviewed === true &&
       typeof value.rule === "number" && Number.isInteger(value.rule) && value.rule >= 0 && value.rule <= 5) {
     return { action, scope, token: value.token, rule: value.rule, reviewed: true };
   }
+  if (action === "consolidation-version-rollback" && count === 4 && token(value.token) && value.reviewed === true)
+    return { action, scope, token: value.token, reviewed: true };
   if (action === "consolidation-rollback" && count === 3 && token(value.token)) return { action, scope, token: value.token };
   return null;
 }
@@ -82,6 +84,11 @@ export function consolidationReply(raw: unknown, request: Request) {
     }
     active.push({ token: version.token, valid: version.valid, rules: version.rules, unavailable });
   }
+  const rawVersion = object(value.version);
+  const version = rawVersion && text(rawVersion.name, 36) && /^lw-version-[a-f0-9]{24}$/.test(rawVersion.name) &&
+    text(rawVersion.previous, 128) && token(rawVersion.token) && typeof rawVersion.valid === "boolean"
+    ? { name: rawVersion.name, previous: rawVersion.previous, token: rawVersion.token, valid: rawVersion.valid } : undefined;
+  if (value.version !== undefined && !version) return null;
   const rawDraft = object(value.draft);
   let draft;
   if (value.draft !== undefined) {
@@ -96,11 +103,16 @@ export function consolidationReply(raw: unknown, request: Request) {
           !Array.isArray(issue.decisions) || issue.decisions.length === 0 || issue.decisions.length > 6 || !issue.decisions.every(id)) return null;
       outstanding.push({ reason: issue.reason, kind: issue.kind, decisions: issue.decisions });
     }
-    draft = { token: rawDraft.token, rules, outstanding, ...(rawDraft.audit ? { audit: rawDraft.audit } : {}) };
+    const copied = object(rawDraft.version);
+    const comparison = copied && text(copied.name, 36) && /^lw-version-[a-f0-9]{24}$/.test(copied.name) &&
+      text(copied.before, 48000) && text(copied.after, 48000) ? { name: copied.name, before: copied.before, after: copied.after } : undefined;
+    if (rawDraft.version !== undefined && !comparison) return null;
+    if (request.action === "consolidation-prepare" && (!("delivery" in request) || request.delivery !== "version") && comparison) return null;
+    draft = { token: rawDraft.token, rules, outstanding, ...(rawDraft.audit ? { audit: rawDraft.audit } : {}), ...(comparison ? { comparison } : {}) };
   }
-  if (request.action === "consolidation-activate" && active.at(-1)?.token !== request.token) return null;
+  if (request.action === "consolidation-activate" && active.at(-1)?.token !== request.token && version?.token !== request.token) return null;
   if (request.action === "consolidation-retire" && !active.some((item) => item.token === request.token &&
       item.unavailable.every((rule) => rule.index !== request.rule))) return null;
   if (request.action === "consolidation-rollback" && active.some((item) => item.token === request.token)) return null;
-  return { scope: value.scope, available, active, ...(draft ? { draft } : {}), next: value.next, message: value.message };
+  return { scope: value.scope, available, active, ...(draft ? { draft } : {}), next: value.next, message: value.message, ...(version ? { version } : {}) };
 }

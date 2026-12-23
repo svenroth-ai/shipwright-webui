@@ -4,7 +4,7 @@ import { useOrgChart } from "../../../hooks/useOrgChart";
 import { assistantKeys } from "../../../lib/assistantApi";
 import { ApiError } from "../../../lib/externalApi";
 import { improvementKey } from "../../../lib/skillImprovementApi";
-import { skillEvolution, type EvolutionLearning, type EvolutionRequest, type EvolutionVersion, type EvolutionView } from "../../../lib/skillEvolutionApi";
+import { isReusableSkillVersion, skillEvolution, type EvolutionLearning, type EvolutionRequest, type EvolutionVersion, type EvolutionView } from "../../../lib/skillEvolutionApi";
 import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { FormDialog } from "../../common/FormDialog";
 
@@ -14,6 +14,7 @@ type Action = "activate" | "rollback";
 
 export function SkillEvolutionButton({ id, skill, learning, words }: { id: string; skill: string; words?: string | null; learning?: EvolutionLearning }) {
   const [open, setOpen] = useState(false);
+  if (isReusableSkillVersion(skill)) return null;
   return <>
     <button className={button} type="button" onClick={() => setOpen(true)}>
       {learning ? "Improve skill" : "Skill changes"}

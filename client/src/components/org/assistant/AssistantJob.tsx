@@ -14,6 +14,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { assistantKeys, fetchAssistantSkillText, type AssistantPageView } from "../../../lib/assistantApi";
+import { isReusableSkillVersion } from "../../../lib/skillEvolutionApi";
 import { OrgDocViewerModal } from "../OrgDocViewerModal";
 import { EditButton } from "./assistantBits";
 import { LearningFocus } from "./LearningFocus";
@@ -49,7 +50,7 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
             </button>
           </span>
           <EditButton ariaLabel="Edit the skill" testId="assistant-skill-edit" onClick={() => setEditOpen(true)} />
-          <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />
+          {!isReusableSkillVersion(view.skill) && <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />}
         </div>
         <LearningFocus key={view.id} view={view} />
         <AssistantSkillOverview key={JSON.stringify([view.id, view.skill])} id={view.id} skill={view.skill} />
