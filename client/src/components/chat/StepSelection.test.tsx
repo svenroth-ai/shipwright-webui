@@ -4,7 +4,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { StrictMode, type ReactNode } from "react";
+import { StrictMode, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ExternalTask } from "../../lib/externalApi";
@@ -139,6 +139,45 @@ describe("a panel opened for a step keeps the user's own choice", () => {
     expect(store.get().selected).toBeNull();
     expect(collapsed()).toBe("true");
     expect(localStorage.getItem(RIGHT)).toBe("true");
+  });
+});
+
+describe("a file tab used while a step is shown", () => {
+  type Seg = "info" | "files" | "viewer";
+  const opened = { target: { path: "a.ts", outside: false }, nonce: 1 };
+  function Embedded() {
+    const [seg, setSegment] = useState<Seg>("viewer");
+    return (
+      <>
+        <button type="button" data-testid="to-info" onClick={() => setSegment("info")}>info</button>
+        <span data-testid="seg">{seg}</span>
+        <MissionInfoSidebar task={task} compact={false} request={opened} embed={{ segment: seg, onSegmentChange: (s) => setSegment(s as Seg), open: true }} />
+      </>
+    );
+  }
+  const start = async () => {
+    render(page(<>{feed}<Embedded /></>));
+    fireEvent.click(screen.getByTestId("to-info"));
+    expect(screen.getByTestId("seg")).toHaveTextContent("info");
+    await select("s1");
+    expect(screen.getByTestId("chat-step-host")).toBeInTheDocument();
+  };
+
+  // @covers FR-01.86
+  it("clicking the tab ends the selection and shows the file, not the stored Info", async () => {
+    await start();
+    fireEvent.click(screen.getByTestId("viewer-tab-a.ts"));
+    expect(store.get().selected).toBeNull();
+    expect(screen.getByTestId("seg")).toHaveTextContent("viewer");
+    expect(screen.getByTestId("sv-stub").parentElement).not.toHaveClass("hidden");
+  });
+
+  // @covers FR-01.86
+  it("closing the tab ends the selection and stays on the Viewer", async () => {
+    await start();
+    fireEvent.click(screen.getByTestId("viewer-tab-close-a.ts"));
+    expect(store.get().selected).toBeNull();
+    expect(screen.getByTestId("seg")).toHaveTextContent("viewer");
   });
 });
 

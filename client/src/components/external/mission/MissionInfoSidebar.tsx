@@ -126,6 +126,8 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
     if (embed) embed.onKeepOpen?.();
     else setCollapsed(false);
   };
+  // A file tab used while a step is shown: the Viewer stays in front, whatever segment is stored.
+  const tabFromStep = () => { if (step.shown) setSeg("viewer"); leaveStep(); };
   const openTarget = (t: ViewerTarget) => {
     leaveStep();
     open(t);
@@ -205,8 +207,8 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
       <ViewerTabBar
         paths={tabs.map((t) => t.path)}
         activePath={target?.path ?? null}
-        onActivate={(p) => { leaveStep(); setTarget(tabs.find((x) => x.path === p) ?? target); }}
-        onClose={(p) => { leaveStep(); closeTab(p); }}
+        onActivate={(p) => { tabFromStep(); setTarget(tabs.find((x) => x.path === p) ?? target); }}
+        onClose={(p) => { tabFromStep(); closeTab(p); }}
         labels={docLabels}
       />
       {step.shown && <div ref={step.hostRef} className="chat-step-host flex min-h-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0" data-testid="chat-step-host" />}
