@@ -214,7 +214,7 @@ export class ChatManager {
     if (!e.starting) {
       // At the limit one resting chat ends or this start is refused; no await between that and the registration below (E-1).
       if (opts.evict === false) requireRoom(this.entries.values(), e.taskId, this.deps.maxProcesses);
-      else makeRoom(this.entries.values(), e.taskId, this.deps.maxProcesses, (id) => this.endTask(id, "made_room"));
+      else makeRoom(this.entries.values(), e.taskId, this.deps.maxProcesses, (id) => this.endTask(id, "made_room"), (id) => this.remote.view(id).on);
       // Registered before `start` runs a single line, so isLive is already true (race window 1, E-6).
       e.cancelled = false;
       e.starting = Promise.resolve().then(() => this.start(e, opts)).finally(() => {
