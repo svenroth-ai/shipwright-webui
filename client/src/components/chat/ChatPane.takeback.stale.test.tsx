@@ -6,7 +6,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatItem } from "../../types/chatWire";
-import type { ChatTakeBackReply } from "./chatReducer";
+import { applyFrames, INITIAL_CHAT_STATE, type ChatTakeBackReply } from "./chatReducer";
 import { input, meta, rerenderPane, resetPane, sent, setSock, sock, state, type, up, view } from "./chatPaneWaiting.harness";
 
 vi.mock("./useChatSocket", () => ({ useChatSocket: () => sock.current }));
@@ -82,5 +82,38 @@ describe("Restore answered busy", () => {
     open([msg()]);
     update([msg()], [reply({ result: "busy" })]);
     expect(q("chat-take-back-note")).toBeNull();
+  });
+});
+
+describe("the message turns out to have run after all", () => {
+  // @covers FR-01.86
+  it("leaves the field alone and says Claude has already started on it", () => {
+    open([msg()]);
+    update([msg({ queued: false, takenBack: "kept" })], [reply({ handback: hand("second thought") })]);
+    update([msg({ queued: false })], [reply({ handback: hand("second thought") }), reply({ nonce: 2, result: "already_started" })]);
+    expect(input().value).toBe("second thought");
+    expect(screen.getByTestId("chat-take-back-note")).toHaveTextContent("Claude has already started on this message");
+    expect(q("chat-not-sent")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("drops a hand-back still held behind a pending send", () => {
+    open([msg()]);
+    type("in flight");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    const clientId = (sent.at(-1) as { clientId: string }).clientId;
+    update([msg({ takenBack: "kept" })], [reply({ handback: hand("later") })]);
+    const both = [reply({ handback: hand("later") }), reply({ nonce: 2, result: "already_started" })];
+    update([msg({ queued: false })], both);
+    update([msg({ queued: false }), msg({ id: "u2", text: "in flight", clientId })], both);
+    expect(input().value).toBe("");
+    expect(frames()).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("turns the item back into an ordinary one: \"none\" removes the mark", () => {
+    const items = [msg({ queued: false, takenBack: "kept" })];
+    const s = applyFrames(INITIAL_CHAT_STATE, [{ type: "snapshot", seq: 1, meta: running, items }, { type: "item_updated", seq: 2, id: "u1", kind: "user", patch: { takenBack: "none" } }]);
+    expect(s.items[0]).not.toHaveProperty("takenBack");
   });
 });

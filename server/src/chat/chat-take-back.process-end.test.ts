@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { initLine } from "./chat-fake-child.js";
 import { handleClientFrame } from "./chat-frames.js";
 import { life, replayOf, setup } from "./chat-take-back.harness.js";
+import type { KeptMessages } from "./chat-take-back.js";
 import type { ChatServerFrame } from "./chat-types.js";
 
 type Reply = Extract<ChatServerFrame, { type: "take_back" }>;
@@ -77,5 +78,48 @@ describe("the process ends while a message waits", () => {
     const other: Reply[] = [];
     await handleClientFrame({ ...t.ctx, reply: (f) => void other.push(f) }, { type: "take_back", id, action: "edit" });
     expect(other).toMatchObject([{ result: "taken", handback: { text: "asker left" } }]);
+  });
+});
+
+describe("proof that arrives after the end", () => {
+  const proofs = { "a started line": (uuid: string) => life(uuid, "started"), "its own replay": (uuid: string) => replayOf(uuid, "it ran after all") };
+  for (const [what, proof] of Object.entries(proofs)) {
+    describe(what, () => {
+      // @covers FR-01.86
+      it("makes a waiting, a removed and an edited message an ordinary sent one again", async () => {
+        for (const action of [null, "remove", "edit"] as const) {
+          const t = setup();
+          const store: KeptMessages = new Map();
+          t.s.msgs.takeBack.adopt(store);
+          const { id, uuid } = await t.queue("it ran after all", { clientId: "c-1", images: ["/pastes/a.png"] });
+          if (action) await t.act({ type: "take_back", id, action });
+          t.s.end("process_ended");
+          const patches: unknown[] = [];
+          t.s.subscribe((f) => void (f.type === "item_updated" && patches.push(f.patch)));
+          const before = t.replies.length;
+          t.feed(proof(uuid));
+          expect(t.users()[0]).toMatchObject({ text: "it ran after all", images: ["a.png"], queued: false, takingBack: false });
+          expect(t.users()[0]).not.toHaveProperty("takenBack");
+          expect(patches).toEqual([expect.objectContaining({ takenBack: "none" })]);
+          expect(store.size).toBe(0);
+          expect(t.s.msgs.takeBack.holds(id)).toBe(false);
+          expect(t.s.msgs.takeBack.tookBack("c-1")).toBe(false);
+          expect(t.replies.slice(before)).toEqual(action === "edit" ? [{ type: "take_back", id, result: "already_started" }] : []); // only a page that got the text is told
+          await t.act({ type: "take_back", id, action: "edit" });
+          expect(t.replies.at(-1)).not.toHaveProperty("handback");
+        }
+      });
+    });
+  }
+
+  // @covers FR-01.86
+  it("does not undo a cancel that Claude Code announced", async () => {
+    const t = setup();
+    const { id, uuid } = await t.queue("cancelled for good");
+    await t.act({ type: "take_back", id, action: "remove" });
+    t.feed(life(uuid, "cancelled"));
+    t.s.end("process_ended");
+    t.feed(life(uuid, "started"));
+    expect(t.users()[0]!.takenBack).toBe("hidden");
   });
 });

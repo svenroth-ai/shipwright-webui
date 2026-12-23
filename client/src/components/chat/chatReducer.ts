@@ -54,6 +54,7 @@ function updateItem(items: ChatItem[], frame: Extract<ChatServerFrame, { type: "
     if (i.id !== frame.id) return i;
     const next = { ...i, ...frame.patch } as ChatItem;
     if (frame.appendText !== undefined && (next.kind === "assistant_text" || next.kind === "thinking")) next.text += frame.appendText;
+    if (next.kind === "user" && next.takenBack === "none") delete next.takenBack; // it did run after all (JSON drops an `undefined`)
     return next;
   });
 }

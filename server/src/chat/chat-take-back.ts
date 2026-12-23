@@ -31,6 +31,8 @@ export interface TakeBackHost {
 }
 
 interface Sent { clientId?: string; text: string; images: string[] }
+/** A message taken as never run because the process ended: what it showed, and the page that got its text since. */
+interface Inferred { record: Sent; text: string; images: string[]; holder?: TakeBackReply }
 /** `announced`: the CLI has said `cancelled` for it, whatever its answer turns out to be. */
 interface Open { id: string; action: Action; reply: TakeBackReply; imageOk: ImageOk; announced?: boolean }
 /** The "Not sent" messages of one task, by item id. */
@@ -45,6 +47,7 @@ export class TakeBack {
   private readonly open = new Map<string, Open>();
   private readonly taken = new AcceptedIds();
   private readonly reserved = new Map<string, TakeBackReply>();
+  private readonly inferred = new Map<string, Inferred>();
   /** Sockets that have closed: nothing is reserved for them any more. */
   private readonly gone = new WeakSet<TakeBackReply>();
   private store: KeptMessages | null = null;
@@ -96,10 +99,12 @@ export class TakeBack {
   /** A send with this client id was taken back (T-11). */
   tookBack(clientId: string): boolean { return this.taken.has(clientId); }
 
-  /** The CLI has the message: it can no longer be handed back (T-5). */
+  /** The CLI has the message: it can no longer be handed back (T-5). This also holds when the proof is read after the process end. */
   started(uuid: string): void {
     const id = this.own.get(uuid);
-    if (id !== undefined && !this.isTaken(id)) this.records.delete(id);
+    if (id === undefined) return;
+    if (this.inferred.has(id)) this.undo(id);
+    else if (!this.isTaken(id)) this.records.delete(id);
   }
 
   /** `command_lifecycle cancelled`: with an open request it is remembered on it; without one the message was taken back and is kept (T-5). */
@@ -167,12 +172,14 @@ export class TakeBack {
 
   /**
    * The process ended: open requests are dropped; only what is kept as "Not sent" stays. `neverRan` are the waiting
-   * messages the CLI never started on (they do not run on a resume either): they are kept, and an open request for one
-   * is carried out as if the CLI had cancelled it.
+   * messages the CLI has not started on as far as was read (such a message does not run on a resume either): they are
+   * kept, and an open request for one is carried out as if the CLI had cancelled it. This is an inference, unlike an
+   * announced cancel: a `started` or replay read later undoes it.
    */
   processEnded(neverRan: readonly string[] = []): void {
     const asked = Array.from(this.open.values());
     this.open.clear();
+    for (const id of neverRan) if (!asked.some((a) => a.id === id && a.announced)) this.remember(id);
     for (const a of asked) {
       if (neverRan.includes(a.id) && this.records.has(a.id)) this.takeAway(a);
       else this.close(a, "unavailable");
@@ -184,6 +191,25 @@ export class TakeBack {
   revived(): void {
     this.processEnded();
     this.unsupported = false;
+  }
+
+  private remember(id: string): void {
+    const item = this.host.getItem(id);
+    const record = this.records.get(id);
+    if (item?.kind === "user" && record && !this.isTaken(id)) this.inferred.set(id, { record, text: item.text, images: [...(item.images ?? [])] });
+  }
+
+  /** It did run: an ordinary sent message again, held and refused nowhere. A page that got its text is told. */
+  private undo(id: string): void {
+    const { record, text, images, holder } = this.inferred.get(id)!;
+    this.inferred.delete(id);
+    this.records.delete(id);
+    this.reserved.delete(id);
+    this.store?.delete(id);
+    if (record.clientId) this.taken.delete(record.clientId);
+    this.host.patch(id, { queued: false, takingBack: false, takenBack: "none", text, images });
+    delete (this.host.getItem(id) as { takenBack?: string } | undefined)?.takenBack; // "none" is for the wire only: a snapshot carries no mark
+    holder?.({ type: "take_back", id, result: "already_started" });
   }
 
   /** The request ends without `cancelled: true`: an announced cancel still counts, unless the CLI has started on the message. */
@@ -203,6 +229,8 @@ export class TakeBack {
 
   private handBack(id: string, reply: TakeBackReply, record: Sent, imageOk: ImageOk): void {
     if (!this.gone.has(reply)) this.reserved.set(id, reply);
+    const inferred = this.inferred.get(id);
+    if (inferred) inferred.holder = reply;
     reply({ type: "take_back", id, result: "taken", handback: handbackOf(record, imageOk) });
   }
 

@@ -153,6 +153,34 @@ describe("a waiting message whose process exits with no page attached", () => {
   });
 });
 
+describe("a chat ended by the server while the CLI still starts the message", () => {
+  // @covers FR-01.86
+  it("shows it as sent in the next chat entry, not as Not sent", async () => {
+    const h = harness();
+    const mgr = new ChatManager(h.deps);
+    const a = page(mgr);
+    await tick();
+    await a.say({ type: "send", text: "first" });
+    h.children[0]!.line(initLine());
+    await tick();
+    await a.say({ type: "send", text: "second" });
+    const uuid = (h.children[0]!.sent.at(-1) as { uuid: string }).uuid;
+    h.children[0]!.line(life(uuid, "queued"));
+    await tick();
+    a.close();
+    h.children[0]!.kill = () => true; // the exit comes later, as with a real process
+    mgr.endTask("t1", "idle_timeout");
+    h.children[0]!.line(life(uuid, "started"));
+    await tick();
+    h.children[0]!.emitExit(null, "SIGKILL");
+    await tick();
+    const b = page(mgr);
+    await tick();
+    expect(b.users().filter((i) => i.kind === "user" && i.takenBack !== undefined)).toEqual([]);
+    b.close();
+  });
+});
+
 describe("a take back for a chat that is gone", () => {
   // @covers FR-01.86
   it("is answered unavailable to the asker, never with an error frame", async () => {

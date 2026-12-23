@@ -25,7 +25,7 @@ export interface ChatQuestion {
 }
 
 export type ChatItem =
-  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean; clientId?: string; remote?: true; /** Claude Code is being asked to take it back. */ takingBack?: boolean; /** Taken back: "hidden" is not shown, "kept" reads "Not sent". */ takenBack?: "hidden" | "kept" }
+  | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean; clientId?: string; remote?: true; /** Claude Code is being asked to take it back. */ takingBack?: boolean; /** Taken back: "hidden" is not shown, "kept" reads "Not sent", "none" (only in a patch) lifts the mark: it did run. */ takenBack?: "hidden" | "kept" | "none" }
   | { kind: "assistant_text"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "thinking"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean; task?: ChatTask; resultMissing?: boolean; inputDropped?: boolean }

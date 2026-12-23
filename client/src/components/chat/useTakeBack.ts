@@ -87,6 +87,7 @@ export function useTakeBack({ taskId, sock, draft, blocked }: Args) {
         continue;
       }
       if (reply.result === "taken") { handbacks.current.delete(reply.id); continue; } // removed: a held hand-back is not wanted any more
+      if (reply.result === "already_started") handbacks.current.delete(reply.id); // it ran: a held text must not come back
       const item = state.items.find((i) => i.id === reply.id);
       if (reply.result === "busy" && !(item?.kind === "user" && item.takenBack === "kept")) continue;
       const note: NoteState = { result: reply.result, waiting: item?.kind === "user" && item.queued === true, turns: state.turnsEnded };
