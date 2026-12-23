@@ -1,40 +1,7 @@
 {
   "section": "iterate-2026-12-23-chat-history-step-panel",
-  "reviewed_commit": "b8a373cbdb61932338aca216799a496f9397625a",
-  "review": [
-    {
-      "severity": "medium",
-      "category": "correctness",
-      "file": "client/src/components/external/stepDetailSlot.tsx",
-      "line": 35,
-      "finding": "The 'bring into view' request is never consumed, so its effect replays. select(id, false) keeps the old `reveal` counter. ToolStep (client/src/components/chat/ChatStep.tsx:32-44) treats any non-zero `reveal` on the selected item as a request. After the running strip has been used once in a page, every later plain click on a step line has reveal > 0, so it runs scrollIntoView and, where the detail opens in place (phone, tablet, enlarged chat), detachRef.current(). The feed then stops following a streaming turn and shows 'Jump to latest', although nobody asked for a reveal. Before the first strip use the same click does neither. The effect also depends on `beside`, so enlarging the chat or rotating the device while a strip-opened step is selected scrolls and detaches again.",
-      "suggestion": "Tie the request to its trigger. For example, keep `reveal` as { id, nonce } | null, set it only by select(id, true) and clear it in select(id, false) and clear(). In ToolStep remember the last handled nonce in a ref, so a change of `beside` does not run it again. Keep a separate request counter for useStepPanel if it needs one. Add a test: select via the strip, then plain-select another step, and expect no detach and no scrollIntoView."
-    },
-    {
-      "severity": "low",
-      "category": "correctness",
-      "file": "server/src/core/session-jsonl-io.ts",
-      "line": 66,
-      "finding": "readTailFromDisk silently changed its contract for a negative fromByte. It documents 'clamped into [0, size]' and used to read from 0. It now delegates to readRangeFromDisk, where a negative value counts from the end of the file. SessionWatcher.readChunk still clamps `from` to 0 for its labels (session-watcher.ts:244), so a negative cursor would return tail bytes labelled as offset 0. No current caller sends one (parseIntSafe rejects negatives; the inbox and mission-context callers pass values >= 0), so this is latent. The guarding test 'clamps a negative fromByte to 0' (session-jsonl-io.test.ts:79) passes only because its file is 3 bytes long and it asks for -10.",
-      "suggestion": "Pass Math.max(0, fromByte) from readTailFromDisk to readRangeFromDisk, and make the test's file longer than the negative offset (for example 20 bytes with -10) so it fails without the clamp. Add a direct unit test for readRangeFromDisk with a negative offset and an end bound."
-    },
-    {
-      "severity": "low",
-      "category": "correctness",
-      "file": "client/src/components/chat/useOlderPages.ts",
-      "line": 75,
-      "finding": "An answer is accepted on the chain string alone, not on the cursor it was asked for. If the chain changes and returns to the same pair while a request is in flight (for example a snapshot from a failed seed without a cursor, then the retry's snapshot with the old pair), the held state restarts at `olderBefore` with no pages. The late answer for the deeper cursor is then put on top: the section between that cursor and `olderBefore` is missing and `before` skips past it. This breaks H-2 (no gap). It is rare, because it needs two snapshots within one request.",
-      "suggestion": "In the updater apply the answer only when s.chain === asked.chain && s.before === asked.before, and make the same comparison before calling beforeCommit.current(), so no anchor is measured for a dropped answer. When the chain matches but the cursor does not, leave the status as it is."
-    },
-    {
-      "severity": "low",
-      "category": "correctness",
-      "file": "client/src/components/chat/AgentStepBody.tsx",
-      "line": 68,
-      "finding": "The placeholder for released content is filtered for `item.result` but not for `task.summary`. chat-budget.ts:78 replaces the summary with the same STUB_RESULT text. In a long session an agent's detail then shows '[result dropped: the session reached its size limit]' as formatted text under 'Result', with a copy button. If only a summary existed, stepNotes adds 'The result was cut at the size limit.' instead of the released note, which A-13 keeps apart.",
-      "suggestion": "Treat task.summary === CHAT_STUB_RESULT as undefined in AgentStepBody, and let stepNotes report 'released' when either the result or the task summary is the placeholder. Add one case to the stepNotes test."
-    }
-  ],
+  "reviewed_commit": "5fbabd275bcd2299a64cc183c80936c8c09dc882",
+  "review": [],
   "misfit_verdicts": [
     {
       "line": "server/src/chat/chat-history.test.ts::keeps the most recent items over the cap and says at the top that older messages are not shown::FR-01.86",
@@ -79,5 +46,5 @@
       "reason": "Renamed in place and still tagged FR-01.86. It still asserts the bounded read position and the dropped partial line; the notice is replaced by the exact byte offset of the first whole line."
     }
   ],
-  "notes": "Architecture rules check: .shipwright/agent_docs/conventions.md contains no architecture-rules block, so no declared rules were checked; the diff was judged against the architecture rules and the DO-NOT list in CLAUDE.md and no violation was found. This was a static review: only read and search tools were available, so no test, type check, behaviour snapshot or external LLM review was run. Read without a finding: window arithmetic, line boundaries, the progress guarantee and whole-line cuts; the token check; the route's task checks, validation and deadline; the scroll anchor and its detach; host registration and portal cleanup. The splits chat-session-controls.ts and useChatSend.ts were compared with the removed lines in the diff and are behaviour-free. No contract-complete reducibility finding."
+  "notes": "Reviewed the change described for b121a9443 in MissionInfoSidebar.tsx and StepSelection.test.tsx. tabFromStep is correct: it reads step.shown from the render, stores the Viewer segment only while a step is shown, then ends the selection and keeps the panel open. In the Mission tab the segment and collapse writes go through one functional update, so neither overwrites the other; in the Files & Chat tab the segment and the card's open state belong to the host and are set separately. Without a shown step the tab bar behaves as before. Closing the last tab leaves the empty Viewer in front, which matches the added test. The two new tests start from a stored Info segment, so they would fail without the fix; they cover the embedded hosting, and the Mission hosting was confirmed by reading only. No new defect found. Static review only: I had read and search tools, so I ran no tests, type check, browser run or external LLM review, and I read the current files rather than the commit diff, relying on the working tree being at the pin. The misfit verdicts are carried over from the previous pass; I did not re-read those tests, which you report as unchanged."
 }
