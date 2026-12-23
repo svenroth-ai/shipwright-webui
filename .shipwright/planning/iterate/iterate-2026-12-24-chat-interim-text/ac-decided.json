@@ -1,0 +1,51 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given Claude writes text for the user inside a thinking step, as it does between two tool calls, when the chat shows that turn, live or after the conversation is built again, then the text stands in the conversation as a normal answer of Claude, and a thinking step without text stays part of the muted activity line.",
+      "files": [
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 1,
+    "auto": 1,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-24-chat-interim-text",
+  "bind_id": "iterate-2026-12-24-chat-interim-text",
+  "exemption_check": "tested against the current diff (4 file(s), 4 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 4
+  }
+}

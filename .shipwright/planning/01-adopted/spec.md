@@ -2398,6 +2398,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-23-chat-edit-waiting-message)** Given the page where Edit was chosen has lost its connection when Claude Code takes the message back, when the chat is shown again on any page, then the message is shown as not sent with its text and can be put back into the message field or removed.
 - (E) **(iterate-2026-12-23-chat-edit-waiting-message)** Given a message that Claude picked up in the middle of a running turn, when the conversation is loaded again after a restart of the Command Center, then that message is shown at its place in the conversation.
 - (E) **(iterate-2026-12-23-chat-small-candidates)** Given a chat whose last turn was cut off before Claude answered or while a step was still running, when the conversation is shown again without a running Claude process, then a muted line at its end says that the turn was interrupted, and the line is gone once a new turn starts.
+- (E) **(iterate-2026-12-24-chat-interim-text)** Given Claude writes text for the user inside a thinking step, as it does between two tool calls, when the chat shows that turn, live or after the conversation is built again, then the text stands in the conversation as a normal answer of Claude, and a thinking step without text stays part of the muted activity line.
 
 ## Quality Requirements
 
