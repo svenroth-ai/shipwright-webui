@@ -233,7 +233,9 @@ describe("always one answer (T-10)", () => {
   // @covers FR-01.86
   it("the process ending first answers the asker and leaves the message", async () => {
     const t = setup();
-    const { id } = await t.queue("still here");
+    t.feed(initLine()); // a CLI that names no uuid of ours; one that does is in chat-take-back.process-end.test.ts
+    await t.act({ type: "send", text: "still here" });
+    const id = t.users()[0]!.id;
     await t.act({ type: "take_back", id, action: "edit" });
     t.s.end("process_ended");
     expect(t.replies).toEqual([{ type: "take_back", id, result: "unavailable" }]);

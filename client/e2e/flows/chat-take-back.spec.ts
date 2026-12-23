@@ -176,6 +176,21 @@ test.describe("taking a waiting message back", () => {
   });
 
   // @covers FR-01.86
+  test("a waiting message whose Claude process ends reads Not sent and can be restored", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await withChatTask(request, "Crash [die-while-waiting]", true, async (taskId) => {
+      await open(page, taskId);
+      await busy(page);
+      await queueBehind(page, "never started");
+      await expect(bubble(page, "never started").getByTestId("chat-not-sent")).toBeVisible({ timeout: 20_000 });
+      await expect(bubble(page, "never started").getByTestId("chat-remove-waiting")).toBeVisible();
+      await bubble(page, "never started").getByTestId("chat-restore").click();
+      await expect(field(page)).toHaveValue("never started");
+      await expect(bubble(page, "never started")).toHaveCount(0);
+    });
+  });
+
+  // @covers FR-01.86
   test("a message picked up mid-turn is still there, at its place, after a restart", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
     test.skip(test.info().project.name !== "chromium", "one restart of the harness server is enough");
     test.setTimeout(120_000);

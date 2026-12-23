@@ -7,7 +7,7 @@
  * uuid as started (or replaying it) drops it, so a late `cancelled: true` cannot remove a message that ran. An
  * inferred confirmation (by position or a turn end) drops nothing while the message waits or a request is open; a
  * turn that ends drops the records nobody can use any more. There is no timer: an open request stays until the CLI
- * answers or the process ends. A hand-back is delivered to one socket at a time: it is reserved until that page
+ * answers or the process ends; a message that still waits then, on a CLI that names our uuids, is kept. A hand-back is delivered to one socket at a time: it is reserved until that page
  * acknowledges or its socket closes. What is kept as "Not sent" also goes to the task's store (chat-ended-hint.ts),
  * so it outlives the chat entry.
  */
@@ -165,11 +165,19 @@ export class TakeBack {
     return true;
   }
 
-  /** The process ended: open requests are dropped; only what is kept as "Not sent" stays. */
-  processEnded(): void {
+  /**
+   * The process ended: open requests are dropped; only what is kept as "Not sent" stays. `neverRan` are the waiting
+   * messages the CLI never started on (they do not run on a resume either): they are kept, and an open request for one
+   * is carried out as if the CLI had cancelled it.
+   */
+  processEnded(neverRan: readonly string[] = []): void {
     const asked = Array.from(this.open.values());
     this.open.clear();
-    for (const a of asked) this.close(a, "unavailable");
+    for (const a of asked) {
+      if (neverRan.includes(a.id) && this.records.has(a.id)) this.takeAway(a);
+      else this.close(a, "unavailable");
+    }
+    for (const id of neverRan) if (this.records.has(id) && !this.isTaken(id)) this.take(id, "kept");
     for (const id of Array.from(this.records.keys())) if (!this.isTaken(id)) this.records.delete(id);
   }
 

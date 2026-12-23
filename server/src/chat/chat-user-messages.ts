@@ -68,11 +68,12 @@ export class UserMessages {
     return true;
   }
 
-  /** The process is gone: nothing waits any more. */
+  /** The process is gone: nothing waits any more. What a CLI that names our uuids never started on never ran and is kept as "Not sent". */
   ended(): void {
+    const neverRan = this.honoursUuids ? this.s.items.filter((i) => i.kind === "user" && i.queued === true && !i.remote).map((i) => i.id) : [];
+    this.takeBack.processEnded(neverRan); // before the flags go: it decides on what still waited
     this.ledger.clear();
     for (const i of this.s.items) if (i.kind === "user" && i.queued) this.s.patch(i.id, { queued: false });
-    this.takeBack.processEnded();
   }
 
   revived(): void {

@@ -6,7 +6,8 @@
 //                 session file) and answered in the same turn
 // Title switches: "[no-take-back]" answers the cancel with unsupported_request; "[take-late]" starts the message first and then answers
 // cancelled: false; "[slow-take-back]" cancels at once and answers 2.5 s later (a page can leave meanwhile); "[newest-first]" starts the
-// newest waiting message first, so an older one keeps waiting behind it.
+// newest waiting message first, so an older one keeps waiting behind it; "[die-while-waiting]" exits 2 s after a message was queued behind a
+// turn, without having started on it (a crash).
 
 /** `turn` plays one message; the rest are the stand-in's line writers. */
 export function createQueue({ out, record, turn, say, result, id, sleep, title, interrupted }) {
@@ -59,6 +60,7 @@ export function createQueue({ out, record, turn, say, result, id, sleep, title, 
       const content = typeof m.message?.content === "string" ? m.message.content : "";
       const uuid = typeof m.uuid === "string" ? m.uuid : undefined;
       lifecycle(uuid, "queued");
+      if (pumping && title.includes("[die-while-waiting]")) setTimeout(() => process.exit(1), 2000);
       enqueue({ uuid, content });
     },
     cancel(m) {

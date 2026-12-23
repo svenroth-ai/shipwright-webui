@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { initLine } from "./chat-fake-child.js";
 import { handleClientFrame } from "./chat-frames.js";
 import { ChatManager } from "./chat-manager.js";
-import { setup } from "./chat-take-back.harness.js";
+import { life, setup } from "./chat-take-back.harness.js";
 import { harness } from "./chat-test-deps.js";
 import type { ChatItem, ChatServerFrame } from "./chat-types.js";
 import { chatWsEvents } from "./chat-ws.js";
@@ -125,6 +125,32 @@ describe("a kept message outlives the chat entry", () => {
       });
     });
   }
+});
+
+describe("a waiting message whose process exits with no page attached", () => {
+  // @covers FR-01.86
+  it("reads Not sent in the next chat entry and can be restored", async () => {
+    const h = harness();
+    const mgr = new ChatManager(h.deps);
+    const a = page(mgr);
+    await tick();
+    await a.say({ type: "send", text: "first" });
+    h.children[0]!.line(initLine());
+    await tick();
+    await a.say({ type: "send", text: "second" });
+    h.children[0]!.line(life((h.children[0]!.sent.at(-1) as { uuid: string }).uuid, "queued"));
+    await tick();
+    a.close();
+    h.children[0]!.emitExit(1);
+    await tick();
+    const b = page(mgr);
+    await tick();
+    const kept = b.users().filter((i) => i.kind === "user" && i.takenBack === "kept");
+    expect(kept).toEqual([expect.objectContaining({ text: "second" })]);
+    await b.say(restore(kept[0]!.id));
+    expect(b.answers()).toMatchObject([{ result: "taken", handback: { text: "second" } }]);
+    b.close();
+  });
 });
 
 describe("a take back for a chat that is gone", () => {
