@@ -5,7 +5,8 @@
 //         pickup  a tool runs, then the next waiting message is taken AT THE TOOL BOUNDARY (replay, started, a `queued_command` attachment in the
 //                 session file) and answered in the same turn
 // Title switches: "[no-take-back]" answers the cancel with unsupported_request; "[take-late]" starts the message first and then answers
-// cancelled: false; "[slow-take-back]" cancels at once and answers 2.5 s later (a page can leave meanwhile).
+// cancelled: false; "[slow-take-back]" cancels at once and answers 2.5 s later (a page can leave meanwhile); "[newest-first]" starts the
+// newest waiting message first, so an older one keeps waiting behind it.
 
 /** `turn` plays one message; the rest are the stand-in's line writers. */
 export function createQueue({ out, record, turn, say, result, id, sleep, title, interrupted }) {
@@ -19,7 +20,7 @@ export function createQueue({ out, record, turn, say, result, id, sleep, title, 
     if (pumping) return;
     pumping = true;
     while (queue.length > 0) {
-      const next = queue.shift();
+      const next = title.includes("[newest-first]") ? queue.pop() : queue.shift();
       if (next.run) await next.run();
       else {
         lifecycle(next.uuid, "started");

@@ -13,7 +13,8 @@ const touch = () => test.info().project.name !== "chromium";
 const open = async (page: Page, taskId: string) => {
   await page.goto(`${serverBase()}/tasks/${taskId}`);
   await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
-  if (phone()) await page.getByTestId("pane-tab-terminal").click().catch(() => undefined);
+  if (phone()) await page.getByTestId("pane-tab-terminal").click(); // on a phone the chat is one of the page's tabs
+  await expect(page.getByTestId("chat-input")).toBeVisible();
 };
 /** A turn that runs until it is stopped. */
 const busy = async (page: Page) => {
@@ -72,6 +73,24 @@ test.describe("taking a waiting message back", () => {
       await expect(page.getByTestId("chat-feed")).toContainText("echo: but run this one", { timeout: 20_000 });
       await idle(page);
       await expect(page.getByTestId("chat-feed")).not.toContainText("drop this one");
+    });
+  });
+
+  // @covers FR-01.86
+  test("an older message keeps waiting when a newer one is started first, and can still be removed", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await withChatTask(request, "Newest first [newest-first]", true, async (taskId) => {
+      await open(page, taskId);
+      await busy(page);
+      await queueBehind(page, "older one");
+      await queueBehind(page, "hold");
+      await page.getByTestId("chat-stop").click();
+      await expect(bubble(page, "hold").last().getByTestId("chat-queued")).toHaveCount(0, { timeout: 20_000 }); // the newer one runs
+      await expect(bubble(page, "older one").getByTestId("chat-queued")).toBeVisible();
+      await bubble(page, "older one").getByTestId("chat-remove-waiting").click();
+      await expect(bubble(page, "older one")).toHaveCount(0);
+      await stop(page);
+      await expect(page.getByTestId("chat-feed")).not.toContainText("older one");
     });
   });
 
