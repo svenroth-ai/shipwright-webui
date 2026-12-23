@@ -1,0 +1,1 @@
+Chat: the server log now says why a chat left the list of chats to reconnect, and a production start keeps the server logs of the last three runs (`server-manual.1.log` to `.3.log`) instead of overwriting the previous one. (FR-01.86)

@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-23-chat-remote-reconnect-restart",
+ "goal": "A chat with Remote Control on connects again after a restart of the Command Center also when its Claude process had ended by itself; the list of chats to connect again says why a chat left it; the previous server log is kept.",
+ "reason": "After a restart the operator's chat did not reconnect and he had to press Connect now; the list was empty although the chat had been running, and the truncated server log left no trace of why.",
+ "ref": ".shipwright/planning/iterate/2026-12-23-chat-remote-reconnect-restart.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-23-chat-remote-reconnect-restart/ac-decided.json"
+}

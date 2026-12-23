@@ -22,6 +22,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePort, parseArgs, buildStatus } from './deploy-swap.mjs';
@@ -151,4 +152,26 @@ test('the .ps1 caller rejects PORT=0 (its regex alone would accept it)', () => {
     'the ^\\d{1,5}$ regex matches "0"; without the -gt 0 check the caller would ' +
       'poll port 0 while the swapper deploys on 3847',
   );
+});
+
+// --- the server log: keepServerLogs itself is tested in deploy-logs.test.mjs ---
+
+// @covers FR-01.86
+test('a log that could not be moved is continued, never truncated', () => {
+  const swap = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'deploy-swap.mjs'), 'utf8');
+  assert.match(swap, /keepServerLogs\(SERVER_LOGS, undefined, log\) \? \['w', 'a'\] : \['a'\]/);
+});
+
+// @covers FR-01.86
+test('the published package stages and ships every module the swapper imports', () => {
+  const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const read = (f) => fs.readFileSync(path.join(repo, f), 'utf8');
+  const modules = [...read('scripts/deploy-swap.mjs').matchAll(/from '\.\/([^']+)'/g)].map((m) => m[1]);
+  assert.ok(modules.includes('deploy-logs.mjs'));
+  const { files } = JSON.parse(read('bootstrapper/package.json'));
+  for (const name of modules) {
+    assert.ok(files.includes(`scripts/${name}`), `${name} is missing in bootstrapper/package.json files`);
+    assert.ok(read('bootstrapper/scripts/build-package.mjs').includes(`"${name}"`), `${name} is not staged`);
+    assert.ok(read('bootstrapper/.gitignore').includes(`/scripts/${name}`), `${name} is not ignored`);
+  }
 });
