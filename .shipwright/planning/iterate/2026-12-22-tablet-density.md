@@ -129,3 +129,6 @@ These replace the lines above where they differ (D-5, D-7, T-6, T-7, the two not
 
 ## Spec Review, first pass
 - **Reviewed commit:** `8eaa9b8b7`. **Verdict:** reject, two leftover rules for artifact rows (a one-line row shrank below 44 px; the selected row lost its accent bar). Both rules are deleted in `36bbe660e`; an artifact row is at least 44 px, its own touch target, and keeps its accent bar.
+
+## Code Review, first pass
+- **Reviewed commit:** `5880d3354`. **Verdict:** pass, six low findings, all fixed in `1308ea032` and `140ee26bd`: the "show more" button under the output rows is 44 px high on a tablet, so its touch area no longer covers the last output row (overlap confirmed in the browser before the fix); a test restores the view in `finally`; the row edge check compares by row name at both edges; two tests of this run renamed to what they prove; an unused export and measuring leftovers removed; a stale header comment corrected.
