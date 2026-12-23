@@ -227,6 +227,10 @@ describe("organisation onboarding and daemon control", () => {
     expect(await (await app.request(scope, browserRead)).json()).toEqual({ rev: 3, sources, editable: false });
     expect((await app.request(scope, post({ rev: 0, sources }))).status).toBe(400);
     expect((await app.request(scope, post({ rev: 3, sources }))).status).toBe(502);
+    runOperatorCli.mockResolvedValueOnce({ kind: "refused", exit: "validation", reply: { error: { message: "private" } } });
+    const rejected = await app.request(scope, post({ rev: 3, sources }));
+    expect(rejected.status).toBe(400);
+    expect(await rejected.json()).toEqual({ error: "observation_scope_validation" });
     runOperatorCli.mockResolvedValueOnce(ok({ id: "observer" }));
     expect(await (await app.request(scope, post({ rev: 3, sources }))).json()).toEqual({ saved: true });
     expect(runOperatorCli).toHaveBeenLastCalledWith("C:/lw", ["state", "update", "observer", "--if-match", "3", "--group", "observation"],
