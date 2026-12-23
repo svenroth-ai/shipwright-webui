@@ -172,8 +172,14 @@ for (const width of [390, 820, 1180, 1440]) {
           projects: [project], incomplete: false, claude: [{ project, sessionId, at }], codex: [],
         } });
         return route.fulfill({ json: {
-          projects: [project], incomplete: false, claude: [{ project, sessionId, at, title: "Launch preparation" }],
-          codex: [{ project, threadId: sessionId, at, rollout: "sessions/demo.jsonl", title: "Technical handover" }],
+          projects: [project], incomplete: false, claude: [
+            { project, sessionId, at, title: "Launch preparation" },
+            { project, sessionId: "77777777-aaaa-bbbb-cccc-123456780001", at },
+          ],
+          codex: [
+            { project, threadId: sessionId, at, rollout: "sessions/demo.jsonl", title: "Technical handover" },
+            { project, threadId: "77777777-aaaa-bbbb-cccc-123456780002", at: "2026-12-20T08-40-00", rollout: "sessions/not-titled.jsonl" },
+          ],
         } });
       });
       let sources = { claude: { mode: "none" }, codex: { mode: "projects", projects: [project] } };
@@ -205,6 +211,8 @@ for (const width of [390, 820, 1180, 1440]) {
       await scope.getByText("Manage observation access").click();
       const claude = scope.getByRole("group", { name: "Claude Code", exact: true });
       await claude.getByLabel("Sessions to observe").selectOption("sessions");
+      await expect(claude.getByRole("checkbox", { name: /Marketing · Claude Code.*Title unavailable.*56780001/ })).toBeVisible();
+      await page.screenshot({ path: info.outputPath("claude-title-fallback-" + width + ".png"), animations: "disabled" });
       await claude.getByRole("searchbox").fill("no matches");
       await expect(claude.getByText("No matching sessions.")).toBeVisible();
       await claude.getByRole("searchbox").fill("Launch");
@@ -233,6 +241,10 @@ for (const width of [390, 820, 1180, 1440]) {
       await scope.getByRole("button", { name: "Show recent sessions" }).click();
       const codex = scope.getByRole("group", { name: "Codex", exact: true });
       await codex.getByLabel("Sessions to observe").selectOption("sessions");
+      const unnamed = codex.getByRole("checkbox", { name: /Marketing · Codex.*Dec 20.*Title unavailable.*56780002/ });
+      await expect(unnamed).toBeVisible();
+      await unnamed.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: info.outputPath("codex-title-fallback-" + width + ".png"), animations: "disabled" });
       await codex.getByRole("checkbox", { name: /Technical handover/ }).check();
       await codex.getByLabel("Follow the work").check();
       await expect(codex.getByLabel("Learn from me")).toBeChecked();

@@ -307,6 +307,11 @@ copy. Original learnings and individual approval history remain available.
 
 ## Observe work and review messages
 
+Session pickers show native client titles when the selected scope permits them.
+An existing session label you set for an assistant takes precedence. When a
+title is unavailable, use the project, client, date if available, and short ID
+to identify the session. The picker does not use conversation excerpts as names.
+
 Open an assistant and choose **Manage observation access**. For each client,
 select individual sessions or a project. Choose either or both options.
 

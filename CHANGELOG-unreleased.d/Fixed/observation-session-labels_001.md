@@ -1,0 +1,1 @@
+Identify sessions without a displayable client title by their project, client, date and short ID in the Watcher and observation access pickers. Existing session labels and native titles are preserved.
