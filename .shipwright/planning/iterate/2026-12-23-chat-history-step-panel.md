@@ -122,3 +122,13 @@ These replace the text above where they differ.
 
 - glm: split call and result (A-5), stale or out-of-range offsets and a deleted file (A-1, A-6), dedupe on reconnect (A-7), where the selection lives (A-9), agent parentage (moot, A-11), scroll mechanism (A-8).
 - openai: oversized record and zero-item windows (A-2), conversation identity for the client cache (A-6, A-7), round-trip test wording (A-16), data path of the detail (A-9, A-13), strip to step link and in-place expand (A-10), cursor validation (A-1), split list (A-15).
+
+## Spec Review, first pass (REJECT at 7e93b3a44)
+
+Three divergences, all accepted and fixed in the third build round: a strip control that did nothing when its step was already selected but the panel was collapsed or showed Info (R-1, A-9); focus after the last older page (A-14), untested; the strip not using the shared agent helper (A-12). The builder's four reported deviations were accepted by the reviewer.
+
+Rule added for the state table: when the user collapses the panel or switches it away from the Viewer while a step is selected, the selection ends; selecting the step again (in the conversation or in the strip) opens the panel's Viewer again.
+
+## External Code Review (openai revise, glm approve, at 7e93b3a44)
+
+Accepted and fixed in the third build round: the seed reads a bounded tail from the size of the same open handle (openai 1; glm 2: offsets clamped to the size the read saw); selection when the panel is collapsed or its segment changes (openai 3, glm 1; rule above); one deadline from handler entry covering task refresh, body and read, through the injected clock (openai 4, glm 4); a call whose result is an oversized skipped line is a finished step with a missing result, not a failed one (openai 5); an empty last page says "Nothing to show in this part." without a control (openai 6); the focus helper leaves no attribute behind (glm 3); the fits-the-screen test asserts the exact shift (glm 5). Agents from the earlier conversation (openai 2): the agent's id is taken from the stored result of the agent call where the session file carries it, so the recent steps also appear after a reload; where it does not, the A-11 fallback stands.
