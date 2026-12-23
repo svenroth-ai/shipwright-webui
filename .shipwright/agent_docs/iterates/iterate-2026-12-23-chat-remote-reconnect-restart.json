@@ -1,0 +1,94 @@
+{
+  "run_id": "iterate-2026-12-23-chat-remote-reconnect-restart",
+  "date": "2026-12-23T12:41:33.230804Z",
+  "event_at": "2026-12-23T09:54:53.487413+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "branch": "iterate/chat-remote-reconnect-restart",
+  "spec": ".shipwright/planning/iterate/2026-12-23-chat-remote-reconnect-restart.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-23-chat-remote-reconnect-restart",
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A self-end with Remote Control wanted keeps a resting entry; with it off the entry leaves with one log line",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-lifecycle-resting.test.ts (PASSED)"
+      },
+      {
+        "behavior": "Stop, a new process or a server shutdown during the grace decide as before",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-lifecycle-resting.test.ts (PASSED)"
+      },
+      {
+        "behavior": "The count of self-ends is carried by a reconnect start and reset by a local message, a phone message and Connect now",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-lifecycle-resting.test.ts (PASSED)"
+      },
+      {
+        "behavior": "A resting chat is connected again at the next server start, after the running ones and only as far as places are free",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-reconnect-resting.test.ts, client/e2e/flows/chat-restart-reconnect.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "Three self-ends in a row end the reconnecting, with reason ended_repeatedly",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-reconnect-resting.test.ts, client/e2e/flows/chat-restart-reconnect.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "A chat that had a process in this server life is not started by the reconnect",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-reconnect-resting.test.ts (PASSED)"
+      },
+      {
+        "behavior": "End all chats forgets resting chats and every chat that is only on the record; a shutdown does not",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-lifecycle-resting.test.ts (PASSED)"
+      },
+      {
+        "behavior": "An old record without a count reads as zero; only whole numbers are taken",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-lifecycle-resting.test.ts, server/src/chat/chat-live-record.test.ts (PASSED)"
+      },
+      {
+        "behavior": "Every entry that leaves the record is logged once with a reason from a closed list",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-lifecycle-resting.test.ts, server/src/chat/chat-reconnect-resting.test.ts (PASSED)"
+      },
+      {
+        "behavior": "Three log generations are kept; held files at any slot lose no log; a rotation that cannot finish is undone; a log that cannot be moved is appended to",
+        "disposition": "tested",
+        "evidence": "scripts/deploy-logs.test.mjs, scripts/deploy-swap.test.mjs (node --test, 32 passed on 2026-12-23)"
+      },
+      {
+        "behavior": "Record, lifecycle, reconnect and a real server restart compose: a self-ended chat comes back without a click, and not after three ends",
+        "disposition": "tested",
+        "category": "integration",
+        "evidence": "client/e2e/flows/chat-restart-reconnect.spec.ts (PASSED)"
+      },
+      {
+        "behavior": "The log rotation at a real deploy on the production machine",
+        "disposition": "untestable",
+        "reason_code": "requires-prod-credential",
+        "evidence": "a deploy from this session is forbidden; the helper is tested with real temp files and an injected rename"
+      }
+    ],
+    "counts": {
+      "testable": 11,
+      "tested": 11,
+      "untestable": 1,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- e2e/flows/chat-",
+    "exit_code": 0,
+    "tests_run": 99,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-remote-reconnect-restart\\.shipwright\\runs\\iterate-2026-12-23-chat-remote-reconnect-restart\\surface_verification.log",
+    "timestamp": "2026-12-23T12:39:58.371Z",
+    "attempts": 1
+  }
+}

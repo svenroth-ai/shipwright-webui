@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-23-chat-remote-reconnect-restart",
+  "date": "2026-12-23",
+  "section": "Iterate — change: a chat with Remote Control comes back after its process ended by itself",
+  "title": "A self-ended chat keeps its place on the reconnect record",
+  "context": "On 23 December 2026 a chat with Remote Control on was not connected again after a server restart: the reconnect record was empty and the previous server log had been overwritten, so the cause could not be proven. One known path removed the entry: a Claude Code process that ended by itself.",
+  "decision": "A chat whose process ended by itself stays on the record as a resting entry while Remote Control is wanted and is started again at the next server start, after the running chats and only into free places. Three such ends in a row end it; a new user message or Connect now resets the count. Every removal from the record is logged with a reason from a closed list, and a production start keeps the logs of the last three runs.",
+  "consequences": "A session the user ended from the phone app comes back at the next server start as long as the switch is on. The record file gains the field exits; old files read as 0. Log rotation is done by scripts/deploy-swap.mjs only.",
+  "rationale": "Closes the one known gap and makes the next case explainable; it does not claim to fix the unexplained incident.",
+  "rejected": "A removal list inside the record file (cut after the plan reviews in favour of a log line plus kept logs); reconnecting resting chats without a cap.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}
