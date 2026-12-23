@@ -169,16 +169,16 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T16:53:58.134435+00:00",
+      "completed_at": "2026-12-23T17:33:42.776676+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "7551655824235bc833fb0d5c86c9ff5d07b07601",
-      "payload_sha256": "bf0d790386d35655032573bf39b6b94a0ac2d54006a20b2714543d7087918406",
-      "payload_reviewed_commit": "7551655824235bc833fb0d5c86c9ff5d07b07601",
+      "reviewed_commit": "f6780fcce4c066e85d74e5a67e00eee2e4ec0dd1",
+      "payload_sha256": "30d7ab43b5445897a00187d8020aef5cf41a6fca4b0d0d7b716e93afaf369ea9",
+      "payload_reviewed_commit": "f6780fcce4c066e85d74e5a67e00eee2e4ec0dd1",
       "superseded": [
         {
           "review_type": "spec",
@@ -208,6 +208,23 @@
           "payload_sha256": "f149ceec1c56220cba27da127a2a528cb9063f2733b7c7e6efe167cbc2e038a0",
           "payload_reviewed_commit": "5023b733333cef7d407e90529c5f94b0d5ed2dd1",
           "rejection_reply": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"5023b733333cef7d407e90529c5f94b0d5ed2dd1\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-23-chat-small-candidates.md:L8 (item 1: 'or a step without a result') and iterate-2026-12-23-chat-small-candidates/ac.json:L6 (FR-01.86: 'cut off ... while a step was still running')\",\"divergence\":\"A step still running at the cut is not reported when Claude started it after an earlier end_turn with no typed user message in between. Trace: an assistant line with stop_reason end_turn sets `ended = true`. A `<task-notification>` user line (a background task finished) is dropped by userText and an isMeta line is skipped in mapHistory, so Builder.user() never resets `ended`. The following assistant tool_use goes through replied() and tool(), and neither clears `ended`; only user() and result() do. finish() then computes `!this.ended && (...)` = false although lastTurnCutOff() returns true for the running tool. Example: [user q, assistant text with end_turn, user '<task-notification>...', assistant tool_use without result] gives interrupted=false and no line appears. The clarification exempts only a turn Claude ended itself; here Claude began a new step after that end. No test covers a tool_use after an end_turn. Fix: clear `ended` when a new step starts (in Builder.tool()) and add this sequence to chat-history-interrupted.test.ts.\",\"diff_location\":\"server/src/chat/chat-history.ts:195 (flag not cleared in tool(), server/src/chat/chat-history.ts:132)\",\"kind\":\"unfaithful\"}],\"summary\":\"One divergence, in item 1 / the FR-01.86 criterion: the end_turn flag survives into a following step that no typed message started (after a background task notification or a meta line), so a step cut off while running gets no interrupted line. Found by reading the code; no tests were run in this review. The rest of item 1 matches by reading: unanswered message, open step, unreplied step, user stop without a second line, own idle child, other live holder, second look after the busy window, line gone on a new turn. Item 2 matches: the base rule in switch.css puts the off knob at the left end, vertically centred, mirroring the on state, and the browser test measures both states at 390 px. Item 3 matches as a guard-only test at 600 px; a long title is still shortened with the existing ellipsis, which I did not count as cut off because that is the established title behaviour. Item 4 matches: the test measures the hit area and its title is unchanged. No scope creep found. Code-reviewer stays gated until this is fixed.\"}"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-23T16:53:58.134435+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "7551655824235bc833fb0d5c86c9ff5d07b07601",
+          "payload_sha256": "bf0d790386d35655032573bf39b6b94a0ac2d54006a20b2714543d7087918406",
+          "payload_reviewed_commit": "7551655824235bc833fb0d5c86c9ff5d07b07601"
         }
       ]
     },
