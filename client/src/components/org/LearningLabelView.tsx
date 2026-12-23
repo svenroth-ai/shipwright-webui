@@ -34,7 +34,7 @@ export function LearningLabelView({ line, testId, showRule = true, ruleFirst = f
   }
   const { label, labelled } = parsed;
   const rule = showRule && (
-    <p className={`whitespace-pre-wrap break-words font-medium ${ruleFirst ? "text-sm" : "text-[12px]"}`} data-testid={`${testId}-rule`}>
+    <p className={`whitespace-pre-wrap break-words font-medium ${ruleFirst ? "decision-proposal-text text-sm" : "text-[12px]"}`} data-testid={`${testId}-rule`}>
       {label.rule}
     </p>
   );

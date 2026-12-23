@@ -54,15 +54,15 @@ export function DecisionLineEditor({
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => field.current?.focus(), []); // opening the editor moves focus into it
   return (
-    <div className="org-fieldset" data-testid={`org-decisions-proposed-editor-${rowKey}`}>
-      <label htmlFor={id} className="text-[12px] font-medium">
+    <div className="decision-wording-editor grid min-w-0 gap-3" data-testid={`org-decisions-proposed-editor-${rowKey}`}>
+      <label htmlFor={id} className="text-base font-semibold">
         {label}
       </label>
       <textarea
         ref={field}
         id={id}
         value={shownValue}
-        rows={3}
+        rows={4}
         maxLength={Math.max(0, 2000 - prefix.length)}
         disabled={disabled}
         aria-describedby={hintId}
