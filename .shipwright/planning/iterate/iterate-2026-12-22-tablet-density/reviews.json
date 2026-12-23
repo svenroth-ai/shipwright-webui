@@ -92,17 +92,17 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-23T01:32:40.882043+00:00",
+      "completed_at": "2026-12-23T02:00:11.840637+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "9435fc39b1b2dd86c74012f4694d5b161fd92627",
-      "reviewer_notes": "No findings. Review by reading only: no tests were run by me; the branch ref equals the pin. Leaks: MainLayout removes the same function it added, for resize and for the orientation change, on unmount and before each re-run of the effect; the orientation calls are optional, so a browser without them is safe. observeTabletScope returns its own disconnect, the zoom guard calls it on blur and unmount, and useSyncExternalStore calls it on unmount. Double observation: while the message field is focused on a touch device two observers watch <html>, one from the composer and one from the guard. They serve different purposes and lifetimes, both callbacks are cheap, and repeated focus does not add a third. Render loop: none. The height recalculation writes only the textarea's inline height, not an observed <html> attribute; the snapshot is a boolean, so the repeated data-screen write on each resize causes no re-render unless the scope really flips. The recalculation runs after the  […truncated]",
-      "payload_sha256": "7b9fda26b8d34c2e6d7dccd13fad75bf9e0ac033e3647426921a3710a54700df",
-      "payload_reviewed_commit": "9435fc39b1b2dd86c74012f4694d5b161fd92627",
+      "reviewed_commit": "a272df685397f9415fab9f95e0e9f7a371578e16",
+      "reviewer_notes": "No findings. The corrected pin equals the SHA I had already read from refs/heads/iterate/tablet-density, so this reply repeats the previous one unchanged. Checked at this head: the four renamed tests and their tags, the branch log and the end of the spec including the Visual Review paragraph. NOT verified by me: that no file under client/ or server/ changed since 9435fc39b1b2dd86c74012f4694d5b161fd92627. I have no git diff in this session and take that from your message. Commit f0f8c6b0d has a feat(tablet) subject, so confirm it before recording: `git diff --stat 9435fc39b1b2dd86c74012f4694d5b161fd92627 a272df685397f9415fab9f95e0e9f7a371578e16 -- client server` must print nothing. If it prints anything, this pass does not cover those changes. No tests were run by me. The iPad device check for focus zoom and pinch zoom remains with the operator.",
+      "payload_sha256": "fe62e17fcd6381505cfe28126fb4fe23f9aee23dfffbce1efb9ab4071108790f",
+      "payload_reviewed_commit": "a272df685397f9415fab9f95e0e9f7a371578e16",
       "misfit_verdicts": [
         {
           "kind": "verdict",
@@ -117,6 +117,11 @@
         {
           "kind": "verdict",
           "scope": "client/e2e/flows/117-settings-diag-more.spec.ts::buttons are drawn at touch height, drop-downs have the chevron and the active segment stands out::FR-01.38",
+          "reason_code": "accept"
+        },
+        {
+          "kind": "verdict",
+          "scope": "client/src/components/chat/ChatComposer.test.tsx::row 1 holds the text field with stop and send at its right end; row 2 holds plus, model, mode and there is no microphone::FR-01.86",
           "reason_code": "accept"
         }
       ]
