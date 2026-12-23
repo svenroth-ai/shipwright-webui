@@ -25,12 +25,12 @@ function setup(opts: { ownPid?: number; probe?: HolderProbes; windowBytes?: numb
     set: (fn: () => void, ms: number) => { due.set(++ids, { at: clock.now + ms, fn }); return ids; },
     clear: (handle: unknown) => void due.delete(handle as number),
   };
-  const held = { value: false };
+  const held: { value: boolean; onAsk?: () => void } = { value: false };
   const disk = { text: opts.text ?? body };
   file.sizeBytes = disk.text.length;
   const found = { next: async () => ({ ...file }) };
   const pty = { has: () => false, stoppingSince: () => null, preflight: async () => undefined };
-  const sessionHeld = opts.probe ? sessionHeldProbe(pty, opts.probe) : async () => held.value;
+  const sessionHeld = opts.probe ? sessionHeldProbe(pty, opts.probe) : async () => { held.onAsk?.(); return held.value; };
   const deps = { now: () => clock.now, findSession: () => found.next(), sessionHeld, readTail: async (_path: string, from: number) => ({ bytes: Buffer.from(disk.text).subarray(from), size: disk.text.length }),
     ...(opts.windowBytes ? { historyWindowBytes: opts.windowBytes } : {}) };
   /** Another line at the end of the file, written just now. */
@@ -149,6 +149,16 @@ describe("a cut off turn in a file written a moment ago", () => {
     await t.next();
     expect(t.due.size).toBe(1);
     t.seeder.stop();
+    expect(t.due.size).toBe(0);
+  });
+
+  // @covers FR-01.86
+  it("asks who holds the session before it reads: a Claude that replies and exits in between is not called interrupted", async () => {
+    const t = setup();
+    await t.read();
+    t.held.onAsk = () => t.append({ type: "assistant", message: { id: "m2", stop_reason: "end_turn", content: [{ type: "text", text: "done" }] } });
+    await t.advance(AFTER);
+    expect(saidInterrupted(t.frames)).toHaveLength(0);
     expect(t.due.size).toBe(0);
   });
 

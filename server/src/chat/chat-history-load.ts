@@ -76,12 +76,17 @@ async function read(deps: HistoryDeps, sessionUuid: string): Promise<Read> {
 
 /**
  * Cut off is not interrupted while a live process holds the session, or while the file was written a moment ago by
- * someone else than this server's own stopped child. Either way it is not said yet; `recheck` has it looked at again.
+ * someone else than this server's own stopped child, or when the file changed since it was read (a Claude that wrote
+ * its reply and exited before the holder was asked). Then it is not said yet; `recheck` has it looked at again.
  */
-async function judged(deps: HistoryDeps, file: { mtimeMs: number; sizeBytes: number }, lastOwn: OwnFingerprint, held: Held): Promise<boolean> {
+async function judged(deps: HistoryDeps, sessionUuid: string, file: { mtimeMs: number; sizeBytes: number }, lastOwn: OwnFingerprint, held: Held): Promise<boolean> {
   let timer: NodeJS.Timeout | undefined;
   const limit = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), HOLDER_LIMIT_MS); });
-  const ask = async () => !(await held()) && !sessionMayBeLiveElsewhere(file, deps.now(), await lastOwn());
+  const ask = async () => {
+    if ((await held()) || sessionMayBeLiveElsewhere(file, deps.now(), await lastOwn())) return false;
+    const now = await deps.findSession(sessionUuid);
+    return now !== null && now.mtimeMs === file.mtimeMs && now.sizeBytes === file.sizeBytes;
+  };
   try {
     return await Promise.race([ask(), limit]);
   } catch {
@@ -101,7 +106,7 @@ export async function loadHistory(deps: HistoryDeps, sessionUuid: string, limitM
     if (got.status !== "loaded") return got;
     const { cutFile, ...loaded } = got;
     if (cutFile === null) return loaded;
-    const interrupted = await judged(deps, cutFile, lastOwn, held);
+    const interrupted = await judged(deps, sessionUuid, cutFile, lastOwn, held);
     return { ...loaded, interrupted, ...(interrupted ? {} : { recheck: { mtimeMs: cutFile.mtimeMs, last: lastOf(loaded.items) } }) };
   } catch {
     return { status: "failed", items: warning() };

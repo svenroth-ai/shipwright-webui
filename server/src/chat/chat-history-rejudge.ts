@@ -65,10 +65,10 @@ export class InterruptedRejudge {
     this.handle = null;
     if (this.chat.over()) return;
     this.looks++;
-    const seen = await cutNow(this.deps, sessionUuid).catch(() => null); // null: could not be read, which only costs a look
-    if (seen && !seen.cut) return;
+    // Who holds it first, the file second: a Claude that writes its last reply and exits in between is then read.
     const held = await this.chat.held().catch(() => true);
-    if (this.cancelled || this.chat.over()) return;
+    const seen = await cutNow(this.deps, sessionUuid).catch(() => null); // null: could not be read, which only costs a look
+    if (this.cancelled || this.chat.over() || (seen && !seen.cut)) return;
     if (seen && !held && seen.last === this.last) return this.chat.interrupted();
     if (seen) this.last = seen.last;
     if (this.looks < MAX_LOOKS) this.arm(sessionUuid, SESSION_BUSY_MS + REJUDGE_MARGIN_MS);

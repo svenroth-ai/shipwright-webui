@@ -144,6 +144,19 @@ describe("a holder probe that does not answer", () => {
   });
 });
 
+describe("a file that changes while the holder is asked", () => {
+  // @covers FR-01.86
+  it("is not called interrupted from the older read: it is looked at again", async () => {
+    const body = userLine("cut here");
+    for (const change of [{ sizeBytes: body.length + 10 }, { mtimeMs: 2 }]) {
+      const file = { mtimeMs: 1, sizeBytes: body.length, path: "/x/s.jsonl" };
+      const got = await loadHistory({ now: () => 10_000_000, findSession: async () => ({ ...file }), readTail: async () => tail(body) }, "u", 200, undefined, async () => { Object.assign(file, change); return false; });
+      expect(got).toMatchObject({ status: "loaded", interrupted: false });
+      expect(got).toHaveProperty("recheck");
+    }
+  });
+});
+
 describe("the tail of the file", () => {
   // @covers FR-01.86
   it("drops the first partial line only when the read began inside the file", async () => {

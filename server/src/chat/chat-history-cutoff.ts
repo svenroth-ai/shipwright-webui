@@ -53,6 +53,8 @@ export class CutOffState {
   /**
    * One assistant line. The latest one decides whether the turn has ended: Claude goes on after `end_turn` without a
    * message of the user (a background task's notice), and then a step or thinking is all there is so far.
+   * Not seen: a thinking-only continuation after a turn that ended in text with a null stop reason, or after a stop by
+   * the user, reads as finished (no line, never a false one).
    */
   assistantLine(message: Rec | undefined): void {
     const content = message?.content;
