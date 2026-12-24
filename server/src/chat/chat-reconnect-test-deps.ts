@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { vi } from "vitest";
 
+import { initLine } from "./chat-fake-child.js";
 import { ChatLiveRecord, liveRecordFile, type LiveState } from "./chat-live-record.js";
 import { ChatManager } from "./chat-manager.js";
 import { planReconnect, type ReconnectProbes } from "./chat-restart-reconnect.js";
@@ -83,6 +84,25 @@ export async function finish(h: Harness, from: number, run: Promise<void>) {
   const answered = new Set<number>();
   while (!done) {
     for (let i = from; i < h.children.length; i++) if (!answered.has(i)) { answered.add(i); answerInitialize(h, i); }
+    await pause(20);
+  }
+}
+
+/** Like `finish`, and prints the start line for a child that got a message, as the CLI does. */
+export async function finishStarted(h: Harness, from: number, run: Promise<void>) {
+  let done = false;
+  void run.then(() => { done = true; });
+  const answered = new Set<number>();
+  const started = new Set<number>();
+  while (!done) {
+    for (let i = from; i < h.children.length; i++) {
+      if (!answered.has(i)) { answered.add(i); answerInitialize(h, i); }
+      if (!started.has(i) && h.children[i]!.sent.some((m) => m.type === "user")) {
+        started.add(i);
+        const argv = h.calls[i]!.argv;
+        h.children[i]!.line(initLine({ session_id: argv[argv.indexOf("--resume") + 1] }));
+      }
+    }
     await pause(20);
   }
 }

@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { CONTINUE_TEXT } from "./chat-continue-text.js";
 import { initLine, resultLine } from "./chat-fake-child.js";
-import { after, answerInitialize, captureLog, onDisk, pause, server, uuidOf, world } from "./chat-reconnect-test-deps.js";
+import { after, answerInitialize, captureLog, finishStarted as finish, onDisk, pause, server, uuidOf, world } from "./chat-reconnect-test-deps.js";
 import { sendAs, type Harness } from "./chat-test-deps.js";
 
 let log: ReturnType<typeof captureLog>;
@@ -29,25 +29,6 @@ async function before(h: Harness, at: string, chats: Record<string, boolean>, op
   }
   await s.stop();
   return h.children.length;
-}
-
-/** Answers every new child until the run is done, and prints the start line for a child that got a message, as the CLI does. */
-async function finish(h: Harness, from: number, run: Promise<void>) {
-  let done = false;
-  void run.then(() => { done = true; });
-  const answered = new Set<number>();
-  const started = new Set<number>();
-  while (!done) {
-    for (let i = from; i < h.children.length; i++) {
-      if (!answered.has(i)) { answered.add(i); answerInitialize(h, i); }
-      if (!started.has(i) && h.children[i]!.sent.some((m) => m.type === "user")) {
-        started.add(i);
-        const argv = h.calls[i]!.argv;
-        h.children[i]!.line(initLine({ session_id: argv[argv.indexOf("--resume") + 1] }));
-      }
-    }
-    await pause(20);
-  }
 }
 
 const texts = (h: Harness, i: number) => h.children[i]!.sent.flatMap((m) => (m.type === "user" ? [JSON.stringify(m)] : []));
