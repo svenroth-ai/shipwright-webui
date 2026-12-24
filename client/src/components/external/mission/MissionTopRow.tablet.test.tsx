@@ -1,7 +1,7 @@
 /*
  * MissionTopRow on a tablet in the four-tab layout (FR-01.38): the header carries
- * Grade · Tests · Serves, the project and the Shiplog link; a real phone keeps
- * them in its Info tab.
+ * Grade · Tests · Serves and the Shiplog link, and no project pill (a task is
+ * moved from its menu); a real phone keeps them in its Info tab.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -57,7 +57,7 @@ describe("MissionTopRow — tablet in the four-tab layout", () => {
     expect(screen.getByTestId("mission-open-ships-log-header")).toHaveAttribute("href", "/projects");
     expect(screen.getByTestId("task-detail-sub-row")).toBeInTheDocument();
     expect(screen.getByTestId("mission-instruments")).toBeInTheDocument();
-    expect(screen.getAllByTestId("project-chip-trigger").length).toBeGreaterThan(0);
+    expect(screen.queryAllByTestId("project-chip-trigger")).toHaveLength(0); // no project pill: a task is moved from its menu
   });
 
   // @covers FR-01.38

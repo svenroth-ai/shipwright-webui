@@ -1,0 +1,77 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-24-tablet-tabrow-chip-watch",
+    "date": "2026-12-24",
+    "unit": {
+      "status": "passed",
+      "passed": 16194,
+      "skipped": 56,
+      "total": 16250
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 31,
+      "skipped": 1,
+      "total": 32
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "On a tablet in the four-tab layout the header carries Grade, Tests, Serves and the Shiplog link and no pill for the project; Move to project in the task menu still opens the project list",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/126-tablet-header-and-pills.spec.ts; client/e2e/flows/tablet-density.spec.ts (820 px); client/src/components/external/mission/MissionTopRow.tablet.test.tsx"
+        },
+        {
+          "behavior": "On a touch tablet in the wide layout the row with the tabs carries no pill for the project; Move to project in the task menu still opens the project list",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/tablet-density.spec.ts (1180x820, tablet-touch project)"
+        },
+        {
+          "behavior": "On a touch tablet the Watched by pill is drawn 32 px high like the Shiplog link and still reacts to a touch within 44 px, in the tab row and in the Info tab",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/tablet-density.spec.ts (drawn height and touch area measured at 820 px and 1180 px)"
+        }
+      ],
+      "counts": {
+        "testable": 3,
+        "tested": 3,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 2,
+        "covered_acs": 2
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/tablet-density flows/126-tablet-header-and-pills flows/114-org-ui-fixes --project=chromium --project=mobile-chromium --project=tablet-touch",
+      "exit_code": 0,
+      "tests_run": 31,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\tablet-tabrow-chip-watch\\.shipwright\\runs\\iterate-2026-12-24-tablet-tabrow-chip-watch\\surface_verification.log",
+      "timestamp": "2026-12-24T21:01:16.916Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-24-tablet-tabrow-chip-watch",
+    "commit": "a77db45912b8e976e09fb438e24a2420cd0815dc",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

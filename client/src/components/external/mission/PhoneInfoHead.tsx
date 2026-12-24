@@ -35,7 +35,7 @@ interface Props {
 
 export function PhoneInfoHead({ task, rail, viewing, shown, onBack }: Props) {
   const standalone = useStandaloneView();
-  // A tablet in this layout shows the project, Grade · Tests · Serves and Shiplog in its header.
+  // A tablet in this layout shows Grade · Tests · Serves and Shiplog in its header, and no project pill: a task is moved from its menu.
   const headerHasThem = useWidthClass() !== "compact";
   if (viewing) {
     return (

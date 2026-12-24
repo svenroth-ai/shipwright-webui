@@ -1,0 +1,54 @@
+{
+ "reviewed_commit": "15b3416a53db6cb5e90c88a5d8d6c6bd1b2705fa",
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "checked_points": [
+  {
+   "point": "Change 1: no project chip in the wide tablet tab row",
+   "result": "met",
+   "evidence": "MissionTabRow.tsx no longer imports or renders ProjectChipMenu and has no `task` prop; its caller TaskDetailPage.tsx:339 is adapted. Asserted at tablet-density.spec.ts:105."
+  },
+  {
+   "point": "Change 2: no project chip in the four-tab tablet header, and the menu path still works",
+   "result": "met",
+   "evidence": "TabletTaskLinks.tsx renders only the Shiplog link. MissionTopRow.tsx:228 still mounts the controlled, chip-less ProjectChipMenu for both tablet layouts. The popover is now opened from the task menu in a browser test in the four-tab layout (126-tablet-header-and-pills.spec.ts:37-41) and in the wide layout (tablet-density.spec.ts:107-111). The test ids they use exist (HeaderMenu.tsx:206, HeaderMenuItems.tsx:52, HeaderMenuSheet.tsx:46, ProjectChipMenu.tsx:134)."
+  },
+  {
+   "point": "Change 3: Watched by is 32px high with a 44px touch area, in the tab row and the tablet Info tab",
+   "result": "met",
+   "evidence": "touch-tablet.css:59 is scoped to the whole task page, so it covers both places. Measured with drawn() (height, touch area, hit test) in the Info tab at tablet-density.spec.ts:84-85 and in the tab row at line 104. The added wording in point 3 of the iterate spec describes what the code already did in round 1."
+  },
+  {
+   "point": "Criterion spec.md:1129 (four-tab header)",
+   "result": "met and tested",
+   "evidence": "MissionTopRow.tablet.test.tsx:55-61; 126-tablet-header-and-pills.spec.ts:28-43, now including the move from the task menu."
+  },
+  {
+   "point": "Criterion spec.md:1130 (wide touch tablet)",
+   "result": "met and tested",
+   "evidence": "tablet-density.spec.ts:101-106: Shiplog 32, Watched by 32, touch area of at least 43.5px, no project chip."
+  },
+  {
+   "point": "The two removed style rules were dead",
+   "result": "confirmed",
+   "evidence": "The only remaining project-chip-trigger on the task page is the phone Info tab (PhoneInfoHead.tsx:51, compact width only). The rule removed from task-detail.css matched only inside mission-tabrow; the rule removed from touch-tablet.css excluded compact width. The rule that gives the phone chip its 44px stays at task-detail.css:138."
+  },
+  {
+   "point": "Desktop and phone unchanged",
+   "result": "met",
+   "evidence": "The delta touches no desktop or phone rendering: PhoneInfoHead.tsx and MissionTopRow.tsx have comment changes only. The Watched by rule requires touch input and excludes compact width and phone screens."
+  },
+  {
+   "point": "Scope",
+   "result": "met",
+   "evidence": "The delta holds only the spec clarification, tests, comments and dead-style removal. No server or task-menu code changed."
+  },
+  {
+   "point": "Note, not a finding",
+   "result": "info",
+   "evidence": "One stale wording is left: 126-tablet-header-and-pills.spec.ts:4 (file comment) and :18 (test title) still say the tablet header carries the project, while the test now asserts the opposite. Optional to correct; no behaviour is affected."
+  }
+ ],
+ "summary": "PASS. The whole change matches the iterate spec and both FR-01.38 criteria, and each criterion has a test that asserts it. The round-2 delta adds no behaviour and closes the round-1 gap: 'Move to project...' is now exercised in both tablet layouts. This is a review by reading: I did not run any tests, and I had no git to confirm that the files on disk are at the pinned commit."
+}

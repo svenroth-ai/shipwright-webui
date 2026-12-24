@@ -1,0 +1,72 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "change",
+      "ac": "FR-01.38.AC114",
+      "old_text": "Given Task Detail on a tablet in the four-tab layout, when the header shows, then it also carries Grade, Tests and Serves, the project and the Shiplog link, which the phone keeps in its Info tab.",
+      "new_text": "Given Task Detail on a tablet in the four-tab layout, when the header shows, then it also carries Grade, Tests and Serves and the Shiplog link, which the phone keeps in its Info tab, and no pill for the project; moving the task to another project stays in the task menu.",
+      "files": [
+        "client/src/components/external/mission/"
+      ],
+      "decided_by": "operator",
+      "confirmed": true
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.38",
+      "new_text": "Given Task Detail on a touch tablet in the wide layout, when the row with the tabs shows, then it carries no pill for the project, and the Watched by pill is drawn as high as the Shiplog link beside it and still reacts to a touch within 44 pixels.",
+      "files": [
+        "client/src/components/external/mission/",
+        "client/src/styles/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.38.AC114",
+      "mode": "asked",
+      "answer": "yes",
+      "kind": "change",
+      "answered_via": "operator",
+      "decided_by": "operator",
+      "confirmed": true
+    },
+    {
+      "ac": "FR-01.38.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 2,
+    "auto": 1,
+    "asked": 1,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-24-tablet-tabrow-chip-watch",
+  "bind_id": "iterate-2026-12-24-tablet-tabrow-chip-watch",
+  "exemption_check": "tested against the current diff (5 file(s), 5 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 5
+  }
+}

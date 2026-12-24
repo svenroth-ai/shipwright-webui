@@ -1,0 +1,43 @@
+{
+ "reviewed_commit": "15b3416a53db6cb5e90c88a5d8d6c6bd1b2705fa",
+ "verdict": "pass",
+ "review": [
+  {
+   "finding": "[readability] Stale wording in the same spec that now asserts there is no project pill: the file header (line 4) says the tablet header carries 'Grade, Tests, Serves, the project and the Shiplog link once', and the test title (line 18) says 'carries the chips, project and Shiplog once'. I missed this in round 1. Suggestion: drop 'the project' from both and mention that a task is moved from its menu.",
+   "severity": "low",
+   "file": "client/e2e/flows/126-tablet-header-and-pills.spec.ts",
+   "line": 4
+  }
+ ],
+ "previous_findings": [
+  {
+   "finding": "Dead 44px project-chip-trigger rule for the tab row in task-detail.css",
+   "status": "resolved"
+  },
+  {
+   "finding": "Dead 24px project-chip-trigger rule in touch-tablet.css",
+   "status": "resolved"
+  },
+  {
+   "finding": "Stale comment in MissionTopRow.tsx about the project in the tablet header",
+   "status": "resolved"
+  },
+  {
+   "finding": "Stale comment in PhoneInfoHead.tsx about the project in the tablet header",
+   "status": "resolved"
+  },
+  {
+   "finding": "Stale file header in MissionTopRow.tablet.test.tsx",
+   "status": "resolved"
+  },
+  {
+   "finding": "No test opened the project popover from the task menu in a tablet layout",
+   "status": "resolved"
+  },
+  {
+   "finding": "The 32px Watched by chip in the tablet Info panel was neither measured nor named in the plan",
+   "status": "resolved"
+  }
+ ],
+ "summary": "Pass. All seven earlier findings are resolved; one new low finding remains (stale wording in spec 126), which does not block. This was a static review from files on disk: I ran no test and did not verify the commit hash with git. Removing the 24px rule is safe: it applied only when data-width is not compact, and the only chip trigger left on the task page (PhoneInfoHead) renders only at compact width. The phone chip keeps its 44px minimum from the remaining rule in task-detail.css. Added steps in tablet-density.spec.ts: the Info tab check is followed by an explicit click on pane-tab-left, which the file row checks need, and the menu steps are the last ones in the test. Added steps in spec 126: the popover is closed with Escape and its absence is awaited before the remaining checks, which only count header elements and compare the page width, so they do not depend on the menu. Together the two specs cover both menu forms: the bottom sheet in the four-tab layout and the dropdown in the wide layout. They prove that the popover opens, not that a task is actually moved; ProjectChipMenu.test.tsx covers picking a project."
+}

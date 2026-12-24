@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-24-tablet-tabrow-chip-watch",
+  "date": "2026-12-24",
+  "section": "Iterate - change: no project pill on tablets, Watched by as high as Shiplog",
+  "title": "The task page carries no project pill on any screen size; moving a task stays in the task menu",
+  "context": "On tablets the task page showed a pill with the project name (tab row in the wide layout, header in the four-tab layout). The desktop has no such pill. The Watched by pill beside the Shiplog link was drawn higher than the link on touch tablets.",
+  "decision": "The project pill is removed from the tablet tab row and the tablet header. Moving a task to another project stays in the task menu on every screen size. The Watched by pill joins the 32 px rule of the Shiplog link on touch tablets and keeps its 44 px touch area.",
+  "consequences": "On a tablet the project name no longer stands at the top of the task page; the project folder is in the Info panel and the project list opens from Move to project. FR-01.38.AC114 was changed with the operator's typed confirmation.",
+  "rationale": "One way to move a task on every screen size; the pill duplicated the menu entry and looked like a folder picker.",
+  "rejected": "Keeping the pill only in the portrait header; restyling the pill instead of removing it.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-24-tablet-tabrow-chip-watch.md",
+  "kind": "decision",
+  "supersedes_none": true
+}
