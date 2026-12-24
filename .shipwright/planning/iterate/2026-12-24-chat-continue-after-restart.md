@@ -46,10 +46,10 @@ See `.shipwright/planning/iterate/2026-12-24-chat-continue-after-restart-minipla
 - Browser: with the fake Claude, start a turn that does not end, restart the isolated stack's server, and see the chat continue by itself with the line; a chat whose turn had ended stays resting.
 
 ## Confidence Calibration
-- **Boundaries touched:** to fill after the build.
-- **Empirical probes run:** to fill after the build (a real Claude Code process: kill the server mid-turn, start it, see the turn continue; what the CLI does with the unanswered tool call on resume).
-- **Test Completeness Ledger:** to fill after the build.
-- **Confidence-pattern check:** to fill after the build.
+- **Boundaries touched:** the chat's live record on disk (new fields `turn`, `continuedAt`; an older record without them reads as no turn), the stdin protocol of the Claude Code child (one fixed user message), the rebuild of a conversation from the session log (the fixed text becomes a line, a message that only mentions it stays a message), the wire shape to the client (`continued` on a user row).
+- **Empirical probes run:** Step 0 with the real Claude Code 2.1.357 (parent killed as the deployment does it: the child is gone within a second; `--resume` plus the continue message runs an unanswered tool again and ends with a normal result). Browser test with a real server restart in the isolated stack: the turn continues by itself and shows the line; a finished turn does not. Full WSL suite green at the code pin 81aff1112.
+- **Test Completeness Ledger:** `.shipwright/runs/iterate-2026-12-24-chat-continue-after-restart/ledger.json`, 14 behaviours, all `tested`; 0 untested-testable.
+- **Confidence-pattern check:** depth: three review instances (external, code, doubt) ran until the last round at 81aff1112 returned no finding above low; the two high findings (stop forgotten after late output; a user message during the wait was refused) each have a test that failed before the fix. Breadth: mark, reconnect round, refusals, bound, history, client row and one real restart are each covered. Stated limits, not tested: a graceful shutdown inside the few seconds of a continue start; whether a shell command outlives its Claude process.
 
 ## Revision after the plan reviews (binding; wins over "What changes" where they differ)
 Status: NOT yet built. The build waits for (a) the operator's typed confirmation of the two changed criteria and (b) the probe in step 0.
