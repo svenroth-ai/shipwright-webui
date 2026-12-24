@@ -75,6 +75,14 @@ describe("sent files", () => {
   });
 
   // @covers FR-01.86
+  it("puts the caption directly under the pictures, before the name line of a file without a picture", () => {
+    show(sendStep());
+    const caption = screen.getByTestId("chat-sent-caption");
+    expect(screen.getByTestId("chat-image-open").compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(caption.compareDocumentPosition(screen.getByTestId("chat-sent-name")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // @covers FR-01.86
   it("shows at most 8 pictures and says how many more", () => {
     show(sendStep({ sent: Array.from({ length: 11 }, (_, n) => ({ name: `${n}.png`, file: name(n) })) }));
     expect(screen.getAllByTestId("chat-image-open")).toHaveLength(8);
@@ -115,6 +123,18 @@ describe("returned pictures in the step's detail", () => {
   it("a step without pictures has no such block", () => {
     detail(tool("r2"));
     expect(screen.queryByTestId("chat-result-pictures")).toBeNull();
+    expect(screen.queryByTestId("chat-result-pictures-label")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("carry a label of their own above them, by their number", () => {
+    const one = detail(tool("r3", { name: "Read", result: "[image]", resultPictures: [name(2)] }));
+    const label = screen.getByTestId("chat-result-pictures-label");
+    expect(label).toHaveTextContent(/^Picture$/);
+    expect(label.compareDocumentPosition(screen.getByTestId("chat-result-pictures")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    one.unmount();
+    detail(tool("r4", { name: "Read", result: "[image]\n[image]", resultPictures: [name(2), null] }));
+    expect(screen.getByTestId("chat-result-pictures-label")).toHaveTextContent(/^Pictures$/);
   });
 });
 

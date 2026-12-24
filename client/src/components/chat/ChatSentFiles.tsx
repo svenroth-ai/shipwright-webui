@@ -29,7 +29,7 @@ function useFailed() {
   return { failed, fail: (url: string) => setFailed((before) => new Set(before).add(url)) };
 }
 
-/** Pictures first (at most 8 and "+N"), then a line for each file without one, the caption under them. */
+/** Pictures first (at most 8 and "+N"), Claude's caption under them in the text colour, then a line for each file without a picture. */
 export function ChatSentFiles({ item, previews }: { item: ToolItem; previews: ImagePreviews }) {
   const { failed, fail } = useFailed();
   const files = (item.sent ?? []).map((f, index) => {
@@ -46,18 +46,20 @@ export function ChatSentFiles({ item, previews }: { item: ToolItem; previews: Im
         </div>
       )}
       {more > 0 && <p className="chat-sent-line" data-testid="chat-sent-more">+{more}</p>}
+      {item.caption !== undefined && <p className="chat-sent-line chat-sent-caption" data-testid="chat-sent-caption">{item.caption}</p>}
       {files.filter((f) => f.url === undefined).map((f) => (
         <p key={f.index} className="chat-sent-line" data-testid="chat-sent-name"><FileIcon size={14} aria-hidden="true" />{f.name}</p>
       ))}
-      {item.caption !== undefined && <p className="chat-sent-line chat-sent-caption" data-testid="chat-sent-caption">{item.caption}</p>}
     </div>
   );
 }
 
-/** The pictures a step's result carried; one that is not (or no longer) held says that a picture was here. */
+/** The pictures a step's result carried, under a label of their own; one that is not (or no longer) held says that a picture was here. */
 export function ResultPictures({ pictures, taskId }: { pictures: (string | null)[]; taskId: string | undefined }) {
   const { failed, fail } = useFailed();
   return (
+    <>
+    <p className="chat-detail-label" data-testid="chat-result-pictures-label">{pictures.length === 1 ? "Picture" : "Pictures"}</p>
     <div className="chat-thumbs chat-result-pictures" data-testid="chat-result-pictures">
       {pictures.map((file, index) => {
         const url = file === null ? undefined : pictureUrl(taskId, file);
@@ -66,5 +68,6 @@ export function ResultPictures({ pictures, taskId }: { pictures: (string | null)
           : <p key={index} className="chat-detail-note" data-testid="chat-picture-gone">A picture was here.</p>;
       })}
     </div>
+    </>
   );
 }

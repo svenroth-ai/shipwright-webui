@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-24-chat-picture-labels-arch-trim",
+    "revision": "cb54769df129c106115961210c286e4d43263640da8753331d959d225b011bac",
+    "screens": [
+      {
+        "id": "sent-picture",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "Claude sent a picture and a text file with a caption: a row of its own shows the thumbnail (1x1 test picture, a plain square is expected), the caption directly under it in the normal text colour, then the muted name line of the text file.",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "2e5cfbc27ad0f28795588bd6bcfad7bd3dd6d28de5738e3047e7d6cc76d6d10f",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "760f0d28d309784fa53378e84be20046a56a38fe6e21d9c3c433956a4dd72083",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "returned-picture",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "A step returned a picture and the user opened its detail: between Input and Result a label Picture stands above the picture, in the same style as the other labels (1x1 test picture, a plain square is expected).",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "a799c466f399f0430346b9013dfbc19387cd36ded930c6f7e02cf73e7db283ba",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "f9b70d6c22fb2f323cb49257c93e68d76fee397848ee01f4785eb1f2918c3733",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "7c58fdb16faa7d22955e37090beaf773d9342dc1d3f2dc37f80f155d722bf6ca",
+    "verdict": "approve",
+    "scope": "All four new shots read; both visible changes (caption order and colour, 'Picture' label) appear at 1440 and 390 px. No design is declared. Limit: the returned-picture phone shot is scrolled so that the picture is cut by the fold and Result is out of view; the label itself is fully visible, Result order is shown on desktop only. Plural 'Pictures' is not captured, only unit-tested. visual-scope.json holds no state texts, just null designs; I used those in capture.json.",
+    "screens": {
+      "sent-picture": {
+        "desktop": {
+          "layout": "Thumbnail, then 'The start page' directly under it, then the icon line 'notes.txt', all on the left text edge of the chat column. Spacing is even, nothing in the row is clipped or overflows, and the status line and composer sit below it.",
+          "usability": "The caption has the light text colour of Claude's replies and the file name is muted, so the caption reads as belonging to the picture. Both are legible. Message field, stop and send controls are visible at the bottom."
+        },
+        "phone": {
+          "layout": "Same order at 390 px: thumbnail, caption, notes.txt, left-aligned, with no clipping or sideways overflow. The queued 'sendfile' message from the fixture sits below without touching the row.",
+          "usability": "The caption is legible and clearly brighter than the muted file line. The composer with stop and send is visible at the bottom, and Edit and Remove on the queued message are large enough to tap."
+        }
+      },
+      "returned-picture": {
+        "desktop": {
+          "layout": "The Viewer panel shows Input, Picture, Result in sequence. 'Picture' stands directly above the thumbnail on the same left edge and in the same small muted semibold style as the other labels. The panel has no clipping or overflow.",
+          "usability": "The label identifies the square as a returned picture and separates it from the input box. Close and Copy are visible. The existing 'Jump to latest' pill floats over the chat feed, clear of the detail panel; the composer stays reachable."
+        },
+        "phone": {
+          "layout": "Inline card in the feed. 'Picture' stands under the input box, above the thumbnail, matching the 'Input' label in style and left edge. No sideways overflow. The thumbnail is cut by the feed's fold and the existing 'Jump to latest' pill touches its corner; Result lies below the fold.",
+          "usability": "The label is fully visible and legible, not covered by the pill. The card's close control is visible and the composer is reachable. The rest of the picture and Result need scrolling; this is the feed's scroll position in this shot, not a result of the label change."
+        }
+      }
+    }
+  }
+}

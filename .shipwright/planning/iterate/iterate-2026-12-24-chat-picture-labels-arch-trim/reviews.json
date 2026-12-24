@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-24-chat-picture-labels-arch-trim",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T14:17:05.956631+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T14:17:06.432297+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": ".shipwright/agent_docs/architecture.md",
+          "line": 381,
+          "finding": "[architecture] The moved 'PTY host' section also holds three chat rules: chat activity and Remote Control, chat start without a message plus the image route, and the reconnect at server start. The pointer left in architecture.md only says to read the file before touching terminal session ownership, the PTY host process or SHIPWRIGHT_PTY_HOST. Someone changing server/src/chat/ is no longer led to these rules, which used to be in the always-loaded file. Suggestion: add 'or the chat engine's Remote Control, process start or image route' to the pointer line, or put the three bullets under a chat heading of their own.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": ".shipwright/agent_docs/architecture_areas.md",
+          "line": 10,
+          "finding": "[readability] The moved bullet on /api/external/org/* still says 'beyond the list in section 6'. That section is in architecture.md; the new file has no numbered sections, so the reference no longer resolves. Suggestion: write 'section 6 of architecture.md'.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-24T14:21:30.786498+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "9d4641df3255f957b8dc1e55730aad7d2df36d1c",
+      "payload_sha256": "b9f52d8bd61e6fcb10761e63875b0aca60eb44555e62479c10666838120f0583",
+      "payload_reviewed_commit": "9d4641df3255f957b8dc1e55730aad7d2df36d1c"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T14:17:08.122322+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T14:17:08.426162+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T14:21:30.086815+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "9d4641df3255f957b8dc1e55730aad7d2df36d1c",
+      "payload_sha256": "0070b738f48cb63b901176f3a66415de2b8af701dcde8bf706a9302b9167f980",
+      "payload_reviewed_commit": "9d4641df3255f957b8dc1e55730aad7d2df36d1c"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T14:17:06.922213+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T14:17:07.810865+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

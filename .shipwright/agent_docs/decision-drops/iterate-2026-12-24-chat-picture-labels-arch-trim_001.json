@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-24-chat-picture-labels-arch-trim",
+  "date": "2026-12-24",
+  "section": "Iterate - change: chat picture labels and architecture document split",
+  "title": "Rules of single areas leave the always-loaded architecture document for architecture_areas.md",
+  "context": "architecture.md stood at 79'992 of 80'000 allowed bytes after the pictures unit; the next rule would have failed the size test. Two optional hints of that unit's visual review were open: the caption read as part of a file's name line, returned pictures had no label.",
+  "decision": "The Standing rules subsections Org and leads and PTY host (which also holds three chat rules) moved unchanged into architecture_areas.md; heading and one pointer line naming when to read it stay. The caption stands under the pictures in the text colour; returned pictures carry a label in the detail label style.",
+  "consequences": "architecture.md is at 69'263 bytes. A new rule for the org area, the PTY host or the chat rules listed there goes into architecture_areas.md, which is not always loaded: the pointer line is what leads a reader there.",
+  "rationale": "Moving whole area sections keeps every rule's wording and frees the most room with the least risk of losing a rule.",
+  "rejected": "Shortening rule texts in place; raising the size limit; moving the update list instead of area rules.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-24-chat-picture-labels-arch-trim.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

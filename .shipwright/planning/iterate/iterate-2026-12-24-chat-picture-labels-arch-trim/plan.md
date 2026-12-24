@@ -1,0 +1,6 @@
+Goal: The caption of pictures Claude sent reads as its caption, returned pictures in a step's detail carry a label, and the always-loaded architecture document has room again.
+Reason: Ordered by the operator on 24 December 2026: the two optional visual hints of the pictures unit and the architecture document at 79'992 of 80'000 bytes.
+Reference: .shipwright/planning/iterate/2026-12-24-chat-picture-labels-arch-trim.md
+AC item: {"ac": "FR-01.86.AC158", "confirmed": false, "decided_by": "code", "files": ["client/src/components/chat/ChatSentFiles.test.tsx", "client/src/components/chat/ChatSentFiles.tsx", "client/src/styles/chat-detail.css"], "kind": "unchanged"}
+AC item: {"ac": "FR-01.86.AC160", "confirmed": false, "decided_by": "code", "files": ["client/src/components/chat/ChatSentFiles.test.tsx", "client/src/components/chat/ChatSentFiles.tsx", "client/src/styles/chat-detail.css"], "kind": "unchanged"}
+AC decisions: [{"ac": "FR-01.86.AC158", "mode": "auto", "answer": "auto", "kind": "unchanged", "answered_via": "none", "decided_by": "code", "confirmed": false}, {"ac": "FR-01.86.AC160", "mode": "auto", "answer": "auto", "kind": "unchanged", "answered_via": "none", "decided_by": "code", "confirmed": false}]

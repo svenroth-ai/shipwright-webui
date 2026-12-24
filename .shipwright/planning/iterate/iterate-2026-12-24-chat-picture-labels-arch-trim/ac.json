@@ -1,0 +1,22 @@
+{
+ "items": [
+  {
+   "kind": "unchanged",
+   "ac": "FR-01.86.AC158",
+   "files": [
+    "client/src/components/chat/ChatSentFiles.test.tsx",
+    "client/src/components/chat/ChatSentFiles.tsx",
+    "client/src/styles/chat-detail.css"
+   ]
+  },
+  {
+   "kind": "unchanged",
+   "ac": "FR-01.86.AC160",
+   "files": [
+    "client/src/components/chat/ChatSentFiles.test.tsx",
+    "client/src/components/chat/ChatSentFiles.tsx",
+    "client/src/styles/chat-detail.css"
+   ]
+  }
+ ]
+}
