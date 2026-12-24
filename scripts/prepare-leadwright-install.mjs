@@ -10,7 +10,7 @@ function command(executable, args, cwd, options = {}) {
   return run.stdout?.trim() ?? "";
 }
 
-export function validateSibling(parent, repo) {
+function verifiedSibling(parent, repo) {
   const root = path.join(parent, repo);
   if (!lstatSync(root).isDirectory() || path.relative(root, realpathSync(root)) !== "") throw new Error(`${repo} is not an unlinked sibling checkout`);
   const git = (...args) => command("git", args, root);
@@ -18,11 +18,43 @@ export function validateSibling(parent, repo) {
   const expected = `svenroth-ai/${repo}`;
   if (![`https://github.com/${expected}`, `git@github.com:${expected}`, `ssh://git@github.com/${expected}`].includes(origin)) throw new Error(`${repo} origin is not recognised`);
   if (path.relative(root, git("rev-parse", "--show-toplevel")) !== "") throw new Error(`${repo} is not a checkout root`);
-  const base = git("rev-parse", "refs/remotes/origin/main");
-  const revision = repo === "leadwright" ? base : git("rev-parse", "refs/heads/main");
-  git("merge-base", "--is-ancestor", base, revision);
-  if (git("ls-tree", "-r", revision).split("\n").some((entry) => /^(120000|160000) /.test(entry))) throw new Error(`${repo} snapshot contains a link or submodule`);
+  return { root, origin };
+}
+
+function validateSnapshot(root, revision, repo) {
+  if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error(`${repo} snapshot has an invalid commit ID`);
+  if (command("git", ["ls-tree", "-r", revision], root).split("\n").some((entry) => /^(120000|160000) /.test(entry))) throw new Error(`${repo} snapshot contains a link or submodule`);
   return { root, revision };
+}
+
+function localChecker(parent) {
+  const repo = "shipwright-skill-check";
+  const { root } = verifiedSibling(parent, repo);
+  const git = (...args) => command("git", args, root);
+  const base = git("rev-parse", "refs/remotes/origin/main");
+  const revision = git("rev-parse", "refs/heads/main");
+  git("merge-base", "--is-ancestor", base, revision);
+  return validateSnapshot(root, revision, repo);
+}
+
+class LeadwrightFetchError extends Error {}
+
+function freshLeadwright({ root, origin }, fetch) {
+  const ref = `refs/shipwright/install/${randomUUID()}`;
+  const git = (...args) => command("git", args, root);
+  const release = () => git("update-ref", "-d", ref);
+  try {
+    fetch("git", ["-c", "credential.interactive=never", "fetch", "--no-tags", "--no-recurse-submodules",
+      "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", origin, `refs/heads/main:${ref}`], root, {
+      timeout: 60000, stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "Never", GIT_SSH_COMMAND: "ssh -o BatchMode=yes", GIT_SSH_VARIANT: "ssh" },
+    });
+    const revision = git("rev-parse", "--verify", `${ref}^{commit}`);
+    return { ...validateSnapshot(root, revision, "leadwright"), release };
+  } catch {
+    try { release(); } catch { /* no snapshot is selected */ }
+    throw new LeadwrightFetchError("Could not fetch and verify the current Leadwright main. Check the network and GitHub access, then retry production startup. The server was not restarted");
+  }
 }
 
 const checkerScripts = ["check_skills", "skill_score", "skill_intent", "control", "derive_requirements", "classify_acs", "trace_check", "enforce"];
@@ -58,13 +90,20 @@ function buildRuntime(directory) {
   }
 }
 
-export function prepareLeadwrightInstall(webuiRoot) {
+export function prepareLeadwrightInstall(webuiRoot, fetch = command) {
+  if (process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT) {
+    console.log("Using the explicit Leadwright checkout; automatic runtime preparation skipped.");
+    return false;
+  }
   const manifest = path.join(webuiRoot, "server", "dist", "leadwright-install.json");
   const parent = path.dirname(realpathSync(webuiRoot));
   let receipt = { version: 1, available: false };
+  let source;
   try {
-    const leadwright = validateSibling(parent, "leadwright");
-    const checker = validateSibling(parent, "shipwright-skill-check");
+    const verified = verifiedSibling(parent, "leadwright");
+    const checker = localChecker(parent);
+    const leadwright = source = freshLeadwright(verified, fetch);
+    console.log(`Leadwright main: ${leadwright.revision}`);
     const version = `${leadwright.revision}-${checker.revision}`;
     const runtime = path.join(webuiRoot, "server", ".leadwright-runtime");
     mkdirSync(runtime, { recursive: true });
@@ -91,7 +130,11 @@ export function prepareLeadwrightInstall(webuiRoot) {
     verifyRuntime(target);
     receipt = { version: 1, available: true, runtime: version };
   } catch (error) {
+    if (error instanceof LeadwrightFetchError) throw error;
+    if (source) throw new Error(`Could not prepare Leadwright main ${source.revision}: ${error.message}. Resolve the error and retry production startup. The server was not restarted`);
     console.warn(`Leadwright onboarding unavailable: ${error.message}. WebUI can still start.`);
+  } finally {
+    source?.release();
   }
   const tmp = `${manifest}.${randomUUID()}.tmp`;
   writeFileSync(tmp, JSON.stringify(receipt) + "\n", { flag: "wx", mode: 0o600 });
@@ -100,5 +143,10 @@ export function prepareLeadwrightInstall(webuiRoot) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  prepareLeadwrightInstall(path.resolve(fileURLToPath(new URL("..", import.meta.url))));
+  try {
+    prepareLeadwrightInstall(path.resolve(fileURLToPath(new URL("..", import.meta.url))));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

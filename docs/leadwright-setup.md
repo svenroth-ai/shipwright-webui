@@ -31,10 +31,17 @@ access rules.
 
 Standard production deployment prepares Leadwright from verified Git snapshots
 when the official Leadwright and Shipwright Skill Check checkouts are beside
-Command Center. The server discovers the prepared runtime from its deployment
+Command Center. Each production startup fetches the verified Leadwright
+origin's current main branch, prints its exact commit and prepares that
+snapshot. It leaves the sibling working files, local branch and tracking
+reference alone. Skill Check retains its existing snapshot selection.
+If the fetch or runtime preparation fails, startup stops before restarting the server. The previous installation receipt is preserved. Check the reported error (including network connectivity and GitHub access for a failed fetch), then run the startup again. An
+installation without the optional recognised sibling checkouts can still
+start Command Center without a prepared Leadwright runtime.
+The server discovers the prepared runtime from its deployment
 receipt. For a custom installation, the optional server setting
 `SHIPWRIGHT_LEADWRIGHT_CHECKOUT` takes precedence and points to a compatible,
-built Leadwright checkout. If Settings reports **Leadwright installation
+built Leadwright checkout and skips the automatic fetch. If Settings reports **Leadwright installation
 unavailable**, address the installation finding before starting organisation
 setup. See the [Leadwright setup guide](https://github.com/svenroth-ai/leadwright/blob/main/docs/leadwright-setup.md)
 for host prerequisites and configuration.
