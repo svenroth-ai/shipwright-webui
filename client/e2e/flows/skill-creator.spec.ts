@@ -125,6 +125,7 @@ for (const [width, height, touch] of sizes) {
         await page.screenshot({path:info.outputPath("flight-mobile.png"), animations:"disabled"});
         await page.getByTestId("wizard-flightplan-sheet-close").click();
       } else await expect(progress).toContainText(plan.intent);
+      await expect(page.getByText(/Review the draft below/)).toBeInViewport();
       await shot("preview");
       const feed = page.getByTestId("creator-feed");
       const top = (await input.boundingBox())!.y;
@@ -132,6 +133,8 @@ for (const [width, height, touch] of sizes) {
       await expect(input).toBeInViewport();
       expect((await input.boundingBox())!.y).toBeCloseTo(top, 0);
       await expect(page.getByText("Update an external reference")).toBeInViewport();
+      await expect(save).toBeInViewport({ratio:1});
+      await shot("save-actions");
       await feed.evaluate(el => { el.scrollTop = 0; });
       await expect(page.getByText(goal, {exact:true}).first()).toBeInViewport();
       expect((await input.boundingBox())!.y).toBeCloseTo(top, 0);

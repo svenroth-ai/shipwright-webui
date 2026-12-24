@@ -174,6 +174,7 @@ export function CreatorChat({ flight, base, back, useSkill, learning, onBusy }: 
         <a href={s.url} rel="noreferrer" target="_blank">{i+1}. {s.title}</a><p>{s.finding}</p></li>)}</ol>
         <p>Included in the skill’s references when you save.</p></section>}
       {d.preview && <details><summary>After · exact SKILL.md</summary><pre>{d.preview}</pre></details>}
+      {d.ready && d.plan && <p>Review the draft below, then save or reply with changes.</p>}
       {d.plan && <Preview plan={d.plan} audit={d.audit} />}
       {d.folder && d.plan && (learning ? <button type="button" className="btn-primary" disabled={busy || !!error}
         onClick={() => setActivate(true)}>{restoring ? "Restore previous skill" : "Check and use this skill"}</button> : <button type="button" className="btn-primary" disabled={busy || !!error}
@@ -225,15 +226,15 @@ export function CreatorChat({ flight, base, back, useSkill, learning, onBusy }: 
     </ConversationSurface>
   );
   if (flight) {
-    const draft = mismatch || error || turn ? undefined : d;
+    const draft = mismatch || error ? undefined : d;
     const goal = draft?.plan?.intent ?? draft?.messages.find(m => m.role === "user")?.text;
     const latest = turn?.message ?? draft?.messages.filter(m => m.role === "user").at(-1)?.text;
     const row = (key:string, value?:string) => ({ key, value:value ?? "", answered:!!value, why:"" });
     const rows = [
-      row("Current step",phase), row(draft?.plan ? "Goal" : "Starting request",goal ?? (!hasDraft ? latest : undefined)),
+      row("Current step",phase), row(draft?.plan ? (turn ? "Previous goal" : "Goal") : "Starting request",goal ?? (!hasDraft ? latest : undefined)),
       ...(latest && latest !== goal && hasDraft ? [row("Latest request",latest)] : []),
-      row("Capabilities",draft?.plan?.capabilities.join(" · ")),
-      row("Skill",draft?.plan?.name), ...flight.slice(2),
+      row(turn && draft?.plan ? "Previous capabilities" : "Capabilities",draft?.plan?.capabilities.join(" · ")),
+      row(turn && draft?.plan ? "Previous skill" : "Skill",draft?.plan?.name), ...flight.slice(2),
     ];
     return <><div className="creator-surface creator-in-setup">{chat}</div>
       <FlightPlanRail leadwright rows={rows} current={phase} /></>;
