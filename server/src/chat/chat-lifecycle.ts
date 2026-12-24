@@ -35,8 +35,8 @@ export interface LifecycleOptions { graceMs?: number; heartbeatMs?: number; proc
 /** `users`: the user messages of the session as last counted. `running`, `turn`: a turn as last seen, and as last recorded. */
 interface Live { proc: object; wish: boolean; mode: string; model: string | null; users: number; running?: boolean; turn?: boolean }
 
-/** The server's own continue message is no message of the user. */
-const userMessages = (e: Entry): number => e.session.items.filter((i) => i.kind === "user" && !i.continued).length;
+/** The server's own continue message is no message of the user; one the user typed with the same words is. */
+const userMessages = (e: Entry): number => e.session.items.filter((i) => i.kind === "user" && !e.session.msgs.generated.has(i.id)).length;
 
 export class ChatLifecycle {
   /** Children whose end has not been logged yet. */

@@ -19,7 +19,7 @@ export class CutOffState {
   private unrepliedBeforeUser = false;
   private ended = false; // the latest assistant line of the main chain ended the turn
   private endedBeforeUser = false;
-  private userStopped = false; // the latest thing in the turn is the user's stop
+  private userStopped = false; // the user stopped the turn; only the next message of the user lifts it
   private userStoppedBeforeUser = false;
   private endedId = ""; // the message that ended it: its other blocks come one line each
   private readonly local = new Set<number>(); // indexes of the user items that are a local command which printed
@@ -50,7 +50,6 @@ export class CutOffState {
   toolResult(): void {
     this.unreplied = true;
     this.ended = false;
-    this.userStopped = false;
   }
 
   /** The user stopped the turn (that reads as its own notice): no result is waiting any more. */
@@ -59,7 +58,7 @@ export class CutOffState {
     this.userStopped = true;
   }
 
-  /** Positive evidence that the last turn ended: Claude ended it, or the user stopped it. */
+  /** Positive evidence that the last turn ended: Claude ended it, or the user stopped it (Claude still prints after a stop). */
   get finished(): boolean { return this.ended || this.userStopped; }
 
   /**
@@ -69,7 +68,6 @@ export class CutOffState {
    * the user, reads as finished (no line, never a false one).
    */
   assistantLine(message: Rec | undefined): void {
-    this.userStopped = false;
     const content = message?.content;
     const blocks = Array.isArray(content) ? content.filter(isRec) : [];
     const calls = blocks.some((b) => b.type === "tool_use");

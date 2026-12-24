@@ -23,7 +23,8 @@ import os from "node:os";
 
 import { defaultIsPidAlive } from "../core/session-info/remote-control.js";
 import { SESSION_BUSY_MS } from "./chat-checks.js";
-import { logNotContinued, MAX_AUTO_CONTINUES } from "./chat-continue.js";
+import { MAX_AUTO_CONTINUES } from "./chat-continue.js";
+import { logNotContinued } from "./chat-continue-log.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatLiveRecord, LiveChat } from "./chat-live-record.js";
 import type { ChatManager } from "./chat-manager.js";
@@ -123,6 +124,7 @@ async function reconnect(manager: Manager, deps: Deps, probes: ReconnectProbes, 
   const refuse = (code: string): void => {
     if (manager.isLive(taskId)) return; // a message or "Connect now" started it meanwhile: its entry is that process's
     log("chat not reconnected after restart", { taskId, reason: recordReason(code) });
+    manager.lifecycle.continues.refused(taskId, code);
     if (!(code === "too_many_chats" && isResting(was))) manager.lifecycle.dropCandidate(taskId, code); // a resting chat waits for a place
   };
   if (manager.isLive(taskId)) return;
@@ -190,7 +192,9 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
       }
       if (!wishes(taskId, c) && !marked(c)) drop(taskId, c.turn ? "continue_limit" : "remote_off");
     }
-    for (const [taskId, c] of wanted) if (marked(c) && !manager.lifecycle.skipsReconnect(taskId)) manager.lifecycle.continues.offer(taskId); // before any await: "Connect now" sends it too
+    const since = deps.now() - probes.uptimeSec() * 1000;
+    const boot: Boot = { at: Math.round(since), pids: new Set(chats.flatMap(([, c]) => (c.pid === null || c.aliveAt >= since ? [] : [c.pid]))) };
+    for (const [taskId, c] of wanted) if (marked(c) && !manager.lifecycle.skipsReconnect(taskId)) manager.lifecycle.continues.offer(taskId, () => holder(deps, probes, taskId, c, boot)); // before any await: "Connect now" sends it too
     if (wanted.length === 0) return;
     record.setRounds([...recent, deps.now()]);
     // On disk before the first start: a start that takes the server down must be counted by the next one.
@@ -199,8 +203,6 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
       return log("chat reconnect at start", { entries: chats.length, skipped: "round_not_recorded" });
     }
     await ready().catch(() => undefined);
-    const at = deps.now() - probes.uptimeSec() * 1000;
-    const boot: Boot = { at: Math.round(at), pids: new Set(chats.flatMap(([, c]) => (c.pid === null || c.aliveAt >= at ? [] : [c.pid]))) };
     let free = RECONNECT_CONCURRENCY;
     const queue: (() => void)[] = [];
     const attempt = async ([taskId, c]: [string, LiveChat]): Promise<void> => {

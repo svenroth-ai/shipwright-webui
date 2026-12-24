@@ -13,6 +13,7 @@
 import { randomUUID } from "node:crypto";
 
 import { readCommands } from "./chat-commands.js";
+import { isContinueText } from "./chat-continue-text.js";
 import { readModels } from "./chat-models.js";
 import { SESSION_SWITCHED_TEXT } from "./chat-end-text.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
@@ -186,7 +187,8 @@ export class CliEventReducer {
     }
     if (ev.toolResults.length > 0) return;
     if (this.s.msgs.ownReplay(ev)) return; // our own message: matched by its uuid, never by text and never a phone message (T-1)
-    if (this.remote.takes(ev)) this.s.add({ kind: "user", id: `u-${randomUUID()}`, text: (ev.text ?? "").slice(0, CHAT_LIMITS.textChars), ts: Date.now(), remote: true }); // from another device: no ledger (R-7)
+    const text = (ev.text ?? "").slice(0, CHAT_LIMITS.textChars);
+    if (this.remote.takes(ev)) this.s.add({ kind: "user", id: `u-${randomUUID()}`, text, ts: Date.now(), remote: true, ...(isContinueText(text.trim()) ? { continued: true } : {}) }); // from another device: no ledger (R-7)
     else if (ev.uuid === undefined || !this.s.msgs.honoursUuids) this.s.userLine(ev.isReplay !== false, ev.text); // the CLI replays a user message when it starts on it (E-10)
   }
 

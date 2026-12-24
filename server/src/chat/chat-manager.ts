@@ -31,7 +31,7 @@ import { ChatRefusal, type ChatEndReason, type ChatClientFrame } from "./chat-ty
 import { handleClientFrame, type FrameContext } from "./chat-frames.js";
 import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
 
-interface StartOpts { evict?: boolean; needsConversation?: boolean; cause?: StartCause }
+interface StartOpts { evict?: boolean; needsConversation?: boolean; cause?: StartCause; continuation?: boolean }
 
 export class ChatManager {
   private readonly entries = new Map<string, Entry>();
@@ -176,13 +176,13 @@ export class ChatManager {
     const e = this.entry(taskId);
     if (!this.isLive(taskId)) { // checked before anything is registered (start() checks again)
       e.holds = (e.holds ?? 0) + 1; // a page that leaves meanwhile must not drop the entry the child will hang on
-      const found = await this.lifecycle.continues.check(this.deps, taskId).then(() => connectBlocker(this.deps, this.ownExit, taskId)).finally(() => { e.holds!--; });
+      const found = await this.lifecycle.continues.check(this.deps, taskId, opts.cause).then((held) => held ?? connectBlocker(this.deps, this.ownExit, taskId)).finally(() => { e.holds!--; });
       // After the await: the chat may have been ended (a stop, a closed task), and the wish must still stand: a switch-off during it spawns nothing.
       const ended = e.discardOnExit || this.entries.get(taskId) !== e || (opts.cause === "restart" && this.lifecycle.skipsReconnect(taskId));
       const blocker = ended ? "start_cancelled" : (found ?? (this.remote.view(taskId).on || this.lifecycle.continues.has(taskId) ? null : "remote_off"));
-      if (blocker !== null) { this.lifecycle.continues.refused(taskId); opts.refused?.(blocker); this.dropIfIdle(e); return false; }
+      if (blocker !== null) { this.lifecycle.continues.refused(taskId, blocker); opts.refused?.(blocker); this.dropIfIdle(e); return false; }
     }
-    const started = await startForRemote({ entry: e, ensure: () => this.ensureProcess(e, { evict: false, needsConversation: true, cause: opts.cause ?? "remote" }), tidy: () => this.dropIfIdle(e), refused: (code) => { this.lifecycle.continues.refused(taskId); opts.refused?.(code); } });
+    const started = await startForRemote({ entry: e, ensure: () => this.ensureProcess(e, { evict: false, needsConversation: true, cause: opts.cause ?? "remote", continuation: true }), tidy: () => this.dropIfIdle(e), refused: (code) => { this.lifecycle.continues.refused(taskId, code); opts.refused?.(code); } });
     if (started && opts.cause === "restart") e.lastActivity = this.deps.now(); // the idle clock starts when the chat came back (R-4)
     return started;
   }
@@ -244,13 +244,13 @@ export class ChatManager {
       else e.session.setStatus("starting");
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
       if (opts.needsConversation && !plan.sessionExists) throw new ChatRefusal("no_conversation", "there is no earlier conversation to resume");
-      if (opts.needsConversation) await this.lifecycle.continues.prepare(e.taskId);
+      await this.lifecycle.continues.prepare(e, opts);
       // The setting is read once more directly before the spawn (AC-13).
       const setting = await this.deps.taskView().catch(() => undefined);
       if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
       if (taskViewOf(setting, this.deps.getTask(e.taskId)) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
       launchChild({ deps: this.deps, remote: this.remote, hints: this.hints, ...this.child, started: (x, spawned) => this.lifecycle.started(x, opts.cause ?? "message", spawned) }, e, plan);
-      this.lifecycle.continues.send(e, opts.needsConversation === true); // no await since the spawn: no message of the user is ahead
+      this.lifecycle.continues.send(e, opts); // no await since the spawn: no message of the user is ahead
     } catch (err) {
       if (!e.proc || e.proc.hasExited) {
         if (wasEnded) e.session.end(priorReason ?? "process_ended");

@@ -69,11 +69,6 @@ export class ConfirmLedger {
     return this.sent.length > 0;
   }
 
-  /** This message was written and the CLI has not confirmed it. */
-  awaits(id: string): boolean {
-    return this.sent.some((m) => m.id === id);
-  }
-
   /** A line the CLI printed for a user message: `replay` is the parsed `isReplay`, `text` its text. */
   userLine(replay: boolean, text: string | null): void {
     if (!replay || isLocalCommandEcho(text)) return;
