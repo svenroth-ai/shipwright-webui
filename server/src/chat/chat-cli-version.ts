@@ -4,7 +4,7 @@
  * The control subset of stream-json is not a documented CLI contract, so the
  * engine pins the version its live contract test was proven on. Below
  * CHAT_MIN_CLI chat refuses to start; a newer version than CHAT_VERIFIED_CLI
- * starts with one quiet line naming both (R-7); a version that differs
+ * starts without a notice; a version that differs
  * otherwise starts with a warning that it is not verified. Raise
  * CHAT_VERIFIED_CLI after a green `npm run test:live` on the new version
  * (docs/live-tests.md).
