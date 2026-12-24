@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
+import { CheckTaskButton } from "../../org/assistant/AssistantControlFix";
 
 import { wizardErrorText } from "../../../lib/assistantWizardApi";
 import type { ExistingAssistant } from "./SkillStep";
@@ -73,11 +73,9 @@ export function SkillCheckStep({ answers, dispatch, onTailor, assistants }: Skil
           </div>
           {soleOwner && (
             <details className="aw-box">
-              <summary className="cursor-pointer">Analyse the existing skill’s intent</summary>
-              <p className="aw-muted">The advanced model task is available from the assistant that uses this skill. Starting it can use model credit and change the original. The editor backup does not cover this task.</p>
-              <Link className="btn-outline btn-row-level" to={`/org/assistants/${encodeURIComponent(soleOwner.id)}`}>
-                Open {soleOwner.name}
-              </Link>
+              <summary className="btn-outline btn-row-level cursor-pointer">Analyse the existing skill’s intent</summary>
+              <p className="aw-muted">Create a draft for {soleOwner.name}. Leadwright saves a private copy when you submit it. Starting it from the Board can use model credit and change the original.</p>
+              <CheckTaskButton assistantId={soleOwner.id} control={false} label="Create protected Board draft" testId="assistant-wizard-intent-task-create" />
             </details>
           )}
         </>

@@ -106,9 +106,10 @@ export function skillCheckView(reply: LeadwrightCliReply): SkillCheckView | null
 }
 
 export function checkTaskCreatedView(reply: LeadwrightCliReply): CheckTaskCreatedView | null {
-  const { taskId, skill, assistant } = reply;
+  const { taskId, skill, assistant, snapshotDirectory } = reply;
+  if (typeof snapshotDirectory !== "string" || !snapshotDirectory || snapshotDirectory.length > 4096 || /[\r\n\0]/.test(snapshotDirectory)) return null;
   if (typeof taskId !== "string" || typeof skill !== "string" || typeof assistant !== "string") return null;
-  return { taskId, skill, assistant };
+  return { taskId, skill, assistant, snapshotDirectory };
 }
 
 export function checkTaskResultView(reply: LeadwrightCliReply): CheckTaskResultView | null {
