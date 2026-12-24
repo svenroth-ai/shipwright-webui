@@ -24,6 +24,12 @@ A running agent is reachable from two places: the entry above the message field 
 - `useMissionAgents.setOpen` already remembers `document.activeElement` as the element to return the focus to; the clicked button has the focus, so nothing is added there.
 - `components/chat/` must not be imported from `components/external/` (the existing fence test); the slot knows nothing about the chat.
 
+## Revision after the first build (binding; wins over "Design" where they differ)
+1. **Phone.** A phone shows one pane, so the right card of Files & Chat is hidden while the chat is on screen. Its Agents window is hosted (controller, registration, close-on-hide) while the card OR the chat beside it is on screen (`chatOnScreen`); nothing is read in the terminal view or on a hidden tab. The Mission tab never shows the chat on a phone.
+2. **A freshly started agent.** The Files & Chat host reads the agents list only on entry, focus and task-state change, so it does not know an agent that started a moment ago. The opener is therefore asynchronous: `openForFresh(ids, from, wanted)` of `useMissionAgents` looks in the current list, then rescans once (`refetch({ cancelRefetch: true })`) and looks in the fresh result; only when the agent is still unknown, or the rescan fails, does the entry select the step. The synchronous `openFor` and its callers are unchanged.
+3. **Races.** While an attempt is pending a second click on the same entry does nothing; when the entry is gone or the user picked another entry meanwhile, nothing opens. The window returns the focus to the clicked entry, which is passed explicitly.
+4. **Stated limits.** When the host's very first read is still in flight at the click, the rescan joins it and the entry can fall back once. On a very large session the rescan takes a moment and the window opens after it, without a loading indicator.
+
 ## Affected boundaries
 None on disk or on the wire. Client only.
 
