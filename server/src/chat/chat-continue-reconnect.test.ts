@@ -205,17 +205,16 @@ describe("a chat whose turn was running", () => {
     const n = await before(h, at, { t1: true });
     let open!: () => void;
     const gate = new Promise<void>((r) => { open = r; });
-    let markedAt = false;
-    h.deps.markLaunched = async () => undefined;
+    let asked = 0;
     const real = h.deps.taskView;
-    h.deps.taskView = async () => { if (markedAt) await gate; return real(); };
+    h.deps.taskView = async () => { if (++asked > 1) await gate; return real(); }; // 1: the look before the start; then inside the start
     const s = after(h, at);
-    markedAt = true;
     const run = s.run();
     await pause(100);
+    expect(s.mgr.isLive("t1")).toBe(true); // the continue's own start is under way, no child yet
+    expect(h.children).toHaveLength(n);
     const sent = sendAs(s.mgr, "t1", { type: "send", text: "joined" });
     await pause(20);
-    markedAt = false;
     open();
     await sent;
     await finish(h, n, run);
