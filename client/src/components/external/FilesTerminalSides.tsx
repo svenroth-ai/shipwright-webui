@@ -17,6 +17,7 @@ import { useProject } from "../../hooks/useProjects";
 import { FolderTree } from "./FolderTree";
 import { useFocusMode } from "./focus-mode-context";
 import { useMissionAgents } from "../../hooks/useMissionAgents";
+import { useRegisterAgentsWindow } from "./agentsWindowSlot";
 import { AgentsDock } from "./mission/AgentsDock";
 import { MissionInfoSidebar } from "./mission/MissionInfoSidebar";
 import type { RightSegment } from "./compactPane";
@@ -69,6 +70,7 @@ export function ViewCard({ task, compact, visible, segment, onSegmentChange, req
   const files = filesInRight ? <FilesTree task={task} selectedPath={selectedPath} onSelect={onSelect} /> : undefined;
   // The Environment card's "Agents" pill (shared Info sidebar) needs its own controller here; no chat cards in this tab.
   const agents = useMissionAgents(visible ? task.taskId : null, task.state); // no scan for a tab nobody sees
+  useRegisterAgentsWindow("home", agents.openFor, visible); // the chat above the message field opens this window
   const closeAgents = agents.setOpen;
   useEffect(() => { if (!visible) closeAgents(false); }, [visible, closeAgents]); // a window never outlives its tab
   // Tablet hides the card through the viewer toggle; desktop through the sidebar collapse.
