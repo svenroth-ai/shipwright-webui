@@ -15,7 +15,7 @@ import { createProjectRoutes } from "../routes/projects.js";
 import { PtyManager, type PtyHandleApi } from "../terminal/pty-manager.js";
 import { installChatRuntime } from "./chat-registry.js";
 import { wireChat } from "./chat-wiring.js";
-import { removeProjectTaskPictures } from "./chat-pictures.js";
+import { removeTaskPictures } from "./chat-pictures.js";
 
 let dir: string;
 let before: string | undefined;
@@ -42,7 +42,7 @@ describe("the picture folder and the task's life", () => {
     const app = new Hono();
     wireChat({ app, upgradeWebSocket: (() => () => new Response()) as never, ptyManager: new PtyManager({ spawn: () => ({}) as PtyHandleApi }), store: store as never, sessionWatcher: {} as never, projectManager: { getAll: () => [{ id: "p1", path: repo, shared: true }] } as never, config: { registryDir: dir, leadsRoot: dir, claudePastesKeepLast: 5 } as never, policy: resolveTrustedOrigins({}), honoHost: "127.0.0.1", readSettings: async () => ({ taskView: "chat" }) as never });
     registerTasksLifecycle(app, { store: store as never, ptyManager: { get: () => undefined } as never });
-    const folder = path.join(dir, "projects", "p1", "chat-pictures", "a");
+    const folder = path.join(dir, "chat-pictures", "a");
     mkdirSync(folder, { recursive: true });
     writeFileSync(path.join(folder, "x.png"), "x");
 
@@ -57,13 +57,13 @@ describe("the picture folder and the task's life", () => {
 describe("the picture folders and the project's life", () => {
   // @covers FR-01.86
   it("deleting a project leaves no picture folder of its tasks, though the project is gone before the cascade runs", async () => {
-    const folder = (task: string) => path.join(dir, "projects", "p1", "chat-pictures", task);
+    const folder = (task: string) => path.join(dir, "chat-pictures", task);
     for (const t of ["a", "b"]) { mkdirSync(folder(t), { recursive: true }); writeFileSync(path.join(folder(t), "x.png"), "x"); }
     const rows = [{ taskId: "a", projectId: "p1" }, { taskId: "b", projectId: "p1" }] as ExternalTask[];
     const store = { list: () => rows, delete: () => true, persist: async () => {} };
     let projects = ["p1"];
     const app = createProjectRoutes({ delete: (id: string) => { projects = projects.filter((p) => p !== id); }, getAll: () => [] } as never, undefined, (id) =>
-      cascadeDeleteProjectTasks(id, { store: store as never, picturesClearBestEffort: (t) => removeProjectTaskPictures(id, t) }));
+      cascadeDeleteProjectTasks(id, { store: store as never, picturesClearBestEffort: removeTaskPictures }));
     expect((await app.request("/api/projects/p1", { method: "DELETE" })).status).toBe(200);
     expect(projects).toEqual([]);
     expect([existsSync(folder("a")), existsSync(folder("b"))]).toEqual([false, false]);
@@ -72,6 +72,6 @@ describe("the picture folders and the project's life", () => {
   // @covers FR-01.86
   it("the server wires that removal into its project-delete cascade", () => {
     const src = readFileSync(new URL("../index.ts", import.meta.url), "utf8");
-    expect(src).toMatch(/picturesClearBestEffort: \(t\) => removeProjectTaskPictures\(id, t\)/);
+    expect(src).toContain("picturesClearBestEffort: removeTaskPictures,");
   });
 });

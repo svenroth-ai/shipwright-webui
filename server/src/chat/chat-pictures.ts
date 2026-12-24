@@ -11,8 +11,7 @@ import { constants, statSync } from "node:fs";
 import { mkdir, open, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { centralDataDir, type DataDirProject } from "../core/project-data-dir.js";
-import { centralRootForTask } from "../terminal/data-target.js";
+import { centralDataRoot } from "../core/project-data-dir.js";
 import { MAX_IMAGE_BYTES, sniffImageKind } from "../terminal/image-paste.js";
 import type { ChatDeps } from "./chat-deps.js";
 
@@ -24,15 +23,11 @@ const MAX_BASE64_CHARS = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 * 1.05;
 
 export type PictureDeps = Pick<ChatDeps, "getTask" | "picturesDir">;
 
-/** The task's picture folder: the CENTRAL data folder also for a shared project, or null when there is none. */
-export function centralPicturesDir(task: { taskId: string; projectId?: string; cwd?: string }, listProjects: () => DataDirProject[]): string | null {
-  if (!/^[A-Za-z0-9_-]+$/.test(task.taskId)) return null;
-  try {
-    const root = centralRootForTask(task, () => listProjects().map((p) => ({ ...p, shared: false }))); // `shared` puts files into the repo: not these
-    return root === null ? null : path.join(root, "chat-pictures", task.taskId);
-  } catch {
-    return null; // an unusable project id: nothing is stored
-  }
+const TASK_ID = /^[A-Za-z0-9_-]+$/;
+
+/** The task's picture folder, under the central data root by task id alone (a task can move between projects); null for an unusable id. */
+export function centralPicturesDir(task: { taskId: string }): string | null {
+  return TASK_ID.test(task.taskId) ? path.join(centralDataRoot(), "chat-pictures", task.taskId) : null;
 }
 
 export function pictureKey(kind: "sent" | "result", sessionUuid: string, toolUseId: string, index: number): string | null {
@@ -72,7 +67,10 @@ export function has(deps: PictureDeps, taskId: string, key: string): string | un
   return dir === null ? undefined : findIn(dir, key);
 }
 
-/** The bytes of a file Claude named, or null. One handle answers everything after the path checks. */
+/** As many bytes as the magic-byte check looks at. */
+const SNIFF_BYTES = 12;
+
+/** The bytes of a picture file Claude named, or null. One handle answers everything after the path checks. */
 async function readSource(source: string): Promise<Buffer | null> {
   if (!isPlainLocalPath(source)) return null;
   const resolved = await realpath(source);
@@ -83,11 +81,16 @@ async function readSource(source: string): Promise<Buffer | null> {
     if (!st.isFile() || st.size > MAX_IMAGE_BYTES) return null;
     const bytes = Buffer.alloc(st.size);
     let read = 0;
-    while (read < st.size) {
-      const { bytesRead } = await handle.read(bytes, read, st.size - read, read);
-      if (bytesRead === 0) break;
-      read += bytesRead;
-    }
+    const readTo = async (end: number) => {
+      while (read < end) {
+        const { bytesRead } = await handle.read(bytes, read, end - read, read);
+        if (bytesRead === 0) return;
+        read += bytesRead;
+      }
+    };
+    await readTo(Math.min(SNIFF_BYTES, st.size));
+    if (sniffImageKind(bytes.subarray(0, read)) === null) return null; // no picture: the rest is never read
+    await readTo(st.size);
     return bytes.subarray(0, read);
   } finally {
     await handle.close();
@@ -104,13 +107,17 @@ function serial<T>(dir: string, job: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** Remove what a process that died while writing left behind. */
+async function sweepTemps(dir: string): Promise<void> {
+  for (const name of await readdir(dir)) if (name.endsWith(".tmp")) await rm(path.join(dir, name), { force: true });
+}
+
 /** Do `incoming` bytes fit under the limit? With `evict` the oldest pictures go until they do; without it nothing is removed. */
 async function makeRoom(dir: string, incoming: number, limit: number, evict: boolean): Promise<boolean> {
   const files: { file: string; size: number; mtimeMs: number }[] = [];
   for (const name of await readdir(dir)) {
     const file = path.join(dir, name);
-    if (name.endsWith(".tmp") && evict) await rm(file, { force: true }); // left by a process that died while writing
-    else if (PICTURE_NAME.test(name)) {
+    if (PICTURE_NAME.test(name)) {
       const st = await stat(file);
       files.push({ file, size: st.size, mtimeMs: st.mtimeMs });
     }
@@ -134,11 +141,13 @@ async function store(deps: PictureDeps, taskId: string, key: string, bytes: Buff
     const existing = findIn(dir, key);
     if (existing !== undefined) return existing;
     await mkdir(dir, { recursive: true });
-    if (!(await makeRoom(dir, bytes.length, limit, evict))) return null;
+    if (evict) await sweepTemps(dir);
     const name = `${key}.${kind === "jpeg" ? "jpg" : kind}`;
     const temp = path.join(dir, `.${randomUUID()}.tmp`);
     try {
       await writeFile(temp, bytes, { flag: "wx" });
+      // Only now, with the new picture safely on disk, may an old one go.
+      if (!(await makeRoom(dir, bytes.length, limit, evict))) return null;
       await rename(temp, path.join(dir, name));
     } finally {
       await rm(temp, { force: true });
@@ -173,8 +182,8 @@ export function removeTask(dir: string): Promise<void> {
   return serial(dir, () => rm(dir, { recursive: true, force: true }));
 }
 
-/** The same for a task that goes with its project: the project is already gone from the list, so the folder is built from its id. */
-export async function removeProjectTaskPictures(projectId: string, taskId: string): Promise<void> {
-  if (!/^[A-Za-z0-9_-]+$/.test(taskId)) return;
-  await removeTask(path.join(centralDataDir({ id: projectId, path: "" }), "chat-pictures", taskId));
+/** The same by task id, for a task that goes with its project. */
+export async function removeTaskPictures(taskId: string): Promise<void> {
+  const dir = centralPicturesDir({ taskId });
+  if (dir !== null) await removeTask(dir);
 }

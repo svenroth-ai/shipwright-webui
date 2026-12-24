@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, w
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { centralDataRoot } from "../core/project-data-dir.js";
 import { centralPicturesDir, has, isPlainLocalPath, PICTURE_NAME, pictureKey, removeTask, storeResultImage, storeSentFile, TASK_PICTURES_LIMIT_BYTES } from "./chat-pictures.js";
 import { B64, PNG, pictureHarness, pngOf } from "./chat-picture-test-fixtures.js";
 
@@ -109,17 +110,12 @@ describe("names, keys and the folder", () => {
   });
 
   // @covers FR-01.86
-  it("the folder is the central one, also for a shared project, and there is none without a project", () => {
-    const repo = path.join(h.cwd, "repo");
-    mkdirSync(repo);
-    const task = { taskId: "t9", projectId: "p1", cwd: repo };
-    const dir = centralPicturesDir(task, () => [{ id: "p1", path: repo, shared: true }])!;
-    expect(dir.endsWith(path.join("projects", "p1", "chat-pictures", "t9"))).toBe(true);
-    expect(path.relative(repo, dir).startsWith("..") || path.isAbsolute(path.relative(repo, dir))).toBe(true);
-    expect(centralPicturesDir({ taskId: "t9", cwd: path.join(repo, "sub") }, () => [{ id: "p1", path: repo, shared: true }])).toBe(dir);
-    expect(centralPicturesDir(task, () => [])).toBeNull();
-    expect(centralPicturesDir({ ...task, taskId: "../x" }, () => [{ id: "p1", path: repo }])).toBeNull();
-    expect(centralPicturesDir(task, () => [{ id: "p1/..", path: repo }])).toBeNull();
+  it("the folder is under the central data root by task id, whatever the project; an unusable id gets none", () => {
+    const root = centralDataRoot();
+    const dir = centralPicturesDir({ taskId: "t9" });
+    expect(dir).toBe(path.join(root, "chat-pictures", "t9"));
+    expect(centralPicturesDir({ taskId: "t9", projectId: "p1", cwd: h.cwd } as { taskId: string })).toBe(dir);
+    for (const taskId of ["../x", "a/b", "", "a.b"]) expect(centralPicturesDir({ taskId })).toBeNull();
   });
 });
 

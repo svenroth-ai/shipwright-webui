@@ -86,7 +86,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
       const central = centralRootFor(task);
       return central ? { dir: path.join(central, "pastes"), central: true } : { dir: path.join(realCwdOf(task) ?? task.cwd, PASTES_DIR), central: false };
     },
-    picturesDir: (task) => centralPicturesDir(task, () => w.projectManager.getAll()),
+    picturesDir: (task) => centralPicturesDir(task),
     resolveCli: () => chooseCli({ env, host: w.honoHost, warn: (m) => console.warn(`[chat] ${m}`) }),
     taskView: async () => (await readSettings()).taskView,
     chatDefaultMode: async () => (await readSettings()).chatDefaultMode,

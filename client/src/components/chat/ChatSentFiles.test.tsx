@@ -146,6 +146,19 @@ describe("a picture that failed to load", () => {
   });
 
   // @covers FR-01.86
+  it("is asked for once more in an open step detail too", () => {
+    const items = [tool("r1", { name: "Read", resultPictures: [name(3)] })];
+    const view = render(feed(true, items));
+    fireEvent.click(screen.getByTestId("chat-activity").querySelector(".chat-act-line") as HTMLElement);
+    fireEvent.click(screen.getByTestId("chat-step").querySelector(".chat-step-btn") as HTMLElement);
+    fail();
+    expect(screen.getByTestId("chat-picture-gone")).toBeInTheDocument();
+    reconnect(view.rerender, (ready) => feed(ready, items));
+    expect(screen.getByRole("button", { name: "Returned picture 1" })).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-picture-gone")).toBeNull();
+  });
+
+  // @covers FR-01.86
   it("is asked for once more in an older section too", () => {
     const older = [only()];
     const view = render(feed(true, [], older));

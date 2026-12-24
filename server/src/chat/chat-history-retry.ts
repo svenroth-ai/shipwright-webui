@@ -19,7 +19,7 @@
  *    file has grown by then, it is read again and replaces the seed, unless the chat has a live item or a child.
  */
 import { HISTORY_TIMEOUT_MS, loadHistory, type Held, type HistoryDeps, type OlderCursor, type OwnFingerprint } from "./chat-history-load.js";
-import { commitHistoryPictures } from "./chat-picture-resolve.js";
+import { commitHistoryPictures, FIRST_OPEN_COPY_BUDGET_MS } from "./chat-picture-resolve.js";
 import { InterruptedRejudge, type RejudgeTimers } from "./chat-history-rejudge.js";
 import type { ChatSession } from "./chat-session.js";
 import type { ChatItem } from "./chat-types.js";
@@ -116,7 +116,7 @@ export class HistorySeeder {
     const uuid = this.uuid;
     const p: Promise<void> = loadHistory(this.deps, uuid, limitMs, this.lastOwn, this.held).then(async (r) => {
       // Pictures go onto the items before anyone sees them; still "in flight", so a page or a start waits.
-      if (r.status === "loaded" && !this.stopped) await commitHistoryPictures(this.deps, this.session.taskId, uuid, r.items, r.pictures);
+      if (r.status === "loaded" && !this.stopped) await commitHistoryPictures(this.deps, this.session.taskId, uuid, r.items, r.pictures, FIRST_OPEN_COPY_BUDGET_MS);
       return r;
     }).then((r) => {
       if (this.inflight === p) { this.inflight = null; this.retrying = false; }

@@ -2,13 +2,14 @@
  * chat-picture-resolve.ts — from picture jobs to what a tool item shows (FR-01.86): a stored copy is used by its name,
  * a missing one is made now. Used by the live reducer's sink and by both readers of the earlier conversation.
  */
-import { HISTORY_TIMEOUT_MS } from "./chat-history-load.js";
 import { sentNameOf, type PictureJob } from "./chat-picture-calls.js";
 import { has, pictureKey, storeResultImage, storeSentFile, TASK_PICTURES_LIMIT_BYTES, type PictureDeps } from "./chat-pictures.js";
 import type { ChatItem } from "./chat-types.js";
 
 /** At most this many new copies per rebuild of the earlier conversation. */
 export const MAX_NEW_COPIES = 40;
+/** How long an open of the conversation waits for copies; what misses it is a name line and is tried at the next rebuild. */
+export const FIRST_OPEN_COPY_BUDGET_MS = 1_000;
 
 export type PicturePatch = { itemId: string; patch: Partial<Extract<ChatItem, { kind: "tool" }>> };
 
@@ -18,7 +19,12 @@ interface Limits { maxCopies?: number; budgetMs?: number; evict?: boolean }
 
 export async function resolvePictures(source: PictureDeps, taskId: string, sessionUuid: string, jobs: PictureJob[], limits: Limits = {}): Promise<PicturePatch[]> {
   const task = source.getTask(taskId);
-  const dir = task === undefined ? null : source.picturesDir(task); // asked once per call
+  let dir: string | null = null; // asked once per call
+  try {
+    if (task !== undefined) dir = source.picturesDir(task) ?? null;
+  } catch {
+    /* no folder: every picture falls back to its name line */
+  }
   const deps: PictureDeps = { getTask: source.getTask, picturesDir: () => dir };
   const slot = (job: PictureJob, index: number, value: string): Slot => {
     const key = pictureKey(job.kind, sessionUuid, job.toolUseId, index);
@@ -59,12 +65,12 @@ export async function resolvePictures(source: PictureDeps, taskId: string, sessi
 
 /** The seeder and the older route: put the pictures on the freshly mapped items, BEFORE they are handed on. */
 export async function commitHistoryPictures(
-  deps: Partial<PictureDeps> & { historyTimeoutMs?: number },
+  deps: Partial<PictureDeps>,
   taskId: string,
   sessionUuid: string,
   items: ChatItem[],
   jobs: PictureJob[],
-  budgetMs: number = deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS,
+  budgetMs: number = FIRST_OPEN_COPY_BUDGET_MS,
 ): Promise<void> {
   const { getTask, picturesDir } = deps;
   if (jobs.length === 0 || !getTask || !picturesDir) return;

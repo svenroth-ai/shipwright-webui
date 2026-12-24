@@ -4,18 +4,18 @@
  */
 import * as fsp from "node:fs/promises";
 import path from "node:path";
-import { rmSync, statSync } from "node:fs";
+import { mkdirSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import * as fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolvePictures } from "./chat-picture-resolve.js";
-import { pictureHarness, sentName } from "./chat-picture-test-fixtures.js";
-import { storeSentFile } from "./chat-pictures.js";
+import { PNG, pictureHarness, sentName } from "./chat-picture-test-fixtures.js";
+import { storeSentFile, TASK_PICTURES_LIMIT_BYTES } from "./chat-pictures.js";
 import { TASK_UUID } from "./chat-test-deps.js";
 
 vi.mock("node:fs/promises", async (original) => {
   const real = await original<typeof import("node:fs/promises")>();
-  return { ...real, realpath: vi.fn(real.realpath), open: vi.fn(real.open), stat: vi.fn(real.stat), lstat: vi.fn(real.lstat), readFile: vi.fn(real.readFile) };
+  return { ...real, writeFile: vi.fn(real.writeFile), realpath: vi.fn(real.realpath), open: vi.fn(real.open), stat: vi.fn(real.stat), lstat: vi.fn(real.lstat), readFile: vi.fn(real.readFile) };
 });
 vi.mock("node:fs", async (original) => {
   const real = await original<typeof import("node:fs")>();
@@ -47,7 +47,38 @@ describe("a copy that takes too long", () => {
   });
 });
 
+describe("nothing is removed before the new picture is on disk", () => {
+  // @covers FR-01.86
+  it("a write that fails leaves every stored picture, also when room would have been needed, and no temp file", async () => {
+    mkdirSync(h.folder, { recursive: true });
+    const stored = `${"c".repeat(32)}.png`;
+    writeFileSync(path.join(h.folder, stored), PNG);
+    truncateSync(path.join(h.folder, stored), TASK_PICTURES_LIMIT_BYTES - 10);
+    vi.mocked(fsp.writeFile).mockRejectedValueOnce(Object.assign(new Error("disk full"), { code: "ENOSPC" }));
+    expect(await storeSentFile(h.deps, "t1", KEY, h.shot)).toBeNull();
+    expect(h.files()).toEqual([stored]);
+    expect(await storeSentFile(h.deps, "t1", KEY, h.shot)).toBe(`${KEY}.png`); // once the disk takes it, the oldest makes room
+    expect(h.files()).toEqual([`${KEY}.png`]);
+  });
+});
+
 describe("the one read of the original", () => {
+  // @covers FR-01.86
+  it("reads only the first bytes of a file that is no picture", async () => {
+    truncateSync(h.notes, 8 * 1024 * 1024);
+    const real = (await vi.importActual<typeof fsp>("node:fs/promises")).open;
+    let asked = 0;
+    vi.mocked(fsp.open).mockImplementationOnce(async (...args) => {
+      const handle = await real(...args);
+      const read = handle.read.bind(handle);
+      handle.read = ((buffer: Buffer, offset: number, length: number, position: number) => { asked += length; return read(buffer, offset, length, position); }) as typeof handle.read;
+      return handle;
+    });
+    expect(await storeSentFile(h.deps, "t1", KEY, h.notes)).toBeNull();
+    expect(asked).toBeGreaterThan(0);
+    expect(asked).toBeLessThanOrEqual(12);
+  });
+
   // @covers FR-01.86
   it("never touches the file system for a share, device, pipe, stream or NUL path", async () => {
     const win = ["\\\\server\\share\\a.png", "//server/share/a.png", "\\\\?\\C:\\a.png", "\\\\.\\pipe\\a", "//./pipe/a", "C:\\a.png:stream", "C:\\a\0.png", "relative.png", "C:\\a\\CON", "C:\\a\\nul.png", "C:/prn/a.png", "C:\\a\\Aux .x.png", "C:\\a\\com1.png", "C:\\a\\LPT9"];

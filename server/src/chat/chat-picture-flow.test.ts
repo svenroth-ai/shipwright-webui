@@ -21,7 +21,15 @@ import { sendAs, TASK_UUID } from "./chat-test-deps.js";
 import type { ChatItem, ChatServerFrame } from "./chat-types.js";
 import { createChatRoutes } from "./routes.js";
 
+/** While set, resolving a named file waits for it: a drive that does not answer. */
+const hang = vi.hoisted(() => ({ on: null as Promise<void> | null }));
+vi.mock("node:fs/promises", async (original) => {
+  const real = await original<typeof import("node:fs/promises")>();
+  return { ...real, realpath: async (p: string) => { await hang.on; return real.realpath(p); } };
+});
+
 let h: ReturnType<typeof pictureHarness>;
+afterEach(() => { hang.on = null; });
 beforeEach(() => { h = pictureHarness(); });
 afterEach(() => { rmSync(h.cwd, { recursive: true, force: true }); removeFiles(); });
 
@@ -75,6 +83,15 @@ describe("live", () => {
     await settle();
     expect(session.items.filter((i) => i.kind === "tool" && i.sent !== undefined)).toEqual([]);
     expect(h.files()).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("a send call whose input is larger than 64 KiB still yields its pictures", async () => {
+    const { child, session, settle } = await live();
+    child.line(callLine("big", "SendUserFile", { files: [h.shot], note: "w".repeat(80_000) }));
+    child.line(resultOf("big"));
+    await vi.waitFor(() => expect(toolOf(session.items).sent).toEqual([{ name: "shot.png", file: sentName("big") }]));
+    await settle();
   });
 
   // @covers FR-01.86
@@ -144,6 +161,22 @@ describe("the earlier conversation", () => {
     rmSync(h.shot);
     const again = await snapshotOf(new ChatManager(h.deps));
     expect(toolOf(again, "h-0-0").sent).toEqual([{ name: "shot.png", file: sentName("s1") }]);
+  });
+
+  // @covers FR-01.86
+  it("the first open waits at most a second for copies, whatever the read may take", async () => {
+    withSession([send("s1", [h.shot]), resultOf("s1")]);
+    h.deps.historyTimeoutMs = 20_000;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const started = Date.now();
+    hang.on = gate;
+    const items = await snapshotOf(new ChatManager(h.deps));
+    expect(Date.now() - started).toBeLessThan(2_500);
+    expect(toolOf(items).sent).toEqual([{ name: "shot.png" }]);
+    hang.on = null;
+    release();
+    await vi.waitFor(() => expect(h.files()).toEqual([sentName("s1")]));
   });
 
   // @covers FR-01.86
