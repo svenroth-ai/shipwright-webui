@@ -81,6 +81,8 @@ test.describe("task page", () => {
       await drawn(visible(page, "mission-open-ships-log-header"), "shiplog", 32);
       await drawn(visible(page, "task-detail-menu-trigger"), "task menu", 32);
       for (const id of ["mission-tab-mission", "pane-tab-terminal", "pane-tab-left", "pane-tab-info"]) await drawn(visible(page, id), id, 32, "13px");
+      await page.getByTestId("pane-tab-info").click();
+      await drawn(visible(page, "task-watch-chip"), "watched by in the Info tab", 32);
       await page.getByTestId("pane-tab-left").click();
       const rows = page.locator(".ft-node:visible");
       await expect(rows.first()).toBeVisible();
@@ -102,6 +104,11 @@ test.describe("task page", () => {
         await drawn(visible(page, "task-watch-chip"), "columns watched by", 32);
         await expect(page.getByTestId("project-chip-trigger"), "no project pill in the tab row").toHaveCount(0);
       }).toPass({ timeout: 15_000 });
+      await page.getByTestId("task-detail-menu-trigger").click();
+      await page.getByTestId("task-detail-menu-move-project").click();
+      await expect(page.getByTestId("project-chip-popover"), "the task menu still moves a task in the wide layout").toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("project-chip-popover")).toHaveCount(0);
     });
   });
 

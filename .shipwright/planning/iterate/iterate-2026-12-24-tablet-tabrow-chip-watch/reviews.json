@@ -29,15 +29,84 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 7,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/styles/task-detail.css",
+          "line": 105,
+          "finding": "[readability, X dead code] The rule `[data-testid=\"mission-tabrow\"] [data-testid=\"project-chip-trigger\"] { min-height: 44px; }` can no longer match, because MissionTabRow was the only place that put the chip in the tab row. Remove the whole @media block (lines 104-106, about 3 lines). The chip selector in line 141 is still needed: the phone's Info tab renders the chip.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/styles/touch-tablet.css",
+          "line": 59,
+          "finding": "[readability, X dead code] The 24px `project-chip-trigger` rule can no longer match. It applies only when data-width is not compact, and the one chip trigger left on the task page (PhoneInfoHead) renders only when the width class is compact. Remove the line (1 line) and adjust the section comment if needed.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/components/external/mission/MissionTopRow.tsx",
+          "line": 72,
+          "finding": "[readability] Stale comment: it still says a tablet in the four-tab layout 'also shows the project and Shiplog here'. The project is no longer shown there.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/components/external/mission/PhoneInfoHead.tsx",
+          "line": 38,
+          "finding": "[readability] Stale comment: 'A tablet in this layout shows the project, Grade, Tests, Serves and Shiplog in its header'. The header no longer shows the project, so `headerHasThem` now hides the project chip for a different reason (a task is moved from its menu). Update the comment.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/components/external/mission/MissionTopRow.tablet.test.tsx",
+          "line": 3,
+          "finding": "[readability] Stale test file header: it says the tablet header carries 'the project and the Shiplog link', while the test now asserts that there is no project pill.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/e2e/flows/126-tablet-header-and-pills.spec.ts",
+          "line": 36,
+          "finding": "[correctness, test gap] The task menu is now the only way to move a task on a tablet, but no test I found opens the project popover from it in a tablet layout. 70-d-task-detail-three-pane.spec.ts clicks the entry without setting a tablet layout, and 117-task-detail-app.spec.ts line 166 only checks that the entry is visible. The code path reads as intact. Suggestion: in 126 or tablet-density, click task-detail-menu-move-project and expect project-chip-popover, in the four-tab and the wide layout.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/e2e/flows/tablet-density.spec.ts",
+          "line": 83,
+          "finding": "[correctness, test gap] The new 32px rule also applies to the Watched by chip in the tablet Info panel (placement 'panel'), but only the tab row chip is measured, and neither the plan nor the new criterion mentions the panel. The size is acceptable under the tablet density rules. Suggestion: add one drawn() check of task-watch-chip after opening pane-tab-info at 820px, and name the panel in the plan.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-24T20:46:35.132615+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "4eda29a3f47977a8a2c2614c2f19fc9ae4af5a30",
+      "payload_sha256": "5ee7837cfd50fee4e2882d1d5ae492417a8f714bbe2f8bea18954af0ef5b2b7e",
+      "payload_reviewed_commit": "4eda29a3f47977a8a2c2614c2f19fc9ae4af5a30"
     },
     "doubt": {
       "review_type": "doubt",
@@ -67,15 +136,20 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-24T20:46:34.296380+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "4eda29a3f47977a8a2c2614c2f19fc9ae4af5a30",
+      "payload_sha256": "25ab07e9a1a4881a3a201a8823668da5f91bb77dcac196211e0e528f397e4d6b",
+      "payload_reviewed_commit": "4eda29a3f47977a8a2c2614c2f19fc9ae4af5a30"
     },
     "plan_internal": {
       "review_type": "plan_internal",

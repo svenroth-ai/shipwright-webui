@@ -1,7 +1,7 @@
 /*
  * MissionTopRow on a tablet in the four-tab layout (FR-01.38): the header carries
- * Grade · Tests · Serves, the project and the Shiplog link; a real phone keeps
- * them in its Info tab.
+ * Grade · Tests · Serves and the Shiplog link, and no project pill (a task is
+ * moved from its menu); a real phone keeps them in its Info tab.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";

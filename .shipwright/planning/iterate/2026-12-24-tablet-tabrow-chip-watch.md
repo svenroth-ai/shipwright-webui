@@ -12,7 +12,7 @@ Reported by the operator on 24 December 2026 with an iPad screenshot: a pill wit
 ## What changes
 1. Wide tablet layout: the tab row carries no project chip.
 2. Four-tab tablet layout: the header carries no project chip (operator confirmed the changed criterion on 24 December 2026). "Move to project..." in the task menu stays the way to move a task; its popover keeps opening from the menu.
-3. Touch tablet: the Watched by chip is drawn 32 pixels high like the Shiplog link; its touch area stays 44 pixels through the existing halo.
+3. Touch tablet: the Watched by chip is drawn 32 pixels high like the Shiplog link, in the tab row and in the Info tab of the four-tab layout; its touch area stays 44 pixels through the existing halo.
 
 ## What does not change
 Desktop, phone (project and Watched by stay in the Info tab), the task menu, the server.
