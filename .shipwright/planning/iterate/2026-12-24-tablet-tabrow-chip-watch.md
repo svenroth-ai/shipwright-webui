@@ -17,6 +17,9 @@ Reported by the operator on 24 December 2026 with an iPad screenshot: a pill wit
 ## What does not change
 Desktop, phone (project and Watched by stay in the Info tab), the task menu, the server.
 
+## Review
+Spec review and code review passed in two rounds (pins 4eda29a3f and 15b3416a5). Seven low findings of round 1 fixed. Accepted in writing from round 2: the file comment and the title of the test in 126-tablet-header-and-pills.spec.ts still say the header carries the project; the title of a tagged test is not renamed (traceability reads it), and the assertion in the test says the opposite plainly.
+
 ## Confidence Calibration
 - **Boundaries touched:** none.
 - **Empirical probes run:** filled at finalization.
