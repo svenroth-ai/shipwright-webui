@@ -1,0 +1,29 @@
+{
+ "reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21",
+ "stage": "doubt",
+ "gating": "advisory-must-address",
+ "trigger": "irreversible operations (unattended Claude start) + async/concurrency",
+ "earlier_doubts": [
+  {
+   "doubt": "medium: what counts as a real user message on the live path",
+   "resolved": true,
+   "reason": "parseUser carries origin.kind, and an origin with an unexpected shape becomes 'unknown', so it does not count. fromTheUser accepts only 'human', or a line without an origin whose text does not open as a delivery. Other lines go into msgs.generated before s.add, so the next sync does not count them, and lifecycle is the only reader of that set. The tests cover origin peer, origin task-notification, and no origin with a delivery tag, plus the three human cases. What is left is a non-human line that has no origin and no known opening text. That is the same limit the rebuild accepts, and the plan now says the CLI behaviour was not probed."
+  },
+  {
+   "doubt": "low: a launch start text takes the continue although it is never sent",
+   "resolved": true,
+   "reason": "userActed now runs inside the ensureProcess port, which runServerStart reaches only after the fresh-conversation check. No await lies between that check and the start. A launch that finds a conversation answers started:false and keeps the continue, and a test covers it. A launch refused by an earlier gate also keeps it, which the plan states."
+  }
+ ],
+ "doubts": [
+  {
+   "severity": "low",
+   "lens": "concurrency",
+   "claim_under_doubt": "Once the server is shutting down gracefully the mark stays for the next server, and the user's act still wins.",
+   "disproof_attempt": "By code reading, not run. ChatContinues gets no record after close(), but the state around it is only partly frozen. (a) The user's act is forgotten: a continue is still waiting, killAll() has closed the lifecycle, and a stop or send frame arrives in the last moments before exit. userActed removes the token in memory, but drop() has no record to patch, so turn:true stays on disk and the next server sends the continue although the user stopped it. Before d99c1fb1c the mark was cleared. (b) The mark is lost anyway when close() falls into prepare()'s flush or second holder question: the count is added and turn is cleared before the close, the start is then cancelled, and uncount() has no record. The next server finds no mark and one continue counted that was never sent. (c) reconnect() does not ask isClosed again after its holder question. A close during that await lets startForRemote make a new entry; prepare() then counts nothing, flush() answers true, and the child is spawned and sent the continue. started() writes through the ungated record, and its put() drops the mark. The final exit handler then kills that child, so the continue is used up without being counted. All three need a graceful shutdown during the short wait after a start. The Windows deployment uses taskkill /F and never takes this path. None of them repeats without end: (b) and (c) lose a continue, and only (a) goes against the user's act.",
+   "file": "server/src/chat/chat-lifecycle.ts",
+   "what_would_resolve_it": "For (a), let userActed clear the mark also after close, because a user act is not part of the shutdown. For (c), refuse a start once the lifecycle is closed, in startForRemote or in prepare(). Or accept all three in writing as a limit of a few seconds in a graceful shutdown and soften the sentence that the mark stays."
+  }
+ ],
+ "summary": "Both doubts from the last round are resolved. One new low doubt about the graceful-shutdown change, from reading the code; nothing was executed. After close the user's act is no longer written to the record, and two narrow paths still lose the mark. Attacked again without finding a concrete failure: an own message carrying an origin (matched by uuid first), a malformed or empty origin, a phone message that quotes a delivery tag, the reserved text sent from the phone, a delivered line followed by a real message, the effect of the generated set on display and on the own-ends count, a launch that joins or races the automatic start, and the bound of 2 per hour and 6 in total across repeated restarts. Implementer must fix or rebut the low doubt in writing before commit."
+}

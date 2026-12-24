@@ -80,51 +80,47 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 2,
-      "findings": [
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "server/src/chat/chat-continue.ts",
-          "line": 71,
-          "finding": "The mark can still be cleared while the server is shutting down. ChatLifecycle.close() promises that 'from here on the record stays as it is', and dropCandidate, forget and sync all check `closed`. ChatContinues.drop() does not. Path: a graceful stop arrives while startForRemote is between its check and the spawn. killAll() calls close(), endTask('server_shutdown') discards or cancels the entry, startForRemote reports 'start_cancelled', continues.refused() calls drop(), and record.patch({turn: undefined}) is queued and written by the shutdown's own flushRecord(1000). Nothing was sent, no gate refused, and the user did nothing, yet the next start no longer continues the turn. The error is in the safe direction (never a second send) and the window is narrow. The Windows deployment uses taskkill /F and does not run this path.",
-          "suggestion": "Make refused()/drop() a no-op on the record once the lifecycle is closed, for example by passing an isClosed getter to ChatContinues. Add a test that calls killAll() while startForRemote is in its check and expects `turn: true` on disk.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "readability",
-          "file": "server/src/chat/chat-live-record.ts",
-          "line": 34,
-          "finding": "The comment on `continuedAt` still describes the replaced rule: 'Automatic continues in a row without a finished turn or a message of the user'. The field now holds times, and a finished turn does not clear it. This is the opposite of the binding rule in chat-continue-limit.ts, and it could lead a later change to clear the list on a result, which reopens the unattended loop.",
-          "suggestion": "Replace it with: 'The times of the automatic continues since the last real message of the user (chat-continue-limit.ts); absent: none.'",
-          "source": "code-reviewer"
-        }
-      ],
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-24T08:01:59.988530+00:00",
+      "completed_at": "2026-12-24T08:13:11.556971+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "a652f17418bee38a6de0b51ccce8e64a95555fa2",
-      "reviewer_notes": "By reading only; no tests were run and no external LLM review was made. Architecture rules check: .shipwright/agent_docs/conventions.md has no architecture-rules block, so no rules are declared there. Checked, no defect found: (1) userActed acts only while a token is pending, so the server's own continue, phone replays and queued messages cannot trigger it after the spawn; a send joined to a start is covered by both userActed and pendingSends; `end` is covered through endTask/forget. (2) The 35 s round write runs behind an un-awaited call after listen. It delays all automatic reconnects while a stale lock exists, but not requests, user sends or shutdown (flushRecord has its own 1 s limit and the server a 3 s cap). (3) Roll-back restores the previous list for a failed write and for a held session, and a late write persists the corrected state because the record is written whole. (4) Old records: a numeric count, malformed entries and future times all read in the direction t […truncated]",
-      "payload_sha256": "34ea6e88997efa6aa2b33352d876c3680a6b5fb00b628a6b1a0b4f062f60db53",
-      "payload_reviewed_commit": "a652f17418bee38a6de0b51ccce8e64a95555fa2"
+      "reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21",
+      "reviewer_notes": "By reading only; no tests were run and no external LLM review was made. The branch ref stands at the pin. I read again the files changed in d99c1fb1c and the callers they touch; the rest of the change was judged at the previous pin. Architecture rules check: .shipwright/agent_docs/conventions.md had no architecture-rules block at the previous pin, so no rules were declared there. (1) Both earlier low findings are fixed. Once the lifecycle is closed, ChatContinues gets no record, so a shutdown during the check of a start leaves `turn` on disk, and the new test proves that path. A start already registered is still cancelled by endTask, so nothing is spawned. The comment on `continuedAt` now states the binding rule. (2) Origin of announced lines: parseUser carries `origin.kind`, and an origin without a readable kind becomes 'unknown', which does not count as the user. fromTheUser lets a named origin decide and otherwise uses the same delivery-tag filter as the rebuild. The id […truncated]",
+      "payload_sha256": "65a48abb977971a13674ef4880e389d88c50e9322403fc1f7664552a8eff5294",
+      "payload_reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21"
     },
     "doubt": {
       "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/chat/chat-lifecycle.ts",
+          "line": null,
+          "finding": "Claim under doubt: Once the server is shutting down gracefully the mark stays for the next server, and the user's act still wins. — By code reading, not run. ChatContinues gets no record after close(), but the state around it is only partly frozen. (a) The user's act is forgotten: a continue is still waiting, killAll() has closed the lifecycle, and a stop or send frame arrives in the last moments before exit. userActed removes the token in memory, but drop() has no record to patch, so turn:true stays on disk and the next server sends the continue although the user stopped it. Before d99c1fb1c the mark was cleared. (b) The mark is lost anyway when close() falls into prepare()'s flush or second holder question: the count is added and turn is cleared before the close, the start is then cancelled, and uncount() has no record. The next server finds no mark and one continue counted that was never sent. (c) reconnect() does not ask isClosed again after its holder question. A close during that await lets startForRemote make a new entry; prepare() then counts nothing, flush() answers true, and the child is spawned and sent the continue. started() writes through the ungated record, and its put() drops the mark. The final exit handler then kills that child, so the continue is used up without being counted. All three need a graceful shutdown during the short wait after a start. The Windows deployment uses taskkill /F and never takes this path. None of them repeats without end: (b) and (c) lose a continue, and only (a) goes against the user's act.",
+          "suggestion": "For (a), let userActed clear the mark also after close, because a user act is not part of the shutdown. For (c), refuse a start once the lifecycle is closed, in startForRemote or in prepare(). Or accept all three in writing as a limit of a few seconds in a graceful shutdown and soften the sentence that the mark stays.",
+          "source": "doubt-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "completed_at": "2026-12-24T08:13:32.053733+00:00",
+      "disposition": "round 3 at the final pin: all doubts of rounds 1 and 2 (1 high, 3 medium, 3 low) were fixed in code and confirmed resolved by the reviewer; the one remaining low doubt (graceful shutdown inside the few seconds of a continue start) is answered in writing and accepted as a limit in the iterate spec, section Final review state",
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21",
+      "payload_sha256": "b052d676986677ad2b4db471aa984495666bb6b339992afc59bdbbca009f6197",
+      "payload_reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21"
     },
     "external_code": {
       "review_type": "external_code",
