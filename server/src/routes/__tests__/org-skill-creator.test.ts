@@ -84,3 +84,13 @@ it("checks more than six lines and refuses a foreign exclusion", async () => {
   expect(await (await post({ action: "inspect", source })).json()).toEqual(result);
   expect((await post({ action: "inspect", source })).ok).toBe(false);
 });
+
+// @covers FR-01.84
+it("binds a restore to the current assistant and skill without exposing the local path", async () => {
+  const lookup = { action:"previous", assistantId:"planner", skill:"new-brief", assistantRevision:7 };
+  const restored = { source:{ assistantId:"planner" }, plan:{ name:"new-brief" }, base:"/skills/brief" };
+  const { post } = fixture(success({ previous:"brief" }), success(restored), success({ ...restored, source:{ assistantId:"other" } }));
+  expect(await (await post(lookup)).json()).toEqual({ previous:"brief" });
+  expect(await (await post({ ...lookup, restore:true })).json()).toEqual({ previous:"brief" });
+  expect((await post({ ...lookup, restore:true })).status).toBe(502);
+});
