@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-24-chat-interim-text",
+  "date": "2026-12-24",
+  "section": "Iterate - change: interim text in the chat is a normal answer",
+  "title": "A thinking step that carries text is shown as an answer, not folded into the activity line",
+  "context": "Claude Code sends some text meant for the user as a thinking block with text, between two tool calls. The chat folded every thinking step into the grey activity line, so such sentences were visible in the phone app but not in the Command Center chat.",
+  "decision": "The feed grouping turns a thinking item with text into a text row that closes the running activity group; an empty thinking item stays grouped. The status line says Thinking only for an unfinished thinking item without text.",
+  "consequences": "A model's own reasoning summary, where a Claude Code version sends one as text, is shown as an answer too, as in the phone app. No wire or storage change.",
+  "rationale": "The operator decided on 24 December 2026 that this text is a normal answer, not a muted line; the items already carry the text live and after a rebuild, so the grouping is the only place to change.",
+  "rejected": "A separate muted line for interim text; a server-side reclassification of the block.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-24-chat-interim-text-interim-text.md",
+  "kind": "decision",
+  "supersedes_none": true
+}
