@@ -35,7 +35,7 @@ export class ChatSession {
   private readonly listeners = new Set<FrameListener>();
   private readonly reducer = new CliEventReducer(this);
   /** Control requests we sent and still await an answer for (chat-session-controls.ts). */
-  private readonly controls = new ChatControls();
+  readonly controls = new ChatControls();
   /** The slash commands on offer (unit 3b). */
   readonly cmds = new CommandState((commands) => this.emit({ type: "commands", commands }), () => this.now());
   /** The messages of the user: what the CLI confirmed, and taking a waiting one back (chat-user-messages.ts). */

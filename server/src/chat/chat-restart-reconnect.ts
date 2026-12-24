@@ -1,8 +1,11 @@
 /*
  * chat-restart-reconnect.ts — after a server start, the chats that were running with Remote Control on connect again without a
- * message (FR-01.86, iterate-2026-12-22-chat-stays-reachable, R-2 to R-4). The one start of a `claude` process that no user act
+ * message, and a chat whose turn was running continues with one (chat-continue.ts) (FR-01.86, iterate-2026-12-22-chat-stays-reachable, R-2 to R-4). The one start of a `claude` process that no user act
  * triggers, so it is bounded:
- *   - only what the record holds (chat-live-record.ts): never a chat that was ended before, never with the wish off;
+ *   - only what the record holds (chat-live-record.ts): never a chat that was ended before, never with the wish off unless a turn
+ *     was running;
+ *   - a running turn: at most MAX_AUTO_CONTINUES continues in a row, one attempt, first under the process limit; a live earlier
+ *     process is waited for (re-checked, at most a few minutes);
  *   - a chat whose process had ended by itself (a resting entry) comes after the running ones, newest first, only as far as
  *     places are left under the process limit, and never after MAX_SELF_EXITS such ends in a row;
  *   - never a chat that had a process since this server started;
@@ -20,6 +23,7 @@ import os from "node:os";
 
 import { defaultIsPidAlive } from "../core/session-info/remote-control.js";
 import { SESSION_BUSY_MS } from "./chat-checks.js";
+import { logNotContinued, MAX_AUTO_CONTINUES } from "./chat-continue.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatLiveRecord, LiveChat } from "./chat-live-record.js";
 import type { ChatManager } from "./chat-manager.js";
@@ -99,6 +103,14 @@ async function holder(deps: Deps, probes: ReconnectProbes, taskId: string, was: 
   return start === null || start === was.procStart ? "orphan_process_alive" : null;
 }
 
+/** A process of a chat whose turn was running may still be ending: asked again until it is gone, at most QUIET_CAP_MS. */
+async function untilFree(manager: Manager, deps: Deps, probes: ReconnectProbes, taskId: string, was: LiveChat, boot: Boot): Promise<void> {
+  for (let waited = 0; waited < QUIET_CAP_MS && !manager.lifecycle.isClosed && !manager.isLive(taskId); waited += QUIET_STEP_MS) {
+    if ((await holder(deps, probes, taskId, was, boot).catch(() => "error")) === null) return;
+    await (probes.sleep ?? sleep)(QUIET_STEP_MS);
+  }
+}
+
 /** The slot stays taken until the process has answered (or the settle fallback passed): a start is more than the spawn. */
 async function settled(manager: Manager, taskId: string): Promise<void> {
   for (let waited = 0; waited <= SETTLE_FALLBACK_MS; waited += SETTLE_POLL_MS) {
@@ -153,7 +165,9 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
     record.release();
     manager.lifecycle.wishesChanged(); // the choices as restored: the file loses those of tasks that are gone
     const skip = record.unreadable ? "record_unreadable" : tooOld ? "record_too_old" : null;
-    const on = fresh.filter(([id, c]) => was.choices[id] ?? c.wish);
+    const wishes = (id: string, c: LiveChat): boolean => was.choices[id] ?? c.wish;
+    const marked = (c: LiveChat): boolean => c.turn === true && (c.continued ?? 0) < MAX_AUTO_CONTINUES;
+    const on = fresh.filter(([id, c]) => wishes(id, c) || marked(c));
     const repeated = on.filter(([, c]) => c.exits >= MAX_SELF_EXITS);
     const wanted = on.filter(([, c]) => c.exits < MAX_SELF_EXITS);
     const recent = was.rounds.filter((t) => deps.now() - t < LOOP_WINDOW_MS);
@@ -164,13 +178,26 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
       for (const [taskId, c] of chats) if (aged(c)) drop(taskId, "record_too_old");
       for (const [taskId] of repeated) drop(taskId, "ended_repeatedly");
     }
-    if (looping) return record.setRounds([]); // skipped once, the entries stay: the next start tries them again
+    if (looping) {
+      for (const [taskId] of chats) manager.lifecycle.continues.drop(taskId); // one attempt: a skipped round was it
+      return record.setRounds([]); // skipped once, the entries stay: the next start tries them again
+    }
     if (skipped !== null) return void chats.forEach(([id]) => manager.lifecycle.dropCandidate(id, skipped));
-    for (const [taskId, c] of fresh) if (!(was.choices[taskId] ?? c.wish)) drop(taskId, "remote_off");
+    for (const [taskId, c] of fresh) {
+      if (c.turn && !marked(c)) {
+        logNotContinued(taskId, "continue_limit");
+        manager.lifecycle.continues.drop(taskId);
+      }
+      if (!wishes(taskId, c) && !marked(c)) drop(taskId, c.turn ? "continue_limit" : "remote_off");
+    }
+    for (const [taskId, c] of wanted) if (marked(c) && !manager.lifecycle.skipsReconnect(taskId)) manager.lifecycle.continues.offer(taskId); // before any await: "Connect now" sends it too
     if (wanted.length === 0) return;
     record.setRounds([...recent, deps.now()]);
     // On disk before the first start: a start that takes the server down must be counted by the next one.
-    if (!(await manager.lifecycle.flush(2_000))) return log("chat reconnect at start", { entries: chats.length, skipped: "round_not_recorded" });
+    if (!(await manager.lifecycle.flush(2_000))) {
+      for (const [taskId] of wanted) manager.lifecycle.continues.drop(taskId);
+      return log("chat reconnect at start", { entries: chats.length, skipped: "round_not_recorded" });
+    }
     await ready().catch(() => undefined);
     const at = deps.now() - probes.uptimeSec() * 1000;
     const boot: Boot = { at: Math.round(at), pids: new Set(chats.flatMap(([, c]) => (c.pid === null || c.aliveAt >= at ? [] : [c.pid]))) };
@@ -179,6 +206,10 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
     const attempt = async ([taskId, c]: [string, LiveChat]): Promise<void> => {
       if (manager.lifecycle.skipsReconnect(taskId)) return;
       await untilQuiet(manager, deps, probes, taskId);
+      if (marked(c)) {
+        await untilFree(manager, deps, probes, taskId, c, boot);
+        await untilQuiet(manager, deps, probes, taskId); // the earlier process may have written while it ended
+      }
       if (free > 0) free--;
       else await new Promise<void>((resolve) => queue.push(resolve));
       try {
@@ -189,7 +220,10 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
         else free++;
       }
     };
-    await Promise.all(wanted.filter(([, c]) => !isResting(c)).map(attempt));
+    const running = wanted.filter(([, c]) => !isResting(c));
+    // Too few places for all: the chats with a running turn take theirs first.
+    const crowded = running.length > deps.maxProcesses - manager.lifecycle.runningCount;
+    for (const group of crowded ? [running.filter(([, c]) => marked(c)), running.filter(([, c]) => !marked(c))] : [running]) await Promise.all(group.map(attempt));
     if (manager.lifecycle.isClosed) return;
     // The running chats come first; resting ones get the places that are left, the newest first. The rest stays on the record.
     const resting = wanted.filter(([id, c]) => isResting(c) && !manager.lifecycle.skipsReconnect(id)).sort((a, b) => b[1].aliveAt - a[1].aliveAt);

@@ -30,7 +30,7 @@ export class UserMessages {
   }
 
   /** Add the user item and return the stdin line. */
-  add(text: string, imagePaths: string[], clientId?: string): string {
+  add(text: string, imagePaths: string[], clientId?: string, continued = false): string {
     const s = this.s;
     if (clientId) this.accepted.add(clientId);
     const clean = text.trim();
@@ -39,7 +39,7 @@ export class UserMessages {
     const uuid = randomUUID();
     const queued = s.isRunning;
     this.takeBack.sent(id, uuid, { text: clean, images: [...imagePaths], ...(clientId ? { clientId } : {}) }); // before the item: a queued item is never without its record
-    s.add({ kind: "user", id, text: clean, ts: s.now(), ...(names.length > 0 ? { images: names } : {}), ...(clientId ? { clientId } : {}), ...(queued ? { queued: true } : {}) });
+    s.add({ kind: "user", id, text: clean, ts: s.now(), ...(names.length > 0 ? { images: names } : {}), ...(clientId ? { clientId } : {}), ...(queued ? { queued: true } : {}), ...(continued ? { continued: true } : {}) });
     const attach = imagePaths.map((p) => `[Attached image: ${p}]`).join("\n");
     const written = attach === "" ? clean : `${clean}${clean === "" ? "" : "\n\n"}${attach}`;
     this.ledger.sentMessage(id, written, queued, uuid);

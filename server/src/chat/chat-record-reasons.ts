@@ -10,6 +10,6 @@ const ENDS: Record<ChatEndReason, true> = { process_ended: true, closed: true, i
 /** Why the reconnect at start did not start a chat (the gates of `startForRemote` and its own bounds). */
 const REFUSALS = ["no_conversation", "remote_off", "session_held_by_process", "orphan_process_alive", "task_not_found", "task_done", "task_view_terminal", "chat_disabled", "codex_task", "assistant_task", "terminal_session_running", "session_maybe_live_elsewhere", "too_many_chats", "view_switching", "cli_not_found", "chat_cli_unsupported", "spawn_failed", "start_cancelled", "folder_not_trusted", "task_cwd_unresolvable"];
 
-const KNOWN = new Set([...Object.keys(ENDS), ...REFUSALS, "record_too_old", "record_unreadable", "ended_repeatedly"]);
+const KNOWN = new Set([...Object.keys(ENDS), ...REFUSALS, "record_too_old", "record_unreadable", "ended_repeatedly", "continue_limit"]);
 
 export const recordReason = (code: string): string => (KNOWN.has(code) ? code : "error");

@@ -84,6 +84,7 @@ export class CliEventReducer {
     this.s.setConfirmed(ev.model, ev.permissionMode, ev.sessionId);
     this.s.cmds.setTerminal(ev.terminalCommands ?? []); // the start line says which commands only work in the terminal
     this.s.st.setActivity(null); // a new turn starts without the last one's text (C-5)
+    this.s.controls.stopped = false; // a stop belongs to the turn it was written in
     this.s.setStatus("running");
     return null;
   }
