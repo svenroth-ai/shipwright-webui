@@ -109,7 +109,7 @@ describe("AssistantWizard — step 3, the skill check", () => {
   });
 
   // @covers FR-01.73
-  it("offers a separate skill copy from the check without starting an editing task", async () => {
+  it("explains an instructions-only draft and keeps existing intent analysis reachable", async () => {
     const calls = stubFetch({
       "GET /api/org/org-chart": { status: 200, body: OWNED_CHART },
       "GET /api/org/assistants/skill-check": { status: 200, body: CHECK },
@@ -118,7 +118,10 @@ describe("AssistantWizard — step 3, the skill check", () => {
     renderWizard();
     await walkToCheck();
     expect(screen.getByRole("button", { name: "Use skill as is" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Tailor a copy with Claude" }));
+    expect(screen.getByText(/Scripts, assets and reference files stay with the original/)).toBeVisible();
+    fireEvent.click(screen.getByText("Analyse the existing skill’s intent"));
+    expect(screen.getByRole("link", { name: /^Open / })).toHaveAttribute("href", "/org/assistants/content-planner");
+    fireEvent.click(screen.getByRole("button", { name: "Create a new skill from these instructions" }));
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/org/skill-creator"))).toBe(true));
     expect(calls.filter((c) => c.url.endsWith("/api/org/skill-creator")).map((c) => JSON.parse(String(c.init?.body)).action)).toEqual(["read"]);
     expect(calls.some((c) => c.url.includes("skill-check-task"))).toBe(false);
@@ -312,7 +315,7 @@ it("does not silently continue another template or mutate the original skill", a
   fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
   fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
   fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
-  fireEvent.click(creatorButton(/Tailor a copy/));
+  fireEvent.click(creatorButton(/Create a new skill from these instructions/));
   await screen.findByText("older");
   expect(screen.queryByText("Save and check skill")).toBeNull();
   fireEvent.click(creatorButton(/Continue previous/));
@@ -340,7 +343,7 @@ it("asks again after reloading a different draft from another tab", async () => 
   fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
   fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
   fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
-  fireEvent.click(creatorButton(/Tailor a copy/));
+  fireEvent.click(creatorButton(/Create a new skill from these instructions/));
   fireEvent.click(await screen.findByText("Continue previous conversation"));
   fireEvent.click(creatorButton(/Save and check/));
   fireEvent.click(await screen.findByText("Check again"));

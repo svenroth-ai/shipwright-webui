@@ -160,7 +160,7 @@ Choose **Create a new skill** to describe one concrete job. Claude asks about de
 
 Each send uses a USD 0.50 estimate limit plus another USD 0.50 for the prompt review when a plan is ready. No assistant budget exists yet. Review the proposed capabilities and examples. Expand **Prompt review** for findings and suggested edits. Ask for revisions before saving. The report is advice and does not grant permissions or apply edits. **Save and check skill** saves a separate skill and runs the normal skill check. You can then finish assistant setup.
 
-**Use an existing skill** lets you proceed without authoring. **Tailor a copy with Claude** uses the selected instructions as a reference. Review the new skill independently. Files and permissions of the original are not copied.
+**Use an existing skill** lets you proceed without authoring. **Create a new skill from these instructions** uses the selected instructions as a reference. Review the new skill independently. Files and permissions of the original are not copied.
 
 For changes from learnings, the suggestion and review each reserve up to USD 0.50 from the assistant budget. Preparing a revision for the same learning incorporates the previous review if the source is unchanged. Update Leadwright if audited activation is unavailable.
 
@@ -398,10 +398,15 @@ stay with that assistant. Review later changes with **Improve skill**.
 
 ## Safely change an existing skill
 
-Use **Use skill as is** to keep its original files. Choose **Tailor a copy with
-Claude** to build a separate skill from its instructions. The wizard does not
-submit an editing task against the original. Existing tasks on the Board
-keep their original setup.
+Choose **Use skill as is** to keep the original. **Create a new skill from
+these instructions** lets Claude draft a new skill from `SKILL.md`. Scripts,
+assets and reference files stay with the original.
+
+For the existing intent analysis, open the assistant that owns the skill
+and look for **Advanced model task**. Starting this Board task can edit the
+original and use model credit. The editor backup covers manual saves only.
+Use a separately reviewed skill if you need to protect the original from
+model edits.
 
 For manual changes, open **Edit SKILL.md** on the assistant page and review the
 differences. Leadwright keeps the previous instructions in a private

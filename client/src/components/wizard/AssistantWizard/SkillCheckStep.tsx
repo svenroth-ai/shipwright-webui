@@ -1,6 +1,8 @@
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
 
 import { wizardErrorText } from "../../../lib/assistantWizardApi";
+import type { ExistingAssistant } from "./SkillStep";
 import { IntentPanel } from "./IntentPanel";
 import { WizardStep } from "./WizardStep";
 import { skillCheckTarget, type AssistantWizardAction, type AssistantWizardAnswers } from "./assistantWizardState";
@@ -10,12 +12,15 @@ interface SkillCheckStepProps {
   answers: AssistantWizardAnswers;
   dispatch: (a: AssistantWizardAction) => void;
   onTailor: (base: string) => void;
+  assistants: ExistingAssistant[];
 }
 
-export function SkillCheckStep({ answers, dispatch, onTailor }: SkillCheckStepProps) {
+export function SkillCheckStep({ answers, dispatch, onTailor, assistants }: SkillCheckStepProps) {
   const target = skillCheckTarget(answers.skillChoice);
   const check = useSkillCheck(target);
   const data = check.data;
+  const owners = data ? assistants.filter((assistant) => assistant.skill === data.skill) : [];
+  const soleOwner = owners.length === 1 ? owners[0] : undefined;
 
   useEffect(() => {
     if (data) dispatch({ t: "checked", skill: data.skill, nonGoals: data.intent.nonGoals.map((n) => n.id) });
@@ -60,12 +65,21 @@ export function SkillCheckStep({ answers, dispatch, onTailor }: SkillCheckStepPr
               : "Setting an approved baseline is optional. It saves the checked skill so future checks can flag changes."}
           </p>
           <div className="aw-box">
-            <p className="aw-muted">Want to customise this skill? Make a separate copy so the original stays as it is.</p>
+            <p className="aw-muted">Claude can use these instructions to draft a new skill. Scripts, assets and reference files stay with the original.</p>
             <button type="button" className="btn-outline btn-row-level"
               onClick={() => onTailor(answers.skillChoice?.kind === "folder" ? answers.skillChoice.folder.trim() : data.skill)}>
-              Tailor a copy with Claude
+              Create a new skill from these instructions
             </button>
           </div>
+          {soleOwner && (
+            <details className="aw-box">
+              <summary className="cursor-pointer">Analyse the existing skill’s intent</summary>
+              <p className="aw-muted">The advanced model task is available from the assistant that uses this skill. Starting it can use model credit and change the original. The editor backup does not cover this task.</p>
+              <Link className="btn-outline btn-row-level" to={`/org/assistants/${encodeURIComponent(soleOwner.id)}`}>
+                Open {soleOwner.name}
+              </Link>
+            </details>
+          )}
         </>
       ) : null}
     </WizardStep>

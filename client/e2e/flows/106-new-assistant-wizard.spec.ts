@@ -100,7 +100,7 @@ for (const [width, height] of [[390, 844], [820, 1180], [1180, 820], [1440, 900]
       await verifySkillContrast(pick);
       await page.screenshot({ path: info.outputPath(`skill-folder-${width}.png`), animations: "disabled" });
       await pick.getByTestId("assistant-wizard-skill-opt").click();
-      await expect(pick.getByRole("button", { name: "Tailor a copy with Claude" })).toBeVisible();
+      await expect(pick.getByRole("button", { name: "Create a new skill from these instructions" })).toBeVisible();
       await verifySkillContrast(pick);
       await pick.getByTestId("assistant-wizard-next").click();
       const check = page.getByTestId("assistant-wizard-step-check");
@@ -110,7 +110,7 @@ for (const [width, height] of [[390, 844], [820, 1180], [1180, 820], [1440, 900]
       await check.getByRole("button", { name: "Check again" }).click();
       await expect(check.getByText("Plan one brief per active project.")).toBeVisible();
       await check.getByText("Capabilities, examples and limits").click();
-      await expect(check.getByRole("button", { name: "Tailor a copy with Claude" })).toBeVisible();
+      await expect(check.getByRole("button", { name: "Create a new skill from these instructions" })).toBeVisible();
       await verifySkillContrast(check);
       await page.screenshot({ path: info.outputPath(`skill-check-${width}.png`), animations: "disabled" });
     });

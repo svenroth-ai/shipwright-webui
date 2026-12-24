@@ -4,7 +4,6 @@
  * FlightPlanRail). Replaces the legacy seven-question lead wizard, whose
  * frozen Finish wrote the old org files; this one creates the assistant
  * through Leadwright's CLI (`state create`) and writes no charter.
-
  */
 import { useReducer, useState } from "react";
 import { Link } from "react-router-dom";
@@ -98,6 +97,7 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode }: { fir
         <SkillCheckStep
           answers={a}
           dispatch={dispatch}
+          assistants={assistants}
           onTailor={(base) => {
             setCreator({ base });
             dispatch({ t: "back" });
