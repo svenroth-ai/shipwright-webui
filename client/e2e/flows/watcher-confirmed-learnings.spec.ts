@@ -34,12 +34,14 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
         }
         return route.fallback();
       });
+      await page.route("**/api/org/assistants/planner/communication", route =>
+        route.fulfill({ json: { rev: 1, enabled: true, recipients: [], people: [] } }));
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/org/assistants/planner");
       const sheet = page.getByTestId("assistant-learned");
-      await expect(sheet.getByText("Nothing learned yet.")).toBeVisible();
-      await sheet.getByRole("button", { name: "Recover confirmed learnings" }).click();
+      await expect(sheet.getByRole("button", { name: "Retry recovery" })).toHaveCount(0);
       await expect(sheet.getByText("Put the decision first.", { exact: true })).toBeVisible();
+      await expect(sheet.getByText(/Confirmed by you/)).toBeVisible();
       await expect(sheet.getByRole("button", { name: "Create a skill from learnings" })).toBeVisible();
       expect(await page.getByRole("button", { name: "Suggestions" }).count()).toBe(0);
       expect(await page.getByText("Advanced model task", { exact: true }).count()).toBe(0);

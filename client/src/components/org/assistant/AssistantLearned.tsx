@@ -23,7 +23,7 @@
  * Edit and Remove are all off while any of them runs or the list is read again.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../../../lib/externalApi";
@@ -96,14 +96,22 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
   const list = useQuery({ queryKey: learningKeys.list(id), queryFn: () => fetchLearningList(id), retry: false, staleTime: 30_000 });
   const [done, setDone] = useState<string | null>(null);
   const [lineDone, setLineDone] = useState<string | null>(null);
+  const recoveredFor = useRef<string | null>(null);
   const recovery = useMutation({
     mutationFn: () => reconcileLearnings(id),
+    retry: false,
     onSuccess: async (reply) => {
-      setDone(reply.tooLong > 0 ? `${reply.tooLong} confirmed learning(s) are too long to recover. Check the decision log and shorten the rule or its note before recovering again.` : reply.pending > 0 ? "Some confirmed learnings still need attention." : "Confirmed learnings are up to date.");
-      await Promise.all([qc.invalidateQueries({ queryKey: learningKeys.all(id) }), qc.invalidateQueries({ queryKey: ["org", "shared-doc", "sharedprofile.md"] }), qc.invalidateQueries({ queryKey: ["org", "principal"] })]);
+      if (reply.promoted > 0) {
+        await Promise.all([qc.invalidateQueries({ queryKey: learningKeys.all(id) }), qc.invalidateQueries({ queryKey: learningKeys.reminders }), qc.invalidateQueries({ queryKey: ["org", "shared-doc", "sharedprofile.md"] }), qc.invalidateQueries({ queryKey: ["org", "principal"] })]);
+      }
     },
-    onError: () => setDone("Couldn't recover confirmed learnings. Try again."),
   });
+  const recover = recovery.mutate;
+  useEffect(() => {
+    if (!list.isSuccess || recoveredFor.current === id) return;
+    recoveredFor.current = id;
+    recover();
+  }, [id, list.isSuccess, recover]);
   // Successful saves per line number: closes that line's editor (also when Leadwright kept the same hash).
   const [saves, setSaves] = useState<Record<number, number>>({});
 
@@ -162,17 +170,13 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
   // A failed re-read keeps React Query's old list: never show it as current, never fold or change its (possibly stale) hashes.
   const data = list.isError ? undefined : list.data;
   // Off while a change runs AND while the list is being read again: the hashes on screen may be stale until it arrives.
-  const idle = !fold.isPending && !change.isPending && !list.isFetching;
+  const idle = !fold.isPending && !change.isPending && !list.isFetching && !recovery.isPending;
   const canFold = data !== undefined && data.unfolded > 0 && idle;
   const caption = data === undefined ? undefined : data.unfolded === 0 ? "all reviewed" : `${data.unfolded} awaiting review`;
   const changing = change.isPending ? change.variables?.line.line : undefined;
 
   return (
     <Sheet title="What it learned" caption={caption} testId="assistant-learned">
-      <div className="org-row org-actions">
-        <button type="button" className="btn-outline btn-row-level" disabled={recovery.isPending || !idle}
-          onClick={() => recovery.mutate()}>{recovery.isPending ? "Recovering…" : "Recover confirmed learnings"}</button>
-      </div>
       {list.isPending ? (
         <SheetNote testId="assistant-learned-loading">Loading…</SheetNote>
       ) : data === undefined ? (
@@ -219,6 +223,13 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
         </button>
         <span>{skill ? "This records your review and leaves the skill as it is. To change guidance, use the separate skill editor and its skill check. Put deterministic rules in code." : "This records your review. You can create a skill from confirmed learnings when you are ready."}</span>
       </div>
+      {recovery.isPending && <p role="status" className="org-row org-meta">Checking confirmed learnings…</p>}
+      {(recovery.isError || (recovery.data?.pending ?? 0) > 0) && <div className="org-row org-form" role="status">
+        <p>{(recovery.data?.tooLong ?? 0) > 0
+          ? `${recovery.data?.tooLong} confirmed learning(s) are too long to recover. Check the decision log and shorten the rule or its note before recovering again.`
+          : "Some confirmed learnings could not be recovered."}</p>
+        <button type="button" className="btn-outline btn-row-level" disabled={!idle} onClick={() => recover()}>Retry recovery</button>
+      </div>}
       {(fold.isError || done !== null) && (
         <p
           className="org-row org-meta m-0"

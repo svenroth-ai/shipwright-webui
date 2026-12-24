@@ -118,8 +118,8 @@ practices. The shared profile is for personal preferences and background.
 Both apply in the next assistant session and grant no new permissions.
 
 Confirmed learning decisions are recorded immediately and reconciled to the
-assistant or shared profile without requiring the daemon. If recovery is
-needed, use **Recover confirmed learnings** on the assistant page. Existing
+assistant or shared profile without requiring the daemon. Opening the assistant page automatically checks for missed confirmations once.
+If that fails, use **Retry recovery**. Existing
 removed learnings remain removed. The Decisions viewer shows short stable
 D labels in chronological order and keeps the full original references
 available.
