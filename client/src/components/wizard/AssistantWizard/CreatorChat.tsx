@@ -1,5 +1,5 @@
 import type { FlightRow } from "../IntentWizard/types";
-import { FlightPlanRail } from "../IntentWizard/FlightPlanRail";
+import type { ReactNode } from "react";
 import { AssistantMessage, ConversationDock, ConversationFeed, ConversationSurface, UserMessage } from "../../common/ConversationSurface";
 import { useEffect, useState, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -47,7 +47,7 @@ function failure(error: unknown) {
   return "We couldn’t confirm the latest draft. Check again before resending.";
 }
 
-type Props = { flight?:FlightRow[]; base?: string; back: () => void; useSkill?: (folder: string, intent: string) => void; onBusy?: (busy: boolean) => void;
+type Props = { flight?:{ remaining:FlightRow[]; render:(chat:ReactNode, rows:FlightRow[],current:string) => ReactNode }; base?: string; back: () => void; useSkill?: (folder: string, intent: string) => void; onBusy?: (busy: boolean) => void;
   learning?: { source: CreatorLearningSource; assistantName: string; activeSkill?: string; labels?: Record<number,string>; assistantRevision: number; exclude?: (lines: number[]) => void; activated: () => void } };
 export function CreatorChat({ flight, base, back, useSkill, learning, onBusy }: Props) {
   const [writing, setWriting] = useState(false);
@@ -234,10 +234,9 @@ export function CreatorChat({ flight, base, back, useSkill, learning, onBusy }: 
       row("Current step",phase), row(draft?.plan ? (turn ? "Previous goal" : "Goal") : "Starting request",goal ?? (!hasDraft ? latest : undefined)),
       ...(latest && latest !== goal && hasDraft ? [row("Latest request",latest)] : []),
       row(turn && draft?.plan ? "Previous capabilities" : "Capabilities",draft?.plan?.capabilities.join(" · ")),
-      row(turn && draft?.plan ? "Previous skill" : "Skill",draft?.plan?.name), ...flight.slice(2),
+      row(turn && draft?.plan ? "Previous skill" : "Skill",draft?.plan?.name), ...flight.remaining,
     ];
-    return <><div className="creator-surface creator-in-setup">{chat}</div>
-      <FlightPlanRail leadwright rows={rows} current={phase} /></>;
+    return flight.render(chat,rows,phase);
   }
   return <Dialog.Root open onOpenChange={open => { if (!open && !busy && !activate) back(); }}>
     <Dialog.Portal><Dialog.Content className="creator-surface" aria-describedby={undefined} onPointerDownOutside={e => e.preventDefault()}>
