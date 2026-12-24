@@ -1,0 +1,81 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "change",
+      "owner_fr": "FR-01.86",
+      "old_text": "Given a running agent shown above the message field, when the user selects it, then its step is shown with its task, what it is doing now, its recent steps and, once it has finished, what it returned.",
+      "new_text": "Given a running agent shown above the message field, when the user selects it, then the Agents window opens with that agent selected, the same window and the same view the info panel's agents entry opens, with its task, what it is doing now, its recent steps and, once it has finished, what it returned; when the window does not know the agent yet, its step is shown instead; and when the window is closed, the focus returns to the entry that was selected.",
+      "ac": "FR-01.86.AC133",
+      "decided_by": "operator",
+      "confirmed": true
+    },
+    {
+      "kind": "change",
+      "owner_fr": "FR-01.86",
+      "old_text": "Given a wide screen with the info panel beside the chat, when the user selects a running agent or shell above the message field, then the panel shows its step and the conversation stays as it was: no activity line opens, no hidden line comes back and the conversation does not scroll; and when the step is closed, the focus returns to the entry that was selected.",
+      "new_text": "Given a wide screen with the info panel beside the chat, when the user selects a running shell above the message field, or a running agent the Agents window does not know yet, then the panel shows its step and the conversation stays as it was: no activity line opens, no hidden line comes back and the conversation does not scroll; and when the step is closed, the focus returns to the entry that was selected.",
+      "ac": "FR-01.86.AC152",
+      "decided_by": "operator",
+      "confirmed": true
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.86.AC133",
+      "mode": "asked",
+      "answer": "yes",
+      "kind": "change",
+      "answered_via": "operator",
+      "decided_by": "operator",
+      "confirmed": true
+    },
+    {
+      "ac": "FR-01.86.AC152",
+      "mode": "asked",
+      "answer": "yes",
+      "kind": "change",
+      "answered_via": "operator",
+      "decided_by": "operator",
+      "confirmed": true
+    }
+  ],
+  "counts": {
+    "total": 2,
+    "auto": 0,
+    "asked": 2,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-24-chat-agent-entry-opens-window",
+  "bind_id": "iterate-2026-12-24-chat-agent-entry-opens-window",
+  "exemption_check": "tested against the current diff (23 file(s), 11 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "client/e2e/flows/chat-step-detail.spec.ts",
+      "client/src/components/chat/ChatRunning.agentsWindow.test.tsx",
+      "client/src/components/chat/ChatRunning.tsx",
+      "client/src/components/external/FilesTerminalSides.agentsHost.test.tsx",
+      "client/src/components/external/FilesTerminalSides.tsx",
+      "client/src/components/external/agentsWindowSlot.test.tsx",
+      "client/src/components/external/agentsWindowSlot.tsx",
+      "client/src/components/external/mission/MissionBody.tsx",
+      "client/src/hooks/useMissionAgents.openForFresh.test.tsx",
+      "client/src/hooks/useMissionAgents.ts",
+      "client/src/pages/TaskDetailPage.tsx",
+      "server/src/chat/fixtures/fake-claude.mjs"
+    ],
+    "ignored": 11
+  }
+}

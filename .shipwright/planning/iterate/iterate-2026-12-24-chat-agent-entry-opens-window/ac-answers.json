@@ -18,6 +18,25 @@
       },
       "via": "operator",
       "signature": "5f478debef3028c54aa97587d390db05b020dd26ecce916868b0c031b8ca00ba"
+    },
+    {
+      "item": 1,
+      "question_sha256": "sha256:87331cc588348efcbab0a002e00232a1815f10479264fe29cb6df0e080438944",
+      "choice": "yes",
+      "text": "",
+      "options": {
+        "1": {
+          "choice": "yes"
+        },
+        "2": {
+          "choice": "no"
+        },
+        "3": {
+          "choice": "explain"
+        }
+      },
+      "via": "operator",
+      "signature": "0323f9a74e7d4361dafecc9cb2361d6cf5ef0f7704bb9cb17c62f6203aa3e433"
     }
   ]
 }
