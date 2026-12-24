@@ -123,3 +123,11 @@ describe("names, keys and the folder", () => {
     expect(centralPicturesDir(task, () => [{ id: "p1/..", path: repo }])).toBeNull();
   });
 });
+
+describe("one writer at a time", () => {
+  // @covers FR-01.86
+  it("pictures that arrive together cannot pass the limit between them", async () => {
+    await Promise.all([1, 2, 3, 4, 5].map((n) => storeResultImage(h.deps, "t1", key(n), pngOf(400).toString("base64"), 1000)));
+    expect(h.files()).toHaveLength(2);
+  });
+});
