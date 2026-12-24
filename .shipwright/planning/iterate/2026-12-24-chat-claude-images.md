@@ -110,7 +110,7 @@ External code review (two models): glm approve, openai revise; its points were i
 See the mini-plan, steps 2, 3, 5 and 6. Every new test carries `@covers FR-01.86`.
 
 ## Confidence Calibration
-- **Boundaries touched:** to fill after the build.
-- **Empirical probes run:** to fill after the build (a real `SendUserFile` line and a real image tool result from a session log, shapes only, against the parser).
-- **Test Completeness Ledger:** to fill after the build.
-- **Confidence-pattern check:** to fill after the build.
+- **Boundaries touched:** one new HTTP read route (`GET /api/chat/:taskId/picture/:file`) and the widened no-Origin exemption of the chat guard; one new write surface outside any repository (`<central data root>/chat-pictures/<taskId>/`); one read of files Claude named, anywhere on the local machine; the chat wire type (three optional fields, server type and client mirror); the task DELETE handler and the project-delete cascade; the parsers of Claude Code's output and of its session log (read only).
+- **Empirical probes run:** (1) shapes in six recent real session logs, counts only: 30 of 30 file-send calls carry `files` as a list of absolute path strings and a string caption, all in the main conversation; 368 image blocks in tool results, all `source.type = base64` with media type PNG or JPEG. The parser reads exactly these shapes. (2) Each guard was broken on purpose by the builder and its test seen to fail (admission, path check, one handle, guard exemption, central folder, seeder commit, older-route commit, copy cap, limit, queue, delete hook, lazy loading). (3) Full suite in WSL at the final code: server 776 files passed and 5 skipped, client 865 passed.
+- **Test Completeness Ledger:** see `.shipwright/runs/iterate-2026-12-24-chat-claude-images/ledger.json` (every behaviour tested; none untestable).
+- **Confidence-pattern check:** depth: three review rounds each found less (reject with 2 medium, then 1 medium from the adversarial pass, then low only); the remaining points are named above as accepted. Breadth: live path, rebuild after restart, older pages, project move, task and project delete, phone, tablet and desktop are each covered by a test. Not covered by any automated test: a real Windows share or a hanging mapped drive (string checks are tested with the file system mocked), and a real phone.

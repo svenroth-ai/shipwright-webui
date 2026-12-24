@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-24-chat-claude-images",
+    "revision": "97793c78a666f1f7c9e42f506a333d5e179247296b564eb83d1396ba83a11de8",
+    "screens": [
+      {
+        "id": "sent-picture",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "Claude sent the user a picture and a text file with a caption while it goes on working: below the collapsed step line the conversation shows a row of its own with the picture as a small thumbnail (the test picture is a single-colour 1x1 image, so a plain square is expected), a muted line with the name of the file that is no picture (notes.txt) and the caption 'The start page' in muted text; the next step is still running in the status area above the message field",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "261f41b5219fc7509199f821756e36c56c4c270bd3cd6a01b78d0cc0611479a3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "efb0584ced16dc6c589af188ae22300d5f18fc080cda352929a3b1a670c0591a",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "returned-picture",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "a step of Claude returned a picture (a screenshot it read) and the user opened that step's detail: the detail shows the picture above the step's text result (single-colour 1x1 test image, a plain square is expected). Desktop: the detail stands beside the chat; phone: it covers the chat with a reachable close control",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "fbdad9d652e731d9b5a55717f5335dd7707f2f7a61c5c7df9707b83cf270148f",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "b974b023564a71c2d6c97f2fbe884bdf9950799510e711d8bf9fdfd36aa93bd3",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "246e2eea97f1b4531e7d036b5024195dbd2386aaadfebc3f2feb047338d5ea82",
+    "verdict": "approve",
+    "scope": "Both changed surfaces are shown at both widths: sent row (thumbnail, name line, caption) and returned picture in the step detail. The capture text is wrong for phone: the detail opens inline under its step, not covering the chat; StepDetail.tsx documents inline, so this is no defect. Not captured, read in code only: 'A picture was here.', '+N', and the existing large viewer. No design is declared.",
+    "screens": {
+      "sent-picture": {
+        "desktop": {
+          "layout": "The row sits below 'Used SendUserFile', left-aligned with Claude's text and without a bubble. Order is a 96px thumbnail, notes.txt with file icon, then the caption. Nothing is clipped, overlapping or overflowing sideways. 'Run npm test' stays in its own strip above the message field.",
+          "usability": "The muted name line and caption are legible on the dark ground and clearly secondary to Claude's text. The thumbnail border keeps the dark test image visible. Message field and stop button are visible and reachable. The caption looks the same as the file name line and could be read as belonging to notes.txt: optional polish, not blocking."
+        },
+        "phone": {
+          "layout": "Same order at 390px, aligned to the left text edge, with no horizontal overflow. The row is fully visible between the step line and the next message. A second 'sendfile' waiting in the queue is an extra from the shared test task; it sits right-aligned below the row and does not overlap it.",
+          "usability": "Name line and caption stay readable at 14px. The 96px thumbnail is a comfortable touch target. Edit and Remove on the waiting message, the message field and the stop button are all visible and unobstructed."
+        }
+      },
+      "returned-picture": {
+        "desktop": {
+          "layout": "The detail fills the Viewer panel beside the chat: title, state, Input, 96px picture, then Result with '[image]'. The picture aligns with the boxes and is not clipped. The chat still shows the sent row in place after its turn finished. 'Jump to latest' floats over the feed's lower edge, next to the opened step without hiding its name.",
+          "usability": "Title, labels and result text are legible, and the opened step is underlined in the chat. Close and Copy are visible and reachable, and the message field stays available. The picture has no label of its own and sits between Input and Result, so its link to the result is implied only: optional polish."
+        },
+        "phone": {
+          "layout": "The detail opens inline as a bordered card under its step, not as a cover over the chat as the capture text says. Input, picture and Result stack within the card width with even left edges. No clipping or horizontal overflow; the conversation continues below the card.",
+          "usability": "The close control is visible at the card's top right, with a 44px touch area set in CSS. Copy is reachable, the picture is a large touch target, and text is readable. The message field stays visible below, so the user can close the detail or keep writing without scrolling."
+        }
+      }
+    }
+  }
+}
