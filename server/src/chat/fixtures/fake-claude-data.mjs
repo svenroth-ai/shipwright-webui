@@ -55,3 +55,13 @@ export const commandEcho = (cmd, text) => {
   const args = text.trim().split(/\s+/).slice(1).join(" ");
   return `<command-message>${cmd.name}</command-message>\n<command-name>/${cmd.name}</command-name>${args ? `\n<command-args>${args}</command-args>` : ""}`;
 };
+
+/** `interim`: text for the user inside a thinking block between two tool calls (the shape seen in real logs: an empty thinking block, one with text, a tool call). */
+export function interimLines(id) {
+  const toolId = id("toolu");
+  const content = [{ type: "thinking", thinking: "" }, { type: "thinking", thinking: "Noted, I look at the readme first." }, { type: "tool_use", id: toolId, name: "Read", input: { file_path: "README.md" } }];
+  return [
+    { type: "assistant", message: { id: id("msg"), role: "assistant", content } },
+    { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "# Demo", is_error: false }] } },
+  ];
+}

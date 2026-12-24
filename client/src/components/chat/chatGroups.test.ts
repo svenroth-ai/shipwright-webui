@@ -6,7 +6,7 @@ import { buildFeed, pendingPermission } from "./chatGroups";
 const user = (id: string): ChatItem => ({ kind: "user", id, text: id, ts: 0 });
 const text = (id: string, t = "hi", done = true): ChatItem => ({ kind: "assistant_text", id, text: t, done });
 const tool = (id: string): ChatItem => ({ kind: "tool", id, name: "Read", input: {}, status: "done" });
-const think = (id: string): ChatItem => ({ kind: "thinking", id, text: "", done: true });
+const think = (id: string, t = "", done = true): ChatItem => ({ kind: "thinking", id, text: t, done });
 const perm = (id: string, state: "pending" | "allowed" | "denied"): ChatItem => ({ kind: "permission", id, toolName: "Write", input: {}, state });
 const ask = (id: string, state: "pending" | "answered"): ChatItem => ({ kind: "question", id, questions: [], state });
 
@@ -30,6 +30,20 @@ describe("buildFeed", () => {
   it("a pending question is an inline card that breaks the group; once answered it is a muted line", () => {
     expect(buildFeed([tool("a"), ask("q", "pending"), tool("b")]).map((r) => r.type)).toEqual(["activity", "question", "activity"]);
     expect(buildFeed([tool("a"), ask("q", "answered")]).map((r) => r.type)).toEqual(["activity"]);
+  });
+
+  // @covers FR-01.86
+  it("a thinking step that carries text is a normal answer and splits the activity around it", () => {
+    const rows = buildFeed([user("u"), think("t0"), tool("a"), think("t1", "Noted, I continue with the tests."), tool("b"), text("x")]);
+    expect(rows.map((r) => r.type)).toEqual(["user", "activity", "text", "activity", "text"]);
+    expect((rows[1] as { items: ChatItem[] }).items.map((i) => i.id)).toEqual(["t0", "a"]);
+    expect((rows[2] as { item: { text: string } }).item.text).toBe("Noted, I continue with the tests.");
+  });
+
+  // @covers FR-01.86
+  it("thinking text that is still streaming already shows as an answer; a thinking step without text stays grouped", () => {
+    expect(buildFeed([think("t", "Not", false)]).map((r) => r.type)).toEqual(["text"]);
+    expect(buildFeed([think("t", "", false)]).map((r) => r.type)).toEqual(["activity"]);
   });
 
   // @covers FR-01.86

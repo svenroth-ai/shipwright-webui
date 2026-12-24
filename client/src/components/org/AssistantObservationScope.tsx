@@ -1,3 +1,4 @@
+import { ApiError } from "../../lib/externalApi";
 import { useState } from "react";
 import { useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -9,7 +10,7 @@ import { Sheet } from "./assistant/assistantBits";
 export function AssistantObservationScope({ id, stage, initialOpen = false }: { id: string; stage: string; initialOpen?: boolean }) {
   const [panel, setPanel] = useState<"access" | "recovery" | null>(initialOpen ? "access" : null);
   const open = panel !== null;
-  const current = useQuery({ queryKey: ["org-observation-scope", id], queryFn: () => fetchObservationScope(id), enabled: open, retry: false });
+  const current = useQuery({ queryKey: ["org-observation-scope", id], queryFn: () => fetchObservationScope(id), enabled: open, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false });
   return (
     <Sheet title="Observation access" testId="assistant-observation-access">
       <div className={open ? "org-form lw-form-surface lw-task-form rounded-lg p-3" : "org-form"}>
@@ -36,19 +37,24 @@ function ScopeForm({ id, stage, rev, current, refresh, close }: {
   const [draft, setDraft] = useState<ObservationSources | null>(current);
   const setup = useOrgOnboardingStatus();
   const [historyPending, setHistoryPending] = useState(false);
-  const save = useMutation({ mutationFn: (value: ObservationSources) => postObservationScope(id, rev, value), onSuccess: () => { refresh(); close(); } });
+  const save = useMutation({ retry: false, mutationFn: (value: ObservationSources) => postObservationScope(id, rev, value), onSuccess: () => { refresh(); close(); } });
+  const retryable = save.isError && save.error instanceof ApiError && save.error.code === "observation_scope_validation";
   return <>
+    <div className="contents" inert={save.isPending}>
     {draft === null
       ? <p>{stage === "acts" ? "This assistant has no explicit observation access." : "This assistant uses its existing observation settings."} Choose access to set it explicitly.</p>
       : <ObservationSourceFields value={draft} set={setDraft} assistant={id} onHistoryPending={setHistoryPending} historyReady={setup.data?.historyReady === true && !setup.isError} />}
+    </div>
+    {save.isPending && <p role="status">Checking access and saving your selection. Large histories can take longer.</p>}
+    {retryable && <p role="alert">Nothing was saved. Your selection is still here. Check the folders and sessions or try saving again.</p>}
     {historyPending && <p role="status">Apply the selected observation start or keep the current start before saving.</p>}
-    {save.isError && <div className="org-actions"><p role="alert">Access could not be confirmed.</p><button type="button" className="btn-outline btn-row-level"
+    {save.isError && !retryable && <div className="org-actions"><p role="alert">Access could not be confirmed.</p><button type="button" className="btn-outline btn-row-level"
       onClick={() => { save.reset(); refresh(); }}>Reload saved access</button></div>}
     <div className="org-actions">
       <button type="button" className="btn-outline btn-row-level" disabled={save.isPending} onClick={close}>Cancel</button>
       {draft === null
         ? <button type="button" className="btn-primary" onClick={() => setDraft(NO_OBSERVATION)}>Choose new access</button>
-        : <button type="button" className="btn-primary" disabled={historyPending || !completeObservationChoice(draft) || save.isPending || save.isError}
+        : <button type="button" className="btn-primary" disabled={historyPending || !completeObservationChoice(draft) || save.isPending || (save.isError && !retryable)}
           onClick={() => save.mutate(draft)}>Save observation access</button>}
     </div>
   </>;

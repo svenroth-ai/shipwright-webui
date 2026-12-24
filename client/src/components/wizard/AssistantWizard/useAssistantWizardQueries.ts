@@ -19,7 +19,7 @@ import {
   type CheckTaskCreatedView,
   type CheckTaskResultView,
 } from "../../../lib/assistantWizardApi";
-import { ApiError } from "../../../lib/externalApi";
+import { writeOutcomeUnknown } from "../../../lib/assistantWizardApi";
 import { ORG_CHART_QUERY_KEY } from "../../../hooks/useOrgChart";
 
 /** How often a running intent task's result is asked for. */
@@ -117,10 +117,10 @@ export function useCheckTaskResult(taskId: string | null) {
 export function useCreateAssistant() {
   const queryClient = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: ({ id, record, startDaemon, watcher }: { id: string; record: Record<string, unknown>; startDaemon?: boolean; watcher?: boolean }) => postCreateAssistant(id, record, startDaemon, watcher),
     onError: (err) => {
-      const p = err instanceof ApiError ? err.payload : {};
-      if (p.applied === true || p.outcomeUnknown === true) void queryClient.invalidateQueries({ queryKey: ORG_CHART_QUERY_KEY });
+      if (writeOutcomeUnknown(err)) void queryClient.invalidateQueries({ queryKey: ORG_CHART_QUERY_KEY });
     },
     onSuccess: async ({ daemon }) => {
       // The pre-save status can still be in flight when the server accepts a start.

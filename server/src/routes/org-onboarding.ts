@@ -244,7 +244,8 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     const outcome = await write(checkout, ["state", "update", id, "--if-match", String(input.rev), "--group", "observation"],
       { ...configured, input: { change: { observationSources: input.sources } } });
     if (outcome.kind === "ok" && outcome.reply.id === id) return c.json({ saved: true });
-    if (outcome.kind === "refused" && (outcome.exit === "conflict" || outcome.exit === "validation")) return c.json({ error: "observation_scope_refused" }, 409);
+    if (outcome.kind === "refused" && outcome.exit === "validation") return c.json({ error: "observation_scope_validation" }, 400);
+    if (outcome.kind === "refused" && outcome.exit === "conflict") return c.json({ error: "observation_scope_refused" }, 409);
     return c.json({ error: "observation_scope_unconfirmed", outcomeUnknown: true }, 502);
   });
 }

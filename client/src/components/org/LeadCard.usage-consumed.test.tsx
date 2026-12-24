@@ -36,7 +36,7 @@ const UNMEASURED_LEAD: LeadRosterEntry = {
   register: { leadId: "acme-lead", status: "clear" },
 };
 
-describe("LeadCard — consumed-spend label + gap disclosure (FR-04.30)", () => {
+describe("LeadCard — API estimate and coverage disclosure (FR-04.30)", () => {
   const BASE_USAGE = {
     leadId: "acme-lead",
     measured: true as const,
@@ -94,7 +94,7 @@ describe("LeadCard — consumed-spend label + gap disclosure (FR-04.30)", () => 
         <LeadCard lead={leadWithUnpriced} />
       </Wrapper>,
     );
-    expect(screen.getByTestId("lead-usage-note")).toHaveTextContent("3 unpriced calls");
+    expect(screen.getByTestId("lead-usage-note")).toHaveTextContent("3 unpriced calls estimated at fallback rates");
 
     const leadWithZeroUnpriced: LeadRosterEntry = {
       ...UNMEASURED_LEAD,
@@ -180,6 +180,6 @@ describe("LeadCard — consumed-spend label + gap disclosure (FR-04.30)", () => 
       </Wrapper>,
     );
     expect(screen.getByTestId("lead-card-stats").textContent).toContain("$12.50");
-    expect(screen.getByTestId("lead-usage-note")).toHaveTextContent("Excludes subagent spend");
+    expect(screen.getByTestId("lead-usage-note")).toHaveTextContent("USD at API list prices. This is not an invoice. Older reports may omit subagent spend.");
   });
 });

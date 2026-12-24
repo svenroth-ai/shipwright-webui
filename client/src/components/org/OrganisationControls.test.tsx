@@ -155,7 +155,12 @@ describe("organisation controls", () => {
   });
 
   it("keeps the exact selected ID accessible and uses it for lookup and save @FR-01.73", async () => { // @covers FR-01.73
+    let refused = false;
     const fetch = vi.fn(async (url: string, init) => {
+      if (init?.method === "POST" && !refused) {
+        refused = true;
+        return reply({ error: "observation_scope_validation" }, 400);
+      }
       if (init?.method === "POST") return reply({ saved: true });
       if (url.endsWith("/observation-scope")) return reply({ rev: 2, sources: null, editable: true });
       if (url.endsWith("/projects")) return reply({ data: [
@@ -211,6 +216,9 @@ describe("organisation controls", () => {
     fireEvent.click(work);
     expect(screen.getByRole("button", { name: "Save observation access" })).toBeDisabled();
     fireEvent.click(work);
+    fireEvent.click(screen.getByRole("button", { name: "Save observation access" }));
+    expect(await screen.findByText(/Your selection is still here/)).toBeVisible();
+    expect(selectedSession).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Save observation access" }));
     await screen.findByRole("button", { name: "Manage observation access" });
     const write = fetch.mock.calls.find(([, init]) => init?.method === "POST");

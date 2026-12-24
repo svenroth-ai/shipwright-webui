@@ -1,0 +1,75 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.02",
+      "new_text": "Given a task whose session log is larger than the limit, when its page is open on any tab, then no answer of the transcript route carries more than the limit (first load and periodic resync alike), the text the page keeps stays bounded while the session grows, and the page stays open on a phone.",
+      "files": [
+        "server/src/external/transcript/",
+        "server/src/core/",
+        "client/src/hooks/",
+        "client/src/lib/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.66",
+      "new_text": "Given a task whose session log is larger than the limit, when the Mission tab shows its activity, then the feed starts with a line saying that earlier activity is not shown and shows no session start time taken from the cut part; given a log within the limit, then the Mission tab shows what it shows today.",
+      "files": [
+        "client/src/hooks/",
+        "client/src/lib/",
+        "client/src/components/external/mission/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.02.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.66.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 2,
+    "auto": 2,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-23-transcript-memory-bound",
+  "bind_id": "iterate-2026-12-23-transcript-memory-bound",
+  "exemption_check": "tested against the current diff (4 file(s), 4 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 4
+  }
+}

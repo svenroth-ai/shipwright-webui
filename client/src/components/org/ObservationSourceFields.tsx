@@ -5,6 +5,7 @@ import { useObservationCatalogue } from "../../hooks/useObservationCatalogue";
 import { fetchObservationCatalog, previewWatcherSources, type WatcherReadFolders, type ObservationHistory, type ObservationMode, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
 import { WrappedSelect } from "../common/WrappedSelect";
 import { useProjects } from "../../hooks/useProjects";
+import { OBSERVATION_TITLE_HELP, observationSessionLabel } from "../../lib/observationSessionLabels";
 import { baseName } from "../../lib/sessionInfoFormat";
 import type { Project } from "../../types";
 
@@ -97,16 +98,17 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
   for (const session of selectedSessions) {
     const id = idOf(session);
     const current = allSessions.get(id);
-    if (!current) allSessions.set(id, session);
+    if (!current) allSessions.set(id, { ...session, title: undefined });
     else if (current.project === session.project && session.history?.alias) allSessions.set(id, { ...current, history: session.history });
   }
   const picked = new Set(selectedSessions.map(idOf));
   const timestampCounts = new Map<string, number>();
   const sessionRows = [...allSessions.entries()].map(([sessionId, session]) => {
     const date = sessionDate(session.at);
-    const timeKey = JSON.stringify([projectPathKey(session.project), date?.label, session.title]);
+    const title = session.history?.alias || session.title;
+    const timeKey = JSON.stringify([projectPathKey(session.project), date?.label, title]);
     timestampCounts.set(timeKey, (timestampCounts.get(timeKey) ?? 0) + 1);
-    return { sessionId, session, date, timeKey };
+    return { sessionId, session, date, timeKey, title };
   });
   const search = filter.trim().toLowerCase();
   const visibleRows = sessionRows.filter(({ sessionId, session, date }) =>
@@ -139,7 +141,10 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
         <div className="org-choices" aria-label={`${label} sessions`}>
           {allSessions.size === 0 && <p>No sessions are available.</p>}
           {allSessions.size > 0 && visibleRows.length === 0 && <p>No matching sessions.</p>}
-          {visibleRows.map(({ sessionId, session, date, timeKey }) => <label key={sessionId} title={session.project} className="org-choice sw-switch-row">
+          {visibleRows.map(({ sessionId, session, date, timeKey, title }) => {
+            const project = labels.get(session.project);
+            const display = observationSessionLabel(project?.name ?? session.project, label, sessionId, title);
+            return <label key={sessionId} title={session.project} className="org-choice sw-switch-row">
             <input type="checkbox" className="sw-switch" checked={picked.has(sessionId)} disabled={!picked.has(sessionId) && picked.size >= 32}
               onChange={(e) => {
                 const { at: _at, title: _title, ...selection } = session;
@@ -148,17 +153,20 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
                   ? [...selectedSessions, grant as unknown as T] : selectedSessions.filter((s) => idOf(s) !== sessionId) });
               }} />
             <span>
-              <strong className="block [overflow-wrap:anywhere]">{session.history?.alias || session.title || `Title unavailable · ${sessionId.slice(-8)}`}</strong>
-              <ProjectName project={session.project} labels={labels} />
+              <strong className="block [overflow-wrap:anywhere]">{display.heading}</strong>
+              {display.unavailable === undefined ? <ProjectName project={session.project} labels={labels} />
+                : project?.detail && <span className="org-meta block [overflow-wrap:anywhere]">{project.detail}</span>}
               <span className="org-meta flex min-w-0 flex-wrap gap-x-2 [overflow-wrap:anywhere]">
                 {date ? <time dateTime={date.dateTime}>{date.label}</time> : <span>{picked.has(sessionId) ? "Previously selected" : "Session date unavailable"}</span>}
+                {display.unavailable && <span>{display.unavailable}</span>}
                 {showSessionIds
                   ? <code aria-hidden="true">{sessionId}</code>
-                  : session.title && (!date || (timestampCounts.get(timeKey) ?? 0) > 1) && <code aria-hidden="true">{sessionId.slice(0, 8)}…{sessionId.slice(-8)}</code>}
+                  : title && (!date || (timestampCounts.get(timeKey) ?? 0) > 1) && <code aria-hidden="true">{sessionId.slice(0, 8)}…{sessionId.slice(-8)}</code>}
                 <span className="sr-only">{sessionId}</span>
               </span>
             </span>
-          </label>)}
+          </label>;
+        })}
         </div>
         {sessionRows.length > 0 && <div className="org-actions">
           <button type="button" className="btn-outline btn-row-level" aria-pressed={showSessionIds} onClick={() => setShowSessionIds(!showSessionIds)}>
@@ -250,7 +258,7 @@ export function ObservationSourceFields({ value, set, assistant, watcherFolders,
       {catalog.hasNextPage && <button type="button" className="btn-outline self-start" disabled={catalog.isFetching}
         onClick={() => void catalog.fetchNextPage()}>Load older sessions</button>}
       {catalog.changed && <p role="status">The list changed. Refresh sessions to continue.</p>}
-      <p className="org-muted">Select up to 32 sessions per client. Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>
+      <p className="org-muted">Select up to 32 sessions per client. {OBSERVATION_TITLE_HELP}</p>
       <SourceFields label="Claude Code" historyReady={historyReady} value={value.claude} {...preferences("claude")} set={(claude) => updateSource({ ...value, claude }, "claude")} projects={current?.projects ?? []} labels={labels}
         sessions={current?.claude ?? []} idOf={(session) => session.sessionId} />
       <SourceFields label="Codex" historyReady={historyReady} value={value.codex} {...preferences("codex")} set={(codex) => updateSource({ ...value, codex }, "codex")} projects={current?.projects ?? []} labels={labels}

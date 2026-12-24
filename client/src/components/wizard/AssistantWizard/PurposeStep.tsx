@@ -14,7 +14,7 @@ export function PurposeStep({ start }: { start: (mode: "watcher" | "new" | "exis
       </button>
       <button type="button" onClick={() => start("existing")} data-testid="assistant-wizard-existing">
         <BookOpen aria-hidden="true" /><span><strong>Use an existing skill</strong>
-        Pick a skill to use as it is or tailor a copy with Claude.</span><ChevronRight aria-hidden="true" />
+        Choose a skill to use as it is or draft a new one from its instructions.</span><ChevronRight aria-hidden="true" />
       </button>
     </div>
   </div>;

@@ -150,8 +150,8 @@ describe("LeadCard — usage fills consumed spend and runs (AC-4)", () => {
       </Wrapper>,
     );
     const stats = screen.getByTestId("lead-card-stats");
-    expect(stats.textContent).toContain("30-day USD consumed");
-    expect(stats.textContent).not.toContain("7-day USD consumed");
+    expect(stats.textContent).toContain("30-day API estimate");
+    expect(stats.textContent).not.toContain("7-day API estimate");
     expect(stats.textContent).toContain("$42.75");
     expect(stats.textContent).toContain("9");
   });

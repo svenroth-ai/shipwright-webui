@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "1. **Category** risk \u00b7 **Severity** high  \n   **Finding** Baselines are bounded, but deltas can still return everything appended since the last successful poll. A phone resuming after a long pause can receive and decode an oversized response before the hook trims its buffer.  \n   **Suggestion** Add an opt-in server-side limit for cursor requests from this hook. If the unread range exceeds the limit, return a bounded snapshot marked `tail: true` and keep existing callers\u2019 behavior intact. Test by appending more than the limit between two successful polls, then verify the response size and the next cursor.\n\n2. **Category** edge-case \u00b7 **Severity** medium  \n   **Finding** A tail window can contain zero complete lines. The plan calls for testing a single oversized line, but it leaves the returned offsets and next-poll behavior unspecified. An empty result can cause the hook to reread the oversized range or resume in the middle of a record.  \n   **Suggestion** Define how the reader advances past an oversized record and resumes at a newline. Test an oversized unterminated record, then append its newline and a normal record across subsequent polls. Assert bounded responses and delivery of the normal record exactly once.\n\n3. **Category** risk \u00b7 **Severity** medium  \n   **Finding** The browser test checks only several polls, so it can pass without reaching the 60th-poll resync. A phone-size Chromium viewport also cannot confirm that iOS stops terminating the page.  \n   **Suggestion** Drive the periodic resync in the browser test and verify that the response stays bounded. Use the planned heap probe to measure peak memory during catch-up and snapshot replacement, and verify the original reload symptom on an affected iPhone if available.\n\nThe tail snapshot is a proportionate fix that preserves the existing activity-feed architecture. Bound cursor responses and define recovery when a window has no complete records before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Review Findings\n\n- **Category: edge-case \u2014 Severity: medium**\n  **Finding:** When the file is smaller than `tailBytes`, the server window starts at byte 0 and there is no partial first line \u2014 but the response still echoes `tail: true`. If the client treats `tail: true` as \"head is missing,\" it would wrongly set `truncated`, show the muted line, and suppress the session start time on every small session.\n  **Suggestion:** Make `truncated` derived from `fromByte > 0` (or have the server echo `tail: false` / omit the flag when the window starts at byte 0), and pin it with a test: small file \u2192 `tail` baseline \u2192 `truncated === false`, feed unchanged.\n\n- **Category: edge-case \u2014 Severity: medium**\n  **Finding:** A single JSONL line longer than the window: after dropping the partial first line, the response is empty (fromByte == toByte at the last newline). The client then has nothing to derive from and, worse, a resync loop could repeatedly fetch empty chunks while the log grows through the oversized line.\n  **Suggestion:** Define behavior explicitly: return the partial line anyway in this degenerate case (relax the \"drop partial first line\" rule when it would yield an empty window), or at minimum ensure the hook treats an empty tail chunk as valid and stable (no infinite refetch), and test it.\n\n- **Category: dependency \u2014 Severity: low**\n  **Finding:** Step 4 mentions \"watch the size ceiling of `externalApi.ts`\" but doesn't resolve it. If a client-side response-size guard exists (plausibly added for the very symptom being fixed, or for the inbox path), an 8 MiB body might be rejected by the client's own fetch wrapper.\n  **Suggestion:** Verify early \u2014 this is a one-line check that could invalidate the chosen constant if the ceiling is lower. Do it in step 1, not step 4.\n\n- **Category: edge-case \u2014 Severity: low**\n  **Finding:** The head-trim rule (\"drop at a line boundary so about the limit remains\") and the tail snapshot replacement interact: after a resync replaces the buffer with a tail snapshot, the buffer is at ~limit; between resyncs it grows to ~2\u00d7limit and is trimmed. The `truncated` flag must be sticky (set by either path) and must survive the buffer-replacement logic in `accumulate` \u2014 a `tail: true` chunk after a trim shouldn't clear `truncated` unless `fromByte === 0`.\n  **Suggestion:** Derive `truncated` from the buffer state (`bufferFromByte > 0`) rather than tracking it as an independent boolean; add a hook test for the trim\u2192resync sequence.\n\n- **Category: risk \u2014 Severity: low**\n  **Finding:** Version skew: an updated client hitting an un-updated server (or a stale cached bundle) sends `tailBytes` and may get a whole-file answer. The plan's fallback (`accumulate` still replaces on `fromByte === 0`) covers correctness, but the whole-file response would still crash the phone during a rolling deploy.\n  **Suggestion:** Confirm the server tolerates the unknown parameter today (most query parsers do); accept the deploy-window risk explicitly, or gate the client on a feature check if one exists.\n\n- **Category: approach \u2014 Severity: low (positive)**\n  The approach is sound and correctly sized: the server-side-cards alternative is rightly rejected; `tailBytes` reuses real byte offsets so the existing cursor/fingerprint/rotation machinery is untouched, and the two added criteria are testable as written. The `RESYNC_EVERY_POLLS` reuse as the baseline path means deltas need no change \u2014 good.\n\n## Overall Assessment\n\nA well-scoped, measured fix with the right alternative rejected for the right reasons. The two medium findings (small-file `truncated` mislabeling and the oversized-single-line empty window) need explicit specification and tests before implementation, but neither undermines the approach.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "iterate",
+  "capture": {
+    "run_id": "iterate-2026-12-23-transcript-memory-bound",
+    "at": "2026-12-23T22:21:52.154731+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}

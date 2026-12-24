@@ -154,18 +154,8 @@ export interface CopyCommandForms {
   posix: string;
 }
 
-export interface TranscriptChunk {
-  fingerprint: string;
-  size: number;
-  fromByte: number;
-  toByte: number;
-  content: string;
-}
-
-export type TranscriptResponse =
-  | { status: "ok"; chunk: TranscriptChunk; task: ExternalTask }
-  | { status: "missing"; task: ExternalTask }
-  | { status: "rotated"; task: ExternalTask; currentFingerprint: string };
+import type { TranscriptResponse } from "./transcriptTypes";
+export type { TranscriptChunk, TranscriptResponse } from "./transcriptTypes";
 
 export type {
   InboxItem,
@@ -487,11 +477,12 @@ export async function deleteTask(taskId: string): Promise<void> {
 
 export async function getTranscript(
   taskId: string,
-  args: { fromByte?: number; expectFingerprint?: string | null } = {},
+  args: { fromByte?: number; expectFingerprint?: string | null; tailBytes?: number } = {},
 ): Promise<TranscriptResponse> {
   const q = new URLSearchParams();
   if (typeof args.fromByte === "number") q.set("fromByte", String(args.fromByte));
   if (args.expectFingerprint) q.set("expectFingerprint", args.expectFingerprint);
+  if (args.tailBytes) q.set("tailBytes", String(args.tailBytes));
   const url = `${EXTERNAL_API}/tasks/${taskId}/transcript${q.size > 0 ? `?${q.toString()}` : ""}`;
   return await httpJson<TranscriptResponse>(url);
 }

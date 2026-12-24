@@ -12,6 +12,7 @@ export function DialogHeader({ title, icon, mono = false, closeTestId, descripti
     <div className="flex shrink-0 items-center gap-2 border-b border-[var(--color-border,#e0dbd4)] px-4 py-2.5">
       {icon}
       <Dialog.Title
+        data-dialog-heading
         title={title}
         className={`min-w-0 flex-1 truncate text-[var(--color-text,#1a1a1a)] ${mono ? "font-mono text-[12px]" : "text-[13px] font-semibold"}`}
       >

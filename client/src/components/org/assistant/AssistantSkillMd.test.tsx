@@ -27,7 +27,7 @@ describe("AssistantSkillMd", () => {
     expect(el).toHaveAttribute("spellcheck", "false");
     expect(el).toHaveAttribute("autocapitalize", "off");
     expect(screen.queryByTestId("md-editor-surface")).toBeNull();
-    expect(screen.getByTestId("md-editor-uncommitted-note")).toHaveTextContent("Nothing is committed");
+    expect(screen.getByTestId("md-editor-uncommitted-note")).toHaveTextContent("Leadwright saves a private backup before writing changes");
     expect(screen.queryByTestId("md-editor-warn")).toBeNull();
     await user.click(screen.getByTestId("md-editor-review"));
     expect(screen.getByTestId("markdown-diff-summary")).toHaveTextContent("No changes");

@@ -109,6 +109,10 @@ Open **Its job > Learning focus** on any assistant. Set a priority for learning 
 
 **Help me refine** optionally sends your line and follow-up answers to Claude Code, with an estimated limit of USD 0.50 per explicit request. Up to three answers are accepted. The operator’s Claude account covers this outside the assistant budget. Compare the draft with the saved line, edit it, then choose **Accept and save**. Cancel discards the draft. You can always edit manually without Claude. Update Leadwright if the focus command is unavailable.
 
+## Save multiple observation sessions
+
+Choose up to 32 sessions per client. Each assistant has independent access and start boundaries. Wait while Leadwright checks the selection. If validation fails, the selection stays in the form for correction and retry. If creation cannot be confirmed, check the Org page before submitting again.
+
 ## Start with a watcher
 
 Use **Refresh sessions** in the watcher’s Sources step or in an existing assistant’s observation editor to fetch the latest list with the same folder permissions. Your selections stay in place. The list only covers allowed folders. A title can be unavailable if the session moved to a different project or its current folder could not be verified.
@@ -156,7 +160,7 @@ Choose **Create a new skill** to describe one concrete job. Claude asks about de
 
 Each send uses a USD 0.50 estimate limit plus another USD 0.50 for the prompt review when a plan is ready. No assistant budget exists yet. Review the proposed capabilities and examples. Expand **Prompt review** for findings and suggested edits. Ask for revisions before saving. The report is advice and does not grant permissions or apply edits. **Save and check skill** saves a separate skill and runs the normal skill check. You can then finish assistant setup.
 
-**Use an existing skill** lets you proceed without authoring. **Tailor a copy with Claude** uses the selected instructions as a reference. Review the new skill independently. Files and permissions of the original are not copied.
+**Use an existing skill** lets you proceed without authoring. **Create a new skill from these instructions** uses the selected instructions as a reference. Review the new skill independently. Files and permissions of the original are not copied.
 
 For changes from learnings, the suggestion and review each reserve up to USD 0.50 from the assistant budget. Preparing a revision for the same learning incorporates the previous review if the source is unchanged. Update Leadwright if audited activation is unavailable.
 
@@ -214,6 +218,10 @@ In the assistant's **Settings**, use **Reports to** to choose who it reports to.
 An approver on **Proposes** can recommend approving or rejecting an output. The Inbox shows the direction and reason. **Reject output** asks you to confirm a final rejection. **Dismiss recommendation** keeps the original output open. Existing approval trust covers approvals. Use **Trust …'s rejections** separately to allow a direct approver on **Acts** to reject without asking. A **Watches** assistant cannot review outputs.
 
 Update WebUI first so it can read the new Inbox entries. Then update Leadwright before using rejection recommendations or the separate trust control. An older Leadwright lets the configured approver reject directly.
+
+## Read the API estimate
+
+The assistant card estimates usage in USD at API list prices. Your invoice depends on your plan. Current Leadwright windows count available subagent transcripts. Older reports may omit them. Calls without a known rate use the highest configured rate for each token class and are flagged on the card.
 
 ## Read the skill overview
 
@@ -314,6 +322,11 @@ copy. Original learnings and individual approval history remain available.
 
 ## Observe work and review messages
 
+Session pickers show native client titles when the selected scope permits them.
+An existing session label you set for an assistant takes precedence. When a
+title is unavailable, use the project, client, date if available, and short ID
+to identify the session. The picker does not use conversation excerpts as names.
+
 Open an assistant and choose **Manage observation access**. For each client,
 select individual sessions or a project. Choose either or both options.
 
@@ -381,3 +394,29 @@ selected rules and learning focus to propose a skill. Each reply and prompt
 review uses the assistant's budget. Save the separate skill, then check and
 explicitly use it on the same assistant. Stage, access, reporting and learnings
 stay with that assistant. Review later changes with **Improve skill**.
+
+
+## Safely change an existing skill
+
+Choose **Use skill as is** to keep the original. **Create a new skill from
+these instructions** lets Claude draft a new skill from `SKILL.md`. Scripts,
+assets and reference files stay with the original.
+
+For the existing intent analysis, open the assistant that owns the skill
+and look for **Advanced model task**. Starting this Board task can edit the
+original and use model credit. The editor backup covers manual saves only.
+Use a separately reviewed skill if you need to protect the original from
+model edits.
+
+For manual changes, open **Edit SKILL.md** on the assistant page and review the
+differences. Leadwright keeps the previous instructions in a private
+`.env.leadwright-skill-backup-…` folder next to the skill. The editor and save
+result show the location. For a skill in Git, that folder must already be
+ignored and untracked. Leadwright leaves the draft available if it cannot
+create the backup.
+
+To restore the previous instructions, close the editor and choose **Skill
+backup > Restore previous instructions**. Review who uses the skill before
+confirming. The restore requires the file and its users to match the reviewed
+backup. It only replaces `SKILL.md`. This is separate from undoing an audited
+skill version.

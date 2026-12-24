@@ -189,6 +189,8 @@ export interface MissionLiveOptions extends StageOptions {
   context?: MissionContext | null;
   /** False while Mission is hidden: no polling, no re-deriving; it catches up on show. */
   active?: boolean;
+  /** The head of the transcript was cut: derive no opening topic or start time. */
+  truncated?: boolean;
 }
 
 export function useMissionLive(
@@ -203,9 +205,11 @@ export function useMissionLive(
     stageOptions?.scenario === "iterate" ? stageOptions.runId ?? null : task?.runId ?? null,
     active,
   );
-  const seen = useRef(transcriptContent);
-  if (active) seen.current = transcriptContent;
-  const content = seen.current;
+  // Latched together while hidden, so the flag always describes the frozen text.
+  const truncatedNow = stageOptions?.truncated ?? false;
+  const seen = useRef({ content: transcriptContent, truncated: truncatedNow });
+  if (active) seen.current = { content: transcriptContent, truncated: truncatedNow };
+  const { content, truncated } = seen.current;
   const run = runDetail.data?.status === "ok" ? runDetail.data.run : null;
   const scenario = stageOptions?.scenario ?? null;
   const phase = stageOptions?.phase ?? null;
@@ -215,13 +219,14 @@ export function useMissionLive(
     () => (content ? parseSessionJsonl(content).events : []),
     [content],
   );
-  const transcript = useMemo(
-    () => summarizeEvents(events, { scenario, phase }),
-    [events, scenario, phase],
-  );
+  const transcript = useMemo(() => {
+    const summary = summarizeEvents(events, { scenario, phase });
+    // The first instruction of a cut log is not the session's opening topic.
+    return truncated ? { ...summary, topic: null } : summary;
+  }, [events, scenario, phase, truncated]);
   const feed = useMemo(
-    () => deriveActivityFeed(events, stageOptions?.context ?? null),
-    [events, stageOptions?.context],
+    () => deriveActivityFeed(events, stageOptions?.context ?? null, { truncated }),
+    [events, stageOptions?.context, truncated],
   );
 
   // Campaign awareness (FR-01.67): the existing 3 s campaign poll, enabled ONLY

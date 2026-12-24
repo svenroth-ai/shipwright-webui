@@ -3,6 +3,7 @@ import { useObservationCatalogue } from "../../../hooks/useObservationCatalogue"
 import { Folder, MessagesSquare, Search } from "lucide-react";
 import { useProjects } from "../../../hooks/useProjects";
 import { previewWatcherSources, type ClaudeObservation, type CodexObservation, type ObservationSources, type SourceChoice, type WatcherReadFolders } from "../../../lib/assistantWizardApi";
+import { OBSERVATION_TITLE_HELP, observationSessionLabel } from "../../../lib/observationSessionLabels";
 import { HistoryLookupFallback, ObservationHistoryFields, type HistoryLookup } from "../../org/ObservationHistoryFields";
 import { observationProjectLabels, sessionDate } from "../../org/ObservationSourceFields";
 import { ConfirmDialog } from "../../common/ConfirmDialog";
@@ -51,7 +52,6 @@ export function WatcherSources({ folders, value, set, historyReady = false, onHi
   const catalog = useObservationCatalogue(["watcher-catalog", folders, lookup],
     (page, signal) => previewWatcherSources(folders, lookup, signal, page));
   const current = catalog.current;
-  const labels = observationProjectLabels(current?.projects ?? [], Array.isArray(registry.data) ? registry.data : []);
   const selected = [
     ...(value.claude.mode === "sessions" ? value.claude.sessions.map((session) => ({ client: "claude" as const, id: session.sessionId, session })) : []),
     ...(value.codex.mode === "sessions" ? value.codex.sessions.map((session) => ({ client: "codex" as const, id: session.threadId, session })) : []),
@@ -60,6 +60,8 @@ export function WatcherSources({ folders, value, set, historyReady = false, onHi
     ...(current?.claude ?? []).map(({ title, at, ...session }) => ({ client: "claude" as const, id: session.sessionId, project: session.project, title: title ?? "", at, session })),
     ...(current?.codex ?? []).map(({ title, at, ...session }) => ({ client: "codex" as const, id: session.threadId, project: session.project, title: title ?? "", at, session })),
   ];
+  const projectPaths = new Set([...(current?.projects ?? []), ...scopedRows.map(({ project }) => project), ...selected.map(({ session }) => session.project)]);
+  const labels = observationProjectLabels([...projectPaths], Array.isArray(registry.data) ? registry.data : []);
   const matches = scopedRows.filter((row) => row.id === lookup && (client === "all" || client === row.client));
   const olderLookup = lookup && mode === "sessions" && historyReady && current && !catalog.isFetching &&
     !matches.some((row) => row.title) ? { session: lookup, client: client === "all" ? (matches.length === 1 ? matches[0]?.client : undefined) : client } : undefined;
@@ -116,7 +118,7 @@ export function WatcherSources({ folders, value, set, historyReady = false, onHi
       {(catalog.isError || current?.incomplete) && <p role="status">{catalog.isError ? "Sources could not be loaded." : "The source list is incomplete."}</p>}
     </div>
     {mode === "sessions" && catalog.changed && <p role="status">The list changed. Refresh sessions to continue.</p>}
-    {mode === "sessions" && <p className="org-muted">Select up to 32 sessions per client. {historyReady && "New selections start from now unless you choose an earlier start. "}Sessions are filtered by allowed folders. A title may be missing if the session moved to a different project.</p>}
+    {mode === "sessions" && <p className="org-muted">Select up to 32 sessions per client. {historyReady && "New selections start from now unless you choose an earlier start. "}{OBSERVATION_TITLE_HELP}</p>}
     <ConfirmDialog leadwright open={Boolean(replacement)} title="Confirm source change" testId="watcher-confirm-source"
       text={replacement && (mode === "projects"
         ? `This selects current and future ${clientNames[replacement.client]} sessions in ${replacement.title}.` +
@@ -136,11 +138,12 @@ export function WatcherSources({ folders, value, set, historyReady = false, onHi
             : value.codex.mode === "sessions" && value.codex.sessions.some((item) => item.threadId === row.id));
         const time = sessionDate(row.at);
         const project = labels.get(row.project);
+        const display = observationSessionLabel(project?.name ?? row.project, clientNames[row.client], row.id, row.title);
         return <label className="watcher-list-row" key={row.client + ":" + row.id} title={mode === "sessions" ? row.id : row.project}>
           <input type="checkbox" checked={checked} disabled={catalog.isFetching || (!checked && choice.mode === mode && count(choice) >= limit)}
             onChange={() => (!checked && mode === "projects") || (choice.mode !== "none" && choice.mode !== mode) ? setReplace(row) : choose(row)} />
-          <span><strong>{row.title || `Title unavailable · ${row.id.slice(-8)}`}</strong>
-            <small>{mode === "sessions" && `${project?.name ?? row.project} · `}{clientNames[row.client]}
+          <span><strong>{display.heading}</strong>
+            <small>{display.unavailable ? <span>{display.unavailable}</span> : <>{mode === "sessions" && `${project?.name ?? row.project} · `}{clientNames[row.client]}</>}
               {time && <> · <time dateTime={time.dateTime}>{time.label}</time></>}
               {project?.detail && ` · ${project.detail}`}
               {mode === "sessions" && row.title && (duplicates.get(rowKey(row)) ?? 0) > 1 && ` · ${row.id.slice(-8)}`}</small>
@@ -163,9 +166,13 @@ export function WatcherSources({ folders, value, set, historyReady = false, onHi
             })) : [];
           return picks.map(({ id, project, entire, alias }) => {
             const name = labels.get(project)?.name ?? project;
-            const title = current?.[source].find((session) => ("sessionId" in session ? session.sessionId : session.threadId) === id)?.title;
-            return <li key={source + ":" + id}>{entire ? name : alias || title || `Title unavailable · ${id.slice(-8)}`} · {clientNames[source]}
-              {entire ? " · Entire project" : ` · ${name}`}</li>;
+            if (entire) return <li key={source + ":" + id}>{name} · {clientNames[source]} · Entire project</li>;
+            const scoped = scopedRows.find((row) => row.client === source && row.id === id && row.project === project);
+            const display = observationSessionLabel(name, clientNames[source], id, alias || scoped?.title);
+            const date = sessionDate(scoped?.at);
+            return <li key={source + ":" + id}>{display.heading}
+              {display.unavailable ? ` · ${display.unavailable}` : ` · ${name} · ${clientNames[source]}`}
+              {date && <> · <time dateTime={date.dateTime}>{date.label}</time></>}</li>;
           });
         })}
       </ul>

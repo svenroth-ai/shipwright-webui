@@ -1,0 +1,5 @@
+Goal: Text that Claude writes for the user between tool calls is shown in the chat as a normal answer instead of being folded into the grey activity line.
+Reason: Reported by the operator on 23 December 2026: two answers were visible in the phone app but not in the Command Center chat. Verified in the session log: the text sits in a thinking block that carries text.
+Reference: .shipwright/planning/iterate/2026-12-24-chat-interim-text.md
+AC item: {"confirmed": false, "decided_by": "code", "files": ["client/src/components/chat/"], "kind": "add", "new_text": "Given Claude writes text for the user inside a thinking step, as it does between two tool calls, when the chat shows that turn, live or after the conversation is built again, then the text stands in the conversation as a normal answer of Claude, and a thinking step without text stays part of the muted activity line.", "owner_fr": "FR-01.86"}
+AC decisions: [{"ac": "FR-01.86.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}]

@@ -75,6 +75,11 @@ export function MissionActivityFeed({ feed, onArtifactClick, onSubrunnerClick, c
           Session started · {sessionStartLabel}
         </div>
       )}
+      {feed.truncated && (
+        <div className="mc-feed-session-start" data-testid="mission-feed-truncated">
+          Earlier activity is not shown.
+        </div>
+      )}
       {/* WU 11: answers a Leadwright watcher wrote into this session; renders nothing when there are none. */}
       <AssistantAnswerLines taskId={task.taskId} active={visible} />
       {feed.cards.length === 0 ? (
