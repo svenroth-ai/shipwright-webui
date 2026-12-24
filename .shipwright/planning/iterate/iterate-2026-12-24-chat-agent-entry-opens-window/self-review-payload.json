@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec Compliance",
+   "verdict": "pass",
+   "note": "Agent entry opens the Agents window of the active chat place on that agent (ids: task id, then tool item id); unknown agent falls back to selecting the step; shells unchanged; focus returns to the entry. Phone included: the home host is registered while the chat is on screen."
+  },
+  {
+   "name": "Error Handling",
+   "verdict": "pass",
+   "note": "No provider or no registered host returns false and the entry behaves as before; an unknown id triggers the controller's own rescan."
+  },
+  {
+   "name": "Security Basics",
+   "verdict": "pass",
+   "note": "Client only, no new input, no new request; the session-info read is the existing one."
+  },
+  {
+   "name": "Test Quality",
+   "verdict": "pass",
+   "note": "Unit tests for the slot, the strip (known, unknown, shell) and the phone host condition; browser test on chromium, mobile-chromium and tablet-touch asserts the window on that agent and the focus return. The fake CLI writes no agent prompt, so 'with its task' is asserted by the window's own existing tests, not here."
+  },
+  {
+   "name": "Performance Basics",
+   "verdict": "pass",
+   "note": "No timer. On a phone one extra event-driven session-info read while the chat is on screen; none for a hidden tab or the terminal view."
+  },
+  {
+   "name": "Naming & Structure",
+   "verdict": "pass",
+   "note": "agentsWindowSlot mirrors stepDetailSlot and imports nothing from components/chat. TaskDetailPage.tsx grew by 2 lines (392 to 394, already over the 300-line convention before)."
+  },
+  {
+   "name": "Affected Boundaries",
+   "verdict": "n/a",
+   "note": "No disk, wire or config boundary touched."
+  },
+  {
+   "name": "Test Hygiene Probe",
+   "verdict": "pass",
+   "note": "scan_test_hygiene.py --diff exit 0."
+  }
+ ]
+}

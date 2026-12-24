@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-24-chat-agent-entry-opens-window",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T09:51:59.955417+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T10:40:38.749769+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/chat/ChatRunning.tsx",
+          "line": 60,
+          "finding": "The double-click guard is keyed by entry only, not by place. Click the entry on Files & Chat, switch to Mission while the scan runs, click the same entry there: the second click is ignored because the first attempt is still pending, and the first attempt then ends as 'left'. Neither window nor step opens and the user has to click again. Before this round the first attempt selected the step, so the click had some effect. It is only reachable while a scan is running.",
+          "suggestion": "Optional: store the place of the attempt (useLiveChatPlace) and ignore the second click only when key and place are both the same; otherwise the new click replaces the attempt.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/external/agentsWindowSlot.test.tsx",
+          "line": 47,
+          "finding": "Leftover wording from earlier versions: the test name 'returns false when the host knows none of the ids' now asserts \"unknown\"; 'calls the latest openFor of a registered host' tests openForFresh; the comment at fake-claude.mjs:209 says the browser test reloads, which it no longer does.",
+          "suggestion": "Rename the two tests and drop 'reload and' from the fixture comment.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-24T10:29:03.358454+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e52bedb4280f21b4e5d387045145c234311cb1bf",
+      "reviewer_notes": "Neither new finding blocks. Checked by reading, no defect found: aria-busy is cleared on every outcome of the current attempt and moves with a replacing click; the 'left' outcome cannot fall through to the step; the type import between agentsWindowSlot.tsx and useMissionAgents.ts is type-only and creates no cycle; the focus return is set explicitly on both paths. Possible flake, not a finding: the exact request count in the browser test assumes the request caused by the task turning active has reached the route handler by the time 'In progress' is visible; if it arrives just after `clicked = true`, the count is 2. The Mission pass of the browser test still runs with a list that already knows the agent. conventions.md had no shipwright:architecture-rules block in round 1 and I did not re-read it. NOT CHECKED: I have read-only file tools; I ran no unit tests, typecheck, lint, browser tests or behaviour snapshot, and did not verify that the working copy equals the pin or that […truncated]",
+      "payload_sha256": "307e0fded6af8d4bfdf60cd3976b7adfcc87094097cbfa13c1ae69b1b779a9ea",
+      "payload_reviewed_commit": "e52bedb4280f21b4e5d387045145c234311cb1bf"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T10:40:40.646192+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T10:40:41.297698+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T10:25:42.915166+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e52bedb4280f21b4e5d387045145c234311cb1bf",
+      "payload_sha256": "08b67060303eda2c7901654464298ef10068be7c1d99312c2e1001c6ad72e4fa",
+      "payload_reviewed_commit": "e52bedb4280f21b4e5d387045145c234311cb1bf"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T10:40:39.378237+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T10:40:39.992601+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

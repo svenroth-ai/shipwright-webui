@@ -1,6 +1,8 @@
 /*
  * chat-step-detail.spec.ts — the detail of one step: in the panel beside the chat where there is one, else in
- * place under the line (FR-01.86). The CLI is the scripted stand-in fake-claude.mjs (prompts `team`, `big`).
+ * place under the line (FR-01.86). The CLI is the scripted stand-in fake-claude.mjs (prompts `team`, `big`; the title
+ * "[slow-team]" keeps the team's agent running
+ * long enough to use its entry at both places).
  */
 import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs/promises";
@@ -39,6 +41,8 @@ test.describe("chat step detail", () => {
   test("the strip opens a running agent's step; its result arrives while selected; a shell command in the same group", async ({ page, request }) => {
     test.setTimeout(150_000);
     await withChatTask(request, "Chat step team", true, async (taskId) => {
+      // The strip opens the step only while the Agents window does not know the agent: keep its list unread.
+      await page.route("**/session-info*", (route) => route.abort());
       await open(page, taskId);
       await say(page, "team");
       await expect(page.getByTestId("chat-running-agent")).toBeVisible({ timeout: 20_000 });
@@ -69,6 +73,66 @@ test.describe("chat step detail", () => {
       await page.getByTestId("chat-step-close").click();
       await expect(detail(page)).toHaveCount(0);
       await expect(stepLine(page, "Dev server")).toBeFocused();
+    });
+  });
+
+  // @covers FR-01.86
+  test("the running agent above the message field opens the Agents window on that agent, at every width and place, and gets the focus back", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.setTimeout(150_000);
+    await withChatTask(request, "Chat agent window [slow-team]", true, async (taskId) => {
+      // The list as the window holds it when an agent has just started: everything real, the agent not in it yet.
+      // Without this, whether an earlier scan already saw the agent is a matter of timing.
+      // Only a request made after the click gets the real list.
+      let clicked = false;
+      let afterClick = 0;
+      let lastRead = Date.now();
+      await page.route("**/session-info*", async (route) => {
+        const hide = !clicked;
+        lastRead = Date.now();
+        if (clicked) afterClick += 1;
+        const response = await route.fetch();
+        const body = (await response.json()) as { status: string; info?: { subagents: unknown[] } };
+        if (hide && body.info) body.info.subagents = [];
+        await route.fulfill({ response, json: body });
+      });
+      await open(page, taskId);
+      await say(page, "team");
+      const entry = page.getByTestId("chat-running-agent").getByTestId("chat-running-open");
+      await expect(entry).toBeVisible({ timeout: 20_000 });
+      const win = page.getByTestId("agents-window");
+      const throughEntry = async (name: string) => {
+        await entry.click();
+        await expect(win).toBeVisible();
+        const detailView = win.getByTestId("agent-detail");
+        await expect(detailView).toHaveAttribute("data-agent-id", "agentteam1");
+        await expect(detailView).toBeVisible(); // on a narrow screen the window lands on the detail, not on the list
+        await expect(page.getByTestId("chat-step-detail")).toHaveCount(0); // the window instead of the step, not both
+        const close = win.getByTestId("agents-close");
+        await expect(close).toBeInViewport({ ratio: 1 });
+        const box = (await win.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+        await noOverflow(page);
+        await page.waitForTimeout(400); // the entrance fade, for the picture only
+        await shot(page, name);
+        if (desktop()) await page.keyboard.press("Escape");
+        else await close.click();
+        await expect(win).toBeHidden();
+        await expect(entry).toBeFocused();
+      };
+      // The task turning active rescans by itself: let that happen first, so the count below is the click's alone.
+      await expect(page.getByText("In progress", { exact: true }).first()).toBeVisible({ timeout: 15_000 });
+      // ...and until no read has arrived for a moment, so a late one of those cannot be counted as the click's.
+      await expect.poll(() => Date.now() - lastRead, { timeout: 20_000 }).toBeGreaterThan(1500);
+      clicked = true; // no reload: only a scan made from here on can know the agent
+      await throughEntry("agent-window-files"); // the first click
+      expect(afterClick).toBe(1); // the click's own scan; opening the window on it asked for no second one
+      // The phone layout (also a tablet held upright) shows no chat on its Mission tab: the activity feed stands there.
+      if (phone()) return void (await page.unrouteAll({ behavior: "ignoreErrors" }));
+      if (test.info().project.name === "tablet-touch") await page.setViewportSize({ width: 1180, height: 820 }); // turned: Mission holds the chat
+      await showMission(page);
+      await throughEntry("agent-window-mission");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
     });
   });
 

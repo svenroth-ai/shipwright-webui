@@ -1,0 +1,44 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-24-chat-agent-entry-opens-window",
+    "revision": "7784fcc53f3fbf2b1fd192d68847912116b8b63af81c42b127c4a9a0c48a6905",
+    "screens": [
+      {
+        "id": "agent-window",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "a running agent stood above the chat's message field and was selected there: the Agents window is open on that agent's detail (the same window the info panel's agents entry opens). Desktop: a dialog over the page with the agents list and the detail. Phone: the window fills the screen on the agent's detail, with back, refresh and close controls reachable",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "80a4e4deab863682d9a0ce92300aeb27fc4d1dd30624691b21569f68e4c4ed33",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "0fdaac5f3656be38d2f0456038f78c2ed1d853655ea514e61db97af8192991bf",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "64e0e3fcefbd6afdb657a5970b3a2591d90f11e51bffdd53a2001f786b304602",
+    "verdict": "approve",
+    "scope": "The visible result of the diff is the Agents window opening on the agent selected above the message field. Both widths show that state from Files & Chat, including the phone case where the right card is hidden. The Mission tab opens the same window component; shell entries and the unknown-agent fallback keep the existing step view. The window component is unchanged. The bundle lists no design. The strip itself, focus return and the pending state are not visible in these shots.",
+    "screens": {
+      "agent-window": {
+        "desktop": {
+          "layout": "A centred dialog about 1040px wide sits over the dimmed page, with the Active/Finished list on the left and the selected agent's detail on the right. The name, running badge, tabs and section headings form a clear hierarchy. Nothing in the dialog is clipped and there is no horizontal overflow. The large empty area comes from the sparse test data.",
+          "usability": "The agent is highlighted in the list and its detail is open, so the result of the selection is clear. Text is legible on light surfaces. Refresh and Close are visible at the top right, and the Details and Transcript tabs are distinct with a clear active marker. The missing prompt and the pending answer are stated in plain words."
+        },
+        "phone": {
+          "layout": "The window fills the 390px screen and lands directly on the agent's detail. The header fits Back, the title, the running/total count, Refresh and Close on one line without wrapping or overlap. The name, badge, tabs and both sections fit the width, with no clipping or horizontal overflow.",
+          "usability": "The selected agent's detail shows at once, without a stop at the list. Back leads to the list and Close leaves the window; both are visible in the header with ample spacing between the controls. The tabs are readable and easy to tell apart, and body text is legible at this width."
+        }
+      }
+    }
+  }
+}
