@@ -1,0 +1,10 @@
+{"items": [
+ {"name": "Spec Compliance", "verdict": "pass", "note": "Test-only fix; the criterion the test proves (reconnect after a restart) is unchanged and the assertions are untouched."},
+ {"name": "Error Handling", "verdict": "pass", "note": "If the reconnect never asks, the test now times out with the test timeout instead of a TypeError; that is the truthful failure."},
+ {"name": "Security Basics", "verdict": "pass", "note": "No product code."},
+ {"name": "Test Quality", "verdict": "pass", "note": "The fixed 40 ms wait is replaced by a promise resolved when the session holder is asked, so the message is sent exactly while the reconnect is asking, on any machine. Ran three times green locally."},
+ {"name": "Performance Basics", "verdict": "pass", "note": "The test no longer sleeps 40 ms."},
+ {"name": "Naming & Structure", "verdict": "pass", "note": "Three lines inside one test; the shared pause helper stays for its other uses."},
+ {"name": "Affected Boundaries", "verdict": "pass", "note": "None. Searched all server tests for a deferred callback assigned inside a later-called function: four other places, none waits a fixed time before releasing."},
+ {"name": "Test Hygiene Probe", "verdict": "pass", "note": "scan_test_hygiene.py --diff run; the edited test keeps its name and its @covers FR-01.86 tag."}
+]}
