@@ -1,13 +1,13 @@
 {
   "run_id": "iterate-2026-12-24-chat-claude-images",
-  "date": "2026-12-24T13:18:56.600950Z",
-  "event_at": "2026-12-24T10:44:50.128291+00:00",
+  "date": "2026-12-24T13:23:02.275817Z",
+  "event_at": "2026-12-24T13:18:57.650387+00:00",
   "type": "feature",
   "complexity": "medium",
   "branch": "iterate/chat-claude-images",
   "spec": ".shipwright/planning/iterate/2026-12-24-chat-claude-images.md",
   "tests_passed": true,
-  "adr": "decision drop iterate-2026-12-24-chat-claude-images",
+  "adr": "iterate-2026-12-24-chat-claude-images",
   "exemptions": {
     "count": 0,
     "items": []
