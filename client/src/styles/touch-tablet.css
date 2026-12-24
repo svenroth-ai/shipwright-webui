@@ -56,8 +56,7 @@ html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) 
 }
 
 /* ── task header: chips and tabs ─────────────────────────────────────────── */
-html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) [data-testid="task-detail-page"] [data-testid="project-chip-trigger"] { min-height: 24px; }
-html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) [data-testid="task-detail-page"] :is([data-testid="mission-open-ships-log-header"], [data-testid="mission-open-ships-log"]) { height: 32px; min-height: 32px; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) [data-testid="task-detail-page"] :is([data-testid="mission-open-ships-log-header"], [data-testid="mission-open-ships-log"], [data-testid="task-watch-chip"]) { height: 32px; min-height: 32px; }
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) [data-testid="task-detail-menu-trigger"] { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) :is(.mc-tab, [data-testid^="pane-tab-"]:not([data-testid="pane-tab-expand"])) { min-height: 32px; height: 32px; font-size: 13px; }
 

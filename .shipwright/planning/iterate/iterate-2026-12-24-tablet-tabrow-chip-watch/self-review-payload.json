@@ -1,0 +1,10 @@
+{"items": [
+ {"name": "Spec Compliance", "verdict": "pass", "note": "Both criteria are met: no project pill in the four-tab header nor in the wide tab row; the Watched by pill is 32 px high on a touch tablet with a 44 px touch area. The changed criterion was confirmed by the operator."},
+ {"name": "Error Handling", "verdict": "pass", "note": "No new path. Moving a task still opens the project popover from the task menu through the controlled anchor in the header, which this change does not touch."},
+ {"name": "Security Basics", "verdict": "pass", "note": "Presentation only."},
+ {"name": "Test Quality", "verdict": "pass", "note": "The browser test measures the drawn height and touch area of the Watched by pill on a touch tablet and failed before the pill was shown in it; chip absence is asserted in both tablet layouts (unit and browser)."},
+ {"name": "Performance Basics", "verdict": "pass", "note": "One popover component less per tablet task page."},
+ {"name": "Naming & Structure", "verdict": "pass", "note": "Unused prop and imports removed from MissionTabRow and TabletTaskLinks; one selector added to the existing tablet rule."},
+ {"name": "Affected Boundaries", "verdict": "pass", "note": "None. Desktop and phone render paths unchanged: the desktop never showed the chip in the tab row (tablet-only condition), the phone keeps PhoneInfoHead."},
+ {"name": "Test Hygiene Probe", "verdict": "pass", "note": "scan_test_hygiene.py --diff run; edited tests keep their names and FR-01.38 tags."}
+]}

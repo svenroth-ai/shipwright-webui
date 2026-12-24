@@ -1,0 +1,44 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-24-tablet-tabrow-chip-watch",
+    "revision": "1b2fd02b7a239d382185455ab4a7ce01c3cc08389221fbc9b5b16afae9cd606d",
+    "screens": [
+      {
+        "id": "task-page",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "The task page of a chat task. This change removes the project pill on tablets only and makes the Watched by pill smaller on touch tablets; desktop (mouse) and phone must look as before: no project pill in the tab row, Shiplog link present on desktop.",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3c227391c9c71c202096fb2293c9315e09d57db3d6321e454d788531e15f3f40",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "ac4052671e4fee878e9b063a73240c48257135bfb6033ca73c6498539d755a6e",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "ac3d93becb252678de0258a99f3760e105ef38d9fb957f4a41fbbd3d0d243dc5",
+    "verdict": "approve",
+    "scope": "The task page is the only changed screen. Desktop and phone shots show it populated, with no project pill, matching the spec's no-change claim. LIMIT: the tablet states the diff really changes are not pictured; the tool has no such width. I read, but did not run, tablet-density.spec.ts (pill absent, Watched by 32px, both layouts) and saw the touch-only CSS rule. Also not pictured: Watched by pill, phone Info tab. No design named.",
+    "screens": {
+      "task-page": {
+        "desktop": {
+          "layout": "Header with breadcrumb, tab row and three columns align with no overlap or horizontal overflow. The tab row holds only the Mission / Files & Chat switch and the Shiplog link at the right; no project pill, the project is in the breadcrumb. Minor, outside this change: the folder name .shipwright-webui is cut at its last letter in the Files column.",
+          "usability": "Text is legible on all panels. The message field with its Send button (greyed while empty) is fully visible at the bottom of the chat, and the Shiplog link and task menu are visible and unobstructed. The task menu, which holds Move to project, is at the top right."
+        },
+        "phone": {
+          "layout": "Title row, four tabs with the expand button, chat and composer fit 390px without clipping, overlap or horizontal overflow. No project pill in the header or tab row. The Chat tab is shown; the Info tab, where project and Watched by stay on a phone, is not pictured, and its code still renders both at compact width.",
+          "usability": "Text is legible and the active Chat tab is clearly marked. The message field and Send button (greyed while empty) are fully visible at the bottom; back, task menu, tabs and expand are large, separate targets."
+        }
+      }
+    }
+  }
+}
