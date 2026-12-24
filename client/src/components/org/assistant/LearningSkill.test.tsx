@@ -82,3 +82,50 @@ it("withholds another assistant's draft and does not use it from a learning sele
   unmount();
   cache.clear();
 });
+
+// @covers FR-01.84
+it("keeps unresolved sources visible and requests public research separately when improving", async () => {
+  const calls: DraftRequest[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, skill: "briefs", name: "Studio planner", status: "active" });
+    const q = JSON.parse(String(init?.body));
+    if (q.action === "inspect") return Response.json({ problems: [{ line: 1, reason: "Source unavailable." }] });
+    calls.push(q);
+    if (q.action === "read") return Response.json(empty);
+    return Response.json({ ...ready, source: q.source, base: "briefs", before: "Original guidance", preview: "Updated guidance",
+      research: { sources: [{ title: "Public examples", url: "https://example.org/guide", finding: "Start with a decision." }] } });
+  }));
+  const { cache, unmount } = mount();
+  await openCreator();
+  expect(await screen.findByText(/Source unavailable/)).toBeVisible();
+  expect(calls).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Exclude unresolved learnings" }));
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "existing" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(await screen.findByText("Research and references"));
+  fireEvent.change(screen.getByLabelText("Your goal"), { target: { value: "Local operator context" } });
+  fireEvent.change(screen.getByLabelText("Public research topic"), { target: { value: "Report design" } });
+  fireEvent.click(screen.getByRole("button", { name: "Research public sources" }));
+  expect(await screen.findByRole("link", { name: /Public examples/ })).toHaveAttribute("href", "https://example.org/guide");
+  expect(calls[1]).toEqual({ action: "turn", revision: 0, message: "Research: Report design", researchTopic: "Report design",
+    base: "briefs", source: { assistantId: "planner", learnings: [] } });
+  expect(screen.getByText("Original guidance")).toBeInTheDocument();
+  expect(screen.getByText("Updated guidance")).toBeInTheDocument();
+  unmount();
+  cache.clear();
+});
+
+// @covers FR-01.84
+it("opens the improvement conversation for an existing assistant without learnings", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/skill-creator")
+    ? Response.json(empty) : Response.json({ rev: 8, skill: "briefs", name: "Studio planner", status: "active" })));
+  const cache = new QueryClient();
+  const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton id="planner" lines={[]}
+    disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Improve current skill" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  expect(await screen.findByLabelText("Your goal")).toBeVisible();
+  expect(screen.getByText("Research and references")).toBeVisible();
+  unmount();
+  cache.clear();
+});

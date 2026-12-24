@@ -435,7 +435,9 @@ To restore the previous instructions, close the editor and choose **Skill
 backup > Restore previous instructions**. Review who uses the skill before
 confirming. The restore requires the file and its users to match the reviewed
 backup. It only replaces `SKILL.md`. This is separate from undoing an audited
-skill version.\n\n## Research and review a new or improved skill
+skill version.
+
+## Research and review a new or improved skill
 
 Use the same conversation for a new skill or choose **Improve** for the current
 assistant. Add your goal, constraints and exceptions. Before saving, review the
