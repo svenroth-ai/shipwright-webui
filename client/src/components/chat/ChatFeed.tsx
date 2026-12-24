@@ -15,6 +15,7 @@ import { ArrowDown } from "lucide-react";
 
 import { useAutoScroll } from "../../hooks/useAutoScroll";
 import type { ChatBackgroundTask, ChatItem } from "../../types/chatWire";
+import { useActiveChatPlace } from "../external/chatSlot";
 import { useStepStore, useStepValue } from "../external/stepDetailSlot";
 import { CARD_TOOLS } from "./chatToolSummary";
 import { FeedDetachContext } from "./ChatStep";
@@ -105,10 +106,14 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
   useOlderAutoLoad(scroller, older);
   const steps = useStepStore();
   const selected = useStepValue(steps, (s) => s.selected);
+  const stepPlace = useActiveChatPlace();
+  const stepBeside = useStepValue(steps, (s) => s.available[stepPlace] === true); // the detail shows in the panel: the conversation stays as it is
   useEffect(() => steps.holdFeed(), [steps]); // a selection never outlives the conversation on screen
+  const toEnd = useRef(scrollToBottom); // a new function on every render: the effect below runs only when the feed is active again
+  toEnd.current = scrollToBottom;
   useEffect(() => {
-    if (active && wasAtBottom.current && !detached.current) scrollToBottom(); // E-19: back from another tab, at the bottom before
-  }, [active, scrollToBottom]);
+    if (active && wasAtBottom.current && !detached.current) toEnd.current(); // E-19: back from another tab, at the bottom before
+  }, [active]);
   const position = useRef<ReadingPosition>({ atEnd: true, anchor: null, offset: 0, top: 0 });
   const now = useRef({ active, place, livePlace }); // read by the scroll listener, which outlives a render
   now.current = { active, place, livePlace };
@@ -138,7 +143,7 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
   const showWorking = (running || compacting === true) && (compacting === true || !waitsForCard(items));
 
   // The group whose step the status line names stays out of the feed (the block shows it); a card waiting for the user never counts, and without a status line nothing is hidden.
-  const hiddenKey = showWorking ? [...rows].reverse().find((r) => r.type === "activity" && r.items.some((i) => (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) || (i.kind === "thinking" && !i.done)) && !r.items.some((i) => i.id === selected))?.key : undefined;
+  const hiddenKey = showWorking ? [...rows].reverse().find((r) => r.type === "activity" && r.items.some((i) => (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) || (i.kind === "thinking" && !i.done)) && (stepBeside || !r.items.some((i) => i.id === selected)))?.key : undefined;
 
   return (
     <FeedDetachContext.Provider value={leaveEnd}>
@@ -148,7 +153,9 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
           {older && <ChatOlderControl older={older} />}
           {older && <ChatOlderSections pages={older.pages} previews={previews} />}
           {rows.length === 0 && !older?.pages.length && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
-          {rows.map((r) => r.key === hiddenKey ? null : ( /* the running group is shown in the live block only (O-8) */
+          {rows.map((r) => r.key === hiddenKey ? ( /* the running group is shown in the live block only (O-8); unseen, it still carries its selected step into the panel */
+            r.type === "activity" && r.items.some((i) => i.id === selected) ? <div key={r.key} hidden><ChatRow row={r} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} /></div> : null
+          ) : (
             <div key={r.key} data-row-key={r.key}>
               <ChatRow row={r} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
             </div>

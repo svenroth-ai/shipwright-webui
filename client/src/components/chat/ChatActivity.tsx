@@ -9,6 +9,7 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 
 import type { ChatItem } from "../../types/chatWire";
+import { useActiveChatPlace } from "../external/chatSlot";
 import { useStepStore, useStepValue } from "../external/stepDetailSlot";
 import { ChatStep } from "./ChatStep";
 import { decisionLine, groupInfo } from "./chatToolSummary";
@@ -25,11 +26,18 @@ export function ChatActivity({ items, live }: Props) {
   const [userOpen, setUserOpen] = useState(false);
   const store = useStepStore();
   const holdsSelection = useStepValue(store, (s) => s.selected !== null && items.some((i) => i.id === s.selected));
-  const open = userOpen || holdsSelection; // the group of the selected step is never hidden
-  if (holdsSelection && !userOpen) setUserOpen(true); // and stays open when the detail closes, so the step can take the focus back
+  const place = useActiveChatPlace();
+  const beside = useStepValue(store, (s) => s.available[place] === true);
+  const selected = useStepValue(store, (s) => s.selected);
+  // In place (no panel beside the chat) the group of the selected step opens and stays open, so the step can take
+  // the focus back. Beside a panel the detail is shown there and the conversation stays as it is.
+  const open = userOpen || (holdsSelection && !beside);
+  if (holdsSelection && !beside && !userOpen) setUserOpen(true);
+  // A closed group still mounts its selected step, unseen: the step carries its own detail into the panel.
+  const shownItems = open ? items : holdsSelection ? items.filter((i) => i.id === selected) : [];
   const info = groupInfo(items, live);
   const toggle = (): void => {
-    if (holdsSelection) store.clear();
+    if (open && holdsSelection) store.clear();
     setUserOpen(!open);
   };
   return (
@@ -38,7 +46,7 @@ export function ChatActivity({ items, live }: Props) {
         <span className="chat-act-text" title={info.headline}>{info.headline}</span>
         <ChevronRight size={12} className="chat-chev" aria-hidden="true" />
       </button>
-      {open && <ul className="chat-steps">{items.map((i) => <ChatStep key={i.id} item={i} />)}</ul>}
+      {shownItems.length > 0 && <ul className="chat-steps" hidden={!open}>{shownItems.map((i) => <ChatStep key={i.id} item={i} />)}</ul>}
     </div>
   );
 }

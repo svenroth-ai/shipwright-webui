@@ -36,11 +36,12 @@ function ToolStep({ item }: { item: ToolItem }) {
   const detach = useContext(FeedDetachContext);
   const detachRef = useRef(detach);
   detachRef.current = detach;
-  // Asked into view (the running strip): after the commit that renders it, once. In place the reader stays on it.
+  // Asked into view (the running strip): after the commit that renders it, once, where the detail opens in place. The reader stays on it.
   useLayoutEffect(() => {
     if (!selected || reveal === 0) return;
     store.consumeReveal();
-    if (!beside) detachRef.current();
+    if (beside) return; // shown in the panel: the conversation stays where it is
+    detachRef.current();
     line.current?.scrollIntoView?.({ block: "nearest" });
   }, [selected, reveal, beside, store]);
 
@@ -48,8 +49,9 @@ function ToolStep({ item }: { item: ToolItem }) {
   const agent = isAgentStep(item);
   const progress = agent && state === "running" && item.task ? progressText(item.task) : "";
   const close = (): void => {
+    const opener = store.takeOpener(); // selected from the running strip: back to that entry
     store.clear();
-    button.current?.focus({ preventScroll: true });
+    (opener ?? button.current)?.focus({ preventScroll: true });
   };
   const detail = <StepDetail item={item} taskId={store.scope} onClose={close} />;
   return (

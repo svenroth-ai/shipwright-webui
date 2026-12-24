@@ -57,7 +57,7 @@ export function ChatRunning({ items, background }: { items: ChatItem[]; backgrou
         {entries.map((e) => (
           <li key={e.key} className="chat-running-item" data-kind={e.kind} data-testid={`chat-running-${e.kind}`}>
             {e.itemId === undefined ? <EntryBody e={e} /> : (
-              <button type="button" className="chat-running-btn" data-testid="chat-running-open" onClick={() => store.select(e.itemId!, true)}><EntryBody e={e} /></button>
+              <button type="button" className="chat-running-btn" data-testid="chat-running-open" onClick={(ev) => store.select(e.itemId!, true, ev.currentTarget)}><EntryBody e={e} /></button>
             )}
           </li>
         ))}
