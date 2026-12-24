@@ -52,7 +52,7 @@ export type CliEvent =
   | { kind: "stream"; event: CliStreamEvent }
   | { kind: "assistant"; messageId: string; blocks: CliAssistantBlock[] }
   /** `isReplay` is true for a line the CLI echoes back (the text of a message it starts on); a summary or tool result is not a replay. Absent = a replay (hand-built test events). */
-  | { kind: "user_replay"; text: string | null; toolResults: CliToolResult[]; isReplay?: boolean; /** The line's own id: a message that came from another device carries the id its `command_lifecycle` lines announced. */ uuid?: string }
+  | { kind: "user_replay"; text: string | null; toolResults: CliToolResult[]; isReplay?: boolean; /** The line's own id: a message that came from another device carries the id its `command_lifecycle` lines announced. */ uuid?: string; /** Who the line says wrote it (`origin.kind`), when it says anything. */ origin?: string }
   | { kind: "compact_boundary" }
   /** `control_cancel_request`: the CLI no longer waits for the answer to this request (W). */
   | { kind: "request_withdrawn"; requestId: string }
@@ -136,7 +136,8 @@ function parseUser(m: Json): CliEvent {
   const content = isObj(m.message) ? m.message.content : undefined;
   const isReplay = m.isReplay === true;
   const uuid = typeof m.uuid === "string" && m.uuid !== "" ? { uuid: clip(m.uuid, 80) } : {};
-  if (typeof content === "string") return { kind: "user_replay", text: content, toolResults: [], isReplay, ...uuid };
+  const origin = m.origin === undefined || m.origin === null ? {} : { origin: clip((isObj(m.origin) ? str(m.origin.kind) : null) ?? "unknown", 40) };
+  if (typeof content === "string") return { kind: "user_replay", text: content, toolResults: [], isReplay, ...uuid, ...origin };
   const toolResults: CliToolResult[] = [];
   let text: string | null = null;
   for (const b of Array.isArray(content) ? content : []) {
@@ -144,7 +145,7 @@ function parseUser(m: Json): CliEvent {
     if (b.type === "tool_result") toolResults.push({ toolUseId: str(b.tool_use_id) ?? "", content: resultText(b.content), isError: b.is_error === true });
     else if (b.type === "text" && text === null) text = str(b.text);
   }
-  return { kind: "user_replay", text, toolResults, isReplay, ...uuid };
+  return { kind: "user_replay", text, toolResults, isReplay, ...uuid, ...origin };
 }
 
 /**

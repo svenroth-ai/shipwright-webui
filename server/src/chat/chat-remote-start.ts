@@ -38,7 +38,8 @@ export async function startForRemote(p: RemoteStartPorts): Promise<boolean> {
     p.tidy();
     return false;
   }
-  settling?.bind(e.proc);
+  if (e.remoteStart) settling?.bind(e.proc);
+  else settling?.cancel(); // a message went out with this start (a continue): the start line settles the status
   if (e.remoteStart) e.remoteStart.baseline = userCount(e);
   return true;
 }

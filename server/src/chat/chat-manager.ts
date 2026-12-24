@@ -31,7 +31,7 @@ import { ChatRefusal, type ChatEndReason, type ChatClientFrame } from "./chat-ty
 import { handleClientFrame, type FrameContext } from "./chat-frames.js";
 import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
 
-interface StartOpts { evict?: boolean; needsConversation?: boolean; cause?: StartCause }
+interface StartOpts { evict?: boolean; needsConversation?: boolean; cause?: StartCause; continuation?: boolean }
 
 export class ChatManager {
   private readonly entries = new Map<string, Entry>();
@@ -57,7 +57,7 @@ export class ChatManager {
     this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id, reason) => this.endTask(id, reason), (id) => takenReasonOf(deps, id));
   }
 
-  /** True from the start of a chat start until the child has exited (E-6). */
+  /** True from a start until the child has exited (E-6). */
   isLive(taskId: string): boolean {
     const e = this.entries.get(taskId);
     return e !== undefined && isLiveEntry(e);
@@ -123,9 +123,9 @@ export class ChatManager {
 
   /** One client frame. Returns an error code to send back, or null. Never throws. */
   async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession, reply?: FrameContext["reply"]): Promise<ChatRefusal | null> {
-    // A socket bound to a session the registry no longer holds creates nothing: it must reconnect.
+    this.lifecycle.continues.userActed(taskId, frame.type); // the user's send or stop takes a pending continue, refused or not
     const reg = this.entries.get(taskId);
-    if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply);
+    if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply); // a session the registry no longer holds creates nothing: the socket must reconnect
     const e = this.entry(taskId);
     e.lastActivity = this.deps.now();
     if (frame.type === "send") e.pendingSends = (e.pendingSends ?? 0) + 1; // until the message is in the session or the send failed
@@ -134,7 +134,7 @@ export class ChatManager {
       await handleClientFrame({
         session: e.session, reply,
         ensureProcess: () => this.ensureProcess(e),
-        write: (line) => writeLine(e, line),
+        write: (line) => { writeLine(e, line); this.lifecycle.sync(e); }, // a written stop counts at once
         imageOk: (p) => taskImageOk(this.deps, taskId, p),
         end: () => this.endTask(taskId, "stopped"),
         hasProcess: () => e.proc !== null && !e.proc.hasExited,
@@ -163,7 +163,7 @@ export class ChatManager {
       ending: () => e.discardOnExit || this.entries.get(taskId) !== e,
       hasProcess: () => e.proc !== null && !e.proc.hasExited,
       busy: () => (e.proc !== null && !e.proc.hasExited) || e.starting !== null,
-      ensureProcess: () => this.ensureProcess(e),
+      ensureProcess: () => { this.lifecycle.continues.userActed(taskId, "send"); return this.ensureProcess(e); }, // reached only when the start text is about to be sent
       freshSpawn: () => e.freshSpawn,
       write: (line) => writeLine(e, line),
       end: () => this.endTask(taskId, "stopped"),
@@ -176,13 +176,13 @@ export class ChatManager {
     const e = this.entry(taskId);
     if (!this.isLive(taskId)) { // checked before anything is registered (start() checks again)
       e.holds = (e.holds ?? 0) + 1; // a page that leaves meanwhile must not drop the entry the child will hang on
-      const found = await connectBlocker(this.deps, this.ownExit, taskId).finally(() => { e.holds!--; });
+      const found = await this.lifecycle.continues.check(this.deps, taskId, opts.cause).then((held) => held ?? connectBlocker(this.deps, this.ownExit, taskId)).finally(() => { e.holds!--; });
       // After the await: the chat may have been ended (a stop, a closed task), and the wish must still stand: a switch-off during it spawns nothing.
       const ended = e.discardOnExit || this.entries.get(taskId) !== e || (opts.cause === "restart" && this.lifecycle.skipsReconnect(taskId));
-      const blocker = ended ? "start_cancelled" : (found ?? (this.remote.view(taskId).on ? null : "remote_off"));
-      if (blocker !== null) { opts.refused?.(blocker); this.dropIfIdle(e); return false; }
+      const blocker = ended ? "start_cancelled" : (found ?? (this.remote.view(taskId).on || this.lifecycle.continues.has(taskId) ? null : "remote_off"));
+      if (blocker !== null) { this.lifecycle.continues.refused(taskId, blocker); opts.refused?.(blocker); this.dropIfIdle(e); return false; }
     }
-    const started = await startForRemote({ entry: e, ensure: () => this.ensureProcess(e, { evict: false, needsConversation: true, cause: opts.cause ?? "remote" }), tidy: () => this.dropIfIdle(e), refused: opts.refused });
+    const started = await startForRemote({ entry: e, ensure: () => this.ensureProcess(e, { evict: false, needsConversation: true, cause: opts.cause ?? "remote", continuation: true }), tidy: () => this.dropIfIdle(e), refused: (code) => { this.lifecycle.continues.refused(taskId, code); opts.refused?.(code); } });
     if (started && opts.cause === "restart") e.lastActivity = this.deps.now(); // the idle clock starts when the chat came back (R-4)
     return started;
   }
@@ -190,7 +190,7 @@ export class ChatManager {
   /** Switch-off: end a process only a start without a message made (no user message, no send waiting); a chat in use is left alone. */
   endRemoteOnlyStart(taskId: string): boolean {
     const e = this.entries.get(taskId);
-    if (!e || !startedOnlyForRemote(e) || !(e.starting || (e.proc && !e.proc.hasExited))) return false;
+    if (!e || this.lifecycle.continues.has(taskId) || !startedOnlyForRemote(e) || !(e.starting || (e.proc && !e.proc.hasExited))) return false;
     this.endTask(taskId, "stopped");
     return true;
   }
@@ -244,11 +244,13 @@ export class ChatManager {
       else e.session.setStatus("starting");
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
       if (opts.needsConversation && !plan.sessionExists) throw new ChatRefusal("no_conversation", "there is no earlier conversation to resume");
-      // The setting is read once more directly before the spawn: it may have been switched off while the checks awaited (AC-13).
+      await this.lifecycle.continues.prepare(this.deps, e, opts);
+      // The setting is read once more directly before the spawn (AC-13).
       const setting = await this.deps.taskView().catch(() => undefined);
       if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
       if (taskViewOf(setting, this.deps.getTask(e.taskId)) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
       launchChild({ deps: this.deps, remote: this.remote, hints: this.hints, ...this.child, started: (x, spawned) => this.lifecycle.started(x, opts.cause ?? "message", spawned) }, e, plan);
+      this.lifecycle.continues.send(e, opts); // no await since the spawn: no message of the user is ahead
     } catch (err) {
       if (!e.proc || e.proc.hasExited) {
         if (wasEnded) e.session.end(priorReason ?? "process_ended");
@@ -256,7 +258,6 @@ export class ChatManager {
       }
       throw err;
     }
-    // A child exists from here on (chat-manager-start.ts).
     await finishStart(e, plan, { markLaunched: (id) => this.deps.markLaunched(id), ensureReaper: () => this.reaper.ensure(), kill: (x) => this.kill(x) });
   }
 
@@ -278,7 +279,6 @@ export class ChatManager {
   }
 
   private kill(e: Entry): void { killEntry(e); }
-
   killAll(): void {
     this.lifecycle.close(); // the record stays: it is what ran when the server went away
     this.endAll("server_shutdown");

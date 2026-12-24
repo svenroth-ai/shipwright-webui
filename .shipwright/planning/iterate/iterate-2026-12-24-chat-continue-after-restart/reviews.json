@@ -1,0 +1,295 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-24-chat-continue-after-restart",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T06:49:07.352303+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "On the restart path, before sending, verify against the session log's existing \"turn was interrupted\" judge (the same signal that renders that line) rather than trusting the flag alone; or clear the flag with a synchronous/immediate write on turn end, not on the record's write rhythm.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Define deterministic ordering for candidates competing under the process limit (e.g., most recent turn first) so behavior is testable and the operator isn't surprised by which chats resume.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Ensure the continue send happens before the chat becomes input-accepting (or that the existing \"two starts at once\"/quiet-session gates cover this window); add a test if not.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "approach",
+          "file": null,
+          "line": null,
+          "finding": "Acceptable for now, but note the constraint in the constant's definition (\"do not reword; old session logs match this string\"), or match on the wire marker if the session log preserves it.",
+          "suggestion": null,
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "Run the real-CLI probe (step 7) before or during step 2, not after the build.  Overall assessment: The approach is sound — reusing the existing reconnect gates and start path, persisting one boolean, and rejecting the log-sniffing alternative are all right calls. The main refinements are closing the stale-flag window, ordering candidates under the process limit, and front-loading the real-CLI probe since the entire feature depends on how the CLI handles a resumed dangling tool call.  SHIPWRIGHT_VERDICT: approve",
+          "suggestion": null,
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T23:24:47.956004+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] **Findings**\n\n- **Category: edge-case** — **Severity: medium** — A stale `turn` flag can trigger a spurious continue. If a turn ends (result, user stop, own exit) *after* the last record flush but before the shutdown, the on-disk field still says \"running.\" The gates (quiet session file, \"not ended by itself\") may catch some cases, but the spec doesn't state which gate distinguishes \"turn actually still running\" from \"flag stale.\" A spurious continue sends a message into a resting chat and produces an unwanted Claude response.\n  **Suggestion:** On the restart path, before sending, verify against the session log's existing \"turn was interrupted\" judge (the same signal that renders that line) rather than trusting the flag alone; or clear the flag with a synchronous/immediate write on turn end, not on the record's write rhythm.\n\n- **Category: risk** — **Severity: medium** — Continuing Remote-Control-off chats is a behavior change with a consent dimension: the server now starts processes and sends messages into chats the user deliberately set to *not* auto-start, and Claude may resume running shell commands. The fixed message mitigates (\"check the state before repeating\"), but there's no cap on how many such chats resume, and the process-limit gate silently drops the overflow with no priority rule.\n  **Suggestion:** Define deterministic ordering for candidates competing under the process limit (e.g., most recent turn first) so behavior is testable and the operator isn't surprised by which chats resume.\n\n- **Category: edge-case** — **Severity: low** — Race between the auto-continue message and the user's own next message in the first seconds after a restart. If the operator opens the chat and types immediately, the continue message and the user's message can interleave at the session boundary.\n  **Suggestion:** Ensure the continue send happens before the chat becomes input-accepting (or that the existing \"two starts at once\"/quiet-session gates cover this wi […truncated]\n\n[openai] 1. **Category** edge-case · **Severity** high  \n   **Finding** The existing write cadence can leave a stale `turn: true` on disk if the user stops the turn, Claude returns a result, or Claude exits just before the server is killed. Startup would then resume a turn that already ended. The spec explicitly accepts a delay when recording the start, but requires stopped and self-ended turns to stay stopped.  \n   **Suggestion** Define when each clear becomes durable. Persist clears promptly through the existing writer, ensure an older queued snapshot cannot restore the flag, and have graceful shutdown flush completed lifecycle updates before tearing down Claude. Test a restart immediately after a stop, result, or self-exit, before the normal write interval.\n\n2. **Category** risk · **Severity** high  \n   **Finding** A successful process start does not establish that the continuation was accepted. If the process exits between start and send, or the first user message arrives during that gap, the plan does not say which message wins or when the feed can show the continuation line. A further restart can also occur between submission and recording its outcome.  \n   **Suggestion** Submit through the existing serialized turn path once the resumed session is ready. Define how that path handles a concurrent user message and a failed write, and emit the line only after successful submission. Specify whether a second restart may retry an uncertain submission. Use the real CLI probe to verify that a session with an unanswered tool call can accept and act on the continuation.\n\n3. **Category** approach · **Severity** medium  \n   **Finding** Exact text matching gives the same message different attribution live and after reload. A user who pastes the fixed prompt sees a normal bubble live, then sees it attributed to the server after reload.  \n   **Suggestion** Reuse a durable provenance marker or persisted message ID if the session format or existing app metadata supports on […truncated]",
+      "verdicts": {
+        "glm": "approve",
+        "openai": "revise"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T09:07:23.804479+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "dc3f6fd52387294a7f44bd2533b4e772bc682872",
+      "reviewer_notes": "Head check: the branch ref iterate/chat-continue-after-restart points at dc3f6fd52387294a7f44bd2533b4e772bc682872. I read final-code-head.diff in full and compared the blob index lines of both diff files. The only one that differs is .shipwright/planning/01-adopted/spec.md (cdb0261fe..fc100b508 before, 91fd64b75..b96010e55 now), and its hunks in this change read the same. Every client and server file in the diff has the same before and after blob ids as in the diff reviewed at 81aff1112, so the change's own code is unchanged and main did not alter any of those files. I found no difference beyond that.\n\nNot verified: I have no git command here, so I did not check the list of 13 files merged from main or review their content. That they lie outside server/src/chat and client/src/components/chat is your statement; what I confirmed is that no file touched by this change was altered by the merge.\n\nMisfit reasoning, judged again at this head: the old test asserted the info notice […truncated]",
+      "payload_sha256": "f0ba79dac9271b1e5ebc27b7b1f66d04fc633787bf7f15f8f7317b495392b2e9",
+      "payload_reviewed_commit": "dc3f6fd52387294a7f44bd2533b4e772bc682872",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-idle-and-version.test.ts::shows one quiet line naming both versions for a newer one, nothing for the tested one::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "concurrency",
+          "file": "server/src/chat/chat-lifecycle.ts",
+          "line": null,
+          "finding": "Claim under doubt: Once the server is shutting down gracefully the mark stays for the next server, and the user's act still wins. — By code reading, not run. ChatContinues gets no record after close(), but the state around it is only partly frozen. (a) The user's act is forgotten: a continue is still waiting, killAll() has closed the lifecycle, and a stop or send frame arrives in the last moments before exit. userActed removes the token in memory, but drop() has no record to patch, so turn:true stays on disk and the next server sends the continue although the user stopped it. Before d99c1fb1c the mark was cleared. (b) The mark is lost anyway when close() falls into prepare()'s flush or second holder question: the count is added and turn is cleared before the close, the start is then cancelled, and uncount() has no record. The next server finds no mark and one continue counted that was never sent. (c) reconnect() does not ask isClosed again after its holder question. A close during that await lets startForRemote make a new entry; prepare() then counts nothing, flush() answers true, and the child is spawned and sent the continue. started() writes through the ungated record, and its put() drops the mark. The final exit handler then kills that child, so the continue is used up without being counted. All three need a graceful shutdown during the short wait after a start. The Windows deployment uses taskkill /F and never takes this path. None of them repeats without end: (b) and (c) lose a continue, and only (a) goes against the user's act.",
+          "suggestion": "For (a), let userActed clear the mark also after close, because a user act is not part of the shutdown. For (c), refuse a start once the lifecycle is closed, in startForRemote or in prepare(). Or accept all three in writing as a limit of a few seconds in a graceful shutdown and soften the sentence that the mark stays.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-24T08:13:32.053733+00:00",
+      "disposition": "round 3 at the final pin: all doubts of rounds 1 and 2 (1 high, 3 medium, 3 low) were fixed in code and confirmed resolved by the reviewer; the one remaining low doubt (graceful shutdown inside the few seconds of a continue start) is answered in writing and accepted as a limit in the iterate spec, section Final review state",
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21",
+      "payload_sha256": "b052d676986677ad2b4db471aa984495666bb6b339992afc59bdbbca009f6197",
+      "payload_reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "bug |",
+          "file": "server/src/chat/chat-continue.ts` (`send`) / `server/src/chat/chat-manager.ts` (the `continues.send(e, opts.needsConversation === true)` call)",
+          "line": null,
+          "finding": "The `own` flag that decides \"this start was made for the continue alone\" is derived from `needsConversation`, which is also true for starts caused by a user message. The only thing preventing a double-send (user message + continue in the same start) is the `pendingSends > 0` check. If a user message is ever written/flushed to the child before `launchChild` returns (e.g. a message that attaches to an in-flight start and is written synchronously before the spawn resolves), the guard fails and the continue is appended behind the user's message. The tests cover the join case via a hooked `taskView`, so the ordering is currently safe, but the invariant is implicit and fragile.",
+          "suggestion": "Pass an explicit \"continue start\" marker (e.g. a dedicated `cause: \"continue\"` or a boolean on the start options) instead of reusing `needsConversation`, so `own` cannot be true for a message-caused start by construction.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug |",
+          "file": "server/src/chat/chat-continue.ts` (`prepare`)",
+          "line": null,
+          "finding": "When the flush fails, the `continued` count has already been incremented in the in-memory record (the `patch` runs before the flush attempt) and `ChatRefusal` is thrown. The comment says the start \"does not go on\", but the phantom increment can be persisted later by any unrelated record write, so a future restart sees a continue that never happened and the per-chat budget (2) shrinks without a continue.",
+          "suggestion": "On flush failure, roll the patch back (`continued: was`) before throwing, or only commit the incremented count after the flush succeeds.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "server/src/chat/chat-continue.ts` (`send` catch block)",
+          "line": null,
+          "finding": "If `writeLine` throws without ending the session, the code returns after having added the `continued` user item and consumed the token, but the item is neither taken back nor removed — it stays in the feed as a visible \"Continued after a restart\" line even though the CLI was never told. The `ended()` hiding path only runs at session end. The refusal test covers the session-ended variant, not a throw-with-live-session variant.",
+          "suggestion": "In the catch, patch the just-added item to `takenBack: \"hidden\"` (the same mechanism `ended()` uses) whenever the session is still live.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case |",
+          "file": "server/src/chat/chat-restart-reconnect.ts` (`untilFree` / crowded ordering)",
+          "line": null,
+          "finding": "crowded` compares `running.length` against the limit, but the marked-first ordering is only applied when crowded; and `untilFree` runs inside `attempt` concurrently for multiple marked chats, each polling `holder` — a marked chat that waits the full `QUIET_CAP_MS` holds its slot in the first `Promise.all`, so unmarked running chats (Remote Control on, no turn) can be starved behind it. This matches the intended priority, but if `holder` throws the loop counts `.catch(() => \"error\")` as \"not free\" and keeps waiting the full cap, delaying the whole group on a transient probe error.",
+          "suggestion": "Consider treating a probe error as non-fatal for the group (e.g. proceed after one error rather than burning the full cap), or at least confirm the cap is short enough not to delay ordinary reconnects unacceptably.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-24T07:33:28.671067+00:00",
+      "disposition": "glm approve, openai revise; every finding fixed in 2b16b9e34 and fda8424cb except the unreadable-version point (existing behaviour, spec wording corrected) and the holder probe wait (fail closed on purpose)",
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: bug | Severity: medium\n  File: `server/src/chat/chat-continue.ts` (`send`) / `server/src/chat/chat-manager.ts` (the `continues.send(e, opts.needsConversation === true)` call)\n  Finding: The `own` flag that decides \"this start was made for the continue alone\" is derived from `needsConversation`, which is also true for starts caused by a user message. The only thing preventing a double-send (user message + continue in the same start) is the `pendingSends > 0` check. If a user message is ever written/flushed to the child before `launchChild` returns (e.g. a message that attaches to an in-flight start and is written synchronously before the spawn resolves), the guard fails and the continue is appended behind the user's message. The tests cover the join case via a hooked `taskView`, so the ordering is currently safe, but the invariant is implicit and fragile.\n  Suggestion: Pass an explicit \"continue start\" marker (e.g. a dedicated `cause: \"continue\"` or a boolean on the start options) instead of reusing `needsConversation`, so `own` cannot be true for a message-caused start by construction.\n\n- Category: bug | Severity: low\n  File: `server/src/chat/chat-continue.ts` (`prepare`)\n  Finding: When the flush fails, the `continued` count has already been incremented in the in-memory record (the `patch` runs before the flush attempt) and `ChatRefusal` is thrown. The comment says the start \"does not go on\", but the phantom increment can be persisted later by any unrelated record write, so a future restart sees a continue that never happened and the per-chat budget (2) shrinks without a continue.\n  Suggestion: On flush failure, roll the patch back (`continued: was`) before throwing, or only commit the incremented count after the flush succeeds.\n\n- Category: edge-case | Severity: low\n  File: `server/src/chat/chat-continue.ts` (`send` catch block)\n  Finding: If `writeLine` throws without ending the session, the code returns after having added th […truncated]\n\n[openai] - **Category** spec · **Severity** high · `server/src/chat/chat-history-cutoff.ts:72`  \n  **Finding** The restart veto forgets a recorded user stop whenever a later assistant line or tool result appears. The live stop test already models Claude continuing to print after an interrupt. If the server is killed before the cleared mark reaches disk, the stale mark can restart a turn the user explicitly stopped.  \n  **Suggestion** Keep the stop latched in the history scan until a new turn begins. Add a restart test with a stale mark and a stop entry followed by late output from the same turn.\n\n- **Category** bug · **Severity** medium · `server/src/chat/chat-user-messages.ts:42`  \n  **Finding** The feed publishes the continuation line before the stdin write succeeds. A synchronous write error, an asynchronous pipe error, or an early exit can briefly tell the reader that the chat continued. The asynchronous failure test explicitly expects the line to appear before it is removed.  \n  **Suggestion** Keep the message in the confirmation ledger and publish its feed item when Claude confirms it. Assert that failed writes never emit a continuation row.\n\n- **Category** spec · **Severity** medium · `server/src/chat/chat-user-messages.ts:42`  \n  **Finding** A user who types the exact reserved text sees an ordinary bubble live and a continuation line after reload. Live insertion relies on the caller’s `continued` flag, while the history rebuild matches the text.  \n  **Suggestion** Apply the same exact-match rule on live insertion and rebuild. Track whether the server generated the message separately so a real user message still resets the continuation counter.\n\n- **Category** spec · **Severity** medium · `server/src/chat/chat-idle-and-version.test.ts:65`  \n  **Finding** The specification says an unreadable version keeps the unverified warning. The new test instead requires `chat_cli_unsupported`, which stops the chat before it can show that warning.  \n  **Suggestion** Ro […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T09:02:51.739880+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21",
+      "payload_sha256": "47f4e7e36fd998157c153112485f89b8cd840b7a38bbf24b0cf8cdfe81d7810a",
+      "payload_reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 3,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/chat/chat-continue.ts:91",
+              "line": null,
+              "finding": "Stated limit (1). The line is hidden only when the write fails synchronously. ChatProcess.write reports a broken pipe later, through the stdin write callback or the stream 'error' event, which goes to fault -> onFault. onFault ends the session and kills the child but leaves the continued item visible, so the chat says 'Continued after a restart' although Claude was never told. The spec sentence has no 'fails at once' limit. The only test, 'shows no line when the message cannot be written', makes write() throw synchronously. Fix: on a fault, or an end before the CLI confirmed the message, hide the unconfirmed continued item, and test the asynchronous error. Otherwise have the spec item limited explicitly. — spec: .shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L64 (binding item 7: 'A failed write shows no line.') and .shipwright/planning/01-adopted/spec.md:L2411 (the line says that the chat continued)",
+              "suggestion": ".shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L64 (binding item 7: 'A failed write shows no line.') and .shipwright/planning/01-adopted/spec.md:L2411 (the line says that the chat continued)",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "server/src/chat/chat-manager.ts:183",
+              "line": null,
+              "finding": "Stated limits (2) and (3). When 'Connect now' is refused, by the blocker check or by ensureProcess after prepare() has already counted, startForRemote reports the refusal but does not drop the pending token. The automatic reconnect then makes a second attempt for the same interruption. If the first attempt failed after prepare(), the count rises twice for one interruption. That uses up the limit of 2 with a single continue sent, so the next interruption is not continued. At most one message is still sent, but the 'any gate refuses' and 'one attempt' rules are not implemented as written. Fix: consume the token on every refusal of a start made for the continue. If a refused click should deliberately keep the automatic attempt, amend item 4 and make the count rise only once per interruption. — spec: .shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L61 (binding item 4: 'One attempt per interruption. The mark is consumed when the message is sent and also when any gate refuses or a round is skipped') and L63 (item 6: Connect now goes 'through the same one-shot path')",
+              "suggestion": ".shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L61 (binding item 4: 'One attempt per interruption. The mark is consumed when the message is sent and also when any gate refuses or a round is skipped') and L63 (item 6: Connect now goes 'through the same one-shot path')",
+              "source": "spec-reviewer"
+            },
+            {
+              "severity": null,
+              "category": "missing",
+              "file": "server/src/chat/chat-continue-reconnect.test.ts:117",
+              "line": null,
+              "finding": "The code for this criterion is present, but no test proves it for a chat with a running turn in these parts: (a) No place under the process limit: the test 'sends nothing when no place is free, and takes the marked chat first' gives the only place to the marked chat and refuses the unmarked one, so a marked chat is never refused for the limit. (b) Three own ends in a row: only tested in chat-reconnect-resting.test.ts, with entries that have no turn mark. (c) After a refused continue, no test checks that the chat shows its turn as interrupted (meta.interrupted). (d) After a refused continue, no test checks that the user's next message resumes the chat without the continue text. The held-session and loop-guard refusals are tested. Fix: add FR-01.86 tests for (a) to (d). — spec: .shipwright/planning/01-adopted/spec.md:L2412 (added criterion: a running turn that cannot be started) and .shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L44 (Tests: 'every gate refuses without sending')",
+              "suggestion": ".shipwright/planning/01-adopted/spec.md:L2412 (added criterion: a running turn that cannot be started) and .shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L44 (Tests: 'every gate refuses without sending')",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-24T06:51:18.135024+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"cc75617c94fcf162d7a10941ccd7a23aca615215\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L64 (binding item 7: 'A failed write shows no line.') and .shipwright/planning/01-adopted/spec.md:L2411 (the line says that the chat continued)\",\"divergence\":\"Stated limit (1). The line is hidden only when the write fails synchronously. ChatProcess.write reports a broken pipe later, through the stdin write callback or the stream 'error' event, which goes to fault -> onFault. onFault ends the session and kills the child but leaves the continued item visible, so the chat says 'Continued after a restart' although Claude was never told. The spec sentence has no 'fails at once' limit. The only test, 'shows no line when the message cannot be written', makes write() throw synchronously. Fix: on a fault, or an end before the CLI confirmed the message, hide the unconfirmed continued item, and test the asynchronous error. Otherwise have the spec item limited explicitly.\",\"diff_location\":\"server/src/chat/chat-continue.ts:91\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L61 (binding item 4: 'One attempt per interruption. The mark is consumed when the message is sent and also when any gate refuses or a round is skipped') and L63 (item 6: Connect now goes 'through the same one-shot path')\",\"divergence\":\"Stated limits (2) and (3). When 'Connect now' is refused, by the blocker check or by ensureProcess after prepare() has already counted, startForRemote reports the refusal but does not drop the pending token. The automatic reconnect then makes a second attempt for the same interruption. If the first attempt failed after prepare(), the count rises twice for one interruption. That uses up the limit of 2 with a single continue sent, so the next interruption is not continued. At most one message is still sent, but the 'any gate refuses' and 'one attempt' rules are not implemented as written. Fix: consume the token on every refusal of a start made for the continue. If a refused click should deliberately keep the automatic attempt, amend item 4 and make the count rise only once per interruption.\",\"diff_location\":\"server/src/chat/chat-manager.ts:183\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/01-adopted/spec.md:L2412 (added criterion: a running turn that cannot be started) and .shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L44 (Tests: 'every gate refuses without sending')\",\"divergence\":\"The code for this criterion is present, but no test proves it for a chat with a running turn in these parts: (a) No place under the process limit: the test 'sends nothing when no place is free, and takes the marked chat first' gives the only place to the marked chat and refuses the unmarked one, so a marked chat is never refused for the limit. (b) Three own ends in a row: only tested in chat-reconnect-resting.test.ts, with entries that have no turn mark. (c) After a refused continue, no test checks that the chat shows its turn as interrupted (meta.interrupted). (d) After a refused continue, no test checks that the user's next message resumes the chat without the continue text. The held-session and loop-guard refusals are tested. Fix: add FR-01.86 tests for (a) to (d).\",\"diff_location\":\"server/src/chat/chat-continue-reconnect.test.ts:117\",\"kind\":\"missing\"}],\"summary\":\"REJECT with 3 divergences: a write that fails asynchronously leaves the 'Continued' line (item 7); a refused 'Connect now' does not use up the one attempt and can count one interruption twice (item 4, stated limits 2 and 3); the 'cannot be started' criterion is only partly proven by tests. The other three criteria (Remote Control reconnect, continue whatever the Remote Control choice, no notice for a newer version) are implemented and have FR-01.86 tests. Binding items 1, 2, 3, 5, 6 (user's m […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "cc75617c94fcf162d7a10941ccd7a23aca615215",
+          "payload_sha256": "e0b55d4860635cd4fae1d2c1a0d5069c10d8e26de7045e18ed44eb1b04421da6",
+          "payload_reviewed_commit": "cc75617c94fcf162d7a10941ccd7a23aca615215",
+          "rejection_reply": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"cc75617c94fcf162d7a10941ccd7a23aca615215\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L64 (binding item 7: 'A failed write shows no line.') and .shipwright/planning/01-adopted/spec.md:L2411 (the line says that the chat continued)\",\"divergence\":\"Stated limit (1). The line is hidden only when the write fails synchronously. ChatProcess.write reports a broken pipe later, through the stdin write callback or the stream 'error' event, which goes to fault -> onFault. onFault ends the session and kills the child but leaves the continued item visible, so the chat says 'Continued after a restart' although Claude was never told. The spec sentence has no 'fails at once' limit. The only test, 'shows no line when the message cannot be written', makes write() throw synchronously. Fix: on a fault, or an end before the CLI confirmed the message, hide the unconfirmed continued item, and test the asynchronous error. Otherwise have the spec item limited explicitly.\",\"diff_location\":\"server/src/chat/chat-continue.ts:91\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L61 (binding item 4: 'One attempt per interruption. The mark is consumed when the message is sent and also when any gate refuses or a round is skipped') and L63 (item 6: Connect now goes 'through the same one-shot path')\",\"divergence\":\"Stated limits (2) and (3). When 'Connect now' is refused, by the blocker check or by ensureProcess after prepare() has already counted, startForRemote reports the refusal but does not drop the pending token. The automatic reconnect then makes a second attempt for the same interruption. If the first attempt failed after prepare(), the count rises twice for one interruption. That uses up the limit of 2 with a single continue sent, so the next interruption is not continued. At most one message is still sent, but the 'any gate refuses' and 'one attempt' rules are not implemented as written. Fix: consume the token on every refusal of a start made for the continue. If a refused click should deliberately keep the automatic attempt, amend item 4 and make the count rise only once per interruption.\",\"diff_location\":\"server/src/chat/chat-manager.ts:183\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/01-adopted/spec.md:L2412 (added criterion: a running turn that cannot be started) and .shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L44 (Tests: 'every gate refuses without sending')\",\"divergence\":\"The code for this criterion is present, but no test proves it for a chat with a running turn in these parts: (a) No place under the process limit: the test 'sends nothing when no place is free, and takes the marked chat first' gives the only place to the marked chat and refuses the unmarked one, so a marked chat is never refused for the limit. (b) Three own ends in a row: only tested in chat-reconnect-resting.test.ts, with entries that have no turn mark. (c) After a refused continue, no test checks that the chat shows its turn as interrupted (meta.interrupted). (d) After a refused continue, no test checks that the user's next message resumes the chat without the continue text. The held-session and loop-guard refusals are tested. Fix: add FR-01.86 tests for (a) to (d).\",\"diff_location\":\"server/src/chat/chat-continue-reconnect.test.ts:117\",\"kind\":\"missing\"}],\"summary\":\"REJECT with 3 divergences: a write that fails asynchronously leaves the 'Continued' line (item 7); a refused 'Connect now' does not use up the one attempt and can count one interruption twice (item 4, stated limits 2 and 3); the 'cannot be started' criterion is only partly proven by tests. The other three criteria (Remote Control reconnect, continue whatever the Remote Control choice, no notice for a newer version) are implemented and have FR-01.86 tests. Binding items 1, 2, 3, 5, 6 (user's message wins), 8, 9, 10, 11, 12, 13 and 14 match the code. Stated limit (4) is not a divergence: item 3 requires the count to be written before the message is sent, and the existing rule already starts nothing when the round cannot be recorded. Stated limit (5) is not a divergence: the browser spec covers the flow the spec asks for, including a finished turn that stays resting. No out-of-scope behaviour found. This was a read-only review; no tests were run. Code-reviewer not invoked.\"}"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-24T07:18:26.740304+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "fff377a859cfbe07a520f76a9d70dfee52e7a851",
+          "payload_sha256": "b65f32a3fd95605cdeb9d1e023c281218dee9b4da62543dfc7e9ef44ea9207ef",
+          "payload_reviewed_commit": "fff377a859cfbe07a520f76a9d70dfee52e7a851"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T23:24:48.421799+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T23:24:48.916253+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

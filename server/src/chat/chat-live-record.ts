@@ -1,7 +1,7 @@
 /*
  * chat-live-record.ts — what a restart must know about the chats (FR-01.86, iterate-2026-12-22-chat-stays-reachable, R-1): the
  * chats with a running Claude process, and those whose process ended by itself while Remote Control was wanted (wish, permission mode, model, pid and start time of the child), every chat's own Remote
- * Control choice, when the server was last known alive, and the times of the last reconnect rounds. Task ids and these values
+ * Control choice, whether a turn was running (and when it was continued without the user), when the server was last known alive, and the times of the last reconnect rounds. Task ids and these values
  * only. Written on state changes, never at shutdown, so a killed server leaves the truth behind.
  *
  * The wanted state is held in memory and written WHOLE each time (locked, temp file and rename, DO-NOT #6), so a later write
@@ -14,6 +14,7 @@ import { readFileSync, renameSync } from "node:fs";
 import path from "node:path";
 
 import { updateJson, type Lock } from "../core/reminder-mail/json-store.js";
+import { continueTimes } from "./chat-continue-limit.js";
 
 export interface LiveChat {
   /** Remote Control is wanted: the chat's own choice if it made one, else the setting. */
@@ -28,6 +29,10 @@ export interface LiveChat {
   aliveAt: number;
   /** How often in a row its process ended by itself with no message of the user in between; 0 when a file holds none. */
   exits: number;
+  /** A turn was running (set at the CLI's start line); absent: none. */
+  turn?: boolean;
+  /** The times of the automatic continues since the last real message of the user (chat-continue-limit.ts); absent: none. */
+  continuedAt?: number[];
 }
 
 export interface LiveState {
@@ -56,7 +61,9 @@ function normalize(raw: unknown): LiveState {
   if (isMap(raw.choices)) for (const [id, v] of Object.entries(raw.choices)) if (typeof v === "boolean") out.choices[id] = v;
   for (const [id, v] of Object.entries(raw.chats as Record<string, unknown>)) {
     if (!isMap(v) || typeof v.wish !== "boolean") continue;
-    out.chats[id] = { wish: v.wish, mode: text(v.mode), model: text(v.model), pid: typeof v.pid === "number" ? v.pid : null, procStart: text(v.procStart), aliveAt: typeof v.aliveAt === "number" ? v.aliveAt : out.aliveAt, exits: count(v.exits) };
+    const aliveAt = typeof v.aliveAt === "number" ? v.aliveAt : out.aliveAt;
+    const times = continueTimes(v.continuedAt, v.continued, aliveAt);
+    out.chats[id] = { wish: v.wish, mode: text(v.mode), model: text(v.model), pid: typeof v.pid === "number" ? v.pid : null, procStart: text(v.procStart), aliveAt, exits: count(v.exits), ...(v.turn === true ? { turn: true } : {}), ...(times.length > 0 ? { continuedAt: times } : {}) };
   }
   return out;
 }
@@ -98,7 +105,7 @@ function load(file: string, read: (file: string) => string, waitMs: number): { r
 export class ChatLiveRecord {
   private tail: Promise<void> = Promise.resolve();
   private readonly state: LiveState;
-  private readonly now: () => number;
+  readonly now: () => number;
   /** A file is there and is not a record: it was read as empty. */
   readonly unreadable: boolean;
   private aside: boolean;
@@ -166,7 +173,7 @@ export class ChatLiveRecord {
   rest(taskId: string): void {
     this.change((s) => {
       const chat = s.chats[taskId];
-      if (chat) Object.assign(chat, { pid: null, procStart: null, exits: chat.exits + 1, aliveAt: this.now() });
+      if (chat) Object.assign(chat, { pid: null, procStart: null, turn: undefined, exits: chat.exits + 1, aliveAt: this.now() });
     });
   }
 

@@ -12,6 +12,8 @@ export type ControlKind = "model" | "mode" | "interrupt";
 export class ChatControls {
   /** Request id -> what it changes. */
   private readonly pending = new Map<string, ControlKind>();
+  /** The user stopped the running turn: set when the interrupt is written, dropped at the result or the next start line. */
+  stopped = false;
 
   /** The CLI's answer to a control request of ours; undefined when it was not one we track (the echo of a response). */
   take(requestId: string): ControlKind | undefined {
@@ -24,14 +26,16 @@ export class ChatControls {
   get interruptOutstanding(): boolean { return Array.from(this.pending.values()).includes("interrupt"); }
 
   clearInterrupts(): void {
+    this.stopped = false;
     for (const [id, k] of this.pending) if (k === "interrupt") this.pending.delete(id);
   }
 
-  clear(): void { this.pending.clear(); }
+  clear(): void { this.pending.clear(); this.stopped = false; }
 
   interrupt(): string {
     const id = `int-${randomUUID()}`;
     this.pending.set(id, "interrupt");
+    this.stopped = true;
     return encodeInterrupt(id);
   }
 

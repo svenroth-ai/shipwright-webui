@@ -7,9 +7,13 @@
  * raised in it are marked so nobody approves a tool call without seeing where the instruction came from.
  * The announced set holds ANNOUNCED ids, oldest dropped first; an id leaves it on `completed`.
  */
+import { opensAsDelivery } from "./chat-history-queued.js";
 import type { CliEvent } from "./chat-protocol.js";
 
 const ANNOUNCED = 64;
+
+/** Whether such a line is the user's own message: an origin it names decides; without one, how its text opens. */
+export const fromTheUser = (ev: Extract<CliEvent, { kind: "user_replay" }>): boolean => (ev.origin !== undefined ? ev.origin === "human" : !opensAsDelivery(ev.text ?? ""));
 
 export class RemoteTurn {
   private readonly announced = new Set<string>();

@@ -1,0 +1,112 @@
+{
+  "run_id": "iterate-2026-12-24-chat-continue-after-restart",
+  "date": "2026-12-24T09:03:04.117870Z",
+  "event_at": "2026-12-24T08:49:27.025190+00:00",
+  "type": "change",
+  "complexity": "medium",
+  "branch": "iterate/chat-continue-after-restart",
+  "spec": ".shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-24-chat-continue-after-restart",
+  "exemptions": {
+    "count": 1,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-idle-and-version.test.ts::shows one quiet line naming both versions for a newer one, nothing for the tested one::FR-01.86",
+        "reason_code": "tag-misfit"
+      }
+    ]
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "AC117 After a server restart a chat whose turn was cut off continues by itself, whatever its Remote Control choice; a chat with Remote Control on and no open turn is started without a message; one with it off and no open turn is not started",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-reconnect.test.ts (does not start... off whose turn had finished; starts... on... without a message); client/e2e/flows/chat-continue-after-restart.spec.ts (real restart, chromium, mobile-chromium, tablet-touch)"
+      },
+      {
+        "behavior": "AC122 The chat shows nothing about the version when the installed Claude Code is newer than the tested one; an unreadable version is still refused and another difference still warns",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-idle-and-version.test.ts (says nothing for a newer version; still refuses a version it cannot read; keeps the warning for a version that differs otherwise)"
+      },
+      {
+        "behavior": "New AC The continued turn shows one muted line instead of a message bubble, live and after a reload, also from another device",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-history.test.ts; chat-continue-safety.test.ts (show as the line at once; from another device); client/src/components/chat/ChatFeed.continued.test.tsx; visual review receipt"
+      },
+      {
+        "behavior": "New AC When the chat cannot be started nothing is sent, the turn shows as interrupted and the user's next message continues without the continue text",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-refusal.test.ts (refused by a gate; shows its turn as interrupted; is resumed by the user's next message without the continue text)"
+      },
+      {
+        "behavior": "The mark for an open turn is set at the CLI's init line, dropped at the result and at the user's stop, kept at a server shutdown and written only when it flips",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-mark.test.ts (7 tests)"
+      },
+      {
+        "behavior": "A session still held by a live earlier process is not resumed; the round waits a bounded time and gives up",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-safety.test.ts (does not resume a session that a registered process holds; while the earlier child lives); chat-continue-reconnect.test.ts (waits for a live earlier process; stays held)"
+      },
+      {
+        "behavior": "Automatic continues are bounded: at most 2 within 60 minutes and 6 in total, cleared only by a real message of the user",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-reconnect.test.ts (at most twice in a row; keeps the count after a finished turn; starts the count again with a real message); chat-continue-doubt.test.ts (time in the future; number of an earlier build)"
+      },
+      {
+        "behavior": "A message or a stop of the user during the wait wins: the message is delivered alone and no continue goes out",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-safety.test.ts (still delivers the message of the user that waits for the start; starts nothing without a waiting message); chat-continue-reconnect.test.ts (user's message starts the chat first; joins the start)"
+      },
+      {
+        "behavior": "The line is published only once the CLI confirmed the message; a failed write shows no line and is logged",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-reconnect.test.ts (shows no line when the message cannot be written); chat-continue-refusal.test.ts (logs write_failed; keeps the line once the CLI has replayed)"
+      },
+      {
+        "behavior": "Connect now continues an open turn once and never a chat whose automatic start was refused",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-reconnect.test.ts (is continued by Connect now, once); chat-continue-refusal.test.ts (sends nothing on a later Connect now); chat-continue-doubt.test.ts (not resumed by Connect now)"
+      },
+      {
+        "behavior": "A user's stop is remembered until the next user message, also when late output follows",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-mark.test.ts (dropped as soon as the user's stop is written, stays off while the CLI still prints)"
+      },
+      {
+        "behavior": "A launch's start text takes the place of the continue only when it was really sent; lines announced by Claude itself do not count as user messages",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-doubt.test.ts (takes it when the start text of a launch is refused; keeps it when a launch finds a conversation; leaves the mark of that chat's new turn)"
+      },
+      {
+        "behavior": "A text that only mentions the fixed continue sentence stays a normal user message",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-continue-history.test.ts (leaves a message that only mentions it alone)"
+      },
+      {
+        "behavior": "An unwatched chat is ended after 24 hours by default and the environment variable still overrides it",
+        "disposition": "tested",
+        "evidence": "server/src/chat/chat-idle-and-version.test.ts (is 24 hours by default; ends an unwatched chat after 24 hours, not before)"
+      }
+    ],
+    "counts": {
+      "testable": 14,
+      "tested": 14,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/chat-continue-after-restart.spec.ts flows/chat-restart-reconnect.spec.ts flows/chat-turn-interrupted.spec.ts flows/chat-take-back.spec.ts flows/chat-remote.spec.ts flows/chat-remote-start.spec.ts flows/chat-history-after-restart.spec.ts flows/chat-progress.spec.ts --project=chromium --project=mobile-chromium --project=tablet-touch",
+    "exit_code": 0,
+    "tests_run": 58,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-continue-after-restart\\.shipwright\\runs\\iterate-2026-12-24-chat-continue-after-restart\\surface_verification.log",
+    "timestamp": "2026-12-24T08:32:31.115Z",
+    "attempts": 1
+  }
+}

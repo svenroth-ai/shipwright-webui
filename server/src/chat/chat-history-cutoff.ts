@@ -19,6 +19,8 @@ export class CutOffState {
   private unrepliedBeforeUser = false;
   private ended = false; // the latest assistant line of the main chain ended the turn
   private endedBeforeUser = false;
+  private userStopped = false; // the user stopped the turn; only the next message of the user lifts it
+  private userStoppedBeforeUser = false;
   private endedId = ""; // the message that ended it: its other blocks come one line each
   private readonly local = new Set<number>(); // indexes of the user items that are a local command which printed
 
@@ -28,6 +30,8 @@ export class CutOffState {
   userAdded(): void {
     this.unrepliedBeforeUser = this.unreplied;
     this.endedBeforeUser = this.ended;
+    this.userStoppedBeforeUser = this.userStopped;
+    this.userStopped = false;
     this.unreplied = false;
     this.ended = false;
   }
@@ -40,6 +44,7 @@ export class CutOffState {
     this.local.add(i);
     this.unreplied ||= this.unrepliedBeforeUser; // a step's result may have come in between
     this.ended ||= this.endedBeforeUser;
+    this.userStopped ||= this.userStoppedBeforeUser;
   }
 
   toolResult(): void {
@@ -48,7 +53,13 @@ export class CutOffState {
   }
 
   /** The user stopped the turn (that reads as its own notice): no result is waiting any more. */
-  stopped(): void { this.unreplied = false; }
+  stopped(): void {
+    this.unreplied = false;
+    this.userStopped = true;
+  }
+
+  /** Positive evidence that the last turn ended: Claude ended it, or the user stopped it (Claude still prints after a stop). */
+  get finished(): boolean { return this.ended || this.userStopped; }
 
   /**
    * One assistant line. The latest one decides whether the turn has ended: Claude goes on after `end_turn` without a

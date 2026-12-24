@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "- **Category** spec \u00b7 **Severity** high \u00b7 `server/src/chat/chat-history-cutoff.ts:72`  \n  **Finding** The restart veto forgets a recorded user stop whenever a later assistant line or tool result appears. The live stop test already models Claude continuing to print after an interrupt. If the server is killed before the cleared mark reaches disk, the stale mark can restart a turn the user explicitly stopped.  \n  **Suggestion** Keep the stop latched in the history scan until a new turn begins. Add a restart test with a stale mark and a stop entry followed by late output from the same turn.\n\n- **Category** bug \u00b7 **Severity** medium \u00b7 `server/src/chat/chat-user-messages.ts:42`  \n  **Finding** The feed publishes the continuation line before the stdin write succeeds. A synchronous write error, an asynchronous pipe error, or an early exit can briefly tell the reader that the chat continued. The asynchronous failure test explicitly expects the line to appear before it is removed.  \n  **Suggestion** Keep the message in the confirmation ledger and publish its feed item when Claude confirms it. Assert that failed writes never emit a continuation row.\n\n- **Category** spec \u00b7 **Severity** medium \u00b7 `server/src/chat/chat-user-messages.ts:42`  \n  **Finding** A user who types the exact reserved text sees an ordinary bubble live and a continuation line after reload. Live insertion relies on the caller\u2019s `continued` flag, while the history rebuild matches the text.  \n  **Suggestion** Apply the same exact-match rule on live insertion and rebuild. Track whether the server generated the message separately so a real user message still resets the continuation counter.\n\n- **Category** spec \u00b7 **Severity** medium \u00b7 `server/src/chat/chat-idle-and-version.test.ts:65`  \n  **Finding** The specification says an unreadable version keeps the unverified warning. The new test instead requires `chat_cli_unsupported`, which stops the chat before it can show that warning.  \n  **Suggestion** Route an unreadable version to the unverified warning and test that the chat starts. Keep the minimum-version refusal for versions that can be read and are below the minimum.\n\n**Overall assessment** Ship-with-fixes. The stop-veto defect can restart work the user explicitly interrupted, and the feed and version behavior also need corrections. This was a static review of the supplied diff because workspace commands were blocked.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "## Findings\n\n- Category: bug | Severity: medium\n  File: `server/src/chat/chat-continue.ts` (`send`) / `server/src/chat/chat-manager.ts` (the `continues.send(e, opts.needsConversation === true)` call)\n  Finding: The `own` flag that decides \"this start was made for the continue alone\" is derived from `needsConversation`, which is also true for starts caused by a user message. The only thing preventing a double-send (user message + continue in the same start) is the `pendingSends > 0` check. If a user message is ever written/flushed to the child before `launchChild` returns (e.g. a message that attaches to an in-flight start and is written synchronously before the spawn resolves), the guard fails and the continue is appended behind the user's message. The tests cover the join case via a hooked `taskView`, so the ordering is currently safe, but the invariant is implicit and fragile.\n  Suggestion: Pass an explicit \"continue start\" marker (e.g. a dedicated `cause: \"continue\"` or a boolean on the start options) instead of reusing `needsConversation`, so `own` cannot be true for a message-caused start by construction.\n\n- Category: bug | Severity: low\n  File: `server/src/chat/chat-continue.ts` (`prepare`)\n  Finding: When the flush fails, the `continued` count has already been incremented in the in-memory record (the `patch` runs before the flush attempt) and `ChatRefusal` is thrown. The comment says the start \"does not go on\", but the phantom increment can be persisted later by any unrelated record write, so a future restart sees a continue that never happened and the per-chat budget (2) shrinks without a continue.\n  Suggestion: On flush failure, roll the patch back (`continued: was`) before throwing, or only commit the incremented count after the flush succeeds.\n\n- Category: edge-case | Severity: low\n  File: `server/src/chat/chat-continue.ts` (`send` catch block)\n  Finding: If `writeLine` throws without ending the session, the code returns after having added the `continued` user item and consumed the token, but the item is neither taken back nor removed \u2014 it stays in the feed as a visible \"Continued after a restart\" line even though the CLI was never told. The `ended()` hiding path only runs at session end. The refusal test covers the session-ended variant, not a throw-with-live-session variant.\n  Suggestion: In the catch, patch the just-added item to `takenBack: \"hidden\"` (the same mechanism `ended()` uses) whenever the session is still live.\n\n- Category: edge-case | Severity: low\n  File: `server/src/chat/chat-restart-reconnect.ts` (`untilFree` / crowded ordering)\n  Finding: `crowded` compares `running.length` against the limit, but the marked-first ordering is only applied when crowded; and `untilFree` runs inside `attempt` concurrently for multiple marked chats, each polling `holder` \u2014 a marked chat that waits the full `QUIET_CAP_MS` holds its slot in the first `Promise.all`, so unmarked running chats (Remote Control on, no turn) can be starved behind it. This matches the intended priority, but if `holder` throws the loop counts `.catch(() => \"error\")` as \"not free\" and keeps waiting the full cap, delaying the whole group on a transient probe error.\n  Suggestion: Consider treating a probe error as non-fatal for the *group* (e.g. proceed after one error rather than burning the full cap), or at least confirm the cap is short enough not to delay ordinary reconnects unacceptably.\n\n## Positive notes\n\n- Spec coverage is thorough: mark set/clear on every named path (init, result, user stop latch, own-end grace, shutdown keeps it), the log veto with its four cases, per-chat bound of 2 written before the send, loop-guard counting, mark consumption on every refusal path (including refused \"Connect now\" and skipped rounds), the bounded wait for a live earlier child, remote-off gating with both named tests, version-notice removal with all four verdict cases, and the rebuild mapping via exact-match `CONTINUE_TEXTS`. The tests are behavioral (argv checks, sent-stdin content, on-disk record assertions, gate refusals), not just call-and-hope; error paths are well covered.\n- No security concerns: the continue text is a fixed constant, the record file holds only ids/booleans, no untrusted input reaches a sensitive sink.\n- The `newerCli` removal is clean: field, import, and sole consumer all removed together; the \"newer\" verdict still doesn't fall into the unverified warning.\n\nThe medium finding is a fragility, not a demonstrable failure with the current code paths; everything else is refinements.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-24-chat-continue-after-restart",
+    "at": "2026-12-24T07:18:56.177932+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}
