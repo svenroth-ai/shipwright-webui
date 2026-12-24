@@ -23,9 +23,23 @@ async function sessionOf(request: APIRequestContext, taskId: string): Promise<st
   const body = (await (await request.get(`/api/external/tasks/${taskId}`)).json()) as { sessionUuid?: string; task?: { sessionUuid: string } };
   return (body.task?.sessionUuid ?? body.sessionUuid)!;
 }
+/**
+ * The loop guard skips a reconnect after three rounds within ten minutes, and every spec shares one server record. So this spec
+ * starts from no rounds and leaves none behind: the file is rewritten and the server, which holds the rounds in memory, restarted.
+ */
+async function forgetRounds() {
+  const file = path.join(os.homedir(), ".shipwright-webui", `chat-live-${process.env.PORT}.json`);
+  const raw = await readHome(".shipwright-webui", `chat-live-${process.env.PORT}.json`);
+  if (raw) await fs.writeFile(file, JSON.stringify({ ...(JSON.parse(raw) as object), rounds: [] }), "utf8");
+}
 const LINE = "Continued after a restart of the Command Center.";
 
 test.describe("a turn cut off by a restart of the Command Center", () => {
+  test.afterEach(async ({ request }) => {
+    await forgetRounds();
+    expect((await request.post("/__e2e/restart-server")).status()).toBe(204);
+  });
+
   // @covers FR-01.86
   test("continues by itself with one muted line; a finished turn does not", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
     test.setTimeout(240_000);
@@ -41,6 +55,7 @@ test.describe("a turn cut off by a restart of the Command Center", () => {
         await expect.poll(async () => (await entryOf(runId))?.turn).toBe(true);
         await page.goto("about:blank"); // nobody is watching while the server is away
 
+        await forgetRounds();
         expect((await request.post("/__e2e/restart-server")).status()).toBe(204);
         // The chat waits until its session file, written just before the restart, has been quiet for 30 s.
         await expect.poll(() => startsOf(run), { timeout: 90_000 }).toEqual(["new", "resume"]);
