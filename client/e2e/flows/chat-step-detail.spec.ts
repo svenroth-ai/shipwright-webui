@@ -1,6 +1,7 @@
 /*
  * chat-step-detail.spec.ts — the detail of one step: in the panel beside the chat where there is one, else in
- * place under the line (FR-01.86). The CLI is the scripted stand-in fake-claude.mjs (prompts `team`, `big`).
+ * place under the line (FR-01.86). The CLI is the scripted stand-in fake-claude.mjs (prompts `team`, `big`; the title
+ * "[slow-team]" keeps the team's agent running).
  */
 import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs/promises";
@@ -39,6 +40,8 @@ test.describe("chat step detail", () => {
   test("the strip opens a running agent's step; its result arrives while selected; a shell command in the same group", async ({ page, request }) => {
     test.setTimeout(150_000);
     await withChatTask(request, "Chat step team", true, async (taskId) => {
+      // The strip opens the step only while the Agents window does not know the agent: keep its list unread.
+      await page.route("**/session-info*", (route) => route.abort());
       await open(page, taskId);
       await say(page, "team");
       await expect(page.getByTestId("chat-running-agent")).toBeVisible({ timeout: 20_000 });
@@ -72,6 +75,39 @@ test.describe("chat step detail", () => {
     });
   });
 
+  // @covers FR-01.86
+  test("the running agent above the message field opens the Agents window on that agent, at both places, and gets the focus back; a phone shows its step", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+    test.skip(test.info().project.name === "tablet-touch", "desktop and phone widths");
+    test.setTimeout(150_000);
+    await withChatTask(request, "Chat agent window [slow-team]", true, async (taskId) => {
+      await open(page, taskId);
+      await say(page, "team");
+      const entry = page.getByTestId("chat-running-agent").getByTestId("chat-running-open");
+      await expect(entry).toBeVisible({ timeout: 20_000 });
+      await page.reload(); // the window's list is read when the page loads: it now knows the running agent
+      await expect(entry).toBeVisible({ timeout: 15_000 });
+      const win = page.getByTestId("agents-window");
+      if (phone()) { // no Agents window is on screen beside the chat on a phone: the step is shown, as before
+        await entry.click();
+        await expect(page.getByTestId("chat-feed").getByTestId("chat-step-detail")).toBeVisible();
+        await expect(win).toHaveCount(0);
+        return;
+      }
+      const throughEntry = async () => {
+        await expect(page.getByTestId("agents-bar-button").filter({ visible: true })).toContainText("1 agent running", { timeout: 15_000 });
+        await entry.click();
+        await expect(win).toBeVisible();
+        await expect(win.getByTestId("agent-detail")).toHaveAttribute("data-agent-id", "agentteam1");
+        await expect(page.getByTestId("chat-step-detail")).toHaveCount(0); // the window instead of the step, not both
+        await page.keyboard.press("Escape");
+        await expect(win).toBeHidden();
+        await expect(entry).toBeFocused();
+      };
+      await throughEntry(); // Files & Chat
+      await page.getByTestId("mission-tab-mission").click();
+      await throughEntry(); // Mission
+    });
+  });
   // @covers FR-01.86
   test("on the desktop the detail is on the right in both tabs and follows the chat; elsewhere it is in place", async ({ page, request }) => {
     test.setTimeout(150_000);

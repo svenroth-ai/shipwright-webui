@@ -13,7 +13,7 @@
 //   die        exits with code 3 mid-turn        split   a text turn with a multi-byte character cut across two writes
 //   agent      plays one agent task (status lines of the real CLI, constructed from the field lists), ~2 s while it runs
 //   shell      leaves a background shell running after the turn   shellstop  the shell ends (an empty background list)
-//   team       a background shell and an agent in one activity group; the agent runs ~6 s and has its own transcript file
+//   team       a background shell and an agent in one activity group; the agent runs ~6 s ("[slow-team]" in the title: ~30 s) and has its own transcript file
 //   elsewhere  a Write permission request that is decided elsewhere after ~2.5 s (control_cancel_request); the turn goes on
 //   publish    a repository change, two pull request lines and a notice (each sent twice), then a reply
 // A user line with a `uuid` goes through the CLI's queue (fake-claude-queue.mjs, which also holds the words `hold` and `pickup`, the cancel and its title switches).
@@ -206,7 +206,7 @@ async function turn(text, uuid) {
     recordAgent("agentteam1", [{ type: "tool_use", id: "toolu_sub_1", name: "Read", input: { file_path: "README.md" } }]);
     out({ type: "system", subtype: "task_started", task_id: "agentteam1", tool_use_id: agentTool, description: "Check the readme", subagent_type: "general-purpose", is_backgrounded: false, task_type: "local_agent", prompt: input.prompt });
     out({ type: "system", subtype: "task_progress", task_id: "agentteam1", tool_use_id: agentTool, description: "Check the readme", usage: { total_tokens: 1200, tool_uses: 1, duration_ms: 500 }, last_tool_name: "Read" });
-    await sleep(6000);
+    await sleep((flag("--name") ?? "").includes("[slow-team]") ? 30_000 : 6000); // long enough for a browser test to reload and use the running agent
     out({ type: "system", subtype: "task_updated", task_id: "agentteam1", patch: { status: "completed", end_time: 1 } });
     out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: agentTool, content: "## Findings\n\n- **Setup** is described", is_error: false }] } });
     await say("The team is done.");
