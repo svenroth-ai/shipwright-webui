@@ -72,6 +72,8 @@ export class UserMessages {
   ended(): void {
     const neverRan = this.honoursUuids ? this.s.items.filter((i) => i.kind === "user" && i.queued === true && !i.remote).map((i) => i.id) : [];
     this.takeBack.processEnded(neverRan); // before the flags go: it decides on what still waited
+    // The server's continue message that was never confirmed (a failed write, an early end): no line says Claude was told.
+    for (const i of this.s.items) if (i.kind === "user" && i.continued && this.ledger.awaits(i.id)) this.s.patch(i.id, { takenBack: "hidden" });
     this.ledger.clear();
     for (const i of this.s.items) if (i.kind === "user" && i.queued) this.s.patch(i.id, { queued: false });
   }

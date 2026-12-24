@@ -62,6 +62,11 @@ export class ChatContinues {
     this.record()?.patch(taskId, { turn: undefined });
   }
 
+  /** A start of this chat was refused: if it was to carry the continue, that was the one attempt. */
+  refused(taskId: string): void {
+    if (this.pending.has(taskId)) this.drop(taskId);
+  }
+
   /** Directly before a start: a turn the log shows as ended is not continued. */
   async check(deps: LogDeps, taskId: string): Promise<void> {
     if (!this.pending.has(taskId) || !(await lastTurnEnded(deps, taskId)) || !this.pending.has(taskId)) return;
@@ -86,13 +91,9 @@ export class ChatContinues {
     try {
       writeLine(e, line);
     } catch {
-      /* the session is ended by writeLine */
+      return; // writeLine ended the session, which hides the unconfirmed line (chat-user-messages.ts); a later fault does the same
     }
-    if (e.session.isEnded) { // the write failed (a throw, or the pipe's fault handler): no line says the message went out
-      const item = [...e.session.items].reverse().find((i) => i.kind === "user" && i.continued);
-      if (item) e.session.patch(item.id, { takenBack: "hidden" });
-      return;
-    }
+    if (e.session.isEnded) return;
     e.remoteStart = undefined; // a working chat now: switching Remote Control off must not end it
     console.log(JSON.stringify({ level: "info", message: "chat continued after restart", taskId: e.taskId }));
   }

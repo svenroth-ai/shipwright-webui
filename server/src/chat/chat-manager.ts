@@ -180,9 +180,9 @@ export class ChatManager {
       // After the await: the chat may have been ended (a stop, a closed task), and the wish must still stand: a switch-off during it spawns nothing.
       const ended = e.discardOnExit || this.entries.get(taskId) !== e || (opts.cause === "restart" && this.lifecycle.skipsReconnect(taskId));
       const blocker = ended ? "start_cancelled" : (found ?? (this.remote.view(taskId).on || this.lifecycle.continues.has(taskId) ? null : "remote_off"));
-      if (blocker !== null) { opts.refused?.(blocker); this.dropIfIdle(e); return false; }
+      if (blocker !== null) { this.lifecycle.continues.refused(taskId); opts.refused?.(blocker); this.dropIfIdle(e); return false; }
     }
-    const started = await startForRemote({ entry: e, ensure: () => this.ensureProcess(e, { evict: false, needsConversation: true, cause: opts.cause ?? "remote" }), tidy: () => this.dropIfIdle(e), refused: opts.refused });
+    const started = await startForRemote({ entry: e, ensure: () => this.ensureProcess(e, { evict: false, needsConversation: true, cause: opts.cause ?? "remote" }), tidy: () => this.dropIfIdle(e), refused: (code) => { this.lifecycle.continues.refused(taskId); opts.refused?.(code); } });
     if (started && opts.cause === "restart") e.lastActivity = this.deps.now(); // the idle clock starts when the chat came back (R-4)
     return started;
   }
