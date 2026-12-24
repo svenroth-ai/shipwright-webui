@@ -96,3 +96,10 @@ Status: NOT yet built. The build waits for (a) the operator's typed confirmation
 ## External Plan Review
 - **Verdicts:** glm=approve · openai=revise
 - **Findings:** stale mark, durable clears (openai high, glm medium: items 1, 5, 10) · a successful start does not prove the continue was accepted; which message wins (openai high: items 6 and 7) · exact text attribution live versus reload (openai medium: item 11) · gate precedence for a stale record after a terminal handoff (openai medium: item 12, gates unchanged) · Remote Control off is a behaviour change with an order question under the limit (glm medium: items 9 and 13) · race with the user's own message (glm low: item 6).
+
+## Step 0 result (probe with the real Claude Code 2.1.357, model haiku, throwaway folder, 24 December 2026)
+The parent process spawned Claude Code as the chat engine does (stdin, stdout and stderr as pipes, no shell, hidden window) and was then ended the way the Windows deployment ends the server (`taskkill /F /PID <parent>`, without the tree).
+- **During a streaming answer:** the Claude process was gone within 1 second. The session log held the user's message and no answer.
+- **While a shell command ran (`sleep 40`):** the Claude process was gone within 1 second. The session log ended with the assistant's tool call and no tool result.
+- **Resume with `--resume` and the message "Continue where you stopped.":** after the unanswered tool call Claude ran the tool again, received its result and finished the turn; after the cut answer it wrote the answer again. Both turns ended with a normal result line.
+- **Consequences for the design:** a Claude process still alive after a deployment is the exception, so the bounded wait stays a guard and not the main path. An unanswered tool call needs no repair before the continue message. A tool that was running is run AGAIN by the continued turn; this goes into the stated limits (a command with side effects may run twice). Not probed: whether the shell command itself outlives the Claude process.
