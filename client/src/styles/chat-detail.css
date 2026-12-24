@@ -48,4 +48,5 @@
 .chat-result-pictures { padding: 0; align-items: center; }
 .chat-sent-line { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: var(--chat-muted); font-size: 14px; overflow-wrap: anywhere; min-width: 0; }
 .chat-sent-line svg { flex-shrink: 0; }
-.chat-sent-caption { display: block; white-space: pre-wrap; }
+/* Claude's caption is its own words, not part of a file's name line: the text colour, directly under the pictures. */
+.chat-sent-caption { display: block; white-space: pre-wrap; color: var(--chat-body); }
