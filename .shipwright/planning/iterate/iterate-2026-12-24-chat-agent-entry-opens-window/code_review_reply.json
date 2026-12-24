@@ -1,0 +1,51 @@
+{
+ "section": "iterate-2026-12-24-chat-agent-entry-opens-window",
+ "reviewed_commit": "e52bedb4280f21b4e5d387045145c234311cb1bf",
+ "verdict": "pass",
+ "previous_findings": [
+  {
+   "finding": "1 (medium): leaving the place during the scan selected the step",
+   "status": "resolved",
+   "evidence": "useMissionAgents.ts:153 answers 'left', ChatRunning.tsx:74 selects the step only on 'unknown'; test 'does nothing when the window's place is left while the scan runs'."
+  },
+  {
+   "finding": "2 (low): shownTask survived the unmount",
+   "status": "resolved",
+   "evidence": "Cleanup at useMissionAgents.ts:68, set again in the effect body, so StrictMode is safe; both the unmount and the StrictMode case are tested in useMissionAgents.openForFresh.test.tsx."
+  },
+  {
+   "finding": "3 (low): second scan after a successful rescan",
+   "status": "resolved",
+   "evidence": "useMissionAgents.ts:158-159 uses setOpenState on the fresh path; unit and browser tests assert one scan. A known agent still refreshes on open, as before."
+  },
+  {
+   "finding": "4 (low): a step picked in the feed during the scan was overridden",
+   "status": "resolved",
+   "evidence": "ChatRunning.tsx:63-65 compares the selection with the one at the click; test 'leaves a step picked in the conversation alone while the scan runs'."
+  },
+  {
+   "finding": "5 (low): the browser test's rescan wait proved little",
+   "status": "resolved",
+   "evidence": "chat-step-detail.spec.ts empties the list for every request before the click is armed and asserts exactly one request after it."
+  }
+ ],
+ "review": [
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/chat/ChatRunning.tsx",
+   "line": 60,
+   "finding": "The double-click guard is keyed by entry only, not by place. Click the entry on Files & Chat, switch to Mission while the scan runs, click the same entry there: the second click is ignored because the first attempt is still pending, and the first attempt then ends as 'left'. Neither window nor step opens and the user has to click again. Before this round the first attempt selected the step, so the click had some effect. It is only reachable while a scan is running.",
+   "suggestion": "Optional: store the place of the attempt (useLiveChatPlace) and ignore the second click only when key and place are both the same; otherwise the new click replaces the attempt."
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/components/external/agentsWindowSlot.test.tsx",
+   "line": 47,
+   "finding": "Leftover wording from earlier versions: the test name 'returns false when the host knows none of the ids' now asserts \"unknown\"; 'calls the latest openFor of a registered host' tests openForFresh; the comment at fake-claude.mjs:209 says the browser test reloads, which it no longer does.",
+   "suggestion": "Rename the two tests and drop 'reload and' from the fixture comment."
+  }
+ ],
+ "notes": "Neither new finding blocks. Checked by reading, no defect found: aria-busy is cleared on every outcome of the current attempt and moves with a replacing click; the 'left' outcome cannot fall through to the step; the type import between agentsWindowSlot.tsx and useMissionAgents.ts is type-only and creates no cycle; the focus return is set explicitly on both paths. Possible flake, not a finding: the exact request count in the browser test assumes the request caused by the task turning active has reached the route handler by the time 'In progress' is visible; if it arrives just after `clicked = true`, the count is 2. The Mission pass of the browser test still runs with a list that already knows the agent. conventions.md had no shipwright:architecture-rules block in round 1 and I did not re-read it. NOT CHECKED: I have read-only file tools; I ran no unit tests, typecheck, lint, browser tests or behaviour snapshot, and did not verify that the working copy equals the pin or that code2.diff is complete against main. I reviewed the merge of main only through that diff, not the merged main changes themselves. No external LLM review was run."
+}

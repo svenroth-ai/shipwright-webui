@@ -1,0 +1,1 @@
+- (iterate-2026-12-24-chat-agent-entry-opens-window) A browser test that reloads the page before the action under test can hide a stale-data defect: the reload refreshes exactly the list whose staleness is the bug. Make the stale state deterministic in the test (hold the old answer until the action) and prove the test fails without the fix.

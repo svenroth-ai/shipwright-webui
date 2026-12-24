@@ -1,0 +1,18 @@
+{
+ "items": [
+  {
+   "kind": "change",
+   "owner_fr": "FR-01.86",
+   "old_text": "Given a running agent shown above the message field, when the user selects it, then its step is shown with its task, what it is doing now, its recent steps and, once it has finished, what it returned.",
+   "new_text": "Given a running agent shown above the message field, when the user selects it, then the Agents window opens with that agent selected, the same window and the same view the info panel's agents entry opens, with its task, what it is doing now, its recent steps and, once it has finished, what it returned; when the window does not know the agent yet, its step is shown instead; and when the window is closed, the focus returns to the entry that was selected.",
+   "ac": "FR-01.86.AC133"
+  },
+  {
+   "kind": "change",
+   "owner_fr": "FR-01.86",
+   "old_text": "Given a wide screen with the info panel beside the chat, when the user selects a running agent or shell above the message field, then the panel shows its step and the conversation stays as it was: no activity line opens, no hidden line comes back and the conversation does not scroll; and when the step is closed, the focus returns to the entry that was selected.",
+   "new_text": "Given a wide screen with the info panel beside the chat, when the user selects a running shell above the message field, or a running agent the Agents window does not know yet, then the panel shows its step and the conversation stays as it was: no activity line opens, no hidden line comes back and the conversation does not scroll; and when the step is closed, the focus returns to the entry that was selected.",
+   "ac": "FR-01.86.AC152"
+  }
+ ]
+}

@@ -1,0 +1,103 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-24-chat-agent-entry-opens-window",
+    "date": "2026-12-24",
+    "unit": {
+      "status": "passed",
+      "passed": 16128,
+      "skipped": 56,
+      "total": 16184
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 47,
+      "skipped": 12,
+      "total": 59
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC133 Selecting a running agent above the message field opens the Agents window with that agent selected, the same window the info panel's entry opens",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatRunning.agentsWindow.test.tsx; client/e2e/flows/chat-step-detail.spec.ts (the running agent above the message field opens the Agents window on that agent, at every width and place, and gets the focus back)"
+        },
+        {
+          "behavior": "AC133 When the window does not know the agent, also after one fresh read or when that read fails, the agent's step is shown instead",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatRunning.agentsWindow.test.tsx (selects the agent's step when the window does not know the agent yet; when the fresh scan fails); client/e2e/flows/chat-step-detail.spec.ts (the strip opens a running agent's step, session-info aborted)"
+        },
+        {
+          "behavior": "AC133 Closing the window returns the focus to the entry that was selected",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/chat-step-detail.spec.ts (toBeFocused after Escape or the close control, three projects)"
+        },
+        {
+          "behavior": "AC152 A running shell above the message field still shows its step in the panel and leaves the conversation as it was",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatRunning.agentsWindow.test.tsx (shell selects the step); client/e2e/flows/chat-unknown-lines.spec.ts"
+        },
+        {
+          "behavior": "A freshly started agent the list does not hold yet is found by exactly one fresh read at the click and opens at the first click",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatRunning.agentsWindow.test.tsx (scans again for an agent the list does not hold yet and opens the window on it); client/src/hooks/useMissionAgents.openForFresh.test.tsx (still opens under StrictMode, with one scan); client/e2e/flows/chat-step-detail.spec.ts (stale list, one request after the click)"
+        },
+        {
+          "behavior": "On a phone the window is hosted while the chat is on screen although the right card is hidden; nothing is read when neither is on screen",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/FilesTerminalSides.agentsHost.test.tsx; client/e2e/flows/chat-step-detail.spec.ts on mobile-chromium"
+        },
+        {
+          "behavior": "An attempt that was overtaken does nothing: the place was left, the host unmounted, the entry is gone, another entry or a step line was picked",
+          "disposition": "tested",
+          "evidence": "client/src/hooks/useMissionAgents.openForFresh.test.tsx (answers 'left' and reads nothing more when its host unmounted during the scan); client/src/components/chat/ChatRunning.agentsWindow.test.tsx (entry gone; a shell picked while the scan runs; the window's place is left; a step picked in the conversation)"
+        },
+        {
+          "behavior": "A second click on the same entry while an attempt is pending is ignored and the button carries aria-busy meanwhile",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatRunning.agentsWindow.test.tsx (scans once for a second click while the first is pending; marks the entry busy only while its scan runs)"
+        },
+        {
+          "behavior": "The registry gives each chat place its own window, the active place wins, a host that leaves is removed, and without a provider the entry behaves as before",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/agentsWindowSlot.test.tsx (6 tests)"
+        }
+      ],
+      "counts": {
+        "testable": 9,
+        "tested": 9,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/chat-step-detail.spec.ts flows/chat-unknown-lines.spec.ts flows/chat-activity.spec.ts flows/chat-progress.spec.ts flows/M4-mission-agents-window.spec.ts --project=chromium --project=mobile-chromium --project=tablet-touch",
+      "exit_code": 0,
+      "tests_run": 47,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-agent-entry-opens-window\\.shipwright\\runs\\iterate-2026-12-24-chat-agent-entry-opens-window\\surface_verification.log",
+      "timestamp": "2026-12-24T10:34:17.536Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-24-chat-agent-entry-opens-window",
+    "commit": "4767865f5e4428fe5b78112a8d7c00182e02edae",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

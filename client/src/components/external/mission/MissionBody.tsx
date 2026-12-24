@@ -48,6 +48,7 @@ import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 import { MissionDetailView, detailLabel, resolveDetail } from "./MissionDetailView";
 import { AgentsDock } from "./AgentsDock";
 import { useMissionAgents } from "../../../hooks/useMissionAgents";
+import { useRegisterAgentsWindow } from "../agentsWindowSlot";
 import { MissionInfoSidebar, type SidebarDocs } from "./MissionInfoSidebar";
 import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
 import { TABLET_RIGHT_PX, useMissionSideFits, useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
@@ -129,6 +130,7 @@ export function MissionBody({ task, transcriptContent, transcriptTruncated, onOp
     truncated: transcriptTruncated,
   });
   const agents = useMissionAgents(shown ? task.taskId : null, task.state, model.feed.cards);
+  useRegisterAgentsWindow("mission", agents.openForFresh, shown);
   const closeAgents = agents.setOpen;
   useEffect(() => { if (!shown) closeAgents(false); }, [shown, closeAgents]);
   // V6: a chat file chip opens the Viewer in the info sidebar (not behind the Agents window).
