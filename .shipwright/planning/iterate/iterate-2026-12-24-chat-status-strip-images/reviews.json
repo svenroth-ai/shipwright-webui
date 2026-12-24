@@ -29,15 +29,39 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/hooks/useAutoScroll.ts",
+          "line": 116,
+          "finding": "A browser-limited offset (feed gains height or content shrinks without an own write) can still count as the reader moving up if content grows before the scroll event; the echo window no longer hides it during streaming. Scenario: Reader at the end while text streams; the message field loses a line, the browser lowers scrollTop in that frame's layout, a streamed commit adds a line before the next frame's scroll event: movedUp with distance of about 22 px detaches, following stops and 'Jump to latest' appears.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/components/chat/ChatStep.tsx",
+          "line": 64,
+          "finding": "Collapsing a step by its own line calls store.clear() instead of close(), so the focus fallback added for close() does not apply (looks pre-existing). Scenario: No panel beside the chat; a running step opened in place from the strip is collapsed with Enter on its line; the running group leaves the feed with the focused button and focus falls to the page instead of the strip entry or the conversation.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-24T01:36:11.473080+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "daac8b1c536888bb921074b4bd8ddf5224b4e213",
+      "payload_sha256": "838fd0ccbd5ae92d33a497cd68f195568a01668dca90f198f050e980d1bfce5b",
+      "payload_reviewed_commit": "daac8b1c536888bb921074b4bd8ddf5224b4e213"
     },
     "doubt": {
       "review_type": "doubt",
