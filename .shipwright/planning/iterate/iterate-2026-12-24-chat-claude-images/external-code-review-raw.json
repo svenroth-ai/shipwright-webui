@@ -1,0 +1,44 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 2,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "openai": {
+      "feedback": "### 1. Live send calls use potentially clipped input\n\n- **Category:** spec\n- **Severity:** high\n- **File:line:** `server/src/chat/chat-reducer.ts:190`\n- **Finding:** The live reducer passes `t.input` to `pictureJobsOf`. The specification explicitly requires the raw tool input because the stored item input may already have been clipped or dropped. A large `SendUserFile` call can consequently show pictures after a history rebuild but fail to show them live.\n- **Suggestion:** Retain the bounded raw send-call metadata separately until its matching result arrives. Add a live test with oversized tool input.\n\n### 2. Folder resolution failures suppress the required fallback\n\n- **Category:** bug\n- **Severity:** medium\n- **File:line:** `server/src/chat/chat-picture-resolve.ts:21`\n- **Finding:** If `picturesDir(task)` throws, resolution fails before constructing any picture patches. Both callers swallow the failure, leaving sent files without their required name lines and returned pictures without their unavailable-picture markers.\n- **Suggestion:** Treat folder resolution exceptions as an unavailable folder and continue constructing the fallback patches.\n\n### 3. Reconnect recovery for returned pictures is untested\n\n- **Category:** test\n- **Severity:** medium\n- **File:line:** `client/src/components/chat/ChatSentFiles.test.tsx:130`\n- **Finding:** The reconnect tests cover sent pictures in the current feed and older sections. Neither verifies recovery for a returned picture in an opened step detail. Both tests would pass if the step detail failed to receive readiness context, leaving its failed picture permanently unavailable.\n- **Suggestion:** Test a returned picture's failed load followed by a readiness transition while its step detail remains open.\n\n### 4. A failed write can unnecessarily evict existing pictures\n\n- **Category:** bug\n- **Severity:** medium\n- **File:line:** `server/src/chat/chat-pictures.ts:139`\n- **Finding:** Existing pictures are evicted before the replacement picture is successfully written. If the temporary write or rename fails, previously stored pictures are lost without a replacement being stored.\n- **Suggestion:** Successfully stage the incoming picture before evicting existing pictures. Add a test simulating a failed temporary write.\n\n### 5. The eviction test relies on an invalid stored picture\n\n- **Category:** test\n- **Severity:** low\n- **File:line:** `server/src/chat/chat-picture-resolve.test.ts:30`\n- **Finding:** The history-limit test creates a single picture of nearly 200 MB, exceeding the permitted 8 MB per-picture limit. It then asserts that this picture remains referenced even though the serving route would refuse it. The test does not demonstrate that a valid, displayable newest picture survives a full-folder rebuild.\n- **Suggestion:** Fill the folder with multiple individually valid-sized pictures and verify that the newest picture remains both referenced and servable.\n\n### Overall assessment\n\n**Ship-with-fixes.** The copy-based architecture substantially implements the specification, including project deletion and non-evicting history rebuilds. The live raw-input requirement and failure handling need correction before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    },
+    "glm": {
+      "feedback": "Overall this is a faithful, well-guarded implementation of the spec: the copy-then-serve mechanism, the path string checks before any FS call, the realpath re-check, the one-handle read, the guard widening, the pure `mapHistory` with two committing callers, the feed row, the delete hooks, and the review-pinned items (project cascade, no-evict rebuild, budget, reconnect retry, accessible names, device names) are all present and tested. I found no high-severity defects. Notes:\n\n- Category: spec | Severity: medium\n  `server/src/chat/chat-reducer.ts` (onUserReplay, `input: t.input`)\n  Finding: The spec demands send paths come from the RAW input, \"never from `item.input` after it was clipped or stubbed\". The history mapper keeps a raw `sends` map for exactly this; the live reducer instead reads `t.input` (reading it before `setToolResult` dodges the finish-time stub, but not any clip/drop applied when the tool-use item was created live). A send call whose input was clipped at creation yields no pictures live but does after a rebuild \u2014 an inconsistency the spec forbids.\n  Suggestion: Retain the raw input of `SendUserFile` calls in the live path the way `Builder.sends` does (e.g. keyed by tool-use id in the reducer/sink), or assert in a test that live tool inputs are never clipped at creation.\n\n- Category: edge-case | Severity: low\n  `server/src/components/chat/ChatSentFiles.tsx:17` (`createContext(true)`)\n  Finding: `ChatReadyContext` defaults to `true`. Any `ChatSentFiles`/`ResultPictures` rendered outside `ChatFeed`'s provider (e.g. a step detail mounted through the step-detail slot outside the feed tree) never sees `ready` change, so the code-review item \"a failed load is retried after reconnect\" silently doesn't apply there.\n  Suggestion: Verify where `StepDetail` mounts; if any path renders it outside `ChatFeed`, thread `ready` explicitly or document the default as intentional.\n\n- Category: bug | Severity: low\n  `server/src/chat/chat-pictures.ts` (`makeRoom`, evict=false branch)\n  Finding: With `evict: false` (history rebuilds), stale `.tmp` files left by a crashed writer are neither removed nor counted, so they accumulate unboundedly against disk (though not against the 200 MB rule).\n  Suggestion: Remove stale `.tmp` files in both modes (they are by definition orphans of a dead process), or count them toward the limit.\n\n- Category: test | Severity: low\n  `server/src/chat/chat-picture-lifecycle.test.ts` (\"the server wires that removal\")\n  Finding: The wiring of the project-delete cascade is asserted by regex over `index.ts` source text. It proves a string exists, not that the function runs; a refactor of that line (renaming the import, formatting) breaks the test without any behavioural change, and a wrong-but-similarly-named line would pass.\n  Suggestion: Acceptable as a tripwire, but the behavioural half is already covered by the cascade test above; consider dropping or marking the source-scan as such.\n\nThe path-admission tests (`chat-pictures.paths.test.ts`) genuinely verify the \"no FS call for a refused string\" property by mocking the fs layer and asserting zero calls \u2014 good. The flow tests check patch ordering, restart agreement, wire hygiene (no paths/base64 on the wire), and limit semantics against real files; a broken implementation would fail them.\n\nSHIPWRIGHT_VERDICT: approve",
+      "via": "openrouter",
+      "status": "success"
+    }
+  },
+  "missing_legs": [],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-24-chat-claude-images",
+    "at": "2026-12-24T12:45:40.104277+00:00"
+  },
+  "verdicts": {
+    "openai": "revise",
+    "glm": "approve"
+  },
+  "statuses": {
+    "openai": "success",
+    "glm": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": true,
+    "requires_resolution": false,
+    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+  }
+}
