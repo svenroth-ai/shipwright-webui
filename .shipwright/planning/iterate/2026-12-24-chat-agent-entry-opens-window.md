@@ -51,7 +51,7 @@ The Agents window itself, the info panel's entry, shells, finished agents (they 
 - Browser: extend `client/e2e/flows/chat-progress.spec.ts` or the Agents window spec: with a running agent, a click on the strip entry opens the Agents window with that agent's detail, at desktop and phone width; closing returns the focus to the entry.
 
 ## Confidence Calibration
-- **Boundaries touched:** none.
-- **Empirical probes run:** to fill after the build.
-- **Test Completeness Ledger:** to fill after the build.
-- **Confidence-pattern check:** to fill after the build.
+- **Boundaries touched:** none on disk or on the wire. Client only; one test fixture switch on the server.
+- **Empirical probes run:** browser test with a deliberately stale agents list and no reload: the first click opens the Agents window on the agent with exactly one read, on chromium, mobile-chromium and tablet-touch; with the rescan disabled the test fails. Gated capture of the opened window at desktop and phone width, approved by the visual reviewer.
+- **Test Completeness Ledger:** `.shipwright/runs/iterate-2026-12-24-chat-agent-entry-opens-window/ledger.json`, 9 behaviours, all `tested`; 0 untested-testable.
+- **Confidence-pattern check:** depth: the first build's own browser test hid the stale-list defect behind a reload; it was found while preparing the capture and is now pinned by a test that cannot pass by luck. The code review found five further defects of the asynchronous path, each fixed with a test that failed before. Breadth: slot, controller, strip, phone host and the browser at three widths are covered. Not proven in a browser: the Mission tab's rescan path (its list knew the agent) and the detail's content when opened from the strip (unchanged AgentDetail).
