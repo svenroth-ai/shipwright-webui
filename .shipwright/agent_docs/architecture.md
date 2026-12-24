@@ -378,7 +378,7 @@ Current-state rules, one line per rule, grouped by area. The reasoning behind ea
 
 ### PTY host
 
-- Moved to [`architecture_areas.md`](architecture_areas.md#pty-host) to keep this always-loaded file under its size limit. Read it before touching `server/src/terminal/` session ownership, the PTY host process or `SHIPWRIGHT_PTY_HOST`.
+- Moved to [`architecture_areas.md`](architecture_areas.md#pty-host) to keep this always-loaded file under its size limit. Read it before touching `server/src/terminal/` session ownership, the PTY host process or `SHIPWRIGHT_PTY_HOST`, and before touching the chat engine's activity and Remote Control rules, its start without a message, its image route or its reconnect at server start (`server/src/chat/`).
 
 ## See also
 
