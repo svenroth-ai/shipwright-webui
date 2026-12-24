@@ -8,8 +8,10 @@ import { rmSync, statSync } from "node:fs";
 import * as fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resolvePictures } from "./chat-picture-resolve.js";
+import { pictureHarness, sentName } from "./chat-picture-test-fixtures.js";
 import { storeSentFile } from "./chat-pictures.js";
-import { pictureHarness } from "./chat-picture-test-fixtures.js";
+import { TASK_UUID } from "./chat-test-deps.js";
 
 vi.mock("node:fs/promises", async (original) => {
   const real = await original<typeof import("node:fs/promises")>();
@@ -26,10 +28,29 @@ afterEach(() => rmSync(h.cwd, { recursive: true, force: true }));
 const KEY = "b".repeat(32);
 const calls = () => [fsp.realpath, fsp.open, fsp.stat, fsp.lstat, fsp.readFile, fs.statSync, fs.realpathSync].flatMap((f) => vi.mocked(f).mock.calls.map((c) => String(c[0])));
 
+describe("a copy that takes too long", () => {
+  // @covers FR-01.86
+  it("leaves name lines, and the next rebuild finds the copy that was stored meanwhile", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const real = (await vi.importActual<typeof fsp>("node:fs/promises")).realpath;
+    vi.mocked(fsp.realpath).mockImplementationOnce(async (p) => { await gate; return real(p as string); });
+    const jobs = [{ kind: "sent" as const, itemId: "s1", toolUseId: "s1", paths: [h.shot, h.shot] }];
+    const late = await resolvePictures(h.deps, "t1", TASK_UUID, jobs, { budgetMs: 5 });
+    expect(late[0]!.patch.sent).toEqual([{ name: "shot.png" }, { name: "shot.png" }]);
+    release();
+    await vi.waitFor(() => expect(h.files()).toEqual([sentName("s1")]));
+    vi.mocked(fsp.realpath).mockClear();
+    const next = await resolvePictures(h.deps, "t1", TASK_UUID, [{ ...jobs[0]!, paths: [h.shot] }], { budgetMs: 1000 });
+    expect(next[0]!.patch.sent).toEqual([{ name: "shot.png", file: sentName("s1") }]);
+    expect(fsp.realpath).not.toHaveBeenCalled(); // found by its name, the original is not read again
+  });
+});
+
 describe("the one read of the original", () => {
   // @covers FR-01.86
   it("never touches the file system for a share, device, pipe, stream or NUL path", async () => {
-    const win = ["\\\\server\\share\\a.png", "//server/share/a.png", "\\\\?\\C:\\a.png", "\\\\.\\pipe\\a", "//./pipe/a", "C:\\a.png:stream", "C:\\a\0.png", "relative.png"];
+    const win = ["\\\\server\\share\\a.png", "//server/share/a.png", "\\\\?\\C:\\a.png", "\\\\.\\pipe\\a", "//./pipe/a", "C:\\a.png:stream", "C:\\a\0.png", "relative.png", "C:\\a\\CON", "C:\\a\\nul.png", "C:/prn/a.png", "C:\\a\\Aux .x.png", "C:\\a\\com1.png", "C:\\a\\LPT9"];
     const posix = ["//server/share/a.png", "/a\0.png", "relative.png"];
     for (const p of process.platform === "win32" ? win : posix) expect(await storeSentFile(h.deps, "t1", KEY, p), p).toBeNull();
     expect(calls()).toEqual([]);

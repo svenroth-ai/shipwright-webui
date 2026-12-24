@@ -11,7 +11,7 @@ import { constants, statSync } from "node:fs";
 import { mkdir, open, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { DataDirProject } from "../core/project-data-dir.js";
+import { centralDataDir, type DataDirProject } from "../core/project-data-dir.js";
 import { centralRootForTask } from "../terminal/data-target.js";
 import { MAX_IMAGE_BYTES, sniffImageKind } from "../terminal/image-paste.js";
 import type { ChatDeps } from "./chat-deps.js";
@@ -40,10 +40,14 @@ export function pictureKey(kind: "sent" | "result", sessionUuid: string, toolUse
   return createHash("sha256").update(JSON.stringify([kind, sessionUuid, toolUseId, index])).digest("hex").slice(0, 32);
 }
 
+/** A Windows device in any folder, with or without an extension: the name before the first dot, trailing dots and spaces aside. */
+const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+const namesDevice = (p: string): boolean => p.split(/[\\/]/).some((segment) => DEVICE_NAME.test(segment.split(".")[0]!.replace(/[. ]+$/, "")));
+
 /** May this path STRING be handed to the file system? No network, device, pipe or alternate-stream form. */
 export function isPlainLocalPath(p: string, platform: NodeJS.Platform = process.platform): boolean {
   if (p.includes("\0")) return false;
-  if (platform === "win32") return /^[A-Za-z]:[\\/]/.test(p) && !p.slice(2).includes(":");
+  if (platform === "win32") return /^[A-Za-z]:[\\/]/.test(p) && !p.slice(2).includes(":") && !namesDevice(p.slice(3));
   return p.startsWith("/") && !p.startsWith("//");
 }
 
@@ -100,12 +104,12 @@ function serial<T>(dir: string, job: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** Remove the oldest pictures until `incoming` bytes fit under the limit. */
-async function makeRoom(dir: string, incoming: number, limit: number): Promise<void> {
+/** Do `incoming` bytes fit under the limit? With `evict` the oldest pictures go until they do; without it nothing is removed. */
+async function makeRoom(dir: string, incoming: number, limit: number, evict: boolean): Promise<boolean> {
   const files: { file: string; size: number; mtimeMs: number }[] = [];
   for (const name of await readdir(dir)) {
     const file = path.join(dir, name);
-    if (name.endsWith(".tmp")) await rm(file, { force: true }); // left by a process that died while writing
+    if (name.endsWith(".tmp") && evict) await rm(file, { force: true }); // left by a process that died while writing
     else if (PICTURE_NAME.test(name)) {
       const st = await stat(file);
       files.push({ file, size: st.size, mtimeMs: st.mtimeMs });
@@ -113,14 +117,15 @@ async function makeRoom(dir: string, incoming: number, limit: number): Promise<v
   }
   let total = files.reduce((sum, f) => sum + f.size, 0);
   for (const f of files.sort((a, b) => a.mtimeMs - b.mtimeMs)) {
-    if (total + incoming <= limit) return;
+    if (total + incoming <= limit || !evict) break;
     await rm(f.file, { force: true });
     total -= f.size;
   }
+  return total + incoming <= limit;
 }
 
 /** Write the bytes as the picture of `key`; the stored name, or null when they are no picture or there is no folder. */
-async function store(deps: PictureDeps, taskId: string, key: string, bytes: Buffer, limit: number): Promise<string | null> {
+async function store(deps: PictureDeps, taskId: string, key: string, bytes: Buffer, limit: number, evict: boolean): Promise<string | null> {
   const dir = dirOf(deps, taskId);
   const kind = sniffImageKind(bytes);
   if (dir === null || kind === null || bytes.length > MAX_IMAGE_BYTES || bytes.length > limit) return null;
@@ -129,7 +134,7 @@ async function store(deps: PictureDeps, taskId: string, key: string, bytes: Buff
     const existing = findIn(dir, key);
     if (existing !== undefined) return existing;
     await mkdir(dir, { recursive: true });
-    await makeRoom(dir, bytes.length, limit);
+    if (!(await makeRoom(dir, bytes.length, limit, evict))) return null;
     const name = `${key}.${kind === "jpeg" ? "jpg" : kind}`;
     const temp = path.join(dir, `.${randomUUID()}.tmp`);
     try {
@@ -142,22 +147,22 @@ async function store(deps: PictureDeps, taskId: string, key: string, bytes: Buff
   });
 }
 
-/** Copy a file Claude sent into the task's folder. Refused or failed: not a picture (null). */
-export async function storeSentFile(deps: PictureDeps, taskId: string, key: string, source: string, limit = TASK_PICTURES_LIMIT_BYTES): Promise<string | null> {
+/** Copy a file Claude sent into the task's folder. Refused or failed: not a picture (null). `evict`: a live copy may remove old pictures. */
+export async function storeSentFile(deps: PictureDeps, taskId: string, key: string, source: string, limit = TASK_PICTURES_LIMIT_BYTES, evict = true): Promise<string | null> {
   try {
     if (dirOf(deps, taskId) === null) return null; // nowhere to store: the original is not even read
     const bytes = await readSource(source);
-    return bytes === null ? null : await store(deps, taskId, key, bytes, limit);
+    return bytes === null ? null : await store(deps, taskId, key, bytes, limit, evict);
   } catch {
     return null;
   }
 }
 
 /** Store the image block of a tool result (base64); the declared media type is not trusted. */
-export async function storeResultImage(deps: PictureDeps, taskId: string, key: string, data: string, limit = TASK_PICTURES_LIMIT_BYTES): Promise<string | null> {
+export async function storeResultImage(deps: PictureDeps, taskId: string, key: string, data: string, limit = TASK_PICTURES_LIMIT_BYTES, evict = true): Promise<string | null> {
   try {
     if (data === "" || data.length > MAX_BASE64_CHARS) return null;
-    return await store(deps, taskId, key, Buffer.from(data, "base64"), limit);
+    return await store(deps, taskId, key, Buffer.from(data, "base64"), limit, evict);
   } catch {
     return null;
   }
@@ -166,4 +171,10 @@ export async function storeResultImage(deps: PictureDeps, taskId: string, key: s
 /** Remove the folder of a deleted task, after any write that is under way. */
 export function removeTask(dir: string): Promise<void> {
   return serial(dir, () => rm(dir, { recursive: true, force: true }));
+}
+
+/** The same for a task that goes with its project: the project is already gone from the list, so the folder is built from its id. */
+export async function removeProjectTaskPictures(projectId: string, taskId: string): Promise<void> {
+  if (!/^[A-Za-z0-9_-]+$/.test(taskId)) return;
+  await removeTask(path.join(centralDataDir({ id: projectId, path: "" }), "chat-pictures", taskId));
 }

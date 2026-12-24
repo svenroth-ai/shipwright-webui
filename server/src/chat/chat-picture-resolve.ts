@@ -4,7 +4,7 @@
  */
 import { HISTORY_TIMEOUT_MS } from "./chat-history-load.js";
 import { sentNameOf, type PictureJob } from "./chat-picture-calls.js";
-import { has, pictureKey, storeResultImage, storeSentFile, type PictureDeps } from "./chat-pictures.js";
+import { has, pictureKey, storeResultImage, storeSentFile, TASK_PICTURES_LIMIT_BYTES, type PictureDeps } from "./chat-pictures.js";
 import type { ChatItem } from "./chat-types.js";
 
 /** At most this many new copies per rebuild of the earlier conversation. */
@@ -13,15 +13,19 @@ export const MAX_NEW_COPIES = 40;
 export type PicturePatch = { itemId: string; patch: Partial<Extract<ChatItem, { kind: "tool" }>> };
 
 interface Slot { file: string | null; copy?: () => Promise<string | null> }
-interface Limits { maxCopies?: number; budgetMs?: number }
+/** `evict`: may a copy remove the oldest pictures to fit (a live one, the default)? A rebuild never does. */
+interface Limits { maxCopies?: number; budgetMs?: number; evict?: boolean }
 
-export async function resolvePictures(deps: PictureDeps, taskId: string, sessionUuid: string, jobs: PictureJob[], limits: Limits = {}): Promise<PicturePatch[]> {
+export async function resolvePictures(source: PictureDeps, taskId: string, sessionUuid: string, jobs: PictureJob[], limits: Limits = {}): Promise<PicturePatch[]> {
+  const task = source.getTask(taskId);
+  const dir = task === undefined ? null : source.picturesDir(task); // asked once per call
+  const deps: PictureDeps = { getTask: source.getTask, picturesDir: () => dir };
   const slot = (job: PictureJob, index: number, value: string): Slot => {
     const key = pictureKey(job.kind, sessionUuid, job.toolUseId, index);
     if (key === null) return { file: null };
     const stored = has(deps, taskId, key);
     if (stored !== undefined) return { file: stored };
-    return { file: null, copy: () => (job.kind === "sent" ? storeSentFile : storeResultImage)(deps, taskId, key, value) };
+    return { file: null, copy: () => (job.kind === "sent" ? storeSentFile : storeResultImage)(deps, taskId, key, value, TASK_PICTURES_LIMIT_BYTES, limits.evict ?? true) };
   };
   const planned = jobs.map((job) => ({ job, slots: (job.kind === "sent" ? job.paths : job.images).map((v, i) => slot(job, i, v)) }));
   const missing = planned.flatMap((p) => p.slots.filter((s) => s.copy !== undefined));
@@ -42,6 +46,8 @@ export async function resolvePictures(deps: PictureDeps, taskId: string, session
     clearTimeout(timer);
     stopped = true;
   }
+  // A picture found or written above may be gone by now (a live copy made room): no item names a file that is not there.
+  for (const s of planned.flatMap((p) => p.slots)) if (s.file !== null) s.file = has(deps, taskId, s.file.slice(0, 32)) ?? null;
 
   return planned.map(({ job, slots }) => ({
     itemId: job.itemId,
@@ -63,7 +69,7 @@ export async function commitHistoryPictures(
   const { getTask, picturesDir } = deps;
   if (jobs.length === 0 || !getTask || !picturesDir) return;
   try {
-    for (const { itemId, patch } of await resolvePictures({ getTask, picturesDir }, taskId, sessionUuid, jobs, { maxCopies: MAX_NEW_COPIES, budgetMs })) {
+    for (const { itemId, patch } of await resolvePictures({ getTask, picturesDir }, taskId, sessionUuid, jobs, { maxCopies: MAX_NEW_COPIES, budgetMs, evict: false })) {
       const item = items.find((i) => i.id === itemId);
       if (item) Object.assign(item, patch);
     }

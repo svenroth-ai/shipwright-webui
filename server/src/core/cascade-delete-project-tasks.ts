@@ -29,6 +29,8 @@ export interface CascadeDeleteProjectTasksDeps {
   ptyKillBestEffort?: (taskId: string) => Promise<void>;
   scrollbackClearBestEffort?: (taskId: string) => Promise<void>;
   snapshotClearBestEffort?: (taskId: string) => Promise<void>;
+  /** FR-01.86: the task's chat pictures go with it (the folder outlives the project's row). */
+  picturesClearBestEffort?: (taskId: string) => Promise<void>;
 }
 
 /**
@@ -45,6 +47,7 @@ export async function cascadeDeleteProjectTasks(
     ptyKillBestEffort,
     scrollbackClearBestEffort,
     snapshotClearBestEffort,
+    picturesClearBestEffort,
   } = deps;
   const doomed = store.list().filter((t) => t.projectId === projectId);
   if (doomed.length === 0) return 0;
@@ -77,6 +80,13 @@ export async function cascadeDeleteProjectTasks(
     if (snapshotClearBestEffort) {
       try {
         await snapshotClearBestEffort(t.taskId);
+      } catch {
+        /* best-effort */
+      }
+    }
+    if (picturesClearBestEffort) {
+      try {
+        await picturesClearBestEffort(t.taskId);
       } catch {
         /* best-effort */
       }

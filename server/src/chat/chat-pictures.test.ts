@@ -3,7 +3,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { centralPicturesDir, has, isPlainLocalPath, PICTURE_NAME, pictureKey, removeTask, storeResultImage, storeSentFile, TASK_PICTURES_LIMIT_BYTES } from "./chat-pictures.js";
 import { B64, PNG, pictureHarness, pngOf } from "./chat-picture-test-fixtures.js";
@@ -83,11 +83,10 @@ describe("the limit per task and removal", () => {
 
   // @covers FR-01.86
   it("removeTask removes the folder, also after a write that is under way", async () => {
-    const writing = storeResultImage(h.deps, "t1", KEY, B64);
+    const writing = storeResultImage(h.deps, "t1", KEY, B64); // queued, not yet on disk
     await removeTask(h.folder);
+    expect(existsSync(h.folder)).toBe(false); // directly: the removal waited for the write
     await writing;
-    await storeResultImage(h.deps, "t1", KEY, B64);
-    await removeTask(h.folder);
     expect(existsSync(h.folder)).toBe(false);
   });
 });
@@ -103,8 +102,8 @@ describe("names, keys and the folder", () => {
 
   // @covers FR-01.86
   it("accepts only a plain local path: no share, device, pipe, stream or NUL form", () => {
-    for (const ok of ["C:\\a\\b.png", "d:/a/b.png"]) expect(isPlainLocalPath(ok, "win32")).toBe(true);
-    for (const bad of ["\\\\server\\share\\a.png", "//server/share/a.png", "\\\\?\\C:\\a.png", "\\\\.\\pipe\\x", "//./pipe/x", "//?/C:/a.png", "C:a.png", "\\a.png", "a.png", "C:\\a.png:hidden", "C:\\a\0.png", "CC:\\a.png"]) expect(isPlainLocalPath(bad, "win32"), bad).toBe(false);
+    for (const ok of ["C:\\a\\b.png", "d:/a/b.png", "C:\\a\\console.png", "C:\\com10\\nul_1.png", "C:\\a\\x.nul"]) expect(isPlainLocalPath(ok, "win32")).toBe(true);
+    for (const bad of ["\\\\server\\share\\a.png", "//server/share/a.png", "\\\\?\\C:\\a.png", "\\\\.\\pipe\\x", "//./pipe/x", "//?/C:/a.png", "C:a.png", "\\a.png", "a.png", "C:\\a.png:hidden", "C:\\a\0.png", "CC:\\a.png", "C:\\a\\CON", "C:\\a\\nul.png", "C:/prn/a.png", "C:\\a\\Aux .x.png", "C:\\a\\com1.png", "C:\\a\\LPT9", "C:\\a\\NUL. . "]) expect(isPlainLocalPath(bad, "win32"), bad).toBe(false);
     expect(isPlainLocalPath("/tmp/a.png", "linux")).toBe(true);
     for (const bad of ["//server/share/a.png", "a.png", "/a\0.png"]) expect(isPlainLocalPath(bad, "linux"), bad).toBe(false);
   });
@@ -125,6 +124,19 @@ describe("names, keys and the folder", () => {
 });
 
 describe("one writer at a time", () => {
+  // @covers FR-01.86
+  it("a task deleted while its write waits in the queue stores nothing", async () => {
+    const getTask = vi.fn(h.deps.getTask);
+    const first = storeResultImage(h.deps, "t1", key(1), B64);
+    const waiting = storeResultImage({ ...h.deps, getTask }, "t1", key(2), B64); // past the first look at the task, now in the queue
+    expect(getTask).toHaveBeenCalledTimes(1);
+    h.tasks.delete("t1");
+    expect(await waiting).toBeNull();
+    expect(getTask).toHaveBeenCalledTimes(2); // the look inside the queue was reached
+    await first;
+    expect(h.files()).toEqual([]);
+  });
+
   // @covers FR-01.86
   it("pictures that arrive together cannot pass the limit between them", async () => {
     await Promise.all([1, 2, 3, 4, 5].map((n) => storeResultImage(h.deps, "t1", key(n), pngOf(400).toString("base64"), 1000)));
