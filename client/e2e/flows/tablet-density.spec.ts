@@ -72,6 +72,8 @@ test.describe("task page", () => {
   // @covers FR-01.38
   test("header chips and tabs are drawn small; file rows are 32px and are their own touch area", { tag: ["@FR-01.38"] }, async ({ page, request }) => {
     test.setTimeout(90_000);
+    // Leadwright answers with one assistant, so the Watched by pill is shown beside the Shiplog link.
+    await page.route("**/api/org/tasks/*/watch", (route) => route.fulfill({ json: { taskId: "t", assistantId: null, assistantName: null, stage: null, at: null, candidates: [{ id: "writer", name: "Content writer", stage: "acts", status: "active" }] } }));
     await withTaskFiles(page, request, "Density tabs", async (taskId) => {
       await page.setViewportSize(TABLET);
       await openChat(page, taskId);
