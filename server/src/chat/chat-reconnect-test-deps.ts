@@ -88,7 +88,7 @@ export async function finish(h: Harness, from: number, run: Promise<void>) {
   }
 }
 
-/** Like `finish`, and prints the start line for a child that got a message, as the CLI does. */
+/** Like `finish`, and prints the start line and the replayed message for a child that got one, as the CLI does. */
 export async function finishStarted(h: Harness, from: number, run: Promise<void>) {
   let done = false;
   void run.then(() => { done = true; });
@@ -97,10 +97,12 @@ export async function finishStarted(h: Harness, from: number, run: Promise<void>
   while (!done) {
     for (let i = from; i < h.children.length; i++) {
       if (!answered.has(i)) { answered.add(i); answerInitialize(h, i); }
-      if (!started.has(i) && h.children[i]!.sent.some((m) => m.type === "user")) {
+      const sent = h.children[i]!.sent.find((m) => m.type === "user");
+      if (!started.has(i) && sent) {
         started.add(i);
         const argv = h.calls[i]!.argv;
         h.children[i]!.line(initLine({ session_id: argv[argv.indexOf("--resume") + 1] }));
+        h.children[i]!.line({ type: "user", message: sent.message, uuid: sent.uuid, isReplay: true });
       }
     }
     await pause(20);

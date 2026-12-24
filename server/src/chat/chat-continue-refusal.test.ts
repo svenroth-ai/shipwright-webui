@@ -1,6 +1,6 @@
 /*
- * chat-continue-refusal.test.ts — a continue that does not reach Claude (FR-01.86): the write that fails later or a process
- * that ends before the CLI confirmed shows no line; a refused start, clicked or automatic, was the one attempt; and a chat
+ * chat-continue-refusal.test.ts — a continue that does not reach Claude (FR-01.86): no row is ever published for a write that
+ * fails or a process that ends before the CLI confirmed; a refused start, clicked or automatic, was the one attempt; and a chat
  * that cannot be started reads as interrupted until the user's own message resumes it.
  */
 import { writeFileSync } from "node:fs";
@@ -57,10 +57,11 @@ async function continueWith(onUser: (child: FakeChatChild, done: (err?: Error) =
     return child;
   };
   const s = after(h, at);
-  const session = s.mgr.attach("t1", () => undefined).session;
+  const published: unknown[] = []; // every continue row that ever reached the feed
+  const session = s.mgr.attach("t1", (f) => { if (f.type === "item_added" && f.item.kind === "user" && f.item.continued) published.push(f.item); }).session;
   const run = s.run();
   for (let i = 0; i < 100 && h.children.length === n; i++) await pause(10);
-  return { h, n, s, session, run };
+  return { h, n, s, session, run, published };
 }
 
 describe("a continue message the CLI never confirmed", () => {
@@ -69,24 +70,35 @@ describe("a continue message the CLI never confirmed", () => {
     ["the pipe breaks later", (c: FakeChatChild) => void setTimeout(() => c.stdin.emit("error", new Error("EPIPE")), 20)],
     ["the process ends first", (c: FakeChatChild) => void setTimeout(() => c.emitExit(1), 20)],
   ])("shows no line when %s", async (_n, onUser) => { // @covers FR-01.86
-    const { session, run } = await continueWith(onUser);
-    expect(shownLines(session)).toHaveLength(1);
+    const { session, run, published } = await continueWith(onUser);
     await run;
     await pause();
     expect(session.isEnded).toBe(true);
+    expect(published).toEqual([]);
     expect(shownLines(session)).toEqual([]);
+    expect(log.of("chat not continued after restart")).not.toEqual([]);
+    expect(JSON.stringify(log.of("chat not continued after restart"))).not.toContain("EPIPE"); // codes only
+  });
+
+  it("logs write_failed for a pipe that breaks", async () => { // @covers FR-01.86
+    const { run } = await continueWith((c) => void setTimeout(() => c.stdin.emit("error", new Error("EPIPE")), 20));
+    await run;
+    expect(log.of("chat not continued after restart")).toEqual([{ level: "info", message: "chat not continued after restart", taskId: "t1", reason: "write_failed" }]);
   });
 
   it("keeps the line once the CLI has replayed the message", async () => { // @covers FR-01.86
-    const { h, n, session, run } = await continueWith((_c, done) => done());
+    const { h, n, session, run, published } = await continueWith((_c, done) => done());
     const child = h.children[n]!;
     const sent = child.sent.find((m) => m.type === "user") as { uuid: string };
     child.line(initLine({ session_id: h.tasks.get("t1")!.sessionUuid }));
+    await pause();
+    expect(published).toEqual([]); // written, not yet confirmed: no row
     child.line({ type: "user", message: { role: "user", content: CONTINUE_TEXT }, uuid: sent.uuid, isReplay: true });
     await run;
     await pause();
     child.emitExit(1);
     await pause();
+    expect(published).toHaveLength(1);
     expect(shownLines(session)).toHaveLength(1);
   });
 });
