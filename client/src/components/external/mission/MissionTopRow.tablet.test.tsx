@@ -57,7 +57,7 @@ describe("MissionTopRow — tablet in the four-tab layout", () => {
     expect(screen.getByTestId("mission-open-ships-log-header")).toHaveAttribute("href", "/projects");
     expect(screen.getByTestId("task-detail-sub-row")).toBeInTheDocument();
     expect(screen.getByTestId("mission-instruments")).toBeInTheDocument();
-    expect(screen.getAllByTestId("project-chip-trigger").length).toBeGreaterThan(0);
+    expect(screen.queryAllByTestId("project-chip-trigger")).toHaveLength(0); // no project pill: a task is moved from its menu
   });
 
   // @covers FR-01.38

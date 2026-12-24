@@ -336,7 +336,7 @@ function TaskDetailPageBody() {
       {phone ? (
         <PhoneTaskTabs taskId={task.taskId} value={tabs.phoneTab} onChange={tabs.selectPhoneTab} onHidden={tabs.fallBackToFiles} />
       ) : (
-        <MissionTabRow value={missionTab} onChange={setMissionTab} onHidden={tabs.fallBackToFiles} taskId={task.taskId} task={task} />
+        <MissionTabRow value={missionTab} onChange={setMissionTab} onHidden={tabs.fallBackToFiles} taskId={task.taskId} />
       )}
       {/* Mission tab — the three equal-height glass cards (A13, MissionBody).
           With a mouse mounted only when selected. On a phone the same

@@ -33,7 +33,7 @@ test.describe("tablet task header", { tag: ["@FR-01.38"] }, () => {
         return { bg: c.backgroundColor, color: c.color };
       });
       expect(log).toEqual({ bg: "rgb(255, 255, 255)", color: "rgb(28, 25, 23)" });
-      await expect(header.getByTestId("project-chip-trigger")).toBeVisible();
+      await expect(page.getByTestId("project-chip-trigger"), "no project pill: a task is moved from its menu").toHaveCount(0);
       await expect(page.getByTestId("mission-instruments")).toHaveCount(1);
       await expect(page.getByTestId("mission-open-ships-log")).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

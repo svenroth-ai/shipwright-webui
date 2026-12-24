@@ -200,7 +200,7 @@ export function MissionTopRow({ task, modelName }: Props) {
               {!smallScreen && (
                 <div className="task-head-sub mc-top-extra flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-testid="task-detail-sub-row">
                   <Instruments task={task} />
-                  {phoneLayout && <TabletTaskLinks task={task} />}
+                  {phoneLayout && <TabletTaskLinks />}
                   <TaskStateBadge taskStateId={task.taskStateId} taskId={task.taskId} />
                   {phoneLayout || narrow ? <><TaskCardPhaseBadge task={task} testId="task-detail-phase" />{!phoneLayout && descriptionToggle}</> : (
                     <MissionMetaLine task={task} startedAt={startedAt} lastEventAt={lastEventAt} modelName={modelName} trailing={descriptionToggle} />
