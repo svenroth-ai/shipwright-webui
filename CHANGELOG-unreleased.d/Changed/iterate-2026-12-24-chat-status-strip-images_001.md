@@ -1,0 +1,1 @@
+Chat: selecting a running agent or shell above the message field shows its step in the panel on the right and leaves the conversation as it was. On a phone the running entries stand in one row, so the status block takes less height, and "Jump to latest" stands above it.

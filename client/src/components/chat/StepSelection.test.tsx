@@ -213,10 +213,10 @@ describe("bring into view acts once", () => {
     const { scroll, detach } = spies();
     const view = render(ui(detach, true));
     await select("s1", true);
-    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).not.toHaveBeenCalled(); // shown in the panel: the conversation stays where it is
     view.rerender(ui(detach, false));
     view.rerender(ui(detach, true));
-    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).not.toHaveBeenCalled();
     expect(detach).not.toHaveBeenCalled();
   });
 });

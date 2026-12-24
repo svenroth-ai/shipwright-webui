@@ -1,0 +1,108 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a wide screen with the info panel beside the chat, when the user selects a running agent or shell above the message field, then the panel shows its step and the conversation stays as it was: no activity line opens, no hidden line comes back and the conversation does not scroll; and when the step is closed, the focus returns to the entry that was selected.",
+      "files": [
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a phone on which one agent and one shell run, when they are shown above the message field, then both stand in one row below the line that says Claude is working, each entry is as tall as one line of text, and each still reacts to a touch within 44 pixels in height.",
+      "files": [
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a message that shows an image, when the user selects the image, then it opens large over the page, fitted to the screen without being cut, and it closes with its close control, with the Escape key or with a touch beside the image, after which the focus is on the image in the message again.",
+      "files": [
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.86",
+      "new_text": "Given a running turn whose text is streaming in, when the user scrolls up, then the conversation stays where the user put it and is not pulled back to the end.",
+      "files": [
+        "client/src/components/chat/"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 4,
+    "auto": 4,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-24-chat-status-strip-images",
+  "bind_id": "iterate-2026-12-24-chat-status-strip-images",
+  "exemption_check": "tested against the current diff (3 file(s), 3 not observable)",
+  "surface": {
+    "observable": false,
+    "files": [],
+    "ignored": 3
+  }
+}

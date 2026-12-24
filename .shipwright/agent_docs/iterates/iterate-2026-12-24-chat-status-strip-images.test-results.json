@@ -1,0 +1,78 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-24-chat-status-strip-images",
+    "date": "2026-12-24",
+    "unit": {
+      "status": "passed",
+      "passed": 16035,
+      "skipped": 46,
+      "total": 16081
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "partial",
+      "passed": 66,
+      "skipped": 12,
+      "total": 78
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC-1 On a wide screen with the info panel, selecting a running agent or shell above the message field shows its step in the panel; the conversation stays as it was (no activity line opens, no hidden line returns, no scroll) and focus returns to the entry on close",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/StripSelection.test.tsx; ChatFeed.hiddenGroup.test.tsx; StepSelection.test.tsx; client/e2e/flows/chat-unknown-lines.spec.ts and chat-step-detail.spec.ts (chromium); visual review strip-step desktop"
+        },
+        {
+          "behavior": "AC-2 On a phone with one agent and one shell both stand in one row below the working line, one text line tall, each with a 44 px touch area; Jump to latest stands above the status block",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatLines.test.tsx; client/e2e/flows/chat-unknown-lines.spec.ts (mobile-chromium, tablet-touch); visual review strip-step phone"
+        },
+        {
+          "behavior": "AC-3 A message's image opens large and fitted, closes by the close control, Escape or a touch beside it, focus returns to the image",
+          "disposition": "tested",
+          "evidence": "client/src/components/chat/ChatImageViewer.test.tsx; client/e2e/flows/chat-images.spec.ts (three browser projects); visual review image-large"
+        },
+        {
+          "behavior": "AC-4 While a turn streams text, scrolling up is not pulled back to the end; the feed returns to the end on a loss of height only while it follows",
+          "disposition": "tested",
+          "evidence": "client/src/hooks/useAutoScroll.echo.test.ts; client/src/components/chat/ChatFeed.follow.test.tsx; useEndOnShrink.test.tsx; client/e2e/flows/chat-older-messages.spec.ts and chat-mission-tab-scroll.spec.ts"
+        }
+      ],
+      "counts": {
+        "testable": 4,
+        "tested": 4,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/chat-unknown-lines.spec.ts flows/chat-step-detail.spec.ts flows/chat-images.spec.ts flows/chat-older-messages.spec.ts flows/chat-mission-tab-scroll.spec.ts flows/chat-activity.spec.ts flows/chat-progress.spec.ts --project=chromium --project=mobile-chromium --project=tablet-touch",
+      "exit_code": 0,
+      "tests_run": 66,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-status-strip-images\\.shipwright\\runs\\iterate-2026-12-24-chat-status-strip-images\\surface_verification.log",
+      "timestamp": "2026-12-24T02:40:31.188Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-24-chat-status-strip-images",
+    "commit": "c8db6963662c07a616d6eac6fbc9c02498ffe528",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

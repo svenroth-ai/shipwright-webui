@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-24-chat-status-strip-images",
+    "revision": "8d0aa4ad2ea7a159dde7a58968a4e4c837e6f8a7dd1e8ba89563e5c05e240ea3",
+    "screens": [
+      {
+        "id": "image-large",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "a message's image opened large over the page: the whole synthetic grid picture is visible, fitted to the screen and not cut, on a dark ground, with a round close control at the top right",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "a3433aaf259ee498420824318f9a7b7e294f3bd8d64ceb1adf413a9d070b5061",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2d8302e59437e8e12cf82a9eeda403ae9c0262d124ff37850acc23ae9f4fcd16",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "strip-step",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "a shell 'Dev server' runs and stands above the message field in one text line beside a running agent; its step was selected from there. Desktop: the step's detail is in the panel on the right and the conversation is unchanged, no activity line is opened by the selection. Phone: the status block is low (one row of entries) and the step opens in place under its line; the 'Jump to latest' button stands above the status block, not on it",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "43ee13c2237fdc9b4463bdcee65e4ea3d2dbd88d874768ba5e6ddd2b1a4097cc",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "449eadd14ea98bf2f1be132d7178cfd0a88a9294484db7ee41f04177847f7637",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "de510ede83c815beb3444656f4a0709e12ee0ee340572b860c284ffbb3191f65",
+    "verdict": "approve",
+    "scope": "strip-step shows the selected shell step on the wide layout (right panel, conversation closed) and on the phone (one low row, step in place, Jump to latest above the block). image-large shows the viewer at both widths. These cover the three visible criteria of FR-01.86. Not provable in stills: holding position while streaming, focus return, Escape and touch closing, 44 px touch areas. No design exists for either screen.",
+    "screens": {
+      "image-large": {
+        "desktop": {
+          "layout": "The whole 8 by 5 grid is visible, centred at about 960 by 600 with all outer edges and rounded corners intact. The page behind is dimmed evenly. No clipping, no horizontal overflow.",
+          "usability": "The picture is the clear focus. A white cross on a round dark control stands at the top right, visible and clear of the picture. Free dark ground around the picture leaves room to close by clicking beside it."
+        },
+        "phone": {
+          "layout": "The whole grid fits the 390 px width with about 16 px margin on each side, keeps its proportions and is centred vertically. Nothing is cut and nothing overflows.",
+          "usability": "The round close control at the top right is about 44 px, in clear contrast and does not touch the picture. The dimmed chat stays recognisable behind it, with ample free ground above and below for closing by touch."
+        }
+      },
+      "strip-step": {
+        "desktop": {
+          "layout": "The strip has the working line and one row with 'Check the readme (Read, 1 step)' and 'Dev server', both uncut. The right panel shows 'Ran Dev server' with input and result. The activity line 'Ran 1 command...' stays closed. No overflow or overlap.",
+          "usability": "Underlined entries read as selectable. The step's title, state, command and result are legible, with close and copy controls visible. The message field and stop button stay in reach. Minor: the strip does not mark which entry is selected."
+        },
+        "phone": {
+          "layout": "Both entries stand in one text-high row below 'Working'. The step opens in place under its line within the width. Jump to latest stands fully above the status block's border, not on it. It covers part of the result box, which can be scrolled clear.",
+          "usability": "Message field, stop button, step close and copy are visible and reachable. Minor: the agent entry is shortened to 'Check the rea... (Read, ...' although some room is free at the right of the row; it stays recognisable and 'Dev server' is complete."
+        }
+      }
+    }
+  }
+}

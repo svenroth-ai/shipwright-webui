@@ -26,5 +26,18 @@
 
 @media (max-width: 640px), (pointer: coarse) {
   .chat-detail-close { width: 44px; height: 44px; }
-  .chat-running-btn { min-height: 44px; }
+  /* An entry stays one text line tall; the touch reaches 44 px through an unseen area around it. */
+  .chat-running-list { row-gap: 20px; } /* wrapped rows: the touch areas of two rows must not lie on each other */
+  .chat-running-btn { position: relative; }
+  .chat-running-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 }
+
+/* An image of a message, opened large. Drawn outside the chat, so it carries its own colours: a picture is judged on a dark ground in both themes. */
+.chat-thumb-open { display: block; padding: 0; border: 0; background: none; border-radius: 10px; cursor: zoom-in; }
+.chat-thumb-open:focus-visible { outline: 2px solid var(--chat-focus); outline-offset: 2px; }
+.chat-image-overlay { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / .82); }
+.chat-image-view { position: fixed; inset: 0; z-index: 71; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); cursor: zoom-out; }
+.chat-image-view:focus { outline: none; }
+.chat-image-large { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; cursor: default; }
+.chat-image-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; cursor: pointer; }
+.chat-image-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

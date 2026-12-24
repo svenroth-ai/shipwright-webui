@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-24-chat-status-strip-images",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T01:35:02.046647+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T01:35:19.432121+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/hooks/useAutoScroll.ts",
+          "line": 116,
+          "finding": "A browser-limited offset (feed gains height or content shrinks without an own write) can still count as the reader moving up if content grows before the scroll event; the echo window no longer hides it during streaming. Scenario: Reader at the end while text streams; the message field loses a line, the browser lowers scrollTop in that frame's layout, a streamed commit adds a line before the next frame's scroll event: movedUp with distance of about 22 px detaches, following stops and 'Jump to latest' appears.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": null,
+          "file": "client/src/components/chat/ChatStep.tsx",
+          "line": 64,
+          "finding": "Collapsing a step by its own line calls store.clear() instead of close(), so the focus fallback added for close() does not apply (looks pre-existing). Scenario: No panel beside the chat; a running step opened in place from the strip is collapsed with Enter on its line; the running group leaves the feed with the focused button and focus falls to the page instead of the strip entry or the conversation.",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-24T02:53:24.416163+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "daac8b1c536888bb921074b4bd8ddf5224b4e213",
+      "payload_sha256": "838fd0ccbd5ae92d33a497cd68f195568a01668dca90f198f050e980d1bfce5b",
+      "payload_reviewed_commit": "daac8b1c536888bb921074b4bd8ddf5224b4e213",
+      "superseded": [
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 9,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": null,
+              "file": "client/src/components/chat/ChatFeed.tsx",
+              "line": 114,
+              "finding": "The feed no longer returns to the end when the scroller loses height; the removed every-render effect was the only mechanism for that Scenario: Idle chat on a phone, reader at the end, keyboard opens: the last message stays hidden behind the dock while typing, and no Jump to latest appears because isAtBottom is still true",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": null,
+              "file": "client/src/hooks/useAutoScroll.ts",
+              "line": 102,
+              "finding": "Criterion 4 only partly met: per-frame re-pins and the 50 ms echo window still pull a slow scroll-up back; the new test mocks the hook entirely Scenario: Text streams faster than every 50 ms, reader scrolls up in steps under 64 px: each step counts as a programmatic echo and the next frame scrolls to the end",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": null,
+              "file": "client/src/styles/chat.css",
+              "line": 236,
+              "finding": "Half-width phone entries with a non-shrinking, unclipped progress text overlap the neighbour Scenario: Agent with last tool mcp__playwright__browser_navigate plus one shell at 390 px: the progress is wider than the 175 px entry and paints over the shell entry; WebSearch already squeezes the agent name to about 20 px",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": null,
+              "file": "client/src/components/chat/ChatFeed.tsx",
+              "line": 146,
+              "finding": "Beside a panel, a group the reader opened and selected a step in is hidden when its next step starts Scenario: Desktop, turn running: open the line, click a finished step, Claude starts the next tool in the same group: the opened group and the marked step vanish and focus is lost",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/components/chat/ChatStep.tsx",
+              "line": 54,
+              "finding": "Focus falls to body when the strip entry has ended before the detail is closed Scenario: Select a running agent beside the panel, let it finish, close the detail: the opener is gone and the fallback button is in a hidden list",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/styles/chat-detail.css",
+              "line": 31,
+              "finding": "44 px touch areas overlap between wrapped strip rows Scenario: Three entries on a phone: a tap on the bottom 8 px of a first-row entry opens the entry below it",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/components/chat/ChatActivity.tsx",
+              "line": 35,
+              "finding": "A group opened by a temporary loss of the panel stays open afterwards Scenario: Select from the strip, enlarge the chat, go back: the activity line stays open beside the panel",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/e2e/flows/chat-step-detail.spec.ts",
+              "line": 301,
+              "finding": "File is 312 lines, over the 300-line rule Scenario: Project convention violated; the Stop-size test can move to another spec",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": ".shipwright/planning/iterate/2026-12-24-chat-status-strip-images.md",
+              "line": 13,
+              "finding": "Plan names a new ChatStepPanel.tsx that was not built Scenario: A later reader looks for a component that does not exist; hidden mounting was used instead",
+              "suggestion": null,
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-24T02:53:09.363207+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"reviewed_commit\": \"3fc1606891326ea440b97ba109240299a73dbf23\",\n \"verdict\": \"reject\",\n \"findings\": [\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/components/chat/ChatFeed.tsx\",\n   \"line\": 114,\n   \"summary\": \"The feed no longer returns to the end when the scroller loses height; the removed every-render effect was the only mechanism for that\",\n   \"scenario\": \"Idle chat on a phone, reader at the end, keyboard opens: the last message stays hidden behind the dock while typing, and no Jump to latest appears because isAtBottom is still true\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/hooks/useAutoScroll.ts\",\n   \"line\": 102,\n   \"summary\": \"Criterion 4 only partly met: per-frame re-pins and the 50 ms echo window still pull a slow scroll-up back; the new test mocks the hook entirely\",\n   \"scenario\": \"Text streams faster than every 50 ms, reader scrolls up in steps under 64 px: each step counts as a programmatic echo and the next frame scrolls to the end\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/styles/chat.css\",\n   \"line\": 236,\n   \"summary\": \"Half-width phone entries with a non-shrinking, unclipped progress text overlap the neighbour\",\n   \"scenario\": \"Agent with last tool mcp__playwright__browser_navigate plus one shell at 390 px: the progress is wider than the 175 px entry and paints over the shell entry; WebSearch already squeezes the agent name to about 20 px\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/components/chat/ChatFeed.tsx\",\n   \"line\": 146,\n   \"summary\": \"Beside a panel, a group the reader opened and selected a step in is hidden when its next step starts\",\n   \"scenario\": \"Desktop, turn running: open the line, click a finished step, Claude starts the next tool in the same group: the opened group and the marked step vanish and focus is lost\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/ChatStep.tsx\",\n   \"line\": 54,\n   \"summary\": \"Focus falls to body when the strip entry has ended before the detail is closed\",\n   \"scenario\": \"Select a running agent beside the panel, let it finish, close the detail: the opener is gone and the fallback button is in a hidden list\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/styles/chat-detail.css\",\n   \"line\": 31,\n   \"summary\": \"44 px touch areas overlap between wrapped strip rows\",\n   \"scenario\": \"Three entries on a phone: a tap on the bottom 8 px of a first-row entry opens the entry below it\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/ChatActivity.tsx\",\n   \"line\": 35,\n   \"summary\": \"A group opened by a temporary loss of the panel stays open afterwards\",\n   \"scenario\": \"Select from the strip, enlarge the chat, go back: the activity line stays open beside the panel\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/e2e/flows/chat-step-detail.spec.ts\",\n   \"line\": 301,\n   \"summary\": \"File is 312 lines, over the 300-line rule\",\n   \"scenario\": \"Project convention violated; the Stop-size test can move to another spec\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \".shipwright/planning/iterate/2026-12-24-chat-status-strip-images.md\",\n   \"line\": 13,\n   \"summary\": \"Plan names a new ChatStepPanel.tsx that was not built\",\n   \"scenario\": \"A later reader looks for a component that does not exist; hidden mounting was used instead\"\n  }\n ],\n \"review\": [\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/components/chat/ChatFeed.tsx\",\n   \"line\": 114,\n   \"summary\": \"The feed no longer returns to the end when the scroller loses height; the removed every-render effect was the only mechanism for that\",\n   \"scenario\": \"Idle chat on a phone, reader at the end, keyboard opens: the last message stays hidden behind the dock while typing, and no Jump to latest appears because isAtBottom is still true\",\n   \"finding\": \"The feed no longer returns to the end when the scroller loses height; the removed every-render effect was the only mechanism for that Scenario: Idle chat on a phone, reader at the end, key […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "3fc1606891326ea440b97ba109240299a73dbf23",
+          "payload_sha256": "3fc1913a2d3cb463f6a478ab0e74c717a51c31cc97427686b35d3ae307a4cc25",
+          "payload_reviewed_commit": "3fc1606891326ea440b97ba109240299a73dbf23",
+          "rejection_reply": "{\n \"reviewed_commit\": \"3fc1606891326ea440b97ba109240299a73dbf23\",\n \"verdict\": \"reject\",\n \"findings\": [\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/components/chat/ChatFeed.tsx\",\n   \"line\": 114,\n   \"summary\": \"The feed no longer returns to the end when the scroller loses height; the removed every-render effect was the only mechanism for that\",\n   \"scenario\": \"Idle chat on a phone, reader at the end, keyboard opens: the last message stays hidden behind the dock while typing, and no Jump to latest appears because isAtBottom is still true\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/hooks/useAutoScroll.ts\",\n   \"line\": 102,\n   \"summary\": \"Criterion 4 only partly met: per-frame re-pins and the 50 ms echo window still pull a slow scroll-up back; the new test mocks the hook entirely\",\n   \"scenario\": \"Text streams faster than every 50 ms, reader scrolls up in steps under 64 px: each step counts as a programmatic echo and the next frame scrolls to the end\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/styles/chat.css\",\n   \"line\": 236,\n   \"summary\": \"Half-width phone entries with a non-shrinking, unclipped progress text overlap the neighbour\",\n   \"scenario\": \"Agent with last tool mcp__playwright__browser_navigate plus one shell at 390 px: the progress is wider than the 175 px entry and paints over the shell entry; WebSearch already squeezes the agent name to about 20 px\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/components/chat/ChatFeed.tsx\",\n   \"line\": 146,\n   \"summary\": \"Beside a panel, a group the reader opened and selected a step in is hidden when its next step starts\",\n   \"scenario\": \"Desktop, turn running: open the line, click a finished step, Claude starts the next tool in the same group: the opened group and the marked step vanish and focus is lost\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/ChatStep.tsx\",\n   \"line\": 54,\n   \"summary\": \"Focus falls to body when the strip entry has ended before the detail is closed\",\n   \"scenario\": \"Select a running agent beside the panel, let it finish, close the detail: the opener is gone and the fallback button is in a hidden list\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/styles/chat-detail.css\",\n   \"line\": 31,\n   \"summary\": \"44 px touch areas overlap between wrapped strip rows\",\n   \"scenario\": \"Three entries on a phone: a tap on the bottom 8 px of a first-row entry opens the entry below it\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/ChatActivity.tsx\",\n   \"line\": 35,\n   \"summary\": \"A group opened by a temporary loss of the panel stays open afterwards\",\n   \"scenario\": \"Select from the strip, enlarge the chat, go back: the activity line stays open beside the panel\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/e2e/flows/chat-step-detail.spec.ts\",\n   \"line\": 301,\n   \"summary\": \"File is 312 lines, over the 300-line rule\",\n   \"scenario\": \"Project convention violated; the Stop-size test can move to another spec\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \".shipwright/planning/iterate/2026-12-24-chat-status-strip-images.md\",\n   \"line\": 13,\n   \"summary\": \"Plan names a new ChatStepPanel.tsx that was not built\",\n   \"scenario\": \"A later reader looks for a component that does not exist; hidden mounting was used instead\"\n  }\n ],\n \"review\": [\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/components/chat/ChatFeed.tsx\",\n   \"line\": 114,\n   \"summary\": \"The feed no longer returns to the end when the scroller loses height; the removed every-render effect was the only mechanism for that\",\n   \"scenario\": \"Idle chat on a phone, reader at the end, keyboard opens: the last message stays hidden behind the dock while typing, and no Jump to latest appears because isAtBottom is still true\",\n   \"finding\": \"The feed no longer returns to the end when the scroller loses height; the removed every-render effect was the only mechanism for that Scenario: Idle chat on a phone, reader at the end, keyboard opens: the last message stays hidden behind the dock while typing, and no Jump to latest appears because isAtBottom is still true\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/hooks/useAutoScroll.ts\",\n   \"line\": 102,\n   \"summary\": \"Criterion 4 only partly met: per-frame re-pins and the 50 ms echo window still pull a slow scroll-up back; the new test mocks the hook entirely\",\n   \"scenario\": \"Text streams faster than every 50 ms, reader scrolls up in steps under 64 px: each step counts as a programmatic echo and the next frame scrolls to the end\",\n   \"finding\": \"Criterion 4 only partly met: per-frame re-pins and the 50 ms echo window still pull a slow scroll-up back; the new test mocks the hook entirely Scenario: Text streams faster than every 50 ms, reader scrolls up in steps under 64 px: each step counts as a programmatic echo and the next frame scrolls to the end\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/styles/chat.css\",\n   \"line\": 236,\n   \"summary\": \"Half-width phone entries with a non-shrinking, unclipped progress text overlap the neighbour\",\n   \"scenario\": \"Agent with last tool mcp__playwright__browser_navigate plus one shell at 390 px: the progress is wider than the 175 px entry and paints over the shell entry; WebSearch already squeezes the agent name to about 20 px\",\n   \"finding\": \"Half-width phone entries with a non-shrinking, unclipped progress text overlap the neighbour Scenario: Agent with last tool mcp__playwright__browser_navigate plus one shell at 390 px: the progress is wider than the 175 px entry and paints over the shell entry; WebSearch already squeezes the agent name to about 20 px\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/components/chat/ChatFeed.tsx\",\n   \"line\": 146,\n   \"summary\": \"Beside a panel, a group the reader opened and selected a step in is hidden when its next step starts\",\n   \"scenario\": \"Desktop, turn running: open the line, click a finished step, Claude starts the next tool in the same group: the opened group and the marked step vanish and focus is lost\",\n   \"finding\": \"Beside a panel, a group the reader opened and selected a step in is hidden when its next step starts Scenario: Desktop, turn running: open the line, click a finished step, Claude starts the next tool in the same group: the opened group and the marked step vanish and focus is lost\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/ChatStep.tsx\",\n   \"line\": 54,\n   \"summary\": \"Focus falls to body when the strip entry has ended before the detail is closed\",\n   \"scenario\": \"Select a running agent beside the panel, let it finish, close the detail: the opener is gone and the fallback button is in a hidden list\",\n   \"finding\": \"Focus falls to body when the strip entry has ended before the detail is closed Scenario: Select a running agent beside the panel, let it finish, close the detail: the opener is gone and the fallback button is in a hidden list\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/styles/chat-detail.css\",\n   \"line\": 31,\n   \"summary\": \"44 px touch areas overlap between wrapped strip rows\",\n   \"scenario\": \"Three entries on a phone: a tap on the bottom 8 px of a first-row entry opens the entry below it\",\n   \"finding\": \"44 px touch areas overlap between wrapped strip rows Scenario: Three entries on a phone: a tap on the bottom 8 px of a first-row entry opens the entry below it\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/ChatActivity.tsx\",\n   \"line\": 35,\n   \"summary\": \"A group opened by a temporary loss of the panel stays open afterwards\",\n   \"scenario\": \"Select from the strip, enlarge the chat, go back: the activity line stays open beside the panel\",\n   \"finding\": \"A group opened by a temporary loss of the panel stays open afterwards Scenario: Select from the strip, enlarge the chat, go back: the activity line stays open beside the panel\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/e2e/flows/chat-step-detail.spec.ts\",\n   \"line\": 301,\n   \"summary\": \"File is 312 lines, over the 300-line rule\",\n   \"scenario\": \"Project convention violated; the Stop-size test can move to another spec\",\n   \"finding\": \"File is 312 lines, over the 300-line rule Scenario: Project convention violated; the Stop-size test can move to another spec\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \".shipwright/planning/iterate/2026-12-24-chat-status-strip-images.md\",\n   \"line\": 13,\n   \"summary\": \"Plan names a new ChatStepPanel.tsx that was not built\",\n   \"scenario\": \"A later reader looks for a component that does not exist; hidden mounting was used instead\",\n   \"finding\": \"Plan names a new ChatStepPanel.tsx that was not built Scenario: A later reader looks for a component that does not exist; hidden mounting was used instead\"\n  }\n ]\n}"
+        },
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 3,
+          "findings": [
+            {
+              "severity": "medium",
+              "category": null,
+              "file": "client/src/hooks/useAutoScroll.ts",
+              "line": 116,
+              "finding": "The upward-move check now applies inside the echo window, but the baseline lastScrollTop is wrong after the hook's own writes: the ResizeObserver pin stores scrollHeight instead of the limited scrollTop (line 213), and run() never updates it (line 159). The hook's own scroll can therefore detach the reader. Scenario: The reader is at the end. A tool finishes and its group line returns without a dep change; the ResizeObserver pins and stores the oversized baseline. The next per-frame flush adds a row before the scroll event arrives. The event sees distance >= 8 px and scrollTop < lastScrollTop, so it detaches: the feed stops following without any reader input. The two Mission feeds show no Jump to latest control. Before this change the 50 ms echo window protected this event.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/components/chat/ChatStep.tsx",
+              "line": 55,
+              "finding": "close() focuses the step's own line although clearing the selection can remove that line's group in the following render. Scenario: Beside the panel, the reader selects a step on its line and the group's next step starts running. On close the line gets the focus, then the group becomes the hidden running group and is unmounted, and the focus falls to the body instead of the conversation.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": null,
+              "file": "client/src/components/chat/useEndOnShrink.test.tsx",
+              "line": 16,
+              "finding": "Only the hook is tested with a hand-made follows; its use in ChatFeed (active && !detached) is not covered. Scenario: Removing the useEndOnShrink call at ChatFeed.tsx:121, or passing a wrong follows, leaves the listed tests green while the phone keyboard covers the last message again.",
+              "suggestion": null,
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-24T02:53:23.004197+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"reviewed_commit\": \"e90534865aac5a5bb613a19901f0aad31736e887\",\n \"verdict\": \"reject\",\n \"findings\": [\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/hooks/useAutoScroll.ts\",\n   \"line\": 116,\n   \"summary\": \"The upward-move check now applies inside the echo window, but the baseline lastScrollTop is wrong after the hook's own writes: the ResizeObserver pin stores scrollHeight instead of the limited scrollTop (line 213), and run() never updates it (line 159). The hook's own scroll can therefore detach the reader.\",\n   \"scenario\": \"The reader is at the end. A tool finishes and its group line returns without a dep change; the ResizeObserver pins and stores the oversized baseline. The next per-frame flush adds a row before the scroll event arrives. The event sees distance >= 8 px and scrollTop < lastScrollTop, so it detaches: the feed stops following without any reader input. The two Mission feeds show no Jump to latest control. Before this change the 50 ms echo window protected this event.\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/ChatStep.tsx\",\n   \"line\": 55,\n   \"summary\": \"close() focuses the step's own line although clearing the selection can remove that line's group in the following render.\",\n   \"scenario\": \"Beside the panel, the reader selects a step on its line and the group's next step starts running. On close the line gets the focus, then the group becomes the hidden running group and is unmounted, and the focus falls to the body instead of the conversation.\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/useEndOnShrink.test.tsx\",\n   \"line\": 16,\n   \"summary\": \"Only the hook is tested with a hand-made follows; its use in ChatFeed (active && !detached) is not covered.\",\n   \"scenario\": \"Removing the useEndOnShrink call at ChatFeed.tsx:121, or passing a wrong follows, leaves the listed tests green while the phone keyboard covers the last message again.\"\n  }\n ],\n \"review\": [\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/hooks/useAutoScroll.ts\",\n   \"line\": 116,\n   \"summary\": \"The upward-move check now applies inside the echo window, but the baseline lastScrollTop is wrong after the hook's own writes: the ResizeObserver pin stores scrollHeight instead of the limited scrollTop (line 213), and run() never updates it (line 159). The hook's own scroll can therefore detach the reader.\",\n   \"scenario\": \"The reader is at the end. A tool finishes and its group line returns without a dep change; the ResizeObserver pins and stores the oversized baseline. The next per-frame flush adds a row before the scroll event arrives. The event sees distance >= 8 px and scrollTop < lastScrollTop, so it detaches: the feed stops following without any reader input. The two Mission feeds show no Jump to latest control. Before this change the 50 ms echo window protected this event.\",\n   \"finding\": \"The upward-move check now applies inside the echo window, but the baseline lastScrollTop is wrong after the hook's own writes: the ResizeObserver pin stores scrollHeight instead of the limited scrollTop (line 213), and run() never updates it (line 159). The hook's own scroll can therefore detach the reader. Scenario: The reader is at the end. A tool finishes and its group line returns without a dep change; the ResizeObserver pins and stores the oversized baseline. The next per-frame flush adds a row before the scroll event arrives. The event sees distance >= 8 px and scrollTop < lastScrollTop, so it detaches: the feed stops following without any reader input. The two Mission feeds show no Jump to latest control. Before this change the 50 ms echo window protected this event.\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/ChatStep.tsx\",\n   \"line\": 55,\n   \"summary\": \"close() focuses the step's own line although clearing the selection can remove that line's group in the following render.\",\n   \"scenario\": \"Beside the panel, the reader selects a step on its line and the gr […truncated]",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "e90534865aac5a5bb613a19901f0aad31736e887",
+          "payload_sha256": "cfecf5e4762e0e87a48bec023230c6bc8bc825c5bd51c7bff5696f545b2ac7de",
+          "payload_reviewed_commit": "e90534865aac5a5bb613a19901f0aad31736e887",
+          "rejection_reply": "{\n \"reviewed_commit\": \"e90534865aac5a5bb613a19901f0aad31736e887\",\n \"verdict\": \"reject\",\n \"findings\": [\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/hooks/useAutoScroll.ts\",\n   \"line\": 116,\n   \"summary\": \"The upward-move check now applies inside the echo window, but the baseline lastScrollTop is wrong after the hook's own writes: the ResizeObserver pin stores scrollHeight instead of the limited scrollTop (line 213), and run() never updates it (line 159). The hook's own scroll can therefore detach the reader.\",\n   \"scenario\": \"The reader is at the end. A tool finishes and its group line returns without a dep change; the ResizeObserver pins and stores the oversized baseline. The next per-frame flush adds a row before the scroll event arrives. The event sees distance >= 8 px and scrollTop < lastScrollTop, so it detaches: the feed stops following without any reader input. The two Mission feeds show no Jump to latest control. Before this change the 50 ms echo window protected this event.\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/ChatStep.tsx\",\n   \"line\": 55,\n   \"summary\": \"close() focuses the step's own line although clearing the selection can remove that line's group in the following render.\",\n   \"scenario\": \"Beside the panel, the reader selects a step on its line and the group's next step starts running. On close the line gets the focus, then the group becomes the hidden running group and is unmounted, and the focus falls to the body instead of the conversation.\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/useEndOnShrink.test.tsx\",\n   \"line\": 16,\n   \"summary\": \"Only the hook is tested with a hand-made follows; its use in ChatFeed (active && !detached) is not covered.\",\n   \"scenario\": \"Removing the useEndOnShrink call at ChatFeed.tsx:121, or passing a wrong follows, leaves the listed tests green while the phone keyboard covers the last message again.\"\n  }\n ],\n \"review\": [\n  {\n   \"severity\": \"medium\",\n   \"file\": \"client/src/hooks/useAutoScroll.ts\",\n   \"line\": 116,\n   \"summary\": \"The upward-move check now applies inside the echo window, but the baseline lastScrollTop is wrong after the hook's own writes: the ResizeObserver pin stores scrollHeight instead of the limited scrollTop (line 213), and run() never updates it (line 159). The hook's own scroll can therefore detach the reader.\",\n   \"scenario\": \"The reader is at the end. A tool finishes and its group line returns without a dep change; the ResizeObserver pins and stores the oversized baseline. The next per-frame flush adds a row before the scroll event arrives. The event sees distance >= 8 px and scrollTop < lastScrollTop, so it detaches: the feed stops following without any reader input. The two Mission feeds show no Jump to latest control. Before this change the 50 ms echo window protected this event.\",\n   \"finding\": \"The upward-move check now applies inside the echo window, but the baseline lastScrollTop is wrong after the hook's own writes: the ResizeObserver pin stores scrollHeight instead of the limited scrollTop (line 213), and run() never updates it (line 159). The hook's own scroll can therefore detach the reader. Scenario: The reader is at the end. A tool finishes and its group line returns without a dep change; the ResizeObserver pins and stores the oversized baseline. The next per-frame flush adds a row before the scroll event arrives. The event sees distance >= 8 px and scrollTop < lastScrollTop, so it detaches: the feed stops following without any reader input. The two Mission feeds show no Jump to latest control. Before this change the 50 ms echo window protected this event.\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/ChatStep.tsx\",\n   \"line\": 55,\n   \"summary\": \"close() focuses the step's own line although clearing the selection can remove that line's group in the following render.\",\n   \"scenario\": \"Beside the panel, the reader selects a step on its line and the group's next step starts running. On close the line gets the focus, then the group becomes the hidden running group and is unmounted, and the focus falls to the body instead of the conversation.\",\n   \"finding\": \"close() focuses the step's own line although clearing the selection can remove that line's group in the following render. Scenario: Beside the panel, the reader selects a step on its line and the group's next step starts running. On close the line gets the focus, then the group becomes the hidden running group and is unmounted, and the focus falls to the body instead of the conversation.\"\n  },\n  {\n   \"severity\": \"low\",\n   \"file\": \"client/src/components/chat/useEndOnShrink.test.tsx\",\n   \"line\": 16,\n   \"summary\": \"Only the hook is tested with a hand-made follows; its use in ChatFeed (active && !detached) is not covered.\",\n   \"scenario\": \"Removing the useEndOnShrink call at ChatFeed.tsx:121, or passing a wrong follows, leaves the listed tests green while the phone keyboard covers the last message again.\",\n   \"finding\": \"Only the hook is tested with a hand-made follows; its use in ChatFeed (active && !detached) is not covered. Scenario: Removing the useEndOnShrink call at ChatFeed.tsx:121, or passing a wrong follows, leaves the listed tests green while the phone keyboard covers the last message again.\"\n  }\n ]\n}"
+        }
+      ]
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T01:35:20.773613+00:00",
+      "disposition": "closed by reason_code diff-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "diff-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T01:35:19.042052+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T02:51:21.807707+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "de2780ea8cd6f8c09ab027ba5214e4a5c93c841b",
+      "payload_sha256": "e9d0801be81822bfa5df7e2d1a61b3e1d41af6feee6c8ea006d7621953705d32",
+      "payload_reviewed_commit": "de2780ea8cd6f8c09ab027ba5214e4a5c93c841b"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T01:35:19.852086+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-24T01:35:20.326306+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
