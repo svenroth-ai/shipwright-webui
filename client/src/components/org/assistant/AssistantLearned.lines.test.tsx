@@ -17,7 +17,7 @@ import { ApiError } from "../../../lib/externalApi";
 
 vi.mock("../../../lib/learningsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../lib/learningsApi")>();
-  return { ...actual, fetchLearningList: vi.fn(), foldLearnings: vi.fn(), editLearningLine: vi.fn(), removeLearningLine: vi.fn() };
+  return { ...actual, fetchLearningList: vi.fn(), reconcileLearnings: vi.fn().mockResolvedValue({ promoted: 0, pending: 0, tooLong: 0 }), foldLearnings: vi.fn(), editLearningLine: vi.fn(), removeLearningLine: vi.fn() };
 });
 vi.mock("../../../lib/orgApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../lib/orgApi")>();

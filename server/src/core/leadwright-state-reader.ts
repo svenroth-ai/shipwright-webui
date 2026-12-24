@@ -80,6 +80,7 @@ export interface LeadwrightAssistant {
 export interface LeadwrightState {
   schemaVersion: 1;
   assistants?: Record<string, LeadwrightAssistant>;
+  localObservers?: Record<string, true>;
   /** WU 14B / WU 10 / WU 11: each validated on its own (`leadwright-state-{outputs,items,watched-by}.ts`); broken -> `*Invalid`. */
   outputs?: Record<string, LeadwrightOutput>;
   outputsInvalid?: string;
@@ -213,6 +214,7 @@ function validateParsed(parsed: unknown): LeadwrightStateResult {
   const doc = parsed as Record<string, unknown>;
   const slice: Record<string, unknown> = { schemaVersion: doc.schemaVersion };
   if ("assistants" in doc) slice.assistants = withoutRemovedAssistantFields(doc.assistants);
+  if ("localObservers" in doc) slice.localObservers = doc.localObservers;
   let verdict;
   try {
     verdict = getValidator().validate(slice);

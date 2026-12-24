@@ -83,6 +83,7 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     rev: a.rev,
     name: a.name,
     skill: a.skill,
+    ...(a.skill === "leadwright-observer" && a.watcherFocus !== undefined && state.localObservers?.[id] !== true ? { bundledObserver: true } : {}),
     ...(typeof a.watcherFocus === "string" ? { watcherFocus: a.watcherFocus } : {}),
     reportsTo: parent === null ? null : ref(state, parent),
     manages,

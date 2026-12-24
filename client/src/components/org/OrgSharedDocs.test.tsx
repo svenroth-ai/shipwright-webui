@@ -41,7 +41,7 @@ describe("OrgSharedDocs", () => {
     renderTiles();
     expect(screen.getByTestId("org-shared-doc-view-leadwright.json")).toBeInTheDocument();
     expect(screen.getByTestId("org-shared-doc-view-conventions.md")).toBeInTheDocument();
-    expect(screen.getByTestId("org-shared-doc-view-principal.md")).toBeInTheDocument();
+    expect(screen.getByTestId("org-shared-doc-view-sharedprofile.md")).toBeInTheDocument();
     expect(screen.getByTestId("org-shared-doc-view-decision_log.md")).toBeInTheDocument();
     expect(screen.getByTestId("org-shared-doc-view-decisions-proposed.md")).toBeInTheDocument();
   });
@@ -99,7 +99,7 @@ describe("OrgSharedDocs", () => {
     mockedFetchOrgFileText.mockResolvedValue("body");
     renderTiles();
 
-    fireEvent.click(screen.getByTestId("org-shared-doc-view-principal.md"));
+    fireEvent.click(screen.getByTestId("org-shared-doc-view-sharedprofile.md"));
     await waitFor(() => expect(screen.getByTestId("org-doc-viewer-modal")).toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId("org-doc-viewer-close"));

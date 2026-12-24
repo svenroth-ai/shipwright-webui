@@ -50,16 +50,16 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
               /{view.skill}
             </button>
           </span>
-          <EditButton ariaLabel="Edit the skill" testId="assistant-skill-edit" onClick={() => setEditOpen(true)} />
-          {!isReusableSkillVersion(view.skill) && <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />}
+          <EditButton ariaLabel={view.bundledObserver ? "Change skill" : "Edit the skill"} testId="assistant-skill-edit" onClick={() => setEditOpen(true)} />
+          {!view.bundledObserver && !isReusableSkillVersion(view.skill) && <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />}
         </div>
-        {view.skill !== "leadwright-observer" && <PreviousSkill key={JSON.stringify([view.id,view.skill,view.rev])} view={view} />}
+        {!view.bundledObserver && <PreviousSkill key={JSON.stringify([view.id,view.skill,view.rev])} view={view} />}
         <LearningFocus key={view.id} view={view} />
-        <AssistantSkillOverview key={JSON.stringify([view.id, view.skill])} id={view.id} skill={view.skill} />
-        <SkillImprovements key={view.skill} id={view.id} initiallyOpen={params.get("skill") === "improve"}>
+        <AssistantSkillOverview key={JSON.stringify([view.id, view.skill])} id={view.id} skill={view.skill} readOnly={view.bundledObserver} />
+        {!view.bundledObserver && <SkillImprovements key={view.skill} id={view.id} initiallyOpen={params.get("skill") === "improve"}>
           <SkillEvolutionButton id={view.id} skill={view.skill} />
-          {view.skill !== "leadwright-observer" && <SkillConsolidation id={view.id} skill={view.skill} />}
-        </SkillImprovements>
+          <SkillConsolidation id={view.id} skill={view.skill} />
+        </SkillImprovements>}
       </div>
       {editOpen && <AssistantSkillEdit view={view} onClose={() => setEditOpen(false)} />}
       {skillOpen && (

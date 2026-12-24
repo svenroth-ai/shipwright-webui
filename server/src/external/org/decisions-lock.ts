@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 /*
  * external/org/decisions-lock.ts — the FR-04.28 cross-process lock contract
  * + the decision-log transfer format (opaque, header-delimited blocks — see
@@ -46,10 +47,11 @@ import { scanFences } from "./proposed-grammar.js";
 // splice on those offsets directly).
 // ---------------------------------------------------------------------------
 
-const LOGGED_HEADER_RE = /^## ADR-(\d{4,}) \[([^\]]+)\] (.+?)\r?$/;
+const LOGGED_HEADER_RE = /^## (ADR-\d{4,}|D[0-9A-F]{32}) \[([^\]]+)\] (.+?)\r?$/;
 
 export interface LoggedEntry {
   number: number;
+  decisionId?: string;
   timestamp: string;
   leadId: string;
   block: string;
@@ -90,7 +92,8 @@ function splitBlocks(
 /** Parse `decision_log.md` into its numbered, header-delimited entries. */
 export function parseLoggedEntries(raw: string): LoggedEntry[] {
   return splitBlocks(raw, LOGGED_HEADER_RE).map(({ match, block }) => ({
-    number: Number(match[1]),
+    number: match[1].startsWith("ADR-") ? Number(match[1].slice(4)) : 0,
+    ...(match[1].startsWith("D") ? { decisionId: match[1] } : {}),
     timestamp: match[2],
     leadId: match[3],
     block,
@@ -103,6 +106,24 @@ export function findLoggedEntry(
   leadId: string,
 ): LoggedEntry | undefined {
   return entries.find((e) => e.timestamp === timestamp && e.leadId === leadId);
+}
+
+/** Show the shortest unique prefix, accounting for the display aliases of historical decisions too. */
+export function shortDecisionId(id: string, entries: readonly LoggedEntry[]): string {
+  const candidates = entries.map(entry => {
+    const reference = /^## (ADR-\d+|D[0-9A-F]{32}) /.exec(entry.block)?.[1];
+    const old = entry.block.split("\n").slice(1, 3).map(row => /^<!-- proposal: ([0-9a-f]{32}) -->\r?$/.exec(row)?.[1]).find(Boolean);
+    const fallback = "D" + createHash("sha256").update(`${reference} ${entry.timestamp} ${entry.leadId}`).digest("hex").slice(0, 32).toUpperCase();
+    return { current: entry.decisionId !== undefined, alias: entry.decisionId ?? (old ? "D" + old.toUpperCase() : fallback), fallback };
+  });
+  for (const candidate of candidates) {
+    if (!candidate.current && (candidate.alias === id || candidates.some(other => other !== candidate && other.alias === candidate.alias))) candidate.alias = candidate.fallback;
+  }
+  for (let length = 9; length < id.length; length++) {
+    const prefix = id.slice(0, length);
+    if (!candidates.some(candidate => candidate.alias !== id && candidate.alias.startsWith(prefix))) return prefix;
+  }
+  return id;
 }
 
 export function nextLoggedNumber(entries: LoggedEntry[]): number {

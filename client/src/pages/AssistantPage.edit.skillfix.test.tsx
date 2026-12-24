@@ -12,7 +12,7 @@ vi.mock("../lib/orgApi", async (importOriginal) => {
 });
 vi.mock("../lib/learningsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/learningsApi")>();
-  return { ...actual, fetchLearningList: vi.fn() };
+  return { ...actual, fetchLearningList: vi.fn(), reconcileLearnings: vi.fn().mockResolvedValue({ promoted: 0, pending: 0, tooLong: 0 }) };
 });
 vi.mock("../lib/assistantApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/assistantApi")>();

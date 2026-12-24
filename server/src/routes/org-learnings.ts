@@ -160,6 +160,20 @@ export interface LearningFoldRouterDeps {
 export function registerLearningFoldRoute(app: Hono, deps: LearningFoldRouterDeps): void {
   const capBody = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: "body_too_large" }, 413) });
   const guards = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard, capBody);
+  app.post("/api/org/leads/:leadId/learnings/reconcile", guards, async (c) => {
+    const id = c.req.param("leadId");
+    const gate = requireChartLead(c, id, { leadsRoot: deps.leadsRoot, openSync: deps.openSync });
+    if (!gate.ok) return gate.response;
+    const args = ["learning", "reconcile", id, "--stdin"];
+    const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
+    const outcome = await run(deps.leadwrightCheckoutRoot, args,
+      { leadsRoot: deps.leadsRoot, requiredCommandUsage: "learning reconcile <id> --stdin" });
+    const read = answerCliOutcome(c, outcome, args, (reply) =>
+      reply.id === id && isCount(reply.promoted) && isCount(reply.pending) && isCount(reply.tooLong) && Number(reply.tooLong) <= Number(reply.pending) ? { promoted: reply.promoted, pending: reply.pending, tooLong: reply.tooLong } : null,
+      { ...LEARNING_ANSWER, write: true });
+    return read.ok ? c.json(read.value, 200) : read.response;
+  });
+
   app.post("/api/org/leads/:leadId/learnings/fold", guards, async (c) => {
     const id = c.req.param("leadId");
     const gate = requireChartLead(c, id, { leadsRoot: deps.leadsRoot, openSync: deps.openSync });

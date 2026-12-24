@@ -47,14 +47,14 @@ describe("decision hardening (failure, concurrency, text rules)", () => {
       };
       const first = await performCountersign({ leadsRoot: root, author: "op", now: failingNow }, TS, LEAD);
       expect(first.status).toBe("audit_pending");
-      expect(readFileSync(logged, "utf8")).toContain("ADR-0001");
+      expect(readFileSync(logged, "utf8")).toContain("D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C");
       expect(readFileSync(proposed, "utf8")).toContain(KEY); // still listed
       expect(auditLines()).toHaveLength(0);
       const retry = await performCountersign({ leadsRoot: root, author: "op", now: failingNow }, TS, LEAD);
       expect(retry.status).toBe("already_countersigned");
       expect(readFileSync(proposed, "utf8")).not.toContain(KEY);
       expect(auditLines()).toHaveLength(1);
-      expect(readFileSync(logged, "utf8").match(/ADR-0001/g)).toHaveLength(1);
+      expect(readFileSync(logged, "utf8").match(/D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C/g)).toHaveLength(1);
     });
 
     // @covers FR-01.71
@@ -66,7 +66,7 @@ describe("decision hardening (failure, concurrency, text rules)", () => {
       expect([a.status, b.status]).toEqual([200, 200]);
       const bodies = [await a.json(), await b.json()];
       expect(bodies.filter((x) => x.alreadyCountersigned === false)).toHaveLength(1);
-      expect(readFileSync(logged, "utf8").match(/ADR-0001/g)).toHaveLength(1);
+      expect(readFileSync(logged, "utf8").match(/D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C/g)).toHaveLength(1);
       expect(auditLines()).toHaveLength(1);
     });
 

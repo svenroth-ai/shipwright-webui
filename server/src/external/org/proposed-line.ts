@@ -72,6 +72,12 @@ const FENCE_NONCE_RE = /^⟦SHIPWRIGHT-FENCE:([0-9a-f]+)⟧\r?$/m;
 /** A non-text fingerprint of the proposed block: same identity + different block is told apart from crash
  *  residue by it, since the log keeps no original. It hides the block only because the fence nonce is random:
  *  a block whose nonce is shorter than 128 bits (32 hex) gets NO fingerprint (`null`) and is never trusted as residue. */
+/** The original full proposal identity, independent of edited wording. */
+export function proposalDecisionId(block: string): string | undefined {
+  const nonce = FENCE_NONCE_RE.exec(block)?.[1];
+  return nonce?.length === 32 ? "D" + nonce.toUpperCase() : undefined;
+}
+
 export function proposalFingerprint(block: string): string | null {
   const nonce = FENCE_NONCE_RE.exec(block)?.[1];
   if (nonce === undefined || nonce.length < 32) return null;
@@ -156,8 +162,8 @@ export const noteItem = (note: string | null | undefined): string => (note == nu
 
 /** The log block of a fenced entry: header, key marker (identifier keys only), block fingerprint, the line, and the
  *  operator's note as its own item when there is one. */
-export function toLoggedLineBlock(entry: ProposedEntry, number: number, line: string, note: string | null = null): string {
-  const adr = `ADR-${String(number).padStart(4, "0")}`;
+export function toLoggedLineBlock(entry: ProposedEntry, number: number, line: string, note: string | null = null, decisionId?: string): string {
+  const adr = decisionId ?? `ADR-${String(number).padStart(4, "0")}`;
   const key = decisionKeyOf(entry.block);
   const fp = proposalFingerprint(entry.block);
   const marker = key !== null ? `<!-- decisionKey: ${key} -->\n` : "";
@@ -169,7 +175,7 @@ export function toLoggedLineBlock(entry: ProposedEntry, number: number, line: st
 // (right after the header and the optional key marker) of a block with nothing after the line but an optional note item. Any other block - a
 // pre-W4 whole entry, a body that merely contains such a line somewhere - is not a line block.
 const LOGGED_LINE_BLOCK_RE =
-  /^## ADR-\d{4,} \[[^\]\n]+\] [^\n]+\n(?:<!-- decisionKey: [^\n]*-->\n)?(?:<!-- proposal: ([0-9a-f]{32}) -->\n)?\n- ([^\n]+)\n(?:- Note: ([^\n]+)\n)?\s*$/;
+  /^## (?:ADR-\d{4,}|D[0-9A-F]{32}) \[[^\]\n]+\] [^\n]+\n(?:<!-- decisionKey: [^\n]*-->\n)?(?:<!-- proposal: ([0-9a-f]{32}) -->\n)?\n- ([^\n]+)\n(?:- Note: ([^\n]+)\n)?\s*$/;
 
 /** The line, fingerprint and note of a block written by `toLoggedLineBlock`, or `null` for any other shape. */
 export function parseLoggedLineBlock(loggedBlock: string): { line: string; fingerprint: string | null; note: string | null } | null {

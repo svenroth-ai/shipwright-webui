@@ -37,8 +37,9 @@ import { randomBytes } from "node:crypto";
 import { normalizeLine } from "./proposed-grammar.js";
 import { decisionOwnerFailure, type DecisionOwnerFailure } from "./decision-owner.js";
 import { pluginReviewKind } from "./plugin-review.js";
+import { learningConfirmationProblem } from "./learning-label.js";
 import { decisionKeyOf } from "./proposed-decision-key.js";
-import { proposalFacts, blockDigest, checkEditedLine, checkOriginalLine, checkNoteText, toLoggedLineBlock, parseLoggedLineBlock, isEdited, type ProposalFacts } from "./proposed-line.js";
+import { proposalFacts, proposalDecisionId, proposalFingerprint, blockDigest, checkEditedLine, checkOriginalLine, checkNoteText, toLoggedLineBlock, parseLoggedLineBlock, isEdited, type ProposalFacts } from "./proposed-line.js";
 import { withLoggedNote } from "./proposed-entry-format.js";
 import { residueKind } from "./decision-residue.js";
 import { ensureDecisionAudit, hasDecisionAudit, assertAuditAppendable, AuditUnwritableError, type DecisionAuditDeps } from "./decisions-audit.js";
@@ -48,6 +49,7 @@ import {
   parseLoggedEntries,
   findLoggedEntry,
   nextLoggedNumber,
+  shortDecisionId,
   toLoggedBlock,
   type DecisionsLockDeps,
 } from "./decisions-lock.js";
@@ -78,10 +80,10 @@ function auditFailureMessage(err: unknown): string {
 }
 
 export type CountersignOutcome =
-  | { status: "countersigned"; number: number; edited: boolean }
+  | { status: "countersigned"; number: number; decisionId?: string; decisionLabel?: string; learning?: true; edited: boolean }
   /** `loggedLineDiffers`: this request named a line other than the logged one. Only decided for W4 line blocks
    *  (a fenced entry); a pre-W4 whole-entry log block has no single line to compare, so it is never set there. */
-  | { status: "already_countersigned"; number: number; loggedLineDiffers?: boolean }
+  | { status: "already_countersigned"; number: number; decisionId?: string; decisionLabel?: string; learning?: true; loggedLineDiffers?: boolean }
   | { status: "not_found" }
   | DecisionOwnerFailure
   | { status: "reject_pending" }
@@ -89,12 +91,12 @@ export type CountersignOutcome =
   | { status: "entry_changed" }
   /** The entry IS in the log, but its audit record could not be written (the file became unusable after the pre-check):
    *  it stays listed so a retry finishes it. `message` names the file to fix. */
-  | { status: "audit_pending"; number: number; message: string }
-  | { status: "line_rejected"; error: "line_empty" | "line_too_long" | "line_contains_quote" | "edit_not_supported" | "line_review_unreadable" }
+  | { status: "audit_pending"; number: number; decisionId?: string; decisionLabel?: string; message: string }
+  | { status: "line_rejected"; error: "line_empty" | "line_too_long" | "line_contains_quote" | "edit_not_supported" | "line_review_unreadable" | "line_learning_label_invalid" | "line_learning_too_long" }
   /** The operator's note is longer than NOTE_MAX or repeats a quote of the entry; nothing was written. */
   | { status: "note_rejected"; error: "note_too_long" | "note_contains_quote" }
   /** `loggedNumber`: an earlier, different version of this identity is already logged under that ADR (the lead rewrote it). */
-  | { status: "duplicate_identity"; count: number; loggedNumber?: number };
+  | { status: "duplicate_identity"; count: number; loggedNumber?: number; loggedDecisionId?: string };
 
 export interface CountersignCoreDeps extends DecisionsLockDeps, Partial<Omit<DecisionAuditDeps, "leadsRoot">> {
   /** Who countersigns (audit record). Defaults to "operator". */
@@ -116,7 +118,7 @@ export async function performCountersign(
   note?: string | null,
 ): Promise<CountersignOutcome> {
   const lockFn = deps.withDecisionsLock ?? withDecisionsLock;
-  const audit = (ts: string, lead: string, block: string, number: number, edited: boolean, facts: ProposalFacts | null): void => {
+  const audit = (ts: string, lead: string, block: string, number: number, edited: boolean, facts: ProposalFacts | null, decisionId?: string): void => {
     ensureDecisionAudit(deps, {
       edited,
       evidence: facts?.evidence ?? null,
@@ -125,7 +127,7 @@ export async function performCountersign(
       author: deps.author ?? "operator",
       entryTimestamp: ts,
       decisionKey: decisionKeyOf(block),
-      adr: `ADR-${String(number).padStart(4, "0")}`,
+      adr: decisionId ?? `ADR-${String(number).padStart(4, "0")}`,
     });
   };
   return lockFn(deps, (ctx) => {
@@ -170,21 +172,21 @@ export async function performCountersign(
         // The fingerprint counts only inside an exact line block (fixed place, nothing after the line).
         const kind = residueKind(existing, stillProposed.block);
         const sameProposal = kind === "same";
-        if (!sameProposal) return { status: "duplicate_identity", count: 2, ...(kind === "different" ? { loggedNumber: existing.number } : {}) };
+        if (!sameProposal) return { status: "duplicate_identity", count: 2, ...(kind === "different" ? { loggedNumber: existing.number, ...(existing.decisionId ? { loggedDecisionId: existing.decisionId } : {}) } : {}) };
         // Crash between the log write and the audit line: complete it (once).
         try {
-          audit(timestamp, leadId, stillProposed.block, existing.number, facts !== null && loggedLine !== null && isEdited(facts, loggedLine), facts);
+          audit(timestamp, leadId, stillProposed.block, existing.number, facts !== null && loggedLine !== null && isEdited(facts, loggedLine), facts, existing.decisionId);
         } catch (err) {
           // ANY audit failure keeps the entry listed (the retry finishes the record once it is fixed): swallowing it
           // would remove the entry and leave no audit record at all.
-          return { status: "audit_pending", number: existing.number, message: auditFailureMessage(err) };
+          return { status: "audit_pending", number: existing.number, ...(existing.decisionId ? { decisionId: existing.decisionId, decisionLabel: shortDecisionId(existing.decisionId, loggedEntries) } : {}), message: auditFailureMessage(err) };
         }
         const nextProposed =
           proposedRaw.slice(0, stillProposed.startIndex) +
           proposedRaw.slice(stillProposed.endIndex);
         atomicWrite(ctx.proposedPath, nextProposed);
       }
-      return { status: "already_countersigned", number: existing.number, ...(differs ? { loggedLineDiffers: true } : {}) };
+      return { status: "already_countersigned", number: existing.number, ...(/^## [^\r\n]+\r?\n<!-- decisionKey: learning\.[a-z0-9._:-]+ -->/i.test(existing.block) && loggedLine !== null ? { learning: true as const } : {}), ...(existing.decisionId ? { decisionId: existing.decisionId, decisionLabel: shortDecisionId(existing.decisionId, loggedEntries) } : {}), ...(differs ? { loggedLineDiffers: true } : {}) };
     }
 
     const proposedRaw = ctx.readProposed();
@@ -230,10 +232,24 @@ export async function performCountersign(
     const noteVerdict = checkNoteText(note, facts);
     if (!noteVerdict.ok) return { status: "note_rejected", error: noteVerdict.error === "too_long" ? "note_too_long" : "note_contains_quote" };
 
-    const number = nextLoggedNumber(loggedEntries);
+    let decisionId = facts === null ? undefined : proposalDecisionId(target.block);
+    if (decisionId && loggedEntries.some((entry) => entry.decisionId === decisionId)) {
+      // An old producer or imported fixture can reuse a nonce. The exact
+      // proposal's fingerprint disambiguates without assigning a sequential ID.
+      const fingerprint = proposalFingerprint(target.block);
+      if (fingerprint === null) return { status: "duplicate_identity", count: 2 };
+      decisionId = "D" + fingerprint.toUpperCase();
+      if (loggedEntries.some((entry) => entry.decisionId === decisionId)) return { status: "duplicate_identity", count: 2 };
+    }
+    const number = decisionId ? 0 : nextLoggedNumber(loggedEntries);
+    const learningKey = decisionKeyOf(target.block);
+    if (finalLine !== null && learningKey?.toLowerCase().startsWith("learning.")) {
+      const problem = learningConfirmationProblem(finalLine, noteVerdict.text, learningKey, decisionId ?? `ADR-${String(number).padStart(4, "0")}`);
+      if (problem) return { status: "line_rejected", error: problem };
+    }
     const loggedBlock = facts === null || finalLine === null
       ? withLoggedNote(toLoggedBlock(target.block, number), noteVerdict.text)
-      : toLoggedLineBlock(target, number, finalLine, noteVerdict.text);
+      : toLoggedLineBlock(target, number, finalLine, noteVerdict.text, decisionId);
     const separator = loggedRaw.length > 0 && !loggedRaw.endsWith("\n") ? "\n" : "";
     const nextLogged = loggedRaw + separator + loggedBlock;
     const nextProposed =
@@ -243,13 +259,13 @@ export async function performCountersign(
     // check above trusts decision_log.md as "already done".
     atomicWrite(ctx.loggedPath, nextLogged);
     try {
-      audit(timestamp, leadId, target.block, number, edited, facts);
+      audit(timestamp, leadId, target.block, number, edited, facts, decisionId);
     } catch (err) {
       // The pre-check passed but the append failed: the entry is logged and stays listed, so a retry completes the record.
-      return { status: "audit_pending", number, message: auditFailureMessage(err) };
+      return { status: "audit_pending", number, ...(decisionId ? { decisionId, decisionLabel: shortDecisionId(decisionId, loggedEntries) } : {}), message: auditFailureMessage(err) };
     }
     atomicWrite(ctx.proposedPath, nextProposed);
 
-    return { status: "countersigned", number, edited };
+    return { status: "countersigned", number, ...(decisionKeyOf(target.block)?.toLowerCase().startsWith("learning.") ? { learning: true as const } : {}), ...(decisionId ? { decisionId, decisionLabel: shortDecisionId(decisionId, loggedEntries) } : {}), edited };
   });
 }

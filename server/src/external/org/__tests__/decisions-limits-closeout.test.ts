@@ -107,7 +107,8 @@ describe("limits closeout", () => {
       expect(res.status).toBe(409);
       const body = await res.json();
       expect(body.error).toBe("countersign_audit_pending");
-      expect(body.number).toBe(1);
+      expect(body.number).toBe(0);
+      expect(body.decisionId).toBe("D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C");
       expect(body.message).toMatch(/audit record is missing/);
       expect(readFileSync(proposed, "utf8")).toContain(KEY);
       expect(auditLines()).toHaveLength(0);
@@ -175,7 +176,7 @@ describe("limits closeout", () => {
       writeFileSync(proposed, entry("Line one, rewritten by the lead.", NONCE2));
       const dup = await post("countersign", {});
       expect(dup.status).toBe(409);
-      expect(await dup.json()).toMatchObject({ error: "duplicate_proposal_identity", count: 2, loggedAdr: "ADR-0001" });
+      expect(await dup.json()).toMatchObject({ error: "duplicate_proposal_identity", count: 2, loggedAdr: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C" });
       const logBefore = readFileSync(logged, "utf8");
       // without a fingerprint nothing proves the operator saw this version: a different proposal is never removed unchecked
       const unchecked = await post("reject", { reason: "no fingerprint" });
@@ -190,7 +191,7 @@ describe("limits closeout", () => {
       expect(readFileSync(logged, "utf8")).toBe(logBefore);
       const rejected = auditLines().filter((l) => l.kind === "decision_rejected");
       expect(rejected).toHaveLength(1);
-      expect(rejected[0].data.supersededAdr).toBe("ADR-0001");
+      expect(rejected[0].data.supersededAdr).toBe("D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C");
       // the record is about the rewrite, never a rejection of the approved key: no repeat hint for it
       const keys = await (await router().request(`/api/org/decisions/rejected-keys?leadIds=${LEAD}`)).json();
       expect(keys.byLead[LEAD] ?? []).toEqual([]);

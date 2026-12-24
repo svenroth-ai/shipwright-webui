@@ -7,6 +7,8 @@ import type { EntryStatus } from "./DecisionEntryRow";
 
 export const LINE_PROBLEMS: Record<string, string> = {
   line_empty: "The line is empty. Write the line you want in the log.",
+  line_learning_too_long: "The learning and optional note are too long together. Shorten the wording or remove the note, then approve again.",
+  line_learning_label_invalid: "The learning scope or priority could not be read. Correct the learning before approving.",
   line_too_long: "The line is too long. Shorten it (2000 characters at most).",
   line_contains_quote: "Your line repeats a quote from the lead. Quotes never go into the log - rewrite it in your own words.",
   edit_not_supported: "This entry has no editable line.",
@@ -32,9 +34,9 @@ const adrLabel = (n: number) => `ADR-${String(n).padStart(4, "0")}`;
 export function rejectFailureStatus(result: Exclude<RejectResult, { ok: true }>): EntryStatus {
   switch (result.reason) {
     case "duplicate": return { kind: "duplicate", count: result.count };
-    case "already-countersigned": return { kind: "done", alreadyCountersigned: true, adr: adrLabel(result.adr) };
+    case "already-countersigned": return { kind: "done", alreadyCountersigned: true, adr: result.decisionId ?? adrLabel(result.adr) };
     case "audit-pending":
-      return { kind: "blocked", message: `Logged as ${adrLabel(result.adr)}, but its audit record is missing - fix the lead's audit file, then use Countersign to finish. Nothing was rejected.` };
+      return { kind: "blocked", message: `Logged as ${result.decisionId ?? adrLabel(result.adr)}, but its audit record is missing - fix the lead's audit file, then use Countersign to finish. Nothing was rejected.` };
     case "lead-unknown": return { kind: "blocked", message: "Can't reject: this lead has no folder." };
     case "entry-changed": return { kind: "blocked", message: CHANGED };
     case "reason-rejected": return { kind: "blocked", message: REASON_PROBLEMS[result.code] ?? "The reason was not accepted. Nothing was rejected." };

@@ -68,7 +68,7 @@ function BaselineCheck({ id, skill }: { id: string; skill: string }) {
   </div>;
 }
 
-export function AssistantSkillOverview({ id, skill }: { id: string; skill: string }) {
+export function AssistantSkillOverview({ id, skill, readOnly = false }: { id: string; skill: string; readOnly?: boolean }) {
   const overview = useQuery({
     queryKey: [...assistantKeys.overview(id), skill],
     queryFn: ({ signal }) => fetchAssistantSkillOverview(id, skill, signal),
@@ -83,7 +83,7 @@ export function AssistantSkillOverview({ id, skill }: { id: string; skill: strin
       <button type="button" className={button} disabled={overview.isFetching} onClick={() => void overview.refetch()}>Refresh overview</button>
     </div>}
     {view && <SkillDescription view={view} />}
-    {(view || canCheck) && <div className="grid min-w-0 gap-2 content-start [overflow-wrap:anywhere]">
+    {!readOnly && (view || canCheck) && <div className="grid min-w-0 gap-2 content-start [overflow-wrap:anywhere]">
       {view && (view.baseline === "absent" ? <div className="grid gap-2 justify-items-start" data-testid="assistant-control-hint">
         <p className="org-meta">You can save an approved baseline to detect future changes.</p>
         <LegacySkillTask assistantId={id} skill={skill} control label="Create control task" testId="assistant-control-fix" />

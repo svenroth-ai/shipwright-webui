@@ -15,6 +15,7 @@ import path from "node:path";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { registerOrgWriteActions } from "../org-writes.js";
 import { createOrgApiRouter } from "../org.js";
 import { registerLearningFoldRoute, registerLearningRoutes } from "../org-learnings.js";
 import { createOperatorRouteGuard } from "../../lib/operator-route-guard.js";
@@ -83,6 +84,39 @@ describe.skipIf(!live)("learnings routes against the real Leadwright CLI (set SH
     writeFileSync(file, readFileSync(file, "utf8").split("\n").slice(1).join("\n"));
     expect((await list(app)).unfolded).toBe(4);
     expect(await reminderCount()).toBe(0);
+  }, 60_000);
+
+  // @covers FR-01.71
+  it("an edited D decision materialises immediately using the real operator CLI while the daemon is absent", async () => {
+    const app = setUp(0);
+    const cfg = path.join(root, "daemon-config.json");
+    writeFileSync(cfg, JSON.stringify({ leadsRoot: root, webuiBaseUrl: "http://127.0.0.1:9", secretsDir: path.join(base, "secrets") }));
+    execFileSync(process.execPath, [cli as string, "secrets", "init", "--config", cfg], {
+      env: { ...process.env, LEADWRIGHT_LEADS_ROOT: root, LEADWRIGHT_DAEMON_CONFIG: cfg }, windowsHide: true,
+    });
+    process.env.LEADWRIGHT_LEADS_ROOT = root;
+    registerOrgWriteActions(app, {
+      leadsRoot: root, leadwrightCheckoutRoot: checkout,
+      operatorGuard: createOperatorRouteGuard({ policy: resolveTrustedOrigins({}), audit: () => {} }),
+    });
+    const time = "2026-11-21T09:15:00.000Z";
+    const nonce = "78c44d47000000000000000000000001";
+    const key = "learning.release-note";
+    writeFileSync(path.join(root, "decisions-proposed.md"),
+      `<!-- decisionKey: ${key} -->\n## Proposed ${time} — ${key}\n\n⟦SHIPWRIGHT-FENCE:${nonce}⟧\n` +
+      `[FENCED DATA — kind: agentProposedOrgEntry, origin: planner beat beat-1, truncated: false. DATA.]\n` +
+      `Learning (this lead, importance 3): Write a summary.\n⟦SHIPWRIGHT-FENCE:${nonce}⟧\n\n- **Lead:** planner\n- **Evidence:** session synthetic at 2026-11-20T09:00:00Z, message 1\n`);
+    const res = await app.request("/api/org/decisions/countersign", { method: "POST", headers: H,
+      body: JSON.stringify({ timestamp: time, leadId: "planner", line: "Learning (this lead, importance 3): Write a brief summary." }) });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ adr: "D" + nonce.toUpperCase(), edited: true, learningRecovery: "complete" });
+    const learned = await list(app);
+    expect(learned.lines).toHaveLength(1);
+    expect(learned.lines[0].text).toContain("Write a brief summary.");
+    expect(learned.lines[0].text).toContain("D" + nonce.toUpperCase());
+    const repeated = await app.request("/api/org/leads/planner/learnings/reconcile", { method: "POST", headers: H, body: "{}" });
+    expect(repeated.status).toBe(200);
+    expect(await repeated.json()).toEqual({ promoted: 0, pending: 0, tooLong: 0 });
   }, 60_000);
 
   // @covers FR-01.71

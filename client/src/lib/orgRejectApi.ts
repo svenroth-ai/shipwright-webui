@@ -18,9 +18,9 @@ export type RejectResult =
   | { ok: false; reason: "not-found" }
   | { ok: false; reason: "lead-unknown" }
   | { ok: false; reason: "duplicate"; count: number }
-  | { ok: false; reason: "already-countersigned"; adr: number }
+  | { ok: false; reason: "already-countersigned"; adr: number; decisionId?: string }
   /** In the log already, but its countersign audit record is missing: countersign again after fixing the audit file. */
-  | { ok: false; reason: "audit-pending"; adr: number; message: string };
+  | { ok: false; reason: "audit-pending"; adr: number; decisionId?: string; message: string };
 
 /** `POST /api/org/decisions/reject`. Other failures throw {@link ApiError}. */
 export async function rejectDecision(timestamp: string, leadId: string, reason: string, fingerprint?: string, requireConfirmation = false): Promise<RejectResult> {
@@ -47,10 +47,10 @@ export async function rejectDecision(timestamp: string, leadId: string, reason: 
   }
   if (r.status === 409 && body.error === "audit_unwritable") return { ok: false, reason: "audit-unwritable", message: typeof body.message === "string" ? body.message : "The audit file of this lead cannot be used." };
   if (r.status === 409 && body.error === "already_countersigned") {
-    return { ok: false, reason: "already-countersigned", adr: typeof body.number === "number" ? body.number : 0 };
+    return { ok: false, reason: "already-countersigned", adr: typeof body.number === "number" ? body.number : 0, ...(typeof body.decisionId === "string" && /^D[0-9A-F]{32}$/.test(body.decisionId) ? { decisionId: body.decisionId } : {}) };
   }
   if (r.status === 409 && body.error === "countersign_audit_pending") {
-    return { ok: false, reason: "audit-pending", adr: typeof body.number === "number" ? body.number : 0, message: typeof body.message === "string" ? body.message : "The audit record is missing." };
+    return { ok: false, reason: "audit-pending", adr: typeof body.number === "number" ? body.number : 0, ...(typeof body.decisionId === "string" && /^D[0-9A-F]{32}$/.test(body.decisionId) ? { decisionId: body.decisionId } : {}), message: typeof body.message === "string" ? body.message : "The audit record is missing." };
   }
   if (!r.ok) {
     throw new ApiError(typeof body.error === "string" ? body.error : `http_${r.status}`, r.status, body);

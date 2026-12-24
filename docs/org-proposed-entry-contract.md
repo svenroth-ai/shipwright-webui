@@ -524,7 +524,7 @@ quote may differ from the record in those characters only. The full text beside 
 
 **Countersigned log sample (for leadwright to pin; leadwright does not pin it yet, follow-up).** `server/src/external/org/__tests__/fixtures/decision-log-countersigned-sample.md`
 is written byte for byte by the real countersign (`handleCountersignRequest`, test `decision-log-countersigned-sample.test.ts`):
-ADR-0001 a learning whose label the operator edited (`all leads, importance 4, pinned` to `this lead, importance 3`) with a
-`- Note:`, ADR-0002 a plain decision approved as proposed with a `- Note:`. The file starts with the first heading (the
-writer created it) and every block ends with one empty line. SHA-256 (LF-normalised): `990956d0d22a4a21a1cec90856eeca9274f2367b8462149437f5c0581bab91fa`.
+DABABABAB a learning whose label the operator edited (`all leads, importance 4, pinned` to `this lead, importance 3`) with a
+`- Note:`, DF1270D9B a plain decision approved as proposed with a `- Note:`. The file starts with the first heading (the
+writer created it) and every block ends with one empty line. SHA-256 (LF-normalised): `78d93361c3c4be75255eaa09814fc593f406709eaa157a7198294248484b7d73`.
 A change to the log block shape updates the writer, this fixture, this hash and, once it exists, the leadwright copy in the same release train.

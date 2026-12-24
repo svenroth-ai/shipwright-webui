@@ -155,12 +155,12 @@ describe("reject a proposed entry (W3)", () => {
     writeFileSync(proposed, daemonEntry(TS, "use-weekly-digest"));
     const a = app();
     const first = await post(a, "countersign", { timestamp: TS, leadId: LEAD });
-    expect((await first.json()).adr).toBe("ADR-0001");
+    expect((await first.json()).adr).toBe("D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C");
     await post(a, "countersign", { timestamp: TS, leadId: LEAD });
     const lines = auditLines();
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ kind: "decision_countersigned", lead_id: LEAD });
-    expect(lines[0].data).toMatchObject({ decisionKey: "use-weekly-digest", adr: "ADR-0001" });
+    expect(lines[0].data).toMatchObject({ decisionKey: "use-weekly-digest", adr: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C" });
     expect(readFileSync(audit, "utf8")).not.toContain("weekly digest instead");
   });
 

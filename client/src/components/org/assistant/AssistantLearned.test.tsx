@@ -10,13 +10,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantLearned, foldErrorText } from "./AssistantLearned";
-import { fetchLearningList, foldLearnings, learningKeys, type LearningListView } from "../../../lib/learningsApi";
+import { fetchLearningList, foldLearnings, reconcileLearnings, learningKeys, type LearningListView } from "../../../lib/learningsApi";
 import { fetchLeadLearnings } from "../../../lib/orgApi";
 import { ApiError } from "../../../lib/externalApi";
 
 vi.mock("../../../lib/learningsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../lib/learningsApi")>();
-  return { ...actual, fetchLearningList: vi.fn(), foldLearnings: vi.fn() };
+  return { ...actual, fetchLearningList: vi.fn(), foldLearnings: vi.fn(), reconcileLearnings: vi.fn() };
 });
 vi.mock("../../../lib/orgApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../lib/orgApi")>();
@@ -38,7 +38,8 @@ function view(folded: boolean, count = 5): LearningListView {
   };
 }
 
-function renderLearned() {
+function renderLearned(recoveryResult = Promise.resolve({ promoted: 0, pending: 0, tooLong: 0 })) {
+  vi.mocked(reconcileLearnings).mockReturnValue(recoveryResult);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(qc, "invalidateQueries");
   render(
@@ -54,6 +55,21 @@ afterEach(() => {
 });
 
 describe("AssistantLearned — Mark as reviewed (WU 10)", () => {
+  it("recovers missing confirmed records once on open and only offers another attempt if recovery fails", async () => {
+    list.mockResolvedValueOnce(view(false, 0)).mockResolvedValue(view(false, 1));
+    const rejected = Promise.reject(new Error("fixture unavailable"));
+    // The mutation is asynchronous; keep this test's deliberate rejection handled until it reaches the hook.
+    void rejected.catch(() => {});
+    renderLearned(rejected);
+    expect(await screen.findByRole("button", { name: "Retry recovery" })).toBeVisible();
+    expect(reconcileLearnings).toHaveBeenCalledTimes(1);
+    vi.mocked(reconcileLearnings).mockResolvedValue({ promoted: 1, pending: 0, tooLong: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "Retry recovery" }));
+    await screen.findByText("thing 1");
+    expect(reconcileLearnings).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: "Retry recovery" })).toBeNull();
+  });
+
   // @covers FR-01.71
   it("folds exactly the listed lines on the operator's click, says it is working meanwhile, and the list then reads folded", async () => {
     list.mockResolvedValueOnce(view(false)).mockResolvedValue(view(true));
@@ -67,7 +83,7 @@ describe("AssistantLearned — Mark as reviewed (WU 10)", () => {
     expect(screen.queryByTestId("assistant-learned-folded-1")).toBeNull();
     // Nothing folds by itself.
     expect(fold).not.toHaveBeenCalled();
-    expect(screen.getByText(/separate skill editor/)).toHaveTextContent("Put deterministic rules in code.");
+    expect(screen.getByText(/You can create a skill from confirmed learnings/)).toBeVisible();
 
     const button = screen.getByTestId("assistant-fold") as HTMLButtonElement;
     expect(button.disabled).toBe(false);

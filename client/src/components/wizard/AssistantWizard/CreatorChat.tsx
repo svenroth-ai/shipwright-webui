@@ -48,7 +48,7 @@ function failure(error: unknown) {
 }
 
 type Props = { flight?:{ remaining:FlightRow[]; render:(chat:ReactNode, rows:FlightRow[],current:string) => ReactNode }; base?: string; back: () => void; useSkill?: (folder: string, intent: string) => void; onBusy?: (busy: boolean) => void;
-  learning?: { source: CreatorLearningSource; assistantName: string; activeSkill?: string; labels?: Record<number,string>; assistantRevision: number; exclude?: (lines: number[]) => void; activated: () => void } };
+  learning?: { source: CreatorLearningSource; assistantName: string; activeSkill?: string; hasLearningFocus?: boolean; labels?: Record<number,string>; assistantRevision: number; exclude?: (lines: number[]) => void; activated: () => void } };
 export function CreatorChat({ flight, base, back, useSkill, learning, onBusy }: Props) {
   const [writing, setWriting] = useState(false);
   const [message, setMessage] = useState("");
@@ -125,6 +125,14 @@ export function CreatorChat({ flight, base, back, useSkill, learning, onBusy }: 
     : d?.outcome === "clarifying" ? "Confirm the public topic" : d?.ready ? "Draft ready for review"
     : hasDraft ? "Waiting for your reply" : "Describe your skill";
   const title = learning?.assistantName ?? (base ? "Improve skill" : "Create skill");
+  const selectedCount = learning?.source.learnings.length ?? 0;
+  const learningInputs = [
+    selectedCount > 0 ? `${selectedCount} selected learning${selectedCount === 1 ? "" : "s"}` : "",
+    learning?.hasLearningFocus ? "learning focus" : "",
+  ].filter(Boolean).join(" and ");
+  const opening = (learningInputs ? `I’ll use your ${learningInputs}. ` : "") + (base
+    ? "What would you like to change? I’ll keep the original skill intact."
+    : "What should this skill help you do? You can ask me to research public sources, too.");
   const chat = (
     <ConversationSurface testId="skill-creator" appearance={appearance}>
       <header>
@@ -133,9 +141,7 @@ export function CreatorChat({ flight, base, back, useSkill, learning, onBusy }: 
         {hasDraft && !discard && <button type="button" disabled={busy} onClick={() => setDiscard(true)}>Start over</button>}
       </header>
       <ConversationFeed scroller={feed}>
-      {!hasDraft && !turn && d && <AssistantMessage plain text={base
-        ? "What would you like to change? I’ll keep the original skill intact."
-        : "What should this skill help you do? You can ask me to research public sources, too."} />}
+      {!hasDraft && !turn && d && <AssistantMessage plain text={opening} />}
       {!sourceMismatch && !discard && d?.messages.map((m,i) => m.role === "user"
         ? <UserMessage key={i} latest={!turn && i === d.messages.length - 2} text={m.text} />
         : <AssistantMessage key={i} text={m.text} plain />)}

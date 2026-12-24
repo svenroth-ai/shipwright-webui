@@ -54,8 +54,8 @@ describe("countersign note (iterate-2026-11-28-decision-reject-reason)", () => {
       expect((await countersign({ note: " ship it\nafter the review " })).status).toBe(200);
       expect((await handleCountersignRequest({ leadsRoot: root, author: AUTHOR }, { timestamp: TS2, leadId: LEAD })).status).toBe(200);
       const log = read(logged)!;
-      expect(log).toMatch(new RegExp(`## ADR-0001 \\[${TS}\\] ${LEAD}\\n<!-- decisionKey: ${KEY} -->\\n<!-- proposal: [0-9a-f]{32} -->\\n\\n- ${LINE}\\n- Note: ship it after the review\\n\\n`));
-      expect(log).toMatch(/## ADR-0002 [^\n]+\n<!-- decisionKey: keep-reviews -->\n<!-- proposal: [0-9a-f]{32} -->\n\n- Keep reviews weekly\.\n\n$/);
+      expect(log).toMatch(new RegExp(`## D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C \\[${TS}\\] ${LEAD}\\n<!-- decisionKey: ${KEY} -->\\n<!-- proposal: [0-9a-f]{32} -->\\n\\n- ${LINE}\\n- Note: ship it after the review\\n\\n`));
+      expect(log).toMatch(/## D[0-9A-F]{32} [^\n]+\n<!-- decisionKey: keep-reviews -->\n<!-- proposal: [0-9a-f]{32} -->\n\n- Keep reviews weekly\.\n\n$/);
     });
 
     // @covers FR-01.71
@@ -64,7 +64,7 @@ describe("countersign note (iterate-2026-11-28-decision-reject-reason)", () => {
       await countersign({ note: "ok" });
       writeFileSync(proposed, daemonEntry(TS, KEY)); // the removal "did not happen"
       const res = await countersign({ note: "a different note" });
-      expect(res.body).toMatchObject({ countersigned: true, alreadyCountersigned: true, adr: "ADR-0001" });
+      expect(res.body).toMatchObject({ countersigned: true, alreadyCountersigned: true, adr: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C" });
       expect(read(proposed)).not.toContain(KEY);
       expect(read(logged)!.match(/- Note:/g)).toHaveLength(1);
     });
@@ -91,7 +91,7 @@ describe("countersign note (iterate-2026-11-28-decision-reject-reason)", () => {
       await countersign({ note: "ok" });
       const res = await countersign({ note: "z".repeat(601) });
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ alreadyCountersigned: true, adr: "ADR-0001" });
+      expect(res.body).toMatchObject({ alreadyCountersigned: true, adr: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C" });
     });
 
     // @covers FR-01.71

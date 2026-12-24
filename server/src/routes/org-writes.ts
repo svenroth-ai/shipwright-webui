@@ -20,7 +20,8 @@
  *     against the registry under the decision lock and uses allowlist-resolved paths.
  */
 
-import type { Hono } from "hono";
+import type { Hono, MiddlewareHandler } from "hono";
+import { runLeadwrightOperatorCli } from "../core/leadwright-cli-client.js";
 
 import type { OrgFileWriteDeps } from "../external/org/file-write.js";
 import type { BeatRegisterLockOptions } from "../external/org/beat-register-release-core.js";
@@ -35,6 +36,9 @@ import { requireChartLead } from "./org-chart-lead-guard.js";
 
 export interface OrgWriteActionsDeps {
   leadsRoot: string;
+  leadwrightCheckoutRoot?: string;
+  operatorGuard?: MiddlewareHandler;
+  runOperatorCli?: typeof runLeadwrightOperatorCli;
   lstatSync?: OrgFileWriteDeps["lstatSync"];
   withDecisionsLock?: OrgFileWriteDeps["withDecisionsLock"];
   now?: () => Date;
@@ -85,6 +89,18 @@ export function registerOrgWriteActions(app: Hono, deps: OrgWriteActionsDeps): v
       { leadsRoot, lstatSync: deps.lstatSync, withDecisionsLock: deps.withDecisionsLock },
       body,
     );
+    if (result.status === 200 && result.body.learning === true && deps.operatorGuard && deps.leadwrightCheckoutRoot) {
+      const leadId = (body as { leadId: string }).leadId; // validated by the shared countersign handler
+      let recovered = false;
+      await deps.operatorGuard(c, async () => {
+        try {
+          const outcome = await (deps.runOperatorCli ?? runLeadwrightOperatorCli)(deps.leadwrightCheckoutRoot, ["learning", "reconcile", leadId, "--stdin"],
+            { leadsRoot, requiredCommandUsage: "learning reconcile <id> --stdin" });
+          recovered = outcome.kind === "ok" && outcome.reply.id === leadId && outcome.reply.pending === 0;
+        } catch { /* the decision is already durable; recovery is retryable */ }
+      });
+      return c.json({ ...result.body, learningRecovery: recovered ? "complete" : "pending" }, result.status);
+    }
     return c.json(result.body, result.status);
   });
 

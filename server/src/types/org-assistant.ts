@@ -42,6 +42,7 @@ export interface AssistantPageView {
   name: string;
   skill: string;
   watcherFocus?: string;
+  bundledObserver?: boolean;
   /** null: reports to the operator. */
   reportsTo: AssistantRefView | null;
   manages: AssistantRefView[];

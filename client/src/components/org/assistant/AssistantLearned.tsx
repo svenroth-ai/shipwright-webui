@@ -23,7 +23,7 @@
  * Edit and Remove are all off while any of them runs or the list is read again.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../../../lib/externalApi";
@@ -43,6 +43,7 @@ import { DocumentMarkdown } from "../../external/SmartViewer/DocumentMarkdown";
 import { SkillEvolutionButton } from "./SkillEvolution";
 import { LearningImprovement } from "./SkillImprovement";
 import { LearningSkillButton } from "./LearningSkill";
+import { reconcileLearnings } from "../../../lib/learningsApi";
 import { AssistantLearnedLine, learningLineWords } from "./AssistantLearnedLine";
 import { Sheet, SheetNote } from "./assistantBits";
 
@@ -89,12 +90,28 @@ function RawLearnings({ id, reason }: { id: string; reason: string }) {
   );
 }
 
-export function AssistantLearned({ id, skill }: { id: string; skill?: string }) {
+export function AssistantLearned({ id, skill, bundledObserver = false }: { id: string; skill?: string; bundledObserver?: boolean }) {
   const qc = useQueryClient();
   // Each list spawns the CLI: no retry, and a window focus within half a minute reuses the list on screen.
   const list = useQuery({ queryKey: learningKeys.list(id), queryFn: () => fetchLearningList(id), retry: false, staleTime: 30_000 });
   const [done, setDone] = useState<string | null>(null);
   const [lineDone, setLineDone] = useState<string | null>(null);
+  const recoveredFor = useRef<string | null>(null);
+  const recovery = useMutation({
+    mutationFn: () => reconcileLearnings(id),
+    retry: false,
+    onSuccess: async (reply) => {
+      if (reply.promoted > 0) {
+        await Promise.all([qc.invalidateQueries({ queryKey: learningKeys.all(id) }), qc.invalidateQueries({ queryKey: learningKeys.reminders }), qc.invalidateQueries({ queryKey: ["org", "shared-doc", "sharedprofile.md"] }), qc.invalidateQueries({ queryKey: ["org", "principal"] })]);
+      }
+    },
+  });
+  const recover = recovery.mutate;
+  useEffect(() => {
+    if (!list.isSuccess || recoveredFor.current === id) return;
+    recoveredFor.current = id;
+    recover();
+  }, [id, list.isSuccess, recover]);
   // Successful saves per line number: closes that line's editor (also when Leadwright kept the same hash).
   const [saves, setSaves] = useState<Record<number, number>>({});
 
@@ -153,7 +170,7 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
   // A failed re-read keeps React Query's old list: never show it as current, never fold or change its (possibly stale) hashes.
   const data = list.isError ? undefined : list.data;
   // Off while a change runs AND while the list is being read again: the hashes on screen may be stale until it arrives.
-  const idle = !fold.isPending && !change.isPending && !list.isFetching;
+  const idle = !fold.isPending && !change.isPending && !list.isFetching && !recovery.isPending;
   const canFold = data !== undefined && data.unfolded > 0 && idle;
   const caption = data === undefined ? undefined : data.unfolded === 0 ? "all reviewed" : `${data.unfolded} awaiting review`;
   const changing = change.isPending ? change.variables?.line.line : undefined;
@@ -166,10 +183,10 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
         <RawLearnings id={id} reason={cliErrorText(list.error)} />
       ) : data.lines.length === 0 ? (
         <><SheetNote testId="assistant-learned-empty">Nothing learned yet.</SheetNote>
-            {skill && skill !== "leadwright-observer" && <LearningSkillButton skill={skill} id={id} lines={[]} disabled={!idle} onActivated={() => setDone("Skill updated.")} />}</>
+            {skill && !bundledObserver && <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={[]} disabled={!idle} onActivated={() => setDone("Skill updated.")} />}</>
       ) : (
         <>
-          <LearningSkillButton skill={skill} id={id} lines={data.lines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
+          <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={data.lines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
           {skill && data.lines.some((line) => line.valid && !line.folded) && <div className="org-row org-meta">
             Claude assesses visible learnings within this assistant’s budget and reuses saved assessments. You can still review
             learnings yourself. Marking a learning reviewed does not approve code.
@@ -197,7 +214,7 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
       <div className="org-row org-meta">
         <button
           type="button"
-          className="btn-primary"
+          className={bundledObserver ? "btn-outline btn-row-level" : "btn-primary"}
           disabled={!canFold}
           aria-busy={fold.isPending || undefined}
           onClick={() => data !== undefined && fold.mutate({ listHash: data.listHash, count: data.unfolded })}
@@ -205,8 +222,15 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
         >
           {fold.isPending ? "Marking as reviewed…" : "Mark as reviewed"}
         </button>
-        <span>This records your review and leaves the skill as it is. To change guidance, use the separate skill editor and its skill check. Put deterministic rules in code.</span>
+        <span>{skill ? "This records your review and leaves the skill as it is. To change guidance, use the separate skill editor and its skill check. Put deterministic rules in code." : "This records your review. You can create a skill from confirmed learnings when you are ready."}</span>
       </div>
+      {recovery.isPending && <p role="status" className="org-row org-meta">Checking confirmed learnings…</p>}
+      {(recovery.isError || (recovery.data?.pending ?? 0) > 0) && <div className="org-row org-form" role="status">
+        <p>{(recovery.data?.tooLong ?? 0) > 0
+          ? `${recovery.data?.tooLong} confirmed learning(s) are too long to recover. Check the decision log and shorten the rule or its note before recovering again.`
+          : "Some confirmed learnings could not be recovered."}</p>
+        <button type="button" className="btn-outline btn-row-level" disabled={!idle} onClick={() => recover()}>Retry recovery</button>
+      </div>}
       {(fold.isError || done !== null) && (
         <p
           className="org-row org-meta m-0"

@@ -50,7 +50,7 @@ export function describeSource(s: SourceRef): string {
   if (s.kind === "file") return `${s.project} · ${s.path.join("/")} · line ${s.line}`;
   if (s.kind === "event") return `event ${s.id}`;
   if (s.kind === "rejected") return `your reason for rejecting ${s.lead}'s proposal of ${s.time}`;
-  if (s.kind === "decision") return `your note on ADR-${s.adr}`;
+  if (s.kind === "decision") return `your note on ${s.adr.startsWith("D") ? s.adr : "ADR-" + s.adr}`;
   return "unknown source";
 }
 

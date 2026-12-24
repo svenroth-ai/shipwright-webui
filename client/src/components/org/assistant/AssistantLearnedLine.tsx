@@ -53,6 +53,13 @@ export interface LearnedLineProps {
 export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove, savedNonce, improvement }: LearnedLineProps) {
   const parsed = line.valid ? LINE_WORDS_RE.exec(line.text)?.groups : undefined;
   const words = parsed?.words ?? null;
+  const tags = parsed?.tags?.slice(1, -1).split(/ +/) ?? [];
+  const descriptions = [
+    tags.includes("source=operator") ? "Confirmed by you" : undefined,
+    tags.includes("pinned") ? "Pinned" : undefined,
+    tags.find(tag => /^importance=[1-5]$/.test(tag))?.replace("importance=", "Priority ")?.concat("/5"),
+    tags.includes("scope=all") ? "All assistants" : undefined,
+  ].filter(Boolean);
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
   const [draft, setDraft] = useState(words ?? "");
   useEffect(() => {
@@ -96,7 +103,7 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           {parsed ? (
             <div className="min-w-0 [overflow-wrap:anywhere]">
-              <p className="org-meta"><time dateTime={parsed.date}>{parsed.date}</time>{parsed.tags && <> {parsed.tags}</>}</p>
+              <p className="org-meta"><time dateTime={parsed.date}>{parsed.date}</time>{descriptions.length > 0 && <> · {descriptions.join(" · ")}</>}</p>
               <p>{parsed.words}</p>
             </div>
           ) : <span className="[overflow-wrap:anywhere]">{shown}</span>}

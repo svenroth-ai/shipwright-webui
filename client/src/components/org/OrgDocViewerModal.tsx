@@ -12,6 +12,7 @@ import { AlertCircle, FileQuestion, FileText, Loader2 } from "lucide-react";
 
 import { DocumentMarkdown } from "../external/SmartViewer/DocumentMarkdown";
 import { ApiError } from "../../lib/externalApi";
+import { DecisionLogDisplay } from "./DecisionLogDisplay";
 import { OrgViewerDialog } from "./OrgViewerDialog";
 
 interface Props {
@@ -20,7 +21,7 @@ interface Props {
   title: string;
   queryKey: readonly unknown[];
   fetcher: () => Promise<string>;
-  renderAs?: "markdown" | "json";
+  renderAs?: "markdown" | "json" | "decisions";
 }
 
 export function OrgDocViewerModal({ open, onOpenChange, title, queryKey, fetcher, renderAs = "markdown" }: Props) {
@@ -65,6 +66,7 @@ export function OrgDocViewerModal({ open, onOpenChange, title, queryKey, fetcher
             {!isLoading && !error && data !== undefined && renderAs === "markdown" && (
               <DocumentMarkdown text={data} />
             )}
+            {!isLoading && !error && data !== undefined && renderAs === "decisions" && <DecisionLogDisplay text={data} />}
             {!isLoading && !error && data !== undefined && renderAs === "json" && (
               <pre className="markdown-body text-xs leading-relaxed" data-testid="org-doc-viewer-json">
                 {(() => {

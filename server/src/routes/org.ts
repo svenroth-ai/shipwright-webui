@@ -244,6 +244,8 @@ export function createOrgApiRouter(deps: OrgApiRouterDeps): Hono {
   registerPendingLearningsRoute(app, deps);
   registerOrgWriteActions(app, {
     leadsRoot,
+    leadwrightCheckoutRoot: deps.leadwrightCheckoutRoot,
+    operatorGuard: deps.operatorRouteGuard,
     lstatSync: deps.lstatSync,
     withDecisionsLock: deps.withDecisionsLock,
     now: deps.now,

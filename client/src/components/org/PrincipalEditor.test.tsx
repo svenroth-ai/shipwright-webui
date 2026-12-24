@@ -26,7 +26,7 @@ it("creates the optional profile only on save and sends no local path", async ()
   fireEvent.click(screen.getByRole("button", { name: "Create profile" }));
   await waitFor(() => expect(screen.queryByTestId("org-principal-editor")).not.toBeInTheDocument());
   expect(screen.queryByTestId("org-principal-discard")).not.toBeInTheDocument();
-  expect(fetcher).toHaveBeenLastCalledWith("/api/org/principal", expect.objectContaining({
+  expect(fetcher).toHaveBeenLastCalledWith("/api/org/sharedprofile", expect.objectContaining({
     method: "POST", body: JSON.stringify({ revision: null, before: "Keep notes short.", after: "" }),
   }));
 });
@@ -41,7 +41,7 @@ it("shows approved learnings as read-only and keeps a concurrent edit draft", as
   fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Your draft is still here.");
   expect(input).toHaveValue("My draft.\n");
-  expect(fetcher).toHaveBeenLastCalledWith("/api/org/principal", expect.objectContaining({
+  expect(fetcher).toHaveBeenLastCalledWith("/api/org/sharedprofile", expect.objectContaining({
     body: JSON.stringify({ revision, before: "My draft.\r\n", after: base.after }),
   }));
   fireEvent.click(screen.getByRole("button", { name: "Load current profile" }));
