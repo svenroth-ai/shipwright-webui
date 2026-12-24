@@ -1,0 +1,12 @@
+{
+ "items": [
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given Claude writes text for the user inside a thinking step, as it does between two tool calls, when the chat shows that turn, live or after the conversation is built again, then the text stands in the conversation as a normal answer of Claude, and a thinking step without text stays part of the muted activity line.",
+   "files": [
+    "client/src/components/chat/"
+   ]
+  }
+ ]
+}

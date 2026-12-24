@@ -1,0 +1,1 @@
+- (2026-12-24) chat-interim-text — Claude Code sends some text meant for the user as a thinking block that carries text (seen as: empty thinking block, thinking block with text, tool call). A chat that folds every thinking block into an activity line hides it; classify by whether the block has text, not by its type. [→ iterate-2026-12-24-chat-interim-text]

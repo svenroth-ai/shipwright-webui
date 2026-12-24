@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec Compliance",
+   "verdict": "pass",
+   "note": "The one criterion is met: a thinking item with text is a text row (live and rebuilt, both go through buildFeed), an empty one stays in the activity group."
+  },
+  {
+   "name": "Error Handling",
+   "verdict": "pass",
+   "note": "Pure grouping, no new failure path; an empty or missing text falls back to the old grouping."
+  },
+  {
+   "name": "Security Basics",
+   "verdict": "pass",
+   "note": "No new input, route or stored shape; the text is rendered by the same component as any answer (markdown sanitised as before)."
+  },
+  {
+   "name": "Test Quality",
+   "verdict": "pass",
+   "note": "Unit tests assert the rows and their order, including the split of the activity group and a streaming item; a browser test with the scripted CLI checks the visible result on desktop and phone."
+  },
+  {
+   "name": "Performance Basics",
+   "verdict": "pass",
+   "note": "One string comparison per thinking item."
+  },
+  {
+   "name": "Naming & Structure",
+   "verdict": "pass",
+   "note": "Change stays in chatGroups.ts and chatLiveStep.ts; the scripted CLI's scenario lives in fake-claude-data.mjs to keep fake-claude.mjs under the file limit (299 lines)."
+  },
+  {
+   "name": "Affected Boundaries",
+   "verdict": "pass",
+   "note": "None: no wire, storage or server change. Consumers of buildFeed are ChatFeed and ChatOlder; both render a text row from text and done only."
+  },
+  {
+   "name": "Test Hygiene Probe",
+   "verdict": "pass",
+   "note": "Every added test carries @covers FR-01.86; no existing test was renamed; the helper think() gained optional parameters with unchanged defaults."
+  }
+ ]
+}

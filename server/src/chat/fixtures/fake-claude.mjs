@@ -27,7 +27,7 @@ import { createInterface } from "node:readline";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { commandEcho, commandList, publishedLines, watchQuit } from "./fake-claude-data.mjs";
+import { commandEcho, commandList, interimLines, publishedLines, watchQuit } from "./fake-claude-data.mjs";
 import { createQueue } from "./fake-claude-queue.mjs";
 
 const argv = process.argv.slice(2);
@@ -230,6 +230,7 @@ async function turn(text, uuid) {
     out({ type: "system", subtype: "background_tasks_changed", tasks: [{ task_id: "task_shell_1", task_type: "local_bash", description: "Dev server", start_time: 1 }] });
     out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "Started in the background", is_error: false }] } });
     await say("The dev server runs.");
+  } else if (word === "interim") { interimLines(id).forEach(out); await say("The readme is fine.");
   } else if (word === "shellstop") {
     out({ type: "system", subtype: "background_tasks_changed", tasks: [] });
     await say("The dev server stopped.");

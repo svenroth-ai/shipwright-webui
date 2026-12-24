@@ -1,0 +1,44 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-24-chat-interim-text",
+    "revision": "10f119d95a850e17915dd24954d77ed711acda64b2849acb49f04875b9718c36",
+    "screens": [
+      {
+        "id": "interim-text",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "a chat whose earlier turn holds text Claude wrote between two tool calls: the sentence 'Noted, I look at the readme first. The changelog follows after it.' stands in the conversation as a normal answer, between the user's message and the muted activity line of the step after it",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "2f2bbd20c1f085d0a1c6ece45200808b23d071abf93f977980e0bb1fe01ba280",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "9121789e5c17796bc204a3e1f94c3264a8e1c4f29135b027c15c7b413f982a0c",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "41b92f1c92b924818a3f67dceca9e707f3aeafd2e24569608031b874c70c8bdb",
+    "verdict": "approve",
+    "scope": "The diff only changes which chat row type a thinking step with text gets. The seeded turn shows that row between a user message and a muted step line, with ordinary answers on the same screen as yardstick, at 1440 and 390 px. No design exists. Not pictured: the live streaming state and its status line (no 'Thinking' once text arrives); they add no new layout and are left to the tests named in the spec.",
+    "screens": {
+      "interim-text": {
+        "desktop": {
+          "layout": "The interim sentence stands left-aligned on one line below the bubble 'Check the readme too.' and above the muted 'Read README.md' line. Size, colour and left edge match 'The readme is fine.' and 'The helper added one too many. It is fixed.' No clipping or overflow in the chat column.",
+          "usability": "The sentence is readable without opening anything and clearly brighter and larger than the grey activity lines. The message field and send button are fully visible at the bottom of the chat; send is dimmed while the field is empty."
+        },
+        "phone": {
+          "layout": "The interim sentence wraps cleanly to two lines inside the 390 px width, in the same style and left edge as the other answers. Order is user message, sentence, muted 'Read README.md' line, final answer. No horizontal overflow or clipping.",
+          "usability": "Text is legible and distinct from the muted activity lines. The Chat tab is active, and the message field with its send button is fully visible at the bottom and not covered by the feed; send is dimmed while the field is empty."
+        }
+      }
+    }
+  }
+}

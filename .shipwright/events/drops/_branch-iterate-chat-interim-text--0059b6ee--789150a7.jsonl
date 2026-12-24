@@ -1,0 +1,1 @@
+{"v":1,"id":"evt-5a869e1900aa4a04","ts":"2026-12-24T00:34:33.227045+00:00","type":"grade_snapshot","session":"bf697920-4e6c-4e99-b1d3-be1e21ccb180","grade":"A","score":97.8,"dirty":true,"lineage":"branch","branch":"iterate/chat-interim-text","base":"10930a20d54eee48aa250ce3d77ce7651cfbb913","run":"_branch-iterate-chat-interim-text"}

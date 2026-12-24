@@ -1,6 +1,6 @@
 /*
  * chat-activity.spec.ts — what runs in a chat: an agent, a background shell, the CLI's own working text (FR-01.86; AC 8 to 12).
- * The CLI is the scripted stand-in fake-claude.mjs (prompts `agent`, `shell`, `shellstop`, `garbage`); its task lines are
+ * The CLI is the scripted stand-in fake-claude.mjs (prompts `agent`, `shell`, `shellstop`, `garbage`, `interim`); its task lines are
  * constructed from the field lists, the recorded shapes are covered by the server's fixture tests.
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -34,6 +34,20 @@ test.describe("chat activity", () => {
       await expect(result.locator("h2")).toHaveText("Findings"); // formatted, not raw markdown
       await expect(result.locator("strong")).toHaveText("Setup");
       await expect(result).toContainText("The readme explains the setup"); // the agent's summary
+      await noOverflow(page);
+    });
+  });
+
+  // @covers FR-01.86
+  test("text Claude writes between two tool calls stands in the conversation as a normal answer", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    await withChatTask(request, "Chat interim text", true, async (taskId) => {
+      await open(page, taskId);
+      await say(page, "interim");
+      await idle(page);
+      const answers = page.locator(".chat-row-text");
+      await expect(answers).toHaveText(["Noted, I look at the readme first.", "The readme is fine."]); // visible without opening anything, in the order it was written
+      await expect(page.getByTestId("chat-activity").last()).toBeVisible(); // the step after it keeps its own muted line
       await noOverflow(page);
     });
   });
