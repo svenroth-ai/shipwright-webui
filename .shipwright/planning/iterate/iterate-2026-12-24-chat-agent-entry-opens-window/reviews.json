@@ -29,66 +29,39 @@
     "code": {
       "review_type": "code",
       "status": "completed",
-      "findings_count": 5,
+      "findings_count": 2,
       "findings": [
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "client/src/hooks/useMissionAgents.ts",
-          "line": 146,
-          "finding": "Leaving the place while the rescan runs is reported as plain `false`, the same value as 'agent unknown'. Trace (Files & Chat -> Mission, or on a phone center -> Files): ViewCard's taskId becomes null, `shownTask` differs, openForFresh returns false. In ChatRunning.tsx:63-69 `wanted()` is still true, because the attempt was not replaced and the button is still connected (the chat container is moved to Mission, or only hidden on a phone). So `store.select(...)` runs and the step detail opens at the new place, although the agent was in the fresh result. This contradicts the hook's own comment ('this window's place left ...: nothing opens') and Revision 2 ('only when the agent is still unknown, or the rescan fails, does the entry select the step'). Effect is harmless but unexpected; the window for it is as long as the scan.",
-          "suggestion": "Decide 'moved on' in one place. Either include the live place in `wanted` in ChatRunning (capture `useLiveChatPlace()()` at the click and compare) plus host visibility for the phone, or return three outcomes ('opened' | 'unknown' | 'left') and select the step only on 'unknown'. Add a test that disables the host while the scan is pending and expects neither window nor step.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "correctness",
-          "file": "client/src/hooks/useMissionAgents.ts",
-          "line": 83,
-          "finding": "`shownTask` is not reset on unmount. On the desktop MissionBody unmounts when the user goes to Files & Chat (TaskDetailPage.tsx:81, 344). A click on Mission followed by that switch passes the guard at line 146, runs setSelectedId/setOpen on an unmounted controller (a no-op in React 19, no crash), triggers another session-info request through setOpen -> refresh, and returns true although nothing opened. The opposite direction selects the step (finding above), so the two directions behave differently.",
-          "suggestion": "Add a cleanup: `useEffect(() => { shownTask.current = taskId; return () => { shownTask.current = null; }; }, [taskId]);`. This is StrictMode-safe because the effect body sets it again. Do it together with the first finding, otherwise this direction starts selecting the step as well.",
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "low",
-          "category": "performance",
-          "file": "client/src/hooks/useMissionAgents.ts",
-          "line": 151,
-          "finding": "After a successful rescan, `setOpen(true)` calls `refresh()` (line 98), so a second session-info request starts directly after the first one finished. useSessionInfo.ts states the cost contract: the endpoint rescans up to 48 MB per request. Revision 2 says 'rescans once'. The unit test for the fresh-scan path does not assert the scan count, so it does not show this.",
-          "suggestion": "Skip the refresh when the agent came from the fresh result (call `setOpenState(true)` directly there; `returnFocusRef` is set explicitly anyway) and assert `scans()` is 1 in 'scans again for an agent the list does not hold yet'.",
-          "source": "code-reviewer"
-        },
         {
           "severity": "low",
           "category": "correctness",
           "file": "client/src/components/chat/ChatRunning.tsx",
-          "line": 61,
-          "finding": "`wanted` only notices a later click inside the strip. If the user selects a step line in the feed while the scan runs, the late answer opens the window over it or, for an unknown agent, `store.select` replaces the step just chosen. The spec text says 'another entry', so this is outside its literal wording, but it is the same race.",
-          "suggestion": "Remember `store.get().selected` at the click and treat a changed value as no longer wanted.",
+          "line": 60,
+          "finding": "The double-click guard is keyed by entry only, not by place. Click the entry on Files & Chat, switch to Mission while the scan runs, click the same entry there: the second click is ignored because the first attempt is still pending, and the first attempt then ends as 'left'. Neither window nor step opens and the user has to click again. Before this round the first attempt selected the step, so the click had some effect. It is only reachable while a scan is running.",
+          "suggestion": "Optional: store the place of the attempt (useLiveChatPlace) and ignore the second click only when key and place are both the same; otherwise the new click replaces the attempt.",
           "source": "code-reviewer"
         },
         {
           "severity": "low",
-          "category": "correctness",
-          "file": "client/e2e/flows/chat-step-detail.spec.ts",
-          "line": 98,
-          "finding": "`rescan` proves little: opening the window always sends a session-info request (setOpen -> refresh), so `await rescan` also passes when the agent was already in the list. The real proof is that the list is emptied until just before the click and the first click must open the window. That holds unless a background scan lands between `stale = false` and the click.",
-          "suggestion": "Set `stale = false` from the route handler on the first request that follows the click, or drop `rescan` and its await so the test does not claim more than it shows.",
+          "category": "readability",
+          "file": "client/src/components/external/agentsWindowSlot.test.tsx",
+          "line": 47,
+          "finding": "Leftover wording from earlier versions: the test name 'returns false when the host knows none of the ids' now asserts \"unknown\"; 'calls the latest openFor of a registered host' tests openForFresh; the comment at fake-claude.mjs:209 says the browser test reloads, which it no longer does.",
+          "suggestion": "Rename the two tests and drop 'reload and' from the fixture comment.",
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-24T10:06:15.029203+00:00",
+      "completed_at": "2026-12-24T10:29:03.358454+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "16b1a482a3602ca165ee7180211fd75bc7873671",
-      "reviewer_notes": "VERDICT: pass. No finding blocks; the first one departs from the revision text and I recommend fixing it before merge, together with the second. CHECKED BY READING, NO DEFECT FOUND: (1) Double click: the same key is ignored while pending; a shell or another agent replaces the attempt; a disappeared entry gives neither window nor step. (2) A competing refetch in Mission (dispatch signature) does not make the attempt fail falsely: the installed @tanstack/query-core joins a silently cancelled fetch to the new one (query.ts:581-584). The outer refetch swallows errors, so openForFresh does not reject because of a failed scan. (3) Focus return: the clicked button is set after setOpen, so it wins over document.activeElement; AgentsWindow falls back to the activity feed only when the button is gone. (4) Registration: identity-checked cleanup plus set-on-effect survives StrictMode double effects; both hosts can be mounted at once because they use different keys and the opener reads […truncated]",
-      "payload_sha256": "73d37990931b4e54df34cb363aa97f92a94b255f07e23b5d21592f9e912b364f",
-      "payload_reviewed_commit": "16b1a482a3602ca165ee7180211fd75bc7873671"
+      "reviewed_commit": "e52bedb4280f21b4e5d387045145c234311cb1bf",
+      "reviewer_notes": "Neither new finding blocks. Checked by reading, no defect found: aria-busy is cleared on every outcome of the current attempt and moves with a replacing click; the 'left' outcome cannot fall through to the step; the type import between agentsWindowSlot.tsx and useMissionAgents.ts is type-only and creates no cycle; the focus return is set explicitly on both paths. Possible flake, not a finding: the exact request count in the browser test assumes the request caused by the task turning active has reached the route handler by the time 'In progress' is visible; if it arrives just after `clicked = true`, the count is 2. The Mission pass of the browser test still runs with a list that already knows the agent. conventions.md had no shipwright:architecture-rules block in round 1 and I did not re-read it. NOT CHECKED: I have read-only file tools; I ran no unit tests, typecheck, lint, browser tests or behaviour snapshot, and did not verify that the working copy equals the pin or that […truncated]",
+      "payload_sha256": "307e0fded6af8d4bfdf60cd3976b7adfcc87094097cbfa13c1ae69b1b779a9ea",
+      "payload_reviewed_commit": "e52bedb4280f21b4e5d387045145c234311cb1bf"
     },
     "doubt": {
       "review_type": "doubt",
@@ -116,15 +89,20 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-24T10:25:42.915166+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "e52bedb4280f21b4e5d387045145c234311cb1bf",
+      "payload_sha256": "08b67060303eda2c7901654464298ef10068be7c1d99312c2e1001c6ad72e4fa",
+      "payload_reviewed_commit": "e52bedb4280f21b4e5d387045145c234311cb1bf"
     },
     "plan_internal": {
       "review_type": "plan_internal",

@@ -206,7 +206,7 @@ async function turn(text, uuid) {
     recordAgent("agentteam1", [{ type: "tool_use", id: "toolu_sub_1", name: "Read", input: { file_path: "README.md" } }]);
     out({ type: "system", subtype: "task_started", task_id: "agentteam1", tool_use_id: agentTool, description: "Check the readme", subagent_type: "general-purpose", is_backgrounded: false, task_type: "local_agent", prompt: input.prompt });
     out({ type: "system", subtype: "task_progress", task_id: "agentteam1", tool_use_id: agentTool, description: "Check the readme", usage: { total_tokens: 1200, tool_uses: 1, duration_ms: 500 }, last_tool_name: "Read" });
-    await sleep((flag("--name") ?? "").includes("[slow-team]") ? 30_000 : 6000); // long enough for a browser test to reload and use the running agent
+    await sleep((flag("--name") ?? "").includes("[slow-team]") ? 30_000 : 6000); // long enough for a browser test to use the running agent at two places
     out({ type: "system", subtype: "task_updated", task_id: "agentteam1", patch: { status: "completed", end_time: 1 } });
     out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: agentTool, content: "## Findings\n\n- **Setup** is described", is_error: false }] } });
     await say("The team is done.");

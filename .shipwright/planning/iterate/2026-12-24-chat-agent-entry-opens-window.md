@@ -36,6 +36,10 @@ A running agent is reachable from two places: the entry above the message field 
 - The entry's button carries `aria-busy` while its attempt is pending.
 - The browser test hands the real list only to the read that follows the click and asserts the window at that first click with exactly one request.
 
+## Second code review (pin e52bedb42, pass; all five earlier findings resolved, two new low findings)
+- Stale test names and a stale fixture comment: fixed. The browser test now also waits until no agents read has arrived for 1.5 seconds before it arms the count, so a late background read cannot be counted as the click's.
+- Accepted as a stated limit: the double-click guard is keyed by entry, not by place. Clicking the entry, switching the tab while the rescan runs and clicking the same entry there again within that moment opens nothing; the next click works.
+
 ## Affected boundaries
 None on disk or on the wire. Client only.
 

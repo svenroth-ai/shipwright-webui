@@ -1,0 +1,7 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "reviewed_commit": "e52bedb4280f21b4e5d387045145c234311cb1bf",
+ "spec_citations": [],
+ "summary": "Both MODIFY criteria and every binding revision and after-review item are present and faithful in the code. Nothing contradicts the spec or goes beyond it. All items have a direct test except the three partial proofs listed below, which I checked by reading the code. No tests were run by this reviewer."
+}

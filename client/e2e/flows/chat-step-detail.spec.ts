@@ -85,8 +85,10 @@ test.describe("chat step detail", () => {
       // Only a request made after the click gets the real list.
       let clicked = false;
       let afterClick = 0;
+      let lastRead = Date.now();
       await page.route("**/session-info*", async (route) => {
         const hide = !clicked;
+        lastRead = Date.now();
         if (clicked) afterClick += 1;
         const response = await route.fetch();
         const body = (await response.json()) as { status: string; info?: { subagents: unknown[] } };
@@ -120,6 +122,8 @@ test.describe("chat step detail", () => {
       };
       // The task turning active rescans by itself: let that happen first, so the count below is the click's alone.
       await expect(page.getByText("In progress", { exact: true }).first()).toBeVisible({ timeout: 15_000 });
+      // ...and until no read has arrived for a moment, so a late one of those cannot be counted as the click's.
+      await expect.poll(() => Date.now() - lastRead, { timeout: 20_000 }).toBeGreaterThan(1500);
       clicked = true; // no reload: only a scan made from here on can know the agent
       await throughEntry("agent-window-files"); // the first click
       expect(afterClick).toBe(1); // the click's own scan; opening the window on it asked for no second one

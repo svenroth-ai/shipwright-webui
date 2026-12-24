@@ -44,7 +44,7 @@ describe("agents window slot", () => {
   });
 
   // @covers FR-01.86
-  it("returns false when the host knows none of the ids", async () => {
+  it("answers unknown when the host knows none of the ids", async () => {
     render(page(<Host place="home" openAgents={knows()} />));
     await expect(opener(["a", "b"], from, wanted)).resolves.toBe("unknown");
   });
@@ -72,7 +72,7 @@ describe("agents window slot", () => {
   });
 
   // @covers FR-01.86
-  it("calls the latest openFor of a registered host", async () => {
+  it("calls the latest opener of a registered host", async () => {
     const first = knows();
     const second = knows("a");
     const view = render(page(<Host place="home" openAgents={first} />));
