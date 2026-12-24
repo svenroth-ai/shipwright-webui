@@ -1,0 +1,30 @@
+{
+  "run_id": "iterate-2026-12-24-chat-reconnect-test-race",
+  "date": "2026-12-24T18:16:00.757182Z",
+  "event_at": "2026-12-24T14:41:40.815153+00:00",
+  "type": "bug",
+  "complexity": "trivial",
+  "branch": "iterate/chat-reconnect-test-race",
+  "spec": "server/src/chat/chat-reconnect-safety.test.ts",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-24-chat-reconnect-test-race",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "n/a",
+    "reason_code": "trivial-auto"
+  },
+  "surface_verification": {
+    "surface": "none",
+    "runner": "",
+    "exit_code": 0,
+    "tests_run": 0,
+    "evidence_path": "",
+    "timestamp": "2026-12-24T18:15:56.521Z",
+    "attempts": 0,
+    "justification": "Test-only change in one server unit test; no product code, route or screen is touched."
+  }
+}
