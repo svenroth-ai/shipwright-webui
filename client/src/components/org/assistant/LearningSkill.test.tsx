@@ -37,7 +37,7 @@ async function openCreator() {
 // @covers FR-01.84
 it("passes selected learning references to the creator and requires a separate activation confirmation", async () => {
   const requests: DraftRequest[] = [];
-  const replies = { read: empty, turn: ready, save: saved, activate: saved };
+  const replies = { read: empty, turn: ready, save: saved, activate: saved, restore: saved };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, name: "Studio planner", status: "active" });
     const request = JSON.parse(String(init?.body)) as DraftRequest;

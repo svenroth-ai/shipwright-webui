@@ -8,14 +8,19 @@ import { FormDialog } from "../../common/FormDialog";
 import { CreatorChat } from "../../wizard/AssistantWizard/CreatorChat";
 import { isConfirmedPersonalLearning, learningLineWords } from "./AssistantLearnedLine";
 
+function decisionLabel(line: LearningLineView) {
+  const number = /decision_log\.md (ADR-\d+|D[0-9A-F]{32})/.exec(line.text)?.[1];
+  return number ? number : "Source " + line.line;
+}
+
 export function LearningSkillButton({ id, lines, disabled, onActivated }: {
   id: string; lines: LearningLineView[]; disabled: boolean; onActivated: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const eligible = lines.filter(isConfirmedPersonalLearning);
-  if (eligible.length === 0) return null;
+
   return <div className="org-row">
-    <button type="button" className="btn-outline btn-row-level" disabled={disabled} onClick={() => setOpen(true)}>Create a skill from learnings</button>
+    <button type="button" className="btn-outline btn-row-level" disabled={disabled} onClick={() => setOpen(true)}>{eligible.length ? "Create a skill from learnings" : "Improve current skill"}</button>
     {open && <LearningSkillDialog id={id} lines={eligible} close={() => setOpen(false)} onActivated={onActivated} />}
   </div>;
 }
@@ -28,10 +33,12 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
   const [selected, setSelected] = useState<CreatorLearningRef[]>(() => lines.map(({ line, hash }) => ({ line, hash })));
   const [issues, setIssues] = useState<LearningProblem[]>([]);
   const [failure, setFailure] = useState(false);
+  const [improve, setImprove] = useState(lines.length === 0);
   const [chat, setChat] = useState(false);
   const [busy, setBusy] = useState(false);
   const selection = selected;
   const inspect = async () => {
+    if (!selection.length && improve) { setChat(true); return; }
     setBusy(true);
     setFailure(false);
     try {
@@ -52,16 +59,21 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
   };
 
   return <FormDialog open ground="leadwright" onOpenChange={(next) => { if (!next && !busy) close(); }}
-    testId="learning-skill" title="Create a skill from learnings" subtitle="Prepare a reusable skill for this assistant."
+    testId="learning-skill" title={improve ? "Improve current skill" : "Create a skill from learnings"} subtitle="Prepare a reusable skill for this assistant."
     sheetClassName="lw-task-form" className="lw-task-form skill-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(38rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl shadow-xl">
     <div className="skill-review min-h-0 content-start overflow-y-auto [overflow-wrap:anywhere]">
       {assistant.isPending && <p role="status">Checking this assistant…</p>}
       {assistant.isError && <p role="alert">Could not check this assistant. <button className="btn-outline btn-row-level" type="button" onClick={() => void assistant.refetch()}>Try again</button></p>}
       {assistant.data?.status === "inactive" && <p>Resume this assistant before using its learning budget.</p>}
       {assistant.isSuccess && assistant.data.status === "active" && (chat
-        ? <CreatorChat back={() => setChat(false)} onBusy={setBusy}
-            learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />
+        ? <CreatorChat base={improve ? assistant.data.skill : undefined} back={() => setChat(false)} onBusy={setBusy}
+            learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, activeSkill: assistant.data.skill, labels: Object.fromEntries(lines.map(line => [line.line, decisionLabel(line)])), assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />
         : <div className="org-form">
+          {assistant.data.skill && assistant.data.skill !== "leadwright-observer" && <label className="grid gap-1">Skill
+            <select className="org-control" disabled={busy} value={improve ? "existing" : "new"} onChange={e => setImprove(e.target.value === "existing")}>
+              <option value="new">Create a new skill</option><option value="existing">Improve {assistant.data.skill}</option>
+            </select></label>}
+          {assistant.data.watcherFocus && <p>Learning focus · {assistant.data.watcherFocus}</p>}
           <h3 className="font-semibold">{selection.length} of {lines.length} personal learnings selected</h3>
           <p>All confirmed personal learnings start selected. Exclude any that do not apply. Claude also uses the assistant’s learning focus. Its current skill stays in use while you work.</p>
           <div className="grid max-h-64 gap-1 overflow-y-auto" aria-label="Confirmed learnings">
@@ -70,7 +82,7 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
               return <label key={line.line + "-" + line.hash} className="flex min-h-11 items-start gap-2 rounded px-2 py-2">
                 <input className="h-5 w-5 shrink-0" type="checkbox" checked={checked}
                   disabled={busy} onChange={(event) => choose(line, event.target.checked)} />
-                <span>{learningLineWords(line.text)}<small className="block" aria-hidden="true">Line {line.line}</small>
+                <span>{learningLineWords(line.text)}<small className="block" aria-hidden="true">{decisionLabel(line)}</small>
                   {issues.find(p => p.line === line.line)?.reason}</span>
               </label>;
             })}
@@ -83,7 +95,7 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
             }}>Exclude unresolved learnings</button></div>}
           <div className="org-actions">
             <button className="btn-outline btn-row-level" type="button" onClick={close}>Cancel</button>
-            <button className="btn-primary" type="button" disabled={busy || selection.length === 0} onClick={() => void inspect()}>Continue</button>
+            <button className="btn-primary" type="button" disabled={busy || (!improve && selection.length === 0)} onClick={() => void inspect()}>Continue</button>
           </div>
         </div>)}
     </div>

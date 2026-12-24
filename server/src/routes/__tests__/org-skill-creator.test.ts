@@ -62,7 +62,7 @@ it("forwards a learning draft and explicit activation with exact source and revi
   const saved = { ...draft, plan, folder: "/skills/review", audit: "Reviewed", source };
   const { post, run } = fixture(success({ ...draft, source }), success(saved), success({ ...draft, source: { ...source, assistantId: "other" } }));
   const turn = { action: "turn", message: "Make the weekly brief.", revision: 0, source };
-  expect((await post({ ...turn, base: "notes" })).status).toBe(400);
+  expect((await post({ ...turn, base: "notes", tools: ["Read"] })).status).toBe(400);
   expect((await post({ ...turn, source: { ...source, learnings: [{ ...source.learnings[0], text: "unverified" }] } })).status).toBe(400);
   expect((await post({ ...turn, source: { ...source, learnings: [...source.learnings, ...source.learnings] } })).status).toBe(400);
   expect((await post({ ...turn, source: { ...source, assistantId: "../other" } })).status).toBe(400);

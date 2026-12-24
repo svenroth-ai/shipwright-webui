@@ -165,7 +165,8 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
       ) : data === undefined ? (
         <RawLearnings id={id} reason={cliErrorText(list.error)} />
       ) : data.lines.length === 0 ? (
-        <SheetNote testId="assistant-learned-empty">Nothing learned yet.</SheetNote>
+        <><SheetNote testId="assistant-learned-empty">Nothing learned yet.</SheetNote>
+            {skill && skill !== "leadwright-observer" && <LearningSkillButton id={id} lines={[]} disabled={!idle} onActivated={() => setDone("Skill updated.")} />}</>
       ) : (
         <>
           <LearningSkillButton id={id} lines={data.lines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />

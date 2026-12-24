@@ -79,6 +79,12 @@ for (const [width, height, touch] of sizes) {
       const send = page.getByRole("button", { name: "Send to Claude" });
       await expect(page.getByText("This conversation is saved for your organisation.")).toBeVisible();
       await shot("intro");
+      const options = page.getByText("Research and references", { exact: true });
+      await options.click();
+      await page.getByLabel("Public research topic").fill("Accessible report tables");
+      await expect(page.getByRole("button", { name: "Research public sources" })).toBeEnabled();
+      await shot("research");
+      await options.click();
       await send.click();
       await expect(page.getByLabel("Your reply")).toBeVisible();
       await page.reload();
@@ -136,7 +142,7 @@ for (const [width, height, touch] of sizes) {
         lines: [
           { ...ref, valid: true, folded: true, text: "- 2026-12-15 [importance=3 source=operator scope=lead]: " + lesson + " → decision_log.md ADR-0001 (learning.decision-first)" },
           { line: 2, hash: "2".repeat(16), valid: true, folded: true, text: "- 2026-12-15: Unconfirmed preference → beat 5" },
-          { line: 3, hash: "3".repeat(16), valid: true, folded: true, text: "- 2026-12-15 [importance=3 source=operator scope=lead]: Assign an owner to each action. → decision_log.md ADR-0002 (learning.assign-owner)" },
+          { line: 3, hash: "3".repeat(16), valid: true, folded: true, text: "- 2026-12-15 [importance=3 source=operator scope=lead]: Assign an owner to each action. → decision_log.md D1234567890ABCDEF1234567890ABCDEF (learning.assign-owner)" },
         ], unfolded: 0, listHash: "0".repeat(64), remind: false,
       } }));
       let step = 0;

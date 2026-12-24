@@ -24,7 +24,7 @@ export function consolidationRequest(raw: unknown) {
   }
   if (action === "consolidation-activate" && count === 4 && token(value.token) && value.reviewed === true) return { action, scope, token: value.token, reviewed: true };
   if (action === "consolidation-retire" && count === 5 && token(value.token) && value.reviewed === true &&
-      typeof value.rule === "number" && Number.isInteger(value.rule) && value.rule >= 0 && value.rule <= 5) {
+      typeof value.rule === "number" && Number.isInteger(value.rule) && value.rule >= 0 && value.rule <= 4095) {
     return { action, scope, token: value.token, rule: value.rule, reviewed: true };
   }
   if (action === "consolidation-version-rollback" && count === 4 && token(value.token) && value.reviewed === true)
@@ -35,12 +35,12 @@ export function consolidationRequest(raw: unknown) {
 type Request = NonNullable<ReturnType<typeof consolidationRequest>>;
 
 function rulesOf(raw: unknown) {
-  if (!Array.isArray(raw) || raw.length > 6) return null;
+  if (!Array.isArray(raw) || raw.length > 4096) return null;
   const rules = [];
   for (const item of raw) {
     const rule = object(item);
     if (!rule || !text(rule.instruction, 1200) || !Array.isArray(rule.decisions) || rule.decisions.length > 4096 || !rule.decisions.every(id) ||
-        !Array.isArray(rule.examples) || rule.examples.length > 6) return null;
+        !Array.isArray(rule.examples) || rule.examples.length > 4096) return null;
     const examples = [];
     for (const rawExample of rule.examples) {
       const example = object(rawExample);
@@ -73,12 +73,12 @@ export function consolidationReply(raw: unknown, request: Request) {
   for (const item of value.active) {
     const version = object(item);
     if (!version || !token(version.token) || typeof version.valid !== "boolean" || typeof version.rules !== "number" ||
-        !Number.isInteger(version.rules) || version.rules < 0 || version.rules > 6) return null;
-    if (!Array.isArray(version.unavailable) || version.unavailable.length > 6) return null;
+        !Number.isInteger(version.rules) || version.rules < 0 || version.rules > 4096) return null;
+    if (!Array.isArray(version.unavailable) || version.unavailable.length > 4096) return null;
     const unavailable = [];
     for (const rawRule of version.unavailable) {
       const rule = object(rawRule);
-      if (!rule || typeof rule.index !== "number" || !Number.isInteger(rule.index) || rule.index < 0 || rule.index > 5 ||
+      if (!rule || typeof rule.index !== "number" || !Number.isInteger(rule.index) || rule.index < 0 || rule.index > 4095 ||
           !Array.isArray(rule.decisions) || rule.decisions.length < 1 || rule.decisions.length > 4096 || !rule.decisions.every(id)) return null;
       unavailable.push({ index: rule.index, decisions: rule.decisions });
     }
@@ -94,7 +94,7 @@ export function consolidationReply(raw: unknown, request: Request) {
   if (value.draft !== undefined) {
     const answer = object(rawDraft?.answer);
     const rules = rulesOf(answer?.rules);
-    if (!rawDraft || !token(rawDraft.token) || !rules || !Array.isArray(answer?.outstanding) || answer.outstanding.length > 6 ||
+    if (!rawDraft || !token(rawDraft.token) || !rules || !Array.isArray(answer?.outstanding) || answer.outstanding.length > 4096 ||
         (rawDraft.audit !== undefined && !text(rawDraft.audit, 6000))) return null;
     const outstanding = [];
     for (const item of answer.outstanding) {

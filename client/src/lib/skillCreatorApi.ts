@@ -8,13 +8,16 @@ export type SkillPlan = {
 export type CreatorLearningRef = { line: number; hash: string };
 export type CreatorLearningSource = { assistantId: string; learnings: CreatorLearningRef[] };
 export type SkillDraft = {
+  before?: string; preview?: string; reference?: string; referenceText?: string;
+  research?: { sources: { title: string; url: string; finding: string }[] };
+  coverage?: { lines: number[]; capability: number; treatment: string; unresolved: boolean }[];
   batches?: { themes: { capability: string; guidance: string; lines: number[] }[]; exceptions: string }[];
   revision: number; messages: { role: "user" | "assistant"; text: string }[];
   base?: string; source?: CreatorLearningSource; plan?: SkillPlan; ready: boolean; folder?: string; audit?: string; costUsd: number | null;
 };
 export type DraftRequest = { action: "read" } | { action: "discard" | "save"; revision: number } |
-  { action: "turn"; revision: number; message: string; base?: string; source?: CreatorLearningSource } |
-  { action: "activate"; revision: number; assistantRevision: number };
+  { action: "turn"; revision: number; message: string; researchTopic?: string; reference?: string; base?: string; source?: CreatorLearningSource } |
+  { action: "activate" | "restore"; revision: number; assistantRevision: number };
 
 export type LearningProblem = { line: number; reason: string };
 export function skillDraft(request: DraftRequest): Promise<SkillDraft>;

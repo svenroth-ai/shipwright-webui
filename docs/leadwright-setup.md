@@ -435,4 +435,30 @@ To restore the previous instructions, close the editor and choose **Skill
 backup > Restore previous instructions**. Review who uses the skill before
 confirming. The restore requires the file and its users to match the reviewed
 backup. It only replaces `SKILL.md`. This is separate from undoing an audited
-skill version.
+skill version.\n\n## Research and review a new or improved skill
+
+Use the same conversation for a new skill or choose **Improve** for the current
+assistant. Add your goal, constraints and exceptions. Before saving, review the
+source decisions, capability mapping, instructions, examples, deterministic step
+tests and prompt audit. Missing or unresolved theme mappings block publication.
+The local file limit is 256 KiB of learnings. A request accepts up to 4096
+source references. Oversized or unverifiable inputs fail without truncation.
+
+**Research public sources** sends only the public topic to a separate Claude
+request with WebSearch and WebFetch. Each explicit request has an estimated
+USD 0.50 cap, using the assistant budget when selected. A citation requires a
+matching search result and successful fetch. Review primary sources yourself.
+A subsequent drafting request can use the findings. Saving includes
+`references/research.md`. For background, enter one configured skill file as
+`skill-name/references/guide.md` before sending a message. It is read only for
+drafting and rechecked before save and activation. No external file is edited.
+
+Compare the original and proposed SKILL.md. Saving publishes a separate version
+with its intent and capabilities. The original is retained as the backup.
+**Check and use this skill** explicitly switches this assistant for future
+sessions. Reopen the saved conversation to **Restore previous skill** before
+clearing it. Restore checks the original bytes and assistant revision. Other
+assistants, permissions and stages do not change.
+
+See [Claude Code skills](https://code.claude.com/docs/en/skills) and the
+[CLI tool restrictions](https://code.claude.com/docs/en/cli-reference).
