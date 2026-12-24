@@ -134,11 +134,11 @@ describe("the running strip stands side by side (R)", () => {
     expect(css).toMatch(/\.chat-live \{[^}]*grid-template-columns: minmax\(0, 668px\); justify-content: center;/); // the conversation's column, not the pane's edge
     expect(css).toMatch(/\.chat-running-item \{[^}]*max-width: min\(100%, \d+px\)/);
     expect(css).toMatch(/\.chat-running-text \{[^}]*text-overflow: ellipsis/);
-    // An entry is one text line tall; its 44 px touch height is the shared overlay every button gets on a touch device.
+    // An entry is one text line tall; its 44 px touch height is an unseen area around it.
     const detail = readFileSync(resolve(styles, "chat-detail.css"), "utf8");
     expect(detail).toMatch(/\.chat-running-btn \{[^}]*min-height: 24px;/);
     expect(detail).not.toMatch(/\.chat-running-btn \{[^}]*min-height: 44px/);
-    expect(readFileSync(resolve(styles, "touch.css"), "utf8")).toMatch(/height: max\(100%, 44px\);/);
+    expect(detail).toMatch(/\.chat-running-btn::after \{[^}]*height: 44px;/);
     expect(css).toMatch(/@media \(max-width: 640px\) \{ \.chat-running-item \{ max-width: calc\(50% - 8px\); \}/); // two entries share one phone row
   });
 });

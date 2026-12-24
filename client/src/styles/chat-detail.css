@@ -26,6 +26,9 @@
 
 @media (max-width: 640px), (pointer: coarse) {
   .chat-detail-close { width: 44px; height: 44px; }
+  /* An entry stays one text line tall; the touch reaches 44 px through an unseen area around it. */
+  .chat-running-btn { position: relative; }
+  .chat-running-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 }
 
 /* An image of a message, opened large. Drawn outside the chat, so it carries its own colours: a picture is judged on a dark ground in both themes. */

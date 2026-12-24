@@ -128,8 +128,12 @@ test.describe("chat: the lines it did not know, and sending while it connects", 
       expect(Math.abs(a.x - s.x)).toBeGreaterThan(40);
       const working = (await page.getByTestId("chat-working").boundingBox())!;
       expect(a.y).toBeGreaterThanOrEqual(working.y + working.height - 1); // below the working line
-      const height = (await shell.getByTestId("chat-running-open").boundingBox())!.height;
-      expect(height).toBeGreaterThanOrEqual(project() === "chromium" ? 24 : 44);
+      // One text line tall everywhere; on a phone or a touch device the touch reaches 44 px through the area around it.
+      const opener = shell.getByTestId("chat-running-open");
+      const height = (await opener.boundingBox())!.height;
+      expect(height).toBeGreaterThanOrEqual(24);
+      expect(height).toBeLessThanOrEqual(28);
+      if (project() !== "chromium") expect(await opener.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height))).toBeGreaterThanOrEqual(44);
       await noOverflow(page);
       await shot(page, "strip");
       await shell.getByTestId("chat-running-open").click();
