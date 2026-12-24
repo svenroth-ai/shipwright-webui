@@ -30,6 +30,9 @@ export interface MissionAgents {
   select: (agentId: string) => void;
   /** Opens the window (optionally on a card's agent). False = that agent is unknown to session-info. */
   openFor: (subrunnerId?: string) => boolean;
+  /** Like `openFor` for the first known of `ids`, scanning once more when the list holds none; `from` gets the focus back,
+   *  `wanted` is asked after the wait so a click the user has moved on from opens nothing. */
+  openForFresh: (ids: string[], from: HTMLElement, wanted: () => boolean) => Promise<boolean>;
   /** True when a card's agent can be opened in the window. */
   canOpen: (subrunnerId?: string) => boolean;
   /** The report the parent received for this agent (its resolved chat card's task-notification), or null. */
@@ -56,6 +59,8 @@ export function useMissionAgents(
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { refetch } = q;
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const shownTask = useRef(taskId);
+  useEffect(() => { shownTask.current = taskId; }, [taskId]);
 
   // The transcript is already polled for the feed: a dispatch / completion seen THERE is the
   // event-driven signal to rescan (one scan per event, no timer), so the bar cannot go stale.
@@ -129,6 +134,27 @@ export function useMissionAgents(
     [agents, setOpen, refetch],
   );
 
+  // The list is only read on entry, focus and task-state change: an agent started a moment ago is not in it yet.
+  const openForFresh = useCallback(
+    async (ids: string[], from: HTMLElement, wanted: () => boolean) => {
+      const find = (list: readonly SessionSubagent[]) => ids.map((id) => findAgentForCard(list, id)).find((a) => a !== null);
+      let a = find(agents);
+      if (!a) {
+        const askedFor = shownTask.current;
+        const fresh = await refetch({ cancelRefetch: true }); // never rejects: a failed scan keeps what was there
+        // The user moved on, or this window's place left, while the scan ran: nothing opens.
+        if (!wanted() || shownTask.current !== askedFor) return false;
+        a = find(fresh.data?.status === "ok" ? fresh.data.info.subagents : NONE);
+      }
+      if (!a) return false;
+      setSelectedId(a.agentId);
+      setOpen(true);
+      returnFocusRef.current = from; // the focus may have moved while the scan ran
+      return true;
+    },
+    [agents, setOpen, refetch],
+  );
+
   return {
     agents,
     runningCount: agents.filter(isActiveAgent).length,
@@ -139,6 +165,7 @@ export function useMissionAgents(
     setOpen,
     select: setSelectedId,
     openFor,
+    openForFresh,
     canOpen,
     reportFor,
     handbackFor,

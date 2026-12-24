@@ -130,7 +130,7 @@ export function MissionBody({ task, transcriptContent, transcriptTruncated, onOp
     truncated: transcriptTruncated,
   });
   const agents = useMissionAgents(shown ? task.taskId : null, task.state, model.feed.cards);
-  useRegisterAgentsWindow("mission", agents.openFor, shown);
+  useRegisterAgentsWindow("mission", agents.openForFresh, shown);
   const closeAgents = agents.setOpen;
   useEffect(() => { if (!shown) closeAgents(false); }, [shown, closeAgents]);
   // V6: a chat file chip opens the Viewer in the info sidebar (not behind the Agents window).

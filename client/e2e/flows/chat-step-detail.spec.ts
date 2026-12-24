@@ -1,7 +1,8 @@
 /*
  * chat-step-detail.spec.ts — the detail of one step: in the panel beside the chat where there is one, else in
  * place under the line (FR-01.86). The CLI is the scripted stand-in fake-claude.mjs (prompts `team`, `big`; the title
- * "[slow-team]" keeps the team's agent running).
+ * "[slow-team]" keeps the team's agent running
+ * long enough to use its entry at both places).
  */
 import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs/promises";
@@ -79,14 +80,22 @@ test.describe("chat step detail", () => {
   test("the running agent above the message field opens the Agents window on that agent, at every width and place, and gets the focus back", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
     test.setTimeout(150_000);
     await withChatTask(request, "Chat agent window [slow-team]", true, async (taskId) => {
+      // The list as the window holds it when an agent has just started: everything real, the agent not in it yet.
+      // Without this, whether an earlier scan already saw the agent is a matter of timing.
+      let stale = true;
+      await page.route("**/session-info*", async (route) => {
+        const hide = stale;
+        const response = await route.fetch();
+        const body = (await response.json()) as { status: string; info?: { subagents: unknown[] } };
+        if (hide && body.info) body.info.subagents = [];
+        await route.fulfill({ response, json: body });
+      });
       await open(page, taskId);
       await say(page, "team");
       const entry = page.getByTestId("chat-running-agent").getByTestId("chat-running-open");
       await expect(entry).toBeVisible({ timeout: 20_000 });
-      const known = page.waitForResponse(async (r) => r.url().includes("/session-info") && (await r.text()).includes("agentteam1"), { timeout: 20_000 });
-      await page.reload(); // the window's list is read when the page loads: it now knows the running agent
-      await known;
-      await expect(entry).toBeVisible({ timeout: 15_000 });
+      stale = false; // no reload: only a scan made after this click can know the agent
+      const rescan = page.waitForRequest((r) => r.url().includes("/session-info"));
       const win = page.getByTestId("agents-window");
       const throughEntry = async (name: string) => {
         await entry.click();
@@ -108,12 +117,14 @@ test.describe("chat step detail", () => {
         await expect(win).toBeHidden();
         await expect(entry).toBeFocused();
       };
-      await throughEntry("agent-window-files");
+      await throughEntry("agent-window-files"); // the first click
+      await rescan;
       // The phone layout (also a tablet held upright) shows no chat on its Mission tab: the activity feed stands there.
-      if (phone()) return;
+      if (phone()) return void (await page.unrouteAll({ behavior: "ignoreErrors" }));
       if (test.info().project.name === "tablet-touch") await page.setViewportSize({ width: 1180, height: 820 }); // turned: Mission holds the chat
       await showMission(page);
       await throughEntry("agent-window-mission");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
     });
   });
 

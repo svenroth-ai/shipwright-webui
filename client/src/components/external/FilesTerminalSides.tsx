@@ -74,7 +74,7 @@ export function ViewCard({ task, compact, visible, chatOnScreen = false, segment
   // The window is wanted by this card's pill and by the chat above its message field.
   const agentsHost = visible || chatOnScreen;
   const agents = useMissionAgents(agentsHost ? task.taskId : null, task.state); // no scan for a tab nobody sees
-  useRegisterAgentsWindow("home", agents.openFor, agentsHost); // the chat above the message field opens this window
+  useRegisterAgentsWindow("home", agents.openForFresh, agentsHost); // the chat above the message field opens this window
   const closeAgents = agents.setOpen;
   useEffect(() => { if (!agentsHost) closeAgents(false); }, [agentsHost, closeAgents]); // a window never outlives its tab
   // Tablet hides the card through the viewer toggle; desktop through the sidebar collapse.
