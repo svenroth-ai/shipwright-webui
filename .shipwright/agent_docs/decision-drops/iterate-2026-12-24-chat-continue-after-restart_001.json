@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-24-chat-continue-after-restart",
+  "date": "2026-12-24",
+  "section": "Iterate - change: chat continues after a restart",
+  "title": "After a server restart the chat continues a cut-off turn by itself, bounded and visible as one line",
+  "context": "A deployment ends the Claude Code process of every chat. Until now only chats with Remote Control came back, and a turn that was running stayed interrupted until the user wrote again.",
+  "decision": "The live record marks an open turn. At the next start the reconnect round resumes each marked chat and sends one fixed message that the chat shows as a muted line. A real user message or stop during the wait wins, and a session still held by a live process is left alone.",
+  "consequences": "A continued turn runs a tool again that was running at the cut, so a command with side effects may run twice. At most 2 continues within 60 minutes and 6 in total; only a message of the user clears the count. The newer-version notice is gone.",
+  "rationale": "The operator runs long turns unattended and deploys often; a turn that waits for a typed word after every deployment loses the night.",
+  "rejected": "Continuing only chats with Remote Control on; a button instead of an automatic continue; repairing the unanswered tool call before the message (the probe showed Claude Code handles it).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

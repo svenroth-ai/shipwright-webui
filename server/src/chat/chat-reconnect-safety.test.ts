@@ -6,7 +6,7 @@
 import { writeFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { initLine } from "./chat-fake-child.js";
+import { initLine, resultLine } from "./chat-fake-child.js";
 import { ChatLiveRecord } from "./chat-live-record.js";
 import { ChatManager } from "./chat-manager.js";
 import { after, before, captureLog, finish, onDisk, pause, recordOf, server, uuidOf, world } from "./chat-reconnect-test-deps.js";
@@ -23,6 +23,7 @@ describe("permission mode and model", () => {
     await s.say("t1");
     expect(flagOf(h.calls[0]!.argv, "--permission-mode")).toBe("auto");
     h.children[0]!.line(initLine({ session_id: uuidOf(1), permissionMode: "plan", model: "claude-opus-5-5" }));
+    h.children[0]!.line(resultLine()); // the turn is over: nothing to continue
     await pause();
     await s.stop();
     const n = h.children.length;

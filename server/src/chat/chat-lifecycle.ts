@@ -11,6 +11,7 @@
  * from the file. Every entry that really leaves logs one line with its reason.
  */
 import { processStartTime } from "../core/process-start-time.js";
+import { ChatContinues } from "./chat-continue.js";
 import type { ChatLiveRecord } from "./chat-live-record.js";
 import type { Entry } from "./chat-manager-entry.js";
 import { recordReason } from "./chat-record-reasons.js";
@@ -31,10 +32,11 @@ export const HEARTBEAT_MS = 60_000;
 
 export interface LifecycleOptions { graceMs?: number; heartbeatMs?: number; processStart?: (pid: number) => Promise<string | null> }
 
-/** `users`: the user messages of the session as last counted. */
-interface Live { proc: object; wish: boolean; mode: string; model: string | null; users: number }
+/** `users`: the user messages of the session as last counted. `turn`: a running turn as last recorded. */
+interface Live { proc: object; wish: boolean; mode: string; model: string | null; users: number; turn?: boolean }
 
-const userMessages = (e: Entry): number => e.session.items.filter((i) => i.kind === "user").length;
+/** The server's own continue message is no message of the user; one the user typed with the same words is. */
+const userMessages = (e: Entry): number => e.session.items.filter((i) => i.kind === "user" && !e.session.msgs.generated.has(i.id)).length;
 
 export class ChatLifecycle {
   /** Children whose end has not been logged yet. */
@@ -54,6 +56,8 @@ export class ChatLifecycle {
   private readonly restored = new Map<string, { mode: ChatMode; model: string | null }>();
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private closed = false;
+  /** The turns a restart cut off that are still to be continued (chat-continue.ts). */
+  readonly continues = new ChatContinues(() => (this.closed ? null : this.record), /* closing: the record stays as it is */ (limitMs) => this.flush(limitMs));
 
   constructor(private readonly wishOf: (taskId: string) => boolean, private readonly choices: () => Record<string, boolean>) {}
 
@@ -100,7 +104,8 @@ export class ChatLifecycle {
     this.live.set(e.taskId, { proc, wish, ...spawned, users: userMessages(e) });
     const pid = proc.pid ?? null;
     const exits = cause === "restart" ? (this.record?.exitsOf(e.taskId) ?? 0) : 0; // a message or "Connect now" is the user's act
-    this.record?.put(e.taskId, { wish, ...spawned, pid, procStart: null, exits });
+    const continuedAt = this.record?.snapshot().chats[e.taskId]?.continuedAt; // lasts until the user writes
+    this.record?.put(e.taskId, { wish, ...spawned, pid, procStart: null, exits, ...(continuedAt ? { continuedAt } : {}) });
     if (!this.record) return;
     if (pid !== null) void this.opts.processStart(pid).then((procStart) => { if (this.live.get(e.taskId)?.proc === proc) this.record?.patch(e.taskId, { procStart }); }, () => undefined);
     if (!this.heartbeat && !this.closed) {
@@ -109,18 +114,28 @@ export class ChatLifecycle {
     }
   }
 
-  /** A new message of the user (typed here or on the phone) ends the run of own ends. */
+  /** A new message of the user (typed here or on the phone) ends the run of own ends, and the count of continues. */
   private noteUserMessages(e: Entry, was: Live): void {
     const users = userMessages(e);
-    if (users > was.users) this.record?.patch(e.taskId, { exits: 0 });
+    if (users > was.users) this.record?.patch(e.taskId, { exits: 0, continuedAt: undefined });
     was.users = users;
   }
 
-  /** The child said something: record a new message of the user and a confirmed change of its mode or model. */
+  /** A turn runs and the user did not stop it: written when that flips. */
+  private noteTurn(e: Entry, was: Live): void {
+    const turn = e.session.meta().status === "running" && !e.session.controls.stopped;
+    if (turn !== (was.turn ?? false)) {
+      was.turn = turn;
+      this.record?.patch(e.taskId, { turn: turn || undefined });
+    }
+  }
+
+  /** The child said something or was written to: record a turn, a new message of the user and a confirmed change of its mode or model. */
   sync(e: Entry): void {
     const was = this.live.get(e.taskId);
     if (this.closed || !was || was.proc !== e.proc) return;
     this.noteUserMessages(e, was);
+    this.noteTurn(e, was);
     const { mode, model } = e.session.meta();
     if ((mode ?? was.mode) === was.mode && (model ?? was.model) === was.model) return;
     was.mode = mode ?? was.mode;
@@ -193,6 +208,7 @@ export class ChatLifecycle {
   }
 
   private leave(taskId: string, reason: string): void {
+    this.continues.forget(taskId);
     if (this.record?.remove(taskId)) this.log("chat left the reconnect record", { taskId, reason: recordReason(reason) });
   }
 

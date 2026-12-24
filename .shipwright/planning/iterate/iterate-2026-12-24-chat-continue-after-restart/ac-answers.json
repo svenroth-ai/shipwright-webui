@@ -1,0 +1,42 @@
+{
+  "answers": [
+    {
+      "item": 0,
+      "question_sha256": "sha256:102e5d15e2455cfbb6df839f7ebc8828fc11ae4a1f2f462835730fe6bf903b20",
+      "choice": "yes",
+      "text": "",
+      "options": {
+        "1": {
+          "choice": "yes"
+        },
+        "2": {
+          "choice": "no"
+        },
+        "3": {
+          "choice": "explain"
+        }
+      },
+      "via": "operator",
+      "signature": "f66b974d6087c063f226bcda2a292daeac17fff092cad6e699a2567c8e551e0e"
+    },
+    {
+      "item": 3,
+      "question_sha256": "sha256:c5c5db830b7581bf21aaa844e5fd7d15d481080ca4f28590cfe043c572c4bfd2",
+      "choice": "yes",
+      "text": "",
+      "options": {
+        "1": {
+          "choice": "yes"
+        },
+        "2": {
+          "choice": "no"
+        },
+        "3": {
+          "choice": "explain"
+        }
+      },
+      "via": "operator",
+      "signature": "d46eb5fa8c34e892feffb6c11448d0966018794d5ebfc1650fbfe7a7fbcc041d"
+    }
+  ]
+}

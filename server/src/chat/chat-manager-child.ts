@@ -1,6 +1,7 @@
 /*
  * chat-manager-child.ts — what the manager does with a chat child's output, exit and pipe faults (FR-01.86). Split out of chat-manager.ts.
  */
+import { logNotContinued } from "./chat-continue-log.js";
 import type { ChatLifecycle } from "./chat-lifecycle.js";
 import type { Entry } from "./chat-manager-entry.js";
 import { parseCliLine } from "./chat-protocol.js";
@@ -47,6 +48,7 @@ export function childCallbacks(p: ChildPorts): ChildCallbacks {
       if (e.discardOnExit || e.session.listenerCount === 0) p.discard(e);
     },
     onFault(e, err) {
+      if (e.session.msgs.discardUnpublished()) logNotContinued(e.taskId, "write_failed");
       e.session.end("process_ended", `The connection to the Claude process broke (${String(err.message).slice(0, 120)}).`);
       p.kill(e);
     },

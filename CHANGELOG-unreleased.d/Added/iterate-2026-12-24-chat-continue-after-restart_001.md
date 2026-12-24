@@ -1,0 +1,1 @@
+When a cut-off turn cannot be continued (the session is still in use, no place is free, or it was continued too often), nothing is sent: the turn shows as interrupted and your next message continues it.

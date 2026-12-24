@@ -14,6 +14,7 @@
  */
 import { AGENT_ID_RE } from "../core/session-info/subagent-transcript.js";
 import { COMPACTED_TEXT, CutOffState } from "./chat-history-cutoff.js";
+import { isContinueText } from "./chat-continue-text.js";
 import { queuedUserContent, saysHuman } from "./chat-history-queued.js";
 import type { HistoryLine } from "./chat-history-window.js";
 import { CHAT_LIMITS, clip, clipBytes } from "./chat-limits.js";
@@ -101,7 +102,7 @@ class Builder {
   user(text: string, ts: number, images: string[] = []): void {
     this.turn.userAdded();
     const body = text.length > CHAT_LIMITS.textChars ? clip(text, CHAT_LIMITS.textChars) : text;
-    this.items.push({ kind: "user", id: this.id(), text: body, ts, ...(images.length > 0 ? { images } : {}), ...(body !== text ? { truncated: true } : {}) });
+    this.items.push({ kind: "user", id: this.id(), text: body, ts, ...(images.length > 0 ? { images } : {}), ...(body !== text ? { truncated: true } : {}), ...(isContinueText(body) ? { continued: true } : {}) });
   }
 
   text(kind: "assistant_text" | "thinking", text: string): void {
@@ -224,9 +225,7 @@ function capByLine(items: ChatItem[], at: number[], max: number): Omit<MappedHis
   return from === 0 ? { items, cutAt: null } : { items: items.slice(from), cutAt: at[from]! };
 }
 
-/** Parsed JSONL lines to chat items, oldest first. Lines that cannot be understood are skipped (AC-5). */
-export function mapHistory(lines: readonly HistoryLine[], opts: HistoryOptions = {}): MappedHistory {
-  const now = opts.now ?? Date.now();
+function build(lines: readonly HistoryLine[], now: number): Builder {
   const b = new Builder();
   for (const { at, value: o } of lines) {
     if (!isRec(o) || o.isSidechain === true || o.isMeta === true || o.isCompactSummary === true) continue; // E-1
@@ -244,6 +243,15 @@ export function mapHistory(lines: readonly HistoryLine[], opts: HistoryOptions =
       if (typeof t === "string") b.user(t, Number.isNaN(Date.parse(str(o.timestamp))) ? now : Date.parse(str(o.timestamp)));
     }
   }
+  return b;
+}
+
+/** Do these last lines of a session file show that the last turn ended (a finished answer or a stop by the user)? */
+export const turnFinished = (lines: readonly HistoryLine[]): boolean => build(lines, 0).turn.finished;
+
+/** Parsed JSONL lines to chat items, oldest first. Lines that cannot be understood are skipped (AC-5). */
+export function mapHistory(lines: readonly HistoryLine[], opts: HistoryOptions = {}): MappedHistory {
+  const b = build(lines, opts.now ?? Date.now());
   b.finish(opts.endsAtFileEnd ?? true);
   return { ...capByLine(b.items, b.at, opts.maxItems ?? HISTORY_ITEM_CAP), interrupted: b.cutOff };
 }

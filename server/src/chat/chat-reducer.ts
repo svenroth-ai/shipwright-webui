@@ -13,13 +13,14 @@
 import { randomUUID } from "node:crypto";
 
 import { readCommands } from "./chat-commands.js";
+import { isContinueText } from "./chat-continue-text.js";
 import { readModels } from "./chat-models.js";
 import { SESSION_SWITCHED_TEXT } from "./chat-end-text.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { CliAssistantBlock, CliEvent } from "./chat-protocol.js";
 import type { ChatSession } from "./chat-session.js";
 import { REQ_PREFIX } from "./chat-requests.js";
-import { RemoteTurn } from "./chat-reducer-remote.js";
+import { fromTheUser, RemoteTurn } from "./chat-reducer-remote.js";
 import { TaskLinker } from "./chat-reducer-task.js";
 import type { ChatQuestion } from "./chat-types.js";
 
@@ -84,6 +85,7 @@ export class CliEventReducer {
     this.s.setConfirmed(ev.model, ev.permissionMode, ev.sessionId);
     this.s.cmds.setTerminal(ev.terminalCommands ?? []); // the start line says which commands only work in the terminal
     this.s.st.setActivity(null); // a new turn starts without the last one's text (C-5)
+    this.s.controls.stopped = false; // a stop belongs to the turn it was written in
     this.s.setStatus("running");
     return null;
   }
@@ -185,8 +187,12 @@ export class CliEventReducer {
     }
     if (ev.toolResults.length > 0) return;
     if (this.s.msgs.ownReplay(ev)) return; // our own message: matched by its uuid, never by text and never a phone message (T-1)
-    if (this.remote.takes(ev)) this.s.add({ kind: "user", id: `u-${randomUUID()}`, text: (ev.text ?? "").slice(0, CHAT_LIMITS.textChars), ts: Date.now(), remote: true }); // from another device: no ledger (R-7)
-    else if (ev.uuid === undefined || !this.s.msgs.honoursUuids) this.s.userLine(ev.isReplay !== false, ev.text); // the CLI replays a user message when it starts on it (E-10)
+    const text = (ev.text ?? "").slice(0, CHAT_LIMITS.textChars);
+    if (this.remote.takes(ev)) { // from another device: no ledger (R-7)
+      const id = `u-${randomUUID()}`;
+      if (!fromTheUser(ev)) this.s.msgs.generated.add(id); // shown like any other, but it does not count as a message of the user
+      this.s.add({ kind: "user", id, text, ts: Date.now(), remote: true, ...(isContinueText(text.trim()) ? { continued: true } : {}) });
+    } else if (ev.uuid === undefined || !this.s.msgs.honoursUuids) this.s.userLine(ev.isReplay !== false, ev.text); // the CLI replays a user message when it starts on it (E-10)
   }
 
   private onRequest(ev: Extract<CliEvent, { kind: "permission_request" }>): void {

@@ -1,0 +1,1 @@
+- (iterate-2026-12-24-chat-continue-after-restart) An automatic action that follows a server restart must lose against the user: three review instances found the same class of defect (a message or stop of the user during the bounded wait was refused or overtaken). Decide per automatic step what a user action in the meantime does, and test exactly that race.

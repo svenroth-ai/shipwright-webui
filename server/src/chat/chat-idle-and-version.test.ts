@@ -1,5 +1,5 @@
 /*
- * chat-idle-and-version.test.ts — a chat stays open 24 hours, and a newer Claude Code starts with one quiet line
+ * chat-idle-and-version.test.ts — a chat stays open 24 hours, and a newer Claude Code starts without a notice
  * (FR-01.86, iterate-2026-12-22-chat-stays-reachable, R-5 and R-7).
  */
 import { describe, expect, it } from "vitest";
@@ -56,9 +56,18 @@ describe("the version notice (R-7)", () => {
     expect(judgeCliVersion(info("2.1.352 (Claude Code)")).kind).toBe("unsupported");
   });
 
-  it("shows one quiet line naming both versions for a newer one, nothing for the tested one", async () => { // @covers FR-01.86
-    expect(await notices("2.1.356 (Claude Code)")).toEqual([{ level: "info", text: "Claude Code 2.1.356 is newer than the version this chat was tested with (2.1.355)." }]);
+  it("says nothing for a newer version or the tested one", async () => { // @covers FR-01.86
+    expect(await notices("2.1.356 (Claude Code)")).toEqual([]);
+    expect(await notices("9.0.0 (Claude Code)")).toEqual([]);
     expect(await notices("2.1.355 (Claude Code)")).toEqual([]);
+  });
+
+  it("still refuses a version it cannot read", async () => { // @covers FR-01.86
+    const h = harness();
+    h.state.cli = { ok: true, file: "claude", prefix: [], version: info("garbage") as never };
+    const mgr = new ChatManager(h.deps);
+    expect((await sendAs(mgr, "t1", { type: "send", text: "hi" }))?.code).toBe("chat_cli_unsupported");
+    mgr.killAll();
   });
 
   it("keeps the warning for a version that differs otherwise", async () => { // @covers FR-01.86

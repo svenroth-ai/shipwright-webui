@@ -73,7 +73,7 @@ describe("a round that cannot be written", () => {
     const { h, at, n } = await recordedPlan();
     const mgr = new ChatManager(h.deps);
     const record = new ChatLiveRecord(at, { now: () => h.deps.now(), lock });
-    await planReconnect(mgr, record, h.deps, async () => mgr.remote.noteSetting(true), nobody)();
+    await planReconnect(mgr, record, h.deps, async () => mgr.remote.noteSetting(true), { ...nobody, roundWriteMs: 200 })();
     expect(h.children).toHaveLength(n);
     expect(log.of("chat reconnect at start").at(-1)).toMatchObject({ skipped: "round_not_recorded" });
     expect(Object.keys(onDisk(at).chats)).toEqual(["t1"]);

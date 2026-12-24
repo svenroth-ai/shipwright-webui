@@ -7,7 +7,7 @@
 // Title switches: "[no-take-back]" answers the cancel with unsupported_request; "[take-late]" starts the message first and then answers
 // cancelled: false; "[slow-take-back]" cancels at once and answers 2.5 s later (a page can leave meanwhile); "[newest-first]" starts the
 // newest waiting message first, so an older one keeps waiting behind it; "[die-while-waiting]" exits 2 s after a message was queued behind a
-// turn, without having started on it (a crash).
+// turn, without having started on it (a crash); "[die-on-eof]" exits when stdin closes even while a turn runs (a killed server).
 
 /** `turn` plays one message; the rest are the stand-in's line writers. */
 export function createQueue({ out, record, turn, say, result, id, sleep, title, interrupted }) {
@@ -92,6 +92,7 @@ export function createQueue({ out, record, turn, say, result, id, sleep, title, 
     },
     close() {
       closing = true;
+      if (title.includes("[die-on-eof]")) process.exit(0); // like the real CLI when its server is killed: a running turn ends with it
       if (!pumping) process.exit(0);
     },
   };

@@ -1,0 +1,1 @@
+A chat whose turn was cut off by a restart of the Command Center now continues by itself, whether Remote Control is on or off. The conversation shows one muted line "Continued after a restart of the Command Center." where the continue happened. A command that was running at the cut is run again.
