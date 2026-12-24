@@ -31,6 +31,7 @@ function mount() {
 async function openCreator() {
   fireEvent.click(screen.getByRole("button", { name: "Create a skill from learnings" }));
   expect(await screen.findByRole("checkbox", { name: lesson })).toBeChecked();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 }
 
@@ -48,6 +49,7 @@ it("passes selected learning references to the creator and requires a separate a
   const { activated, cache, unmount } = mount();
   await openCreator();
   const message = await screen.findByLabelText("Message Claude");
+  expect(screen.getByText(/I’ll use your 1 selected learning\./)).toBeVisible();
   expect(requests).toEqual([{ action: "read" }]);
   expect(screen.queryByRole("checkbox", { name: "Unconfirmed rule" })).toBeNull();
   fireEvent.change(message, { target: { value: "Write a decision brief." } });
@@ -123,6 +125,7 @@ it("opens the improvement conversation for an existing assistant without learnin
   fireEvent.click(screen.getByRole("button", { name: "Improve current skill" }));
   fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
   expect(await screen.findByLabelText("Message Claude")).toBeVisible();
+  expect(screen.getByText(/What would you like to change/)).toBeVisible();
   expect(screen.getByLabelText("References")).toBeVisible();
   unmount();
   cache.clear();
@@ -130,10 +133,29 @@ it("opens the improvement conversation for an existing assistant without learnin
 
 // @covers FR-01.84
 it("never offers to improve the bundled observer without sources", () => {
-  const { unmount } = render(<LearningSkillButton skill="leadwright-observer" id="planner" lines={[]}
+  const { unmount } = render(<LearningSkillButton bundledObserver skill="leadwright-observer" id="planner" lines={[]}
     disabled={false} onActivated={vi.fn()} />);
   expect(screen.queryByRole("button")).toBeNull();
   unmount();
+});
+
+// @covers FR-01.84
+it("offers only new skill creation for the actual bundled watcher and uses the log's concise labels", async () => {
+  const full = "D78C44D47000000000000000000000000";
+  const decision = `## ${full} [2026-12-15T09:00:00Z] planner\n\n- Rule\n`;
+  const confirmed = { ...lines[0]!, text: lines[0]!.text.replace("ADR-0001", full) };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("/file?path=decision_log.md")
+    ? new Response(decision) : Response.json({ rev: 7, skill: "leadwright-observer", bundledObserver: true, name: "Watcher", status: "active" })));
+  const cache = new QueryClient();
+  const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton bundledObserver skill="leadwright-observer" id="planner" lines={[confirmed]}
+    disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Create a skill from learnings" }));
+  expect(await screen.findByText("D78C44D47")).toBeVisible();
+  expect(screen.queryByText(full)).toBeNull();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Improve current skill" })).toBeNull();
+  unmount();
+  cache.clear();
 });
 
 // @covers FR-01.84
@@ -152,6 +174,7 @@ it("retains the unsent goal and local reference across a research-first turn", a
   const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[...lines, second]}
     disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
   await openCreator();
+  expect(await screen.findByText(/I’ll use your 2 selected learnings\./)).toBeVisible();
   fireEvent.click(await screen.findByLabelText("References"));
   const message = "Recherchiere aktuelle UX-Best-Practices und ergänze die Referenzdatei";
   fireEvent.change(screen.getByLabelText("Message Claude"), { target: { value: message } });

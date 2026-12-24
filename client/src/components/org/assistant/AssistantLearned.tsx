@@ -90,7 +90,7 @@ function RawLearnings({ id, reason }: { id: string; reason: string }) {
   );
 }
 
-export function AssistantLearned({ id, skill }: { id: string; skill?: string }) {
+export function AssistantLearned({ id, skill, bundledObserver = false }: { id: string; skill?: string; bundledObserver?: boolean }) {
   const qc = useQueryClient();
   // Each list spawns the CLI: no retry, and a window focus within half a minute reuses the list on screen.
   const list = useQuery({ queryKey: learningKeys.list(id), queryFn: () => fetchLearningList(id), retry: false, staleTime: 30_000 });
@@ -183,10 +183,10 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
         <RawLearnings id={id} reason={cliErrorText(list.error)} />
       ) : data.lines.length === 0 ? (
         <><SheetNote testId="assistant-learned-empty">Nothing learned yet.</SheetNote>
-            {skill && skill !== "leadwright-observer" && <LearningSkillButton skill={skill} id={id} lines={[]} disabled={!idle} onActivated={() => setDone("Skill updated.")} />}</>
+            {skill && !bundledObserver && <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={[]} disabled={!idle} onActivated={() => setDone("Skill updated.")} />}</>
       ) : (
         <>
-          <LearningSkillButton skill={skill} id={id} lines={data.lines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
+          <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={data.lines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
           {skill && data.lines.some((line) => line.valid && !line.folded) && <div className="org-row org-meta">
             Claude assesses visible learnings within this assistant’s budget and reuses saved assessments. You can still review
             learnings yourself. Marking a learning reviewed does not approve code.
@@ -214,7 +214,7 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
       <div className="org-row org-meta">
         <button
           type="button"
-          className="btn-primary"
+          className={bundledObserver ? "btn-outline btn-row-level" : "btn-primary"}
           disabled={!canFold}
           aria-busy={fold.isPending || undefined}
           onClick={() => data !== undefined && fold.mutate({ listHash: data.listHash, count: data.unfolded })}
