@@ -17,9 +17,10 @@ import type { ChatDeps } from "./chat-deps.js";
 import { HISTORY_TAIL_BYTES, HISTORY_TIMEOUT_MS } from "./chat-history-load.js";
 import { historySection, type HistorySection } from "./chat-history-page.js";
 import { historyToken, rangeReaderOf } from "./chat-history-window.js";
+import { commitHistoryPictures } from "./chat-picture-resolve.js";
 import { taskOverridesToTerminal } from "./task-view.js";
 
-export type OlderRouteDeps = Pick<ChatDeps, "getTask" | "refreshTask" | "folderTrust" | "classifyAssistant" | "findSession" | "readTail" | "historyTimeoutMs" | "historyWindowBytes" | "now">;
+export type OlderRouteDeps = Pick<ChatDeps, "getTask" | "refreshTask" | "folderTrust" | "classifyAssistant" | "findSession" | "readTail" | "historyTimeoutMs" | "historyWindowBytes" | "now" | "picturesDir">;
 
 /** The most windows one request walks back through when they hold nothing to show. */
 export const MAX_EMPTY_WINDOWS = 4;
@@ -79,7 +80,11 @@ async function handle(deps: OlderRouteDeps, c: Context, deadline: number): Promi
   } catch (err) {
     answer = (err as NodeJS.ErrnoException)?.code === "ENOENT" ? { status: 404, error: "history_missing" } : { status: 500, error: "history_failed" };
   }
-  return answer.status !== 200 ? c.json({ error: answer.error }, answer.status) : c.json(answer.section);
+  if (answer.status !== 200) return c.json({ error: answer.error }, answer.status);
+  const { pictures, ...section } = answer.section; // raw paths and image data stay here
+  const limitMs = deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS;
+  await commitHistoryPictures(deps, taskId, task.sessionUuid, section.items, pictures, Math.max(limitMs * 0.1, deadline - deps.now()));
+  return c.json(section);
 }
 
 export function mountOlderRoute(app: Hono, deps: OlderRouteDeps): void {

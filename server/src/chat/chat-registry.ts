@@ -17,6 +17,8 @@ export interface ChatRuntimeProbe {
   isLive(taskId: string): boolean;
   /** End the task's chat, tell its clients why; never throws. */
   endTask(taskId: string, reason: ChatEndReason): void;
+  /** Remove the deleted task's picture folder. */
+  removeTaskPictures?(task: ExternalTask): Promise<void>;
   /** End every chat (the setting was switched away from chat). */
   endAll?(reason: ChatEndReason): void;
   /** The setting "Remote Control for every chat" was saved: every chat follows it (R-1 to R-3). */
@@ -73,6 +75,15 @@ export function endChatForTask(taskId: string, reason: ChatEndReason): void {
     installed?.endTask(taskId, reason);
   } catch {
     /* a failed chat teardown never blocks the task operation */
+  }
+}
+
+/** The task DELETE removes its picture folder (not a close); a failure never blocks the delete. */
+export async function removeChatPictures(task: ExternalTask | undefined): Promise<void> {
+  try {
+    if (task) await installed?.removeTaskPictures?.(task);
+  } catch {
+    /* best-effort */
   }
 }
 

@@ -26,7 +26,8 @@ export function measure(i: ChatItem): number {
     case "notice":
       return bytes(i.text) + bytes(i.href ?? "");
     case "tool":
-      return json(i.input) + bytes(i.result ?? "") + bytes(i.task?.summary ?? ""); // what an agent returned counts like a tool result (R-12)
+      return json(i.input) + bytes(i.result ?? "") + bytes(i.task?.summary ?? "") // what an agent returned counts like a tool result (R-12)
+        + json(i.sent) + bytes(i.caption ?? "") + json(i.resultPictures);
     case "permission":
       return json(i.input) + json(i.suggestions);
     case "question":

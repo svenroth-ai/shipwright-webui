@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import { CHAT_STUB_RESULT } from "../../types/chatWire";
 import { CodeCopyButton } from "../external/CodeCopyButton";
 import { AgentStepBody } from "./AgentStepBody";
+import { ResultPictures } from "./ChatSentFiles";
 import { inputField, toolLine } from "./chatToolSummary";
 import { isAgentStep, stepState, type ToolItem } from "./stepKind";
 
@@ -58,6 +59,7 @@ export function StepDetail({ item, taskId, onClose }: Props) {
   const description = descriptionOf(item);
   const result = item.result === CHAT_STUB_RESULT ? undefined : item.result;
   const label = toolLine({ ...item, status: state === "running" ? "running" : "done" });
+  const pictures = item.resultPictures && <ResultPictures key={item.id} pictures={item.resultPictures} taskId={taskId} />;
   return (
     <section className="chat-detail" data-testid="chat-step-detail" aria-label="Step detail">
       <div className="chat-detail-head">
@@ -69,11 +71,12 @@ export function StepDetail({ item, taskId, onClose }: Props) {
       </div>
       {stepNotes(item).map((note) => <p key={note} className="chat-detail-note" data-testid="chat-step-note">{note}</p>)}
       {agent ? (
-        <AgentStepBody item={item} taskId={taskId} />
+        <>{pictures}<AgentStepBody item={item} taskId={taskId} /></>
       ) : (
         <>
           {description !== "" && <p className="chat-detail-desc" data-testid="chat-step-description">{description}</p>}
           {input !== "" && <><p className="chat-detail-label">Input</p><pre className="chat-step-result" data-testid="chat-step-input">{input}</pre></>}
+          {pictures}
           {result !== undefined && (
             <>
               <div className="chat-detail-row"><p className="chat-detail-label">Result</p><CodeCopyButton text={result} /></div>

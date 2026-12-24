@@ -41,3 +41,11 @@
 .chat-image-large { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; cursor: default; }
 .chat-image-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; cursor: pointer; }
 .chat-image-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Pictures Claude sent (a row of their own) and pictures a step returned (in its detail): left, no bubble, a fixed box. */
+.chat-sent .chat-thumb, .chat-result-pictures .chat-thumb { width: 96px; height: 96px; }
+.chat-sent .chat-thumbs { padding-top: 0; }
+.chat-result-pictures { padding: 0; align-items: center; }
+.chat-sent-line { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: var(--chat-muted); font-size: 14px; overflow-wrap: anywhere; min-width: 0; }
+.chat-sent-line svg { flex-shrink: 0; }
+.chat-sent-caption { display: block; white-space: pre-wrap; }

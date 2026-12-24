@@ -11,6 +11,7 @@ import { sessionMayBeLiveElsewhere, type SessionFingerprint } from "./chat-check
 import type { ChatDeps } from "./chat-deps.js";
 import { historySection } from "./chat-history-page.js";
 import { historyToken, rangeReaderOf } from "./chat-history-window.js";
+import type { PictureJob } from "./chat-picture-calls.js";
 import type { ChatItem } from "./chat-types.js";
 
 /** The most recent part of the file that is read. */
@@ -18,7 +19,7 @@ export const HISTORY_TAIL_BYTES = 2 * 1024 * 1024;
 export const HISTORY_TIMEOUT_MS = 3000;
 export const HISTORY_FAILED_TEXT = "The earlier conversation could not be loaded.";
 
-export type HistoryDeps = Pick<ChatDeps, "findSession" | "readTail" | "historyTimeoutMs" | "historyWindowBytes" | "now"> & Partial<Pick<ChatDeps, "sessionHeld">>;
+export type HistoryDeps = Pick<ChatDeps, "findSession" | "readTail" | "historyTimeoutMs" | "historyWindowBytes" | "now"> & Partial<Pick<ChatDeps, "sessionHeld" | "getTask" | "picturesDir">>;
 
 /** How the session file stood when this server's own chat child of the task exited, if that was a moment ago. */
 export type OwnFingerprint = () => Promise<SessionFingerprint | null>;
@@ -51,7 +52,7 @@ export async function cutNow(deps: HistoryDeps, sessionUuid: string): Promise<{ 
 }
 
 /** loaded: the file was read (items may be none); absent: there is no session file; failed: an error or the limit (items hold the warning). */
-export type HistoryResult = { status: "loaded"; items: ChatItem[]; older: OlderCursor | null; interrupted: boolean; recheck?: Recheck } | { status: "absent"; items: [] } | { status: "failed"; items: ChatItem[] };
+export type HistoryResult = { status: "loaded"; items: ChatItem[]; older: OlderCursor | null; interrupted: boolean; recheck?: Recheck; pictures: PictureJob[] } | { status: "absent"; items: [] } | { status: "failed"; items: ChatItem[] };
 
 /** How long the question who holds the session may take: on Windows it can start PowerShell. No answer counts as held. */
 export const HOLDER_LIMIT_MS = 1_000;
@@ -67,7 +68,7 @@ async function read(deps: HistoryDeps, sessionUuid: string): Promise<Read> {
   try {
     const section = await sectionOf(deps, { sizeBytes: loc.sizeBytes, path: loc.path }, reader);
     const older = section.before === null ? null : { before: section.before, token: await historyToken(reader) };
-    return { status: "loaded", items: section.items, older, interrupted: false, cutFile: section.interrupted ? { mtimeMs: loc.mtimeMs, sizeBytes: loc.sizeBytes } : null };
+    return { status: "loaded", items: section.items, pictures: section.pictures, older, interrupted: false, cutFile: section.interrupted ? { mtimeMs: loc.mtimeMs, sizeBytes: loc.sizeBytes } : null };
   } catch (err) {
     if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return { status: "absent", items: [] }; // the file is gone: nothing to show
     throw err;

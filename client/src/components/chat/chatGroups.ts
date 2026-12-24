@@ -6,7 +6,8 @@
  * wrote for the user between two tool calls: it stands alone like a reply (operator decision,
  * iterate-2026-12-24-chat-interim-text). A pending permission is not in the feed (it is
  * the card above the message field); a pending question or plan is an inline card and breaks the
- * group. Pure.
+ * group. A send step whose files are known has a row of their own right after its group, which it closes: the
+ * files stay on screen while the next step runs. Pure.
  */
 import type { ChatItem } from "../../types/chatWire";
 
@@ -17,6 +18,7 @@ export type FeedRow =
   | { type: "text"; key: string; item: Of<"assistant_text"> | Of<"thinking"> }
   | { type: "notice"; key: string; item: Of<"notice"> }
   | { type: "activity"; key: string; items: ChatItem[] }
+  | { type: "sent"; key: string; item: Of<"tool"> }
   | { type: "question"; key: string; item: Of<"question"> }
   | { type: "plan"; key: string; item: Of<"plan"> };
 
@@ -50,6 +52,7 @@ export function buildFeed(items: ChatItem[]): FeedRow[] {
         break;
       case "tool":
         if (group) group.push(item); else { group = [item]; rows.push({ type: "activity", key: item.id, items: group }); }
+        if (item.sent && item.sent.length > 0) { close(); rows.push({ type: "sent", key: `sent:${item.id}`, item }); }
         break;
     }
   }

@@ -5,6 +5,7 @@
  */
 import { historyId, mapHistory } from "./chat-history.js";
 import { readWindow, type RangeReader } from "./chat-history-window.js";
+import type { PictureJob } from "./chat-picture-calls.js";
 import type { ChatItem } from "./chat-types.js";
 
 export const OVERSIZED_TEXT = "One message was too large to show.";
@@ -15,6 +16,8 @@ export interface HistorySection {
   before: number | null;
   /** The last turn of the file was cut off (only ever true for the section that ends at EOF). */
   interrupted: boolean;
+  /** Server-side only (raw paths, image data): whoever shows the items commits these first and never sends them on. */
+  pictures: PictureJob[];
 }
 
 export async function historySection(
@@ -23,9 +26,9 @@ export async function historySection(
 ): Promise<HistorySection> {
   const w = await readWindow(read, o.anchorEnd, o.end, o.windowBytes);
   if (w.oversizedAt !== null) {
-    return { items: [{ kind: "notice", id: historyId(w.oversizedAt, 0), text: OVERSIZED_TEXT, level: "info" }], before: w.oversizedAt > 0 ? w.oversizedAt : null, interrupted: false };
+    return { items: [{ kind: "notice", id: historyId(w.oversizedAt, 0), text: OVERSIZED_TEXT, level: "info" }], before: w.oversizedAt > 0 ? w.oversizedAt : null, interrupted: false, pictures: [] };
   }
   const mapped = mapHistory(w.lines, { now: o.now, endsAtFileEnd: o.end === Number.POSITIVE_INFINITY });
   const before = mapped.cutAt ?? w.start;
-  return { items: mapped.items, before: before > 0 ? before : null, interrupted: mapped.interrupted };
+  return { items: mapped.items, before: before > 0 ? before : null, interrupted: mapped.interrupted, pictures: mapped.pictures };
 }

@@ -40,6 +40,8 @@ export interface ChatDeps {
   historyWindowBytes?: number;
   /** Where the task's pasted images live (E-20); `create` makes the folder. */
   pastesDir(task: ExternalTask): { dir: string; central: boolean };
+  /** The task's own picture folder (chat-pictures.ts), always outside the repository; null: nothing is stored. */
+  picturesDir(task: ExternalTask): string | null;
   /** The program and leading args of the CLI, or why there is none (E-18 seam inside). */
   resolveCli(): { ok: true; file: string; prefix: string[]; version: ClaudeVersionInfo | null } | { ok: false; reason: string };
   /** The `taskView` setting, read fresh: a start is refused unless it says "chat". */

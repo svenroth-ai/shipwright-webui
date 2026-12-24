@@ -11,6 +11,7 @@ import { ChatImageViewer } from "./ChatImageViewer";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
+import { ChatSentFiles } from "./ChatSentFiles";
 import { ChatText } from "./ChatText";
 import { ChatWaiting } from "./ChatWaiting";
 import type { FeedRow } from "./chatGroups";
@@ -67,6 +68,7 @@ export function ChatRow({ row, running, ready, previews, onAnswer, onPlan }: Row
     case "text": return <div className="chat-row chat-row-text"><ChatText text={row.item.text} done={row.item.done} /></div>;
     case "notice": return <ChatFeedNotice item={row.item} />;
     case "activity": return <ChatActivity items={row.items} live={running} />;
+    case "sent": return <ChatSentFiles item={row.item} previews={previews} />;
     case "question": return <div className="chat-row"><ChatQuestionCard item={row.item} ready={ready} onAnswer={onAnswer} /></div>;
     case "plan": return <div className="chat-row"><ChatPlanCard item={row.item} ready={ready} onDecide={onPlan} /></div>;
   }

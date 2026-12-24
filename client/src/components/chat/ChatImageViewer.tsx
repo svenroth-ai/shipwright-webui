@@ -9,21 +9,32 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useState } from "react";
 
-export function ChatImageViewer({ url, onError }: { url: string; onError: () => void }) {
+interface Props {
+  url: string;
+  onError: () => void;
+  /** What the picture is called (a sent file's name); without one it is a picture the user attached. */
+  label?: string;
+  /** The name of the button: its own for each of Claude's pictures. */
+  openLabel?: string;
+  /** Asked for only when it comes near the view (Claude's pictures: there can be many far above). */
+  lazy?: boolean;
+}
+
+export function ChatImageViewer({ url, onError, label, openLabel, lazy }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <button type="button" className="chat-thumb-open" aria-label="Open image" data-testid="chat-image-open">
-          <img className="chat-thumb" src={url} alt="attached image" onError={onError} />
+        <button type="button" className="chat-thumb-open" aria-label={openLabel ?? "Open image"} data-testid="chat-image-open">
+          <img className="chat-thumb" {...(lazy ? { loading: "lazy" as const, decoding: "async" as const, width: 96, height: 96 } : {})} src={url} alt={label ?? "attached image"} onError={onError} />
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="chat-image-overlay" />
         {/* A touch beside the image lands on the content itself, which fills the screen. */}
         <Dialog.Content className="chat-image-view" aria-describedby={undefined} data-testid="chat-image-view" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <Dialog.Title className="sr-only">Attached image</Dialog.Title>
-          <img className="chat-image-large" src={url} alt="attached image" data-testid="chat-image-large" />
+          <Dialog.Title className="sr-only">{label ?? "Attached image"}</Dialog.Title>
+          <img className="chat-image-large" src={url} alt={label ?? "attached image"} data-testid="chat-image-large" />
           <Dialog.Close className="chat-image-close" aria-label="Close image" data-testid="chat-image-close"><X size={18} aria-hidden="true" /></Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>

@@ -53,6 +53,7 @@ import { createProfilesRoutes } from "./routes/profiles.js";
 import { createExternalRoutes } from "./external/routes.js";
 import { buildExternalRoutesArgs } from "./external-routes-wiring.js";
 import { wireChat } from "./chat/chat-wiring.js";
+import { removeTaskPictures } from "./chat/chat-pictures.js";
 import { createDiagnosticsRoutes } from "./routes/diagnostics.js";
 import { createReadinessRoutes } from "./routes/readiness.js";
 import { createCodexModelsRoutes } from "./routes/codex-models.js";
@@ -408,6 +409,7 @@ if (isMainModule) {
           scrollbackClearBestEffort: (t) => scrollbackStore.clearBestEffort(t),
           // D19/F26 — clearBestEffort → clear() now also sweeps `.snapshot.tmp-*`.
           snapshotClearBestEffort: (t) => snapshotStore.clearBestEffort(t),
+          picturesClearBestEffort: removeTaskPictures,
         })));
 
       // Iterate 4 (ADR-067) — embedded-terminal pty manager.

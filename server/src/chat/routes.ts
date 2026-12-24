@@ -4,6 +4,7 @@
  *   GET  /api/chat/:taskId/ws           WebSocket upgrade
  *   POST /api/chat/:taskId/paste-image  store an image, types nothing anywhere
  *   GET  /api/chat/:taskId/image/:name  a pasted image again (chat-image-route.ts)
+ *   GET  /api/chat/:taskId/picture/:file  a picture Claude sent or a step returned (chat-picture-route.ts)
  *   GET/POST /api/chat/:taskId/remote   Remote Control state and switch (chat-remote-routes.ts)
  *   POST /api/chat/:taskId/older        an older section of the earlier conversation (chat-older-route.ts)
  *
@@ -22,6 +23,7 @@ import type { ChatDeps } from "./chat-deps.js";
 import type { ChatManager } from "./chat-manager.js";
 import { mountImageRoute } from "./chat-image-route.js";
 import { mountOlderRoute, type OlderRouteDeps } from "./chat-older-route.js";
+import { mountPictureRoute } from "./chat-picture-route.js";
 import { mountRemoteRoutes } from "./chat-remote-routes.js";
 import { chatWsEvents } from "./chat-ws.js";
 import { taskOverridesToTerminal } from "./task-view.js";
@@ -46,6 +48,7 @@ export function createChatRoutes(d: ChatRoutesDeps) {
     app.use("/api/chat/*", d.guard);
     mountRemoteRoutes(app, { remote: d.manager.remote, deps: d.deps, start: (id) => d.manager.startForRemote(id), canConnect: (id) => d.manager.canConnect(id), stopStarted: (id) => { d.manager.endRemoteOnlyStart(id); } });
     mountImageRoute(app, d.deps);
+    mountPictureRoute(app, d.deps);
     mountOlderRoute(app, d.deps);
 
     app.get(

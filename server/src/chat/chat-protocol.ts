@@ -17,6 +17,7 @@
 import { CHAT_LIMITS, clip } from "./chat-limits.js";
 import { redactAddresses } from "./chat-redact.js";
 import { readTerminalNames } from "./chat-commands.js";
+import { resultImagesOf } from "./chat-picture-calls.js";
 import { parseCommandLifecycle, parseStatusSystem, type CliStatusEvent } from "./chat-protocol-status.js";
 import { isChatMode } from "./chat-types.js";
 
@@ -39,7 +40,7 @@ export interface CliStreamEvent {
   delta?: { kind: "text" | "thinking" | "input_json"; text: string };
 }
 
-export interface CliToolResult { toolUseId: string; content: string; isError: boolean }
+export interface CliToolResult { toolUseId: string; content: string; isError: boolean; /** The base64 data of the result's image blocks (chat-picture-calls.ts). */ images?: string[] }
 
 export interface CliUsage { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheCreationTokens: number }
 
@@ -142,7 +143,10 @@ function parseUser(m: Json): CliEvent {
   let text: string | null = null;
   for (const b of Array.isArray(content) ? content : []) {
     if (!isObj(b)) continue;
-    if (b.type === "tool_result") toolResults.push({ toolUseId: str(b.tool_use_id) ?? "", content: resultText(b.content), isError: b.is_error === true });
+    if (b.type === "tool_result") {
+      const images = resultImagesOf(b.content);
+      toolResults.push({ toolUseId: str(b.tool_use_id) ?? "", content: resultText(b.content), isError: b.is_error === true, ...(images.length > 0 ? { images } : {}) });
+    }
     else if (b.type === "text" && text === null) text = str(b.text);
   }
   return { kind: "user_replay", text, toolResults, isReplay, ...uuid, ...origin };

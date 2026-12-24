@@ -21,6 +21,7 @@ import { createOperatorRouteGuard, sharedOperatorRouteAudit } from "../lib/opera
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
 import { PASTES_DIR } from "../terminal/image-paste.js";
 import { centralRootForTask } from "../terminal/data-target.js";
+import { centralPicturesDir, removeTask } from "./chat-pictures.js";
 import { composeChatGate } from "../terminal/pty-gate-compose.js";
 import type { PtyManager } from "../terminal/pty-manager.js";
 import type { GlobalSettings } from "../types/settings.js";
@@ -85,6 +86,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
       const central = centralRootFor(task);
       return central ? { dir: path.join(central, "pastes"), central: true } : { dir: path.join(realCwdOf(task) ?? task.cwd, PASTES_DIR), central: false };
     },
+    picturesDir: (task) => centralPicturesDir(task),
     resolveCli: () => chooseCli({ env, host: w.honoHost, warn: (m) => console.warn(`[chat] ${m}`) }),
     taskView: async () => (await readSettings()).taskView,
     chatDefaultMode: async () => (await readSettings()).chatDefaultMode,
@@ -108,6 +110,10 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     viewFacts: viewFactsOf(manager, deps, setting), // the view switch (unit 4)
     answerOpenNow: (id: string) => answerOpenOf(manager, id),
     remoteSettingSaved: (on: boolean) => manager.settingSavedForRemote(on),
+    removeTaskPictures: async (task: Parameters<ChatDeps["picturesDir"]>[0]) => {
+      const dir = deps.picturesDir(task);
+      if (dir !== null) await removeTask(dir);
+    },
     operatorGuard: createOperatorRouteGuard({ policy: w.policy, audit }), // POST /api/external/tasks/:id/view
   }));
   const gateVerdict = composeChatGate(w.ptyManager as never, manager, (id) => taskShownAsChat(lastKnownTaskViewSetting(), w.store.get(id)));

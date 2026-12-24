@@ -23,7 +23,7 @@ import {
 import { withLiveSession } from "../_shared/helpers.js";
 import { isBoardColumn, type BoardColumn } from "../../core/board-column.js";
 import { endTerminalSoon } from "../assistant-start/wake-close.js";
-import { endChatForTask } from "../../chat/chat-registry.js";
+import { endChatForTask, removeChatPictures } from "../../chat/chat-registry.js";
 
 export function registerTasksLifecycle(
   app: Hono,
@@ -179,6 +179,7 @@ export function registerTasksLifecycle(
 
   app.delete("/api/external/tasks/:id", async (c) => {
     const taskId = c.req.param("id");
+    const row = store.get(taskId); // the pictures folder is resolved from the row, which the delete removes
     const deleted = store.delete(taskId);
     if (!deleted) return c.json({ error: "Task not found" }, 404);
     await store.persist();
@@ -187,6 +188,7 @@ export function registerTasksLifecycle(
     // LAND before the clears below wipe them; the pty is then dead, so
     // nothing re-creates the secret-bearing artifacts after the privacy wipe.
     endChatForTask(taskId, "task_closed"); // FR-01.86: the delete says "closed"; the kill below would say "stopped"
+    await removeChatPictures(row); // FR-01.86: the copies of what Claude sent and read go with the task
     if (ptyManager.kill) {
       try {
         await ptyManager.kill(taskId);

@@ -47,6 +47,7 @@ export function harness(over: Partial<ExternalTask> = {}): Harness {
     folderTrust: () => (state.trusted ? { trusted: true, by: "test" } : { trusted: false, reason: "not trusted" }),
     findSession: async () => (state.sessionMtime === null ? null : { mtimeMs: state.sessionMtime, sizeBytes: state.sessionSize }),
     pastesDir: () => ({ dir: path.join(cwd, PASTES_DIR), central: false }),
+    picturesDir: (task) => path.join(cwd, "central", "chat-pictures", task.taskId),
     resolveCli: () => state.cli,
     taskView: async () => state.taskView,
     spawn,

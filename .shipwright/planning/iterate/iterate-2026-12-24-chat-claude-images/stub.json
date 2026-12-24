@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-24-chat-claude-images",
+ "goal": "The chat shows the pictures Claude sends with its file-send step in the conversation and the pictures a step returned in that step's detail.",
+ "reason": "Ordered by the operator on 23 December 2026 and confirmed on 24 December 2026: the phone app shows these pictures, the WebUI chat showed only a step line.",
+ "ref": ".shipwright/planning/iterate/2026-12-24-chat-claude-images.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-24-chat-claude-images/ac-decided.json"
+}

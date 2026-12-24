@@ -29,6 +29,11 @@ export interface DataDirProject {
 
 const LEGACY_DIRNAME = ".shipwright-webui";
 
+/** The central data root, the folder that holds `projects/`: for files that follow a task, not its project. */
+export function centralDataRoot(): string {
+  return getConfig().registryDir;
+}
+
 /** The central dir for this project, regardless of the `shared` flag. */
 export function centralDataDir(project: DataDirProject): string {
   // ids are UUIDs; refuse anything that could leave `projects/` (hand-edited registry).

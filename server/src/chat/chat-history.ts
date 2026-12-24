@@ -17,6 +17,7 @@ import { COMPACTED_TEXT, CutOffState } from "./chat-history-cutoff.js";
 import { isContinueText } from "./chat-continue-text.js";
 import { queuedUserContent, saysHuman } from "./chat-history-queued.js";
 import type { HistoryLine } from "./chat-history-window.js";
+import { pictureJobsOf, resultImagesOf, SEND_TOOL, type PictureJob } from "./chat-picture-calls.js";
 import { CHAT_LIMITS, clip, clipBytes } from "./chat-limits.js";
 import type { ChatItem } from "./chat-types.js";
 
@@ -88,6 +89,10 @@ class Builder {
   /** The line offset of each item, parallel to `items`. */
   readonly at: number[] = [];
   private readonly tools = new Map<string, number>();
+  /** The raw input of each send call: the item's own may be dropped for its size. */
+  private readonly sends = new Map<string, unknown>();
+  /** What the finished calls may show as pictures; nothing here touches a file. */
+  readonly pictures: PictureJob[] = [];
   private line = 0;
   private n = 0;
   readonly turn = new CutOffState(this.items);
@@ -116,6 +121,7 @@ class Builder {
     const big = Buffer.byteLength(JSON.stringify(rec), "utf8") > CHAT_LIMITS.toolResultBytes;
     this.items.push({ kind: "tool", id: this.id(), name, input: big ? {} : rec, status: "running", ...(big ? { inputDropped: true } : {}) });
     if (useId !== "") this.tools.set(useId, this.items.length - 1);
+    if (useId !== "" && name === SEND_TOOL) this.sends.set(useId, rec);
   }
 
   /** A result whose call is not in this read (it fell before the cut) is dropped, never shown as an orphan (E-3). */
@@ -128,6 +134,7 @@ class Builder {
     item.status = isError ? "error" : "done";
     item.result = text;
     if (truncated) item.truncated = true;
+    this.pictures.push(...pictureJobsOf({ itemId: item.id, toolUseId: useId, name: item.name, input: this.sends.get(useId) }, isError, resultImagesOf(content)));
   }
 
   /**
@@ -214,10 +221,12 @@ export interface MappedHistory {
   cutAt: number | null;
   /** The lines reach the end of the file and the last turn there was cut off. */
   interrupted: boolean;
+  /** Send calls that succeeded and image results, of the items that are shown (chat-picture-resolve.ts). */
+  pictures: PictureJob[];
 }
 
 /** Drop whole oldest lines until at most `max` items remain; at least one line always stays. */
-function capByLine(items: ChatItem[], at: number[], max: number): Omit<MappedHistory, "interrupted"> {
+function capByLine(items: ChatItem[], at: number[], max: number): Pick<MappedHistory, "items" | "cutAt"> {
   if (items.length <= max) return { items, cutAt: null };
   let from = items.length - max;
   while (from < items.length && at[from - 1] === at[from]) from++; // the line straddles the limit: it goes as a whole
@@ -253,5 +262,7 @@ export const turnFinished = (lines: readonly HistoryLine[]): boolean => build(li
 export function mapHistory(lines: readonly HistoryLine[], opts: HistoryOptions = {}): MappedHistory {
   const b = build(lines, opts.now ?? Date.now());
   b.finish(opts.endsAtFileEnd ?? true);
-  return { ...capByLine(b.items, b.at, opts.maxItems ?? HISTORY_ITEM_CAP), interrupted: b.cutOff };
+  const capped = capByLine(b.items, b.at, opts.maxItems ?? HISTORY_ITEM_CAP);
+  const shown = new Set(capped.items.map((i) => i.id));
+  return { ...capped, interrupted: b.cutOff, pictures: b.pictures.filter((p) => shown.has(p.itemId)) };
 }

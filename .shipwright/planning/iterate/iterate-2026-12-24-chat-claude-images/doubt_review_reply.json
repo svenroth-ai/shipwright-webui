@@ -1,0 +1,105 @@
+{
+ "stage": "doubt",
+ "gating": "advisory-must-address",
+ "reviewed_commit": "09cc4006e6b9071887f5e7c10ae384719e51dd92",
+ "verdict": "pass",
+ "previous_objections": [
+  {
+   "title": "Moving a task to another project strands its pictures",
+   "status": "resolved",
+   "evidence": "server/src/chat/chat-pictures.ts:29-31 builds the folder from centralDataRoot() and the task id only. Route, live store, rebuild and task delete all go through picturesDir(task) (chat-wiring.ts:89,113-116), and the project cascade uses the same function by id (chat-pictures.ts:186-189, index.ts:412). chat-picture-move.test.ts exercises the real PATCH, the real route and the real DELETE: 200 before and after the move, no file left after the delete. I read the test; I could not run it."
+  },
+  {
+   "title": "Tasks without a resolvable projectId store under a project found by cwd",
+   "status": "resolved",
+   "evidence": "The cwd fallback is gone from this path: chat-pictures.ts no longer imports centralRootForTask. The second test in chat-picture-move.test.ts covers a task without a project: stored, served, removed."
+  },
+  {
+   "title": "Failed copies are not remembered and can crowd out older pictures",
+   "status": "accepted-in-writing is adequate",
+   "evidence": "The expensive half is fixed: chat-pictures.ts:91-93 reads 12 bytes and stops for a non-picture; sniffImageKind needs exactly 12 bytes (image-paste.ts:51). The rest is named in the spec's accepted list. What the acceptance does not say outright is that 40 or more permanently failing newer entries in one section keep an older valid one a name line for good (chat-picture-resolve.ts:38). Rare and harmless; one clause in the decision record is enough."
+  },
+  {
+   "title": "The first message after opening can wait up to 3 s longer",
+   "status": "resolved",
+   "evidence": "chat-history-retry.ts:119 passes FIRST_OPEN_COPY_BUDGET_MS (1000 ms, chat-picture-resolve.ts:12), which is also the default. The older route keeps its own deadline. A test with a hanging realpath and a 20 s history limit expects the snapshot in under 2.5 s."
+  },
+  {
+   "title": "A hanging drive can hold file-system workers; live copies have no time limit",
+   "status": "accepted-in-writing is adequate",
+   "evidence": "Named in the spec's accepted list. The code is unchanged and the effect was only inferred. The conversation itself is not held back: the live copy is not awaited and the rebuild stops waiting after 1 s."
+  },
+  {
+   "title": "No overall disk limit, finished tasks keep their pictures",
+   "status": "accepted-in-writing is adequate",
+   "evidence": "Named in the accepted list. You report that the operator was told, which is the right owner for this judgement call; I cannot check that myself."
+  }
+ ],
+ "objections": [
+  {
+   "severity": "low",
+   "title": "Old pictures are removed before the rename, so a failed rename still loses them",
+   "objection": "Binding point 3 is titled 'Nothing is removed before the new picture is safely on disk'. The bytes are on disk as a temp file, but makeRoom deletes the oldest pictures BEFORE the rename. If the rename fails (on Windows a virus scanner or indexer can hold a fresh file for a moment), the finally block removes the temp file as well: old pictures gone, new one not stored. The new test covers only a failing write. It needs a live copy, a full 200 MB folder and a failing rename at the same moment, so it is rare.",
+   "evidence": "server/src/chat/chat-pictures.ts:147-154: writeFile, makeRoom (rm at :128), rename, finally rm(temp). The order is verified in the code; the rename failure was not reproduced.",
+   "verified": true,
+   "suggestion": "For a live copy, rename first and then remove the oldest until the total fits, leaving out the file just written. For a rebuild, keep checking the room before the rename. Otherwise add 'a failed rename may cost the evicted pictures' to the accepted list."
+  },
+  {
+   "severity": "low",
+   "title": "Two servers on one data root are not serialised for the same task",
+   "objection": "The write queue lives in one process. If two servers that share the data root (a worktree dev stack without its own SHIPWRIGHT_DATA_DIR, for example) handle the same task at once, one server's live copy sweeps every .tmp file, the other's unfinished one included. That server's rename then fails and its picture stays a name line until a rebuild. Combined with the objection above it can also cost evicted pictures. Neither server can serve a wrong picture, because names are derived from the tool call. The per-task folder limits this to the same task, and the single-server case is safe because sweep and write share one queue.",
+   "evidence": "server/src/chat/chat-pictures.ts:100-108 (in-process Map), :111-113 and :144 (sweep without an age check). That a shared root is possible: core/sdk-sessions-merge.ts:5 and config.ts:126-139. Read in the code, not reproduced.",
+   "verified": true,
+   "suggestion": "Sweep only temp files older than a few minutes (one stat per .tmp file), or name it as an accepted limit."
+  },
+  {
+   "severity": "low",
+   "title": "A task delete whose save fails leaves the pictures, and a second delete cannot reach them",
+   "objection": "The delete handler removes the row in memory and then saves. If the save throws (list locked), the handler ends before removeChatPictures. The next DELETE answers 404 because the row is gone from memory, so the folder stays. The project cascade has the same order. This is an existing pattern: scrollback and snapshot have the same gap, so the unit does not make it worse, it only adds one more kind of file.",
+   "evidence": "server/src/external/tasks/lifecycle.ts:183-191 (delete, return 404 if missing, persist without a catch, then the removal); server/src/core/cascade-delete-project-tasks.ts:55-58 and 87-93.",
+   "verified": true,
+   "suggestion": "No change needed in this unit. If it is picked up, fix it for all three kinds of files together."
+  }
+ ],
+ "disproved_ideas": [
+  "Reused or recycled task ids: not a problem. Ids come from randomUUID (sdk-sessions-store.ts:437), and even a repeated id would need the same session and tool-use id to name the same picture.",
+  "A task restored after a delete: not a problem. No restore path was found; if a row came back, a rebuild would copy again or show name lines.",
+  "Task id equal to a reserved Windows name (con, nul): not a real path. The pattern would admit it, but ids are generated, only a hand-edited list could hold one, and it could not leave the chat-pictures folder.",
+  "Folder names colliding by letter case: not a problem, generated ids are lower case.",
+  "The simplified cascade removing a wrong folder: not a problem. It takes only ids of the doomed rows and checks the pattern; an empty id gives null, so the chat-pictures root itself is never removed.",
+  "Wake-task retention deleting rows without their pictures (create.ts:258): not a problem. Assistant tasks are never eligible for the chat (chat-checks.ts:54-60), so they get no picture folder.",
+  "Sniff-then-read letting something else through: not a problem. Same handle, and store() checks the magic bytes of the full buffer again (chat-pictures.ts:137).",
+  "Write-before-evict on a rebuild: not a problem. Without room the temp file is removed and nothing stored is touched.",
+  "A write resurrecting a deleted task's folder: still not possible within one server; the row is checked again inside the queue (chat-pictures.ts:140)."
+ ],
+ "summary": "All six earlier objections are closed: three resolved in the code, three adequately accepted in writing. The project-independent folder removes the cause of the medium objection, not just the symptom. Attacking the new state gave three low points and no high or medium one: eviction happens before the rename, the temp-file sweep does not know a second server on the same data root, and a delete whose save fails leaves the folder (an existing pattern). The first is worth the small fix; the other two can be accepted in one sentence each. Review by reading only, no tests were run.",
+ "doubts": [
+  {
+   "severity": "low",
+   "lens": "reversibility & ordering",
+   "claim_under_doubt": "Old pictures are removed before the rename, so a failed rename still loses them",
+   "disproof_attempt": "Binding point 3 is titled 'Nothing is removed before the new picture is safely on disk'. The bytes are on disk as a temp file, but makeRoom deletes the oldest pictures BEFORE the rename. If the rename fails (on Windows a virus scanner or indexer can hold a fresh file for a moment), the finally block removes the temp file as well: old pictures gone, new one not stored. The new test covers only a failing write. It needs a live copy, a full 200 MB folder and a failing rename at the same moment, so it is rare.",
+   "evidence": "server/src/chat/chat-pictures.ts:147-154: writeFile, makeRoom (rm at :128), rename, finally rm(temp). The order is verified in the code; the rename failure was not reproduced.",
+   "verified": true,
+   "suggestion": "For a live copy, rename first and then remove the oldest until the total fits, leaving out the file just written. For a rebuild, keep checking the room before the rename. Otherwise add 'a failed rename may cost the evicted pictures' to the accepted list."
+  },
+  {
+   "severity": "low",
+   "lens": "reversibility & ordering",
+   "claim_under_doubt": "Two servers on one data root are not serialised for the same task",
+   "disproof_attempt": "The write queue lives in one process. If two servers that share the data root (a worktree dev stack without its own SHIPWRIGHT_DATA_DIR, for example) handle the same task at once, one server's live copy sweeps every .tmp file, the other's unfinished one included. That server's rename then fails and its picture stays a name line until a rebuild. Combined with the objection above it can also cost evicted pictures. Neither server can serve a wrong picture, because names are derived from the tool call. The per-task folder limits this to the same task, and the single-server case is safe because sweep and write share one queue.",
+   "evidence": "server/src/chat/chat-pictures.ts:100-108 (in-process Map), :111-113 and :144 (sweep without an age check). That a shared root is possible: core/sdk-sessions-merge.ts:5 and config.ts:126-139. Read in the code, not reproduced.",
+   "verified": true,
+   "suggestion": "Sweep only temp files older than a few minutes (one stat per .tmp file), or name it as an accepted limit."
+  },
+  {
+   "severity": "low",
+   "lens": "reversibility & ordering",
+   "claim_under_doubt": "A task delete whose save fails leaves the pictures, and a second delete cannot reach them",
+   "disproof_attempt": "The delete handler removes the row in memory and then saves. If the save throws (list locked), the handler ends before removeChatPictures. The next DELETE answers 404 because the row is gone from memory, so the folder stays. The project cascade has the same order. This is an existing pattern: scrollback and snapshot have the same gap, so the unit does not make it worse, it only adds one more kind of file.",
+   "evidence": "server/src/external/tasks/lifecycle.ts:183-191 (delete, return 404 if missing, persist without a catch, then the removal); server/src/core/cascade-delete-project-tasks.ts:55-58 and 87-93.",
+   "verified": true,
+   "suggestion": "No change needed in this unit. If it is picked up, fix it for all three kinds of files together."
+  }
+ ]
+}

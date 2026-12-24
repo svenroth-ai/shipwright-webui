@@ -1,0 +1,109 @@
+{
+ "stage": "spec-compliance",
+ "reviewed_commit": "09cc4006e6b9071887f5e7c10ae384719e51dd92",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "checked_points": [
+  {
+   "point": "Criterion 1: sent pictures shown with caption, after reload and restart, open large",
+   "evidence": "server/src/chat/chat-reducer.ts:190-192; server/src/chat/chat-history-retry.ts:119; client/src/components/chat/ChatSentFiles.tsx:33-55; chat-picture-flow.test.ts 'a new manager finds the stored ones again after the originals are gone'",
+   "status": "met"
+  },
+  {
+   "point": "Criterion 2: non-picture, too large or missing file is one name line",
+   "evidence": "server/src/chat/chat-pictures.ts:74-98; server/src/chat/chat-picture-resolve.ts:58-63; client/src/components/chat/ChatSentFiles.tsx:49",
+   "status": "met"
+  },
+  {
+   "point": "Criterion 3: returned picture in the step's detail, otherwise 'A picture was here.'",
+   "evidence": "client/src/components/chat/StepDetail.tsx:62,74-79; client/src/components/chat/ChatSentFiles.tsx:58-70",
+   "status": "met"
+  },
+  {
+   "point": "Criterion 4: unnamed or non-picture request answered like a missing picture",
+   "evidence": "server/src/chat/chat-picture-route.ts:18-31; server/src/chat/chat-image-serve.ts:18-43; chat-picture-route.test.ts",
+   "status": "met"
+  },
+  {
+   "point": "Code review 1: project delete removes the picture folders of its tasks",
+   "evidence": "server/src/core/cascade-delete-project-tasks.ts:87-93; server/src/index.ts:412; chat-pictures.ts:186-189 (by task id, so independent of the deleted project); chat-picture-lifecycle.test.ts:66",
+   "status": "met"
+  },
+  {
+   "point": "Code review 2: history never evicts; stored slots checked again after the copy loop",
+   "evidence": "chat-picture-resolve.ts:56,78 (evict: false); chat-pictures.ts:116-132,150; chat-picture-resolve.test.ts 'a rebuild removes nothing ...'",
+   "status": "met"
+  },
+  {
+   "point": "Code review 3: tests prove their titles",
+   "evidence": "chat-pictures.test.ts 'removeTask removes the folder, also after a write that is under way' and 'a task deleted while its write waits in the queue stores nothing'; chat-pictures.paths.test.ts 'leaves name lines, and the next rebuild finds the copy that was stored meanwhile'",
+   "status": "met"
+  },
+  {
+   "point": "Code review 4: a failed load is forgotten when the chat is ready again",
+   "evidence": "client/src/components/chat/ChatSentFiles.tsx:21-30; client/src/components/chat/ChatFeed.tsx:156; three reconnect tests (feed, step detail, older section)",
+   "status": "met"
+  },
+  {
+   "point": "Code review 5: own accessible name per picture button",
+   "evidence": "client/src/components/chat/ChatSentFiles.tsx:45,65; client/src/components/chat/ChatImageViewer.tsx:28; tests 'the names of the picture buttons'",
+   "status": "met"
+  },
+  {
+   "point": "Code review 6: Windows device names refused by the string check",
+   "evidence": "chat-pictures.ts:39-47; present in both test lists (chat-pictures.test.ts and chat-pictures.paths.test.ts)",
+   "status": "met"
+  },
+  {
+   "point": "Code review 7: folder resolved once per resolvePictures call",
+   "evidence": "chat-picture-resolve.ts:21-28; test 'asks for the task's folder once, however many pictures the call has'",
+   "status": "met"
+  },
+  {
+   "point": "Second section 1: folder is <central data root>/chat-pictures/<taskId>/, by task id alone",
+   "evidence": "server/src/core/project-data-dir.ts:33-35; chat-pictures.ts:29-31; chat-wiring.ts:89; chat-picture-move.test.ts (move to another project, task without a project, delete leaves nothing)",
+   "status": "met"
+  },
+  {
+   "point": "Second section 2: a folder that cannot be resolved still gives name lines and null entries",
+   "evidence": "chat-picture-resolve.ts:22-27; test covers both a null folder and a throwing picturesDir",
+   "status": "met"
+  },
+  {
+   "point": "Second section 3: temp file first, then make room, then rename; failure touches no stored picture",
+   "evidence": "chat-pictures.ts:146-154; chat-pictures.paths.test.ts 'a write that fails leaves every stored picture ...'",
+   "status": "met"
+  },
+  {
+   "point": "Second section 4: first bytes checked before the rest is read, on the one handle",
+   "evidence": "chat-pictures.ts:71,91-93 (12 bytes, the minimum sniffImageKind needs); test 'reads only the first bytes of a file that is no picture'",
+   "status": "met"
+  },
+  {
+   "point": "Second section 5: first open waits at most 1 s for copies; older route shares its own deadline",
+   "evidence": "chat-picture-resolve.ts:12; chat-history-retry.ts:119; chat-older-route.ts:86; test 'the first open waits at most a second for copies ...'",
+   "status": "met"
+  },
+  {
+   "point": "Second section 6: reconnect test in an open step detail, live send input over 64 KiB, limit test with valid sizes and the newest picture served",
+   "evidence": "ChatSentFiles.test.tsx 'is asked for once more in an open step detail too'; chat-picture-flow.test.ts 'a send call whose input is larger than 64 KiB still yields its pictures'; chat-picture-resolve.test.ts (25 files of 8 MB, route answers 200 with the full size)",
+   "status": "met"
+  },
+  {
+   "point": "Deviation: a completely full disk gives a name line and keeps the old pictures",
+   "evidence": "direct consequence of second section point 3; chat-pictures.ts:148-154",
+   "status": "accepted"
+  },
+  {
+   "point": "Deviation: no migration from the old per-project location",
+   "evidence": "the spec asks for none; that the unit was never released is the builder's statement and was not checked",
+   "status": "accepted"
+  },
+  {
+   "point": "Deviation: history-limit test rewritten under its old title",
+   "evidence": "chat-picture-resolve.test.ts:32-55 proves the title and what second section point 6 asks for",
+   "status": "accepted"
+  }
+ ],
+ "summary": "All four criteria and all 13 points of the two binding sections are implemented as specified, and the tests they name are present. No findings; the three stated deviations are acceptable. Checked by reading the diffs and the files on disk. Tests were read, not run, and the pin could not be confirmed without git."
+}
