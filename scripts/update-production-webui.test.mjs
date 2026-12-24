@@ -105,6 +105,18 @@ else {
     writeFileSync(launcher, guard + "\nexit 7\n");
     write(scripts, "update-production-webui.mjs", `console.log("a".repeat(40));`);
     assert.throws(() => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", launcher], { timeout: 30_000 }), (error) => error.status === 7);
+    writeFileSync(launcher, guard + "\nthrow 'unexpected build'\n");
+    write(scripts, "update-production-webui.mjs", `import { unlinkSync } from "node:fs";
+unlinkSync(${JSON.stringify(launcher)});
+console.log("a".repeat(40));
+`);
+    assert.throws(() => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", launcher], { timeout: 30_000 }), (error) => error.status === 1);
+    writeFileSync(launcher, guard + "\nthrow 'unexpected build'\n");
+    const powershell = path.join(process.env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toLowerCase() !== "path"));
+    env.Path = fixture;
+    assert.throws(() => execFileSync(powershell, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", launcher,
+      "-PreparedWebuiRevision", "a".repeat(40)], { timeout: 30_000, env }), (error) => error.status === 1);
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

@@ -39,17 +39,24 @@ param([string]$PreparedWebuiRevision)
 # Complete the update before repair, installation or build. Re-enter the
 # on-disk launcher exactly once so newly fetched launcher changes take effect.
 if (-not $PreparedWebuiRevision) {
+  $global:LASTEXITCODE = 0
   $revision = & node (Join-Path $PSScriptRoot 'update-production-webui.mjs')
-  if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[a-f0-9]{40}$') {
+  $updateSucceeded = $?
+  if (-not $updateSucceeded -or $LASTEXITCODE -ne 0 -or $revision -notmatch '^[a-f0-9]{40}$') {
     Write-Host 'WebUI update failed. The running server was not restarted.' -ForegroundColor Red
     exit 1
   }
   Write-Host "WebUI main: $revision" -ForegroundColor Cyan
+  $global:LASTEXITCODE = 0
   & $PSCommandPath -PreparedWebuiRevision $revision
+  $launcherSucceeded = $?
+  if (-not $launcherSucceeded -and $LASTEXITCODE -eq 0) { exit 1 }
   exit $LASTEXITCODE
 }
+$global:LASTEXITCODE = 0
 & node (Join-Path $PSScriptRoot 'update-production-webui.mjs') --verify $PreparedWebuiRevision
-if ($LASTEXITCODE -ne 0) {
+$verifySucceeded = $?
+if (-not $verifySucceeded -or $LASTEXITCODE -ne 0) {
   Write-Host 'WebUI update could not be verified. The running server was not restarted.' -ForegroundColor Red
   exit 1
 }
