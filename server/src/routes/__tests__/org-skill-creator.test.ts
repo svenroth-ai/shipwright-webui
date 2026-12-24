@@ -62,7 +62,7 @@ it("forwards a learning draft and explicit activation with exact source and revi
   const saved = { ...draft, plan, folder: "/skills/review", audit: "Reviewed", source };
   const { post, run } = fixture(success({ ...draft, source }), success(saved), success({ ...draft, source: { ...source, assistantId: "other" } }));
   const turn = { action: "turn", message: "Make the weekly brief.", revision: 0, source };
-  expect((await post({ ...turn, base: "notes" })).status).toBe(400);
+  expect((await post({ ...turn, base: "notes", tools: ["Read"] })).status).toBe(400);
   expect((await post({ ...turn, source: { ...source, learnings: [{ ...source.learnings[0], text: "unverified" }] } })).status).toBe(400);
   expect((await post({ ...turn, source: { ...source, learnings: [...source.learnings, ...source.learnings] } })).status).toBe(400);
   expect((await post({ ...turn, source: { ...source, assistantId: "../other" } })).status).toBe(400);
@@ -74,4 +74,60 @@ it("forwards a learning draft and explicit activation with exact source and revi
   expect(await (await post(activate)).json()).toEqual(saved);
   expect(run.mock.calls[1]?.[2].input).toEqual({ creator: activate });
   expect((await post(turn)).status).toBe(502);
+});
+
+// @covers FR-01.84
+it("checks more than six lines and refuses a foreign exclusion", async () => {
+  const source = { assistantId: "planner", learnings: Array.from({ length: 41 }, (_, i) => ({ line: i + 1, hash: "b".repeat(16) })) };
+  const result = { problems: [{ line: 41, reason: "Source unavailable." }] };
+  const { post } = fixture(success(result), success({ problems: [{ line: 42, reason: "Other" }] }));
+  expect(await (await post({ action: "inspect", source })).json()).toEqual(result);
+  expect((await post({ action: "inspect", source })).ok).toBe(false);
+});
+
+// @covers FR-01.84
+it("binds a restore to the current assistant and skill without exposing the local path", async () => {
+  const lookup = { action:"previous", assistantId:"planner", skill:"new-brief", assistantRevision:7 };
+  const restored = { source:{ assistantId:"planner" }, plan:{ name:"new-brief" }, base:"/skills/brief" };
+  const { post } = fixture(success({ previous:"brief" }), success(restored), success({ ...restored, source:{ assistantId:"other" } }));
+  expect(await (await post(lookup)).json()).toEqual({ previous:"brief" });
+  expect(await (await post({ ...lookup, restore:true })).json()).toEqual({ previous:"brief" });
+  expect((await post({ ...lookup, restore:true })).status).toBe(502);
+});
+
+// @covers FR-01.84
+it("requires the reviewed token for reference changes and rejects unexpected overwrites", async () => {
+  const token = "a".repeat(64);
+  const preview = { target:"/guides/ux.md", before:"Forms", after:"Forms and labels", token, written:false };
+  const q = { action:"reference", revision:3, name:"ux-guide", mode:"append" };
+  const { post, run } = fixture(success(preview), success({ ...preview, written:true }),
+    success({ ...preview, written:true, token:"b".repeat(64) }), success({ ...preview, after:"Overwrite" }));
+  expect((await post({ ...q, name:"../other" })).status).toBe(400);
+  expect((await post({ ...q, approval:true })).status).toBe(400);
+  expect(await (await post(q)).json()).toEqual(preview);
+  expect(await (await post({ ...q, approval:token })).json()).toEqual({ ...preview, written:true });
+  expect((await post({ ...q, approval:token })).status).toBe(502);
+  expect((await post(q)).status).toBe(502);
+  expect(run).toHaveBeenCalledTimes(4);
+});
+
+// @covers FR-01.84
+it("returns only document names and grants one confirmed Markdown file", async () => {
+  const grant = { action:"grantDocument", target:"/guides/forms.md", confirm:true };
+  const { post, run } = fixture(success({ documents:[], target:grant.target }), success({ documents:["forms"], added:"forms" }));
+  expect(await (await post({ action:"documents" })).json()).toEqual({ documents:[] });
+  expect((await post({ ...grant, confirm:false })).status).toBe(400);
+  expect((await post({ ...grant, target:"forms.md" })).status).toBe(400);
+  expect(await (await post(grant)).json()).toEqual({ documents:["forms"], added:"forms" });
+  expect(run).toHaveBeenCalledTimes(2);
+});
+
+// @covers FR-01.84
+it("returns only an allowed phase for the requested creator revision", async () => {
+  const q = {action:"activity", revision:4};
+  const {post,run} = fixture(success({activity:"checking",messages:["hidden"]}),success({activity:"other"}));
+  expect((await post({ ...q, revision:-1 })).status).toBe(400);
+  expect(await (await post(q)).json()).toEqual({activity:"checking"});
+  expect(run.mock.calls[0]?.[2]?.input).toEqual({ creator:q });
+  expect((await post(q)).status).toBe(502);
 });

@@ -101,9 +101,6 @@ html[data-input="touch"] .task-tablet-log { min-height: 44px; }
 /* ── tablet: under the title ───────────────────────────────────────────────── */
 .task-head-sub { padding-left: 4px; }
 .task-head-sub .instr { padding: 1px 8px; }
-@media (pointer: coarse) {
-  [data-testid="mission-tabrow"] [data-testid="project-chip-trigger"] { min-height: 44px; }
-}
 
 /* ── every width: the light tab controls read like the shared segmented control ── */
 [data-testid="task-detail-page"] .mc-tabs.mc-tabs {

@@ -12,11 +12,11 @@ import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
 import { ChatSentFiles } from "./ChatSentFiles";
-import { ChatText } from "./ChatText";
+import { UserMessage, AssistantMessage } from "../common/ConversationSurface";
 import { ChatWaiting } from "./ChatWaiting";
 import type { FeedRow } from "./chatGroups";
 import type { ImagePreviews } from "./chatImages";
-import { UserText } from "./UserText";
+
 
 type User = Extract<ChatItem, { kind: "user" }>;
 
@@ -33,8 +33,7 @@ function SentImage({ url }: { url: string }) {
 function UserBubble({ item, previews }: { item: User; previews: ImagePreviews }) {
   const textId = item.text === "" ? undefined : `chat-msg-text-${item.id}`;
   return (
-    <div className="chat-row chat-row-user" data-testid="chat-user">
-      <div className="chat-bubble" data-queued={item.queued || item.takenBack === "kept" ? "" : undefined}>
+    <UserMessage task text={item.text} id={textId} queued={item.queued || item.takenBack === "kept"} before={<>
         {item.images && item.images.length > 0 && (
           <div className="chat-thumbs chat-thumbs-sent">
             {item.images.map((name) => {
@@ -44,10 +43,7 @@ function UserBubble({ item, previews }: { item: User; previews: ImagePreviews })
           </div>
         )}
         {item.remote && <ChatRemoteLabel />}
-        {item.text !== "" && <UserText id={textId} text={item.text} />}
-        <ChatWaiting item={item} textId={textId} />
-      </div>
-    </div>
+    </>} after={<ChatWaiting item={item} textId={textId} />} />
   );
 }
 
@@ -65,7 +61,7 @@ export function ChatRow({ row, running, ready, previews, onAnswer, onPlan }: Row
     case "user": return row.item.continued
       ? <div className="chat-notice-line" data-testid="chat-continued">Continued after a restart of the Command Center.</div> // the server's own message
       : <UserBubble item={row.item} previews={previews} />;
-    case "text": return <div className="chat-row chat-row-text"><ChatText text={row.item.text} done={row.item.done} /></div>;
+    case "text": return <AssistantMessage text={row.item.text} done={row.item.done} />;
     case "notice": return <ChatFeedNotice item={row.item} />;
     case "activity": return <ChatActivity items={row.items} live={running} />;
     case "sent": return <ChatSentFiles item={row.item} previews={previews} />;

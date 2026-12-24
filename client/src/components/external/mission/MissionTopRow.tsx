@@ -70,7 +70,7 @@ export function MissionTopRow({ task, modelName }: Props) {
   const navigate = useNavigate();
   // Phone and tablet: no breadcrumb, the status sits on the title row, Grade ·
   // Tests · Serves under it (a real phone: in Info; a tablet in the four-tab layout
-  // also shows the project and Shiplog here). A tablet from 1024px keeps the meta line.
+  // also shows Shiplog here; no project pill, a task is moved from its menu). A tablet from 1024px keeps the meta line.
   const narrow = useIsCompactViewport();
   const { phone: phoneLayout, tablet } = useTaskDetailLayout();
   const isCompact = narrow || tablet || phoneLayout;
@@ -200,7 +200,7 @@ export function MissionTopRow({ task, modelName }: Props) {
               {!smallScreen && (
                 <div className="task-head-sub mc-top-extra flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-testid="task-detail-sub-row">
                   <Instruments task={task} />
-                  {phoneLayout && <TabletTaskLinks task={task} />}
+                  {phoneLayout && <TabletTaskLinks />}
                   <TaskStateBadge taskStateId={task.taskStateId} taskId={task.taskId} />
                   {phoneLayout || narrow ? <><TaskCardPhaseBadge task={task} testId="task-detail-phase" />{!phoneLayout && descriptionToggle}</> : (
                     <MissionMetaLine task={task} startedAt={startedAt} lastEventAt={lastEventAt} modelName={modelName} trailing={descriptionToggle} />

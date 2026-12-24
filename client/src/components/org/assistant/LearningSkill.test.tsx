@@ -30,27 +30,28 @@ function mount() {
 
 async function openCreator() {
   fireEvent.click(screen.getByRole("button", { name: "Create a skill from learnings" }));
-  fireEvent.click(await screen.findByRole("checkbox", { name: lesson }));
+  expect(await screen.findByRole("checkbox", { name: lesson })).toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 }
 
 // @covers FR-01.84
 it("passes selected learning references to the creator and requires a separate activation confirmation", async () => {
   const requests: DraftRequest[] = [];
-  const replies = { read: empty, turn: ready, save: saved, activate: saved };
+  const replies = { read: empty, turn: ready, save: saved, activate: saved, restore: saved };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, name: "Studio planner", status: "active" });
     const request = JSON.parse(String(init?.body)) as DraftRequest;
+    if ((request.action as string) === "inspect") return Response.json({ problems: [] });
     requests.push(request);
     return Response.json(request.action === "discard" ? empty : replies[request.action]);
   }));
   const { activated, cache, unmount } = mount();
   await openCreator();
-  const message = await screen.findByLabelText("Your goal");
+  const message = await screen.findByLabelText("Message Claude");
   expect(requests).toEqual([{ action: "read" }]);
   expect(screen.queryByRole("checkbox", { name: "Unconfirmed rule" })).toBeNull();
   fireEvent.change(message, { target: { value: "Write a decision brief." } });
-  fireEvent.click(screen.getByRole("button", { name: "Send to Claude" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
   fireEvent.click(await screen.findByRole("button", { name: "Save skill" }));
   fireEvent.click(await screen.findByRole("button", { name: "Check and use this skill" }));
   expect(screen.getByRole("dialog", { name: "Use this skill for Studio planner?" })).toBeVisible();
@@ -68,7 +69,7 @@ it("passes selected learning references to the creator and requires a separate a
 
 // @covers FR-01.84
 it("withholds another assistant's draft and does not use it from a learning selection", async () => {
-  const fetch = vi.fn(async (url: string) => url.endsWith("/skill-creator")
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => JSON.parse(String(init?.body ?? "{}")).action === "inspect" ? Response.json({ problems: [] }) : url.endsWith("/skill-creator")
     ? Response.json({ ...saved, source: { ...saved.source, assistantId: "another" } })
     : Response.json({ rev: 7, name: "Studio planner", status: "active" }));
   vi.stubGlobal("fetch", fetch);
@@ -78,6 +79,86 @@ it("withholds another assistant's draft and does not use it from a learning sele
   expect(screen.queryByText("Write a project decision brief.")).toBeNull();
   expect(screen.queryByRole("button", { name: "Check and use this skill" })).toBeNull();
   expect(activated).not.toHaveBeenCalled();
+  unmount();
+  cache.clear();
+});
+
+// @covers FR-01.84
+it("keeps unresolved sources visible and requests public research in chat when improving", async () => {
+  const calls: DraftRequest[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, skill: "briefs", name: "Studio planner", status: "active" });
+    const q = JSON.parse(String(init?.body));
+    if (q.action === "inspect") return Response.json({ problems: [{ line: 1, reason: "Source unavailable." }] });
+    calls.push(q);
+    if (q.action === "read") return Response.json(empty);
+    return Response.json({ ...ready, source: q.source, base: "briefs", before: "Original guidance", preview: "Updated guidance",
+      research: { sources: [{ title: "Public examples", url: "https://example.org/guide", finding: "Start with a decision." }] } });
+  }));
+  const { cache, unmount } = mount();
+  await openCreator();
+  expect(await screen.findByText(/Source unavailable/)).toBeVisible();
+  expect(calls).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Exclude unresolved learnings" }));
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "existing" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.change(await screen.findByLabelText("Message Claude"), { target: { value: "Research report design" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByRole("link", { name: /Public examples/ })).toHaveAttribute("href", "https://example.org/guide");
+  expect(calls[1]).toEqual({ action: "turn", revision: 0, message: "Research report design",
+    base: "briefs", source: { assistantId: "planner", learnings: [] } });
+  expect(screen.getByText("Original guidance")).toBeInTheDocument();
+  expect(screen.getByText("Updated guidance")).toBeInTheDocument();
+  unmount();
+  cache.clear();
+});
+
+// @covers FR-01.84
+it("opens the improvement conversation for an existing assistant without learnings", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/skill-creator")
+    ? Response.json(empty) : Response.json({ rev: 8, skill: "briefs", name: "Studio planner", status: "active" })));
+  const cache = new QueryClient();
+  const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[]}
+    disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Improve current skill" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  expect(await screen.findByLabelText("Message Claude")).toBeVisible();
+  expect(screen.getByLabelText("References")).toBeVisible();
+  unmount();
+  cache.clear();
+});
+
+// @covers FR-01.84
+it("never offers to improve the bundled observer without sources", () => {
+  const { unmount } = render(<LearningSkillButton skill="leadwright-observer" id="planner" lines={[]}
+    disabled={false} onActivated={vi.fn()} />);
+  expect(screen.queryByRole("button")).toBeNull();
+  unmount();
+});
+
+// @covers FR-01.84
+it("retains the unsent goal and local reference across a research-first turn", async () => {
+  const calls: DraftRequest[] = [];
+  const second = { ...lines[0]!, line: 3, hash: "c".repeat(16), text: lines[0]!.text.replace(lesson, "Keep exceptions.") };
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, skill: "briefs", name: "Studio planner", status: "active" });
+    const q = JSON.parse(String(init?.body));
+    if (q.action === "inspect") return Response.json({ problems: [] });
+    calls.push(q);
+    if (q.action === "read") return Response.json(empty);
+    return Response.json({ ...empty, revision: 1, source: q.source, messages: [{role:"assistant",text:"Review findings."}] });
+  }));
+  const cache = new QueryClient();
+  const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[...lines, second]}
+    disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
+  await openCreator();
+  fireEvent.click(await screen.findByLabelText("References"));
+  const message = "Recherchiere aktuelle UX-Best-Practices und ergänze die Referenzdatei";
+  fireEvent.change(screen.getByLabelText("Message Claude"), { target: { value: message } });
+  fireEvent.change(screen.getByLabelText(/Include a skill reference/), { target: { value: "briefs/references/style.md" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(calls[1]).toMatchObject({ message, reference:"briefs/references/style.md" }));
+  expect(calls[1]).not.toHaveProperty("researchTopic");
   unmount();
   cache.clear();
 });

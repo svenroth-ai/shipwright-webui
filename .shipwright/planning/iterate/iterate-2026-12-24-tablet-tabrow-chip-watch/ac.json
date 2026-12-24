@@ -1,0 +1,22 @@
+{
+ "items": [
+  {
+   "kind": "change",
+   "ac": "FR-01.38.AC114",
+   "old_text": "Given Task Detail on a tablet in the four-tab layout, when the header shows, then it also carries Grade, Tests and Serves, the project and the Shiplog link, which the phone keeps in its Info tab.",
+   "new_text": "Given Task Detail on a tablet in the four-tab layout, when the header shows, then it also carries Grade, Tests and Serves and the Shiplog link, which the phone keeps in its Info tab, and no pill for the project; moving the task to another project stays in the task menu.",
+   "files": [
+    "client/src/components/external/mission/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.38",
+   "new_text": "Given Task Detail on a touch tablet in the wide layout, when the row with the tabs shows, then it carries no pill for the project, and the Watched by pill is drawn as high as the Shiplog link beside it and still reacts to a touch within 44 pixels.",
+   "files": [
+    "client/src/components/external/mission/",
+    "client/src/styles/"
+   ]
+  }
+ ]
+}

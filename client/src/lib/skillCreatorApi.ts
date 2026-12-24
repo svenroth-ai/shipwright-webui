@@ -8,17 +8,64 @@ export type SkillPlan = {
 export type CreatorLearningRef = { line: number; hash: string };
 export type CreatorLearningSource = { assistantId: string; learnings: CreatorLearningRef[] };
 export type SkillDraft = {
+  dependencies?: string[]; before?: string; preview?: string; reference?: string; referenceText?: string;
+  candidate?: string; outcome?:"failed" | "declined" | "clarifying";
+  research?: { sources: { title: string; url: string; finding: string }[] };
+  coverage?: { lines: number[]; capability: number; treatment: string; unresolved: boolean }[];
+  batches?: { themes: { capability: string; guidance: string; lines: number[] }[]; exceptions: string }[];
   revision: number; messages: { role: "user" | "assistant"; text: string }[];
   base?: string; source?: CreatorLearningSource; plan?: SkillPlan; ready: boolean; folder?: string; audit?: string; costUsd: number | null;
 };
 export type DraftRequest = { action: "read" } | { action: "discard" | "save"; revision: number } |
-  { action: "turn"; revision: number; message: string; base?: string; source?: CreatorLearningSource } |
-  { action: "activate"; revision: number; assistantRevision: number };
+  { action: "turn"; revision: number; message: string; researchTopic?: string; reference?: string; base?: string; source?: CreatorLearningSource } |
+  { action: "activate" | "restore"; revision: number; assistantRevision: number };
 
-export async function skillDraft(request: DraftRequest): Promise<SkillDraft> {
+export type LearningProblem = { line: number; reason: string };
+export function skillDraft(request: DraftRequest): Promise<SkillDraft>;
+export function skillDraft(request: { action: "inspect"; source: CreatorLearningSource }): Promise<{ problems: LearningProblem[] }>;
+export async function skillDraft(request: DraftRequest | { action: "inspect"; source: CreatorLearningSource }) {
   const response = await fetch(ORG_API + "/skill-creator", {
     method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
   });
   if (!response.ok) throw await decodeApiError(response);
   return response.json();
+}
+
+export async function previousVersion(assistantId: string, skill: string, assistantRevision: number, restore = false) {
+  const response = await fetch(ORG_API + "/skill-creator", {
+    method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "previous", assistantId, skill, assistantRevision, ...(restore ? { restore: true } : {}) }),
+  });
+  if (!response.ok) throw await decodeApiError(response);
+  return await response.json() as { previous: string | null };
+}
+
+export type AmendmentMode = "append" | "restore";
+export async function referenceChange(revision: number, name: string, mode: AmendmentMode, approval?: string) {
+  const response = await fetch(ORG_API + "/skill-creator", {
+    method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "reference", revision, name, mode, ...(approval ? { approval } : {}) }),
+  });
+  if (!response.ok) throw await decodeApiError(response);
+  return await response.json() as { target: string; before: string; after: string; token: string; written: boolean };
+}
+
+export async function creatorDocuments(target?: string) {
+  const response = await fetch(ORG_API + "/skill-creator", {
+    method:"POST", cache:"no-store", headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify(target ? { action:"grantDocument", target, confirm:true } : { action:"documents" }),
+  });
+  if (!response.ok) throw await decodeApiError(response);
+  return await response.json() as { documents:string[]; added?:string };
+}
+
+export async function creatorActivity(revision:number) {
+  const response = await fetch(ORG_API + "/skill-creator", {
+    method:"POST", cache:"no-store", headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify({ action:"activity", revision }),
+  });
+  if (!response.ok) return null;
+  const { activity } = await response.json();
+  return ({ researching:"Researching public sources", checking:"Checking the draft", drafting:"Preparing a reply",
+    grouping:"Grouping learnings" } as Record<string,string>)[activity] ?? null;
 }

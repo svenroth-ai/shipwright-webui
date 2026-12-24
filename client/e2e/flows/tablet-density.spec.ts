@@ -72,13 +72,17 @@ test.describe("task page", () => {
   // @covers FR-01.38
   test("header chips and tabs are drawn small; file rows are 32px and are their own touch area", { tag: ["@FR-01.38"] }, async ({ page, request }) => {
     test.setTimeout(90_000);
+    // Leadwright answers with one assistant, so the Watched by pill is shown beside the Shiplog link.
+    await page.route("**/api/org/tasks/*/watch", (route) => route.fulfill({ json: { taskId: "t", assistantId: null, assistantName: null, stage: null, at: null, candidates: [{ id: "writer", name: "Content writer", stage: "acts", status: "active" }] } }));
     await withTaskFiles(page, request, "Density tabs", async (taskId) => {
       await page.setViewportSize(TABLET);
       await openChat(page, taskId);
-      await drawn(visible(page, "project-chip-trigger"), "project chip", 24);
+      await expect(page.getByTestId("project-chip-trigger"), "no project pill in the tablet header").toHaveCount(0);
       await drawn(visible(page, "mission-open-ships-log-header"), "shiplog", 32);
       await drawn(visible(page, "task-detail-menu-trigger"), "task menu", 32);
       for (const id of ["mission-tab-mission", "pane-tab-terminal", "pane-tab-left", "pane-tab-info"]) await drawn(visible(page, id), id, 32, "13px");
+      await page.getByTestId("pane-tab-info").click();
+      await drawn(visible(page, "task-watch-chip"), "watched by in the Info tab", 32);
       await page.getByTestId("pane-tab-left").click();
       const rows = page.locator(".ft-node:visible");
       await expect(rows.first()).toBeVisible();
@@ -97,7 +101,14 @@ test.describe("task page", () => {
       await expect(async () => {
         for (const id of ["mission-tab-mission", "mission-tab-files", "ft-side-seg-info", "ft-side-seg-viewer"]) await drawn(visible(page, id), `columns ${id}`, 32);
         await drawn(visible(page, "mission-open-ships-log"), "columns shiplog", 32);
+        await drawn(visible(page, "task-watch-chip"), "columns watched by", 32);
+        await expect(page.getByTestId("project-chip-trigger"), "no project pill in the tab row").toHaveCount(0);
       }).toPass({ timeout: 15_000 });
+      await page.getByTestId("task-detail-menu-trigger").click();
+      await page.getByTestId("task-detail-menu-move-project").click();
+      await expect(page.getByTestId("project-chip-popover"), "the task menu still moves a task in the wide layout").toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("project-chip-popover")).toHaveCount(0);
     });
   });
 

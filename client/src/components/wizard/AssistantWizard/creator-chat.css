@@ -1,0 +1,21 @@
+/* The creator shares the task chat surface, but sends only structured operator turns. */
+.creator-surface { position: fixed; inset: 0; height: 100dvh; z-index: 50; }
+.creator-surface .chat-pane > header { display: flex; gap: 12px; align-items: center; padding: 8px 16px; color: var(--chat-ink); border-bottom: 1px solid var(--chat-line); }
+.creator-surface header h2 { font-weight: 600; flex: 1; }
+.creator-surface .chat-feed { position: relative; }
+.creator-surface button { min-height: 44px; }
+.creator-actions, .creator-actions .ac-save { display: grid; gap: 12px; overflow-wrap: anywhere; }
+.creator-actions > * { min-width: 0; }
+.creator-actions :is(summary,h3) { font-weight: 600; }
+.creator-actions summary { cursor: pointer; padding: 10px 0; }
+.creator-actions a { text-decoration: underline; text-underline-offset: 3px; }
+.creator-actions .ac-plan { background: var(--chat-card); border-color: var(--chat-line-strong); color: var(--chat-ink); }
+.creator-actions pre { white-space: pre-wrap; font: inherit; background: var(--chat-card); overflow-wrap: anywhere; }
+.creator-actions :is(input,select) { display: block; width: 100%; min-height: 44px; border: 1px solid var(--chat-ctl); padding: 8px; border-radius: 8px; color: var(--chat-ink); background: var(--chat-card); }
+.creator-surface .chat-dock .creator-actions { max-height: 35dvh; overflow-y: auto; }
+.creator-surface .chat-pane :is(h2,h3), .creator-surface .chat-pane header .chat-icon-btn { color: var(--chat-ink); }
+.creator-surface .chat-pane .chat-send { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
+.creator-surface .chat-pane .chat-send:disabled { color: var(--chat-muted); }
+.creator-surface .chat-pane button { transition: none; }
+.creator-surface .chat-send:enabled { color: var(--chat-btn-ink); background: var(--chat-btn); }
+.creator-surface .chat-input:focus { outline: none; box-shadow: none; }
