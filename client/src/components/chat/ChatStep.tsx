@@ -51,7 +51,9 @@ function ToolStep({ item }: { item: ToolItem }) {
   const close = (): void => {
     const opener = store.takeOpener(); // selected from the running strip: back to that entry
     store.clear();
-    (opener ?? button.current)?.focus({ preventScroll: true });
+    // The entry may have ended meanwhile and this line may be unseen (its group closed): then the conversation itself.
+    const own = button.current?.closest("[hidden]") ? null : button.current;
+    (opener ?? own ?? line.current?.closest<HTMLElement>("[data-testid=chat-feed]"))?.focus({ preventScroll: true });
   };
   const detail = <StepDetail item={item} taskId={store.scope} onClose={close} />;
   return (

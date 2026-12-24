@@ -139,6 +139,8 @@ describe("the running strip stands side by side (R)", () => {
     expect(detail).toMatch(/\.chat-running-btn \{[^}]*min-height: 24px;/);
     expect(detail).not.toMatch(/\.chat-running-btn \{[^}]*min-height: 44px/);
     expect(detail).toMatch(/\.chat-running-btn::after \{[^}]*height: 44px;/);
+    expect(detail).toMatch(/\.chat-running-list \{ row-gap: 20px; \}/); // wrapped rows keep their touch areas apart
+    expect(css).toMatch(/\.chat-running-progress \{[^}]*min-width: 0; overflow: hidden; text-overflow: ellipsis;/); // a long tool name is cut, not drawn over the next entry
     expect(css).toMatch(/@media \(max-width: 640px\) \{ \.chat-running-item \{ max-width: calc\(50% - 8px\); \}/); // two entries share one phone row
   });
 });

@@ -136,8 +136,19 @@ test.describe("chat: the lines it did not know, and sending while it connects", 
       if (project() !== "chromium") expect(await opener.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height))).toBeGreaterThanOrEqual(44);
       await noOverflow(page);
       await shot(page, "strip");
-      await shell.getByTestId("chat-running-open").click();
+      const feedTop = await page.getByTestId("chat-feed").evaluate((el) => el.scrollTop);
+      await opener.click();
       await expect(page.getByTestId("chat-step-description")).toHaveText("Dev server");
+      if (project() === "chromium") { // beside the panel the conversation stays as it was: no line opens, nothing scrolls
+        const actLine = page.getByTestId("chat-activity").first().locator(".chat-act-line");
+        await expect(actLine).toHaveAttribute("aria-expanded", "false");
+        await expect(page.getByTestId("chat-step").filter({ visible: true })).toHaveCount(0);
+        expect(await page.getByTestId("chat-feed").evaluate((el) => el.scrollTop)).toBe(feedTop);
+        await page.getByTestId("chat-step-close").click();
+        await expect(opener).toBeFocused();
+        await expect(actLine).toHaveAttribute("aria-expanded", "false");
+        await opener.click();
+      }
       await expect(page.getByTestId("chat-step-input")).toHaveText(/^npm run dev/);
       await expect(page.getByTestId("chat-step-input")).not.toContainText("description");
       await shot(page, "description");

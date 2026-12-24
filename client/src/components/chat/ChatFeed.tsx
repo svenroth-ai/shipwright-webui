@@ -27,6 +27,7 @@ import { liveStep, waitsForCard } from "./chatLiveStep";
 import type { ImagePreviews } from "./chatImages";
 import type { OlderPages } from "./useOlderPages";
 import { useOlderAnchor } from "./useOlderAnchor";
+import { useEndOnShrink } from "./useEndOnShrink";
 import { useOlderAutoLoad } from "./useOlderAutoLoad";
 
 interface ReadingPosition { atEnd: boolean; anchor: string | null; offset: number; top: number }
@@ -107,13 +108,17 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
   const steps = useStepStore();
   const selected = useStepValue(steps, (s) => s.selected);
   const stepPlace = useActiveChatPlace();
-  const stepBeside = useStepValue(steps, (s) => s.available[stepPlace] === true); // the detail shows in the panel: the conversation stays as it is
+  // Selected from the running strip with the detail in the panel: the conversation stays as it is. A step the reader selected in a group they opened keeps its group.
+  const stepBeside = useStepValue(steps, (s) => s.outside && s.available[stepPlace] === true);
   useEffect(() => steps.holdFeed(), [steps]); // a selection never outlives the conversation on screen
   const toEnd = useRef(scrollToBottom); // a new function on every render: the effect below runs only when the feed is active again
   toEnd.current = scrollToBottom;
   useEffect(() => {
     if (active && wasAtBottom.current && !detached.current) toEnd.current(); // E-19: back from another tab, at the bottom before
   }, [active]);
+  const follows = useRef(false);
+  follows.current = active && !detached.current;
+  useEndOnShrink(scroller, () => follows.current, () => toEnd.current()); // the keyboard or a taller message field must not cover the last message
   const position = useRef<ReadingPosition>({ atEnd: true, anchor: null, offset: 0, top: 0 });
   const now = useRef({ active, place, livePlace }); // read by the scroll listener, which outlives a render
   now.current = { active, place, livePlace };

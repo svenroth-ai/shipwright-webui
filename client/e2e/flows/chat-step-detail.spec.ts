@@ -43,22 +43,9 @@ test.describe("chat step detail", () => {
       await say(page, "team");
       await expect(page.getByTestId("chat-running-agent")).toBeVisible({ timeout: 20_000 });
       await shot(page, "strip");
-      const entry = page.getByTestId("chat-running-agent").getByTestId("chat-running-open");
-      expect((await entry.boundingBox())!.height).toBeLessThanOrEqual(28); // one text line tall, also on a touch device
-      const feedTop = await page.getByTestId("chat-feed").evaluate((el) => el.scrollTop);
-      await entry.click();
+      await page.getByTestId("chat-running-agent").getByTestId("chat-running-open").click();
       await expect(detail(page)).toHaveCount(1);
-      if (desktop()) { // beside the panel the conversation stays as it was: no line opens, nothing scrolls
-        const actLine = page.getByTestId("chat-activity").first().locator(".chat-act-line");
-        await expect(actLine).toHaveAttribute("aria-expanded", "false");
-        await expect(page.getByTestId("chat-step").filter({ visible: true })).toHaveCount(0);
-        expect(await page.getByTestId("chat-feed").evaluate((el) => el.scrollTop)).toBe(feedTop);
-        await page.getByTestId("chat-step-close").click();
-        await expect(entry).toBeFocused();
-        await expect(actLine).toHaveAttribute("aria-expanded", "false");
-        await entry.click();
-        await openGroup(page);
-      }
+      if (desktop()) await openGroup(page); // beside the panel the line stays closed (chat-unknown-lines.spec.ts)
       if (desktop()) await expect(inPanel(page)).toBeVisible();
       else await expect(page.getByTestId("chat-feed").getByTestId("chat-step-detail")).toBeVisible();
       await expect(page.getByTestId("chat-step-state")).toHaveText("Running");

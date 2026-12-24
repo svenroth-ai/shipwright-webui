@@ -28,18 +28,19 @@ function Beside({ available }: { available: boolean }) {
   const panel = useStepPanel("home", available);
   return panel.shown ? <div ref={panel.hostRef} data-testid="host" /> : null;
 }
-const page = (available: boolean): ReactNode => (
+const pageWith = (available: boolean, running: ChatBackgroundTask[]): ReactNode => (
   <QueryClientProvider client={new QueryClient()}>
     <ChatSlotProvider scope="t1">
       <StepSelectionProvider scope="t1">
         <Probe />
         <ChatActivity items={items} live={false} />
-        <ChatRunning items={items} background={background} />
+        <ChatRunning items={items} background={running} />
         <Beside available={available} />
       </StepSelectionProvider>
     </ChatSlotProvider>
   </QueryClientProvider>
 );
+const page = (available: boolean): ReactNode => pageWith(available, background);
 const line = () => screen.getByTestId("chat-activity").querySelector(".chat-act-line") as HTMLElement;
 const entry = () => screen.getByTestId("chat-running-open");
 const seenSteps = () => screen.queryAllByTestId("chat-step").filter((el) => el.closest("[hidden]") === null);
@@ -73,6 +74,15 @@ describe("selecting a running entry", () => {
     expect(document.activeElement).toBe(entry());
     expect(line()).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryAllByTestId("chat-step")).toHaveLength(0);
+  });
+
+  // @covers FR-01.86
+  it("when the entry has ended before the step is closed, the focus goes to the conversation, not nowhere", () => {
+    const view = render(<div data-testid="chat-feed" tabIndex={0}>{page(true)}</div>);
+    fireEvent.click(entry());
+    view.rerender(<div data-testid="chat-feed" tabIndex={0}>{pageWith(true, [])}</div>); // the shell ended: its entry is gone
+    fireEvent.click(screen.getByTestId("chat-step-close"));
+    expect(document.activeElement).toBe(screen.getByTestId("chat-feed"));
   });
 
   // @covers FR-01.86
