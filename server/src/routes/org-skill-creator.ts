@@ -32,14 +32,19 @@ function parse(raw: unknown) {
   if (!record(raw)) return null;
   const { action, revision, base, message, source, assistantRevision } = raw;
   const n = Object.keys(raw).length;
+  if (action === "previous" && text(raw.assistantId) && /^[a-z0-9][a-z0-9-]{0,63}$/.test(raw.assistantId) &&
+      text(raw.skill) && /^[a-z][a-z0-9-]{0,47}$/.test(raw.skill) && rev(assistantRevision) &&
+      (raw.restore === true ? n === 5 : raw.restore === undefined && n === 4)) {
+    return { action, assistantId: raw.assistantId, skill: raw.skill, assistantRevision, ...(raw.restore ? { restore: true } : {}) } as const;
+  }
   if (action === "read" && n === 1) return { action } as const;
   if (action === "inspect" && n === 2) {
     const selected = sourceOf(source);
     return selected ? { action, source: selected, revision: undefined } as const : null;
   }
   if (!rev(revision)) return null;
-  if ((action === "save" || action === "discard") && n === 2) return { action, revision };
-  if ((action === "activate" || action === "restore") && rev(assistantRevision) && n === 3) return { action, revision, assistantRevision };
+  if ((action === "save" || action === "discard") && n === 2) return { action, revision } as const;
+  if ((action === "activate" || action === "restore") && rev(assistantRevision) && n === 3) return { action, revision, assistantRevision } as const;
   const learning = source === undefined ? undefined : sourceOf(source);
   if (learning === null || (learning && !learning.learnings.length && !base)) return null;
   const { researchTopic, reference } = raw;
@@ -48,7 +53,7 @@ function parse(raw: unknown) {
   if (action !== "turn" || !text(message) || !message.trim() || message.length > 1800 ||
       (base !== undefined && (!text(base) || !base.trim() || base.length > 1024)) ||
       n !== 3 + [base, learning, reference, researchTopic].filter(v => v !== undefined).length) return null;
-  return { action, revision, message, ...(researchTopic ? { researchTopic } : {}), ...(reference ? { reference } : {}), ...(base === undefined ? {} : { base }), ...(learning === undefined ? {} : { source: learning }) };
+  return { action, revision, message, ...(researchTopic ? { researchTopic } : {}), ...(reference ? { reference } : {}), ...(base === undefined ? {} : { base }), ...(learning === undefined ? {} : { source: learning }) } as const;
 }
 
 function stepValid(s: unknown) {
@@ -60,6 +65,11 @@ function stepValid(s: unknown) {
 
 function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>>) {
   if (!record(raw)) return null;
+  if (request.action === "previous") {
+    if (!request.restore) return raw.previous === null || text(raw.previous) ? { previous: raw.previous } : null;
+    if (!record(raw.source) || raw.source.assistantId !== request.assistantId || !record(raw.plan) || raw.plan.name !== request.skill || !text(raw.base)) return null;
+    return { previous: raw.base.split(/[\\/]/).pop() };
+  }
   if (request.action === "inspect") {
     if (!request.source) return null;
     const lines = new Set(request.source.learnings.map(item => item.line));
@@ -99,7 +109,8 @@ function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>>) {
   if ([before, preview, reference, referenceText].some(v => v !== undefined && !text(v))) return null;
   if (research !== undefined && (!record(research) || !Array.isArray(research.sources) || research.sources.length > 4 ||
       research.sources.some(s => !record(s) || !text(s.title) || !text(s.url) || !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?:\/[\w./~%+-]*)?$/i.test(s.url) || !text(s.finding)))) return null;
-  return { revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
+  if (raw.dependencies !== undefined && !list(raw.dependencies)) return null;
+  return { dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
 }
 
 export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps) {
@@ -116,7 +127,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps) 
     try {
       const outcome = await run(deps.leadwrightCheckoutRoot, args, {
         leadsRoot: deps.leadsRoot, requiredCommandUsage: "skill creator --stdin",
-        timeoutMs: request.action === "turn" || request.action === "activate" || request.action === "restore" ? 255_000 : 60_000, input: { creator: request },
+        timeoutMs: request.action === "turn" || request.action === "activate" || request.action === "restore" || request.action === "previous" ? 255_000 : 60_000, input: { creator: request },
       });
       if (outcome.kind === "transport_failed" && outcome.code === "command_unsupported")
         return c.json({ error: "skill_creator_unavailable" }, 503);

@@ -458,8 +458,10 @@ drafting and rechecked before save and activation. No external file is edited.
 Compare the original and proposed SKILL.md. Saving publishes a separate version
 with its intent and capabilities. The original is retained as the backup.
 **Check and use this skill** explicitly switches this assistant for future
-sessions. Reopen the saved conversation to **Restore previous skill** before
-clearing it. Restore checks the original bytes and assistant revision. Other
+sessions. Use **Its job > Previous skill version** even after clearing the conversation.
+Restore checks the original files and assistant revision. Markdown references,
+config.json and verified local step files carry forward. Unsupported dependencies
+block the change. Other
 assistants, permissions and stages do not change.
 
 See [Claude Code skills](https://code.claude.com/docs/en/skills) and the

@@ -13,11 +13,12 @@ function decisionLabel(line: LearningLineView) {
   return number ? number : "Source " + line.line;
 }
 
-export function LearningSkillButton({ id, lines, disabled, onActivated }: {
-  id: string; lines: LearningLineView[]; disabled: boolean; onActivated: () => void;
+export function LearningSkillButton({ id, lines, disabled, onActivated, skill }: {
+  skill?: string; id: string; lines: LearningLineView[]; disabled: boolean; onActivated: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const eligible = lines.filter(isConfirmedPersonalLearning);
+  if (!eligible.length && (!skill || skill === "leadwright-observer")) return null;
 
   return <div className="org-row">
     <button type="button" className="btn-outline btn-row-level" disabled={disabled} onClick={() => setOpen(true)}>{eligible.length ? "Create a skill from learnings" : "Improve current skill"}</button>

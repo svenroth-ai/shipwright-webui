@@ -120,12 +120,49 @@ it("opens the improvement conversation for an existing assistant without learnin
   vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/skill-creator")
     ? Response.json(empty) : Response.json({ rev: 8, skill: "briefs", name: "Studio planner", status: "active" })));
   const cache = new QueryClient();
-  const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton id="planner" lines={[]}
+  const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[]}
     disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Improve current skill" }));
   fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
   expect(await screen.findByLabelText("Your goal")).toBeVisible();
   expect(screen.getByText("Research and references")).toBeVisible();
+  unmount();
+  cache.clear();
+});
+
+// @covers FR-01.84
+it("never offers to improve the bundled observer without sources", () => {
+  const { unmount } = render(<LearningSkillButton skill="leadwright-observer" id="planner" lines={[]}
+    disabled={false} onActivated={vi.fn()} />);
+  expect(screen.queryByRole("button")).toBeNull();
+  unmount();
+});
+
+// @covers FR-01.84
+it("retains the unsent goal and local reference across a research-first turn", async () => {
+  const calls: DraftRequest[] = [];
+  const second = { ...lines[0]!, line: 3, hash: "c".repeat(16), text: lines[0]!.text.replace(lesson, "Keep exceptions.") };
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, skill: "briefs", name: "Studio planner", status: "active" });
+    const q = JSON.parse(String(init?.body));
+    if (q.action === "inspect") return Response.json({ problems: [] });
+    calls.push(q);
+    if (q.action === "read") return Response.json(empty);
+    return Response.json({ ...empty, revision: 1, source: q.source, messages: [{role:"assistant",text:"Review findings."}] });
+  }));
+  const cache = new QueryClient();
+  const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[...lines, second]}
+    disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
+  await openCreator();
+  fireEvent.click(await screen.findByText("Research and references"));
+  fireEvent.change(screen.getByLabelText("Your goal"), { target: { value: "Local instructions" } });
+  fireEvent.change(screen.getByLabelText(/Use a local skill reference/), { target: { value: "briefs/references/style.md" } });
+  fireEvent.change(screen.getByLabelText("Public research topic"), { target: { value: "Report design" } });
+  fireEvent.click(screen.getByRole("button", { name: "Research public sources" }));
+  expect(await screen.findByLabelText("Your reply")).toHaveValue("Local instructions");
+  expect(screen.getByLabelText(/Use a local skill reference/)).toHaveValue("briefs/references/style.md");
+  fireEvent.click(screen.getByRole("button", { name: "Send to Claude" }));
+  await waitFor(() => expect(calls[2]).toMatchObject({ message:"Local instructions", reference:"briefs/references/style.md" }));
   unmount();
   cache.clear();
 });

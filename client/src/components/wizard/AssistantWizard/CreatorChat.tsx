@@ -60,7 +60,8 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
       setDiscard(false);
       if (q.action !== "read") {
         if (q.action !== "turn" || !q.researchTopic) setMessage("");
-        setTopic(""); setReference("");
+        setTopic("");
+        if (q.action !== "turn" || !q.researchTopic) setReference("");
       }
       if (q.action === "save" && data.folder && data.plan) useSkill?.(data.folder, data.plan.intent);
       if (q.action === "activate" || q.action === "restore") learning?.activated();
@@ -117,6 +118,8 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
       {d.coverage && <details open={!d.ready}><summary>{d.ready ? "Source coverage" : "Check source coverage"}</summary>
         {d.coverage.map((row,i) => <p key={i}><strong>{labels(row.lines)} · {row.unresolved ? "Unresolved" : d.plan?.capabilities[row.capability-1] ?? "Unverified"}</strong> {row.treatment}</p>)}
       </details>}
+      {!!d.dependencies?.length && <details><summary>Preserved files</summary>
+        <Items values={d.dependencies} /></details>}
       {d.before && <details><summary>Before · current instructions</summary><pre>{d.before}</pre></details>}
       {d.reference && <details><summary>Reference · {d.reference}</summary><pre>{d.referenceText}</pre></details>}
       {d.research && <section><h3>Research findings</h3><ol>{d.research.sources.map((s,i) => <li key={i}>
@@ -129,7 +132,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
         onClick={() => useSkill?.(d.folder!, d.plan!.intent)}>Continue to skill check</button>)}
       {!d.folder && <>
         {d.ready && d.audit && d.plan && <div className="ac-save">
-          <p>Save <strong>{d.plan.name}</strong> as a reusable skill. {d.before && learning ? "The original stays intact as your backup. Activate this version separately and reopen this draft to restore the original." : learning ? "Your assistant will keep its current skill until you choose to use this one." : "You’ll check it before creating the assistant."}</p>
+          <p>Save <strong>{d.plan.name}</strong> as a reusable skill. {d.before && learning ? "The original stays intact. Activate separately. You can restore it under Its job even after clearing this chat." : learning ? "Your assistant will keep its current skill until you choose to use this one." : "You’ll check it before creating the assistant."}</p>
           <button type="button" className="btn-primary" disabled={busy || !!error || !!message.trim()}
             onClick={() => change.mutate({ action: "save", revision: d.revision })}>{learning ? "Save skill" : "Save and check skill"}</button>
         </div>}
@@ -148,7 +151,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
           </div>
         </details>}
         {grouping && <p>Review {count} learnings in {groups} groups of up to 40. Estimated grouping cap USD {(groups * 0.5).toFixed(2)} from the assistant budget, USD 0.50 per group. No automatic follow-up calls.</p>}
-        {grouping && hasDraft ? <button type="button" className="btn-primary" disabled={busy || !!error}
+        {grouping && d.batches !== undefined ? <button type="button" className="btn-primary" disabled={busy || !!error}
           onClick={() => change.mutate({ action: "turn", revision: d.revision, message: "Continue grouping." })}>Review group {(d.batches?.length ?? 0) + 1}</button>
         : !limit ? <form className={d.plan ? "ac-revise" : undefined} onSubmit={e => { e.preventDefault(); send(); }}>
           <label htmlFor="ac-message">{d.plan ? "What would you change?" : last ? "Your reply" : "Your goal"}</label>

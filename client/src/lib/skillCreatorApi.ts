@@ -8,7 +8,7 @@ export type SkillPlan = {
 export type CreatorLearningRef = { line: number; hash: string };
 export type CreatorLearningSource = { assistantId: string; learnings: CreatorLearningRef[] };
 export type SkillDraft = {
-  before?: string; preview?: string; reference?: string; referenceText?: string;
+  dependencies?: string[]; before?: string; preview?: string; reference?: string; referenceText?: string;
   research?: { sources: { title: string; url: string; finding: string }[] };
   coverage?: { lines: number[]; capability: number; treatment: string; unresolved: boolean }[];
   batches?: { themes: { capability: string; guidance: string; lines: number[] }[]; exceptions: string }[];
@@ -28,4 +28,13 @@ export async function skillDraft(request: DraftRequest | { action: "inspect"; so
   });
   if (!response.ok) throw await decodeApiError(response);
   return response.json();
+}
+
+export async function previousVersion(assistantId: string, skill: string, assistantRevision: number, restore = false) {
+  const response = await fetch(ORG_API + "/skill-creator", {
+    method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "previous", assistantId, skill, assistantRevision, ...(restore ? { restore: true } : {}) }),
+  });
+  if (!response.ok) throw await decodeApiError(response);
+  return await response.json() as { previous: string | null };
 }
