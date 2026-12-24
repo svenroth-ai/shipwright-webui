@@ -22,6 +22,6 @@ Spec review and code review passed in two rounds (pins 4eda29a3f and 15b3416a5).
 
 ## Confidence Calibration
 - **Boundaries touched:** none.
-- **Empirical probes run:** filled at finalization.
-- **Test Completeness Ledger:** filled at finalization.
+- **Empirical probes run:** real tablet screenshots at 820x1180 and 1180x820 with a touch pointer (no project pill in either; Watched by as high as Shiplog); browser gate on chromium, mobile-chromium and tablet-touch: 31 run, 0 failed, 1 skipped; full unit run in WSL: server 8839 passed of 8895 (rest skipped), 0 failed; client 7355 of 7355.
+- **Test Completeness Ledger:** 3 behaviours, all tested: no project pill in the four-tab header and the task menu still moves a task (126-tablet-header-and-pills.spec.ts, MissionTopRow.tablet.test.tsx); no project pill in the wide tab row (tablet-density.spec.ts); Watched by 32 px with a 44 px touch area in the tab row and in the Info tab (tablet-density.spec.ts). 0 untested.
 - **Confidence-pattern check:** depth: unit tests on both layouts plus a browser test measuring the drawn heights and the touch area; breadth: wide and four-tab tablet, desktop and phone unchanged.
