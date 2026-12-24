@@ -1,0 +1,61 @@
+/*
+ * ChatSentFiles - the pictures of a conversation that are not the user's own (FR-01.86): what Claude sent with its
+ * file-send step (a row of its own in the feed) and what a step's result carried (in the step's detail). A thumbnail
+ * opens large; it is only asked for when it comes near the view. No motion: it is there or not.
+ */
+import { File as FileIcon } from "lucide-react";
+import { useState } from "react";
+
+import type { ChatItem } from "../../types/chatWire";
+import { ChatImageViewer } from "./ChatImageViewer";
+import { pictureUrl, type ImagePreviews } from "./chatImages";
+
+export const MAX_SENT_THUMBS = 8;
+
+type ToolItem = Extract<ChatItem, { kind: "tool" }>;
+
+/** The addresses whose picture could not be loaded: not asked for again. */
+function useFailed() {
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  return { failed, fail: (url: string) => setFailed((before) => new Set(before).add(url)) };
+}
+
+/** Pictures first (at most 8 and "+N"), then a line for each file without one, the caption under them. */
+export function ChatSentFiles({ item, previews }: { item: ToolItem; previews: ImagePreviews }) {
+  const { failed, fail } = useFailed();
+  const files = (item.sent ?? []).map((f, index) => {
+    const url = f.file === undefined ? undefined : previews.pictureUrl(f.file);
+    return { index, name: f.name, url: url !== undefined && !failed.has(url) ? url : undefined };
+  });
+  const pictures = files.filter((f) => f.url !== undefined);
+  const more = pictures.length - MAX_SENT_THUMBS;
+  return (
+    <div className="chat-row chat-sent" data-testid="chat-sent">
+      {pictures.length > 0 && (
+        <div className="chat-thumbs">
+          {pictures.slice(0, MAX_SENT_THUMBS).map((f) => <ChatImageViewer key={f.index} url={f.url!} label={f.name} lazy onError={() => fail(f.url!)} />)}
+        </div>
+      )}
+      {more > 0 && <p className="chat-sent-line" data-testid="chat-sent-more">+{more}</p>}
+      {files.filter((f) => f.url === undefined).map((f) => (
+        <p key={f.index} className="chat-sent-line" data-testid="chat-sent-name"><FileIcon size={14} aria-hidden="true" />{f.name}</p>
+      ))}
+      {item.caption !== undefined && <p className="chat-sent-line chat-sent-caption" data-testid="chat-sent-caption">{item.caption}</p>}
+    </div>
+  );
+}
+
+/** The pictures a step's result carried; one that is not (or no longer) held says that a picture was here. */
+export function ResultPictures({ pictures, taskId }: { pictures: (string | null)[]; taskId: string | undefined }) {
+  const { failed, fail } = useFailed();
+  return (
+    <div className="chat-thumbs chat-result-pictures" data-testid="chat-result-pictures">
+      {pictures.map((file, index) => {
+        const url = file === null ? undefined : pictureUrl(taskId, file);
+        return url !== undefined && !failed.has(url)
+          ? <ChatImageViewer key={index} url={url} label="Returned picture" lazy onError={() => fail(url)} />
+          : <p key={index} className="chat-detail-note" data-testid="chat-picture-gone">A picture was here.</p>;
+      })}
+    </div>
+  );
+}

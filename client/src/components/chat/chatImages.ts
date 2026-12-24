@@ -57,6 +57,14 @@ export const imageNameOf = (path: string): string => path.replace(/^.*[\\/]/, ""
 /** The name `savePastedImage` writes (mirror of PASTED_IMAGE_NAME on the server): only such a name is ever asked for. */
 const STORED_NAME = /^img-\d{13}-[0-9a-f]{8}\.(png|jpg|gif|webp)$/;
 
+/** The name a stored picture of Claude's has (mirror of PICTURE_NAME on the server). */
+const PICTURE_NAME = /^[0-9a-f]{32}\.(png|jpg|webp|gif)$/;
+
+/** The route address of a picture in the task's picture folder, or undefined for a name that cannot be one. */
+export function pictureUrl(taskId: string | undefined, file: string): string | undefined {
+  return taskId !== undefined && PICTURE_NAME.test(file) ? `/api/chat/${encodeURIComponent(taskId)}/picture/${file}` : undefined;
+}
+
 /** Local preview URLs by stored file name. */
 export class ImagePreviews {
   private readonly urls = new Map<string, string>();
@@ -73,6 +81,10 @@ export class ImagePreviews {
     const local = this.urls.get(name);
     if (local) return local;
     return this.taskId !== undefined && STORED_NAME.test(name) ? `/api/chat/${encodeURIComponent(this.taskId)}/image/${name}` : undefined;
+  }
+  /** A picture Claude sent, by its stored name (`pictureUrl` for this pane's task). */
+  pictureUrl(file: string): string | undefined {
+    return pictureUrl(this.taskId, file);
   }
   /** The draft hands a preview it made (`temp`) to the store once the upload stored the file: from here the store revokes it. */
   adopt(path: string, url: string | null): void {

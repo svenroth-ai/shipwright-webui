@@ -97,7 +97,7 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
   const rows = useMemo(() => buildFeed(items), [items]);
   const lastItem = items[items.length - 1];
   const tail = lastItem && "text" in lastItem ? lastItem.text.length : 0;
-  const { isAtBottom, scrollToBottom, detach } = useAutoScroll(scroller, items.length * 1_000_000 + tail);
+  const { isAtBottom, scrollToBottom, detach } = useAutoScroll(scroller, `${items.length * 1_000_000 + tail}:${rows.filter((r) => r.type === "sent").length}`); // sent files arrive after their step
   const wasAtBottom = useRef(true);
   if (active) wasAtBottom.current = isAtBottom;
   const detached = useRef(false); // the reader left the end by useAutoScroll's own rule: a switch never snaps them back
