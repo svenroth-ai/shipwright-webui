@@ -34,6 +34,9 @@ import {
 } from "../_shared/helpers.js";
 import { isCodexNonCodextenderTask } from "../launch/runtime-chokepoint.js";
 
+/** Server maximum for `tailBytes`; a larger value is clamped. */
+const MAX_TAIL_BYTES = 8 * 1024 * 1024;
+
 export interface TranscriptRouterDeps {
   store: SdkSessionsStore;
   watcher: SessionWatcher;
@@ -50,11 +53,17 @@ export function createTranscriptRouter(deps: TranscriptRouterDeps): Hono {
 
     const fromByte = parseIntSafe(c.req.query("fromByte"), 0);
     const expectFingerprint = c.req.query("expectFingerprint") ?? null;
+    const rawTail = c.req.query("tailBytes");
+    if (rawTail !== undefined && !(/^\d+$/.test(rawTail) && Number(rawTail) > 0)) {
+      return c.json({ error: "tailBytes must be a positive integer" }, 400);
+    }
+    const tailBytes = rawTail === undefined ? undefined : Math.min(Number(rawTail), MAX_TAIL_BYTES);
 
     const result = await watcher.readChunk({
       sessionUuid: task.sessionUuid,
       fromByte,
       expectFingerprint,
+      tailBytes,
     });
 
     // D06/F04 (iterate-2026-07-10-transcript-state-guards) — terminal states

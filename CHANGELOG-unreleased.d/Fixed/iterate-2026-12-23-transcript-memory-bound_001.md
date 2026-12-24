@@ -1,0 +1,1 @@
+A task with a very long session no longer crashes its page on a phone: the page now loads and keeps only the newest part of the session log (2 MB) instead of the whole log. With such a session the Mission tab starts with the line "Earlier activity is not shown."

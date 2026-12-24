@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-23-transcript-memory-bound",
+  "date": "2026-12-24",
+  "section": "Iterate - bug: the task page downloaded a session's whole log",
+  "title": "The transcript route answers at most a bounded tail, and the page keeps only the newest part of a session log",
+  "context": "The task page downloaded the whole session log on the first load and again every 60 polls. With a 245 MB log one answer was 245 MB and the page's heap 747 MB, which crashed the page on a phone every few seconds.",
+  "decision": "The transcript route takes an optional tailBytes on every request and answers at most the newline-cut end of the file of that size, with real offsets and a tail flag. The browser always sends 2 MiB, keeps the held head when a snapshot overlaps it exactly in bytes, replaces it otherwise and when it passes twice the limit. Mission says that earlier activity is not shown.",
+  "consequences": "The page holds at most about three times the limit. A log line longer than the limit is never shown, and after it the held text is replaced by the newer part. With a cut log the stage and the opening topic come from the window only. Without the parameter the route answers as before.",
+  "rationale": "One bound on every request also covers a long pause and the periodic resync; the limit was set to 2 MiB by measurement on a throttled phone-size browser (worst poll 0.40 s against 1.42 s at 4 MiB).",
+  "rejected": "Bounding only the first load; a separate trimming rule on the client; building the Mission feed on the server (too large for a crash fix); the incremental parser, which saves about a tenth of the per-poll cost.",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": ".shipwright/planning/adr/iterate-2026-12-23-transcript-memory-bound-transcript-tail-bound.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

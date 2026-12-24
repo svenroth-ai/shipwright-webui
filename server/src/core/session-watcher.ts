@@ -25,13 +25,19 @@ import path from "node:path";
 import { claudeProfileRoot } from "./claude-profile.js";
 
 import {
+  cutTailWindow,
   ENOENT_FATAL,
   lastIndexOfByte,
+  readBoundedFromDisk,
   readTailFromDisk,
   readWithRetry,
+  type BoundedRead,
   type TailRead,
 } from "./session-jsonl-io.js";
 import { awaitingLaunchProbe } from "./session-watcher-debug.js";
+import type { TranscriptChunk, TranscriptReadResult } from "./session-transcript-types.js";
+
+export type { TranscriptChunk, TranscriptReadResult };
 
 export const PROJECTS_DIR = path.join(claudeProfileRoot(), "projects");
 
@@ -52,7 +58,7 @@ export interface SessionWatcherDeps {
    * removed rather than kept alongside: nothing injected it, so leaving it
    * would have left an override that silently no longer changes behavior.
    */
-  readTail?: (p: string, fromByte: number) => Promise<TailRead>;
+  readTail?: (p: string, fromByte: number, tailBytes?: number) => Promise<TailRead | BoundedRead>;
   /** Override for tests. Defaults to the active Claude profile’s projects directory. */
   projectsDir?: string;
 }
@@ -65,7 +71,8 @@ const DEFAULT_DEPS: Required<SessionWatcherDeps> = {
       size: s.size,
       isDirectory: () => s.isDirectory(),
     })),
-  readTail: (p, fromByte) => readTailFromDisk(p, fromByte),
+  readTail: (p, fromByte, tailBytes) =>
+    tailBytes === undefined ? readTailFromDisk(p, fromByte) : readBoundedFromDisk(p, fromByte, tailBytes),
   projectsDir: PROJECTS_DIR,
 };
 
@@ -203,6 +210,8 @@ export class SessionWatcher {
     sessionUuid: string;
     fromByte: number;
     expectFingerprint: string | null;
+    /** Upper bound on the answer: a longer unread range gives the file's cut end. */
+    tailBytes?: number;
     /**
      * Pre-resolved location: "I walked in THIS poll — don't walk again."
      * For callers that must resolve first anyway (mission-context needs
@@ -238,9 +247,15 @@ export class SessionWatcher {
     // Pre-existing, and load-bearing since a client cursor arrived — a
     // `fromByte` past `prevSize` is exactly what the rotation check's
     // `sizeBytes < fromByte` disjunct absorbs (internal review, LOW-5).
-    const { bytes, size: liveSize } = await readWithRetry(() =>
-      this.deps.readTail(loc.path, args.fromByte),
+    const read = await readWithRetry(() =>
+      this.deps.readTail(loc.path, args.fromByte, args.tailBytes),
     );
+    const { bytes, size: liveSize } = read;
+    if ("tail" in read && read.tail) {
+      const cut = cutTailWindow(bytes, read.start);
+      const chunk = { fingerprint, size: loc.sizeBytes, fromByte: cut.from, toByte: cut.to, content: cut.slice.toString("utf-8"), tail: true };
+      return { status: "ok", location: loc, chunk };
+    }
     const from = Math.min(Math.max(args.fromByte, 0), liveSize);
     let slice = bytes;
     let endExclusive = from + slice.length;
@@ -268,25 +283,6 @@ export class SessionWatcher {
 }
 
 // ---------- helpers ----------
-
-export interface TranscriptChunk {
-  fingerprint: string;
-  size: number;
-  fromByte: number;
-  toByte: number;
-  content: string;
-}
-
-/**
- * `location` is REQUIRED on `ok` — deliberately, so every construction site
- * (including test mocks) has to supply a real one. An optional field would let
- * a consumer keep a silent `?? findByUuid()` fallback and re-grow the second
- * walk this shape exists to remove. `rotated` carries none: no caller wants it.
- */
-export type TranscriptReadResult =
-  | { status: "missing" }
-  | { status: "rotated"; currentFingerprint: string }
-  | { status: "ok"; chunk: TranscriptChunk; location: JsonlLocation };
 
 export function computeFingerprint(loc: JsonlLocation): string {
   return `${Math.trunc(loc.mtimeMs)}:${loc.sizeBytes}`;

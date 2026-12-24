@@ -1,0 +1,292 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-23-transcript-memory-bound",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T23:32:25.191006+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "When the file is smaller than `tailBytes`, the server window starts at byte 0 and there is no partial first line — but the response still echoes `tail: true`. If the client treats `tail: true` as \"head is missing,\" it would wrongly set `truncated`, show the muted line, and suppress the session start time on every small session.",
+          "suggestion": "Make `truncated` derived from `fromByte > 0` (or have the server echo `tail: false` / omit the flag when the window starts at byte 0), and pin it with a test: small file → `tail` baseline → `truncated === false`, feed unchanged.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "A single JSONL line longer than the window: after dropping the partial first line, the response is empty (fromByte == toByte at the last newline). The client then has nothing to derive from and, worse, a resync loop could repeatedly fetch empty chunks while the log grows through the oversized line.",
+          "suggestion": "Define behavior explicitly: return the partial line anyway in this degenerate case (relax the \"drop partial first line\" rule when it would yield an empty window), or at minimum ensure the hook treats an empty tail chunk as valid and stable (no infinite refetch), and test it.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "dependency",
+          "file": null,
+          "line": null,
+          "finding": "Step 4 mentions \"watch the size ceiling of `externalApi.ts`\" but doesn't resolve it. If a client-side response-size guard exists (plausibly added for the very symptom being fixed, or for the inbox path), an 8 MiB body might be rejected by the client's own fetch wrapper.",
+          "suggestion": "Verify early — this is a one-line check that could invalidate the chosen constant if the ceiling is lower. Do it in step 1, not step 4.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": null,
+          "line": null,
+          "finding": "The head-trim rule (\"drop at a line boundary so about the limit remains\") and the tail snapshot replacement interact: after a resync replaces the buffer with a tail snapshot, the buffer is at ~limit; between resyncs it grows to ~2×limit and is trimmed. The `truncated` flag must be sticky (set by either path) and must survive the buffer-replacement logic in `accumulate` — a `tail: true` chunk after a trim shouldn't clear `truncated` unless `fromByte === 0`.",
+          "suggestion": "Derive `truncated` from the buffer state (`bufferFromByte > 0`) rather than tracking it as an independent boolean; add a hook test for the trim→resync sequence.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk",
+          "file": null,
+          "line": null,
+          "finding": "Version skew: an updated client hitting an un-updated server (or a stale cached bundle) sends `tailBytes` and may get a whole-file answer. The plan's fallback (`accumulate` still replaces on `fromByte === 0`) covers correctness, but the whole-file response would still crash the phone during a rolling deploy.",
+          "suggestion": "Confirm the server tolerates the unknown parameter today (most query parsers do); accept the deploy-window risk explicitly, or gate the client on a feature check if one exists.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T22:25:20.303200+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] ## Review Findings\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** When the file is smaller than `tailBytes`, the server window starts at byte 0 and there is no partial first line — but the response still echoes `tail: true`. If the client treats `tail: true` as \"head is missing,\" it would wrongly set `truncated`, show the muted line, and suppress the session start time on every small session.\n  **Suggestion:** Make `truncated` derived from `fromByte > 0` (or have the server echo `tail: false` / omit the flag when the window starts at byte 0), and pin it with a test: small file → `tail` baseline → `truncated === false`, feed unchanged.\n\n- **Category: edge-case — Severity: medium**\n  **Finding:** A single JSONL line longer than the window: after dropping the partial first line, the response is empty (fromByte == toByte at the last newline). The client then has nothing to derive from and, worse, a resync loop could repeatedly fetch empty chunks while the log grows through the oversized line.\n  **Suggestion:** Define behavior explicitly: return the partial line anyway in this degenerate case (relax the \"drop partial first line\" rule when it would yield an empty window), or at minimum ensure the hook treats an empty tail chunk as valid and stable (no infinite refetch), and test it.\n\n- **Category: dependency — Severity: low**\n  **Finding:** Step 4 mentions \"watch the size ceiling of `externalApi.ts`\" but doesn't resolve it. If a client-side response-size guard exists (plausibly added for the very symptom being fixed, or for the inbox path), an 8 MiB body might be rejected by the client's own fetch wrapper.\n  **Suggestion:** Verify early — this is a one-line check that could invalidate the chosen constant if the ceiling is lower. Do it in step 1, not step 4.\n\n- **Category: edge-case — Severity: low**\n  **Finding:** The head-trim rule (\"drop at a line boundary so about the limit remains\") and the tail snapshot replacement interact: after a resync  […truncated]\n\n[openai] 1. **Category** risk · **Severity** high  \n   **Finding** Baselines are bounded, but deltas can still return everything appended since the last successful poll. A phone resuming after a long pause can receive and decode an oversized response before the hook trims its buffer.  \n   **Suggestion** Add an opt-in server-side limit for cursor requests from this hook. If the unread range exceeds the limit, return a bounded snapshot marked `tail: true` and keep existing callers’ behavior intact. Test by appending more than the limit between two successful polls, then verify the response size and the next cursor.\n\n2. **Category** edge-case · **Severity** medium  \n   **Finding** A tail window can contain zero complete lines. The plan calls for testing a single oversized line, but it leaves the returned offsets and next-poll behavior unspecified. An empty result can cause the hook to reread the oversized range or resume in the middle of a record.  \n   **Suggestion** Define how the reader advances past an oversized record and resumes at a newline. Test an oversized unterminated record, then append its newline and a normal record across subsequent polls. Assert bounded responses and delivery of the normal record exactly once.\n\n3. **Category** risk · **Severity** medium  \n   **Finding** The browser test checks only several polls, so it can pass without reaching the 60th-poll resync. A phone-size Chromium viewport also cannot confirm that iOS stops terminating the page.  \n   **Suggestion** Drive the periodic resync in the browser test and verify that the response stays bounded. Use the planned heap probe to measure peak memory during catch-up and snapshot replacement, and verify the original reload symptom on an affected iPhone if available.\n\nThe tail snapshot is a proportionate fix that preserves the existing activity-feed architecture. Bound cursor responses and define recovery when a window has no complete records before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T23:48:37.133124+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "59db9072eb09980af2a83b907e728d00e6d9ff9d",
+      "reviewer_notes": "Read only: I had no shell, so I ran no tests and could not diff against 0e75e6408. The comparison with the previous check rests on your description of it (byte-exact overlap, line start required). I also did not confirm that the worktree HEAD equals the pin.\n\nByte counting: ASCII is 1, below U+0800 is 2, the rest of the BMP including U+FFFD is 3, and a surrogate pair is 4 bytes and 2 units. A lone high surrogate would be miscounted, but it cannot occur: the server decodes with Buffer.toString('utf-8'), which never emits lone surrogates, and an escaped surrogate in the JSONL is plain ASCII text. The server cuts on 0x0a before decoding, so a cut produces no U+FFFD. If the log itself holds invalid UTF-8 inside the overlap, a replaced byte sequence shorter than 3 bytes makes the count run high. The normal result is -1, so the snapshot replaces the held text and the head is marked as cut. A wrong join would additionally need periodic text that matches at the shorter length, whi […truncated]",
+      "payload_sha256": "8e7e1fbe14e94c88647395ca26a9477da93680a9225e040ed13bfb09ed3e256e",
+      "payload_reviewed_commit": "59db9072eb09980af2a83b907e728d00e6d9ff9d"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "boundary & contract",
+          "file": "client/src/hooks/transcriptBuffer.ts (lines 67-93); server/src/core/session-jsonl-io.ts (cutTailWindow, line 173)",
+          "line": null,
+          "finding": "Claim under doubt: No line is lost in what the page holds, and the bound only costs old history. — One JSONL line above 2 MiB wipes good history that is already held. Trace: the page holds 300 KB (cursor 300 KB, headByte 0) and Claude appends one 2.2 MB line. (1) The unread range exceeds the bound, so readBoundedFromDisk takes the tail. The window holds only that line's end, cutTailWindow returns 0/0, and accumulate keeps the text and sets the cursor to 0. So far this is as designed. (2) The next small line is appended. The window now holds exactly that small line, with fromByte about 2.5 MB. overlapBytes is negative, so overlapStart returns -1 and the snapshot REPLACES the held 300 KB with one line. The Mission feed drops from its full history to about one row plus 'Earlier activity is not shown', and the opening topic and stage go with it. (3) It does not recover: later baselines never reach back past the large line. Memory was never at risk, because 300 KB was held. If the large line is the last one when the page is opened, the feed shows only the waiting text and the notice; for a `done` task polling stops there, so it stays that way. Such lines are plausible because base64 image results sit inside one JSONL line; I did not measure how often they occur in real logs. The chat reader already handles lines longer than its window (server/src/chat/chat-older.test.ts:94-129). The spec defines the empty answer for this case, but the resulting loss of held history is not under 'Accepted limits'.",
+          "suggestion": "Either disclose it under 'Accepted limits', ideally with a count of lines above 2 MiB in the local logs, or fix it. Possible fix: when a cut, non-replacing snapshot starts beyond the held end and the held text is still small, keep the held text and append the snapshot with a gap flag. The existing overgrown baseline still bounds the size. That fix needs its own rule for a replaced file. In either case add an accumulate/hook test for the sequence: held text, then empty tail, then a small tail beyond the held end. The present tests cover each step alone, not the sequence.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "server/src/external/transcript/routes.ts (line 218); client/e2e/flows/128-transcript-memory-bound.spec.ts (line 88)",
+          "line": null,
+          "finding": "Claim under doubt: No answer of the transcript route to the browser exceeds 2 MiB. — The bound applies to raw log bytes, not to the response. c.json escapes every quote and backslash in `content` again, and a JSONL log is dense in both, so a full window of real log gives a body above 2 MiB (at most about twice as large for quotes and backslashes). The measured 2.03 MB came from a synthetic log, and spec 128 uses 'z' filler and asserts on toByte - fromByte, so neither would show it. The memory fix still holds, because the overhead is a bounded factor.",
+          "suggestion": "Word the claim and the criterion as 'no more than 2 MiB of the session log'. No code change needed.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "client/src/hooks/useTaskTranscript.ts (lines 146-149, 184-188)",
+          "line": null,
+          "finding": "Claim under doubt: The held text is brought back to the bound once a restarted server honours it. — The recovery depends on a cut answer arriving. A new page that loaded a 200 MB log from an old server sets serverIgnoresBoundRef, which turns the overgrown trigger off. After the server restarts, only a tail answer clears the flag. If the log does not change again, the periodic resync is skipped (fingerprint equals the baseline) and every delta is empty, so the page holds the 200 MB until it reloads. The test at useTaskTranscript.bound.test.ts:211 changes the fingerprint on every poll, so it does not cover this. Needs new client, old server and an idle session together.",
+          "suggestion": "A written rebuttal is enough (short deployment window, a reload clears it). Alternatively let the 60-poll resync run regardless of the fingerprint while the held text is overgrown; against an old server that costs one whole download per minute.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-23T23:47:33.211387+00:00",
+      "disposition": null,
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "0e75e64080b6c7f76984c7446e082e78075415d6",
+      "payload_sha256": "84ff9f6794e0e26ea751467488ae46501dba4793d03543d4f0f5eb596def61cd",
+      "payload_reviewed_commit": "0e75e64080b6c7f76984c7446e082e78075415d6"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "edge-case",
+          "file": "server/src/core/session-watcher.ts` (~line 254, new bounded branch)",
+          "line": null,
+          "finding": "In the bounded path the chunk's `size` is `loc.sizeBytes` (the discovery stat) while `fromByte`/`toByte` come from the read handle's live size. A truncation between discovery and read can produce a chunk where `toByte > size` or where the client's empty-tail rule (`chunk.size > 0`) keys off a stale size. The spec explicitly asked for size and offsets from the same handle.",
+          "suggestion": "Use `liveSize` (already destructured) for the bounded chunk's `size`, or state why the fingerprint-consistent `loc.sizeBytes` is preferred and add a test for the truncation race.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "bug",
+          "file": "client/src/hooks/transcriptBuffer.ts:38-49` (`overlapStart`)",
+          "line": null,
+          "finding": "For each candidate match the function re-slices and re-encodes `rest` (up to the whole held text). With a log that repeats an identical bookkeeping line many times (the very case the byte check exists for) this is O(matches × buffer size) on the main thread — the exact cost this run is meant to bound on a phone.",
+          "suggestion": "Encode `rest` lazily only after `snapshot.startsWith(rest)` passes, or compute byte offsets incrementally; both cut the constant factor by a lot.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/128-transcript-memory-bound.spec.ts:79-82",
+          "line": null,
+          "finding": "The \"resync\" assertion (`requested.fromByte === \"0\"`) cannot distinguish the periodic resync from an overgrown replacing baseline, which also requests `fromByte=0`. In this scenario the overgrowth path probably won't fire (catch-up is bounded), so the test passes for the right reason today, but a regression that skips the periodic resync while firing overgrowth baselines would still pass.",
+          "suggestion": "Also assert the answer count since the last baseline is ≥ ~RESYNC_EVERY_POLLS, or that the fromByte=0 request came at least 60 polls after the previous one.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "client/playwright.config.ts",
+          "line": 118,
+          "finding": "The spec's browser-test row says the seeded-log test runs \"on desktop and phone projects\". The diff only adds the spec to `mobile-chromium`'s `testMatch`; whether the desktop project picks it up depends on that project's (unshown) match config. If the desktop project has its own restrictive match, the desktop half of the criterion is uncovered.",
+          "suggestion": "Confirm the default project runs the file; if not, add it there too.  Checked and found sound: the `cutTailWindow` invariant (peek byte, `end <= begin`, UTF-8-safe cuts), the 400/clamp validation on `tailBytes` (route regex is stricter than the watcher needs, and rejects `tailBytes=`/`1.5`/`12abc`), the `accumulate` fold (byte-exact overlap prevents both the repeated-line splice and the replaced-log splice; cursor rewind on rejected/clamped chunks preserved), the `truncated` single source (`headByte`) with latching in `useMissionLive`, and the resync-skip fingerprint comparison. The `serverIgnoresBoundRef` guard correctly prevents a bound-ignoring server from being re-downloaded whole every minute during deployment skew. The client/server type split keeps DO-NOT #7.  Overall: ship-with-fixes at most — the implementation matches the spec closely and the tests are behavioral (several would fail against the pre-fix code); the findings above are refinements and race/test-tightening, none blocking.  SHIPWRIGHT_VERDICT: approve",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "bug",
+          "file": "client/src/hooks/transcriptBuffer.ts",
+          "line": 36,
+          "finding": "The overlap search can do quadratic work on a log containing many identical short lines. On a resync, each matching suffix can pass `startsWith` and then be UTF-8 encoded in full before its byte length is rejected. A bounded response can still trigger enough main-thread work and allocation to freeze the Mission tab.",
+          "suggestion": "Locate the overlap by walking backward from the held cursor to the required byte boundary once, then compare the single candidate with the snapshot. Add a regression case with many repeated lines.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/core/session-watcher.ts",
+          "line": 254,
+          "finding": "The bounded reader enforces the newline invariant only when `read.tail` is true. For example, when a file ends in an unfinished line and the caller requests its EOF offset, the unread range is zero and the ordinary delta path echoes EOF as `toByte`, even though it does not follow a newline. The same issue can occur when a concurrent shrink clamps the cursor to an unfinished EOF.",
+          "suggestion": "For bounded requests, verify that an empty delta’s returned cursor is zero or follows a newline. Otherwise return the specified empty tail at `0/0`. Keep the legacy response unchanged when `tailBytes` is absent.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "client/src/hooks/useTaskTranscript.ts",
+          "line": 178,
+          "finding": "A `rotated` response preserves the rendered text but clears `bufRef`. If the next baseline is an empty tail from a nonempty file, `accumulate` then preserves the empty buffer and publishes it, erasing the activity the spec says to keep.",
+          "suggestion": "Preserve the held buffer on rotation and rewind its cursor. Add a hook test for a populated buffer followed by `rotated` and an empty tail.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "spec",
+          "file": "CLAUDE.md",
+          "line": 101,
+          "finding": "The diff updates rule 4 but omits the required `architecture.md` finalization note.",
+          "suggestion": "Add the transcript bound and its client behavior to the existing finalization bullet.  Ship-with-fixes. The bounded read and Mission wiring are in place, but the overlap search can still stall the browser, and the empty-response paths need to preserve the cursor and display guarantees. This assessment is based on static review of the supplied diff.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "openrouter",
+      "completed_at": "2026-12-23T23:47:33.538531+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "structured",
+      "raw_excerpt": "[glm] ## Findings\n\n- Category: edge-case — Severity: low\n  File: `server/src/core/session-watcher.ts` (~line 254, new bounded branch)\n  Finding: In the bounded path the chunk's `size` is `loc.sizeBytes` (the discovery stat) while `fromByte`/`toByte` come from the read handle's live size. A truncation between discovery and read can produce a chunk where `toByte > size` or where the client's empty-tail rule (`chunk.size > 0`) keys off a stale size. The spec explicitly asked for size and offsets from the same handle.\n  Suggestion: Use `liveSize` (already destructured) for the bounded chunk's `size`, or state why the fingerprint-consistent `loc.sizeBytes` is preferred and add a test for the truncation race.\n\n- Category: bug — Severity: low\n  File: `client/src/hooks/transcriptBuffer.ts:38-49` (`overlapStart`)\n  Finding: For each candidate match the function re-slices and re-encodes `rest` (up to the whole held text). With a log that repeats an identical bookkeeping line many times (the very case the byte check exists for) this is O(matches × buffer size) on the main thread — the exact cost this run is meant to bound on a phone.\n  Suggestion: Encode `rest` lazily only after `snapshot.startsWith(rest)` passes, or compute byte offsets incrementally; both cut the constant factor by a lot.\n\n- Category: test — Severity: low\n  File: `client/e2e/flows/128-transcript-memory-bound.spec.ts:79-82`\n  Finding: The \"resync\" assertion (`requested.fromByte === \"0\"`) cannot distinguish the periodic resync from an overgrown replacing baseline, which also requests `fromByte=0`. In this scenario the overgrowth path probably won't fire (catch-up is bounded), so the test passes for the right reason today, but a regression that skips the periodic resync while firing overgrowth baselines would still pass.\n  Suggestion: Also assert the answer count since the last baseline is ≥ ~RESYNC_EVERY_POLLS, or that the fromByte=0 request came at least 60 polls after the previous one.\n\n- Category: sp […truncated]\n\n[openai] - Category: bug\n- Severity: high\n- File: `client/src/hooks/transcriptBuffer.ts:36`\n- Finding: The overlap search can do quadratic work on a log containing many identical short lines. On a resync, each matching suffix can pass `startsWith` and then be UTF-8 encoded in full before its byte length is rejected. A bounded response can still trigger enough main-thread work and allocation to freeze the Mission tab.\n- Suggestion: Locate the overlap by walking backward from the held cursor to the required byte boundary once, then compare the single candidate with the snapshot. Add a regression case with many repeated lines.\n\n- Category: spec\n- Severity: medium\n- File: `server/src/core/session-watcher.ts:254`\n- Finding: The bounded reader enforces the newline invariant only when `read.tail` is true. For example, when a file ends in an unfinished line and the caller requests its EOF offset, the unread range is zero and the ordinary delta path echoes EOF as `toByte`, even though it does not follow a newline. The same issue can occur when a concurrent shrink clamps the cursor to an unfinished EOF.\n- Suggestion: For bounded requests, verify that an empty delta’s returned cursor is zero or follows a newline. Otherwise return the specified empty tail at `0/0`. Keep the legacy response unchanged when `tailBytes` is absent.\n\n- Category: bug\n- Severity: medium\n- File: `client/src/hooks/useTaskTranscript.ts:178`\n- Finding: A `rotated` response preserves the rendered text but clears `bufRef`. If the next baseline is an empty tail from a nonempty file, `accumulate` then preserves the empty buffer and publishes it, erasing the activity the spec says to keep.\n- Suggestion: Preserve the held buffer on rotation and rewind its cursor. Add a hook test for a populated buffer followed by `rotated` and an empty tail.\n\n- Category: spec\n- Severity: low\n- File: `CLAUDE.md:101`\n- Finding: The diff updates rule 4 but omits the required `architecture.md` finalization note.\n- Suggestion: Ad […truncated]",
+      "verdicts": {
+        "openai": "revise",
+        "glm": "approve"
+      }
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T23:33:48.591095+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "b666b62c6e166927c20e13541613acb4d26cfc33",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/hooks/useTaskTranscript.ts:145",
+          "reason": "Every request carries the 2 MiB bound, the server answers a longer unread range with a cut tail of at most that size, and held text above twice the limit is replaced on the next poll; that iOS keeps the page open cannot be shown from the code and is left to the operator's check.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/components/external/mission/MissionActivityFeed.tsx:78",
+          "reason": "A cut log sets feed.truncated, which renders 'Earlier activity is not shown.' first in the feed and omits sessionStartTimestamp; an uncut log takes the previous path unchanged.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "3ed0fa7b4d6435353fe0f70c98f788fbc61b49836552db720115a3f8f1fa957b",
+      "payload_reviewed_commit": "b666b62c6e166927c20e13541613acb4d26cfc33"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T22:25:20.859132+00:00",
+      "disposition": null,
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-23T22:25:21.073092+00:00",
+      "disposition": null,
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}

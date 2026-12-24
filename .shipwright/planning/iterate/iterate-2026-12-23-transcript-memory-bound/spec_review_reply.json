@@ -1,0 +1,23 @@
+{
+  "stage": "spec-compliance",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "Every item of 'What changes' is implemented as written or as one of the three declared departures (2 MiB limit, start function, cursor condition on the overlap keep). I judged by reading the files at the worktree. I ran no tests and could not run git, so I did not verify the pin or see the diff itself. Server: one bound on every request, size and start from the same handle, cut on the newline byte, empty answer 0/0, 400 on invalid values, 8 MiB clamp, unchanged without the parameter. Client: the only getTranscript caller always sends tailBytes; overlap keep, replacing baseline above twice the limit, truncated from headByte, resync skipped on an unchanged fingerprint, model name fallback. Mission: text and flag latched together, muted line, no start time, no opening topic. The test cases in the spec's Tests section are present, and spec 128 is collected by the desktop and phone projects. Not blocking: (1) after a rejected chunk or an empty tail the cursor is 0, so on a large log the declared cursor condition makes the next cut snapshot replace the held head instead of keeping it; this follows from the declared departure and stays bounded. (2) The architecture.md note (item 4) is deferred to finalization by the spec and was not checked. (3) 'Stays open on a phone' is confirmed only by the operator after deployment, as the spec's accepted limits say.",
+  "ac_verdicts": [
+    {
+      "ac": "item-1",
+      "verdict": "matches",
+      "diff_location": "client/src/hooks/useTaskTranscript.ts:145",
+      "reason": "Every request carries the 2 MiB bound, the server answers a longer unread range with a cut tail of at most that size, and held text above twice the limit is replaced on the next poll; that iOS keeps the page open cannot be shown from the code and is left to the operator's check.",
+      "weakens": false
+    },
+    {
+      "ac": "item-2",
+      "verdict": "matches",
+      "diff_location": "client/src/components/external/mission/MissionActivityFeed.tsx:78",
+      "reason": "A cut log sets feed.truncated, which renders 'Earlier activity is not shown.' first in the feed and omits sessionStartTimestamp; an uncut log takes the previous path unchanged.",
+      "weakens": false
+    }
+  ],
+  "reviewed_commit": "b666b62c6e166927c20e13541613acb4d26cfc33"
+}
