@@ -1,0 +1,1 @@
+Chat: pictures Claude sends you now show in the conversation with their caption and open large, also when the file lies outside the project folder; a file that is no picture shows as a line with its name (FR-01.86).

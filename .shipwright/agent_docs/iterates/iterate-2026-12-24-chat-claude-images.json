@@ -1,0 +1,108 @@
+{
+  "run_id": "iterate-2026-12-24-chat-claude-images",
+  "date": "2026-12-24T13:18:56.600950Z",
+  "event_at": "2026-12-24T10:44:50.128291+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "branch": "iterate/chat-claude-images",
+  "spec": ".shipwright/planning/iterate/2026-12-24-chat-claude-images.md",
+  "tests_passed": true,
+  "adr": "decision drop iterate-2026-12-24-chat-claude-images",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_public_api"
+  ],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A picture Claude sent shows in the conversation with its caption, as a row of its own, also while the next step runs",
+        "disposition": "tested",
+        "evidence": "ChatSentFiles.test.tsx: 'stays on screen while the next step runs, whose group lives in the block below'; e2e chat-pictures.spec.ts: 'a sent picture shows while the next step runs, opens large and survives a reload; another file is a name line'"
+      },
+      {
+        "behavior": "A sent picture survives a reload and a restart of the Command Center",
+        "disposition": "tested",
+        "evidence": "chat-picture-flow.test.ts: 'the first snapshot holds the pictures, and a new manager finds the stored ones again after the originals are gone'"
+      },
+      {
+        "behavior": "A file that is no picture, too large, missing or a folder is a name line",
+        "disposition": "tested",
+        "evidence": "chat-pictures.test.ts: 'refuses a file that is no picture, is too large, is missing or is a folder'; ChatSentFiles.test.tsx: 'a picture that cannot be loaded becomes a line with its name'"
+      },
+      {
+        "behavior": "Pictures are admitted only after a successful send result",
+        "disposition": "tested",
+        "evidence": "chat-picture-flow.test.ts: 'gives nothing for a running, denied or failed send call, or one whose result never came'"
+      },
+      {
+        "behavior": "No share, device, pipe, stream or reserved-name path ever reaches the file system",
+        "disposition": "tested",
+        "evidence": "chat-pictures.paths.test.ts: 'never touches the file system for a share, device, pipe, stream or NUL path' and 'checks the resolved path again: a link that leads to a share is never opened'"
+      },
+      {
+        "behavior": "The original is read through one handle, first bytes before the rest",
+        "disposition": "tested",
+        "evidence": "chat-pictures.paths.test.ts: 'opens the file once and asks nothing about it by path after that' and 'reads only the first bytes of a file that is no picture'"
+      },
+      {
+        "behavior": "A returned picture shows in its step's detail; one not held says a picture was here",
+        "disposition": "tested",
+        "evidence": "ChatSentFiles.test.tsx: 'stand above the text result; one that is not held or fails says a picture was here'; e2e: 'a returned picture shows in its step's detail; a refused send shows no picture'"
+      },
+      {
+        "behavior": "The picture route answers a missing, foreign, misnamed, non-picture or oversized file alike and passes the guard only in its exact shape",
+        "disposition": "tested",
+        "evidence": "chat-picture-route.test.ts: 'answers a missing picture, another task's picture, a wrong name, a non-picture and an oversized file alike', 'keeps every other half of the guard: cross-site, same-site, chat off, any origin', 'a POST and near-miss paths without Origin stay under the operator guard'"
+      },
+      {
+        "behavior": "The folder depends on the task alone: a task moved to another project keeps its pictures",
+        "disposition": "tested",
+        "evidence": "chat-picture-move.test.ts: 'a task moved to another project keeps its pictures, and deleting it then leaves nothing'"
+      },
+      {
+        "behavior": "Task delete and project delete remove the pictures; close keeps them",
+        "disposition": "tested",
+        "evidence": "chat-picture-lifecycle.test.ts: 'close keeps the folder, DELETE removes it, also for a shared project (central folder)' and 'deleting a project leaves no picture folder of its tasks, though the project is gone before the cascade runs'"
+      },
+      {
+        "behavior": "200 MB per task: a live copy removes the oldest, a rebuild removes nothing, a failed write touches nothing",
+        "disposition": "tested",
+        "evidence": "chat-pictures.test.ts: 'removes the oldest pictures first when a new one would pass the limit'; chat-picture-resolve.test.ts: 'a rebuild removes nothing: the newest stored picture survives and a missing old one is a name line'; chat-pictures.paths.test.ts: 'a write that fails leaves every stored picture, also when room would have been needed, and no temp file'"
+      },
+      {
+        "behavior": "The history mapper stays pure; only the seeder and the older route store, within a time budget",
+        "disposition": "tested",
+        "evidence": "chat-picture-flow.test.ts: 'mapHistory stays pure and returns the jobs of shown, successful calls only, with capped names, files and caption', 'the older route commits the pictures before its answer and sends no path, no data and no job list', 'the first open waits at most a second for copies, whatever the read may take'"
+      },
+      {
+        "behavior": "Live and rebuilt names agree",
+        "disposition": "tested",
+        "evidence": "chat-picture-flow.test.ts: 'the live copy and the rebuild agree on the name'"
+      },
+      {
+        "behavior": "Thumbnails load lazily, at most 8 with a count of the rest; a failed load is asked for again after a reconnect; each button has its own name",
+        "disposition": "tested",
+        "evidence": "ChatSentFiles.test.tsx: 'shows at most 8 pictures and says how many more', 'is asked for once more when the chat is ready again after a reconnect', 'a sent picture is named after its file'; e2e: 'a picture far above the view is not asked for when the conversation opens'"
+      }
+    ],
+    "counts": {
+      "testable": 14,
+      "tested": 14,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/chat-pictures flows/chat-step-detail flows/chat-images flows/chat-older-messages flows/chat-pane --project=chromium --project=mobile-chromium --project=tablet-touch",
+    "exit_code": 0,
+    "tests_run": 67,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-claude-images\\.shipwright\\runs\\iterate-2026-12-24-chat-claude-images\\surface_verification.log",
+    "timestamp": "2026-12-24T13:13:42.916Z",
+    "attempts": 1
+  }
+}

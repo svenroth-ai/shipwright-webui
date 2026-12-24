@@ -1,0 +1,1 @@
+- (iterate-2026-12-24-chat-claude-images) A file store keyed by a mutable owner (the task's project) strands its files when the owner changes; key it by the immutable id (the task). Found only by the adversarial review, after spec and two code review rounds passed.

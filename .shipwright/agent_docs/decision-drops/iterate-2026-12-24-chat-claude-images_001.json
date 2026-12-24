@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-24-chat-claude-images",
+  "date": "2026-12-24",
+  "section": "Chat",
+  "title": "The chat shows the pictures Claude sends and reads from a per-task copy",
+  "context": "Claude sends screenshots with its file-send step, often from a scratch folder outside the project; the chat showed only a step line. An external architecture review rejected reading such files in place on request.",
+  "decision": "A picture is copied once into the Command Center's own data folder per task (chat-pictures/<taskId>, 8 MB per picture, 200 MB per task) after a successful send or when a step returns it, and one guarded route serves that folder. The operator chose the copy on 24 December 2026.",
+  "consequences": "No route reads arbitrary paths. The copy is read once after string checks; no network path is ever READ, a local link to a share is resolved once before it is refused. Accepted: no overall disk limit, a closed task keeps its pictures, failed copies are retried per rebuild, a failed rename at the limit can cost evicted pictures.",
+  "rationale": "The picture stays as it was when sent, survives a restart without any list to rebuild, and follows the task across projects.",
+  "rejected": "Read in place through an in-memory allowlist of paths; picture bytes inside the live connection; a folder per project (stranded pictures on Move to project).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-24-chat-claude-images.md",
+  "kind": "decision",
+  "supersedes_none": true
+}
