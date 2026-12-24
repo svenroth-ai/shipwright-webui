@@ -1,0 +1,99 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-23-transcript-memory-bound",
+    "date": "2026-12-24",
+    "unit": {
+      "status": "passed",
+      "passed": 1251,
+      "skipped": 0,
+      "total": 1251
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 2,
+      "skipped": 0,
+      "total": 2
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "AC-1 No transcript answer to the page carries more than the limit of the session log (first load, catch-up after a burst, periodic resync), and the held text stays bounded",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/128-transcript-memory-bound.spec.ts (desktop and phone); server/src/core/session-watcher.readchunk-bounded.test.ts; server/src/external/transcript/__tests__/routes.tail-bytes.test.ts; client/src/hooks/useTaskTranscript.bound.test.ts"
+        },
+        {
+          "behavior": "AC-2 With a cut log the Mission feed starts with the line that earlier activity is not shown and has no session start time; with a log within the limit it is unchanged",
+          "disposition": "tested",
+          "evidence": "client/src/components/external/mission/MissionTruncated.test.tsx; spec 128; visual review (cut log and small log, desktop and phone)"
+        },
+        {
+          "behavior": "The route, the positional reader, the browser's fold and the Mission feed compose against a real 10 MB log that grows by 6 MB between two polls",
+          "disposition": "tested",
+          "evidence": "client/e2e/flows/128-transcript-memory-bound.spec.ts against the real server",
+          "category": "integration"
+        },
+        {
+          "behavior": "The fold: exact overlap in bytes (umlauts, emoji, 200,000 identical lines), replacing baseline, empty tail, a line longer than the window, a replaced log",
+          "disposition": "tested",
+          "evidence": "client/src/hooks/useTaskTranscript.bound.test.ts; useTaskTranscript.accumulate.test.ts"
+        },
+        {
+          "behavior": "An older server that ignores the bound is not asked for the whole log on every poll, and the text returns to the bound after its restart",
+          "disposition": "tested",
+          "evidence": "client/src/hooks/useTaskTranscript.bound.test.ts"
+        },
+        {
+          "behavior": "Invalid tailBytes is refused with 400, a very large one is clamped to 8 MiB, and without the parameter the answer is as before",
+          "disposition": "tested",
+          "evidence": "server/src/external/transcript/__tests__/routes.tail-bytes.test.ts"
+        },
+        {
+          "behavior": "The page stays open on a real phone with a 245 MB session",
+          "disposition": "untestable",
+          "reason_code": "requires-physical-device",
+          "evidence": "measured in a phone-size headless browser with 4x CPU throttle: heap 15 MB after load against 189 MB before; the operator confirms on the phone after deployment"
+        }
+      ],
+      "counts": {
+        "testable": 6,
+        "tested": 6,
+        "untestable": 1,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 2,
+        "covered_acs": 2
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/128-transcript-memory-bound.spec.ts --project=chromium --project=mobile-chromium",
+      "exit_code": 0,
+      "tests_run": 2,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\transcript-memory-bound\\.shipwright\\runs\\iterate-2026-12-23-transcript-memory-bound\\surface_verification.log",
+      "timestamp": "2026-12-24T00:06:42.752Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-23-transcript-memory-bound",
+    "commit": "4d88f4026c77d502a593695e3faa8b42bd1cf417",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

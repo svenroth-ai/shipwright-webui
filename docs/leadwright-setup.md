@@ -109,6 +109,10 @@ Open **Its job > Learning focus** on any assistant. Set a priority for learning 
 
 **Help me refine** optionally sends your line and follow-up answers to Claude Code, with an estimated limit of USD 0.50 per explicit request. Up to three answers are accepted. The operator’s Claude account covers this outside the assistant budget. Compare the draft with the saved line, edit it, then choose **Accept and save**. Cancel discards the draft. You can always edit manually without Claude. Update Leadwright if the focus command is unavailable.
 
+## Save multiple observation sessions
+
+Choose up to 32 sessions per client. Each assistant has independent access and start boundaries. Wait while Leadwright checks the selection. If validation fails, the selection stays in the form for correction and retry. If creation cannot be confirmed, check the Org page before submitting again.
+
 ## Start with a watcher
 
 Use **Refresh sessions** in the watcher’s Sources step or in an existing assistant’s observation editor to fetch the latest list with the same folder permissions. Your selections stay in place. The list only covers allowed folders. A title can be unavailable if the session moved to a different project or its current folder could not be verified.
@@ -214,6 +218,10 @@ In the assistant's **Settings**, use **Reports to** to choose who it reports to.
 An approver on **Proposes** can recommend approving or rejecting an output. The Inbox shows the direction and reason. **Reject output** asks you to confirm a final rejection. **Dismiss recommendation** keeps the original output open. Existing approval trust covers approvals. Use **Trust …'s rejections** separately to allow a direct approver on **Acts** to reject without asking. A **Watches** assistant cannot review outputs.
 
 Update WebUI first so it can read the new Inbox entries. Then update Leadwright before using rejection recommendations or the separate trust control. An older Leadwright lets the configured approver reject directly.
+
+## Read the API estimate
+
+The assistant card estimates usage in USD at API list prices. Your invoice depends on your plan. Current Leadwright windows count available subagent transcripts. Older reports may omit them. Calls without a known rate use the highest configured rate for each token class and are flagged on the card.
 
 ## Read the skill overview
 

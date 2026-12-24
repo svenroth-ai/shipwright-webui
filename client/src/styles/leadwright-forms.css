@@ -68,6 +68,15 @@
   color: var(--color-text);
 }
 .assistant-wizard-page .wz .ac-options button { border-color: var(--color-border); }
+/* These shared controls also have a photo-page token reset on the control itself.
+   Match their foreground to the Leadwright surface even after that reset. */
+:is(.assistant-wizard-page .org-card, .lw-form-surface) :is(.wz-opt, .wz-outline) {
+  --ink: var(--color-text);
+  --muted: var(--color-muted);
+  --line-strong: var(--color-border);
+}
+.assistant-wizard-page .org-card .aw-link { color: var(--link); }
+.assistant-wizard-page .org-card .aw-error { color: #ffb4ab; }
 .lw-form-surface .skill-review { background: var(--surface-form); }
 .lw-form-surface .btn-outline--danger { --err: #ffb4ab; --err-tint: #432723; }
 .lw-form-surface .btn-outline--danger:hover { background: #57312b; }

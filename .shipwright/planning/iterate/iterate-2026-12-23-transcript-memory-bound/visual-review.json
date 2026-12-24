@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-23-transcript-memory-bound",
+    "revision": "a92e9b5efd0f7dc021134c8267735af9713046fa5b5c426e3ebc62c2593a95da",
+    "screens": [
+      {
+        "id": "mission-cut-log",
+        "route": "/tasks/11111111-1111-4111-8111-111111111102",
+        "state": "Mission tab of a task whose session log (12 MB) is larger than the limit: the activity feed starts with the muted line 'Earlier activity is not shown.' and shows the newest activity below it, no session start time",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "7d861d7419541fc588261d71481357aa419cee292ecd3e553ac4eb049cd62886",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d5567d7719655beb1ee2c75494ae8d032a44d65655f2fe4f38ef4491b73ac675",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "mission-small-log",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "Mission tab of a task with a small session log: unchanged, the feed has no line about earlier activity",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "fa5a8942e71367aa21ba60c7e97624ff979e81eba280a4fb65695f3f18d97bf4",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d333a950da25addd361ddb41632d3cd61e7a26e7daf22e0d933079fd2227b288",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "94e30579f138422ace80f0d14e93533fa95a1d2575aca408089e81c60148ee06",
+    "verdict": "approve",
+    "scope": "The only new visible element is the truncated line in MissionActivityFeed.tsx. The cut-log screen shows it with no session start line; the small-log screen shows the start line and no notice, as the criterion asks. Both are captured at 1440 and 390 px with 0 console errors. No design exists. Not captured: a cut log with no cards (notice plus the existing waiting text), a rare case the spec discloses.",
+    "screens": {
+      "mission-cut-log": {
+        "desktop": {
+          "layout": "'Earlier activity is not shown.' is centred at the top of the feed, under the pinned outcome header and above the first card. It sits on one line in the slot the start line uses on the small log. The three columns are intact, with no clipping or horizontal overflow.",
+          "usability": "The line is small, muted monospace: legible on the dark card and clearly secondary to the messages. No session start time appears in the feed. Resume is visible at the top right and unobstructed."
+        },
+        "phone": {
+          "layout": "The notice fits on one line at 390 px with room on both sides, directly below the outcome header. Bubbles and text wrap inside the card; no clipping or horizontal overflow.",
+          "usability": "The notice is legible and no session start time is shown. The primary action (green terminal icon button) is visible in the header at touch size; the Mission, Terminal, Files and Info tabs are reachable."
+        }
+      },
+      "mission-small-log": {
+        "desktop": {
+          "layout": "The feed starts with 'Session started \u00b7 Dec 23, 11:05 PM', centred in the same style, and has no notice about earlier activity. Columns are aligned, with no clipping or horizontal overflow.",
+          "usability": "Feed text, status and side panels are legible. Resume is visible and unobstructed at the top right. The state matches the criterion for a log within the limit."
+        },
+        "phone": {
+          "layout": "The session start line fits on one line at 390 px and there is no notice about earlier activity. Cards stay inside the feed; no clipping or horizontal overflow.",
+          "usability": "Text is legible. The green primary icon button is visible in the header and the tabs are reachable. The state matches the criterion for a log within the limit."
+        }
+      }
+    }
+  }
+}

@@ -35,6 +35,7 @@ const MAX_PENDING_NARRATION_CARRY = 4;
 export function deriveActivityFeed(
   events: readonly ParsedEvent[],
   context: MissionContext | null,
+  options: { truncated?: boolean } = {},
 ): ActivityFeed {
   const cards: ActivityCard[] = [];
   let unresolvedTest: ActivityCard | null = null;
@@ -221,5 +222,7 @@ export function deriveActivityFeed(
   if (flushed) cards.push(flushed);
 
   const feed = reconcileArtifactCards(cards, context, testCards, unresolvedTest, awaitingTestResult);
+  // A cut log's first event is not the session's start.
+  if (options.truncated) return { ...feed, truncated: true };
   return sessionStartTimestamp ? { ...feed, sessionStartTimestamp } : feed;
 }

@@ -5,6 +5,9 @@ import {
   type ExternalTask,
   type TranscriptChunk,
 } from "../lib/externalApi";
+import { accumulate, EMPTY_BUFFER, TRANSCRIPT_TAIL_BYTES, type TranscriptBuffer } from "./transcriptBuffer";
+
+export { accumulate, extractModelName, TRANSCRIPT_TAIL_BYTES, type TranscriptBuffer } from "./transcriptBuffer";
 
 export type TranscriptStatus =
   | "idle"
@@ -16,13 +19,13 @@ export type TranscriptStatus =
 
 export interface UseTaskTranscriptResult {
   status: TranscriptStatus;
-  /** The full JSONL, ACCUMULATED across polls rather than re-fetched whole
-   *  each tick (iterate-2026-07-22-…-cursor-single-walk). Consumers still get
-   *  everything — `BubbleTranscript` and `parseSessionJsonl` render all of it —
-   *  but the wire carries only the delta. Always ends on a `\n` because the
-   *  server cuts chunks on line boundaries, so it is a whole-line prefix of the
-   *  file at every instant. */
+  /** The NEWEST part of the JSONL, accumulated across polls; the wire carries
+   *  only the delta (iterate-2026-07-22-…-cursor-single-walk). Bounded to about
+   *  twice `TRANSCRIPT_TAIL_BYTES`, so for a large log the head is gone, see
+   *  `truncated`. Whole lines only: the server cuts on line boundaries. */
   content: string;
+  /** True when `content` does not start at the beginning of the file. */
+  truncated: boolean;
   size: number;
   fingerprint: string | null;
   task: ExternalTask | null;
@@ -34,67 +37,9 @@ export interface UseTaskTranscriptResult {
   errorMessage: string | null;
 }
 
-/** The accumulated transcript and the byte cursor that owns it. */
-export interface TranscriptBuffer {
-  content: string;
-  /** Next `fromByte` to request — the last accepted chunk's `toByte`. BYTES,
-   *  never `content.length`: the string is UTF-16 code units and the offsets
-   *  are bytes, so they diverge on the first non-ASCII character. */
-  cursor: number;
-  modelName: string | null;
-}
-
 /**
- * Fold one chunk into the accumulated buffer. Pure, and exported so the cursor
- * protocol can be tested without a poller around it.
- *
- * The decision is made from what the server ECHOED BACK, never from what the
- * client believed it asked for, and it is committed against the cursor that is
- * CURRENTLY accepted — so a duplicate or out-of-order response is a no-op
- * rather than a splice at the wrong offset (external plan review, openai #1).
- */
-export function accumulate(
-  prev: TranscriptBuffer,
-  chunk: TranscriptChunk,
-): { next: TranscriptBuffer; accepted: boolean } {
-  if (chunk.fromByte === 0) {
-    // A whole-file snapshot is authoritative: the model must be allowed to
-    // become null again, or a rotation/task-switch leaks the old one
-    // (external plan review, openai #2).
-    return {
-      next: {
-        content: chunk.content,
-        cursor: chunk.toByte,
-        modelName: extractModelName(chunk.content),
-      },
-      accepted: true,
-    };
-  }
-  if (chunk.fromByte === prev.cursor) {
-    return {
-      next: {
-        content: prev.content + chunk.content,
-        cursor: chunk.toByte,
-        // Last occurrence overall = last occurrence in the newest delta that
-        // has one, so carrying `prev` forward is exact, and O(delta).
-        modelName: extractModelName(chunk.content) ?? prev.modelName,
-      },
-      accepted: true,
-    };
-  }
-  // Neither a snapshot nor the delta we are waiting for — REACHABLE, not
-  // defensive padding: a truncation between the reader's `findByUuid` and its
-  // `readTailFromDisk` clamps `from` down to the live size, so a cursor past
-  // that end comes back as `{fromByte: liveSize, toByte: liveSize}` (internal
-  // review verified this by probe). Keep what is on screen and rewind, so the
-  // next poll refetches whole instead of splicing at the wrong offset.
-  return { next: { ...prev, cursor: 0 }, accepted: false };
-}
-
-const EMPTY_BUFFER: TranscriptBuffer = { content: "", cursor: 0, modelName: null };
-
-/**
- * Ask for the whole file once every N polls regardless of the cursor.
+ * Ask for a baseline (the bounded newest part) once every N polls regardless of
+ * the cursor; skipped while the fingerprint has not moved since the last one.
  *
  * The server reports `rotated` only when the transcript SHRANK
  * (`session-watcher.ts` — `sizeBytes < fromByte || sizeBytes < prevSize`), so a
@@ -104,7 +49,7 @@ const EMPTY_BUFFER: TranscriptBuffer = { content: "", cursor: 0, modelName: null
  * within a second BY ACCIDENT; the resync buys the self-healing back on purpose
  * — and it covers any other cause of divergence, including a bug in the fold.
  *
- * 60 keeps ~98 % of the saving (one whole-file read a minute instead of sixty)
+ * 60 keeps ~98 % of the saving (one baseline read a minute instead of sixty)
  * while bounding how long the pane can be wrong.
  */
 export const RESYNC_EVERY_POLLS = 60;
@@ -128,6 +73,7 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
   const [result, setResult] = useState<UseTaskTranscriptResult>({
     status: "idle",
     content: "",
+    truncated: false,
     size: 0,
     fingerprint: null,
     task: null,
@@ -140,8 +86,14 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
   // inside it. That — not the sequential timer — is what makes a duplicate or
   // late response impossible to apply twice.
   const bufRef = useRef<TranscriptBuffer>(EMPTY_BUFFER);
-  /** Polls since the last whole-file baseline — see `RESYNC_EVERY_POLLS`. */
+  /** Polls since the last baseline — see `RESYNC_EVERY_POLLS`. */
   const pollsSinceResyncRef = useRef(0);
+  /** Fingerprint of the last accepted snapshot: while it has not moved the
+   *  periodic resync is skipped, so an idle page downloads nothing. */
+  const baselineFingerprintRef = useRef<string | null>(null);
+  /** An older server process ignores `tailBytes` and answers whole: then the
+   *  replacing baseline would download the whole log on every poll. */
+  const serverIgnoresBoundRef = useRef(false);
   // F21 fix — the terminal-state stop condition below used to read
   // `result.task` from this effect's MOUNT-time closure (always the
   // initial `null`), so it never fired: a `done` / `launch_failed` task
@@ -165,6 +117,8 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
     bufRef.current = EMPTY_BUFFER;
     fingerprintRef.current = null;
     pollsSinceResyncRef.current = 0;
+    baselineFingerprintRef.current = null;
+    serverIgnoresBoundRef.current = false;
     // Publish the reset, don't just perform it on the refs. Until the new
     // task's first response lands the pane would otherwise keep rendering the
     // PREVIOUS task's conversation and model name — a window that widens to
@@ -174,6 +128,7 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
     setResult({
       status: taskId ? "polling" : "idle",
       content: "",
+      truncated: false,
       size: 0,
       fingerprint: null,
       task: null,
@@ -187,10 +142,15 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
     const tick = async () => {
       if (cancelled) return;
       try {
-        const dueForResync = pollsSinceResyncRef.current >= RESYNC_EVERY_POLLS;
+        // Length in string units, only ever a trigger, never a cursor.
+        const overgrown = !serverIgnoresBoundRef.current && bufRef.current.content.length > 2 * TRANSCRIPT_TAIL_BYTES;
+        const dueForResync =
+          pollsSinceResyncRef.current >= RESYNC_EVERY_POLLS &&
+          fingerprintRef.current !== baselineFingerprintRef.current;
         const response = await getTranscript(taskId, {
-          fromByte: dueForResync ? 0 : bufRef.current.cursor,
+          fromByte: overgrown || dueForResync ? 0 : bufRef.current.cursor,
           expectFingerprint: fingerprintRef.current,
+          tailBytes: TRANSCRIPT_TAIL_BYTES,
         });
         if (cancelled) return;
         // `missing` / `rotated` both empty the buffer, so the next poll is a
@@ -200,9 +160,11 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
         if (response.status === "missing") {
           bufRef.current = EMPTY_BUFFER;
           fingerprintRef.current = null;
+          baselineFingerprintRef.current = null;
           setResult({
             status: "missing",
             content: "",
+            truncated: false,
             size: 0,
             fingerprint: null,
             task: response.task,
@@ -215,16 +177,27 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
           // with the fingerprint.
           bufRef.current = EMPTY_BUFFER;
           fingerprintRef.current = null;
+          baselineFingerprintRef.current = null;
           setResult((prev) => ({ ...prev, status: "rotated", task: response.task }));
         } else {
-          const { next, accepted } = accumulate(bufRef.current, response.chunk);
+          // A cut answer proves the server honours the bound; a longer whole one that it does not.
+          if (response.chunk.tail) {
+            serverIgnoresBoundRef.current = false;
+          } else if (response.chunk.toByte - response.chunk.fromByte > TRANSCRIPT_TAIL_BYTES) {
+            serverIgnoresBoundRef.current = true;
+          }
+          const { next, accepted } = accumulate(bufRef.current, response.chunk, { replace: overgrown });
           bufRef.current = next;
           // A rejected chunk drops the fingerprint too, so the resync poll goes
-          // out as a plain whole-file read with no rotation check to misfire.
+          // out as a plain baseline read with no rotation check to misfire.
           fingerprintRef.current = accepted ? response.chunk.fingerprint : null;
+          if (accepted && (response.chunk.tail || response.chunk.fromByte === 0)) {
+            baselineFingerprintRef.current = response.chunk.fingerprint;
+          }
           setResult({
             status: "ok",
             content: next.content,
+            truncated: next.headByte > 0,
             size: response.chunk.size,
             fingerprint: fingerprintRef.current,
             task: response.task,
@@ -273,19 +246,4 @@ export function useTaskTranscript(taskId: string | null, options: { intervalMs?:
  *  re-renders downstream. */
 export function isFreshChunk(prev: string, next: TranscriptChunk): boolean {
   return next.content !== prev;
-}
-
-/** Best-effort model name = the LAST `"model":"..."` occurrence in the raw
- *  JSONL. Returns null when none is present. Pure so it can be unit-tested
- *  and reused; previously duplicated inside TaskDetailHeader's own poller
- *  (campaign D15 / F22). */
-export function extractModelName(content: string): string | null {
-  if (!content) return null;
-  const re = /"model"\s*:\s*"([^"]+)"/g;
-  let last: string | null = null;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(content)) !== null) {
-    last = m[1];
-  }
-  return last;
 }

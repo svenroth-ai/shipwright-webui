@@ -65,6 +65,7 @@ function requestArgs(n: number): { fromByte?: number; expectFingerprint?: string
 }
 
 describe("useTaskTranscript — resilience of the cursor", () => {
+  // @covers FR-01.02
   it("resyncs to fromByte 0 every 60th poll, so a same-size rewrite cannot diverge forever", async () => {
     // Internal review, MEDIUM-1 (verified by probe): the server reports
     // `rotated` only on a SHRINK, so a transcript replaced under the same uuid
@@ -78,7 +79,8 @@ describe("useTaskTranscript — resilience of the cursor", () => {
       served += 1;
       return {
         status: "ok",
-        chunk: chunkAt(served === 1 ? 0 : at, at + 2, "x\n", "fp"),
+        // The fingerprint moves with the file: an unmoved one skips the resync.
+        chunk: chunkAt(served === 1 ? 0 : at, at + 2, "x\n", `fp${served}`),
         task: task("active"),
       };
     });

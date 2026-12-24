@@ -344,7 +344,7 @@ function TaskDetailPageBody() {
         <MissionBody
           key={task.taskId}
           task={task}
-          transcriptContent={transcript.content}
+          transcriptContent={transcript.content} transcriptTruncated={transcript.truncated}
           onOpenDocument={() => setMissionTab("files")}
           phoneView={phone ? (tabs.infoOpen ? "info" : "mission") : undefined}
           onPhoneInfo={phone ? tabs.openInfo : undefined}

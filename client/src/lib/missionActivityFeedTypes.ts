@@ -163,6 +163,8 @@ export interface ActivityFeed {
    *  (iterate-2026-09-28-mission-feed-completeness, AC1 — reported: "Start
    *  ist abgeschnitten"). */
   sessionStartTimestamp?: string;
+  /** The head of the transcript was cut, so earlier activity is missing. */
+  truncated?: boolean;
 }
 
 /** A tool_use id awaiting its matching `tool_result` — set when the card is

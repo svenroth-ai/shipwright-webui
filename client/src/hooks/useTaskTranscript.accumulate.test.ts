@@ -21,11 +21,12 @@ function chunkAt(
   return { fingerprint, size: toByte, fromByte, toByte, content };
 }
 
-const EMPTY = { content: "", cursor: 0, modelName: null };
+const EMPTY = { content: "", cursor: 0, headByte: 0, modelName: null };
 
+// @covers FR-01.02
 describe("accumulate — replace vs append (AC-1, AC-2)", () => {
   it("fromByte 0 REPLACES: it is an authoritative whole-file snapshot", () => {
-    const prev = { content: "stale\n", cursor: 6, modelName: "old" };
+    const prev = { content: "stale\n", cursor: 6, headByte: 0, modelName: "old" };
     const { next, accepted } = accumulate(prev, chunkAt(0, 4, "new\n"));
     expect(accepted).toBe(true);
     expect(next.content).toBe("new\n");
@@ -42,7 +43,7 @@ describe("accumulate — replace vs append (AC-1, AC-2)", () => {
   });
 
   it("an empty delta at the cursor is a no-op that preserves the content BY VALUE", () => {
-    const prev = { content: "a\n", cursor: 2, modelName: "m" };
+    const prev = { content: "a\n", cursor: 2, headByte: 0, modelName: "m" };
     const { next, accepted } = accumulate(prev, chunkAt(2, 2, ""));
     expect(accepted).toBe(true);
     expect(next.cursor).toBe(2);
@@ -53,7 +54,7 @@ describe("accumulate — replace vs append (AC-1, AC-2)", () => {
   });
 
   it("a chunk at neither 0 nor the cursor is REJECTED without corrupting the pane", () => {
-    const prev = { content: "a\nb\n", cursor: 4, modelName: "m" };
+    const prev = { content: "a\nb\n", cursor: 4, headByte: 0, modelName: "m" };
     // A duplicate, an out-of-order arrival, or a cursor the server clamped.
     const { next, accepted } = accumulate(prev, chunkAt(999, 1003, "junk\n"));
     expect(accepted).toBe(false);
@@ -66,7 +67,7 @@ describe("accumulate — replace vs append (AC-1, AC-2)", () => {
 
   it("applying the SAME delta twice appends it once (external review, openai #1)", () => {
     const dup = chunkAt(4, 8, "c\nd\n");
-    const once = accumulate({ content: "a\nb\n", cursor: 4, modelName: null }, dup);
+    const once = accumulate({ content: "a\nb\n", cursor: 4, headByte: 0, modelName: null }, dup);
     const twice = accumulate(once.next, dup);
     expect(once.next.content).toBe("a\nb\nc\nd\n");
     expect(twice.accepted).toBe(false);
@@ -91,15 +92,16 @@ describe("accumulate — replace vs append (AC-1, AC-2)", () => {
   });
 });
 
+// @covers FR-01.02
 describe("accumulate — modelName (AC-3)", () => {
   it("a delta WITHOUT a model keeps the previously seen one", () => {
-    const prev = { content: '{"model":"opus"}\n', cursor: 17, modelName: "opus" };
+    const prev = { content: '{"model":"opus"}\n', cursor: 17, headByte: 0, modelName: "opus" };
     const { next } = accumulate(prev, chunkAt(17, 33, '{"type":"user"}\n'));
     expect(next.modelName).toBe("opus");
   });
 
   it("a delta WITH a model overrides it — last occurrence wins", () => {
-    const prev = { content: "x\n", cursor: 2, modelName: "opus" };
+    const prev = { content: "x\n", cursor: 2, headByte: 0, modelName: "opus" };
     const { next } = accumulate(prev, chunkAt(2, 33, '{"model":"a"}\n{"model":"haiku"}\n'));
     expect(next.modelName).toBe("haiku");
   });
@@ -109,13 +111,13 @@ describe("accumulate — modelName (AC-3)", () => {
     // applied to a fromByte-0 response retains the OLD transcript's model after
     // a rotation or a task switch. That is exactly the leak AC-3 forbids, and
     // the first draft of this rule would have shipped it.
-    const prev = { content: '{"model":"opus"}\n', cursor: 17, modelName: "opus" };
+    const prev = { content: '{"model":"opus"}\n', cursor: 17, headByte: 0, modelName: "opus" };
     const { next } = accumulate(prev, chunkAt(0, 16, '{"type":"user"}\n'));
     expect(next.modelName).toBeNull();
   });
 
   it("a REJECTED chunk leaves the model untouched", () => {
-    const prev = { content: "x\n", cursor: 2, modelName: "opus" };
+    const prev = { content: "x\n", cursor: 2, headByte: 0, modelName: "opus" };
     const { next } = accumulate(prev, chunkAt(500, 519, '{"model":"other"}\n'));
     expect(next.modelName).toBe("opus");
   });

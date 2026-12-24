@@ -69,19 +69,21 @@ export async function readTailFromDisk(
 /**
  * Read `[fromByte, min(endByte, EOF))` of `p` (the older pages of a chat's history). `size` is the file's
  * readable size, not the end bound; both bounds are clamped to it. A negative `fromByte` counts from the end of
- * the file as this handle sees it, and the answer then says where the read began (`start`).
+ * the file as this handle sees it, and the answer then says where the read began (`start`). A function picks
+ * the start from the size this handle sees.
  */
 export async function readRangeFromDisk(
   p: string,
-  fromByte: number,
+  fromByte: number | ((size: number) => number),
   endByte: number,
   openForRead: OpenForRead = openForReadOnly,
 ): Promise<TailRead & { start?: number }> {
   const fh = await openForRead(p);
   try {
     const { size } = await fh.stat();
-    const start = Math.min(Math.max(fromByte < 0 ? size + fromByte : fromByte, 0), size);
-    const began = fromByte < 0 ? { start } : {};
+    const asked = typeof fromByte === "function" ? fromByte(size) : fromByte;
+    const start = Math.min(Math.max(asked < 0 ? size + asked : asked, 0), size);
+    const began = typeof fromByte === "function" || asked < 0 ? { start } : {};
     const length = Math.min(size, endByte) - start;
     if (length <= 0) return { bytes: Buffer.alloc(0), size, ...began };
 
@@ -125,6 +127,54 @@ export async function readRangeFromDisk(
        */
     }
   }
+}
+
+// ---------- bounded read (iterate-2026-12-23-transcript-memory-bound) ----------
+
+export interface BoundedRead extends TailRead {
+  /** Byte offset of `bytes[0]`. */
+  start: number;
+  /** True when the unread range exceeded the bound: `bytes` is the end of the
+   *  file, one peek byte included, instead of `[fromByte, EOF)`. */
+  tail: boolean;
+}
+
+/**
+ * Read `[fromByte, EOF)` when that is at most `maxBytes`, else the last
+ * `maxBytes` plus one peek byte before them (it says whether the window's first
+ * line is whole). Size and start come from the same handle as the bytes.
+ */
+export async function readBoundedFromDisk(
+  p: string,
+  fromByte: number,
+  maxBytes: number,
+  openForRead: OpenForRead = openForReadOnly,
+): Promise<BoundedRead> {
+  let tail = false;
+  const read = await readRangeFromDisk(
+    p,
+    (size) => {
+      const from = Math.min(Math.max(fromByte, 0), size);
+      tail = size - from > maxBytes;
+      return tail ? size - maxBytes - 1 : from;
+    },
+    Number.POSITIVE_INFINITY,
+    openForRead,
+  );
+  return { ...read, start: read.start ?? 0, tail };
+}
+
+/**
+ * The whole lines of a tail window, cut on the newline byte before decoding:
+ * the first (partial, unless the peek byte is the newline) and the unfinished
+ * last one are dropped. No complete line at all gives `from = to = 0`, so every
+ * returned end is 0 or directly follows a newline.
+ */
+export function cutTailWindow(bytes: Buffer, start: number): { slice: Buffer; from: number; to: number } {
+  const begin = bytes.indexOf(0x0a) + 1;
+  const end = lastIndexOfByte(bytes, 0x0a) + 1;
+  if (begin === 0 || end <= begin) return { slice: Buffer.alloc(0), from: 0, to: 0 };
+  return { slice: bytes.subarray(begin, end), from: start + begin, to: start + end };
 }
 
 // ---------- torn-read retry (moved verbatim from session-watcher.ts) ----------

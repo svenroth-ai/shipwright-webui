@@ -95,7 +95,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
   const hasPluginReview = learningOnly && (visibleRows.some(({ entry }) => pluginReviewOf(entry) !== null)
     || settledExtras.some(({ entry }) => pluginReviewOf(entry) !== null));
   return (
-    <OrgViewerDialog leadwrightForm
+    <OrgViewerDialog leadwrightForm surfaceClassName="decision-review-surface"
       open={open}
       onOpenChange={onOpenChange}
       testId="org-decisions-proposed-modal"
