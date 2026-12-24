@@ -1,0 +1,76 @@
+{
+  "unattended": false,
+  "resolved_items": [
+    {
+      "kind": "unchanged",
+      "ac": "FR-01.86.AC158",
+      "files": [
+        "client/src/components/chat/ChatSentFiles.test.tsx",
+        "client/src/components/chat/ChatSentFiles.tsx",
+        "client/src/styles/chat-detail.css"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "kind": "unchanged",
+      "ac": "FR-01.86.AC160",
+      "files": [
+        "client/src/components/chat/ChatSentFiles.test.tsx",
+        "client/src/components/chat/ChatSentFiles.tsx",
+        "client/src/styles/chat-detail.css"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.86.AC158",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "unchanged",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    },
+    {
+      "ac": "FR-01.86.AC160",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "unchanged",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 2,
+    "auto": 0,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 2,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-24-chat-picture-labels-arch-trim",
+  "bind_id": "iterate-2026-12-24-chat-picture-labels-arch-trim",
+  "exemption_check": "tested against the current diff (11 file(s), 8 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "client/src/components/chat/ChatSentFiles.test.tsx",
+      "client/src/components/chat/ChatSentFiles.tsx",
+      "client/src/styles/chat-detail.css"
+    ],
+    "ignored": 8
+  }
+}
