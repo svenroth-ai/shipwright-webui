@@ -1,0 +1,7 @@
+{
+ "run_id": "iterate-2026-12-24-chat-agent-entry-opens-window",
+ "goal": "The agent entry above the message field opens the Agents window with that agent selected, the same target as the info panel's entry.",
+ "reason": "Ordered by the operator on 23 December 2026 and confirmed on 24 December 2026: two entries for the same agent led to two different places.",
+ "ref": ".shipwright/planning/iterate/2026-12-24-chat-agent-entry-opens-window.md",
+ "ac_decision": ".shipwright/planning/iterate/iterate-2026-12-24-chat-agent-entry-opens-window/ac-decided.json"
+}
