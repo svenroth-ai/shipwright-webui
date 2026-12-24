@@ -130,7 +130,7 @@ Set-Location $server
 
 & node (Join-Path $PSScriptRoot 'prepare-leadwright-install.mjs')
 if ($LASTEXITCODE -ne 0) {
-  Write-Host 'Leadwright installation receipt could not be written. The running server was not touched.' -ForegroundColor Red
+  Write-Host 'Leadwright preparation failed. Check the error above and retry. The running server was not touched.' -ForegroundColor Red
   exit 1
 }
 

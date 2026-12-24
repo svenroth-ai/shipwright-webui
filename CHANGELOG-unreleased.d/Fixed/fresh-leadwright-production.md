@@ -1,0 +1,1 @@
+Automatic production preparation now fetches the current Leadwright main before selecting its runtime and stops if the fetch or preparation fails. Explicit installations continue to work without that fetch.
