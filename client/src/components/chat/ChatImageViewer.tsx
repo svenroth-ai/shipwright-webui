@@ -14,16 +14,18 @@ interface Props {
   onError: () => void;
   /** What the picture is called (a sent file's name); without one it is a picture the user attached. */
   label?: string;
+  /** The name of the button: its own for each of Claude's pictures. */
+  openLabel?: string;
   /** Asked for only when it comes near the view (Claude's pictures: there can be many far above). */
   lazy?: boolean;
 }
 
-export function ChatImageViewer({ url, onError, label, lazy }: Props) {
+export function ChatImageViewer({ url, onError, label, openLabel, lazy }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <button type="button" className="chat-thumb-open" aria-label="Open image" data-testid="chat-image-open">
+        <button type="button" className="chat-thumb-open" aria-label={openLabel ?? "Open image"} data-testid="chat-image-open">
           <img className="chat-thumb" {...(lazy ? { loading: "lazy" as const, decoding: "async" as const, width: 96, height: 96 } : {})} src={url} alt={label ?? "attached image"} onError={onError} />
         </button>
       </Dialog.Trigger>

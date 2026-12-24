@@ -117,3 +117,56 @@ describe("returned pictures in the step's detail", () => {
     expect(screen.queryByTestId("chat-result-pictures")).toBeNull();
   });
 });
+
+describe("a picture that failed to load", () => {
+  const feed = (ready: boolean, items: ChatItem[], older?: ChatItem[]) => (
+    <QueryClientProvider client={client}>
+      <StepSelectionProvider scope="t1">
+        <ChatFeed items={items} running={false} ready={ready} active previews={previews} onAnswer={() => undefined} onPlan={() => undefined} {...(older ? { older: { pages: [older], before: null, status: "idle", load: () => undefined, beforeCommit: { current: () => undefined } } as never } : {})} />
+      </StepSelectionProvider>
+    </QueryClientProvider>
+  );
+  const client = new QueryClient();
+  const only = () => sendStep({ sent: [{ name: "shot.png", file: name(1) }] });
+  const fail = () => fireEvent.error(screen.getByTestId("chat-image-open").querySelector("img")!);
+  const reconnect = (rerender: (ui: React.ReactElement) => void, ui: (ready: boolean) => React.ReactElement) => {
+    rerender(ui(false));
+    expect(screen.queryByTestId("chat-image-open")).toBeNull(); // not asked for while the chat is away
+    rerender(ui(true));
+  };
+
+  // @covers FR-01.86
+  it("is asked for once more when the chat is ready again after a reconnect", () => {
+    const items = [only()];
+    const view = render(feed(true, items));
+    fail();
+    reconnect(view.rerender, (ready) => feed(ready, items));
+    expect(screen.getByTestId("chat-image-open").querySelector("img")).toHaveAttribute("src", `/api/chat/t1/picture/${name(1)}`);
+    expect(screen.queryByTestId("chat-sent-name")).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("is asked for once more in an older section too", () => {
+    const older = [only()];
+    const view = render(feed(true, [], older));
+    fail();
+    reconnect(view.rerender, (ready) => feed(ready, [], older));
+    expect(screen.getByTestId("chat-image-open")).toBeInTheDocument();
+  });
+});
+
+describe("the names of the picture buttons", () => {
+  // @covers FR-01.86
+  it("a sent picture is named after its file", () => {
+    show(sendStep({ sent: [{ name: "start.png", file: name(1) }, { name: "end.png", file: name(2) }] }));
+    expect(screen.getByRole("button", { name: "Open image start.png" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open image end.png" })).toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
+  it("returned pictures are numbered", () => {
+    render(<QueryClientProvider client={new QueryClient()}><StepDetail item={tool("r1", { resultPictures: [name(1), name(2)] })} taskId="t1" onClose={() => undefined} /></QueryClientProvider>);
+    expect(screen.getByRole("button", { name: "Returned picture 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Returned picture 2" })).toBeInTheDocument();
+  });
+});

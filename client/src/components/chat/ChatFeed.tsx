@@ -22,6 +22,7 @@ import { FeedDetachContext } from "./ChatStep";
 import { ChatLiveBlock } from "./ChatLiveBlock";
 import { ChatOlderControl, ChatOlderSections } from "./ChatOlder";
 import { ChatRow } from "./ChatRows";
+import { ChatReadyContext } from "./ChatSentFiles";
 import { buildFeed } from "./chatGroups";
 import { liveStep, waitsForCard } from "./chatLiveStep";
 import type { ImagePreviews } from "./chatImages";
@@ -152,6 +153,7 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
 
   return (
     <FeedDetachContext.Provider value={leaveEnd}>
+    <ChatReadyContext.Provider value={ready}>
     <div className="chat-feed-wrap">
       <div ref={scroller} className="chat-feed [&>*]:shrink-0" data-testid="chat-feed" tabIndex={0} aria-label="Conversation">
         <div className="chat-column" data-testid="chat-column">
@@ -177,6 +179,7 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
       )}
       <ChatLiveBlock items={items} background={background} working={showWorking} step={showWorking ? liveStep(items, activity, compacting) : ""} turnStartedAt={turnStartedAt} clockSkew={clockSkew} />
     </div>
+    </ChatReadyContext.Provider>
     </FeedDetachContext.Provider>
   );
 }

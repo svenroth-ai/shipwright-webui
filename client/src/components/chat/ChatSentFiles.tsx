@@ -4,7 +4,7 @@
  * opens large; it is only asked for when it comes near the view. No motion: it is there or not.
  */
 import { File as FileIcon } from "lucide-react";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 
 import type { ChatItem } from "../../types/chatWire";
 import { ChatImageViewer } from "./ChatImageViewer";
@@ -14,9 +14,18 @@ export const MAX_SENT_THUMBS = 8;
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 
-/** The addresses whose picture could not be loaded: not asked for again. */
+/** Is the chat connected? The feed provides it (also to the older sections and a step's detail). */
+export const ChatReadyContext = createContext(true);
+
+/** The addresses whose picture could not be loaded: not asked for again, until the chat is ready again after a reconnect. */
 function useFailed() {
+  const ready = useContext(ChatReadyContext);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const [seen, setSeen] = useState(ready);
+  if (seen !== ready) {
+    setSeen(ready);
+    if (ready) setFailed(new Set()); // it may have failed while the server restarted
+  }
   return { failed, fail: (url: string) => setFailed((before) => new Set(before).add(url)) };
 }
 
@@ -33,7 +42,7 @@ export function ChatSentFiles({ item, previews }: { item: ToolItem; previews: Im
     <div className="chat-row chat-sent" data-testid="chat-sent">
       {pictures.length > 0 && (
         <div className="chat-thumbs">
-          {pictures.slice(0, MAX_SENT_THUMBS).map((f) => <ChatImageViewer key={f.index} url={f.url!} label={f.name} lazy onError={() => fail(f.url!)} />)}
+          {pictures.slice(0, MAX_SENT_THUMBS).map((f) => <ChatImageViewer key={f.index} url={f.url!} label={f.name} openLabel={`Open image ${f.name}`} lazy onError={() => fail(f.url!)} />)}
         </div>
       )}
       {more > 0 && <p className="chat-sent-line" data-testid="chat-sent-more">+{more}</p>}
@@ -53,7 +62,7 @@ export function ResultPictures({ pictures, taskId }: { pictures: (string | null)
       {pictures.map((file, index) => {
         const url = file === null ? undefined : pictureUrl(taskId, file);
         return url !== undefined && !failed.has(url)
-          ? <ChatImageViewer key={index} url={url} label="Returned picture" lazy onError={() => fail(url)} />
+          ? <ChatImageViewer key={index} url={url} label={`Returned picture ${index + 1}`} openLabel={`Returned picture ${index + 1}`} lazy onError={() => fail(url)} />
           : <p key={index} className="chat-detail-note" data-testid="chat-picture-gone">A picture was here.</p>;
       })}
     </div>
