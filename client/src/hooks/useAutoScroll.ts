@@ -157,6 +157,9 @@ export function useAutoScroll(
       if (userDetached.current) return;
       lastProgrammaticScrollAt.current = Date.now();
       node.scrollTop = node.scrollHeight;
+      // The value the browser accepted is the baseline for "moved up": the
+      // next scroll event must not read our own write as the reader's.
+      lastScrollTop.current = node.scrollTop;
     };
     requestAnimationFrame(() => {
       run();
@@ -210,7 +213,9 @@ export function useAutoScroll(
         // Sync the upward-delta baseline so the synthesized echo scroll
         // can't be misread as user intent (AC4 — robust-by-construction,
         // not just by the 50ms echo guard + always-downward coincidence).
-        lastScrollTop.current = now;
+        // The browser limits the write to scrollHeight - clientHeight: keep
+        // what it accepted, or the echo would look like an upward move.
+        lastScrollTop.current = node.scrollTop;
       } finally {
         // Always refresh the baseline — covers growth, shrink, and
         // no-op transitions. A stale baseline would misclassify the

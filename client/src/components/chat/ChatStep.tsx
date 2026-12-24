@@ -53,7 +53,10 @@ function ToolStep({ item }: { item: ToolItem }) {
     store.clear();
     // The entry may have ended meanwhile and this line may be unseen (its group closed): then the conversation itself.
     const own = button.current?.closest("[hidden]") ? null : button.current;
-    (opener ?? own ?? line.current?.closest<HTMLElement>("[data-testid=chat-feed]"))?.focus({ preventScroll: true });
+    const feed = line.current?.closest<HTMLElement>("[data-testid=chat-feed]") ?? null;
+    (opener ?? own ?? feed)?.focus({ preventScroll: true });
+    // Ending the selection can take this line's group out of the conversation (the running group): then the conversation keeps the focus.
+    requestAnimationFrame(() => { if ((document.activeElement === null || document.activeElement === document.body) && feed?.isConnected) feed.focus({ preventScroll: true }); });
   };
   const detail = <StepDetail item={item} taskId={store.scope} onClose={close} />;
   return (

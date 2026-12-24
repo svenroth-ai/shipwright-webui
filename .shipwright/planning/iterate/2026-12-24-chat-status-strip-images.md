@@ -35,6 +35,11 @@ Four ADD criteria under FR-01.86 (see `spec.md`).
 - Low, accepted: a group that opened because the panel was briefly unavailable (window narrowed, chat enlarged) stays open afterwards. Cosmetic; the reader closes it with one click.
 - Low: the browser test file passed 300 lines. Fixed (the new assertions moved to `chat-unknown-lines.spec.ts`).
 
+## Code review round 2 (pin e90534865) and what was done
+- Medium: after the echo-window change the hook's own scroll could count as the reader moving up, because the baseline was the unlimited scroll height (growth pin) or was not updated at all (scheduled pin). Fixed: after every own write the hook keeps the offset the browser accepted. Two tests with a scroller that limits its offset like a browser; both fail without the fix.
+- Low: closing a step could remove its own group in the next render and leave the focus on the page. Fixed: one frame later the conversation takes the focus if nothing holds it.
+- Low: the feed's use of `useEndOnShrink` was not tested. Fixed (`ChatFeed.follow.test.tsx`).
+
 ## Tests
 - Unit: strip selection with and without a panel (group stays closed or opens), focus return, image viewer open and close, the feed's effect.
 - Browser (`chat-step-detail.spec.ts`, `chat-images` spec): desktop and phone.
