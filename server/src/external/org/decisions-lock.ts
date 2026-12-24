@@ -46,10 +46,11 @@ import { scanFences } from "./proposed-grammar.js";
 // splice on those offsets directly).
 // ---------------------------------------------------------------------------
 
-const LOGGED_HEADER_RE = /^## ADR-(\d{4,}) \[([^\]]+)\] (.+?)\r?$/;
+const LOGGED_HEADER_RE = /^## (ADR-\d{4,}|D[0-9A-F]{32}) \[([^\]]+)\] (.+?)\r?$/;
 
 export interface LoggedEntry {
   number: number;
+  decisionId?: string;
   timestamp: string;
   leadId: string;
   block: string;
@@ -90,7 +91,8 @@ function splitBlocks(
 /** Parse `decision_log.md` into its numbered, header-delimited entries. */
 export function parseLoggedEntries(raw: string): LoggedEntry[] {
   return splitBlocks(raw, LOGGED_HEADER_RE).map(({ match, block }) => ({
-    number: Number(match[1]),
+    number: match[1].startsWith("ADR-") ? Number(match[1].slice(4)) : 0,
+    ...(match[1].startsWith("D") ? { decisionId: match[1] } : {}),
     timestamp: match[2],
     leadId: match[3],
     block,
@@ -103,6 +105,15 @@ export function findLoggedEntry(
   leadId: string,
 ): LoggedEntry | undefined {
   return entries.find((e) => e.timestamp === timestamp && e.leadId === leadId);
+}
+
+/** Show the shortest unique prefix, at least eight hex digits, while retaining the full id. */
+export function shortDecisionId(id: string, entries: readonly LoggedEntry[]): string {
+  for (let length = 9; length < id.length; length++) {
+    const prefix = id.slice(0, length);
+    if (!entries.some((entry) => entry.decisionId && entry.decisionId !== id && entry.decisionId.startsWith(prefix))) return prefix;
+  }
+  return id;
 }
 
 export function nextLoggedNumber(entries: LoggedEntry[]): number {

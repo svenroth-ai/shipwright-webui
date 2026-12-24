@@ -87,9 +87,9 @@ export function AssistantSkillEdit({ view, onClose }: { view: AssistantPageView;
         <p>
           Its skill now: <b>/{currentSkill}</b>
         </p>
-        <p className="aw-muted">Use a checked skill as it is. The assistant page offers a separate read-only improvement preview.</p>
-        <LegacySkillTask assistantId={view.id} skill={currentSkill} control={false}
-          label="Create model task" testId="assistant-skill-model-step" />
+        <p className="aw-muted">{view.bundledObserver ? "Choose another checked skill to replace the built-in watcher skill." : "Use a checked skill as it is. The assistant page offers a separate read-only improvement preview."}</p>
+        {!view.bundledObserver && <LegacySkillTask assistantId={view.id} skill={currentSkill} control={false}
+          label="Create model task" testId="assistant-skill-model-step" />}
       </section>
 
       <h3 className="aw-label">Another skill</h3>

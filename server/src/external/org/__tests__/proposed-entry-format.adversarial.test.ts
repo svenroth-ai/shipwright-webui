@@ -33,8 +33,8 @@ describe("adversarial proposed / logged entries (W1)", () => {
     expect(forged).not.toBe(DAEMON_SAMPLE);
     writeFileSync(proposed(), forged);
     expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "not_found" });
-    expect(await performCountersign({ leadsRoot }, T2, "acme-lead")).toEqual(expect.objectContaining({ status: "countersigned", number: 1 }));
-    expect(parseLoggedEntries(readFileSync(logged(), "utf8")).map((e) => e.number)).toEqual([1]);
+    expect(await performCountersign({ leadsRoot }, T2, "acme-lead")).toEqual(expect.objectContaining({ status: "countersigned", number: 0, decisionId: "DA1B2C3D4E5F60718293A4B5C6D7E8F90" }));
+    expect(parseLoggedEntries(readFileSync(logged(), "utf8")).map((e) => e.decisionId)).toEqual(["DA1B2C3D4E5F60718293A4B5C6D7E8F90"]);
   });
 
   // @covers FR-01.71
@@ -125,7 +125,7 @@ body
     await performCountersign({ leadsRoot }, T1, "acme-lead");
     const [first] = parseProposedEntries(DAEMON_SAMPLE);
     writeFileSync(proposed(), first.block + "\n\n");
-    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "already_countersigned", number: 1 });
+    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "already_countersigned", number: 0, decisionId: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C", decisionLabel: "D3F9A1C0E" });
     expect(readFileSync(proposed(), "utf8")).toBe("");
   });
 

@@ -43,9 +43,9 @@ export type RejectOutcome =
   /** The reason is longer than NOTE_MAX or repeats a quote of the entry; nothing was written. */
   | { status: "reason_rejected"; error: "reason_too_long" | "reason_contains_quote" }
   | { status: "already_rejected" }
-  | { status: "already_countersigned"; number: number }
+  | { status: "already_countersigned"; number: number; decisionId?: string }
   /** The entry IS in the log, but its countersign audit record is missing (the audit file failed after the log write). */
-  | { status: "audit_pending"; number: number }
+  | { status: "audit_pending"; number: number; decisionId?: string }
   | { status: "not_found" }
   | DecisionOwnerFailure
   | { status: "duplicate_identity"; count: number };
@@ -87,13 +87,13 @@ export async function performReject(
         // Still listed (the same proposal) and its countersign record is missing: say so, never "already countersigned".
         // `unknown` stays "already countersigned": Countersign cannot finish such an entry either, so no false advice.
         if (listed !== null && kind === "same" && !hasDecisionAudit(deps, "decision_countersigned", leadId, timestamp, decisionKeyOf(listed.block))) {
-          return { status: "audit_pending", number: logged.number };
+          return { status: "audit_pending", number: logged.number, ...(logged.decisionId ? { decisionId: logged.decisionId } : {}) };
         }
-        return { status: "already_countersigned", number: logged.number };
+        return { status: "already_countersigned", number: logged.number, ...(logged.decisionId ? { decisionId: logged.decisionId } : {}) };
       }
       // A different proposal under a logged identity: without a fingerprint nothing proves the operator saw this
       // version, so it is never removed unchecked.
-      if (seenDigest == null) return { status: "already_countersigned", number: logged.number };
+      if (seenDigest == null) return { status: "already_countersigned", number: logged.number, ...(logged.decisionId ? { decisionId: logged.decisionId } : {}) };
     }
 
     if (matches.length === 0) {
@@ -107,7 +107,7 @@ export async function performReject(
     const target = matches[0];
     // A rejected rewrite of an identity that is already logged: the record says which ADR it is about, so it never
     // reads as a rejection of the approved key (rejectedKeys skips it).
-    const supersededAdr = logged ? `ADR-${String(logged.number).padStart(4, "0")}` : undefined;
+    const supersededAdr = logged ? logged.decisionId ?? `ADR-${String(logged.number).padStart(4, "0")}` : undefined;
     if (seenDigest != null && seenDigest !== blockDigest(target.block)) return { status: "entry_changed" };
     // Same rules as an edited line (one line, NOTE_MAX, never a copy of the entry's quotes): the reason is read by leads.
     const facts = proposalFacts(target.block);

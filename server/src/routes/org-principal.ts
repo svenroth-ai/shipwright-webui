@@ -4,7 +4,7 @@ import { every } from "hono/combine";
 
 import { checkLeadwrightConfigAgreement, leadwrightChildEnv } from "../core/leadwright-cli-env.js";
 import { readOperatorSecret, type OperatorSecretDeps } from "../core/leadwright-operator-secret.js";
-import { PRINCIPAL_LIMIT, PrincipalError, readPrincipal, writePrincipal, type PrincipalEdit } from "../core/org-principal.js";
+import { PRINCIPAL_LIMIT, PrincipalError, readPrincipal, writePrincipal, type PrincipalEdit, type OrgDocument } from "../core/org-principal.js";
 import { hostAllowlist } from "../external/org/_helpers.js";
 import { refuseWithoutFetchMetadata } from "../lib/operator-route-guard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
@@ -49,15 +49,17 @@ export function registerOrgPrincipalRoute(app: Hono, deps: Deps) {
     return next();
   };
   const guard = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard, operator);
-  app.get(ROUTE, guard, async (c) => {
-    try { return c.json(await readPrincipal(deps.leadsRoot)); }
+  for (const [route, document] of [[ROUTE, "profile"], ["/api/org/sharedprofile", "profile"], ["/api/org/conventions", "conventions"]] as const satisfies readonly [string, OrgDocument][]) {
+  app.get(route, guard, async (c) => {
+    try { return c.json(await readPrincipal(deps.leadsRoot, document)); }
     catch (error) { return failure(c, error); }
   });
-  app.post(ROUTE, guard, bodyLimit({ maxSize: 6 * PRINCIPAL_LIMIT + 1024,
+  app.post(route, guard, bodyLimit({ maxSize: 6 * PRINCIPAL_LIMIT + 1024,
     onError: (c) => c.json({ error: "principal_too_large" }, 413) }), async (c) => {
     const edit = editOf(await c.req.json().catch(() => null));
     if (!edit) return c.json({ error: "principal_invalid" }, 400);
-    try { return c.json(await writePrincipal(deps.leadsRoot, edit)); }
+    try { return c.json(await writePrincipal(deps.leadsRoot, edit, document)); }
     catch (error) { return failure(c, error); }
   });
+  }
 }

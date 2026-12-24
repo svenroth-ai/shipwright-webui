@@ -4,8 +4,8 @@ import { ORG_API } from "./orgApi";
 export type PrincipalDraft = { revision: string | null; before: string; after: string };
 export type PrincipalView = PrincipalDraft & { approved: string };
 
-export async function principalDocument(draft?: PrincipalDraft): Promise<PrincipalView> {
-  const result = await fetch(ORG_API + "/principal", {
+export async function principalDocument(draft?: PrincipalDraft, document: "profile" | "conventions" = "profile"): Promise<PrincipalView> {
+  const result = await fetch(ORG_API + (document === "profile" ? "/sharedprofile" : "/conventions"), {
     cache: "no-store",
     ...(draft && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(draft) }),
   });

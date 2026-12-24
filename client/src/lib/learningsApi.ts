@@ -65,7 +65,7 @@ export const learningKeys = {
 
 const JSON_POST = { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store" as const };
 
-function learningsUrl(id: string, tail: "list" | "fold" | "edit" | "remove"): string {
+function learningsUrl(id: string, tail: "list" | "fold" | "edit" | "remove" | "reconcile"): string {
   return `${ORG_API}/leads/${encodeURIComponent(id)}/learnings/${tail}`;
 }
 
@@ -77,6 +77,12 @@ export async function fetchLearningList(id: string): Promise<LearningListView> {
   const r = await fetch(learningsUrl(id, "list"), { ...JSON_POST, body: "{}" });
   if (!r.ok) throw await decodeApiError(r);
   return (await r.json()) as LearningListView;
+}
+
+export async function reconcileLearnings(id: string): Promise<{ promoted: number; pending: number }> {
+  const r = await fetch(learningsUrl(id, "reconcile"), { ...JSON_POST, body: "{}" });
+  if (!r.ok) throw await decodeApiError(r);
+  return await r.json() as { promoted: number; pending: number };
 }
 
 /** `POST /api/org/leads/:id/learnings/fold` — folds exactly the list the operator saw (`listHash`). */

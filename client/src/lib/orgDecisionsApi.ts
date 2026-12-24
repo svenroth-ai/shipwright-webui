@@ -148,7 +148,7 @@ export async function fetchProposedDecisions(): Promise<ProposedDecisionsResult>
 }
 
 export type CountersignResult =
-  | { ok: true; alreadyCountersigned: boolean; number: number; adr: string; /** the operator's own line was logged */ edited: boolean; /** this request named a line other than the logged one (already countersigned) */ loggedLineDiffers?: boolean }
+  | { ok: true; alreadyCountersigned: boolean; number: number; adr: string; decisionLabel?: string; learningRecovery?: "complete" | "pending"; /** the operator's own line was logged */ edited: boolean; /** this request named a line other than the logged one (already countersigned) */ loggedLineDiffers?: boolean }
   | { ok: false; reason: "line-rejected"; code: string }
   | { ok: false; reason: "not-found" }
   | { ok: false; reason: "duplicate"; count: number; /** an earlier, different version of this proposal is already logged under this ADR */ loggedAdr?: string }
@@ -208,7 +208,7 @@ export async function countersignDecision(
   }
   const { adr, number } = body;
   if (requireConfirmation && (body.countersigned !== true || typeof number !== "number" ||
-      !Number.isSafeInteger(number) || number < 1 || adr !== "ADR-" + String(number).padStart(4, "0"))) {
+      !Number.isSafeInteger(number) || !(number >= 1 && adr === "ADR-" + String(number).padStart(4, "0") || number === 0 && typeof adr === "string" && /^D[0-9A-F]{32}$/.test(adr)))) {
     throw new ApiError("countersign_unconfirmed", r.status, {});
   }
   return {
@@ -216,7 +216,9 @@ export async function countersignDecision(
     alreadyCountersigned: body.alreadyCountersigned === true,
     number: typeof body.number === "number" ? body.number : 0,
     adr: typeof body.adr === "string" ? body.adr : "",
+    ...(typeof body.decisionLabel === "string" && typeof body.adr === "string" && /^D[0-9A-F]{8,32}$/.test(body.decisionLabel) && body.adr.startsWith(body.decisionLabel) ? { decisionLabel: body.decisionLabel } : {}),
     edited: body.edited === true,
+    ...(body.learningRecovery === "complete" || body.learningRecovery === "pending" ? { learningRecovery: body.learningRecovery } : {}),
     loggedLineDiffers: body.loggedLineDiffers === true,
   };
 }

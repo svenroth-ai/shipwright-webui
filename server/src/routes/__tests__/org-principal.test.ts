@@ -51,7 +51,7 @@ it("leaves an absent profile alone until an explicit create, then refuses a seco
   expect(created.status).toBe(200);
   expect(await created.json()).toMatchObject({ before: "# Profile\n", revision: expect.stringMatching(/^[a-f0-9]{64}$/) });
   expect((await post(blank)).status).toBe(412);
-  expect(await readFile(file, "utf8")).toBe(blank.before);
+  expect(await readFile(path.join(lead, "sharedprofile.md"), "utf8")).toBe(blank.before);
 });
 
 // @covers FR-01.71
@@ -66,7 +66,8 @@ it("preserves the operator-approved section byte for byte and refuses a stale re
   expect((await post({ ...body, before: approved })).status).toBe(422);
   expect((await post({ ...body, after: "would enter the protected section" })).status).toBe(422);
   expect((await post(body)).status).toBe(200);
-  expect(await readFile(file, "utf8")).toBe("# New title\r\n" + approved + next);
+  expect(await readFile(path.join(lead, "sharedprofile.md"), "utf8")).toBe("# New title\r\n" + approved + next);
+  await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
   expect((await post(body)).status).toBe(412);
 });
 
@@ -137,4 +138,17 @@ it.skipIf(process.platform === "win32")("never reads or overwrites a linked prof
   expect((await get()).status).toBe(403);
   expect((await post(blank)).status).toBe(403);
   expect(await readFile(outside, "utf8")).toBe("Private");
+});
+
+// @covers FR-01.71
+it("refuses a profile migration when both names exist and preserves both files", async () => {
+  const { get, post } = fixture();
+  const canonical = path.join(lead, "sharedprofile.md");
+  await writeFile(file, "Legacy preferences.\n");
+  const current = await (await get()).json();
+  await writeFile(canonical, "Independent profile.\n");
+  expect((await get()).status).toBe(412);
+  expect((await post({ ...blank, revision: current.revision })).status).toBe(412);
+  expect(await readFile(file, "utf8")).toBe("Legacy preferences.\n");
+  expect(await readFile(canonical, "utf8")).toBe("Independent profile.\n");
 });

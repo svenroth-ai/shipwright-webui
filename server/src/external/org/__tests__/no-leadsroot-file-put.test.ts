@@ -122,7 +122,7 @@ describe("WU 14C — what the kept file PUT can still write", () => {
 
   // @covers FR-01.71
   it("its allowlist is exactly the five shared organisation documents, none of them an assistant's file", () => {
-    expect(ORG_ALLOWLIST_LITERALS.map((l) => l.path).sort()).toEqual(["AGENTS.md", "conventions.md", "decision_log.md", "decisions-proposed.md", "principal.md"]);
+    expect(ORG_ALLOWLIST_LITERALS.map((l) => l.path).sort()).toEqual(["AGENTS.md", "conventions.md", "decision_log.md", "decisions-proposed.md", "principal.md", "sharedprofile.md"]);
   });
 
   // @covers FR-01.71

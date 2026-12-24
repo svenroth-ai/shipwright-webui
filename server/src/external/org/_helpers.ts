@@ -18,6 +18,8 @@
  */
 
 import { timingSafeEqual, createHash } from "node:crypto";
+import { lstatSync } from "node:fs";
+import { join } from "node:path";
 import type { MiddlewareHandler } from "hono";
 
 import { pathGuard } from "../../core/path-guard.js";
@@ -127,6 +129,7 @@ export const ORG_ALLOWLIST_LITERALS: ReadonlyArray<{
   { path: "conventions.md", kind: "conventions" },
   { path: "decision_log.md", kind: "decision_log" },
   { path: "principal.md", kind: "principal" },
+  { path: "sharedprofile.md", kind: "principal" },
   { path: "AGENTS.md", kind: "agents" },
   { path: "decisions-proposed.md", kind: "decisions_proposed" },
 ];
@@ -180,6 +183,19 @@ export function resolveOrgAllowlistedTarget(
 
   const literal = ORG_ALLOWLIST_LITERALS.find((l) => l.path === normalizedRel);
   if (literal) {
+    if (literal.kind === "principal") {
+      const candidates = ["sharedprofile.md", "principal.md"].map((name) => join(leadsRoot, name));
+      try {
+        const present = candidates.filter((file) => {
+          try { lstatSync(file); return true; }
+          catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
+        });
+        if (present.length > 1) return { ok: false, reason: "not_allowlisted" };
+        return { ok: true, absolute: present[0] ?? guard.absolute, kind: literal.kind };
+      } catch {
+        return { ok: false, reason: "not_allowlisted" };
+      }
+    }
     return { ok: true, absolute: guard.absolute, kind: literal.kind };
   }
 

@@ -32,9 +32,9 @@ const adrLabel = (n: number) => `ADR-${String(n).padStart(4, "0")}`;
 export function rejectFailureStatus(result: Exclude<RejectResult, { ok: true }>): EntryStatus {
   switch (result.reason) {
     case "duplicate": return { kind: "duplicate", count: result.count };
-    case "already-countersigned": return { kind: "done", alreadyCountersigned: true, adr: adrLabel(result.adr) };
+    case "already-countersigned": return { kind: "done", alreadyCountersigned: true, adr: result.decisionId ?? adrLabel(result.adr) };
     case "audit-pending":
-      return { kind: "blocked", message: `Logged as ${adrLabel(result.adr)}, but its audit record is missing - fix the lead's audit file, then use Countersign to finish. Nothing was rejected.` };
+      return { kind: "blocked", message: `Logged as ${result.decisionId ?? adrLabel(result.adr)}, but its audit record is missing - fix the lead's audit file, then use Countersign to finish. Nothing was rejected.` };
     case "lead-unknown": return { kind: "blocked", message: "Can't reject: this lead has no folder." };
     case "entry-changed": return { kind: "blocked", message: CHANGED };
     case "reason-rejected": return { kind: "blocked", message: REASON_PROBLEMS[result.code] ?? "The reason was not accepted. Nothing was rejected." };

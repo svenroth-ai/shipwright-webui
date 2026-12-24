@@ -67,7 +67,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
             <AssistantJob view={view} />
             <AssistantWaiting id={view.id} />
             <AssistantDoingNow id={view.id} />
-            <AssistantLearned id={view.id} skill={view.skill} />
+            <AssistantLearned id={view.id} skill={view.bundledObserver ? undefined : view.skill} />
             <AssistantFinished view={view} />
           </div>
           <div className="assistant-col">

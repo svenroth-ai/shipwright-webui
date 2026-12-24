@@ -16,7 +16,7 @@ export function LearningSourceSummary({ source }: { source: SourceRef }) {
     case "event":
       return <>Journal event</>;
     case "decision":
-      return <>Operator note · ADR-{source.adr}</>;
+      return <>Operator note · {source.adr.startsWith("D") ? source.adr : "ADR-" + source.adr}</>;
     case "rejected":
       return <>Operator rejection<SourceDate time={source.time} /></>;
     case "unknown":

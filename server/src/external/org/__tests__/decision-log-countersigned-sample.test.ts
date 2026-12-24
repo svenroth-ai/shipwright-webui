@@ -66,8 +66,8 @@ describe("pinned countersigned decision_log.md sample (cross-repo contract)", ()
   it("the decision-record reader reads both notes back and cites them", () => {
     writeFileSync(path.join(root, "decision_log.md"), readFileSync(FIXTURE, "utf8"));
     const log = readFileSync(FIXTURE, "utf8");
-    expect(decisionNote(log, "1")).toBe(LEARNING_NOTE);
-    expect(decisionNote(log, "0002")).toBe("Agreed in the Monday sync, keep it short and name the owner.");
-    expect(resolveRecordEvidence({ leadsRoot: root }, "decision:ADR-0002", "keep it short and name the owner")).toMatchObject({ status: "confirmed" });
+    expect(decisionNote(log, "DABABABABABABABABABABABABABABABAB")).toBe(LEARNING_NOTE);
+    expect(decisionNote(log, "DF1270D9B4EC9FF9AA23E0C936019FC63")).toBe("Agreed in the Monday sync, keep it short and name the owner.");
+    expect(resolveRecordEvidence({ leadsRoot: root }, "decision:DF1270D9B4EC9FF9AA23E0C936019FC63", "keep it short and name the owner")).toMatchObject({ status: "confirmed" });
   });
 });

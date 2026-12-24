@@ -74,7 +74,7 @@ describe("resolveOrgAllowlistedTarget", () => {
   const root = path.join(os.tmpdir(), "org-route-leads-test-fixture");
 
   it("counts off exactly six allowed target kinds (five literals + charter pattern)", () => {
-    expect(ORG_ALLOWLIST_LITERALS.length).toBe(5);
+    expect(ORG_ALLOWLIST_LITERALS.length).toBe(6);
     const kinds = new Set(ORG_ALLOWLIST_LITERALS.map((l) => l.kind));
     kinds.add("charter");
     expect(kinds.size).toBe(6);

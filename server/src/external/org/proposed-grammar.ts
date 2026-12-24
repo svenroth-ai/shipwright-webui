@@ -28,7 +28,7 @@ export const LEAD_ID_RE = /^[a-z0-9][a-z0-9-]*$/; // same rule as the countersig
 export const LEAD_BULLET_RE = /^-[ \t]*\*\*Lead:\*\*([^\r\n]*)\r?$/;
 export const EVIDENCE_BULLET_RE = /^-[ \t]*\*\*Evidence:\*\*([^\r\n]*)\r?$/;
 export const FENCE_LABEL_PREFIX = "[FENCED DATA";
-const LOGGED_HEADER_LINE_RE = /^## ADR-\d{4,} \[/;
+const LOGGED_HEADER_LINE_RE = /^## (?:ADR-\d{4,}|D[0-9A-F]{32}) \[/;
 const PROPOSAL_MARKER_RE = /^<!--[ \t]*proposal:/; // only countersign writes it (the log's block fingerprint)
 export const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/; // same rule as the countersign route
 
@@ -77,7 +77,7 @@ export type FenceFileKind = "proposed" | "logged";
 
 const OWNER_RE: Record<FenceFileKind, RegExp> = {
   proposed: /^## (Proposed \S+ — |\[[^\]]+\] )/, // daemon form, or a WebUI-form header that has a marker above
-  logged: /^## ADR-\d{4,} \[/,
+  logged: /^## (?:ADR-\d{4,}|D[0-9A-F]{32}) \[/,
 };
 
 /** logged: a masked region must never swallow another entry's owner header. */

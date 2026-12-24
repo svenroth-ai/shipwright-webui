@@ -43,6 +43,7 @@ import { DocumentMarkdown } from "../../external/SmartViewer/DocumentMarkdown";
 import { SkillEvolutionButton } from "./SkillEvolution";
 import { LearningImprovement } from "./SkillImprovement";
 import { LearningSkillButton } from "./LearningSkill";
+import { reconcileLearnings } from "../../../lib/learningsApi";
 import { AssistantLearnedLine, learningLineWords } from "./AssistantLearnedLine";
 import { Sheet, SheetNote } from "./assistantBits";
 
@@ -95,6 +96,14 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
   const list = useQuery({ queryKey: learningKeys.list(id), queryFn: () => fetchLearningList(id), retry: false, staleTime: 30_000 });
   const [done, setDone] = useState<string | null>(null);
   const [lineDone, setLineDone] = useState<string | null>(null);
+  const recovery = useMutation({
+    mutationFn: () => reconcileLearnings(id),
+    onSuccess: async (reply) => {
+      setDone(reply.pending > 0 ? "Some confirmed learnings still need attention." : "Confirmed learnings are up to date.");
+      await Promise.all([qc.invalidateQueries({ queryKey: learningKeys.all(id) }), qc.invalidateQueries({ queryKey: ["org", "shared-doc", "sharedprofile.md"] }), qc.invalidateQueries({ queryKey: ["org", "principal"] })]);
+    },
+    onError: () => setDone("Couldn't recover confirmed learnings. Try again."),
+  });
   // Successful saves per line number: closes that line's editor (also when Leadwright kept the same hash).
   const [saves, setSaves] = useState<Record<number, number>>({});
 
@@ -160,6 +169,10 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
 
   return (
     <Sheet title="What it learned" caption={caption} testId="assistant-learned">
+      <div className="org-row org-actions">
+        <button type="button" className="btn-outline btn-row-level" disabled={recovery.isPending || !idle}
+          onClick={() => recovery.mutate()}>{recovery.isPending ? "Recovering…" : "Recover confirmed learnings"}</button>
+      </div>
       {list.isPending ? (
         <SheetNote testId="assistant-learned-loading">Loading…</SheetNote>
       ) : data === undefined ? (
@@ -204,7 +217,7 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
         >
           {fold.isPending ? "Marking as reviewed…" : "Mark as reviewed"}
         </button>
-        <span>This records your review and leaves the skill as it is. To change guidance, use the separate skill editor and its skill check. Put deterministic rules in code.</span>
+        <span>{skill ? "This records your review and leaves the skill as it is. To change guidance, use the separate skill editor and its skill check. Put deterministic rules in code." : "This records your review. You can create a skill from confirmed learnings when you are ready."}</span>
       </div>
       {(fold.isError || done !== null) && (
         <p

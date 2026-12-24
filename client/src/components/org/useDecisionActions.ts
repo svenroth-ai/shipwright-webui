@@ -23,6 +23,8 @@ import { RECORD_EVIDENCE_KEY } from "../../lib/orgRecordEvidenceApi";
 import { buildEntryView } from "../../lib/orgProposedView";
 import { blockDigest } from "../../lib/orgBlockDigest";
 import { pluginReviewOf } from "../../lib/orgPluginReview";
+import { isLearningEntry } from "./DecisionEntryDetail";
+import { learningKeys, reconcileLearnings } from "../../lib/learningsApi";
 import type { EntryStatus } from "./DecisionEntryRow";
 import { beginDecision, finishDecision } from "./decisionDrafts";
 import { LINE_PROBLEMS, CHANGED, UNWRITABLE, rejectFailureStatus, rejectNotice } from "./decisionMessages";
@@ -105,8 +107,21 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
       const result = review || edited ? await countersignDecision(...request, true) : await countersignDecision(...request);
       if (result.ok) {
         resolved = true;
-        settle(key, entry, { kind: "done", alreadyCountersigned: result.alreadyCountersigned, adr: result.adr, edited: result.edited, loggedLineDiffers: result.loggedLineDiffers,
+        settle(key, entry, { kind: "done", alreadyCountersigned: result.alreadyCountersigned, adr: result.decisionLabel ? `Decision ${result.decisionLabel}` : result.adr, edited: result.edited, loggedLineDiffers: result.loggedLineDiffers,
           approvedLine: result.edited && !result.loggedLineDiffers ? line : undefined });
+        if (!review && isLearningEntry(entry.block)) {
+          try {
+            if (result.learningRecovery === "pending") setNotice("Decision approved. Some learnings still need to be recovered from the assistant’s page.");
+            const reconciliation = result.learningRecovery === undefined ? await reconcileLearnings(entry.leadId) : { pending: 0 };
+            if (reconciliation.pending > 0) setNotice("Decision approved. Some learnings still need to be recovered from the assistant's page.");
+          } catch {
+            setNotice("Decision approved. Its learning is still awaiting recovery from the assistant's page.");
+          }
+          void queryClient.invalidateQueries({ queryKey: learningKeys.all(entry.leadId) });
+          void queryClient.invalidateQueries({ queryKey: learningKeys.reminders });
+          void queryClient.invalidateQueries({ queryKey: ["org", "shared-doc", "sharedprofile.md"] });
+          void queryClient.invalidateQueries({ queryKey: ["org", "principal"] });
+        }
         // Both surfaces observe the same countersign action's effect: refresh the proposed list (the entry is
         // gone) and the decision_log.md tile (the new entry is there), without the PO re-opening either.
         await Promise.all([refreshProposals(), queryClient.invalidateQueries({ queryKey: ["org", "shared-doc", "decision_log.md"] }), queryClient.invalidateQueries({ queryKey: RECORD_EVIDENCE_KEY })]);

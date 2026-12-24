@@ -135,14 +135,14 @@ describe("countersign - both forms move exactly once", () => {
   // @covers FR-01.71
   it("daemon-header entry: moves once, marker leaves with it, neighbour untouched", async () => {
     writeFileSync(proposed(), DAEMON_SAMPLE);
-    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual(expect.objectContaining({ status: "countersigned", number: 1 }));
-    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "already_countersigned", number: 1 });
+    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual(expect.objectContaining({ status: "countersigned", number: 0, decisionId: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C" }));
+    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "already_countersigned", number: 0, decisionId: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C", decisionLabel: "D3F9A1C0E" });
 
     const left = readFileSync(proposed(), "utf8");
     expect(left).not.toContain("use-weekly-digest-for-status");
     expect(left.startsWith("<!-- decisionKey: keep-reviews-under-two-days -->\n## Proposed " + T2)).toBe(true);
     const log = readFileSync(logged(), "utf8");
-    expect(log.match(/^## ADR-/gm)).toHaveLength(1);
+    expect(log.match(/^## D[0-9A-F]{32}/gm)).toHaveLength(1);
     expect(parseProposedEntries(left).map((e) => e.timestamp)).toEqual([T2]);
   });
 
@@ -152,16 +152,16 @@ describe("countersign - both forms move exactly once", () => {
     await performCountersign({ leadsRoot }, T1, "acme-lead");
     // simulate the residual: the entry is still in the proposed file
     writeFileSync(proposed(), DAEMON_SAMPLE);
-    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "already_countersigned", number: 1 });
+    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "already_countersigned", number: 0, decisionId: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C", decisionLabel: "D3F9A1C0E" });
     expect(parseProposedEntries(readFileSync(proposed(), "utf8")).map((e) => e.timestamp)).toEqual([T2]);
-    expect(readFileSync(logged(), "utf8").match(/^## ADR-/gm)).toHaveLength(1);
+    expect(readFileSync(logged(), "utf8").match(/^## D[0-9A-F]{32}/gm)).toHaveLength(1);
   });
 
   // @covers FR-01.71
   it("mixed document: countersigning the middle (daemon) entry removes only its block + marker", async () => {
     const [first, second] = parseProposedEntries(DAEMON_SAMPLE);
     writeFileSync(proposed(), WEBUI_ENTRY + "\n" + first.block + second.block);
-    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual(expect.objectContaining({ status: "countersigned", number: 1 }));
+    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual(expect.objectContaining({ status: "countersigned", number: 0, decisionId: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C" }));
     const left = readFileSync(proposed(), "utf8");
     expect(parseProposedEntries(left).map((e) => e.timestamp)).toEqual(["2026-08-17T09:00:00.000Z", T2]);
     expect(left).toContain("<!-- decisionKey: keep-reviews-under-two-days -->");
@@ -174,17 +174,17 @@ describe("countersign - both forms move exactly once", () => {
     await performCountersign({ leadsRoot }, T1, "acme-lead");
     // the same (timestamp, lead) re-appears in WebUI form with different text: conflict, not a second number
     writeFileSync(proposed(), `## [${T1}] acme-lead\n\ndifferent text\n`);
-    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "duplicate_identity", count: 2, loggedNumber: 1 });
-    expect(readFileSync(logged(), "utf8").match(/^## ADR-/gm)).toHaveLength(1);
+    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "duplicate_identity", count: 2, loggedNumber: 0, loggedDecisionId: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C" });
+    expect(readFileSync(logged(), "utf8").match(/^## D[0-9A-F]{32}/gm)).toHaveLength(1);
   });
 
   // @covers FR-01.71
   it("CRLF file: countersigns once, retry matches (header and marker lines LF-terminated, as before)", async () => {
     writeFileSync(proposed(), DAEMON_SAMPLE.replace(/\n/g, "\r\n"));
-    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual(expect.objectContaining({ status: "countersigned", number: 1 }));
+    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual(expect.objectContaining({ status: "countersigned", number: 0, decisionId: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C" }));
     const log = readFileSync(logged(), "utf8");
-    expect(log.startsWith(`## ADR-0001 [${T1}] acme-lead\n<!-- decisionKey: use-weekly-digest-for-status -->\n`)).toBe(true);
-    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "already_countersigned", number: 1 });
+    expect(log.startsWith(`## D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C [${T1}] acme-lead\n<!-- decisionKey: use-weekly-digest-for-status -->\n`)).toBe(true);
+    expect(await performCountersign({ leadsRoot }, T1, "acme-lead")).toEqual({ status: "already_countersigned", number: 0, decisionId: "D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C", decisionLabel: "D3F9A1C0E" });
   });
 
   // @covers FR-01.71

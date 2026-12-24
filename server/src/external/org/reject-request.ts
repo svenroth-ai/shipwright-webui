@@ -83,14 +83,14 @@ export async function handleRejectRequest(
           error: "countersign_audit_pending",
           timestamp,
           leadId,
-          number: outcome.number,
+          number: outcome.number, ...(outcome.decisionId ? { decisionId: outcome.decisionId } : {}),
           message: "Logged, but the audit record is missing: fix the lead's audit file, then countersign again to finish",
         },
       };
     case "already_countersigned":
       return {
         status: 409,
-        body: { error: "already_countersigned", timestamp, leadId, number: outcome.number },
+        body: { error: "already_countersigned", timestamp, leadId, number: outcome.number, ...(outcome.decisionId ? { decisionId: outcome.decisionId } : {}) },
       };
     default:
       return {

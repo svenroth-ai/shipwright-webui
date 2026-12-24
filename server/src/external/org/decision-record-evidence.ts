@@ -104,7 +104,7 @@ export function rejectedReasons(text: string, ts: string, leadId: string): strin
 
 // ---- port of leadwright lib/decision-log-blocks.ts (the note part) ----
 
-const ADR_HEADING_RE = /^## ADR-(\d{1,9}) \[([^\]]+)\] ([a-z0-9][a-z0-9-]*)$/;
+const ADR_HEADING_RE = /^## (ADR-\d{1,9}|D[0-9A-F]{32}) \[([^\]]+)\] ([a-z0-9][a-z0-9-]*)$/;
 const PROPOSAL_MARKER_RE = /^<!--[ \t]*proposal:[ \t]*[0-9a-f]{32}[ \t]*-->$/;
 const NOTE_PREFIX = "- Note: ";
 
@@ -117,7 +117,7 @@ function decisionLogBlocks(text: string): { adr: string; body: string[] }[] {
   const blocks: { adr: string; body: string[] }[] = [];
   starts.forEach((start, n) => {
     const m = ADR_HEADING_RE.exec(lines[start]);
-    if (m !== null) blocks.push({ adr: m[1], body: lines.slice(start + 1, starts[n + 1] ?? lines.length) });
+    if (m !== null) blocks.push({ adr: m[1].replace(/^ADR-/, ""), body: lines.slice(start + 1, starts[n + 1] ?? lines.length) });
   });
   return blocks;
 }

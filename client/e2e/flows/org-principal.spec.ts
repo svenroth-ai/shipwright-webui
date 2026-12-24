@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 import { overflow } from "../helpers/settings-measure";
 
 const root = guardedLeadsRoot();
-const file = path.join(root, "principal.md");
+const file = path.join(root, "sharedprofile.md");
 const protectedText = "## Learnings approved by the operator\n\n- Prefer short release notes.\n";
 
 for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180, 820, true], [1440, 900, false]] as const) {
@@ -23,6 +23,43 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
     });
 
     test.afterEach(() => removeLeadsPath(root));
+
+    test("migrates the legacy profile, edits working practices and displays concise chronological decisions", async ({ page }, info) => {
+      const legacy = path.join(root, "principal.md");
+      writeFileSync(legacy, "# Personal preferences\nUse short sentences.\n\n" + protectedText);
+      writeFileSync(path.join(root, "conventions.md"), "# Working practices\nReview drafts with the owner.\n");
+      writeFileSync(path.join(root, "decision_log.md"),
+        "## D78C44D47000000000000000000000000 [2026-12-22T09:00:00Z] planner\n\n- Publish the final draft.\n\n" +
+        "## ADR-0001 [2026-12-20T09:00:00Z] planner\n<!-- proposal: 78c44d47111111111111111111111111 -->\n\n- Review the outline first.\n");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("**/api/org/assistants/daemon", (route) => route.fulfill({ json: { status: "stopped" } }));
+      await page.goto("/org");
+      await page.getByTestId("org-principal-edit").click();
+      const dialog = page.getByTestId("org-principal-editor");
+      await expect(dialog.getByRole("textbox", { name: "Profile text" })).toHaveValue("# Personal preferences\nUse short sentences.\n\n");
+      await dialog.getByRole("textbox", { name: "Profile text" }).fill("# Personal preferences\nWrite clearly.\n\n");
+      await dialog.getByRole("button", { name: "Save profile" }).click();
+      await expect(dialog).toBeHidden();
+      expect(existsSync(legacy)).toBe(false);
+      expect(readFileSync(file, "utf8")).toContain(protectedText);
+      await page.getByTestId("org-conventions-edit").click();
+      const practices = dialog.getByRole("textbox", { name: "Working practices" });
+      await expect(practices).toHaveValue("# Working practices\nReview drafts with the owner.\n");
+      await practices.fill("# Working practices\nReview drafts together.\n");
+      await expect(dialog.getByRole("button", { name: "Save practices" })).toBeEnabled();
+      expect(await overflow(page)).toEqual([]);
+      await page.screenshot({ path: info.outputPath("working-practices.png"), animations: "disabled" });
+      await dialog.getByRole("button", { name: "Save practices" }).click();
+      await expect(dialog).toBeHidden();
+      expect(readFileSync(path.join(root, "conventions.md"), "utf8")).toContain("Review drafts together.");
+      await page.getByTestId("org-shared-doc-view-decision_log.md").click();
+      const viewer = page.getByTestId("org-doc-viewer-modal");
+      await expect(viewer.getByRole("heading", { name: "Decision D78C44D471" })).toBeVisible();
+      await expect(viewer.getByRole("heading", { name: "Decision D78C44D470" })).toBeVisible();
+      const labels = await viewer.getByRole("heading", { name: /^Decision D/ }).allTextContents();
+      expect(labels).toEqual(["Decision D78C44D471", "Decision D78C44D470"]);
+      await page.screenshot({ path: info.outputPath("decisions.png"), animations: "disabled" });
+    });
 
     test("creates the optional profile and preserves a later approved learning", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -88,7 +125,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await expect(dialog).toBeHidden();
       await expect(page.getByTestId("org-principal-discard")).toHaveCount(0);
       expect(readFileSync(file, "utf8")).toBe("# Studio profile\n\nUse plain language.\n\n" + protectedText + "\n## Details\n\nUse loose checklists.\n");
-      await page.getByTestId("org-shared-doc-view-principal.md").click();
+      await page.getByTestId("org-shared-doc-view-sharedprofile.md").click();
       await expect(page.getByTestId("org-doc-viewer-modal")).toContainText("Use plain language.");
     });
   });

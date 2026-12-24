@@ -51,7 +51,9 @@
  */
 
 import type { Hono } from "hono";
-import { lstatSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { lock } from "proper-lockfile";
 
 import {
   resolveOrgAllowlistedTarget,
@@ -180,6 +182,20 @@ export async function orgFileWriteCore(
         return { status: 403, body: { error: "symlink_forbidden", path: err.path } };
       }
       throw err;
+    }
+  } else if (target.kind === "conventions") {
+    // The dedicated working-practices editor and the existing external PUT
+    // must serialize the same document. Never bootstrap it through this route.
+    let canonical: string;
+    try { canonical = join(realpathSync(leadsRoot), "conventions.md"); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { status: 404, body: { error: "not_found", path: relpath } }; throw error; }
+    const marker = lstatSync(canonical + ".lock", { throwIfNoEntry: false });
+    if (marker && !marker.isDirectory()) return { status: 403, body: { error: "symlink_forbidden", path: relpath } };
+    const release = await lock(canonical, { realpath: false, stale: 300_000, update: 1000 });
+    try {
+      outcome = performWrite(target.absolute, leadsRoot, relpath, body, ifMatch, lstat);
+    } finally {
+      await release();
     }
   } else {
     outcome = performWrite(target.absolute, leadsRoot, relpath, body, ifMatch, lstat);

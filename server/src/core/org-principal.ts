@@ -17,11 +17,14 @@ export class PrincipalError extends Error {
 }
 
 type FileSnapshot = { revision: string; text: string; stat: BigIntStats };
+export type OrgDocument = "profile" | "conventions";
+
 type PrincipalParts = { before: string; approved: string; after: string };
 export type PrincipalView = PrincipalParts & { revision: string | null };
 export type PrincipalEdit = Pick<PrincipalView, "revision" | "before" | "after">;
 
-function parts(text: string): PrincipalParts {
+function parts(text: string, document: OrgDocument): PrincipalParts {
+  if (document === "conventions") return { before: text, approved: "", after: "" };
   const rows = [...text.matchAll(/[^\n]*(?:\n|$)/g)];
   const headings = rows.filter((row) => row[0].trimEnd() === LEARNINGS);
   if (headings.length > 1) throw new PrincipalError("principal_invalid");
@@ -32,11 +35,11 @@ function parts(text: string): PrincipalParts {
   return { before: text.slice(0, start), approved: text.slice(start, end), after: text.slice(end) };
 }
 
-function view(snapshot: FileSnapshot | null): PrincipalView {
-  return { revision: snapshot?.revision ?? null, ...parts(snapshot?.text ?? "") };
+function view(snapshot: FileSnapshot | null, document: OrgDocument): PrincipalView {
+  return { revision: snapshot?.revision ?? null, ...parts(snapshot?.text ?? "", document) };
 }
 
-async function targetOf(leadsRoot: string) {
+async function targetOf(leadsRoot: string, document: OrgDocument) {
   // Resolve only the server-configured root. The document name is never client input.
   const root = await realpath(leadsRoot);
   const stat = await lstat(root, { bigint: true });
@@ -46,7 +49,27 @@ async function targetOf(leadsRoot: string) {
       throw new PrincipalError("principal_path_unsafe");
     }
   };
-  return { file: path.join(root, "principal.md"), verifyRoot };
+  const choose = async () => {
+    if (document === "conventions") return path.join(root, "conventions.md");
+    const names = ["sharedprofile.md", "principal.md"];
+    const present = await Promise.all(names.map(async (name) => {
+      const file = path.join(root, name);
+      const info = await lstat(file).catch((error: unknown) => {
+        if (errorCode(error) === "ENOENT") return null;
+        throw error;
+      });
+      if (info && (!info.isFile() || info.nlink !== 1)) throw new PrincipalError("principal_path_unsafe");
+      return info ? file : null;
+    }));
+    if (present[0] && present[1]) throw new PrincipalError("principal_conflict");
+    return present[0] ?? present[1] ?? path.join(root, names[0]!);
+  };
+  const file = await choose();
+  const verifyTarget = async () => {
+    await verifyRoot();
+    if (await choose() !== file) throw new PrincipalError("principal_conflict");
+  };
+  return { file, verifyRoot, verifyTarget };
 }
 
 async function read(file: string): Promise<FileSnapshot | null> {
@@ -100,30 +123,30 @@ async function read(file: string): Promise<FileSnapshot | null> {
   }
 }
 
-export async function readPrincipal(leadsRoot: string): Promise<PrincipalView> {
-  const target = await targetOf(leadsRoot);
-  await target.verifyRoot();
+export async function readPrincipal(leadsRoot: string, document: OrgDocument = "profile"): Promise<PrincipalView> {
+  const target = await targetOf(leadsRoot, document);
+  await target.verifyTarget();
   const snapshot = await read(target.file);
-  await target.verifyRoot();
-  return view(snapshot);
+  await target.verifyTarget();
+  return view(snapshot, document);
 }
 
-function assemble(current: PrincipalView, edit: PrincipalEdit): string {
+function assemble(current: PrincipalView, edit: PrincipalEdit, document: OrgDocument): string {
   let before = edit.before;
   if (current.approved && before && !before.endsWith("\n")) {
     before += current.approved.includes("\r\n") ? "\r\n" : "\n";
   }
   const candidate = before + current.approved + edit.after;
-  if ((!current.approved && edit.after) || parts(candidate).approved !== current.approved ||
+  if ((!current.approved && edit.after) || parts(candidate, document).approved !== current.approved ||
       candidate.includes("\0") || (current.revision === null && !candidate.trim())) throw new PrincipalError("principal_invalid");
   if (Buffer.byteLength(candidate) > PRINCIPAL_LIMIT) throw new PrincipalError("principal_too_large");
   return candidate;
 }
 
-export async function writePrincipal(leadsRoot: string, edit: PrincipalEdit): Promise<PrincipalView> {
-  const target = await targetOf(leadsRoot);
-  const { file, verifyRoot } = target;
-  await verifyRoot();
+export async function writePrincipal(leadsRoot: string, edit: PrincipalEdit, document: OrgDocument = "profile"): Promise<PrincipalView> {
+  const target = await targetOf(leadsRoot, document);
+  const { file, verifyRoot, verifyTarget } = target;
+  await verifyTarget();
   // The existing file is checked before taking the lock. Missing is a valid precondition.
   await read(file);
   const marker = await lstat(file + ".lock").catch((error: unknown) => {
@@ -139,15 +162,26 @@ export async function writePrincipal(leadsRoot: string, edit: PrincipalEdit): Pr
       if (errorCode(error) === "ELOCKED") throw new PrincipalError("principal_busy");
       throw error;
     });
+  const migration = document === "profile" && path.basename(file) === "principal.md" ? path.join(path.dirname(file), "sharedprofile.md") : null;
+  let releaseMigration: (() => Promise<void>) | undefined;
   const temp = file + "." + randomUUID() + ".tmp";
   let staged = false;
   try {
-    await verifyRoot();
+    await verifyTarget();
+    if (migration) {
+      // Keep the legacy lock while reserving the destination. No existing file
+      // is adopted or overwritten; an interrupted publish leaves both for review.
+      const migrationMarker = await lstat(migration + ".lock").catch((error: unknown) => { if (errorCode(error) === "ENOENT") return null; throw error; });
+      if (migrationMarker && !migrationMarker.isDirectory()) throw new PrincipalError("principal_path_unsafe");
+      releaseMigration = await lock(migration, { realpath: false, stale: 300_000, update: 1000,
+        onCompromised: () => { compromised = true; } }).catch(() => { throw new PrincipalError("principal_busy"); });
+      await verifyTarget();
+    }
     const old = await read(file);
-    const current = view(old);
+    const current = view(old, document);
     if (current.revision !== edit.revision) throw new PrincipalError("principal_conflict");
-    const next = assemble(current, edit);
-    if (next === old?.text) return current;
+    const next = assemble(current, edit, document);
+    if (!migration && next === old?.text) return current;
     const output = await open(temp, "wx", old ? Number(old.stat.mode & 0o777n) : 0o600);
     staged = true;
     let identity: BigIntStats;
@@ -157,16 +191,32 @@ export async function writePrincipal(leadsRoot: string, edit: PrincipalEdit): Pr
     } finally {
       await output.close();
     }
-    await verifyRoot();
+    await verifyTarget();
     const latest = await read(file);
-    await verifyRoot();
+    await verifyTarget();
     if (compromised || (latest?.revision ?? null) !== current.revision ||
         (old && latest && !sameFile(old.stat, latest.stat))) throw new PrincipalError("principal_conflict");
     const stagedFile = await lstat(temp, { bigint: true });
     if (!stagedFile.isFile() || stagedFile.nlink !== 1n || !sameFile(stagedFile, identity)) {
       throw new PrincipalError("principal_path_unsafe");
     }
-    if (old) await rename(temp, file);
+    if (migration && old) {
+      if (compromised) throw new PrincipalError("principal_conflict");
+      await link(temp, migration).catch((error: unknown) => {
+        if (errorCode(error) === "EEXIST") throw new PrincipalError("principal_conflict");
+        throw error;
+      });
+      // The new file is durable before the old one is removed. Preserve both
+      // if anything changed; never overwrite/delete a competing version.
+      await verifyRoot();
+      const published = await lstat(migration, { bigint: true });
+      if (!published.isFile() || !sameFile(published, identity)) throw new PrincipalError("principal_conflict");
+      const legacy = await read(file);
+      if (compromised || !legacy || legacy.revision !== old.revision || !sameFile(legacy.stat, old.stat)) {
+        throw new PrincipalError("principal_conflict");
+      }
+      await unlink(file);
+    } else if (old) await rename(temp, file);
     else {
       // Publish create-if-missing exclusively, even if Leadwright just bootstrapped the target.
       await link(temp, file).catch((error: unknown) => {
@@ -174,11 +224,12 @@ export async function writePrincipal(leadsRoot: string, edit: PrincipalEdit): Pr
         throw error;
       });
     }
-    return { revision: createHash("sha256").update(next).digest("hex"), ...parts(next) };
+    return { revision: createHash("sha256").update(next).digest("hex"), ...parts(next, document) };
   } finally {
     try {
       if (staged) { await verifyRoot(); await unlink(temp); }
     } catch { /* A replaced root or an already renamed staging file is left alone. */ }
+    await releaseMigration?.().catch(() => undefined);
     await release().catch(() => undefined);
   }
 }

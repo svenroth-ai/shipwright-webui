@@ -1,0 +1,1 @@
+Confirmed learning decisions can be recovered without a daemon wake. Organisation documents now include editable shared working practices and a shared profile with safe legacy migration. Decision labels are concise while exact references remain available.

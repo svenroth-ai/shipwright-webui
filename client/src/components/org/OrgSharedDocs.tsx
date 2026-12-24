@@ -23,7 +23,7 @@ interface Tile {
   path: string;
   label: string;
   meta: string;
-  renderAs: "markdown" | "json";
+  renderAs: "markdown" | "json" | "decisions";
   fetcher: () => Promise<string>;
 }
 
@@ -42,22 +42,22 @@ const TILES: Tile[] = [
   {
     path: "conventions.md",
     label: "conventions.md",
-    meta: "Shared conventions",
+    meta: "Shared working practices",
     renderAs: "markdown",
     fetcher: () => fetchOrgFileText("conventions.md"),
   },
   {
-    path: "principal.md",
-    label: "principal.md",
-    meta: "Principal profile",
+    path: "sharedprofile.md",
+    label: "sharedprofile.md",
+    meta: "Shared profile",
     renderAs: "markdown",
-    fetcher: () => fetchOrgFileText("principal.md"),
+    fetcher: () => fetchOrgFileText("sharedprofile.md"),
   },
   {
     path: "decision_log.md",
     label: "decision_log.md",
-    meta: "Decision log",
-    renderAs: "markdown",
+    meta: "Decisions",
+    renderAs: "decisions",
     fetcher: () => fetchOrgFileText("decision_log.md"),
   },
 ];
@@ -97,12 +97,12 @@ export function OrgSharedDocs() {
           <span className="org-meta">Waiting decisions</span>
         </button>
       </div>
-      <div className="org-card org-row"><PrincipalEditorButton /></div>
+      <div className="org-card org-row"><PrincipalEditorButton /><PrincipalEditorButton conventions /></div>
       {openTile && (
         <OrgDocViewerModal
           open={openTile !== null}
           onOpenChange={(o) => !o && setOpenTile(null)}
-          title={openTile.label}
+          title={openTile.path === "decision_log.md" ? "Decisions" : openTile.label}
           queryKey={["org", "shared-doc", openTile.path]}
           fetcher={openTile.fetcher}
           renderAs={openTile.renderAs}

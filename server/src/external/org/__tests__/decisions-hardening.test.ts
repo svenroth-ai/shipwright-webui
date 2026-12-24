@@ -150,7 +150,7 @@ describe("decision hardening", () => {
       const lines = auditLines();
       expect(lines).toHaveLength(2);
       expect(lines[1].data.author).toBe(me());
-      expect(lines[1].data.adr).toBe("ADR-0001");
+      expect(lines[1].data.adr).toBe("D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C");
     });
   });
 

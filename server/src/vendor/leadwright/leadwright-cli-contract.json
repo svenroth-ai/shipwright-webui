@@ -64,6 +64,7 @@
     "skill control-on <id>": "operator; control.py on, the Fix behind the control hint: puts the skill under control (writes its baseline/approved.json and README.md) when every instruction has a passing check and the owner confirmed its intent; else underControl false with the reasons and changed false (audited as unchanged); audited; never run automatically",
     "skill enforce-switch <id> on|off [hook]": "operator; enforce.py on|off for the skill's hooks (all, or one hook id) in the skill-check tool's rule file; no such hook: not-found with error.reason enforce-rule-not-found; serialised by a Leadwright lock, and when the tool rewrote its rule file on a not-found or a failure the previous file is put back and the message says so; enforce-name-ambiguous as for skill enforce; audited",
     "learning list <id>": "read; every non-blank line of the assistant's learnings file with its number, hash and folded flag; unfolded, listHash (the fold's If-Match), and remind (5 or more lines not folded yet); while remind holds, exactly one learning_fold item of the assistant is open",
+    "learning reconcile <id> --stdin": "operator only; materialises durable confirmed personal and shared learnings for the assistant without a wake, idempotently; returns promoted and pending counts",
     "learning edit <id> --line <n> --if-match <hash> --stdin": "operator only; stdin.text holds the line's new words, the date, tags and pointer stay; a line that changed since it was listed is a conflict carrying the current lines",
     "learning remove <id> --line <n> --if-match <hash>": "operator only; removes that line; a line that changed since it was listed is a conflict carrying the current lines",
     "learning fold <id> --if-match <listHash>": "operator only; every line not folded yet counts as folded from now on (the lines stay in the file; folding them into the skill goes through the skill check); the open learning_fold item is approved",
@@ -3789,6 +3790,49 @@
           "remind",
           "item",
           "path"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "learning reconcile"
+          },
+          "id": {
+            "type": "string"
+          },
+          "promoted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "pending": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "promoted",
+          "pending",
+          "changed"
         ],
         "additionalProperties": {}
       },

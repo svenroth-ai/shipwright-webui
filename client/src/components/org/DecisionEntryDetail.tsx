@@ -42,7 +42,7 @@ export function isLearningEntry(block: string): boolean {
 /** The canonical pointer of a decision-record source, as the server resolves it. */
 function recordPointer(s: SourceRef): { form: "rejected" | "decision"; pointer: string } | null {
   if (s.kind === "rejected") return { form: "rejected", pointer: `rejected:${s.time}/${s.lead}` };
-  if (s.kind === "decision") return { form: "decision", pointer: `decision:ADR-${s.adr}` };
+  if (s.kind === "decision") return { form: "decision", pointer: `decision:${s.adr.startsWith("D") ? s.adr : "ADR-" + s.adr}` };
   return null;
 }
 

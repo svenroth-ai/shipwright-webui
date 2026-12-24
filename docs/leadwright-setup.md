@@ -101,7 +101,7 @@ Organization documents > Edit shared profile**. Add only the background
 and preferences every assistant should know. Assistants read the profile
 from their next session. It grants no permissions and imports no personal files.
 
-The editor creates `principal.md` on the first save if it is missing.
+The editor creates `sharedprofile.md` on the first save if it is missing. An existing `principal.md` remains valid and is migrated on an explicit save. Both names are never combined or overwritten; if both exist, resolve the duplicate before saving.
 Write in plain language, or use the optional Markdown buttons for headings, bold
 text and lists. **Preview** shows how the text reads, and **Compare changes**
 shows what you edited. Saving or creating the profile closes the editor once
@@ -109,6 +109,20 @@ confirmed. The existing document viewer stays read-only. Approved learnings are
 shown separately and kept exactly as recorded. If the profile changes
 before you save, the editor keeps your draft so you can review it before
 loading the current profile.
+
+## Shared working practices
+
+Open **Org > Organization documents > Edit working practices** to edit
+`conventions.md`. Use this for review routines, handovers and other working
+practices. The shared profile is for personal preferences and background.
+Both apply in the next assistant session and grant no new permissions.
+
+Confirmed learning decisions are recorded immediately and reconciled to the
+assistant or shared profile without requiring the daemon. If recovery is
+needed, use **Recover confirmed learnings** on the assistant page. Existing
+removed learnings remain removed. The Decisions viewer shows short stable
+D labels in chronological order and keeps the full original references
+available.
 
 ## Edit the learning focus
 

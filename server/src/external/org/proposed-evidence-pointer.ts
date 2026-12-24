@@ -71,13 +71,13 @@ function parseFilePointer(t: string): SourceRef | null {
 // The two decision-record forms (leadwright #153, `lib/evidence-pointer.ts`, exact regexes): no encoding, only safe
 // characters. A rejected pointer cannot match the excerpt form (`Z/` where the excerpt needs `Z:`).
 const REJECTED_POINTER_RE = /^rejected:(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z)\/([a-z0-9][a-z0-9-]*)$/;
-const DECISION_POINTER_RE = /^decision:ADR-(\d{1,9})$/;
+const DECISION_POINTER_RE = /^decision:(?:ADR-(\d{1,9})|(D[0-9A-F]{32}))$/;
 
 function parseRecordPointer(t: string): SourceRef | null {
   const r = REJECTED_POINTER_RE.exec(t);
   if (r) return { kind: "rejected", time: r[1], lead: r[2] };
   const d = DECISION_POINTER_RE.exec(t);
-  return d ? { kind: "decision", adr: d[1] } : null;
+  return d ? { kind: "decision", adr: d[1] ?? d[2] } : null;
 }
 
 function parseEventPointer(t: string): SourceRef | null {

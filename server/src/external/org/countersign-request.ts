@@ -77,7 +77,7 @@ export async function handleCountersignRequest(
   if (outcome.status === "audit_pending") {
     return {
       status: 409,
-      body: { error: "audit_unwritable", leadId, message: outcome.message, logged: true, adr: `ADR-${String(outcome.number).padStart(4, "0")}` },
+      body: { error: "audit_unwritable", leadId, message: outcome.message, logged: true, adr: outcome.decisionId ?? `ADR-${String(outcome.number).padStart(4, "0")}` },
     };
   }
   if (outcome.status === "entry_changed") {
@@ -86,18 +86,20 @@ export async function handleCountersignRequest(
   if (outcome.status === "duplicate_identity") {
     return {
       status: 409,
-      body: { error: "duplicate_proposal_identity", timestamp, leadId, count: outcome.count, ...(outcome.loggedNumber !== undefined ? { loggedAdr: `ADR-${String(outcome.loggedNumber).padStart(4, "0")}` } : {}) },
+      body: { error: "duplicate_proposal_identity", timestamp, leadId, count: outcome.count, ...(outcome.loggedNumber !== undefined ? { loggedAdr: outcome.loggedDecisionId ?? `ADR-${String(outcome.loggedNumber).padStart(4, "0")}` } : {}) },
     };
   }
   return {
     status: 200,
     body: {
       countersigned: true,
+      ...(outcome.learning ? { learning: true } : {}),
       alreadyCountersigned: outcome.status === "already_countersigned",
       number: outcome.number,
       edited: outcome.status === "countersigned" ? outcome.edited : undefined,
       loggedLineDiffers: outcome.status === "already_countersigned" && outcome.loggedLineDiffers === true ? true : undefined,
-      adr: `ADR-${String(outcome.number).padStart(4, "0")}`,
+      adr: outcome.decisionId ?? `ADR-${String(outcome.number).padStart(4, "0")}`,
+      ...(outcome.decisionLabel ? { decisionLabel: outcome.decisionLabel } : {}),
     },
   };
 }
