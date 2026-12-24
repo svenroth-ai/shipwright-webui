@@ -644,8 +644,12 @@ picked in [§4](#4-installation):
   cd server && npm start      # stop the old one with Ctrl+C first
   ```
   On **Windows** the bundled `scripts\start-server-production.ps1` does the
-  rebuild + stop-old + start-fresh swap in one step, and, as a first
-  best-effort step, repairs a corrupted `~/.claude.json` (with a timestamped
+  rebuild + stop-old + start-fresh swap in one step. It first fetches the
+  latest trusted WebUI main and fast-forwards a clean local main. If the
+  update cannot complete safely, it stops before rebuilding. Local tracked
+  changes, including a lockfile changed by a previous npm install, must be
+  reviewed and resolved manually before retrying. It then
+  repairs, as a best-effort step, a corrupted `~/.claude.json` (with a timestamped
   backup) so the restart can't leave your running Claude sessions broken (see
   [§10](#10-troubleshooting)). Re-running `scripts\install-windows.ps1`
   refreshes the autostart build too.
@@ -1346,7 +1350,7 @@ and every running `claude` then fails to parse it.
 
 The production restart script (`scripts\start-server-production.ps1` on
 Windows, `scripts/start-server-production.sh` on macOS / Linux) now
-repairs this automatically as its first step: it salvages the valid
+repairs this automatically before building: it salvages the valid
 part, saves the broken original as `~/.claude.json.corrupt-<timestamp>.bak`
 (the last ~10 are kept), and rewrites the file before anything restarts.
 It is best-effort and never blocks the deploy; if the file is too

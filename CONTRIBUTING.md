@@ -71,6 +71,11 @@ npm run typecheck     # tsc --noEmit
 
 **Server tests require `SHIPWRIGHT_NETWORK_PROFILE=local`**: the CORS test in `index.test.ts` reads the network profile from the environment, and a Tailscale-profile host would fail it.
 
+On Windows, the production launcher first fetches the latest verified WebUI
+`main` and fast-forwards the local `main` branch. It requires a clean tracked
+checkout of the trusted repository. It preserves unrelated untracked and ignored
+files and stops before building if the fetch or fast-forward fails.
+
 For Organisation onboarding, the production launcher prepares a local
 Leadwright runtime from trusted sibling Git repositories. Each automatic
 production startup fetches the latest verified Leadwright `main`, using a
