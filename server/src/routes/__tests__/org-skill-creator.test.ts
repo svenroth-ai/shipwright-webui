@@ -75,3 +75,12 @@ it("forwards a learning draft and explicit activation with exact source and revi
   expect(run.mock.calls[1]?.[2].input).toEqual({ creator: activate });
   expect((await post(turn)).status).toBe(502);
 });
+
+// @covers FR-01.84
+it("checks more than six lines and refuses a foreign exclusion", async () => {
+  const source = { assistantId: "planner", learnings: Array.from({ length: 41 }, (_, i) => ({ line: i + 1, hash: "b".repeat(16) })) };
+  const result = { problems: [{ line: 41, reason: "Source unavailable." }] };
+  const { post } = fixture(success(result), success({ problems: [{ line: 42, reason: "Other" }] }));
+  expect(await (await post({ action: "inspect", source })).json()).toEqual(result);
+  expect((await post({ action: "inspect", source })).ok).toBe(false);
+});

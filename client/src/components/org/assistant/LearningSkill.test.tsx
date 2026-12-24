@@ -30,7 +30,7 @@ function mount() {
 
 async function openCreator() {
   fireEvent.click(screen.getByRole("button", { name: "Create a skill from learnings" }));
-  fireEvent.click(await screen.findByRole("checkbox", { name: lesson }));
+  expect(await screen.findByRole("checkbox", { name: lesson })).toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 }
 
@@ -41,6 +41,7 @@ it("passes selected learning references to the creator and requires a separate a
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, name: "Studio planner", status: "active" });
     const request = JSON.parse(String(init?.body)) as DraftRequest;
+    if ((request.action as string) === "inspect") return Response.json({ problems: [] });
     requests.push(request);
     return Response.json(request.action === "discard" ? empty : replies[request.action]);
   }));
@@ -68,7 +69,7 @@ it("passes selected learning references to the creator and requires a separate a
 
 // @covers FR-01.84
 it("withholds another assistant's draft and does not use it from a learning selection", async () => {
-  const fetch = vi.fn(async (url: string) => url.endsWith("/skill-creator")
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => JSON.parse(String(init?.body ?? "{}")).action === "inspect" ? Response.json({ problems: [] }) : url.endsWith("/skill-creator")
     ? Response.json({ ...saved, source: { ...saved.source, assistantId: "another" } })
     : Response.json({ rev: 7, name: "Studio planner", status: "active" }));
   vi.stubGlobal("fetch", fetch);

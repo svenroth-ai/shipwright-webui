@@ -143,6 +143,7 @@ for (const [width, height, touch] of sizes) {
       const submitted: unknown[] = [];
       await page.route("**/api/org/skill-creator", async route => {
         const request = route.request().postDataJSON();
+        if (request.action === "inspect") return route.fulfill({ json: { problems: [] } });
         if (request.action !== "read") {
           submitted.push(request);
           step++;
@@ -176,7 +177,9 @@ for (const [width, height, touch] of sizes) {
       const choice = dialog.getByRole("checkbox", { name: lesson });
       await expect(dialog.getByRole("checkbox")).toHaveCount(2);
       await expect(dialog.getByRole("checkbox", { name: "Unconfirmed preference" })).toHaveCount(0);
-      await expect(dialog.getByRole("button", { name: "Continue" })).toBeDisabled();
+      await expect(choice).toBeChecked();
+      await dialog.getByRole("checkbox", { name: "Assign an owner to each action." }).uncheck();
+      await choice.uncheck();
       if (touch) await choice.tap();
       else { await choice.focus(); await page.keyboard.press("Space"); }
       await expect(choice).toBeChecked();

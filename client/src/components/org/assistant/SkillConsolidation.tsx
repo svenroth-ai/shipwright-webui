@@ -110,11 +110,11 @@ function ConsolidationDialog({ id, skill, close }: { id: string; skill: string; 
       {view && audienceKnown && <p>Applies to <strong>{owners?.join(", ")}</strong> in new managed sessions.</p>}
       {view?.available.length === 0 && command.variables?.action === "consolidation-status" && !view.next && <p>No confirmed learnings with available evidence on this page.</p>}
       {!!view?.available.length && <fieldset className="grid min-w-0">
-        <legend>Choose up to six learnings</legend>
+        <legend>Choose confirmed learnings</legend>
         {view.available.map(({ decision, hash, text }) => {
           const checked = selected.some((row) => row.decision === decision && row.hash === hash);
           return <label key={decision} className="flex min-h-11 items-start gap-2 py-2">
-            <input type="checkbox" className="h-5 w-5 shrink-0" checked={checked} disabled={busy || (!checked && selected.length >= 6)}
+            <input type="checkbox" className="h-5 w-5 shrink-0" checked={checked} disabled={busy}
               onChange={() => setSelected(checked ? selected.filter((row) => row.decision !== decision) : [...selected.filter((row) => row.decision !== decision), { decision, hash }])} />
             <span>{text}</span>
           </label>;

@@ -18,7 +18,7 @@ const rev = (v: unknown): v is number => typeof v === "number" && Number.isSafeI
 function sourceOf(raw: unknown) {
   if (!record(raw) || Object.keys(raw).length !== 2 || typeof raw.assistantId !== "string" ||
       !/^[a-z0-9][a-z0-9-]{0,63}$/.test(raw.assistantId) || !Array.isArray(raw.learnings) ||
-      raw.learnings.length < 1 || raw.learnings.length > 6) return null;
+      raw.learnings.length < 1 || raw.learnings.length > 4096) return null;
   const learnings = [];
   for (const item of raw.learnings) {
     if (!record(item) || Object.keys(item).length !== 2 || !rev(item.line) || item.line === 0 ||
@@ -33,6 +33,10 @@ function parse(raw: unknown) {
   const { action, revision, base, message, source, assistantRevision } = raw;
   const n = Object.keys(raw).length;
   if (action === "read" && n === 1) return { action } as const;
+  if (action === "inspect" && n === 2) {
+    const selected = sourceOf(source);
+    return selected ? { action, source: selected, revision: undefined } as const : null;
+  }
   if (!rev(revision)) return null;
   if ((action === "save" || action === "discard") && n === 2) return { action, revision };
   if (action === "activate" && rev(assistantRevision) && n === 3) return { action, revision, assistantRevision };
@@ -53,6 +57,13 @@ function stepValid(s: unknown) {
 
 function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>>) {
   if (!record(raw)) return null;
+  if (request.action === "inspect") {
+    if (!request.source) return null;
+    const lines = new Set(request.source.learnings.map(item => item.line));
+    if (!Array.isArray(raw.problems) || raw.problems.some(p => !record(p) || !rev(p.line) || !lines.delete(p.line) ||
+      !text(p.reason) || p.reason.length > 120)) return null;
+    return { problems: raw.problems.map(({ line, reason }) => ({ line, reason })) };
+  }
   const { revision, messages, base, plan, ready, folder, costUsd, audit } = raw;
   const source = raw.source === undefined ? undefined : sourceOf(raw.source);
   if (source === null ||
@@ -66,14 +77,23 @@ function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>>) {
   if (plan !== undefined && (!record(plan) || !text(plan.name) || !text(plan.intent) ||
       !list(plan.capabilities) || !list(plan.scenarios) || !list(plan.boundaries) ||
       !text(plan.instructions) || (plan.step !== undefined && !stepValid(plan.step)))) return null;
-  if ((audit !== undefined && (!text(audit) || !audit.trim() || audit.length > 6000)) || (ready && (!plan || !audit)) || (request.action === "save" && !folder) ||
+  if ((audit !== undefined && (!text(audit) || !audit.trim() || audit.length > 16000)) || (ready && (!plan || !audit)) || (request.action === "save" && !folder) ||
       (folder !== undefined && (!plan || !text(folder) || !(isAbsolute(folder) || win32.isAbsolute(folder))))) return null;
-  return { revision, messages, base, plan, ready, folder, costUsd, audit, source };
+  const batches = raw.batches;
+  if (batches !== undefined && (!source || !Array.isArray(batches) || batches.length > 103 ||
+    batches.some((batch, index) => {
+      if (!record(batch) || !text(batch.exceptions) || !Array.isArray(batch.themes) || !batch.themes.length || batch.themes.length > 6 ||
+          batch.themes.some(t => !record(t) || !text(t.capability) || !text(t.guidance) || !Array.isArray(t.lines))) return true;
+      const lines = batch.themes.flatMap(t => t.lines);
+      const rows = source.learnings.slice(index * 40, index * 40 + 40);
+      return !rows.length || lines.length !== rows.length || rows.some(row => !lines.includes(row.line));
+    }))) return null;
+  return { revision, messages, base, plan, ready, folder, costUsd, audit, source, batches };
 }
 
 export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps) {
   const guard = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard,
-    bodyLimit({ maxSize: 32768, onError: c => c.json({ error: "body_too_large" }, 413) }));
+    bodyLimit({ maxSize: 256 * 1024, onError: c => c.json({ error: "body_too_large" }, 413) }));
   const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
   let busy = false;
   app.post("/api/org/skill-creator", guard, async c => {
@@ -90,7 +110,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps) 
       if (outcome.kind === "transport_failed" && outcome.code === "command_unsupported")
         return c.json({ error: "skill_creator_unavailable" }, 503);
       const result = answerCliOutcome(c, outcome, args, reply => view(reply.creator, request),
-        { checkId: false, write: request.action !== "read", tag: "org-skill-creator" });
+        { checkId: false, write: request.action !== "read" && request.action !== "inspect", tag: "org-skill-creator" });
       return result.ok ? c.json(result.value, 200, { "Cache-Control": "no-store" }) : result.response;
     } finally {
       busy = false;

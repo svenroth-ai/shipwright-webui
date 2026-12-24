@@ -18,7 +18,7 @@ export function consolidationRequest(raw: unknown) {
     return { action, scope, ...(id(value.after) ? { after: value.after } : {}) };
   }
   if (action === "consolidation-prepare" && (count === 3 || (count === 4 && value.delivery === "version")) && Array.isArray(value.lessons) &&
-      value.lessons.length > 0 && value.lessons.length <= 6 && value.lessons.every((row) => Object.keys(object(row) ?? {}).length === 2)) {
+      value.lessons.length > 0 && value.lessons.length <= 4096 && value.lessons.every((row) => Object.keys(object(row) ?? {}).length === 2)) {
     const lessons = value.lessons.map(lesson);
     if (lessons.every((row) => row !== null) && new Set(lessons.map((row) => row.decision)).size === lessons.length) return { action, scope, lessons, ...(value.delivery === "version" ? { delivery: value.delivery } : {}) };
   }
@@ -39,7 +39,7 @@ function rulesOf(raw: unknown) {
   const rules = [];
   for (const item of raw) {
     const rule = object(item);
-    if (!rule || !text(rule.instruction, 1200) || !Array.isArray(rule.decisions) || rule.decisions.length > 6 || !rule.decisions.every(id) ||
+    if (!rule || !text(rule.instruction, 1200) || !Array.isArray(rule.decisions) || rule.decisions.length > 4096 || !rule.decisions.every(id) ||
         !Array.isArray(rule.examples) || rule.examples.length > 6) return null;
     const examples = [];
     for (const rawExample of rule.examples) {
@@ -79,7 +79,7 @@ export function consolidationReply(raw: unknown, request: Request) {
     for (const rawRule of version.unavailable) {
       const rule = object(rawRule);
       if (!rule || typeof rule.index !== "number" || !Number.isInteger(rule.index) || rule.index < 0 || rule.index > 5 ||
-          !Array.isArray(rule.decisions) || rule.decisions.length < 1 || rule.decisions.length > 6 || !rule.decisions.every(id)) return null;
+          !Array.isArray(rule.decisions) || rule.decisions.length < 1 || rule.decisions.length > 4096 || !rule.decisions.every(id)) return null;
       unavailable.push({ index: rule.index, decisions: rule.decisions });
     }
     active.push({ token: version.token, valid: version.valid, rules: version.rules, unavailable });
@@ -100,7 +100,7 @@ export function consolidationReply(raw: unknown, request: Request) {
     for (const item of answer.outstanding) {
       const issue = object(item);
       if (!issue || !text(issue.reason, 360) || !["conflict", "output-check", "unsupported"].includes(String(issue.kind)) ||
-          !Array.isArray(issue.decisions) || issue.decisions.length === 0 || issue.decisions.length > 6 || !issue.decisions.every(id)) return null;
+          !Array.isArray(issue.decisions) || issue.decisions.length === 0 || issue.decisions.length > 4096 || !issue.decisions.every(id)) return null;
       outstanding.push({ reason: issue.reason, kind: issue.kind, decisions: issue.decisions });
     }
     const copied = object(rawDraft.version);

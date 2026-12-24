@@ -301,7 +301,7 @@ suggestion is separate from reviewing a learning or enabling an output check.
 
 ## Review several confirmed learnings together
 
-In **Improve from confirmed learnings**, select up to six personal approval
+In **Improve from confirmed learnings**, select personal approval
 decisions whose evidence is still available. Inspect the affected assistants,
 the linked example for each decision, the earlier step tests and the audit.
 Reading candidates is free. Preparing and auditing use up to USD 1 estimated
@@ -395,8 +395,12 @@ messages in that session. Existing learnings and other sources stay in place.
 The usual daemon schedule, budget and approvals apply. **Observation sources**
 shows scan coverage and the number of inputs re-reviewed separately.
 
-Under **What it learned**, choose **Create a skill from learnings** and select
-up to six confirmed personal learnings with available evidence. Claude uses the
+Under **What it learned**, choose **Create a skill from learnings** to start with all
+confirmed personal learnings. Exclude unwanted lines. Continue checks evidence locally.
+Resolve unavailable sources or explicitly exclude them. For multiple learnings, each
+group of up to 40 requires an explicit request (estimated cap USD 0.50 per group).
+Review the capability, source lines, exceptions and conflicts before drafting.
+Excluding a theme returns to selection. Start over to use that selection. Claude uses the
 selected rules and learning focus to propose a skill. Each reply and prompt
 review uses the assistant's budget. Save the separate skill, then check and
 explicitly use it on the same assistant. Stage, access, reporting and learnings

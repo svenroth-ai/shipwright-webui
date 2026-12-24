@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { assistantKeys, fetchAssistantPage } from "../../../lib/assistantApi";
 import type { LearningLineView } from "../../../lib/learningsApi";
-import type { CreatorLearningRef } from "../../../lib/skillCreatorApi";
+import { skillDraft, type LearningProblem, type CreatorLearningRef } from "../../../lib/skillCreatorApi";
 import { FormDialog } from "../../common/FormDialog";
 import { CreatorChat } from "../../wizard/AssistantWizard/CreatorChat";
 import { isConfirmedPersonalLearning, learningLineWords } from "./AssistantLearnedLine";
@@ -25,11 +25,22 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
 }) {
   const cache = useQueryClient();
   const assistant = useQuery({ queryKey: assistantKeys.page(id), queryFn: () => fetchAssistantPage(id), retry: false });
-  const [selected, setSelected] = useState<CreatorLearningRef[]>([]);
+  const [selected, setSelected] = useState<CreatorLearningRef[]>(() => lines.map(({ line, hash }) => ({ line, hash })));
+  const [issues, setIssues] = useState<LearningProblem[]>([]);
+  const [failure, setFailure] = useState(false);
   const [chat, setChat] = useState(false);
   const [busy, setBusy] = useState(false);
-  const selection = selected.filter((ref) => lines.some((line) => line.line === ref.line && line.hash === ref.hash));
-  const atLimit = selection.length >= 6;
+  const selection = selected;
+  const inspect = async () => {
+    setBusy(true);
+    setFailure(false);
+    try {
+      const { problems } = await skillDraft({ action: "inspect", source: { assistantId: id, learnings: selection } });
+      setIssues(problems);
+      if (!problems.length) setChat(true);
+    } catch { setFailure(true); }
+    finally { setBusy(false); }
+  };
   const choose = ({ line, hash }: CreatorLearningRef, checked: boolean) =>
     setSelected(checked ? [...selection, { line, hash }] : selection.filter((ref) => ref.line !== line));
   const activated = () => {
@@ -49,23 +60,30 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
       {assistant.data?.status === "inactive" && <p>Resume this assistant before using its learning budget.</p>}
       {assistant.isSuccess && assistant.data.status === "active" && (chat
         ? <CreatorChat back={() => setChat(false)} onBusy={setBusy}
-            learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, assistantRevision: assistant.data.rev, activated }} />
+            learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />
         : <div className="org-form">
-          <h3 className="font-semibold">Choose up to six confirmed learnings</h3>
-          <p>Choose the guidance you want the skill to use. Claude also uses the assistant’s learning focus. Its current skill stays in use while you work.</p>
+          <h3 className="font-semibold">{selection.length} of {lines.length} personal learnings selected</h3>
+          <p>All confirmed personal learnings start selected. Exclude any that do not apply. Claude also uses the assistant’s learning focus. Its current skill stays in use while you work.</p>
           <div className="grid max-h-64 gap-1 overflow-y-auto" aria-label="Confirmed learnings">
             {lines.map((line) => {
               const checked = selection.some((ref) => ref.line === line.line && ref.hash === line.hash);
               return <label key={line.line + "-" + line.hash} className="flex min-h-11 items-start gap-2 rounded px-2 py-2">
                 <input className="h-5 w-5 shrink-0" type="checkbox" checked={checked}
-                  disabled={!checked && atLimit} onChange={(event) => choose(line, event.target.checked)} />
-                <span>{learningLineWords(line.text)}</span>
+                  disabled={busy} onChange={(event) => choose(line, event.target.checked)} />
+                <span>{learningLineWords(line.text)}<small className="block" aria-hidden="true">Line {line.line}</small>
+                  {issues.find(p => p.line === line.line)?.reason}</span>
               </label>;
             })}
           </div>
+          {busy && <p role="status">Checking local evidence…</p>}
+          {failure && <p role="alert">Could not verify the complete selection. Check the assistant and Leadwright version, then retry.</p>}
+          {issues.length > 0 && <div role="alert">{issues.length} unresolved. Check the marked sources or
+            <button type="button" className="btn-outline" disabled={busy} onClick={() => {
+              setSelected(selection.filter(r => !issues.some(p => p.line === r.line))); setIssues([]);
+            }}>Exclude unresolved learnings</button></div>}
           <div className="org-actions">
             <button className="btn-outline btn-row-level" type="button" onClick={close}>Cancel</button>
-            <button className="btn-primary" type="button" disabled={selection.length === 0} onClick={() => setChat(true)}>Continue</button>
+            <button className="btn-primary" type="button" disabled={busy || selection.length === 0} onClick={() => void inspect()}>Continue</button>
           </div>
         </div>)}
     </div>

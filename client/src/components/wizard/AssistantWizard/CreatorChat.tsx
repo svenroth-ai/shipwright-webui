@@ -41,7 +41,7 @@ function failure(error: unknown) {
 }
 
 type Props = { base?: string; back: () => void; useSkill?: (folder: string, intent: string) => void; onBusy?: (busy: boolean) => void;
-  learning?: { source: CreatorLearningSource; assistantName: string; assistantRevision: number; activated: () => void } };
+  learning?: { source: CreatorLearningSource; assistantName: string; assistantRevision: number; exclude?: (lines: number[]) => void; activated: () => void } };
 export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const [message, setMessage] = useState("");
   const [activate, setActivate] = useState(false);
@@ -72,6 +72,9 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     (learning.source.learnings.length !== d.source.learnings.length ||
       !learning.source.learnings.every((ref) => d.source!.learnings.some((row) => row.line === ref.line && row.hash === ref.hash)));
   const mismatch = sourceMismatch || (hasDraft && !resume && (!!base || differentLearningSelection));
+  const count = d?.source?.learnings.length ?? learning?.source.learnings.length ?? 0;
+  const groups = count > 1 ? Math.ceil(count / 40) : 0;
+  const grouping = groups > (d?.batches?.length ?? 0);
   const limit = (d?.messages.length ?? 0) >= 24;
   const send = () => {
     if (d && !busy && !error && message.trim()) change.mutate({ action: "turn", message: message.trim(),
@@ -93,6 +96,15 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     </div>}
     {d && !discard && !mismatch && <>
       {!d.folder && last?.role === "assistant" && <p role="status" className="ac-answer"><span className="ac-author">Claude</span>{last.text}</p>}
+      {d.batches?.map((batch, i) => <details key={i} open={i === d.batches!.length - 1 && !d.plan}>
+        <summary>Group {i + 1} of {groups} · {batch.themes.length} themes</summary>
+        {batch.themes.map(theme => <div key={theme.lines.join(",")} className="py-2">
+          <strong>{theme.capability}</strong><p>{theme.guidance}</p><p>Source lines {theme.lines.join(", ")}</p>
+          {!d.folder && !differentLearningSelection && <button type="button" className="btn-outline btn-row-level" disabled={busy}
+            onClick={() => learning?.exclude?.(theme.lines)}>Exclude theme and revisit selection</button>}
+        </div>)}
+        {batch.exceptions && <p>Exceptions and conflicts · {batch.exceptions}</p>}
+      </details>)}
       {d.plan && <Preview plan={d.plan} audit={d.audit} />}
       {d.folder && d.plan && (learning ? <button type="button" className="btn-primary" disabled={busy || !!error}
         onClick={() => setActivate(true)}>Check and use this skill</button> : <button type="button" className="btn-primary" disabled={busy || !!error}
@@ -103,7 +115,10 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
           <button type="button" className="btn-primary" disabled={busy || !!error || !!message.trim()}
             onClick={() => change.mutate({ action: "save", revision: d.revision })}>{learning ? "Save skill" : "Save and check skill"}</button>
         </div>}
-        {!limit ? <form className={d.plan ? "ac-revise" : undefined} onSubmit={e => { e.preventDefault(); send(); }}>
+        {grouping && <p>Review {count} learnings in {groups} groups of up to 40. Estimated grouping cap USD {(groups * 0.5).toFixed(2)} from the assistant budget, USD 0.50 per group. No automatic follow-up calls.</p>}
+        {grouping && hasDraft ? <button type="button" className="btn-primary" disabled={busy || !!error}
+          onClick={() => change.mutate({ action: "turn", revision: d.revision, message: "Continue grouping." })}>Review group {(d.batches?.length ?? 0) + 1}</button>
+        : !limit ? <form className={d.plan ? "ac-revise" : undefined} onSubmit={e => { e.preventDefault(); send(); }}>
           <label htmlFor="ac-message">{d.plan ? "What would you change?" : last ? "Your reply" : "Your goal"}</label>
           <textarea id="ac-message" className="wz-input" rows={3} maxLength={1800} value={message} disabled={busy}
             placeholder={last ? "Reply to Claude…" : "My assistant should…"} onChange={e => setMessage(e.target.value)} />
