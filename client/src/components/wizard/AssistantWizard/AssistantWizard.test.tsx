@@ -120,7 +120,7 @@ describe("AssistantWizard — step 3, the skill check", () => {
     expect(screen.getByRole("button", { name: "Use skill as is" })).toBeEnabled();
     expect(screen.getByText(/Scripts, assets and reference files stay with the original/)).toBeVisible();
     fireEvent.click(screen.getByText("Analyse the existing skill’s intent"));
-    expect(screen.getByRole("link", { name: /^Open / })).toHaveAttribute("href", "/org/assistants/content-planner");
+    expect(screen.getByRole("button", { name: "Create protected Board draft" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Create a new skill from these instructions" }));
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/org/skill-creator"))).toBe(true));
     expect(calls.filter((c) => c.url.endsWith("/api/org/skill-creator")).map((c) => JSON.parse(String(c.init?.body)).action)).toEqual(["read"]);

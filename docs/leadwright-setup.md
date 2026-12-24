@@ -402,11 +402,16 @@ Choose **Use skill as is** to keep the original. **Create a new skill from
 these instructions** lets Claude draft a new skill from `SKILL.md`. Scripts,
 assets and reference files stay with the original.
 
-For the existing intent analysis, open the assistant that owns the skill
-and look for **Advanced model task**. Starting this Board task can edit the
-original and use model credit. The editor backup covers manual saves only.
-Use a separately reviewed skill if you need to protect the original from
-model edits.
+For existing intent analysis, choose **Analyse the existing skill’s intent**
+during setup when one assistant owns the skill, or open that assistant's
+**Advanced model task**. Leadwright saves a private copy of the skill folder
+before creating the Board draft. The result shows where it is on the host.
+Starting the draft can use model credit and edit the original.
+
+To recover, copy the saved files to a separate private local folder and
+compare them with the current skill. Replace only the files you decide to
+restore. Later edits are not in the copy. An interrupted or unsafe backup
+stops draft creation. Keep the backup private and outside Git and cloud sync.
 
 For manual changes, open **Edit SKILL.md** on the assistant page and review the
 differences. Leadwright keeps the previous instructions in a private

@@ -113,6 +113,21 @@ for (const [width, height] of [[390, 844], [820, 1180], [1180, 820], [1440, 900]
       await expect(check.getByRole("button", { name: "Create a new skill from these instructions" })).toBeVisible();
       await verifySkillContrast(check);
       await page.screenshot({ path: info.outputPath(`skill-check-${width}.png`), animations: "disabled" });
+      let submitted = 0;
+      const snapshotDirectory = "C:/Synthetic/Skills/.env.leadwright-skill-backup-example/submission-example/files";
+      await page.route("**/api/org/assistants/skill-check-task", async (route) => {
+        expect(route.request().postDataJSON()).toEqual({ skill: "content-planner" });
+        submitted++;
+        return route.fulfill({ json: { assistant: "content-planner", skill: "content-planner", taskId: "task-fixture", snapshotDirectory } });
+      });
+      await check.getByText("Analyse the existing skill’s intent").click();
+      expect(submitted).toBe(0);
+      await check.getByRole("button", { name: "Create protected Board draft" }).click();
+      const receipt = check.getByText(snapshotDirectory, { exact: true });
+      await expect(receipt).toBeVisible();
+      expect(submitted).toBe(1);
+      await check.getByText(/On the host, copy these files/).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath(`skill-snapshot-${width}.png`), animations: "disabled" });
     });
   });
 }

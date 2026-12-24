@@ -89,7 +89,7 @@ describe("Leadwright CLI contract — pinned (WU B2)", () => {
   // @covers FR-01.71
   it("the wizard's commands exist in the vendored contract, and the client expects the reply's own command name (WU 9A)", () => {
     const commands = Object.keys(contract.commands);
-    for (const usage of ["state create <id> --stdin", "wake options --new", "skill check <id|folder>", "skill check-task create <assistant|skill> [--control on]", "skill check-task result <taskId>"]) {
+    for (const usage of ["state create <id> --stdin", "wake options --new", "skill check <id|folder>", "skill check-task create <assistant|skill> [--control on] [--require-snapshot]", "skill check-task result <taskId>"]) {
       expect(commands).toContain(usage);
     }
     const replyCommands = new Set(contract.reply.anyOf.map((arm) => (arm.properties as { command?: { const?: string } } | undefined)?.command?.const));

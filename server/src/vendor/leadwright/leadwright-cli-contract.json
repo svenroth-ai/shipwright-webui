@@ -33,7 +33,7 @@
     "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog: stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots, writeRoots and writeRootExceptions; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
     "wake options <id>": "read; the wake picker: one output_approved event per other assistant that is not archived (label 'output approved - assistant', its status) and the fixed events; never the assistant's own output",
     "wake options --new": "read; the same picker for an assistant not created yet: every non-archived assistant's output and the fixed events",
-    "skill check-task create <assistant|skill> [--control on]": "operator only; writes a draft board task of kind skill-check (leadTaskKind, skillCheckSkill, domain = the assistant) into the task list for the skill check's model step; a skill name stands for the one non-archived assistant with that skill; refused when another assistant's skill lies inside the skill's folder, is the same folder under another name, or cannot be resolved (error.reason skill-nested; task-launch-spec checks it again at the start), for a user skill, or for an archived assistant; --control on asks the session to put the skill under control at the end; audited",
+    "skill check-task create <assistant|skill> [--control on] [--require-snapshot]": "operator only; verify a private pre-submission recovery snapshot of the skill folder, then write a draft board task of kind skill-check (leadTaskKind, skillCheckSkill, domain = the assistant) into the task list for the skill check's model step; a skill name stands for the one non-archived assistant with that skill; refused when another assistant's skill lies inside the skill's folder, is the same folder under another name, or cannot be resolved (error.reason skill-nested; task-launch-spec checks it again at the start), for a user skill, or for an archived assistant; --control on asks the session to put the skill under control at the end; audited",
     "skill check-task result <taskId>": "read; status pending until the task is done (failed when its launch failed or the session handed off as failed or escalated; a task released back to draft stays pending); then the session's result file skill-check-results/<taskId>.json in the assistant's working folder: findings, intent, changed, skillCommit (and whether that commit exists), or resultProblem when the file is missing or malformed",
     "state update <id> --if-match <rev> --stdin": "operator only; stdin.change holds only the fields to change; null clears an optional field and is refused on a field with a default; status goes through set-status and restore",
     "state set-status <id> <active|inactive|archived> [--if-match <rev>]": "operator only; an archived assistant comes back only through restore",
@@ -1131,6 +1131,9 @@
           "resultPath": {
             "type": "string"
           },
+          "snapshotDirectory": {
+            "type": "string"
+          },
           "task": {
             "type": "object",
             "propertyNames": {
@@ -1148,6 +1151,7 @@
           "control",
           "assistant",
           "resultPath",
+          "snapshotDirectory",
           "task"
         ],
         "additionalProperties": {}

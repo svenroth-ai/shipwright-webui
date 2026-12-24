@@ -272,8 +272,13 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
       const owners = Object.values(assistants).filter((assistant) => assistant.status !== "archived" && assistant.skill === original);
       if (owners.length > 1) return c.json({ error: "shared_skill_model_task_refused" }, 409);
     }
-    const args = ["skill", "check-task", "create", skill, ...(control === true ? ["--control", "on"] : [])];
-    const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, args, operatorOptions);
+    const args = ["skill", "check-task", "create", skill, "--require-snapshot", ...(control === true ? ["--control", "on"] : [])];
+    const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, args, {
+      ...operatorOptions, timeoutMs: 90_000,
+      requiredCommandUsage: "skill check-task create <assistant|skill> [--control on] [--require-snapshot]",
+    });
+    if (outcome.kind === "transport_failed" && outcome.code === "command_unsupported")
+      return c.json({ error: "skill_snapshot_update_needed" }, 503);
     return projected(c, "skill check-task create", outcome, checkTaskCreatedView, true);
   });
 

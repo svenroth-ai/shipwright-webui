@@ -51,9 +51,9 @@ describe("CheckTaskButton: one skill-check task per assistant and skill, in flig
     expect(post).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      resolve({ taskId: "t-1" } as Awaited<ReturnType<typeof postSkillCheckTask>>);
+      resolve({ taskId: "t-1", snapshotDirectory: "C:/fixtures/private/files" } as Awaited<ReturnType<typeof postSkillCheckTask>>);
     });
-    expect(await screen.findByTestId("fix-created")).toBeInTheDocument();
+    expect(await screen.findByTestId("fix-created")).toHaveTextContent("C:/fixtures/private/files");
     expect(screen.getByTestId("model-created")).toBeInTheDocument();
   });
 
@@ -94,7 +94,7 @@ describe("CheckTaskButton (WU 14C, from the WU 9B re-review)", () => {
     fireEvent.click(screen.getByTestId("fix"));
     rerender(view(false));
     await act(async () => {
-      resolve({ taskId: "t-1" } as Awaited<ReturnType<typeof postSkillCheckTask>>);
+      resolve({ taskId: "t-1", snapshotDirectory: "C:/fixtures/private/files" } as Awaited<ReturnType<typeof postSkillCheckTask>>);
     });
     expect(await screen.findByTestId("model-created")).toBeInTheDocument();
     expect(post).toHaveBeenCalledTimes(1);

@@ -35,7 +35,7 @@ import { postSkillCheckTask, wizardErrorText, writeOutcomeUnknown } from "../../
 // "pending" is set on the click, before the request leaves, so a second button for the same key is disabled while
 // the first create is in flight (WU 9B 3f-bis doubt review: each button has its own mutation, so
 // isPending alone would let the other one send a second task).
-type Remembered = { kind: "pending" } | { kind: "created" } | { kind: "unknown"; error: unknown };
+type Remembered = { kind: "pending" } | { kind: "created"; snapshotDirectory: string } | { kind: "unknown"; error: unknown };
 const remembered = new Map<string, Remembered>();
 const listeners = new Set<() => void>();
 
@@ -65,7 +65,7 @@ export function CheckTaskButton({ assistantId, control, label, testId }: { assis
   const memo = useSyncExternalStore(subscribe, () => remembered.get(key));
   const create = useMutation({
     mutationFn: (_clickKey: string) => postSkillCheckTask(assistantId, control),
-    onSuccess: (_reply, clickKey) => setRemembered(clickKey, { kind: "created" }),
+    onSuccess: (reply, clickKey) => setRemembered(clickKey, { kind: "created", snapshotDirectory: reply.snapshotDirectory }),
     onError: (err, clickKey) => {
       // Nothing was written: offer the create again. Otherwise keep the button disabled.
       setRemembered(clickKey, writeOutcomeUnknown(err) ? { kind: "unknown", error: err } : null);
@@ -79,6 +79,9 @@ export function CheckTaskButton({ assistantId, control, label, testId }: { assis
       <span role="status" className="text-[12.5px] text-[var(--ink)]" data-testid={`${testId}-created`}>
         A skill-check task{control ? " with control on" : ""} is on the board as a draft; start it there.
         {control ? " The hint goes once the skill is under control." : " Its result updates the skill."}
+        <span className="block mt-2">Private copy at submission:</span>
+        <code className="block [overflow-wrap:anywhere]">{memo.snapshotDirectory}</code>
+        <span className="block mt-2">On the host, copy these files into a separate folder to compare before replacing any live files.</span>
       </span>
     );
   }
@@ -126,7 +129,7 @@ export function LegacySkillTask({ assistantId, skill, control, label, testId }: 
   return <details className="min-w-0">
     <summary className="btn-outline btn-row-level cursor-pointer">Advanced model task</summary>
     <p className="org-meta">Starting the board draft can use model credit and edit the original skill used by {leads[assistantId].name}.
-      The task leaves edits uncommitted.</p>
+      Leadwright saves a private copy of the skill folder when you submit the draft. The copy includes changes up to submission. The task leaves edits uncommitted.</p>
     <CheckTaskButton assistantId={assistantId} control={control} label={label} testId={testId} />
   </details>;
 }
