@@ -62,6 +62,7 @@ test.describe("Org page — structured proposal view", () => {
     await expect(r1.getByTestId(`org-decisions-proposed-beat-${TS1}|${LEAD_ID}|0`)).toHaveText("beat-0042");
     await expect(r1.getByTestId(`org-decisions-proposed-evidence-${TS1}|${LEAD_ID}|0`)).toContainText("message 14");
 
+    await r1.getByTestId(/^org-decisions-proposed-evidence-toggle-/).click();
     const quotes = r1.getByRole("listitem").filter({ has: page.locator("blockquote") });
     await expect(quotes).toHaveCount(2);
     await expect(quotes.nth(0)).toContainText("We should batch these");
@@ -86,33 +87,29 @@ test.describe("Org page — structured proposal view", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    const row = page.getByRole("listitem", { name: new RegExp(`Proposal from ${TS1}`) });
+    const row = page.getByRole("listitem", { name: `Proposal from ${LEAD_ID} at ${TS1}` });
     await expect(row).toBeVisible();
-    await expect(row.getByRole("heading", { name: /Quotes from the lead \(2\)/ })).toBeVisible();
+    await expect(row.getByRole("heading", { name: /Quotes from the lead \(2\)/ })).toBeHidden();
 
-    const c1 = page.getByRole("button", { name: `Countersign proposal from ${LEAD_ID} at ${TS1}` });
-    const c2 = page.getByRole("button", { name: `Countersign proposal from ${LEAD_ID} at ${TS2}` });
-    // focus order inside the dialog: Close, then each row in list order (Countersign, Edit line, Add note, Reject;
-    // "Add note" is the countersign note toggle, DecisionEntryRow.tsx, which this test predates: assistant-sessions WU 14D)
+    const c1 = page.getByRole("button", { name: `Approve proposal from ${LEAD_ID} at ${TS1}` });
+    const c2 = page.getByRole("button", { name: `Approve proposal from ${LEAD_ID} at ${TS2}` });
     await page.getByRole("button", { name: "Close" }).focus();
+    await page.keyboard.press("Tab");
+    const details = row.getByTestId(/^org-decisions-proposed-evidence-toggle-/);
+    await expect(details).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(row.getByRole("heading", { name: /Quotes from the lead/ })).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(row.getByRole("button", { name: "Check original" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(c1).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(row.getByRole("button", { name: /^Edit line of the proposal/ })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(row.getByRole("button", { name: /^Add a note to the countersign of the proposal/ })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(row.getByRole("button", { name: "Reject" })).toBeFocused();
-    // "Check original" (OriginalObservationView, source verification) is a tab stop on the first row only
-    await page.keyboard.press("Tab");
-    await expect(row.getByRole("button", { name: "Check original" })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(c2).toBeFocused();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Close" })).toBeFocused(); // the trap wraps back to Close
+    await page.keyboard.press("Enter");
+    await expect(row.getByLabel("Line for the decisions log")).toBeFocused();
+    await row.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(row.getByRole("button", { name: /^Edit line of the proposal/ })).toBeFocused();
+    await expect(c2).toBeEnabled();
     // Escape closes the window
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();

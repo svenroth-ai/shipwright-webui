@@ -1,5 +1,6 @@
 /*
- * chat-older-messages.spec.ts — the older sections of the earlier conversation are loaded on request (FR-01.86).
+ * chat-older-messages.spec.ts — the older sections of the earlier conversation are loaded when the reader scrolls up to
+ * their offer, or by its button (FR-01.86).
  * The conversation is a session file written into the isolated stack's temp home before the chat opens; the CLI
  * is the scripted stand-in fake-claude.mjs.
  */
@@ -47,28 +48,50 @@ const firstRow = (page: Page) => page.getByTestId("chat-feed").evaluate((el) => 
 });
 const topOf = (page: Page, key: string) => page.locator(`[data-row-key="${key}"]`).evaluate((el) => el.getBoundingClientRect().top);
 const toTop = (page: Page) => page.getByTestId("chat-feed").evaluate((el) => { el.scrollTop = 0; });
+/** Scroll to the top and note the first message in the same step: the next part loads by itself right after. */
+const scrollUp = (page: Page) => page.getByTestId("chat-feed").evaluate((el) => {
+  el.scrollTop = 0;
+  const row = el.querySelector<HTMLElement>(".chat-column > [data-row-key]")!;
+  return { key: row.dataset.rowKey!, top: row.getBoundingClientRect().top };
+});
+/**
+ * Scroll up until `done` holds. One jump is not enough for a script: a render of the feed that lands before the
+ * jump's scroll event still counts the reader as at the end and pins them there again.
+ */
+const scrollUpUntil = (page: Page, done: () => Promise<void>, jump: () => Promise<unknown> = () => toTop(page)) =>
+  expect(async () => { await jump(); await done(); }).toPass({ timeout: 20_000 });
+/** Every request for older messages the page makes from now on. */
+const asked = (page: Page) => {
+  const seen: string[] = [];
+  page.on("request", (r) => { if (/\/api\/chat\/[^/]+\/older$/.test(r.url())) seen.push(r.url()); });
+  return seen;
+};
+/** Without IntersectionObserver the offer's button is the only way: the tests of the button stand on that. */
+const buttonOnly = (page: Page) => page.addInitScript(() => { Reflect.deleteProperty(window, "IntersectionObserver"); });
 
 test.describe("older messages of a chat", () => {
   // @covers FR-01.86
-  test("a long conversation is loaded section by section to its beginning, the viewed message stays put", async ({ page, request }) => {
+  test("a long conversation is loaded section by section to its beginning, the viewed message stays put", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
     test.setTimeout(150_000);
     await withChatTask(request, "Chat older long", true, async (taskId) => {
       await seed(request, taskId, talk(0, 1000));
+      const requests = asked(page);
       await open(page, taskId);
       await expect(button(page)).toHaveText("Show older messages");
       await expect(page.getByText("question 0", { exact: true })).toHaveCount(0);
-      await toTop(page);
-      await shot(page, "older-offer");
-      const before = await firstRow(page);
-      await button(page).click();
-      await expect(page.getByTestId("chat-older-section")).toHaveCount(1);
+      await page.waitForTimeout(500); // the chat opens at its end: the offer is far above, nothing loads
+      expect(requests).toHaveLength(0);
+      let before = { key: "", top: 0 };
+      await scrollUpUntil(page, () => expect(page.getByTestId("chat-older-section")).toHaveCount(1, { timeout: 2_000 }), async () => { before = await scrollUp(page); });
       await expect.poll(async () => Math.abs((await topOf(page, before.key)) - before.top)).toBeLessThanOrEqual(2);
-      await toTop(page);
-      await button(page).click();
-      await expect(page.getByText("question 0", { exact: true })).toHaveCount(1);
+      await page.waitForTimeout(500); // the offer is out of view again: one part per visit
+      expect(requests).toHaveLength(1);
+      await shot(page, "older-loaded");
+      await scrollUpUntil(page, () => expect(page.getByText("question 0", { exact: true })).toHaveCount(1, { timeout: 2_000 }));
       await expect(page.getByText("answer 999", { exact: true })).toHaveCount(1);
       await expect(page.getByTestId("chat-older")).toHaveCount(0); // the beginning: the offer is gone
       await expect(page.getByTestId("chat-user")).toHaveCount(500);
+      expect(requests).toHaveLength(2);
     });
   });
 
@@ -78,9 +101,6 @@ test.describe("older messages of a chat", () => {
     await withChatTask(request, "Chat older short", true, async (taskId) => {
       const filler = Array.from({ length: 3000 }, () => JSON.stringify({ type: "system", note: "x".repeat(1000) }));
       await seed(request, taskId, [...talk(0, 4), ...filler, ...talk(4, 6)]);
-      await open(page, taskId);
-      await expect(page.getByTestId("chat-user")).toHaveCount(1);
-      const before = await firstRow(page);
       let fail = true;
       let release = () => undefined as void;
       const held = new Promise<void>((r) => { release = r; });
@@ -89,13 +109,18 @@ test.describe("older messages of a chat", () => {
         await held;
         return route.fulfill({ status: 503, json: { error: "history_timeout" } });
       });
-      await button(page).click();
+      const requests = asked(page);
+      await open(page, taskId); // everything fits the screen: the offer is in view and loads by itself
+      await expect(page.getByTestId("chat-user")).toHaveCount(1);
+      const before = await firstRow(page);
       await expect(button(page)).toHaveText("Loading older messages...");
       await shot(page, "older-loading");
       release();
       await expect(page.getByTestId("chat-older-note")).toHaveText("Older messages could not be loaded.");
       await expect(button(page)).toHaveText("Try again");
       await shot(page, "older-failed");
+      await page.waitForTimeout(1_000);
+      expect(requests).toHaveLength(1); // a failed load does not repeat by itself
       fail = false;
       await button(page).click();
       await expect(page.getByText("question 0", { exact: true })).toHaveCount(1);
@@ -111,6 +136,7 @@ test.describe("older messages of a chat", () => {
     await withChatTask(request, "Chat older fits", true, async (taskId) => {
       const filler = Array.from({ length: 3000 }, () => JSON.stringify({ type: "system", note: "x".repeat(1000) }));
       await seed(request, taskId, [...talk(0, 4), ...filler, ...talk(4, 6)]);
+      await buttonOnly(page);
       await open(page, taskId);
       await expect(page.getByTestId("chat-user")).toHaveCount(1);
       const before = await firstRow(page);
@@ -131,6 +157,7 @@ test.describe("older messages of a chat", () => {
     test.setTimeout(120_000);
     await withChatTask(request, "Chat older focus", true, async (taskId) => {
       await seed(request, taskId, talk(0, 500));
+      await buttonOnly(page);
       await open(page, taskId);
       await page.route("**/api/chat/*/older", async (route) => { await new Promise((r) => setTimeout(r, 300)); await route.continue(); }); // long enough for the loading state
       await button(page).focus();
@@ -154,9 +181,8 @@ test.describe("older messages of a chat", () => {
       await open(page, taskId);
       let status = 200;
       await page.route("**/api/chat/*/older", (route) => route.fulfill(status === 200 ? { status, json: { items: [], before: 1 } } : { status, json: { error: "history_changed" } }));
-      await toTop(page);
-      await button(page).click();
-      await expect(page.getByTestId("chat-older-note")).toHaveText("Nothing to show in this part.");
+      // The offer comes into view and loads by itself.
+      await scrollUpUntil(page, () => expect(page.getByTestId("chat-older-note")).toHaveText("Nothing to show in this part.", { timeout: 2_000 }));
       await shot(page, "older-nothing");
       status = 409;
       await button(page).click();
@@ -175,9 +201,7 @@ test.describe("older messages of a chat", () => {
       await open(page, taskId);
       await say(page, "step"); // a turn that runs for ~7 s
       await expect(page.getByTestId("chat-stop")).toBeVisible();
-      await toTop(page);
-      await button(page).click();
-      await expect(page.getByTestId("chat-older-section")).toHaveCount(1);
+      await scrollUpUntil(page, () => expect(page.getByTestId("chat-older-section")).toHaveCount(1, { timeout: 2_000 }));
       await expect(page.getByTestId("chat-stop")).toBeVisible(); // still streaming
       await expect(page.getByTestId("chat-older-section").getByTestId("chat-activity")).toHaveCount(1);
       await expect(page.locator(".chat-column > [data-row-key] [data-testid='chat-activity']").first()).toBeVisible();

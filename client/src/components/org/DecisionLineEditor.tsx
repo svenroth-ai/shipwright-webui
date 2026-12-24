@@ -5,10 +5,9 @@
  */
 import { useEffect, useRef } from "react";
 
+import { normalizeLine } from "../../lib/orgProposedGrammar";
+import { parseLearningLabel } from "../../lib/orgLearningLabel";
 import { LearningLabelView } from "./LearningLabelView";
-
-const BTN =
-  "rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50";
 
 export function DecisionLineEditor({
   rowKey,
@@ -16,7 +15,11 @@ export function DecisionLineEditor({
   original,
   disabled,
   learning = false,
+  compactLearning = false,
   onChange,
+  onSave,
+  onApprove,
+  onCancel,
 }: {
   rowKey: string;
   value: string;
@@ -25,41 +28,64 @@ export function DecisionLineEditor({
   disabled: boolean;
   /** A learning proposal: the label is read back live, as leadwright will read the logged line. */
   learning?: boolean;
+  compactLearning?: boolean;
   onChange: (next: string) => void;
+  onSave: () => void;
+  onApprove: () => void;
+  onCancel: () => void;
 }) {
+  const originalLabel = learning ? parseLearningLabel(normalizeLine(original)) : undefined;
+  const validLearning = originalLabel?.ok;
+  const rawPrefix = validLearning && originalLabel.labelled ? /^learning\s+\([^()]*\):\s+/i.exec(original)?.[0] : undefined;
+  const canonicalPrefix = validLearning && originalLabel.labelled
+    ? /^learning \([^()]*\): /i.exec(normalizeLine(original))?.[0] : undefined;
+  const prefix = rawPrefix ?? canonicalPrefix ?? "";
+  const shownOriginal = rawPrefix ? original.slice(rawPrefix.length) : canonicalPrefix && originalLabel?.ok ? originalLabel.label.rule : original;
+  const shownValue = value === original ? shownOriginal : prefix && value.startsWith(prefix) ? value.slice(prefix.length) : value;
+  const label = !learning ? "Line for the decisions log" : validLearning ? "What should the assistant learn?" : "Repair the learning format";
+  const reserved = validLearning && !prefix && /^learning \(/i.test(normalizeLine(shownValue));
+  const canSave = !disabled && !reserved && normalizeLine(shownValue) !== "";
+  function changeWords(words: string) {
+    onChange(words === shownOriginal ? original : prefix + words);
+  }
+
   const id = `org-proposed-edit-${rowKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
   const hintId = `${id}-hint`;
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => field.current?.focus(), []); // opening the editor moves focus into it
   return (
-    <div className="flex flex-col gap-1" data-testid={`org-decisions-proposed-editor-${rowKey}`}>
-      <label htmlFor={id} className="text-[12px] font-medium">
-        Line for the decisions log
+    <div className="decision-wording-editor grid min-w-0 gap-3" data-testid={`org-decisions-proposed-editor-${rowKey}`}>
+      <label htmlFor={id} className="text-base font-semibold">
+        {label}
       </label>
       <textarea
         ref={field}
         id={id}
-        value={value}
-        rows={3}
-        maxLength={2000}
+        value={shownValue}
+        rows={4}
+        maxLength={Math.max(0, 2000 - prefix.length)}
         disabled={disabled}
         aria-describedby={hintId}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => changeWords(e.target.value)}
         data-testid={`org-decisions-proposed-edit-input-${rowKey}`}
-        className="w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px]"
+        className="org-control"
       />
       <p id={hintId} className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
-        Only this line is written to the log. The original wording is not kept, and quotes are never copied, so write it in your own words.
+        Write in your own words. Save draft keeps your edits until you reload or close this tab. Save and approve logs your wording.
       </p>
+      {reserved && <p role="alert" className="org-meta">Enter the learning in your own words. The scope is shown separately.</p>}
       {learning && (
         <div className="flex flex-col gap-0.5">
-          <span className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>The leads will read this line as:</span>
-          <LearningLabelView line={value} testId={`org-decisions-proposed-edit-learning-${rowKey}`} showRule={false} />
+          {!compactLearning && <span className="org-meta">Learning scope and priority</span>}
+          <LearningLabelView compactMeta={compactLearning} line={validLearning ? original : value} testId={`org-decisions-proposed-edit-learning-${rowKey}`} showRule={false} />
         </div>
       )}
-      <div>
-        <button type="button" disabled={disabled || value === original} onClick={() => onChange(original)} className={BTN} data-testid={`org-decisions-proposed-edit-reset-${rowKey}`}>
-          Use the original line
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={!canSave} className="btn-primary" onClick={onApprove}>Save and approve</button>
+        <button type="button" disabled={!canSave} className="btn-outline btn-row-level" onClick={onSave}>Save draft</button>
+        <button type="button" disabled={disabled} className="btn-outline btn-row-level" onClick={onCancel}>Cancel</button>
+        <button type="button" disabled={disabled || value === original} onClick={() => onChange(original)} className="btn-outline btn-row-level" data-testid={`org-decisions-proposed-edit-reset-${rowKey}`}>
+          Use original wording
         </button>
       </div>
     </div>

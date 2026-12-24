@@ -1742,7 +1742,7 @@ write surface; gated, path-guarded, and concurrency-safe.
   it names; a pointer that cannot be read shows as "unknown source" and is
   never hidden; quote and pointer text is shown as plain text, never as
   markup. Each proposal is a labelled list item with a descriptive
-  Countersign button, its quotes a labelled group, and the window can be
+  Approve button, its evidence and quotes in a labelled disclosure, and the window can be
   used with the keyboard alone, with focus returning to the opener on close.
 
 - (E) **(iterate-2026-11-23-w4-edit-before-approve)** Given a proposal with a
@@ -1751,6 +1751,17 @@ write surface; gated, path-guarded, and concurrency-safe.
   (no quote, no original wording, no evidence text), and the audit record says
   the line was edited and points to the observation by session, time and
   message number, never by text.
+- (E) **(decision proposal drafts)** Given a pending decision or learning proposal in Inbox or Org, when the
+  operator saves an edit as a draft, then the proposed file and the decision log
+  stay unchanged and reopening either review in the same tab shows the saved
+  wording. When the operator explicitly approves, only the shown version is
+  submitted. If the underlying proposal has changed, the earlier draft is
+  visible for recovery and approval stays blocked until the operator discards
+  it and acknowledges the new proposal.
+- (E) **(assistant back navigation)** Given an assistant detail is open at any
+  width, when the operator uses Back beside the heading, then a visit from Org
+  or Inbox returns there, preserving the prior route where possible. A direct
+  link or wizard entry returns to Org.
 - (E) **(iterate-2026-11-23-w4-edit-before-approve)** Given a proposal whose
   line is not changed, when it is countersigned, then the audit record says it
   was approved as proposed and the log still holds the line without the quotes;
@@ -2367,6 +2378,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-23-chat-history-step-panel)** Given a chat that offers older messages, when the user asks for them, then the next older part appears above what is shown, in order, without a gap and without a repeated message, the message the user was looking at stays in view, and the offer disappears once the beginning of the conversation is shown.
 - (E) **(iterate-2026-12-23-chat-history-step-panel)** Given older messages are asked for, when the session file cannot be read, then the chat says so and offers to try again, and the conversation keeps working; and given any such request, when it is served, then the session file is only read and no Claude process is started.
 - (E) **(iterate-2026-12-23-chat-history-step-panel)** Given the address that returns older messages, when it is asked from another website or for a task that does not exist, then nothing of a conversation is returned.
+- (E) **(iterate-2026-12-23-chat-remote-state-log)** Given a chat that offers older messages, when the user scrolls up to the top of what is shown, then the next older part loads by itself without a click, the message the user was looking at stays in view, and this repeats until the beginning of the conversation is shown; and given loading failed, then nothing loads again by itself and the chat offers to try again.
+- (E) **(iterate-2026-12-23-chat-remote-state-log)** Given a chat, when the state of its Remote Control changes (off, waiting, connecting, connected, failed), then the server log gets one line with the time, the task, the state before and the state after, and that line never contains the session address or any text Claude Code sent. A change of the setting writes no line for a chat that has neither a process nor a choice of its own: the store keeps no record of such a chat, so it cannot list it.
 - (E) **(iterate-2026-12-23-chat-history-step-panel)** Given a wide screen with the info panel beside the chat, when the user selects a step of an opened group, then the panel shows that step with what was run or read in full, its result, whether it failed and whether the result was cut, the step is marked in the chat, and a step that is still running shows its result there when it arrives.
 - (E) **(iterate-2026-12-23-chat-history-step-panel)** Given a phone or a chat without the info panel beside it, when the user selects a step, then the step opens in place under its line and shows the same content.
 - (E) **(iterate-2026-12-23-chat-history-step-panel)** Given a running agent shown above the message field, when the user selects it, then its step is shown with its task, what it is doing now, its recent steps and, once it has finished, what it returned.

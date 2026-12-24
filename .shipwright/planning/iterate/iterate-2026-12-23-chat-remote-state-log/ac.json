@@ -1,0 +1,20 @@
+{
+ "items": [
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a chat that offers older messages, when the user scrolls up to the top of what is shown, then the next older part loads by itself without a click, the message the user was looking at stays in view, and this repeats until the beginning of the conversation is shown; and given loading failed, then nothing loads again by itself and the chat offers to try again.",
+   "files": [
+    "client/src/components/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a chat, when the state of its Remote Control changes (off, waiting, connecting, connected, failed), then the server log gets one line with the time, the task, the state before and the state after, and that line never contains the session address or any text Claude Code sent.",
+   "files": [
+    "server/src/chat/"
+   ]
+  }
+ ]
+}

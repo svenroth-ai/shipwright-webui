@@ -37,7 +37,6 @@ import { AssistantFinished } from "../components/org/assistant/AssistantFinished
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useDetailPanel } from "../hooks/useDetailPanel";
-import { useWidthClass } from "../hooks/useWidthClass";
 import { ApiError } from "../lib/externalApi";
 import { assistantKeys, fetchAssistantPage, type AssistantPageView } from "../lib/assistantApi";
 
@@ -117,7 +116,8 @@ export default function AssistantPage() {
   // A failed decision shown here must not follow the person to the Inbox.
   useForgetDecisionFailuresOnLeave();
   const { assistantId = "" } = useParams();
-  const phone = useWidthClass() === "compact";
+  const { state, search } = useLocation();
+  const inboxOrigin = state?.from === "/inbox";
   const presence = useOrgChartPresence();
   const chart = useOrgChart();
   const known = chart.data && Object.hasOwn(chart.data.leads, assistantId) ? chart.data.leads[assistantId] : undefined;
@@ -133,7 +133,7 @@ export default function AssistantPage() {
         sub={page.data ? subline(page.data) : undefined}
         testId="assistant-header"
         titleTestId="assistant-title"
-        back={phone ? { to: "/org", label: "Back to Org", testId: "assistant-back" } : undefined}
+        back={{ to: inboxOrigin ? "/inbox" : "/org", label: inboxOrigin ? "Back to Inbox" : "Back to Org", testId: "assistant-back", replace: search !== "" }}
       />
       <DetailProvider selected={selected} onSelect={setSelected} panel={withPanel ? panel : null}>
         <div className="inbox-body flex min-h-0 flex-1">

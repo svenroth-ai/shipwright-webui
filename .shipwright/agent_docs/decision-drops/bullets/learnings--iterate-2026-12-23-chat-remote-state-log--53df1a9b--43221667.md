@@ -1,0 +1,1 @@
+- (2026-12-23) chat-log — Log a derived state by comparing what is shown before and after in ONE place, not with a log call per transition path: two review rounds found paths a per-path approach would have missed [→ iterate-2026-12-23-chat-remote-state-log]

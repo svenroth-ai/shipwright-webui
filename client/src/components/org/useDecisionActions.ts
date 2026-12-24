@@ -13,16 +13,18 @@
  * refetch that puts a rewritten proposal under the same row never shows the old verdict on it
  * (`statusFor` answers idle), and a pinned result of an older version is shown on its own.
  */
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { countersignDecision, type ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import { rejectDecision } from "../../lib/orgRejectApi";
 import { PENDING_LEARNINGS_KEY } from "../../lib/pendingLearningsApi";
 import { RECORD_EVIDENCE_KEY } from "../../lib/orgRecordEvidenceApi";
+import { buildEntryView } from "../../lib/orgProposedView";
 import { blockDigest } from "../../lib/orgBlockDigest";
 import { pluginReviewOf } from "../../lib/orgPluginReview";
 import type { EntryStatus } from "./DecisionEntryRow";
+import { beginDecision, finishDecision } from "./decisionDrafts";
 import { LINE_PROBLEMS, CHANGED, UNWRITABLE, rejectFailureStatus, rejectNotice } from "./decisionMessages";
 
 export { entryKey, entryKeys } from "./decisionEntryKeys";
@@ -38,7 +40,6 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
   const [statuses, setStatuses] = useState<Record<string, Stamped>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [settled, setSettled] = useState<Record<string, { key: string; entry: ProposedDecisionEntry; status: EntryStatus; digest: string }>>({});
-  const inFlight = useRef(new Set<string>());
   const refreshProposals = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ["org", "decisions-proposed"] }),
     queryClient.invalidateQueries({ queryKey: PENDING_LEARNINGS_KEY }),
@@ -66,9 +67,8 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
     put(key, entry, { kind: "error", message: err instanceof Error ? err.message : "unknown error" });
 
   async function handleReject(key: string, entry: ProposedDecisionEntry, reason: string) {
-    const flightKey = `${entry.timestamp}|${entry.leadId}`; // not positional: survives a sibling's refetch
-    if (inFlight.current.has(flightKey)) return;
-    inFlight.current.add(flightKey);
+    if (!beginDecision(queryClient, entry)) return;
+    let resolved = false;
     setNotice(null); // a new action starts: the previous "Rejected" line no longer describes the window
     put(key, entry, { kind: "pending" });
     const review = pluginReviewOf(entry) !== null;
@@ -80,6 +80,7 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
       // The rejected row leaves the list (it is filtered below); the notice carries no quote text and only
       // claims what the server says it did.
       if (result.ok) setNotice(rejectNotice(result, `${entry.leadId}, ${entry.timestamp}`));
+      resolved = result.ok || status.kind === "resolved-elsewhere";
       const keepAsIs = status.kind === "duplicate" || (!result.ok && (result.reason === "audit-unwritable" || result.reason === "audit-pending"));
       if (!keepAsIs) {
         await Promise.all([refreshProposals(), queryClient.invalidateQueries({ queryKey: ["org", "decisions-rejected-keys"] }), queryClient.invalidateQueries({ queryKey: RECORD_EVIDENCE_KEY })]);
@@ -88,22 +89,24 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
       if (review) put(key, entry, { kind: "blocked", message: "Rejection could not be confirmed. Check the Inbox and rejected decisions before trying again." });
       else fail(key, entry, err);
     } finally {
-      inFlight.current.delete(flightKey);
+      finishDecision(queryClient, entry, resolved);
     }
   }
 
   async function handleCountersign(key: string, entry: ProposedDecisionEntry, line?: string, note?: string) {
-    const flightKey = `${entry.timestamp}|${entry.leadId}`;
-    if (inFlight.current.has(flightKey)) return;
-    inFlight.current.add(flightKey);
+    if (!beginDecision(queryClient, entry, { line })) return;
+    let resolved = false;
     setNotice(null);
     put(key, entry, { kind: "pending" });
     const review = pluginReviewOf(entry) !== null;
     try {
       const request = [entry.timestamp, entry.leadId, line, blockDigest(entry.block), note] as const;
-      const result = review ? await countersignDecision(...request, true) : await countersignDecision(...request);
+      const edited = line !== undefined && line !== buildEntryView(entry.block, entry.evidence).proposedLine;
+      const result = review || edited ? await countersignDecision(...request, true) : await countersignDecision(...request);
       if (result.ok) {
-        settle(key, entry, { kind: "done", alreadyCountersigned: result.alreadyCountersigned, adr: result.adr, edited: result.edited, loggedLineDiffers: result.loggedLineDiffers });
+        resolved = true;
+        settle(key, entry, { kind: "done", alreadyCountersigned: result.alreadyCountersigned, adr: result.adr, edited: result.edited, loggedLineDiffers: result.loggedLineDiffers,
+          approvedLine: result.edited && !result.loggedLineDiffers ? line : undefined });
         // Both surfaces observe the same countersign action's effect: refresh the proposed list (the entry is
         // gone) and the decision_log.md tile (the new entry is there), without the PO re-opening either.
         await Promise.all([refreshProposals(), queryClient.invalidateQueries({ queryKey: ["org", "shared-doc", "decision_log.md"] }), queryClient.invalidateQueries({ queryKey: RECORD_EVIDENCE_KEY })]);
@@ -139,7 +142,7 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
       if (review) put(key, entry, { kind: "blocked", message: "Recording could not be confirmed. Check the decisions log before trying again." });
       else fail(key, entry, err);
     } finally {
-      inFlight.current.delete(flightKey);
+      finishDecision(queryClient, entry, resolved);
     }
   }
 

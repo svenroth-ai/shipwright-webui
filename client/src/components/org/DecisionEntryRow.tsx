@@ -2,7 +2,7 @@
  * DecisionEntryRow — one `decisions-proposed.md` entry row, split out of
  * `OrgDecisionsProposedModal.tsx` to stay under the 300-line convention.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
 import type { ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
@@ -11,13 +11,15 @@ import { pluginReviewOf } from "../../lib/orgPluginReview";
 import { blockDigest } from "../../lib/orgBlockDigest";
 import { duplicateMessage } from "./decisionMessages";
 import { DecisionEntryDetail, isLearningEntry } from "./DecisionEntryDetail";
+import { LearningLabelView } from "./LearningLabelView";
 import { DecisionLineEditor } from "./DecisionLineEditor";
+import { useDecisionDraft } from "./decisionDrafts";
 import { DecisionRejectControl } from "./DecisionRejectControl";
 
 export type EntryStatus =
   | { kind: "idle" }
   | { kind: "pending" }
-  | { kind: "done"; alreadyCountersigned: boolean; adr: string; edited?: boolean; loggedLineDiffers?: boolean }
+  | { kind: "done"; alreadyCountersigned: boolean; adr: string; edited?: boolean; loggedLineDiffers?: boolean; approvedLine?: string }
   | { kind: "rejected"; alreadyRejected: boolean }
   | { kind: "blocked"; message: string }
   | { kind: "duplicate"; count: number; loggedAdr?: string }
@@ -51,55 +53,77 @@ export function DecisionEntryRow({
   appeared?: boolean;
   compactLearning?: boolean;
 }) {
-  const pending = status.kind === "pending";
+  const { draft, setDraft, pending: requestPending } = useDecisionDraft(entry);
+  const pending = requestPending || status.kind === "pending";
   const settled = status.kind === "done";
   const view = buildEntryView(entry.block, entry.evidence);
   const original = view.proposedLine;
   const review = pluginReviewOf(entry, view);
-  const recordText = review ? (pending ? "Recording review request…" : "Record review request")
-    : (pending ? "Countersigning…" : "Countersign");
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(original ?? "");
-  // The version the operator opened (or last confirmed reading). A refetch that puts a rewritten proposal under this
-  // row makes `changed` true in the SAME render, so no click can reach the new content under the old view.
+  const editButton = useRef<HTMLButtonElement>(null);
   const digest = useMemo(() => blockDigest(entry.block), [entry.block]);
   const [seenDigest, setSeenDigest] = useState<string | null>(appeared ? null : digest);
+  const staleDraft = !settled && !!draft && draft.digest !== digest;
   const changed = !settled && digest !== seenDigest;
-  const [editDiscarded, setEditDiscarded] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState("");
   const hasLine = original !== null && !settled && review === null;
-  const canEdit = hasLine && !changed; // an empty line is editable too: the server asks for one
-  const prev = useRef({ digest, original });
-  // A different proposal under this instance: the edit field starts over from the NEW proposed line; an edit the
-  // operator had open is flagged, never carried over silently.
-  useEffect(() => {
-    if (prev.current.digest === digest) return; // keyed on the digest, like `changed`: a CRLF-only difference is no change
-    setEditDiscarded((was) => was || editing); // an open edit field is flagged (sticky until acknowledged), changed or not
-    prev.current = { digest, original };
-    setDraft(original ?? "");
-  }, [digest]); // eslint-disable-line react-hooks/exhaustive-deps
+  const locked = changed || staleDraft;
+  const showEditor = hasLine && editing && !locked;
+  const typed = draft?.text ?? original ?? "";
+  const dirty = !!draft && draft.text !== (draft.saved ?? original);
+  const saved = hasLine && !locked ? draft?.saved : undefined;
+  const recordText = review ? (pending ? "Recording review request…" : "Record review request")
+    : (pending ? "Approving…" : saved !== undefined ? "Approve edited text" : "Approve");
+  const readyNote = !review && noteOpen && note.trim() !== "" ? note : undefined;
   const labelId = `org-proposed-label-${rowKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+  const learning = isLearningEntry(entry.block);
+  function closeEditor() {
+    setEditing(false);
+    requestAnimationFrame(() => editButton.current?.focus());
+  }
+  function save(approve: boolean) {
+    if (!showEditor || pending || typed.trim() === "") return;
+    setDraft(typed === original ? undefined : { digest, text: typed, saved: typed });
+    closeEditor();
+    if (approve) onCountersign(typed, readyNote);
+  }
+  function cancel() {
+    if (pending) return;
+    setDraft(draft?.saved === undefined ? undefined : { digest, text: draft.saved, saved: draft.saved });
+    closeEditor();
+  }
   const detail = <DecisionEntryDetail
     rowKey={rowKey}
     entry={entry}
     labelId={labelId}
     compactLearning={compactLearning}
-    showOriginal={!settled && !pending && !changed}
-    lineSlot={canEdit && editing ? <DecisionLineEditor rowKey={rowKey} value={draft} original={original ?? ""} disabled={pending} learning={isLearningEntry(entry.block)} onChange={(v) => { setDraft(v); setEditDiscarded(false); }} /> : undefined}
+    showOriginal={!settled && !pending && !locked}
+    lineSlot={showEditor ? <DecisionLineEditor rowKey={rowKey} value={typed} original={original ?? ""} disabled={pending} learning={learning} compactLearning={compactLearning}
+      onChange={(text) => setDraft(text === original && draft?.saved === undefined
+        ? undefined : { digest, text, saved: draft?.saved })}
+      onSave={() => save(false)} onApprove={() => save(true)} onCancel={cancel} />
+      : saved !== undefined ? <div className="grid gap-1" data-testid={`org-decisions-proposed-saved-${rowKey}`}>
+        <p role="status" className="org-meta">Saved draft · awaiting approval</p>
+        {learning ? <LearningLabelView ruleFirst compactMeta={compactLearning} line={saved} testId={`org-decisions-proposed-learning-${rowKey}`} />
+          : <p className="decision-proposal-text whitespace-pre-wrap [overflow-wrap:anywhere]">{saved}</p>}
+        <details><summary className="btn-outline btn-row-level cursor-pointer">Original proposal</summary>
+          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{original}</p></details>
+      </div> : status.kind === "done" && status.approvedLine !== undefined
+        ? <p className="decision-proposal-text whitespace-pre-wrap [overflow-wrap:anywhere]">{status.approvedLine}</p>
+        : undefined}
   />;
 
   return (
     <li
-      className="rounded-[8px] border border-[var(--color-border,#e0dbd4)] p-3 text-[12px]"
+      className="rounded-[8px] border border-[var(--color-border,#e0dbd4)] p-4 sm:p-5 text-[12px]"
       data-testid={`org-decisions-proposed-entry-${rowKey}`}
       aria-labelledby={labelId}
     >
-      {compactLearning && detail}
-      <div className={`flex flex-wrap items-center gap-2 ${review ? "" : "justify-between"}`}>
-        <span id={labelId} className={`font-mono text-[12px] text-[var(--color-muted,#6b7280)] ${review ? "mr-auto max-[479px]:basis-full" : ""}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span id={labelId} className="org-meta mr-auto [overflow-wrap:anywhere]">
           <span className="sr-only">Proposal from </span>
-          {compactLearning ? <span title={entry.timestamp}>{entry.leadId}</span> : <>{entry.timestamp} — {entry.leadId}</>}
+          {entry.leadId}<span className="sr-only"> at {entry.timestamp}</span>
         </span>
         {isRepeat && !settled && (
           <span
@@ -109,90 +133,84 @@ export function DecisionEntryRow({
             Repeat of a rejected proposal
           </span>
         )}
-        {!settled && (
+      </div>
+      {detail}
+      {!settled && <div className={`mt-3 flex flex-wrap items-start gap-2 ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
+        {!showEditor && (
           <button
             type="button"
             data-testid={`org-decisions-proposed-countersign-${rowKey}`}
-            disabled={pending || changed || review?.title === null}
-            aria-label={`${review ? recordText + " from" : (pending ? "Countersigning proposal from" : "Countersign proposal from")} ${entry.leadId} at ${entry.timestamp}`}
-            onClick={() => onCountersign(review || original === null ? undefined : editing ? draft : original, !review && noteOpen && note.trim() !== "" ? note : undefined)}
-            className={review ? "btn-primary" : "rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50"}
+            disabled={pending || locked || (hasLine && dirty) || review?.title === null}
+            aria-label={`${review ? recordText + " from" : `${recordText} proposal from`} ${entry.leadId} at ${entry.timestamp}`}
+            onClick={() => onCountersign(review || original === null ? undefined : draft?.saved ?? original, readyNote)}
+            className="btn-primary"
           >
             {recordText}
           </button>
         )}
-        {hasLine && (
+        {hasLine && !showEditor && (
           <button
             type="button"
+            ref={editButton}
             data-testid={`org-decisions-proposed-edit-${rowKey}`}
-            disabled={pending || changed}
-            aria-pressed={editing}
-            aria-label={`Edit line of the proposal from ${entry.leadId} at ${entry.timestamp}`}
-            onClick={() => setEditing((on) => !on)}
-            className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50"
+            disabled={pending || locked}
+            aria-label={`${dirty ? "Resume editing" : "Edit line"} of the proposal from ${entry.leadId} at ${entry.timestamp}`}
+            onClick={() => setEditing(true)}
+            className="btn-outline btn-row-level"
           >
-            Edit line
+            {dirty ? "Resume editing" : "Edit"}
           </button>
         )}
-        {!settled && !review && (
+        {!showEditor && <DecisionRejectControl rowKey={rowKey} pending={pending} locked={locked || (hasLine && dirty)} onReject={onReject} sharedButtons />}
+        {!review && (
           <button
             type="button"
             data-testid={`org-decisions-proposed-note-${rowKey}`}
-            disabled={pending || changed}
-            aria-pressed={noteOpen}
-            aria-label={`Add a note to the countersign of the proposal from ${entry.leadId} at ${entry.timestamp}`}
+            disabled={pending || locked}
+            aria-expanded={noteOpen}
             onClick={() => setNoteOpen((on) => !on)}
-            className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50"
+            className="btn-outline btn-row-level"
           >
-            Add note
+            {noteOpen ? "Hide note" : "Add note"}
           </button>
         )}
-        {!settled && <DecisionRejectControl rowKey={rowKey} pending={pending} locked={changed} onReject={onReject} sharedButtons={review !== null} />}
-      </div>
+      </div>}
+      {dirty && !showEditor && !locked && !settled && <p role="status" className="org-meta mt-2">You have unsaved edits. Resume editing to save or cancel them.</p>}
       {noteOpen && !settled && !review && (
         <label className="mt-2 block text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
-          Note for the decisions log (optional, one line, max 600 characters; written below the line - do not paste quotes)
+          Note for the decisions log (optional)
           <input
             type="text"
             maxLength={600}
             value={note}
-            disabled={pending || changed}
+            disabled={pending || locked}
             onChange={(e) => setNote(e.target.value)}
             data-testid={`org-decisions-proposed-note-input-${rowKey}`}
-            className="mt-0.5 block w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px]"
+            className="org-control mt-1"
           />
         </label>
       )}
-      {editDiscarded && !changed && (
-        <div role="status" className="mt-2 text-[12px]" data-testid={`org-decisions-proposed-edit-replaced-${rowKey}`}>
-          Your open edit was replaced by the proposed line of the current version.
-        </div>
-      )}
-      {changed && (
-        <div
-          role="alert"
-          className="mt-2 flex flex-wrap items-center gap-2 rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)] px-2 py-1.5 text-[12px]"
-          data-testid={`org-decisions-proposed-changed-${rowKey}`}
-        >
-          <AlertCircle size={12} aria-hidden="true" />
-          <span>
-            {appeared && seenDigest === null ? "This proposal appeared after you opened the window (new or rewritten by the lead)." : "This proposal changed since you opened it — reload."} Read it below before deciding.
-            {editDiscarded ? " Your open edit was replaced by the new proposed line." : ""}
-          </span>
-          <button
+      {locked && (
+        <div role="alert" className="mt-2 grid gap-2" data-testid={`org-decisions-proposed-changed-${rowKey}`}>
+          <p className="m-0">The proposal is new or has changed. Review the current wording before deciding.</p>
+          {staleDraft ? <>
+            <details><summary className="btn-outline btn-row-level cursor-pointer">View draft for the earlier version</summary>
+              <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{draft.text}</p>
+            </details>
+            <div><button type="button" disabled={pending} className="btn-outline btn-row-level" onClick={() => { setSeenDigest(null); setDraft(); closeEditor(); }}>
+              Discard earlier draft
+            </button></div>
+          </> : <div><button
             type="button"
             data-testid={`org-decisions-proposed-changed-ack-${rowKey}`}
-            onClick={() => {
-              setSeenDigest(digest);
-              setEditDiscarded(false);
-            }}
-            className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-0.5 hover:bg-[var(--color-surface,#ffffff)]"
+            disabled={pending}
+            onClick={() => setSeenDigest(digest)}
+            className="btn-outline btn-row-level"
           >
             I have read the new version
-          </button>
+          </button></div>}
         </div>
       )}
-      {!compactLearning && detail}
 
       {status.kind === "done" && (
         <div

@@ -45,6 +45,7 @@ test.describe("Org page — file-line and journal-event evidence", () => {
       const evidence = row.getByTestId(`org-decisions-proposed-evidence-${key}`);
       await expect(evidence).toHaveText(label);
       await expect(evidence.locator("a")).toHaveCount(0);
+      await row.getByTestId(/^org-decisions-proposed-evidence-toggle-/).click();
       const quotes = row.getByRole("listitem").filter({ has: page.locator("blockquote") });
       await expect(quotes).toHaveCount(1);
       await expect(quotes.first().locator("blockquote")).toHaveText(quote);

@@ -11,7 +11,7 @@ import { normalizeLine } from "../../lib/orgProposedGrammar";
 
 const CHIP = "rounded-[4px] border border-[var(--color-border,#e0dbd4)] px-1.5 py-[1px] text-[12px]";
 
-export function LearningLabelView({ line, testId, showRule = true, ruleFirst = false }: { line: string; testId: string; showRule?: boolean; ruleFirst?: boolean }) {
+export function LearningLabelView({ line, testId, showRule = true, ruleFirst = false, compactMeta = false }: { line: string; testId: string; showRule?: boolean; ruleFirst?: boolean; compactMeta?: boolean }) {
   // the label is read from the line as it will be LOGGED (the countersign normalises an edited line: newlines, space
   // runs, NBSP and invisible characters), so the preview never shows a narrower reach than the leads will get
   const parsed = parseLearningLabel(normalizeLine(line));
@@ -34,9 +34,18 @@ export function LearningLabelView({ line, testId, showRule = true, ruleFirst = f
   }
   const { label, labelled } = parsed;
   const rule = showRule && (
-    <p className={`whitespace-pre-wrap break-words font-medium ${ruleFirst ? "text-sm" : "text-[12px]"}`} data-testid={`${testId}-rule`}>
+    <p className={`whitespace-pre-wrap break-words font-medium ${ruleFirst ? "decision-proposal-text text-sm" : "text-[12px]"}`} data-testid={`${testId}-rule`}>
       {label.rule}
     </p>
+  );
+  if (compactMeta) return (
+    <div className="grid gap-1.5" data-testid={testId} data-state={labelled ? "labelled" : "unlabelled"}>
+      {rule}
+      <p className="org-meta">
+        <span data-testid={`${testId}-scope`}>{label.scope === "all" ? "All assistants" : "Only this assistant"}</span>
+        {" · "}<span data-testid={`${testId}-importance`}>Priority {label.importance}/5</span>
+      </p>
+    </div>
   );
   return (
     <div className="flex flex-col gap-1" data-testid={testId} data-state={labelled ? "labelled" : "unlabelled"}>

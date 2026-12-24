@@ -64,14 +64,14 @@ for (const [width, height, touch] of sizes) {
       await expect(first).toContainText("Implementation requires separate approval.");
       await expect(first.getByRole("button", { name: /^Edit line/ })).toHaveCount(0);
       await expect(row(learning).getByRole("button", { name: /^Edit line/ })).toBeEnabled();
-      await expect(row(learning)).toContainText("for this lead only");
+      await expect(row(learning)).toContainText("Only this assistant");
       if (touch) {
         const box = await record.boundingBox();
         expect(box?.width).toBeGreaterThanOrEqual(44);
         expect(box?.height).toBeGreaterThanOrEqual(44);
       }
       expect(await overflow(page)).toEqual([]);
-      await first.getByText("Evidence details (1 quote)").click();
+      await first.getByTestId(/^org-decisions-proposed-evidence-toggle-/).click();
       await expect(first.getByText(quote)).toBeVisible();
       await first.screenshot({ path: info.outputPath("pending-with-evidence.png"), animations: "disabled" });
       const countersignRoute = "**/api/org/decisions/countersign";
@@ -98,7 +98,7 @@ for (const [width, height, touch] of sizes) {
       await confirm.click();
       await expect(dialog.getByTestId("org-decisions-proposed-notice")).toContainText("Rejected");
       await expect(rejected).toHaveCount(0);
-      await expect(row(learning).getByRole("button", { name: /^Countersign/ })).toBeEnabled();
+      await expect(row(learning).getByRole("button", { name: /^Approve proposal/ })).toBeEnabled();
 
       const log = readFileSync(path.join(root, "decision_log.md"), "utf8");
       expect(log).toContain(prefix + review);
@@ -110,6 +110,77 @@ for (const [width, height, touch] of sizes) {
       for (const name of ["learnings.md", "SKILL.md", "plugin.json"]) {
         expect(readFileSync(path.join(root, "planner", name), "utf8")).toBe("untouched fixture");
       }
+    });
+
+    // @covers FR-01.71
+    test("reviews three learnings and edits the words without showing the proposal format", async ({ page }, info) => {
+      const digest = "Use one weekly recap for open decisions. Give each decision a named owner.";
+      const changed = "Give each open decision a named owner and show it in the Friday recap.";
+      const tag = "Learning (this lead, importance 3): ";
+      writeFileSync(path.join(root, "decisions-proposed.md"), [
+        proposal("planner", "learning.recap", tag + digest, 1),
+        proposal("planner", "learning.plain-language", "Learning (all leads, importance 4): Use plain words and include one example in setup help.", 2),
+        proposal("planner", "learning.event-time", "Learning (this lead, importance 2): Include the event time in customer-facing handovers.", 3),
+      ].join(""));
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/inbox");
+      const open = page.getByRole("button", { name: "Review learnings" });
+      await open.click();
+      const dialog = page.getByRole("dialog", { name: "Pending learnings" });
+      const rows = dialog.getByTestId(/^org-decisions-proposed-entry-/);
+      await expect(rows).toHaveCount(3);
+      const row = dialog.getByTestId("org-decisions-proposed-entry-2026-12-15T10:01:00.000Z|planner|0");
+      await expect(row.getByText("Only this assistant")).toBeVisible();
+      const heading = dialog.getByRole("heading", { name: "Pending learnings" });
+      await expect(heading).toHaveCSS("font-size", "20px");
+      const wordingPx = await row.getByText(digest, { exact: true }).evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+      expect(wordingPx).toBeGreaterThanOrEqual(17);
+      const approve = row.getByRole("button", { name: /^Approve proposal/ });
+      await expect(approve).toHaveCSS("font-size", "13px");
+      await expect(approve).toBeInViewport();
+      if (width === 390) {
+        const edit = row.getByRole("button", { name: /^Edit line/ });
+        const reject = row.getByRole("button", { name: "Reject", exact: true });
+        const note = row.getByRole("button", { name: /^Add note/ });
+        const [approveBox, editBox, rejectBox, noteBox] = await Promise.all(
+          [approve, edit, reject, note].map((action) => action.boundingBox()),
+        );
+        expect(approveBox!.y).toBe(editBox!.y);
+        expect(rejectBox!.y).toBe(noteBox!.y);
+        expect(rejectBox!.y).toBeGreaterThan(editBox!.y);
+        for (const box of [approveBox, editBox, rejectBox, noteBox]) {
+          expect(box!.height).toBeGreaterThanOrEqual(44);
+          expect(box!.width).toBeGreaterThanOrEqual(44);
+        }
+      }
+      await page.screenshot({ path: info.outputPath(`inbox-${width}-review.png`), animations: "disabled" });
+      await row.getByRole("button", { name: /^Edit line/ }).click();
+      const field = row.getByLabel("What should the assistant learn?");
+      await expect(field).toHaveValue(digest);
+      await expect(field).toHaveCSS("font-size", "16px");
+      await field.fill(changed);
+      await expect(row.getByText("Only this assistant")).toBeVisible();
+      await expect(row.getByRole("button", { name: "Save and approve", exact: true })).toBeInViewport();
+      await page.screenshot({ path: info.outputPath(`inbox-${width}-edit.png`), animations: "disabled" });
+      await field.fill(digest);
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+      await open.click();
+      await expect(row.getByRole("button", { name: /^Approve proposal/ })).toBeEnabled();
+      await row.getByRole("button", { name: /^Edit line/ }).click();
+      await field.fill(changed);
+      await row.getByRole("button", { name: "Save and approve", exact: true }).click();
+      await expect(dialog.getByText(/with your edited line/)).toBeVisible();
+      expect(readFileSync(path.join(root, "decision_log.md"), "utf8")).toContain(tag + changed);
+
+      await page.goto("/org");
+      await page.getByTestId("lead-page-link").click();
+      const back = page.getByRole("button", { name: "Back to Org" });
+      await expect(page.getByTestId("assistant-title")).toHaveText("Studio planner");
+      await expect(back).toBeInViewport();
+      await page.screenshot({ path: info.outputPath(`assistant-${width}-back.png`), animations: "disabled" });
+      if (touch) await back.tap();
+      else { await back.focus(); await page.keyboard.press("Enter"); }
+      await expect(page).toHaveURL(/\/org$/);
     });
   });
 }

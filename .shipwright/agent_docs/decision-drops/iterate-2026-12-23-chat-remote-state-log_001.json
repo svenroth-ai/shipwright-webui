@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-23-chat-remote-state-log",
+  "date": "2026-12-23",
+  "section": "Chat",
+  "title": "Remote Control state changes are logged from one place, and older chat messages load on scroll",
+  "context": "A Remote Control disconnect could not be explained afterwards because no state change was logged. Loading older chat messages needed a click per part.",
+  "decision": "The Remote Control store calls one small log module after every mutation; it compares with the last logged state and writes one line per change. An IntersectionObserver on the existing offer loads the next older part while the offer is idle.",
+  "consequences": "The logged state is the one view() shows, so no path can be missed. A chat without a record gets no line on a setting flip. A conversation that fits the screen loads all its older parts on opening.",
+  "rationale": "Comparing shown states in one place is safer than a log call per transition path; the observer reuses the existing load and its one-request rule.",
+  "rejected": "A log call in each transition path (easy to miss one). A scroll listener with position arithmetic (more code, same result).",
+  "commit": "",
+  "architecture_impact": "component",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

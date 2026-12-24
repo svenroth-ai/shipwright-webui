@@ -109,6 +109,10 @@ Open **Its job > Learning focus** on any assistant. Set a priority for learning 
 
 **Help me refine** optionally sends your line and follow-up answers to Claude Code, with an estimated limit of USD 0.50 per explicit request. Up to three answers are accepted. The operator’s Claude account covers this outside the assistant budget. Compare the draft with the saved line, edit it, then choose **Accept and save**. Cancel discards the draft. You can always edit manually without Claude. Update Leadwright if the focus command is unavailable.
 
+## Save multiple observation sessions
+
+Choose up to 32 sessions per client. Each assistant has independent access and start boundaries. Wait while Leadwright checks the selection. If validation fails, the selection stays in the form for correction and retry. If creation cannot be confirmed, check the Org page before submitting again.
+
 ## Start with a watcher
 
 Use **Refresh sessions** in the watcher’s Sources step or in an existing assistant’s observation editor to fetch the latest list with the same folder permissions. Your selections stay in place. The list only covers allowed folders. A title can be unavailable if the session moved to a different project or its current folder could not be verified.
@@ -200,6 +204,13 @@ skill guidance through the checked skill editor. **Record review request** in
 the Inbox logs a plugin review request. You can inspect its observation evidence
 in the same Inbox entry. Implementing a plugin change needs separate approval.
 
+For a decision or learning proposal, open the source line to check the
+evidence and quotes. Use **Edit** to revise the wording. A learning's existing
+scope and priority stay visible. **Save draft** keeps the wording in the current
+tab until you reload or close it. **Save and approve** sends the visible wording
+for approval. If the assistant changes the proposal, review the new version
+before deciding. Back on an assistant page returns to Org or Inbox.
+
 ### Reporting lines and output decisions
 
 In the assistant's **Settings**, use **Reports to** to choose who it reports to. Choose **You** to move it to the top level. A move keeps the assistant and its history. Output approval returns to you, and the previous approver's trust and open recommendations end. Set **Approved by** separately if you want the new direct superior to review outputs.
@@ -207,6 +218,10 @@ In the assistant's **Settings**, use **Reports to** to choose who it reports to.
 An approver on **Proposes** can recommend approving or rejecting an output. The Inbox shows the direction and reason. **Reject output** asks you to confirm a final rejection. **Dismiss recommendation** keeps the original output open. Existing approval trust covers approvals. Use **Trust …'s rejections** separately to allow a direct approver on **Acts** to reject without asking. A **Watches** assistant cannot review outputs.
 
 Update WebUI first so it can read the new Inbox entries. Then update Leadwright before using rejection recommendations or the separate trust control. An older Leadwright lets the configured approver reject directly.
+
+## Read the API estimate
+
+The assistant card estimates usage in USD at API list prices. Your invoice depends on your plan. Current Leadwright windows count available subagent transcripts. Older reports may omit them. Calls without a known rate use the highest configured rate for each token class and are flagged on the card.
 
 ## Read the skill overview
 
@@ -306,6 +321,11 @@ retain material they already received. Leadwright cannot recall an external
 copy. Original learnings and individual approval history remain available.
 
 ## Observe work and review messages
+
+Session pickers show native client titles when the selected scope permits them.
+An existing session label you set for an assistant takes precedence. When a
+title is unavailable, use the project, client, date if available, and short ID
+to identify the session. The picker does not use conversation excerpts as names.
 
 Open an assistant and choose **Manage observation access**. For each client,
 select individual sessions or a project. Choose either or both options.

@@ -5,7 +5,7 @@
  * original wording appears in either file.
  */
 import { test, expect } from "@playwright/test";
-import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
@@ -54,7 +54,7 @@ test.describe("Org page - edit before approving", () => {
     const field = page.getByLabel("Line for the decisions log");
     await expect(field).toHaveValue(LINE);
     await field.fill("Send one status digest every week.");
-    await page.getByTestId(`org-decisions-proposed-countersign-${rowKey}`).click();
+    await page.getByRole("button", { name: "Save and approve", exact: true }).click();
     await expect(page.getByTestId(`org-decisions-proposed-result-${rowKey}`)).toContainText("with your edited line");
 
     const log = readFileSync(LOG_PATH, "utf8");
@@ -82,3 +82,58 @@ test.describe("Org page - edit before approving", () => {
     expect(readFileSync(LOG_PATH, "utf8")).not.toContain("QUOTE-SECRET-E2E");
   });
 });
+
+
+for (const [width, height] of [[390, 844], [820, 1180], [1180, 820], [1440, 900]] as const) {
+  test.describe(`Decision proposal at ${width}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: width < 1440 });
+    test.beforeEach(() => writeFixture());
+    test.afterEach(() => removeLeadsPath(LEADS_ROOT));
+
+    // @covers FR-01.71
+    test("saves in the tab and independently approves the visible wording", async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/org");
+      const open = page.getByTestId("org-shared-doc-view-decisions-proposed.md");
+      await open.click();
+      const dialog = page.getByRole("dialog");
+      const rowKey = `${TS}|${LEAD_ID}|0`;
+      const row = dialog.getByTestId(`org-decisions-proposed-entry-${rowKey}`);
+      await expect(row.getByText(LINE)).toBeVisible();
+      await expect(row.getByText(QUOTE)).toBeHidden();
+      await expect(row.getByRole("button", { name: /^Approve proposal/ })).toBeInViewport();
+      await page.screenshot({ path: info.outputPath(`proposal-${width}-review.png`), animations: "disabled" });
+      const edit = row.getByTestId(`org-decisions-proposed-edit-${rowKey}`);
+      await edit.click();
+      const field = row.getByLabel("Line for the decisions log");
+      await expect(field).toBeFocused();
+      const changed = "Send a single written status digest every Friday. Include a short section for decisions.";
+      await field.fill(changed);
+      const save = row.getByRole("button", { name: "Save draft", exact: true });
+      await save.scrollIntoViewIfNeeded();
+      if (width < 1440) {
+        for (const name of ["Save draft", "Save and approve", "Cancel"]) {
+          const bounds = await row.getByRole("button", { name, exact: true }).boundingBox();
+          expect(bounds?.height).toBeGreaterThanOrEqual(44);
+          expect(bounds?.width).toBeGreaterThanOrEqual(44);
+        }
+      }
+      const bounds = await dialog.boundingBox();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: info.outputPath(`proposal-${width}-edit.png`), animations: "disabled" });
+      await save.click();
+      await expect(row.getByText(changed)).toBeVisible();
+      expect(existsSync(LOG_PATH)).toBe(false);
+      expect(readFileSync(PROPOSED_PATH, "utf8")).toContain(LINE);
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+      await open.click();
+      await expect(row.getByText(changed)).toBeVisible();
+      await row.getByRole("button", { name: /^Approve edited text/ }).click();
+      await expect(row.getByText(/with your edited line/)).toBeVisible();
+      await expect(row.getByText(changed)).toBeVisible();
+      expect(readFileSync(LOG_PATH, "utf8")).toContain(changed);
+      expect(readFileSync(LOG_PATH, "utf8")).not.toContain(LINE);
+    });
+  });
+}

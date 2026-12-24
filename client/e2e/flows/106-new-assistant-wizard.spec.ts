@@ -7,10 +7,11 @@
  * a result; nothing can be finished. No Leadwright process runs here: the
  * CLI-backed paths are covered by the server route tests with a faked client.
  */
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
+import { contrastRatio } from "../helpers/contrast";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 
 // The isolated E2E stack points HOME at a fresh temp dir, so `~/.claude/leads`
@@ -52,3 +53,66 @@ test.describe("New-assistant wizard", () => {
     await expect(page.getByTestId("assistant-wizard-next")).toBeDisabled();
   });
 });
+
+
+async function verifySkillContrast(panel: Locator) {
+  const ratios = await panel.evaluate((root) => Array.from(root.querySelectorAll("h1, .ol, .od, label, input:not([type=checkbox]), .aw-muted, .aw-int-i, .aw-int-i code, .aw-int-p, .aw-link, .aw-error, summary, button[data-testid='assistant-wizard-back'], button[data-testid='assistant-wizard-next']:not(:disabled)"))
+    .filter((el) => el.getClientRects().length)
+    .map((el) => {
+      let surface = el;
+      while (surface.parentElement && getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") surface = surface.parentElement;
+      return [getComputedStyle(el).color, getComputedStyle(surface).backgroundColor, el.textContent?.trim() || el.getAttribute("id") || "Input"] as const;
+    }));
+  expect(ratios.length).toBeGreaterThan(3);
+  for (const [fg, bg, label] of ratios) expect(contrastRatio(fg, bg), `${label} (${fg} on ${bg})`).toBeGreaterThanOrEqual(4.5);
+}
+
+for (const [width, height] of [[390, 844], [820, 1180], [1180, 820], [1440, 900]] as const) {
+  test.describe(`Existing skill contrast at ${width}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: width < 1440 });
+    test.beforeEach(() => {
+      mkdirSync(LEADS_ROOT, { recursive: true });
+      writeFileSync(STATE_PATH, leadwrightStateJson({ "content-planner": { name: "Content planner", stage: "acts" } }), "utf8");
+    });
+    test.afterEach(() => removeLeadsPath(LEADS_ROOT));
+
+    // @covers FR-01.73
+    test("keeps the skill picker, path, checks and optional improvement readable", async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      let fail = true;
+      await page.route("**/api/org/assistants/skill-check?*", async (route) => {
+        if (fail) return route.fulfill({ status: 503, json: { error: "leadwright_unavailable" } });
+        return route.fulfill({ json: {
+          skill: "content-planner", durationMs: 4, underControl: false, changedSinceControl: false,
+          intent: { purpose: "Plan one brief per active project.", source: "derived", confirmed: false,
+            capabilities: [{ id: "CAP-1", text: "Collect confirmed decisions." }], scenarios: [{ id: "SCN-1", text: "Put open decisions first." }],
+            nonGoals: [{ id: "NG-1", text: "Never publish the brief." }] },
+        } });
+      });
+      await page.goto("/org/new-lead");
+      await page.getByTestId("assistant-wizard-existing").click();
+      const pick = page.getByTestId("assistant-wizard-step-skill");
+      await expect(pick.getByTestId("assistant-wizard-skill-opt")).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`existing-skill-${width}.png`), animations: "disabled" });
+      await verifySkillContrast(pick);
+      await pick.getByTestId("assistant-wizard-skill-folder-opt").click();
+      await pick.getByTestId("assistant-wizard-skill-folder").fill("C:/Synthetic/Skills/content-planner");
+      await verifySkillContrast(pick);
+      await page.screenshot({ path: info.outputPath(`skill-folder-${width}.png`), animations: "disabled" });
+      await pick.getByTestId("assistant-wizard-skill-opt").click();
+      await expect(pick.getByRole("button", { name: "Tailor a copy with Claude" })).toBeVisible();
+      await verifySkillContrast(pick);
+      await pick.getByTestId("assistant-wizard-next").click();
+      const check = page.getByTestId("assistant-wizard-step-check");
+      await expect(check.getByRole("alert")).toBeVisible();
+      await verifySkillContrast(check);
+      fail = false;
+      await check.getByRole("button", { name: "Check again" }).click();
+      await expect(check.getByText("Plan one brief per active project.")).toBeVisible();
+      await check.getByText("Capabilities, examples and limits").click();
+      await check.getByText("Advanced model task").click();
+      await verifySkillContrast(check);
+      await page.screenshot({ path: info.outputPath(`skill-check-${width}.png`), animations: "disabled" });
+    });
+  });
+}
