@@ -32,8 +32,8 @@ export const HEARTBEAT_MS = 60_000;
 
 export interface LifecycleOptions { graceMs?: number; heartbeatMs?: number; processStart?: (pid: number) => Promise<string | null> }
 
-/** `users`: the user messages of the session as last counted. `running`, `turn`: a turn as last seen, and as last recorded. */
-interface Live { proc: object; wish: boolean; mode: string; model: string | null; users: number; running?: boolean; turn?: boolean }
+/** `users`: the user messages of the session as last counted. `turn`: a running turn as last recorded. */
+interface Live { proc: object; wish: boolean; mode: string; model: string | null; users: number; turn?: boolean }
 
 /** The server's own continue message is no message of the user; one the user typed with the same words is. */
 const userMessages = (e: Entry): number => e.session.items.filter((i) => i.kind === "user" && !e.session.msgs.generated.has(i.id)).length;
@@ -104,8 +104,8 @@ export class ChatLifecycle {
     this.live.set(e.taskId, { proc, wish, ...spawned, users: userMessages(e) });
     const pid = proc.pid ?? null;
     const exits = cause === "restart" ? (this.record?.exitsOf(e.taskId) ?? 0) : 0; // a message or "Connect now" is the user's act
-    const continued = this.record?.snapshot().chats[e.taskId]?.continued; // lasts until a turn finishes or the user writes
-    this.record?.put(e.taskId, { wish, ...spawned, pid, procStart: null, exits, ...(continued ? { continued } : {}) });
+    const continuedAt = this.record?.snapshot().chats[e.taskId]?.continuedAt; // lasts until the user writes
+    this.record?.put(e.taskId, { wish, ...spawned, pid, procStart: null, exits, ...(continuedAt ? { continuedAt } : {}) });
     if (!this.record) return;
     if (pid !== null) void this.opts.processStart(pid).then((procStart) => { if (this.live.get(e.taskId)?.proc === proc) this.record?.patch(e.taskId, { procStart }); }, () => undefined);
     if (!this.heartbeat && !this.closed) {
@@ -114,24 +114,20 @@ export class ChatLifecycle {
     }
   }
 
-  /** A new message of the user (typed here or on the phone) ends the run of own ends. */
+  /** A new message of the user (typed here or on the phone) ends the run of own ends, and the count of continues. */
   private noteUserMessages(e: Entry, was: Live): void {
     const users = userMessages(e);
-    if (users > was.users) this.record?.patch(e.taskId, { exits: 0, continued: undefined });
+    if (users > was.users) this.record?.patch(e.taskId, { exits: 0, continuedAt: undefined });
     was.users = users;
   }
 
-  /** A turn runs and the user did not stop it: written when that flips. A turn that ended ends the run of continues. */
+  /** A turn runs and the user did not stop it: written when that flips. */
   private noteTurn(e: Entry, was: Live): void {
-    const { status } = e.session.meta();
-    const running = status === "running";
-    const turn = running && !e.session.controls.stopped;
+    const turn = e.session.meta().status === "running" && !e.session.controls.stopped;
     if (turn !== (was.turn ?? false)) {
       was.turn = turn;
       this.record?.patch(e.taskId, { turn: turn || undefined });
     }
-    if (was.running && status === "idle") this.record?.patch(e.taskId, { continued: undefined });
-    was.running = running;
   }
 
   /** The child said something or was written to: record a turn, a new message of the user and a confirmed change of its mode or model. */

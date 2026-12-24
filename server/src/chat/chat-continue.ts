@@ -4,8 +4,8 @@
  *   - only a start MARKED as a continue start (the reconnect, "Connect now", the switch-on) sends the fixed message, and only
  *     when no message of the user waits for that start: the user's message wins;
  *   - a start a user clicked asks first whether a live process still holds the session (DO-NOT #5);
- *   - the count of continues in a row is on disk BEFORE the message goes out, or a turn that restarts the server would be
- *     continued without end;
+ *   - the time of the continue is on disk BEFORE the message goes out, or a turn that restarts the server would be continued
+ *     without end (the bounds: chat-continue-limit.ts);
  *   - directly before the start the end of the session log is read once: a turn that visibly ended is not continued.
  * A refusal, a skipped round or a veto takes the token and the mark: one attempt per interruption, never a second one.
  * Every drop of a token leaves a log line with the task id and a fixed code.
@@ -22,7 +22,6 @@ import { writeLine, type Entry } from "./chat-manager-entry.js";
 import { recordReason } from "./chat-record-reasons.js";
 import { ChatRefusal } from "./chat-types.js";
 
-export const MAX_AUTO_CONTINUES = 2;
 const FLUSH_MS = 2_000;
 
 type LogDeps = Pick<ChatDeps, "getTask" | "findSession" | "readTail" | "historyWindowBytes" | "sessionHeld">;
@@ -50,6 +49,9 @@ export class ChatContinues {
   /** The chats to continue, each with the reconnect's own look at a live earlier process. */
   private readonly pending = new Map<string, HeldBy | undefined>();
 
+  /** The chats whose time is counted and not yet sent: what the list was before. */
+  private readonly counted = new Map<string, number[] | undefined>();
+
   constructor(private readonly record: () => ChatLiveRecord | null, private readonly flush: (limitMs: number) => Promise<boolean>) {}
 
   offer(taskId: string, heldBy?: HeldBy): void {
@@ -69,6 +71,19 @@ export class ChatContinues {
   drop(taskId: string): void {
     this.pending.delete(taskId);
     this.record()?.patch(taskId, { turn: undefined });
+  }
+
+  /** The user sent or stopped while the continue waited: it is off, whether or not the frame is then accepted. */
+  userActed(taskId: string, frame: string): void {
+    if ((frame !== "send" && frame !== "stop") || !this.pending.has(taskId)) return;
+    this.drop(taskId);
+    logNotContinued(taskId, frame === "send" ? "user_message" : "user_stop");
+  }
+
+  /** Nothing was sent: the counted time is taken back. */
+  private uncount(taskId: string): void {
+    if (this.counted.has(taskId)) this.record()?.patch(taskId, { continuedAt: this.counted.get(taskId) });
+    this.counted.delete(taskId);
   }
 
   /** A start of this chat was refused: if it was to carry the continue, that was the one attempt. */
@@ -101,22 +116,37 @@ export class ChatContinues {
     }
   }
 
-  /** Before the spawn: the continue is counted on disk first; a start that cannot count it does not go on. */
-  async prepare(e: Entry, start: ContinueStart): Promise<void> {
+  /**
+   * Before the spawn: the continue is counted on disk first; a start that cannot count it does not go on. The write takes
+   * time, so the holder of the session is asked once more after it.
+   */
+  async prepare(deps: LogDeps, e: Entry, start: ContinueStart): Promise<void> {
     const { taskId } = e;
+    const record = this.record();
     if (!start.continuation || !this.pending.has(taskId)) return;
-    const was = this.record()?.snapshot().chats[taskId]?.continued ?? 0;
-    this.record()?.patch(taskId, { continued: was + 1, turn: undefined });
-    if (await this.flush(FLUSH_MS)) return;
-    // Nothing goes out: the token is used up and the count taken back, or a later write would persist it.
-    this.pending.delete(taskId);
-    this.record()?.patch(taskId, { continued: was || undefined });
-    logNotContinued(taskId, "count_not_recorded");
-    if ((e.pendingSends ?? 0) === 0) throw new ChatRefusal("start_cancelled", "the continue could not be counted"); // a message that waits still gets its start
+    if (record) {
+      const was = record.snapshot().chats[taskId]?.continuedAt;
+      const now = record.now();
+      this.counted.set(taskId, was);
+      record.patch(taskId, { continuedAt: [...(was ?? []).map((t) => Math.min(t, now)), now], turn: undefined });
+    }
+    if (!(await this.flush(FLUSH_MS))) {
+      // Nothing goes out: the token is used up and the count taken back, or a later write would persist it.
+      this.uncount(taskId);
+      this.pending.delete(taskId);
+      logNotContinued(taskId, "count_not_recorded");
+      if ((e.pendingSends ?? 0) === 0) throw new ChatRefusal("start_cancelled", "the continue could not be counted"); // a message that waits still gets its start
+      return;
+    }
+    if (!this.pending.has(taskId) || !(await this.held(deps, taskId)) || !this.pending.has(taskId)) return;
+    this.uncount(taskId);
+    this.refused(taskId, "session_held_by_process");
+    throw new ChatRefusal("session_maybe_live_elsewhere", "another process holds the session");
   }
 
   /** Right after ANY spawn, without an await: takes the token, and sends only for a marked start that no message waits for. */
   send(e: Entry, start: ContinueStart): void {
+    this.counted.delete(e.taskId);
     if (!this.pending.delete(e.taskId)) return;
     if (!start.continuation || (e.pendingSends ?? 0) > 0) return logNotContinued(e.taskId, "user_message");
     if (e.session.isEnded) return logNotContinued(e.taskId, "write_failed");

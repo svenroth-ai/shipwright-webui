@@ -4,7 +4,7 @@
  * triggers, so it is bounded:
  *   - only what the record holds (chat-live-record.ts): never a chat that was ended before, never with the wish off unless a turn
  *     was running;
- *   - a running turn: at most MAX_AUTO_CONTINUES continues in a row, one attempt, first under the process limit; a live earlier
+ *   - a running turn: a bounded number of continues without the user (chat-continue-limit.ts), one attempt, first under the process limit; a live earlier
  *     process is waited for (re-checked, at most a few minutes);
  *   - a chat whose process had ended by itself (a resting entry) comes after the running ones, newest first, only as far as
  *     places are left under the process limit, and never after MAX_SELF_EXITS such ends in a row;
@@ -23,7 +23,7 @@ import os from "node:os";
 
 import { defaultIsPidAlive } from "../core/session-info/remote-control.js";
 import { SESSION_BUSY_MS } from "./chat-checks.js";
-import { MAX_AUTO_CONTINUES } from "./chat-continue.js";
+import { mayContinue } from "./chat-continue-limit.js";
 import { logNotContinued } from "./chat-continue-log.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatLiveRecord, LiveChat } from "./chat-live-record.js";
@@ -40,6 +40,8 @@ export const LOOP_WINDOW_MS = 10 * 60_000;
 export const MAX_SELF_EXITS = 3;
 /** How long a chat waits for its session file to stop changing. */
 export const QUIET_CAP_MS = 3 * 60_000;
+/** The write of the round at start outlasts a lock a killed server left: stale after 10 s, the retries of the lock end after 31 s. */
+export const ROUND_WRITE_MS = 35_000;
 const FILETIME_EPOCH = 116_444_736_000_000_000n;
 const SETTLE_POLL_MS = 100;
 /** The longest one look at a busy session file waits. */
@@ -52,6 +54,8 @@ export interface ReconnectProbes extends HolderProbes {
   uptimeSec(): number;
   /** Test seam of the wait for a quiet session file. */
   sleep?(ms: number): Promise<void>;
+  /** Test seam: how long the round at start may take to reach the disk. */
+  roundWriteMs?: number;
 }
 
 const realProbes: ReconnectProbes = { ...realHolderProbes, isPidAlive: defaultIsPidAlive, uptimeSec: () => os.uptime() };
@@ -168,7 +172,7 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
     manager.lifecycle.wishesChanged(); // the choices as restored: the file loses those of tasks that are gone
     const skip = record.unreadable ? "record_unreadable" : tooOld ? "record_too_old" : null;
     const wishes = (id: string, c: LiveChat): boolean => was.choices[id] ?? c.wish;
-    const marked = (c: LiveChat): boolean => c.turn === true && (c.continued ?? 0) < MAX_AUTO_CONTINUES;
+    const marked = (c: LiveChat): boolean => c.turn === true && mayContinue(c.continuedAt, startedAt);
     const on = fresh.filter(([id, c]) => wishes(id, c) || marked(c));
     const repeated = on.filter(([, c]) => c.exits >= MAX_SELF_EXITS);
     const wanted = on.filter(([, c]) => c.exits < MAX_SELF_EXITS);
@@ -198,8 +202,8 @@ export function planReconnect(manager: Manager, record: ChatLiveRecord, deps: De
     if (wanted.length === 0) return;
     record.setRounds([...recent, deps.now()]);
     // On disk before the first start: a start that takes the server down must be counted by the next one.
-    if (!(await manager.lifecycle.flush(2_000))) {
-      for (const [taskId] of wanted) manager.lifecycle.continues.drop(taskId);
+    if (!(await manager.lifecycle.flush(probes.roundWriteMs ?? ROUND_WRITE_MS))) {
+      for (const [taskId] of wanted) if (manager.lifecycle.continues.has(taskId)) manager.lifecycle.continues.drop(taskId); // not a chat the user started meanwhile
       return log("chat reconnect at start", { entries: chats.length, skipped: "round_not_recorded" });
     }
     await ready().catch(() => undefined);

@@ -96,8 +96,8 @@ describe("a continue that cannot be counted on disk", () => {
     await s.record.flush();
     expect(sentTexts(h, n)).toHaveLength(1);
     expect(sentTexts(h, n)[0]).toContain("mine");
-    expect(onDisk(at).chats.t1!.continued ?? 0).toBe(0);
-    expect(reasons()).toEqual(["count_not_recorded"]);
+    expect(onDisk(at).chats.t1!.continuedAt ?? []).toHaveLength(0);
+    expect(reasons()).toEqual(["user_message"]); // the message took the continue when it arrived
   });
 
   it("starts nothing without a waiting message, and counts nothing", async () => { // @covers FR-01.86
@@ -108,7 +108,7 @@ describe("a continue that cannot be counted on disk", () => {
     s.record.flush = real;
     await s.record.flush();
     expect(h.children).toHaveLength(n);
-    expect(onDisk(at).chats.t1!.continued ?? 0).toBe(0);
+    expect(onDisk(at).chats.t1!.continuedAt ?? []).toHaveLength(0);
     open();
     await finish(h, n, run);
     expect(sentTexts(h, n)).toEqual([]);
@@ -139,11 +139,11 @@ describe("the reserved words typed by a user", () => {
     const s = after(h, at);
     await finish(h, n, s.run());
     await s.record.flush();
-    expect(onDisk(at).chats.t1!.continued).toBe(1);
+    expect(onDisk(at).chats.t1!.continuedAt).toHaveLength(1);
     await sendAs(s.mgr, "t1", { type: "send", text: `${CONTINUE_TEXT}\n` });
     await s.record.flush();
     expect(s.mgr.sessionOf("t1")!.items.filter((i) => i.kind === "user").at(-1)).toMatchObject({ continued: true });
-    expect(onDisk(at).chats.t1!.continued ?? 0).toBe(0);
+    expect(onDisk(at).chats.t1!.continuedAt ?? []).toHaveLength(0);
   });
 
   it("show as the line when they come from another device", () => { // @covers FR-01.86

@@ -48,7 +48,7 @@ describe("a chat whose turn was running", () => {
     expect(log.of("chat continued after restart")).toEqual([expect.objectContaining({ taskId: "t1" })]);
     expect(log.of("chat continued after restart")[0]).not.toHaveProperty("text");
     await s.record.flush();
-    expect(onDisk(at).chats.t1).toMatchObject({ continued: 1 });
+    expect(onDisk(at).chats.t1).toMatchObject({ continuedAt: [expect.any(Number)] });
     expect(onDisk(at).chats.t1!.turn).toBe(true); // the continued turn is a running turn like any other
   });
 
@@ -138,7 +138,8 @@ describe("a chat whose turn was running", () => {
       await finish(h, n, s.run());
       expect(continues(h, n)).toHaveLength(1);
       await s.record.flush();
-      expect(onDisk(at).chats.t1).toMatchObject({ continued: expected, turn: true });
+      expect(onDisk(at).chats.t1).toMatchObject({ turn: true });
+      expect(onDisk(at).chats.t1!.continuedAt).toHaveLength(expected);
       s.mgr.killAll();
       n = h.children.length;
     }
@@ -149,7 +150,7 @@ describe("a chat whose turn was running", () => {
     expect(log.of("chat not continued after restart").at(-1)).toMatchObject({ reason: "continue_limit" });
   });
 
-  it("starts the count again after a finished turn", async () => { // @covers FR-01.86
+  it("keeps the count after a finished turn, also one Claude began by itself", async () => { // @covers FR-01.86
     const { h, at } = world("t1");
     const n = await before(h, at, { t1: true });
     const s = after(h, at);
@@ -158,7 +159,7 @@ describe("a chat whose turn was running", () => {
     h.children[n]!.line(resultLine());
     await pause();
     await s.record.flush();
-    expect(onDisk(at).chats.t1!.continued ?? 0).toBe(0);
+    expect(onDisk(at).chats.t1!.continuedAt).toHaveLength(1);
   });
 
   it("starts the count again with a real message of the user", async () => { // @covers FR-01.86
@@ -168,7 +169,7 @@ describe("a chat whose turn was running", () => {
     await finish(h, n, s.run());
     await sendAs(s.mgr, "t1", { type: "send", text: "and this" });
     await s.record.flush();
-    expect(onDisk(at).chats.t1!.continued ?? 0).toBe(0);
+    expect(onDisk(at).chats.t1!.continuedAt ?? []).toHaveLength(0);
   });
 
   it("is not continued when the user's message starts the chat first", async () => { // @covers FR-01.86

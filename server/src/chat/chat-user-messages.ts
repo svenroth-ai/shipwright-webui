@@ -23,6 +23,8 @@ export class UserMessages {
   readonly generated = new Set<string>();
   /** A continue written but not yet confirmed by the CLI: its row reaches the feed only then. */
   private readonly unpublished = new Map<string, ChatItem>();
+  /** The messages of the user written while such a continue waited: its row goes above them, as in the session log. */
+  private readonly behind = new Set<string>();
 
   constructor(private readonly s: ChatSession) {
     this.ledger = new ConfirmLedger((id) => this.confirmed(id));
@@ -36,10 +38,21 @@ export class UserMessages {
     if (held) {
       this.unpublished.delete(id);
       this.s.add(held);
+      this.placeAbove(held);
       return;
     }
     const i = this.s.getItem(id);
     if (i?.kind === "user" && i.queued) this.s.patch(id, { queued: false });
+  }
+
+  private placeAbove(held: ChatItem): void {
+    const items = this.s.items;
+    const at = items.findIndex((i) => this.behind.has(i.id));
+    this.behind.clear();
+    if (at < 0) return;
+    items.splice(items.indexOf(held), 1);
+    items.splice(at, 0, held);
+    this.s.emit(this.s.snapshot() as Parameters<ChatSession["emit"]>[0]); // the pages have it at the end: the whole list again
   }
 
   /** Forget a continue that never reached Claude; true when there was one. */
@@ -47,6 +60,7 @@ export class UserMessages {
     const any = this.unpublished.size > 0;
     for (const id of this.unpublished.keys()) this.ledger.forget(id);
     this.unpublished.clear();
+    this.behind.clear();
     return any;
   }
 
@@ -69,7 +83,10 @@ export class UserMessages {
     if (generated) {
       this.generated.add(id);
       this.unpublished.set(id, item);
-    } else s.add(item);
+    } else {
+      s.add(item);
+      if (this.unpublished.size > 0) this.behind.add(id);
+    }
     const attach = imagePaths.map((p) => `[Attached image: ${p}]`).join("\n");
     const written = attach === "" ? clean : `${clean}${clean === "" ? "" : "\n\n"}${attach}`;
     this.ledger.sentMessage(id, written, queued, uuid);

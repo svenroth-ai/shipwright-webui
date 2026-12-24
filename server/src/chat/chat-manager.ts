@@ -123,9 +123,9 @@ export class ChatManager {
 
   /** One client frame. Returns an error code to send back, or null. Never throws. */
   async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession, reply?: FrameContext["reply"]): Promise<ChatRefusal | null> {
-    // A socket bound to a session the registry no longer holds creates nothing: it must reconnect.
+    this.lifecycle.continues.userActed(taskId, frame.type); // the user's send or stop takes a pending continue, refused or not
     const reg = this.entries.get(taskId);
-    if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply);
+    if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply); // a session the registry no longer holds creates nothing: the socket must reconnect
     const e = this.entry(taskId);
     e.lastActivity = this.deps.now();
     if (frame.type === "send") e.pendingSends = (e.pendingSends ?? 0) + 1; // until the message is in the session or the send failed
@@ -155,7 +155,7 @@ export class ChatManager {
 
   /** The first message of a task started from the launch route (E-6): see chat-server-start.ts. */
   startFromServer(taskId: string, text: string | undefined): Promise<ServerStartResult> {
-    const e = this.entry(taskId);
+    const e = this.entry(taskId); if (text !== undefined) this.lifecycle.continues.userActed(taskId, "send");
     return runServerStart({
       sessionUuid: () => this.deps.getTask(taskId)?.sessionUuid,
       plan: async () => { await e.history.pending; return checkStart(this.deps, taskId, await this.ownExit.fingerprint(taskId)); },
@@ -244,7 +244,7 @@ export class ChatManager {
       else e.session.setStatus("starting");
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
       if (opts.needsConversation && !plan.sessionExists) throw new ChatRefusal("no_conversation", "there is no earlier conversation to resume");
-      await this.lifecycle.continues.prepare(e, opts);
+      await this.lifecycle.continues.prepare(this.deps, e, opts);
       // The setting is read once more directly before the spawn (AC-13).
       const setting = await this.deps.taskView().catch(() => undefined);
       if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");

@@ -131,7 +131,7 @@ describe("a refused Connect now was the one attempt", () => {
     expect(afterClick.turn ?? false).toBe(false);
     expect(h.children).toHaveLength(n + 1); // Remote Control on: it still comes back, at rest
     expect(sentTexts(h, n)).toEqual([]);
-    expect(onDisk(at).chats.t1!.continued ?? 0).toBe(0);
+    expect(onDisk(at).chats.t1!.continuedAt ?? []).toHaveLength(0);
   });
 
   it("refused after the continue was counted: the automatic round sends nothing and the count stays 1", async () => { // @covers FR-01.86
@@ -141,9 +141,9 @@ describe("a refused Connect now was the one attempt", () => {
       h.deps.taskView = async () => (++asked === 3 ? "terminal" : real()); // the read after the count, directly before the spawn
       return () => { h.deps.taskView = real; };
     });
-    expect(afterClick).toMatchObject({ continued: 1 });
+    expect(afterClick.continuedAt).toHaveLength(1);
     expect(sentTexts(h, n)).toEqual([]);
-    expect(onDisk(at).chats.t1!.continued).toBe(1);
+    expect(onDisk(at).chats.t1!.continuedAt).toHaveLength(1);
   });
 
   it("sends nothing on a later Connect now after the automatic start was refused", async () => { // @covers FR-01.86
