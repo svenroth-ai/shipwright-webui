@@ -1,1 +1,131 @@
-{"stage":"spec-compliance","verdict":"PASS","reviewed_commit":"fff377a859cfbe07a520f76a9d70dfee52e7a851","spec_citations":[],"summary":"PASS. This was a read-only review of the tree at the pin: no tests were run, and no git diff was available, so scope was judged from the listed files. The three divergences of round 1 are resolved. (1) Item 7: UserMessages.ended() hides a continued item the CLI has not confirmed (chat-user-messages.ts:76, chat-confirm.ts awaits). It runs on every session end, so a late write error, a broken pipe and an early exit all show no line. chat-continue-refusal.test.ts covers all three and also checks that a confirmed line stays. (2) Items 4 and 6: both refusal paths of startForRemote call continues.refused() (chat-manager.ts:183 and 185), which drops the token and the mark. The later automatic round therefore sends nothing and the count stays at 1; three tests cover this. (3) Criterion 'cannot be started': FR-01.86 tests now prove, for a chat with a running turn, the process-limit refusal, three own ends in a row, meta.interrupted after a refusal, and the user's next message resuming with --resume and without the continue text. The held session and the loop guard were already tested. All four criteria are implemented and have tests naming FR-01.86: Remote Control reconnect with or without a turn, continue whatever the Remote Control choice with the line live and after a reload, cannot be started, and no notice for the tested or a newer version. Binding items 1 to 14 match the code, and the step 0 result is recorded in the spec. No out-of-scope behaviour was found. Two notes, neither a divergence: (a) a Connect now refused by a passing gate, for example while the session file is still busy, uses up the one attempt, so that turn is not continued automatically; this is what item 4 says ('when any gate refuses'). (b) A continue that was started and then failed before the CLI confirmed it shows the normal 'process ended' notice instead of the interrupted line; the criterion asks for the interrupted line only for a chat that cannot be started."}
+{
+ "stage": "spec-compliance",
+ "reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "All four criteria and binding revision items 0-14 (item 3 as replaced after the doubt review) are present, faithful and in scope. All three findings of the round rejected at cc75617c9 are resolved in the final code. Basis: I read the full diff and the main server chat files in the working copy. I had no way to run tests or git, so the test references below were read, not executed, and I took it from you that the working copy equals the pin.",
+ "rejected_round_recheck": [
+  {
+   "finding": "An asynchronous write failure left the 'Continued after a restart' line in the conversation",
+   "status": "resolved",
+   "code": "server/src/chat/chat-user-messages.ts:83-85 holds the row in `unpublished` instead of the feed. :36-43 adds it only when the ledger confirms it. :59-65 and :122 discard it when the process ends. server/src/chat/chat-manager-child.ts onFault discards it on a pipe fault, before session.end. server/src/chat/chat-continue.ts:148-163 covers a synchronous throw. In chat-confirm.ts only a CLI line or a turn end confirms a message, and clear() confirms nothing, so its return to the earlier content does not reopen the finding.",
+   "tests": "server/src/chat/chat-continue-refusal.test.ts:68 (late write error, late pipe break, process exit: nothing was ever published), :83 (write_failed log), :89 (row appears only after the replay); chat-continue-reconnect.test.ts:244 (synchronous failure)"
+  },
+  {
+   "finding": "A refused 'Connect now' did not consume the one attempt",
+   "status": "resolved",
+   "code": "server/src/chat/chat-manager.ts:183 (gate refusal) and :185 (refusal inside the start) both call continues.refused(), which drops the token and the mark (chat-continue.ts:90-94). A held session or a failed count write takes the count back (chat-continue.ts:123-145).",
+   "tests": "chat-continue-refusal.test.ts:129, :137 (count stays 1), :149; chat-continue-safety.test.ts:49, :58, :103; chat-continue-doubt.test.ts:159"
+  },
+  {
+   "finding": "Proofs were missing for a marked chat that cannot be started",
+   "status": "resolved",
+   "tests": "process limit: chat-continue-refusal.test.ts:164; three own ends: :176; turn shown as interrupted: :199; resumed by the user's next message without the continue text: :206; session held: chat-continue-reconnect.test.ts:89; restart guard: chat-continue-reconnect.test.ts:120"
+  }
+ ],
+ "criteria": [
+  {
+   "criterion": "MODIFY: reconnect of Remote Control chats after a restart",
+   "verdict": "met",
+   "code": "chat-restart-reconnect.ts:174-201; chat-manager.ts:175-188",
+   "tests": "chat-continue-reconnect.test.ts:62 (on, finished turn: starts without a message), :55 (off, finished turn: not started), :70 (switched off while waiting), :110 (terminal). Entries of chats ended by the server still leave the record through the existing path, chat-lifecycle.ts:172-181."
+  },
+  {
+   "criterion": "ADD: a running turn continues by itself, one line instead of a bubble, also after a reload; not after a user stop or an own end",
+   "verdict": "met",
+   "code": "chat-continue.ts:148-163; chat-lifecycle.ts:125-131; chat-live-record.ts rest() clears the mark; chat-history.ts:105; client/src/components/chat/ChatRows.tsx:64-66",
+   "tests": "chat-continue-reconnect.test.ts:39 (Remote Control on and off, --resume, exactly one message); chat-continue-mark.test.ts:48 (stop) and :70 (own end); chat-continue-history.test.ts:12; client/src/components/chat/ChatFeed.continued.test.tsx:12; client/e2e/flows/chat-continue-after-restart.spec.ts:44 (real restart plus reload)"
+  },
+  {
+   "criterion": "ADD: a marked chat that cannot be started is sent nothing, shows as interrupted, and the next message continues it",
+   "verdict": "met",
+   "code": "chat-restart-reconnect.ts:128-133, :183-198; chat-continue.ts:90-94",
+   "tests": "all four named causes, the interrupted state and the resume: see the third entry of rejected_round_recheck. The interrupted state is asserted for the held-session cause; it is derived from the session log, not from the cause."
+  },
+  {
+   "criterion": "MODIFY: no notice for the tested or a newer Claude Code",
+   "verdict": "met",
+   "code": "chat-manager-start.ts (notice and import removed); chat-checks.ts (newerCli removed); chat-cli-version.ts:36 (the 'newer' verdict is kept)",
+   "tests": "chat-idle-and-version.test.ts:59 (newer and equal), :65 (unreadable is refused), :73 (older keeps the warning)"
+  }
+ ],
+ "revision_items": [
+  {
+   "item": 0,
+   "verdict": "met",
+   "evidence": "Probe result in the spec, section 'Step 0 result', lines 100-105. The state 'permission open' has no separate result there; it is covered by the fixed text (ask again)."
+  },
+  {
+   "item": 1,
+   "verdict": "met",
+   "evidence": "chat-continue.ts:100-107 with turnFinished in chat-history.ts; six log endings in chat-continue-reconnect.test.ts:227"
+  },
+  {
+   "item": 2,
+   "verdict": "met",
+   "evidence": "untilFree, chat-restart-reconnect.ts:112-117, final holder check :135; chat-continue-reconnect.test.ts:80, :89"
+  },
+  {
+   "item": "3 (as replaced)",
+   "verdict": "met",
+   "evidence": "chat-continue-limit.ts: 2 per 60 minutes, 6 in total. Cleared only by a real user message, chat-lifecycle.ts:118-122. Counted on disk before the spawn, chat-continue.ts:123-145. Tests: chat-continue-doubt.test.ts:119, :132, :140, :251, :259; chat-continue-reconnect.test.ts:133, :153, :165. The fixed text holds both required instructions (chat-continue-text.ts)."
+  },
+  {
+   "item": 4,
+   "verdict": "met",
+   "evidence": "chat-continue.ts:71-94; skipped round chat-restart-reconnect.ts:187-189; unwritten round :205-208"
+  },
+  {
+   "item": 5,
+   "verdict": "met",
+   "evidence": "chat-session-controls.ts `stopped`; dropped at the init line (chat-reducer.ts:88) and at the result (:254); chat-continue-mark.test.ts:28, :40, :48, :64, :70"
+  },
+  {
+   "item": 6,
+   "verdict": "met",
+   "evidence": "The decision is synchronous after the spawn, chat-manager.ts:252-253. A user's send or stop takes the token first, :126, :166. Tests: chat-continue-reconnect.test.ts:175, :185, :208; chat-continue-doubt.test.ts:55, :68, :83, :94; chat-continue-safety.test.ts:128"
+  },
+  {
+   "item": 7,
+   "verdict": "met",
+   "evidence": "`continued` marker on the user item. Server-generated ids are excluded only from the lifecycle count, chat-lifecycle.ts:39. A failed write shows no line (see rejected_round_recheck)."
+  },
+  {
+   "item": 8,
+   "verdict": "met",
+   "evidence": "chat-manager.ts:182 and chat-restart-reconnect.ts:174-176; chat-continue-reconnect.test.ts:39, :55, :70"
+  },
+  {
+   "item": 9,
+   "verdict": "met",
+   "evidence": "chat-restart-reconnect.ts:229-238; chat-continue-reconnect.test.ts:98"
+  },
+  {
+   "item": 10,
+   "verdict": "met",
+   "evidence": "chat-lifecycle.ts:125-131; chat-continue-mark.test.ts:86"
+  },
+  {
+   "item": 11,
+   "verdict": "met",
+   "evidence": "chat-continue-text.ts (versioned list); chat-continue-history.test.ts:12, :20; chat-continue-safety.test.ts:136, :149"
+  },
+  {
+   "item": 12,
+   "verdict": "met",
+   "evidence": "Every refusal code goes through continues.refused, chat-manager.ts:183, :185 and chat-restart-reconnect.ts:131. The quiet wait is unchanged."
+  },
+  {
+   "item": 13,
+   "verdict": "met",
+   "evidence": "One log line with the task id per continue, chat-continue.ts, asserted in chat-continue-reconnect.test.ts:39. The recorded mode is restored for every recorded chat, chat-restart-reconnect.ts:160. I found no test in the diff that asserts the permission mode on a continue start specifically; it uses the same restore path as the plain reconnect, which chat-reconnect-safety.test.ts covers."
+  },
+  {
+   "item": 14,
+   "verdict": "met",
+   "evidence": "See the version criterion. An unreadable version is refused before the start, as the spec records at line 111."
+  }
+ ],
+ "later_review_sections": "Also present with tests: holder asked again after the count (chat-continue-doubt.test.ts:149, :159), a stale lock outlasted (:175), a failed round leaves a user-started chat's mark (:186), row order (:210), and the mark kept during a graceful shutdown (:269).",
+ "scope": "No change outside the contract found. The adopted spec text matches the four criteria of the iterate spec."
+}

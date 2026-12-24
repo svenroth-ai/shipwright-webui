@@ -1,7 +1,7 @@
 {
   "run_id": "iterate-2026-12-24-chat-continue-after-restart",
-  "date": "2026-12-24T08:49:25.905258Z",
-  "event_at": "2026-12-24T02:47:42.386241+00:00",
+  "date": "2026-12-24T09:03:04.117870Z",
+  "event_at": "2026-12-24T08:49:27.025190+00:00",
   "type": "change",
   "complexity": "medium",
   "branch": "iterate/chat-continue-after-restart",
@@ -9,8 +9,14 @@
   "tests_passed": true,
   "adr": "iterate-2026-12-24-chat-continue-after-restart",
   "exemptions": {
-    "count": 0,
-    "items": []
+    "count": 1,
+    "items": [
+      {
+        "kind": "test_exemption",
+        "scope": "server/src/chat/chat-idle-and-version.test.ts::shows one quiet line naming both versions for a newer one, nothing for the tested one::FR-01.86",
+        "reason_code": "tag-misfit"
+      }
+    ]
   },
   "risk_flags": [],
   "test_completeness": {

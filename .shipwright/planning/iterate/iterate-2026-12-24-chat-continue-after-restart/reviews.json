@@ -83,7 +83,7 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-24T08:13:11.556971+00:00",
+      "completed_at": "2026-12-24T09:02:52.355178+00:00",
       "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
@@ -91,9 +91,16 @@
       "model_tier": "opus",
       "verdict": "pass",
       "reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21",
-      "reviewer_notes": "By reading only; no tests were run and no external LLM review was made. The branch ref stands at the pin. I read again the files changed in d99c1fb1c and the callers they touch; the rest of the change was judged at the previous pin. Architecture rules check: .shipwright/agent_docs/conventions.md had no architecture-rules block at the previous pin, so no rules were declared there. (1) Both earlier low findings are fixed. Once the lifecycle is closed, ChatContinues gets no record, so a shutdown during the check of a start leaves `turn` on disk, and the new test proves that path. A start already registered is still cancelled by endTask, so nothing is spawned. The comment on `continuedAt` now states the binding rule. (2) Origin of announced lines: parseUser carries `origin.kind`, and an origin without a readable kind becomes 'unknown', which does not count as the user. fromTheUser lets a named origin decide and otherwise uses the same delivery-tag filter as the rebuild. The id […truncated]",
-      "payload_sha256": "65a48abb977971a13674ef4880e389d88c50e9322403fc1f7664552a8eff5294",
-      "payload_reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21"
+      "reviewer_notes": "Misfit reasoning: the old test asserted the info notice for 2.1.356. FR-01.86.AC122 (spec.md line 2377; ac-decided.json records decided_by operator, confirmed true) now requires that nothing is shown, so the old assertion contradicts the requirement and could not be kept. Its replacement in the same describe block, 'says nothing for a newer version or the tested one' (chat-idle-and-version.test.ts line 59, tagged @covers FR-01.86), runs the same chat start through ChatManager and asserts no version notice for 2.1.356, 9.0.0 and the tested 2.1.355. The tested-version half of the old test is therefore preserved. The neighbouring FR-01.86 tests still cover the 'newer' verdict (line 51), the refusal of an unreadable version (line 65) and the warning for an otherwise different version (line 73), so an empty result is not explained by a broken notice path. A search of server and client source finds no remaining newerCli reference and no remaining chat notice text for a newer ver […truncated]",
+      "payload_sha256": "79287d216e9b16d97acef2acc564d99b48c733a64014912a71559c2573fa7185",
+      "payload_reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21",
+      "misfit_verdicts": [
+        {
+          "kind": "verdict",
+          "scope": "server/src/chat/chat-idle-and-version.test.ts::shows one quiet line naming both versions for a newer one, nothing for the tested one::FR-01.86",
+          "reason_code": "accept"
+        }
+      ]
     },
     "doubt": {
       "review_type": "doubt",
@@ -181,16 +188,16 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-24T07:18:26.740304+00:00",
+      "completed_at": "2026-12-24T09:02:51.739880+00:00",
       "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
       "raw_excerpt": null,
       "model_tier": "opus",
       "verdict": "pass",
-      "reviewed_commit": "fff377a859cfbe07a520f76a9d70dfee52e7a851",
-      "payload_sha256": "b65f32a3fd95605cdeb9d1e023c281218dee9b4da62543dfc7e9ef44ea9207ef",
-      "payload_reviewed_commit": "fff377a859cfbe07a520f76a9d70dfee52e7a851",
+      "reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21",
+      "payload_sha256": "47f4e7e36fd998157c153112485f89b8cd840b7a38bbf24b0cf8cdfe81d7810a",
+      "payload_reviewed_commit": "81aff11125d477fb17bc4c3c10b6d493a052ec21",
       "superseded": [
         {
           "review_type": "spec",
@@ -238,6 +245,23 @@
           "payload_sha256": "e0b55d4860635cd4fae1d2c1a0d5069c10d8e26de7045e18ed44eb1b04421da6",
           "payload_reviewed_commit": "cc75617c94fcf162d7a10941ccd7a23aca615215",
           "rejection_reply": "{\"stage\":\"spec-compliance\",\"verdict\":\"REJECT\",\"reviewed_commit\":\"cc75617c94fcf162d7a10941ccd7a23aca615215\",\"spec_citations\":[{\"spec_ref\":\".shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L64 (binding item 7: 'A failed write shows no line.') and .shipwright/planning/01-adopted/spec.md:L2411 (the line says that the chat continued)\",\"divergence\":\"Stated limit (1). The line is hidden only when the write fails synchronously. ChatProcess.write reports a broken pipe later, through the stdin write callback or the stream 'error' event, which goes to fault -> onFault. onFault ends the session and kills the child but leaves the continued item visible, so the chat says 'Continued after a restart' although Claude was never told. The spec sentence has no 'fails at once' limit. The only test, 'shows no line when the message cannot be written', makes write() throw synchronously. Fix: on a fault, or an end before the CLI confirmed the message, hide the unconfirmed continued item, and test the asynchronous error. Otherwise have the spec item limited explicitly.\",\"diff_location\":\"server/src/chat/chat-continue.ts:91\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L61 (binding item 4: 'One attempt per interruption. The mark is consumed when the message is sent and also when any gate refuses or a round is skipped') and L63 (item 6: Connect now goes 'through the same one-shot path')\",\"divergence\":\"Stated limits (2) and (3). When 'Connect now' is refused, by the blocker check or by ensureProcess after prepare() has already counted, startForRemote reports the refusal but does not drop the pending token. The automatic reconnect then makes a second attempt for the same interruption. If the first attempt failed after prepare(), the count rises twice for one interruption. That uses up the limit of 2 with a single continue sent, so the next interruption is not continued. At most one message is still sent, but the 'any gate refuses' and 'one attempt' rules are not implemented as written. Fix: consume the token on every refusal of a start made for the continue. If a refused click should deliberately keep the automatic attempt, amend item 4 and make the count rise only once per interruption.\",\"diff_location\":\"server/src/chat/chat-manager.ts:183\",\"kind\":\"unfaithful\"},{\"spec_ref\":\".shipwright/planning/01-adopted/spec.md:L2412 (added criterion: a running turn that cannot be started) and .shipwright/planning/iterate/2026-12-24-chat-continue-after-restart.md:L44 (Tests: 'every gate refuses without sending')\",\"divergence\":\"The code for this criterion is present, but no test proves it for a chat with a running turn in these parts: (a) No place under the process limit: the test 'sends nothing when no place is free, and takes the marked chat first' gives the only place to the marked chat and refuses the unmarked one, so a marked chat is never refused for the limit. (b) Three own ends in a row: only tested in chat-reconnect-resting.test.ts, with entries that have no turn mark. (c) After a refused continue, no test checks that the chat shows its turn as interrupted (meta.interrupted). (d) After a refused continue, no test checks that the user's next message resumes the chat without the continue text. The held-session and loop-guard refusals are tested. Fix: add FR-01.86 tests for (a) to (d).\",\"diff_location\":\"server/src/chat/chat-continue-reconnect.test.ts:117\",\"kind\":\"missing\"}],\"summary\":\"REJECT with 3 divergences: a write that fails asynchronously leaves the 'Continued' line (item 7); a refused 'Connect now' does not use up the one attempt and can count one interruption twice (item 4, stated limits 2 and 3); the 'cannot be started' criterion is only partly proven by tests. The other three criteria (Remote Control reconnect, continue whatever the Remote Control choice, no notice for a newer version) are implemented and have FR-01.86 tests. Binding items 1, 2, 3, 5, 6 (user's message wins), 8, 9, 10, 11, 12, 13 and 14 match the code. Stated limit (4) is not a divergence: item 3 requires the count to be written before the message is sent, and the existing rule already starts nothing when the round cannot be recorded. Stated limit (5) is not a divergence: the browser spec covers the flow the spec asks for, including a finished turn that stays resting. No out-of-scope behaviour found. This was a read-only review; no tests were run. Code-reviewer not invoked.\"}"
+        },
+        {
+          "review_type": "spec",
+          "status": "completed",
+          "findings_count": 0,
+          "findings": [],
+          "provider": null,
+          "completed_at": "2026-12-24T07:18:26.740304+00:00",
+          "disposition": null,
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": null,
+          "model_tier": "opus",
+          "verdict": "pass",
+          "reviewed_commit": "fff377a859cfbe07a520f76a9d70dfee52e7a851",
+          "payload_sha256": "b65f32a3fd95605cdeb9d1e023c281218dee9b4da62543dfc7e9ef44ea9207ef",
+          "payload_reviewed_commit": "fff377a859cfbe07a520f76a9d70dfee52e7a851"
         }
       ]
     },
