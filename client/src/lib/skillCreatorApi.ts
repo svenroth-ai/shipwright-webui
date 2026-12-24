@@ -9,6 +9,7 @@ export type CreatorLearningRef = { line: number; hash: string };
 export type CreatorLearningSource = { assistantId: string; learnings: CreatorLearningRef[] };
 export type SkillDraft = {
   dependencies?: string[]; before?: string; preview?: string; reference?: string; referenceText?: string;
+  candidate?: string;
   research?: { sources: { title: string; url: string; finding: string }[] };
   coverage?: { lines: number[]; capability: number; treatment: string; unresolved: boolean }[];
   batches?: { themes: { capability: string; guidance: string; lines: number[] }[]; exceptions: string }[];
@@ -37,4 +38,23 @@ export async function previousVersion(assistantId: string, skill: string, assist
   });
   if (!response.ok) throw await decodeApiError(response);
   return await response.json() as { previous: string | null };
+}
+
+export type AmendmentMode = "append" | "restore";
+export async function referenceChange(revision: number, name: string, mode: AmendmentMode, approval?: string) {
+  const response = await fetch(ORG_API + "/skill-creator", {
+    method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "reference", revision, name, mode, ...(approval ? { approval } : {}) }),
+  });
+  if (!response.ok) throw await decodeApiError(response);
+  return await response.json() as { target: string; before: string; after: string; token: string; written: boolean };
+}
+
+export async function creatorDocuments(target?: string) {
+  const response = await fetch(ORG_API + "/skill-creator", {
+    method:"POST", cache:"no-store", headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify(target ? { action:"grantDocument", target, confirm:true } : { action:"documents" }),
+  });
+  if (!response.ok) throw await decodeApiError(response);
+  return await response.json() as { documents:string[]; added?:string };
 }

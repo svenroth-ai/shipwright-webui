@@ -27,25 +27,33 @@ for (const [width, height, touch] of sizes) {
 
     test("resumes the interview, reviews a proposal, then checks the saved skill", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
-      const plan = { name: "weekly-brief", intent: "Turn project updates into a weekly brief.",
-        capabilities: ["Group agreed actions by project", "Highlight missing due dates"],
-        scenarios: ["When no date was agreed, mark the action as undated."],
-        instructions: "Use confirmed actions only.", boundaries: ["No publishing or sending messages."] };
-      const question = "Who will read the brief?";
-      const audit = "Use the agreed actions as the only source. No edits needed.";
+      const goal = "Create a UX designer. Research current UX best practices and update the reference file.";
+      const plan = { name: "ux-designer", intent: "Review mobile forms for accessibility.",
+        capabilities: ["Check that each input has a visible label", "Suggest clear fixes for validation errors"],
+        scenarios: ["When a field has only a placeholder, suggest a visible label."],
+        instructions: "Explain each finding with an example and cite the source.", boundaries: ["Do not publish changes."] };
+      const question = "Which part of the experience should I review first?";
+      const audit = "The review stays focused on mobile forms and proposes specific fixes.";
+      const research = { sources: [{ title:"W3C · Labeling Controls", url:"https://www.w3.org/WAI/tutorials/forms/labels/",
+        finding:"Use a visible label for each form control." }] };
       const calls: string[] = [];
       let revision = 0;
       await page.route("**/api/org/skill-creator", async route => {
         const q = route.request().postDataJSON();
+        if (q.action === "documents") return route.fulfill({ json:{ documents:["ux-guide"] } });
+        if (q.action === "reference") {
+          expect(q.approval).toBeUndefined();
+          return route.fulfill({ json: { target:"/guides/mobile-forms.md", before:"Mobile forms", after:"Mobile forms\n\nUse a visible label for each form control.\nhttps://www.w3.org/WAI/tutorials/forms/labels/", token:"a".repeat(64), written:false } });
+        }
         if (q.action !== "read") {
           expect(q.revision).toBe(revision);
           calls.push(q.action);
           ++revision;
         }
-        const messages = [{ role: "user", text: "Write a weekly brief from project updates." }, { role: "assistant", text: question },
-          { role: "user", text: "The project team." }, { role: "assistant", text: "Here’s a draft for your team." }];
+        const messages = [{ role: "user", text: goal }, { role: "assistant", text: question },
+          { role: "user", text: "Start with mobile sign-up forms." }, { role: "assistant", text: "Here’s a UX designer skill for reviewing mobile forms." }];
         await route.fulfill({ json: { revision, messages: messages.slice(0, revision * 2),
-          ...(revision >= 2 ? { plan, audit } : {}), ...(revision === 3 ? { folder: "C:/Skills/weekly-brief" } : {}),
+          ...(revision ? { research } : {}), ...(revision >= 2 ? { plan, audit } : {}), ...(revision === 3 ? { folder: "C:/Skills/ux-designer" } : {}),
           ready: revision === 2, costUsd: 0.17 } });
       });
       await page.route("**/api/org/assistants/skill-check?*", route => route.fulfill({ json: {
@@ -53,13 +61,13 @@ for (const [width, height, touch] of sizes) {
         intent: { purpose: plan.intent, source: "derived", confirmed: false, capabilities: [], scenarios: [], nonGoals: [] },
       } }));
       const shot = async (name: string) => {
-        const panel = page.locator(".aw-creator");
+        const panel = name === "choose" ? page.locator(".aw-creator") : page.getByTestId("skill-creator");
         expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
         const colors = await panel.evaluate(el => Array.from(el.querySelectorAll("h1,h2,p,summary,button:not(:disabled)"))
           .filter(e => e.getClientRects().length).map(e => {
             let b = e;
             while (b.parentElement && getComputedStyle(b).backgroundColor === "rgba(0, 0, 0, 0)") b = b.parentElement;
-            return [getComputedStyle(e).color, getComputedStyle(b).backgroundColor, e.textContent!] as const;
+            return [getComputedStyle(e).color, getComputedStyle(b).backgroundColor, e.textContent || e.getAttribute("aria-label") || e.className] as const;
           }));
         for (const [f, b, t] of colors) expect(contrastRatio(f, b), t).toBeGreaterThanOrEqual(4.5);
         await page.screenshot({ path: info.outputPath(name + ".png"), animations: "disabled" });
@@ -69,33 +77,42 @@ for (const [width, height, touch] of sizes) {
       await expect(start).toBeVisible();
       await shot("choose");
       await start.click();
-      await page.getByLabel("Your goal").fill("Write a weekly brief from project updates.");
-      await page.getByLabel("Your goal").blur();
-      const [border, background] = await page.getByLabel("Your goal").evaluate(el => {
+      await page.getByLabel("Message Claude").fill(goal);
+      await page.getByLabel("Message Claude").blur();
+      const [border, background] = await page.locator(".creator-surface .chat-box").evaluate(el => {
         const style = getComputedStyle(el);
         return [style.borderTopColor, style.backgroundColor] as const;
       });
       expect(contrastRatio(border, background)).toBeGreaterThanOrEqual(3);
-      const send = page.getByRole("button", { name: "Send to Claude" });
-      await expect(page.getByText("This conversation is saved for your organisation.")).toBeVisible();
+      const send = page.getByRole("button", { name: "Send" });
+      await expect(page.getByTestId("creator-composer")).toBeVisible();
       await shot("intro");
-      const options = page.getByText("Research and references", { exact: true });
-      await options.click();
-      await page.getByLabel("Public research topic").fill("Accessible report tables");
-      await expect(page.getByRole("button", { name: "Research public sources" })).toBeEnabled();
-      await shot("research");
-      await options.click();
+      await page.getByLabel("Message Claude").fill(goal);
+      await page.getByLabel("Message Claude").blur();
+      await expect(page.getByLabel("Public research topic")).toHaveCount(0);
+      await shot("single-chat");
+      await page.getByLabel("Message Claude").fill(goal);
       await send.click();
-      await expect(page.getByLabel("Your reply")).toBeVisible();
+      await expect(page.getByText(question)).toBeVisible();
       await page.reload();
       await start.click();
-      await expect(page.locator(".ac-answer")).toContainText(question);
-      await page.getByLabel("Your reply").fill("The project team.");
+      await expect(page.locator(".creator-surface .chat-row-text").last()).toContainText(question);
+      await page.getByLabel("Message Claude").fill("Start with mobile sign-up forms.");
+      await expect(send).toBeEnabled();
       await shot("reply");
       await send.click();
       const save = page.getByRole("button", { name: "Save and check skill" });
       await expect(save).toBeEnabled();
+      await expect(page.getByText(goal, { exact:true }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name:/W3C/ })).toHaveAttribute("href",research.sources[0]!.url);
       await shot("preview");
+      await page.getByText("Update an external reference").click();
+      await page.getByRole("combobox", { name:"Document" }).selectOption("ux-guide");
+      await page.getByText("Preview research notes").click();
+      await page.getByText("Approve and append").scrollIntoViewIfNeeded();
+      await shot("reference-preview");
+      await page.getByRole("button",{ name:"Cancel",exact:true }).click();
+      await page.getByText("Update an external reference").click();
       await page.getByText("Prompt review", { exact: true }).click();
       await expect(page.getByText(audit)).toBeVisible();
       await shot("audit");
@@ -154,7 +171,7 @@ for (const [width, height, touch] of sizes) {
           submitted.push(request);
           step++;
         }
-        const folder = "C:/Skills/weekly-brief";
+        const folder = "C:/Skills/ux-designer";
         const messages = [
           { role: "user", text: "Draft a weekly brief." },
           { role: "assistant", text: "I used the confirmed decision-first guidance." },
@@ -192,28 +209,29 @@ for (const [width, height, touch] of sizes) {
       await page.screenshot({ path: info.outputPath("select-learnings.png"), animations: "disabled" });
       await dialog.getByRole("button", { name: "Continue" }).click();
       expect(submitted).toEqual([]);
-      await dialog.getByLabel("Your goal").fill("Draft a weekly brief.");
-      await dialog.getByLabel("Your goal").blur();
-      await dialog.getByRole("button", { name: "Send to Claude" }).click();
-      const save = dialog.getByRole("button", { name: "Save skill", exact: true });
+      const chat = page.getByTestId("skill-creator");
+      await chat.getByLabel("Message Claude").fill("Draft a weekly brief.");
+      await chat.getByLabel("Message Claude").blur();
+      await chat.getByRole("button", { name: "Send" }).click();
+      const save = chat.getByRole("button", { name: "Save skill", exact: true });
       await expect(save).toBeVisible();
       await save.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("audited-skill.png"), animations: "disabled" });
-      await dialog.getByRole("button", { name: "Back", exact: true }).click();
+      await chat.getByRole("button", { name: "Back", exact: true }).click();
       await dialog.getByRole("checkbox", { name: "Assign an owner to each action." }).check();
       await dialog.getByRole("button", { name: "Continue" }).click();
-      await expect(dialog.getByText(/based on a different selection/)).toBeVisible();
-      await dialog.getByRole("button", { name: "Continue previous conversation" }).click();
+      await expect(chat.getByText(/based on a different selection/)).toBeVisible();
+      await chat.getByRole("button", { name: "Continue previous conversation" }).click();
       await save.click();
-      await dialog.getByRole("button", { name: "Check and use this skill" }).click();
+      await chat.getByRole("button", { name: "Check and use this skill" }).click();
       const confirm = page.getByTestId("learning-skill-confirm");
       await expect(confirm).toBeVisible();
       await page.screenshot({ path: info.outputPath("confirm-skill.png"), animations: "disabled" });
       await confirm.getByRole("button", { name: "Cancel" }).click();
       expect(submitted).toEqual([{ action: "turn", message: "Draft a weekly brief.", revision: 0, source }, { action: "save", revision: 1 }]);
-      await dialog.getByRole("button", { name: "Check and use this skill" }).click();
+      await chat.getByRole("button", { name: "Check and use this skill" }).click();
       await confirm.getByRole("button", { name: "Use skill" }).click();
-      await expect(dialog).toHaveCount(0);
+      await expect(chat).toHaveCount(0);
       await expect(page.getByText("New skill in use for the next session.")).toBeVisible();
       expect(submitted.at(-1)).toEqual({ action: "activate", revision: 2, assistantRevision: 1 });
     });

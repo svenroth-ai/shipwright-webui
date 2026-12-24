@@ -42,7 +42,16 @@ function parse(raw: unknown) {
     const selected = sourceOf(source);
     return selected ? { action, source: selected, revision: undefined } as const : null;
   }
+  if (action === "documents" && n === 1) return { action } as const;
+  if (action === "grantDocument" && n === 3 && raw.confirm === true && text(raw.target) && raw.target.length <= 1024 &&
+      (isAbsolute(raw.target) || win32.isAbsolute(raw.target)) && /\.md$/i.test(raw.target))
+    return { action, target: raw.target, confirm:true } as const;
   if (!rev(revision)) return null;
+  if (action === "reference" && text(raw.name) && /^[a-z][a-z0-9-]{0,47}$/.test(raw.name) &&
+      (raw.mode === "append" || raw.mode === "restore") &&
+      (raw.approval === undefined ? n === 4 : n === 5 && text(raw.approval) && /^[a-f0-9]{64}$/.test(raw.approval))) {
+    return { action, name: raw.name, mode: raw.mode, revision, ...(raw.approval ? { approval:raw.approval } : {}) } as const;
+  }
   if ((action === "save" || action === "discard") && n === 2) return { action, revision } as const;
   if ((action === "activate" || action === "restore") && rev(assistantRevision) && n === 3) return { action, revision, assistantRevision } as const;
   const learning = source === undefined ? undefined : sourceOf(source);
@@ -65,6 +74,20 @@ function stepValid(s: unknown) {
 
 function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>>) {
   if (!record(raw)) return null;
+  if (request.action === "documents" || request.action === "grantDocument") {
+    const { documents, added } = raw;
+    if (!list(documents) || !documents.every(v => /^[a-z][a-z0-9-]{0,47}$/.test(v)) ||
+        (request.action === "grantDocument" && (!text(added) || !documents.includes(added)))) return null;
+    return request.action === "documents" ? { documents } : { documents, added };
+  }
+  if (request.action === "reference") {
+    const { target, before, after, token, written } = raw;
+    if (!text(target) || !(isAbsolute(target) || win32.isAbsolute(target)) || !text(token) || !/^[a-f0-9]{64}$/.test(token) ||
+        written !== !!request.approval || (written && token !== request.approval) ||
+        typeof before !== "string" || typeof after !== "string" || before.length > 49152 || after.length > 49152 ||
+        before === after || (request.mode === "append" && !after.startsWith(before))) return null;
+    return { target, before, after, token, written };
+  }
   if (request.action === "previous") {
     if (!request.restore) return raw.previous === null || text(raw.previous) ? { previous: raw.previous } : null;
     if (!record(raw.source) || raw.source.assistantId !== request.assistantId || !record(raw.plan) || raw.plan.name !== request.skill || !text(raw.base)) return null;
@@ -110,7 +133,9 @@ function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>>) {
   if (research !== undefined && (!record(research) || !Array.isArray(research.sources) || research.sources.length > 4 ||
       research.sources.some(s => !record(s) || !text(s.title) || !text(s.url) || !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?:\/[\w./~%+-]*)?$/i.test(s.url) || !text(s.finding)))) return null;
   if (raw.dependencies !== undefined && !list(raw.dependencies)) return null;
-  return { dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
+  const { candidate } = raw;
+  if (candidate !== undefined && (!text(candidate) || !/^[\p{L}][\p{L}\p{N} ,-]{2,119}$/u.test(candidate))) return null;
+  return { candidate, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
 }
 
 export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps) {
@@ -127,7 +152,8 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps) 
     try {
       const outcome = await run(deps.leadwrightCheckoutRoot, args, {
         leadsRoot: deps.leadsRoot, requiredCommandUsage: "skill creator --stdin",
-        timeoutMs: request.action === "turn" || request.action === "activate" || request.action === "restore" || request.action === "previous" ? 255_000 : 60_000, input: { creator: request },
+        // Research, drafting and audit can take 105 seconds each. Allow time for local checks between calls.
+        timeoutMs: request.action === "turn" ? 405_000 : request.action === "reference" ? 150_000 : request.action === "activate" || request.action === "restore" || request.action === "previous" ? 255_000 : 60_000, input: { creator: request },
       });
       if (outcome.kind === "transport_failed" && outcome.code === "command_unsupported")
         return c.json({ error: "skill_creator_unavailable" }, 503);

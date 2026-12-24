@@ -167,7 +167,7 @@ Choose **Create a new skill** to describe one concrete job. Claude asks about de
 
 Each send uses a USD 0.50 estimate limit plus another USD 0.50 for the prompt review when a plan is ready. No assistant budget exists yet. Review the proposed capabilities and examples. Expand **Prompt review** for findings and suggested edits. Ask for revisions before saving. The report is advice and does not grant permissions or apply edits. **Save and check skill** saves a separate skill and runs the normal skill check. You can then finish assistant setup.
 
-**Use an existing skill** lets you proceed without authoring. **Create a new skill from these instructions** uses the selected instructions as a reference. Review the new skill independently. Files and permissions of the original are not copied.
+**Use an existing skill** lets you proceed without authoring. **Create a new skill from these instructions** uses the selected instructions as a reference. Review the new skill independently. Supported dependencies are preserved locally. Permissions are not copied.
 
 For changes from learnings, the suggestion and review each reserve up to USD 0.50 from the assistant budget. Preparing a revision for the same learning incorporates the previous review if the source is unchanged. Update Leadwright if audited activation is unavailable.
 
@@ -410,8 +410,8 @@ stay with that assistant. Review later changes with **Improve skill**.
 ## Safely change an existing skill
 
 Choose **Use skill as is** to keep the original. **Create a new skill from
-these instructions** lets Claude draft a new skill from `SKILL.md`. Scripts,
-assets and reference files stay with the original.
+these instructions** lets Claude draft a new skill from `SKILL.md`. Supported scripts,
+configuration and references carry forward locally. Unsupported dependencies block publication.
 
 For existing intent analysis, choose **Analyse the existing skill’s intent**
 during setup when one assistant owns the skill, or open that assistant's
@@ -446,14 +446,27 @@ tests and prompt audit. Missing or unresolved theme mappings block publication.
 The local file limit is 256 KiB of learnings. A request accepts up to 4096
 source references. Oversized or unverifiable inputs fail without truncation.
 
-**Research public sources** sends only the public topic to a separate Claude
-request with WebSearch and WebFetch. Each explicit request has an estimated
-USD 0.50 cap, using the assistant budget when selected. A citation requires a
-matching search result and successful fetch. Review primary sources yourself.
-A subsequent drafting request can use the findings. Saving includes
-`references/research.md`. For background, enter one configured skill file as
-`skill-name/references/guide.md` before sending a message. It is read only for
-drafting and rechecked before save and activation. No external file is edited.
+All three entry points open the same full-screen chat. The history scrolls above the composer. Use **References** for optional local files. Saving returns to setup or offers explicit activation for an existing assistant.
+
+Ask for research in chat, for example “Create a UX designer. Research current UX
+best practices and update the reference file.” Only a direct request authorizes
+search. Review unfamiliar public topics before searching. A separate Claude
+request receives only the public topic and uses WebSearch and WebFetch.
+A citation requires both a search result and a successful fetch. Review the
+linked sources. The draft uses verified findings and saves a research note in
+`references/`. Research, drafting and audit each have an estimated USD 0.50 cap
+and use the assistant budget when selected. For background, include one file
+as `skill-name/references/guide.md`. It is read for drafting only and rechecked
+before saving and activation.
+
+Open the external reference section and choose an authorized document or use
+**Authorize one document**. Enter the full path to one existing UTF-8 Markdown
+file outside skill roots. Confirm to store this single path in the managed
+daemon configuration (`creatorReferenceFiles`). Files in sync roots also need
+prior approval for the exact folder. Review the exact
+target and appended citations, then approve separately. The document stays
+local. A private backup beside it allows a separately previewed restore, even
+after clearing chat. Changed versions require another review.
 
 Compare the original and proposed SKILL.md. Saving publishes a separate version
 with its intent and capabilities. The original is retained as the backup.

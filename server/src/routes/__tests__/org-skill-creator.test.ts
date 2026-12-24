@@ -94,3 +94,30 @@ it("binds a restore to the current assistant and skill without exposing the loca
   expect(await (await post({ ...lookup, restore:true })).json()).toEqual({ previous:"brief" });
   expect((await post({ ...lookup, restore:true })).status).toBe(502);
 });
+
+// @covers FR-01.84
+it("requires the reviewed token for reference changes and rejects unexpected overwrites", async () => {
+  const token = "a".repeat(64);
+  const preview = { target:"/guides/ux.md", before:"Forms", after:"Forms and labels", token, written:false };
+  const q = { action:"reference", revision:3, name:"ux-guide", mode:"append" };
+  const { post, run } = fixture(success(preview), success({ ...preview, written:true }),
+    success({ ...preview, written:true, token:"b".repeat(64) }), success({ ...preview, after:"Overwrite" }));
+  expect((await post({ ...q, name:"../other" })).status).toBe(400);
+  expect((await post({ ...q, approval:true })).status).toBe(400);
+  expect(await (await post(q)).json()).toEqual(preview);
+  expect(await (await post({ ...q, approval:token })).json()).toEqual({ ...preview, written:true });
+  expect((await post({ ...q, approval:token })).status).toBe(502);
+  expect((await post(q)).status).toBe(502);
+  expect(run).toHaveBeenCalledTimes(4);
+});
+
+// @covers FR-01.84
+it("returns only document names and grants one confirmed Markdown file", async () => {
+  const grant = { action:"grantDocument", target:"/guides/forms.md", confirm:true };
+  const { post, run } = fixture(success({ documents:[], target:grant.target }), success({ documents:["forms"], added:"forms" }));
+  expect(await (await post({ action:"documents" })).json()).toEqual({ documents:[] });
+  expect((await post({ ...grant, confirm:false })).status).toBe(400);
+  expect((await post({ ...grant, target:"forms.md" })).status).toBe(400);
+  expect(await (await post(grant)).json()).toEqual({ documents:["forms"], added:"forms" });
+  expect(run).toHaveBeenCalledTimes(2);
+});

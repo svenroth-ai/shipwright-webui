@@ -290,7 +290,7 @@ it("keeps draft code optional, requires a fresh decision on conflict and never r
   fireEvent.click(screen.getByText(/Automated step/));
   fireEvent.click(screen.getByText("View code"));
   expect(screen.getByText(/input =>/)).toBeVisible();
-  const reply = screen.getByLabelText("What would you change?");
+  const reply = screen.getByLabelText("Message Claude");
   fireEvent.change(reply, { target: { value: "Please revise" } });
   expect(save).toBeDisabled();
   fireEvent.change(reply, { target: { value: "" } });
@@ -324,9 +324,9 @@ it("does not silently continue another template or mutate the original skill", a
   fireEvent.click(creatorButton(/Cancel/));
   fireEvent.click(creatorButton(/Start over/));
   fireEvent.click(creatorButton(/Clear conversation/));
-  fireEvent.change(await screen.findByLabelText("Your goal"), { target: { value: "Make a shorter brief" } });
-  fireEvent.click(creatorButton(/Send to Claude/));
-  await screen.findByLabelText("What would you change?");
+  fireEvent.change(await screen.findByLabelText("Message Claude"), { target: { value: "Make a shorter brief" } });
+  fireEvent.click(creatorButton(/Send/));
+  await screen.findByLabelText("Message Claude");
   expect(screen.queryByText("Save and check skill")).toBeNull();
   expect(calls.filter(c => c.url.endsWith("/skill-creator")).map(c => JSON.parse(String(c.init?.body)))).toEqual([
     { action: "read" }, { action: "discard", revision: 7 },

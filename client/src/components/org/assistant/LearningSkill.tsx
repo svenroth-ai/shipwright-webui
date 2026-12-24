@@ -59,6 +59,8 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
     close();
   };
 
+  if (chat && assistant.isSuccess && assistant.data.status === "active") return <CreatorChat base={improve ? assistant.data.skill : undefined} back={() => setChat(false)} onBusy={setBusy}
+            learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, activeSkill: assistant.data.skill, labels: Object.fromEntries(lines.map(line => [line.line, decisionLabel(line)])), assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />;
   return <FormDialog open ground="leadwright" onOpenChange={(next) => { if (!next && !busy) close(); }}
     testId="learning-skill" title={improve ? "Improve current skill" : "Create a skill from learnings"} subtitle="Prepare a reusable skill for this assistant."
     sheetClassName="lw-task-form" className="lw-task-form skill-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(38rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl shadow-xl">
@@ -66,10 +68,7 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
       {assistant.isPending && <p role="status">Checking this assistant…</p>}
       {assistant.isError && <p role="alert">Could not check this assistant. <button className="btn-outline btn-row-level" type="button" onClick={() => void assistant.refetch()}>Try again</button></p>}
       {assistant.data?.status === "inactive" && <p>Resume this assistant before using its learning budget.</p>}
-      {assistant.isSuccess && assistant.data.status === "active" && (chat
-        ? <CreatorChat base={improve ? assistant.data.skill : undefined} back={() => setChat(false)} onBusy={setBusy}
-            learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, activeSkill: assistant.data.skill, labels: Object.fromEntries(lines.map(line => [line.line, decisionLabel(line)])), assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />
-        : <div className="org-form">
+      {assistant.isSuccess && assistant.data.status === "active" && <div className="org-form">
           {assistant.data.skill && assistant.data.skill !== "leadwright-observer" && <label className="grid gap-1">Skill
             <select className="org-control" disabled={busy} value={improve ? "existing" : "new"} onChange={e => setImprove(e.target.value === "existing")}>
               <option value="new">Create a new skill</option><option value="existing">Improve {assistant.data.skill}</option>
@@ -98,7 +97,7 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
             <button className="btn-outline btn-row-level" type="button" onClick={close}>Cancel</button>
             <button className="btn-primary" type="button" disabled={busy || (!improve && selection.length === 0)} onClick={() => void inspect()}>Continue</button>
           </div>
-        </div>)}
+        </div>}
     </div>
   </FormDialog>;
 }

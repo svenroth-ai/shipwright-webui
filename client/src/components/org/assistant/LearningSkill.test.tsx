@@ -47,11 +47,11 @@ it("passes selected learning references to the creator and requires a separate a
   }));
   const { activated, cache, unmount } = mount();
   await openCreator();
-  const message = await screen.findByLabelText("Your goal");
+  const message = await screen.findByLabelText("Message Claude");
   expect(requests).toEqual([{ action: "read" }]);
   expect(screen.queryByRole("checkbox", { name: "Unconfirmed rule" })).toBeNull();
   fireEvent.change(message, { target: { value: "Write a decision brief." } });
-  fireEvent.click(screen.getByRole("button", { name: "Send to Claude" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
   fireEvent.click(await screen.findByRole("button", { name: "Save skill" }));
   fireEvent.click(await screen.findByRole("button", { name: "Check and use this skill" }));
   expect(screen.getByRole("dialog", { name: "Use this skill for Studio planner?" })).toBeVisible();
@@ -84,7 +84,7 @@ it("withholds another assistant's draft and does not use it from a learning sele
 });
 
 // @covers FR-01.84
-it("keeps unresolved sources visible and requests public research separately when improving", async () => {
+it("keeps unresolved sources visible and requests public research in chat when improving", async () => {
   const calls: DraftRequest[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, skill: "briefs", name: "Studio planner", status: "active" });
@@ -102,12 +102,10 @@ it("keeps unresolved sources visible and requests public research separately whe
   fireEvent.click(screen.getByRole("button", { name: "Exclude unresolved learnings" }));
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "existing" } });
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  fireEvent.click(await screen.findByText("Research and references"));
-  fireEvent.change(screen.getByLabelText("Your goal"), { target: { value: "Local operator context" } });
-  fireEvent.change(screen.getByLabelText("Public research topic"), { target: { value: "Report design" } });
-  fireEvent.click(screen.getByRole("button", { name: "Research public sources" }));
+  fireEvent.change(await screen.findByLabelText("Message Claude"), { target: { value: "Research report design" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
   expect(await screen.findByRole("link", { name: /Public examples/ })).toHaveAttribute("href", "https://example.org/guide");
-  expect(calls[1]).toEqual({ action: "turn", revision: 0, message: "Research: Report design", researchTopic: "Report design",
+  expect(calls[1]).toEqual({ action: "turn", revision: 0, message: "Research report design",
     base: "briefs", source: { assistantId: "planner", learnings: [] } });
   expect(screen.getByText("Original guidance")).toBeInTheDocument();
   expect(screen.getByText("Updated guidance")).toBeInTheDocument();
@@ -124,8 +122,8 @@ it("opens the improvement conversation for an existing assistant without learnin
     disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Improve current skill" }));
   fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
-  expect(await screen.findByLabelText("Your goal")).toBeVisible();
-  expect(screen.getByText("Research and references")).toBeVisible();
+  expect(await screen.findByLabelText("Message Claude")).toBeVisible();
+  expect(screen.getByLabelText("References")).toBeVisible();
   unmount();
   cache.clear();
 });
@@ -154,15 +152,13 @@ it("retains the unsent goal and local reference across a research-first turn", a
   const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[...lines, second]}
     disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
   await openCreator();
-  fireEvent.click(await screen.findByText("Research and references"));
-  fireEvent.change(screen.getByLabelText("Your goal"), { target: { value: "Local instructions" } });
-  fireEvent.change(screen.getByLabelText(/Use a local skill reference/), { target: { value: "briefs/references/style.md" } });
-  fireEvent.change(screen.getByLabelText("Public research topic"), { target: { value: "Report design" } });
-  fireEvent.click(screen.getByRole("button", { name: "Research public sources" }));
-  expect(await screen.findByLabelText("Your reply")).toHaveValue("Local instructions");
-  expect(screen.getByLabelText(/Use a local skill reference/)).toHaveValue("briefs/references/style.md");
-  fireEvent.click(screen.getByRole("button", { name: "Send to Claude" }));
-  await waitFor(() => expect(calls[2]).toMatchObject({ message:"Local instructions", reference:"briefs/references/style.md" }));
+  fireEvent.click(await screen.findByLabelText("References"));
+  const message = "Recherchiere aktuelle UX-Best-Practices und ergänze die Referenzdatei";
+  fireEvent.change(screen.getByLabelText("Message Claude"), { target: { value: message } });
+  fireEvent.change(screen.getByLabelText(/Include a skill reference/), { target: { value: "briefs/references/style.md" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(calls[1]).toMatchObject({ message, reference:"briefs/references/style.md" }));
+  expect(calls[1]).not.toHaveProperty("researchTopic");
   unmount();
   cache.clear();
 });
