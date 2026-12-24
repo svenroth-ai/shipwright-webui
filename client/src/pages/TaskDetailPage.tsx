@@ -375,6 +375,7 @@ function TaskDetailPageBody() {
               task={task}
               compact={phone}
               visible={tabs.workspaceShown && (!phone || tabs.activePane === "right")}
+              chatOnScreen={terminalActive && taskView.view === "chat"}
               segment={rightSegment}
               onSegmentChange={setRightSegment}
               request={viewerRequest}

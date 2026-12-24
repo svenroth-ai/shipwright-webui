@@ -76,38 +76,47 @@ test.describe("chat step detail", () => {
   });
 
   // @covers FR-01.86
-  test("the running agent above the message field opens the Agents window on that agent, at both places, and gets the focus back; a phone shows its step", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
-    test.skip(test.info().project.name === "tablet-touch", "desktop and phone widths");
+  test("the running agent above the message field opens the Agents window on that agent, at every width and place, and gets the focus back", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
     test.setTimeout(150_000);
     await withChatTask(request, "Chat agent window [slow-team]", true, async (taskId) => {
       await open(page, taskId);
       await say(page, "team");
       const entry = page.getByTestId("chat-running-agent").getByTestId("chat-running-open");
       await expect(entry).toBeVisible({ timeout: 20_000 });
+      const known = page.waitForResponse(async (r) => r.url().includes("/session-info") && (await r.text()).includes("agentteam1"), { timeout: 20_000 });
       await page.reload(); // the window's list is read when the page loads: it now knows the running agent
+      await known;
       await expect(entry).toBeVisible({ timeout: 15_000 });
       const win = page.getByTestId("agents-window");
-      if (phone()) { // no Agents window is on screen beside the chat on a phone: the step is shown, as before
-        await entry.click();
-        await expect(page.getByTestId("chat-feed").getByTestId("chat-step-detail")).toBeVisible();
-        await expect(win).toHaveCount(0);
-        return;
-      }
-      const throughEntry = async () => {
-        await expect(page.getByTestId("agents-bar-button").filter({ visible: true })).toContainText("1 agent running", { timeout: 15_000 });
+      const throughEntry = async (name: string) => {
         await entry.click();
         await expect(win).toBeVisible();
-        await expect(win.getByTestId("agent-detail")).toHaveAttribute("data-agent-id", "agentteam1");
+        const detailView = win.getByTestId("agent-detail");
+        await expect(detailView).toHaveAttribute("data-agent-id", "agentteam1");
+        await expect(detailView).toBeVisible(); // on a narrow screen the window lands on the detail, not on the list
         await expect(page.getByTestId("chat-step-detail")).toHaveCount(0); // the window instead of the step, not both
-        await page.keyboard.press("Escape");
+        const close = win.getByTestId("agents-close");
+        await expect(close).toBeInViewport({ ratio: 1 });
+        const box = (await win.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+        await noOverflow(page);
+        await page.waitForTimeout(400); // the entrance fade, for the picture only
+        await shot(page, name);
+        if (desktop()) await page.keyboard.press("Escape");
+        else await close.click();
         await expect(win).toBeHidden();
         await expect(entry).toBeFocused();
       };
-      await throughEntry(); // Files & Chat
-      await page.getByTestId("mission-tab-mission").click();
-      await throughEntry(); // Mission
+      await throughEntry("agent-window-files");
+      // The phone layout (also a tablet held upright) shows no chat on its Mission tab: the activity feed stands there.
+      if (phone()) return;
+      if (test.info().project.name === "tablet-touch") await page.setViewportSize({ width: 1180, height: 820 }); // turned: Mission holds the chat
+      await showMission(page);
+      await throughEntry("agent-window-mission");
     });
   });
+
   // @covers FR-01.86
   test("on the desktop the detail is on the right in both tabs and follows the chat; elsewhere it is in place", async ({ page, request }) => {
     test.setTimeout(150_000);

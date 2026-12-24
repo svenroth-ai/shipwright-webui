@@ -55,6 +55,8 @@ interface ViewCardProps {
   compact: boolean;
   /** False while the Files & Terminal tab is not the one on screen. */
   visible: boolean;
+  /** The chat beside this card is on screen while the card itself may not be (a phone shows one pane). */
+  chatOnScreen?: boolean;
   segment: RightSegment;
   onSegmentChange: (segment: RightSegment) => void;
   request: { target: ViewerTarget; nonce: number } | null;
@@ -65,14 +67,16 @@ interface ViewCardProps {
   onBack: () => void;
 }
 
-export function ViewCard({ task, compact, visible, segment, onSegmentChange, request, onActivePathChange, selectedPath, onSelect, onBack }: ViewCardProps) {
+export function ViewCard({ task, compact, visible, chatOnScreen = false, segment, onSegmentChange, request, onActivePathChange, selectedPath, onSelect, onBack }: ViewCardProps) {
   const { viewer, sidebar, filesInRight } = useFocusMode();
   const files = filesInRight ? <FilesTree task={task} selectedPath={selectedPath} onSelect={onSelect} /> : undefined;
   // The Environment card's "Agents" pill (shared Info sidebar) needs its own controller here; no chat cards in this tab.
-  const agents = useMissionAgents(visible ? task.taskId : null, task.state); // no scan for a tab nobody sees
-  useRegisterAgentsWindow("home", agents.openFor, visible); // the chat above the message field opens this window
+  // The window is wanted by this card's pill and by the chat above its message field.
+  const agentsHost = visible || chatOnScreen;
+  const agents = useMissionAgents(agentsHost ? task.taskId : null, task.state); // no scan for a tab nobody sees
+  useRegisterAgentsWindow("home", agents.openFor, agentsHost); // the chat above the message field opens this window
   const closeAgents = agents.setOpen;
-  useEffect(() => { if (!visible) closeAgents(false); }, [visible, closeAgents]); // a window never outlives its tab
+  useEffect(() => { if (!agentsHost) closeAgents(false); }, [agentsHost, closeAgents]); // a window never outlives its tab
   // Tablet hides the card through the viewer toggle; desktop through the sidebar collapse.
   const onCollapse = viewer.available ? viewer.toggle : sidebar.available ? sidebar.toggle : undefined;
   // Whether the card is on screen; with neither toggle (the enlarged chat) there is no panel to put anything in.
