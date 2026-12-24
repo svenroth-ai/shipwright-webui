@@ -167,7 +167,7 @@ Choose **Create a new skill** to describe one concrete job. Claude asks about de
 
 Each send uses a USD 0.50 estimate limit plus another USD 0.50 for the prompt review when a plan is ready. No assistant budget exists yet. Review the proposed capabilities and examples. Expand **Prompt review** for findings and suggested edits. Ask for revisions before saving. The report is advice and does not grant permissions or apply edits. **Save and check skill** saves a separate skill and runs the normal skill check. You can then finish assistant setup.
 
-**Use an existing skill** lets you proceed without authoring. **Create a new skill from these instructions** uses the selected instructions as a reference. Review the new skill independently. Files and permissions of the original are not copied.
+**Use an existing skill** lets you proceed without authoring. **Create a new skill from these instructions** uses the selected instructions as a reference. Review the new skill independently. Supported dependencies are preserved locally. Permissions are not copied.
 
 For changes from learnings, the suggestion and review each reserve up to USD 0.50 from the assistant budget. Preparing a revision for the same learning incorporates the previous review if the source is unchanged. Update Leadwright if audited activation is unavailable.
 
@@ -301,7 +301,7 @@ suggestion is separate from reviewing a learning or enabling an output check.
 
 ## Review several confirmed learnings together
 
-In **Improve from confirmed learnings**, select up to six personal approval
+In **Improve from confirmed learnings**, select personal approval
 decisions whose evidence is still available. Inspect the affected assistants,
 the linked example for each decision, the earlier step tests and the audit.
 Reading candidates is free. Preparing and auditing use up to USD 1 estimated
@@ -395,8 +395,12 @@ messages in that session. Existing learnings and other sources stay in place.
 The usual daemon schedule, budget and approvals apply. **Observation sources**
 shows scan coverage and the number of inputs re-reviewed separately.
 
-Under **What it learned**, choose **Create a skill from learnings** and select
-up to six confirmed personal learnings with available evidence. Claude uses the
+Under **What it learned**, choose **Create a skill from learnings** to start with all
+confirmed personal learnings. Exclude unwanted lines. Continue checks evidence locally.
+Resolve unavailable sources or explicitly exclude them. For multiple learnings, each
+group of up to 40 requires an explicit request (estimated cap USD 0.50 per group).
+Review the capability, source lines, exceptions and conflicts before drafting.
+Excluding a theme returns to selection. Start over to use that selection. Claude uses the
 selected rules and learning focus to propose a skill. Each reply and prompt
 review uses the assistant's budget. Save the separate skill, then check and
 explicitly use it on the same assistant. Stage, access, reporting and learnings
@@ -406,8 +410,8 @@ stay with that assistant. Review later changes with **Improve skill**.
 ## Safely change an existing skill
 
 Choose **Use skill as is** to keep the original. **Create a new skill from
-these instructions** lets Claude draft a new skill from `SKILL.md`. Scripts,
-assets and reference files stay with the original.
+these instructions** lets Claude draft a new skill from `SKILL.md`. Supported scripts,
+configuration and references carry forward locally. Unsupported dependencies block publication.
 
 For existing intent analysis, choose **Analyse the existing skill’s intent**
 during setup when one assistant owns the skill, or open that assistant's
@@ -432,3 +436,46 @@ backup > Restore previous instructions**. Review who uses the skill before
 confirming. The restore requires the file and its users to match the reviewed
 backup. It only replaces `SKILL.md`. This is separate from undoing an audited
 skill version.
+
+## Research and review a new or improved skill
+
+Use the same conversation for a new skill or choose **Improve** for the current
+assistant. Add your goal, constraints and exceptions. Before saving, review the
+source decisions, capability mapping, instructions, examples, deterministic step
+tests and prompt audit. Missing or unresolved theme mappings block publication.
+The local file limit is 256 KiB of learnings. A request accepts up to 4096
+source references. Oversized or unverifiable inputs fail without truncation.
+
+New assistant shows the conversation beside the live Flight plan. On phones, open the progress chip to review the current goal and capabilities. Existing assistants use the same conversation full screen. The history scrolls above the composer. Use **References** for optional local files. Saving returns to setup or offers explicit activation for an existing assistant.
+
+Ask for research in chat, for example “Create a UX designer. Research current UX
+best practices and update the reference file.” Only a direct request authorizes
+search. Review unfamiliar public topics before searching. A separate Claude
+request receives only the public topic and uses WebSearch and WebFetch.
+A citation requires both a search result and a successful fetch. Review the
+linked sources. The draft uses verified findings and saves a research note in
+`references/`. Research, drafting and audit each have an estimated USD 0.50 cap
+and use the assistant budget when selected. For background, include one file
+as `skill-name/references/guide.md`. It is read for drafting only and rechecked
+before saving and activation.
+
+Open the external reference section and choose an authorized document or use
+**Authorize one document**. Enter the full path to one existing UTF-8 Markdown
+file outside skill roots. Confirm to store this single path in the managed
+daemon configuration (`creatorReferenceFiles`). Files in sync roots also need
+prior approval for the exact folder. Review the exact
+target and appended citations, then approve separately. The document stays
+local. A private backup beside it allows a separately previewed restore, even
+after clearing chat. Changed versions require another review.
+
+Compare the original and proposed SKILL.md. Saving publishes a separate version
+with its intent and capabilities. The original is retained as the backup.
+**Check and use this skill** explicitly switches this assistant for future
+sessions. Use **Its job > Previous skill version** even after clearing the conversation.
+Restore checks the original files and assistant revision. Markdown references,
+config.json and verified local step files carry forward. Unsupported dependencies
+block the change. Other
+assistants, permissions and stages do not change.
+
+See [Claude Code skills](https://code.claude.com/docs/en/skills) and the
+[CLI tool restrictions](https://code.claude.com/docs/en/cli-reference).

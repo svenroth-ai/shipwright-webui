@@ -165,10 +165,11 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
       ) : data === undefined ? (
         <RawLearnings id={id} reason={cliErrorText(list.error)} />
       ) : data.lines.length === 0 ? (
-        <SheetNote testId="assistant-learned-empty">Nothing learned yet.</SheetNote>
+        <><SheetNote testId="assistant-learned-empty">Nothing learned yet.</SheetNote>
+            {skill && skill !== "leadwright-observer" && <LearningSkillButton skill={skill} id={id} lines={[]} disabled={!idle} onActivated={() => setDone("Skill updated.")} />}</>
       ) : (
         <>
-          <LearningSkillButton id={id} lines={data.lines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
+          <LearningSkillButton skill={skill} id={id} lines={data.lines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
           {skill && data.lines.some((line) => line.valid && !line.folded) && <div className="org-row org-meta">
             Claude assesses visible learnings within this assistant’s budget and reuses saved assessments. You can still review
             learnings yourself. Marking a learning reviewed does not approve code.

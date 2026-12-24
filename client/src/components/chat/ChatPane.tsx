@@ -1,3 +1,4 @@
+import { ConversationDock, ConversationSurface } from "../common/ConversationSurface";
 /*
  * ChatPane — the chat of one task, in the place of the terminal (FR-01.86, AC-1..AC-10, E-4, E-5, E-8, E-11).
  *
@@ -101,7 +102,7 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
   }
 
   return (
-    <div className="chat-pane" data-testid="chat-pane" data-status={status} data-chat-appearance={appearance}>
+    <ConversationSurface testId="chat-pane" status={status} appearance={appearance}>
       <TakeBackContext.Provider value={takeBack.api}>
       <ChatFeed
         items={items}
@@ -123,7 +124,7 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
         onPlan={(id, decision) => act({ type: "plan", id, decision })}
       />
       </TakeBackContext.Provider>
-      <div className="chat-dock" data-testid="chat-dock">
+      <ConversationDock task>
         {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect.{!hasUnconfirmed && " A message you send now goes out once the chat is back."}</ChatNotice>}
         {!connected && !everConnected.current && <ChatNotice testId="chat-connecting">Connecting...</ChatNotice>}
         {closedTask && <ChatNotice testId="chat-task-done">{errorText("task_done")}</ChatNotice>}
@@ -155,7 +156,7 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
           onModel={(model) => act({ type: "set_model", model })}
           onMode={(mode) => act({ type: "set_mode", mode })}
         />
-      </div>
-    </div>
+      </ConversationDock>
+    </ConversationSurface>
   );
 }

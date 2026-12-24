@@ -1,3 +1,4 @@
+import { ConversationFeed } from "../common/ConversationSurface";
 /*
  * ChatFeed — the conversation (FR-01.86, AC-2, AC-12, E-16, E-19).
  *
@@ -154,9 +155,16 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
   return (
     <FeedDetachContext.Provider value={leaveEnd}>
     <ChatReadyContext.Provider value={ready}>
-    <div className="chat-feed-wrap">
-      <div ref={scroller} className="chat-feed [&>*]:shrink-0" data-testid="chat-feed" tabIndex={0} aria-label="Conversation">
-        <div className="chat-column" data-testid="chat-column">
+    <ConversationFeed task scroller={scroller} live={<>
+      {!isAtBottom && ( /* above the block of what runs now, never over it */
+        <div className="chat-jump-anchor">
+          <button type="button" className="chat-jump" onClick={scrollToBottom} data-testid="chat-jump">
+            <ArrowDown size={14} aria-hidden="true" />Jump to latest
+          </button>
+        </div>
+      )}
+      <ChatLiveBlock items={items} background={background} working={showWorking} step={showWorking ? liveStep(items, activity, compacting) : ""} turnStartedAt={turnStartedAt} clockSkew={clockSkew} />
+    </>}>
           {older && <ChatOlderControl older={older} />}
           {older && <ChatOlderSections pages={older.pages} previews={previews} />}
           {rows.length === 0 && !older?.pages.length && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
@@ -168,17 +176,7 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
             </div>
           ))}
           {interrupted && !running && <div className="chat-notice-line" data-testid="chat-turn-interrupted">This turn was interrupted</div>}
-        </div>
-      </div>
-      {!isAtBottom && ( /* above the block of what runs now, never over it */
-        <div className="chat-jump-anchor">
-          <button type="button" className="chat-jump" onClick={scrollToBottom} data-testid="chat-jump">
-            <ArrowDown size={14} aria-hidden="true" />Jump to latest
-          </button>
-        </div>
-      )}
-      <ChatLiveBlock items={items} background={background} working={showWorking} step={showWorking ? liveStep(items, activity, compacting) : ""} turnStartedAt={turnStartedAt} clockSkew={clockSkew} />
-    </div>
+    </ConversationFeed>
     </ChatReadyContext.Provider>
     </FeedDetachContext.Provider>
   );

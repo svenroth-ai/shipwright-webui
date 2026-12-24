@@ -290,7 +290,7 @@ it("keeps draft code optional, requires a fresh decision on conflict and never r
   fireEvent.click(screen.getByText(/Automated step/));
   fireEvent.click(screen.getByText("View code"));
   expect(screen.getByText(/input =>/)).toBeVisible();
-  const reply = screen.getByLabelText("What would you change?");
+  const reply = screen.getByLabelText("Message Claude");
   fireEvent.change(reply, { target: { value: "Please revise" } });
   expect(save).toBeDisabled();
   fireEvent.change(reply, { target: { value: "" } });
@@ -324,9 +324,9 @@ it("does not silently continue another template or mutate the original skill", a
   fireEvent.click(creatorButton(/Cancel/));
   fireEvent.click(creatorButton(/Start over/));
   fireEvent.click(creatorButton(/Clear conversation/));
-  fireEvent.change(await screen.findByLabelText("Your goal"), { target: { value: "Make a shorter brief" } });
-  fireEvent.click(creatorButton(/Send to Claude/));
-  await screen.findByLabelText("What would you change?");
+  fireEvent.change(await screen.findByLabelText("Message Claude"), { target: { value: "Make a shorter brief" } });
+  fireEvent.click(creatorButton(/Send/));
+  await screen.findByLabelText("Message Claude");
   expect(screen.queryByText("Save and check skill")).toBeNull();
   expect(calls.filter(c => c.url.endsWith("/skill-creator")).map(c => JSON.parse(String(c.init?.body)))).toEqual([
     { action: "read" }, { action: "discard", revision: 7 },
@@ -350,4 +350,26 @@ it("asks again after reloading a different draft from another tab", async () => 
   await screen.findByText("second");
   expect(screen.queryByText("Save and check skill")).toBeNull();
   expect(creatorButton(/Continue previous/)).toBeVisible();
+});
+
+// @covers FR-01.84
+it("tracks corrections to the actual proposal and labels a failed revision", async () => {
+  const next = { ...draft, revision:8, plan:{ ...draft.plan, intent:"Review new issues", capabilities:["Check priority"] } };
+  const results = [draft,next,{ ...next, revision:9, outcome:"failed" }];
+  stubFetch({ "POST /api/org/skill-creator": () => ({ status:200, body:results.shift() }) });
+  renderWizard();
+  begin();
+  const rail = await screen.findByTestId("wizard-flightplan");
+  await waitFor(() => expect(rail).toHaveTextContent("List changes"));
+  const send = (message:string) => {
+    fireEvent.change(screen.getByLabelText("Message Claude"),{ target:{ value:message } });
+    fireEvent.click(creatorButton(/^Send$/));
+  };
+  send("Review issues instead");
+  await waitFor(() => expect(rail).toHaveTextContent("Check priority"));
+  expect(rail).not.toHaveTextContent("List changes");
+  expect(rail).toHaveTextContent("Review new issues");
+  send("Research priority standards");
+  await waitFor(() => expect(rail).toHaveTextContent("Request failed"));
+  expect(screen.getByText(/previous reviewed version/)).toBeVisible();
 });
