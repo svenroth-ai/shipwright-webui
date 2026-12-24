@@ -40,6 +40,12 @@ Four ADD criteria under FR-01.86 (see `spec.md`).
 - Low: closing a step could remove its own group in the next render and leave the focus on the page. Fixed: one frame later the conversation takes the focus if nothing holds it.
 - Low: the feed's use of `useEndOnShrink` was not tested. Fixed (`ChatFeed.follow.test.tsx`).
 
+## Code review round 3 (pin daac8b1c5): pass
+Two low findings, both accepted and stated here:
+- When the feed gains height or its content shrinks without a write of the hook (the message field loses a line while text streams), the browser lowers the offset; if more text arrives within the same frame, the hook can read that as the reader moving up and stops following. It needs a coincidence within one frame and "Jump to latest" undoes it with one click. Outside the 50 ms window this existed before.
+- Collapsing a step that was opened in place by pressing its own line ends the selection without the focus fallback of the close control; when that step's group is the running group, the focus falls to the page. Older than this unit.
+The replies of all three rounds are kept under `.shipwright/runs/<run>/review-candidates/`; the review record holds the passing round.
+
 ## Tests
 - Unit: strip selection with and without a panel (group stays closed or opens), focus return, image viewer open and close, the feed's effect.
 - Browser (`chat-step-detail.spec.ts`, `chat-images` spec): desktop and phone.

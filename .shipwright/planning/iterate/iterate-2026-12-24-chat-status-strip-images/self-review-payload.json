@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec Compliance",
+   "verdict": "pass",
+   "note": "The four criteria are met and each has a unit test and a browser assertion: strip selection beside a panel (StripSelection.test.tsx, chat-unknown-lines.spec.ts), phone strip height and touch area (ChatLines.test.tsx, chat-unknown-lines.spec.ts), image opens large (ChatImageViewer.test.tsx, chat-images.spec.ts), no pull-back while streaming (useAutoScroll.echo.test.ts, ChatFeed.follow.test.tsx)."
+  },
+  {
+   "name": "Error Handling",
+   "verdict": "pass",
+   "note": "An image that fails to load still becomes the marker; a missing ResizeObserver or a missing opener falls back without an error; the focus fallback checks that its target is still on the page."
+  },
+  {
+   "name": "Security Basics",
+   "verdict": "pass",
+   "note": "No new input, route or stored shape. The viewer shows the same image address the message already shows."
+  },
+  {
+   "name": "Test Quality",
+   "verdict": "pass",
+   "note": "The two baseline tests of the shared hook use a scroller that limits its offset like a browser and fail without the fix (checked by reverting it). Browser tests ran on desktop, phone and tablet."
+  },
+  {
+   "name": "Performance Basics",
+   "verdict": "pass",
+   "note": "One ResizeObserver per feed; the hidden mounted step exists only while a step is selected from the strip."
+  },
+  {
+   "name": "Naming & Structure",
+   "verdict": "pass",
+   "note": "New files useEndOnShrink.ts and ChatImageViewer.tsx; all touched source and test files stay under 300 lines; the grown hook test went into its own file to respect the bloat baseline."
+  },
+  {
+   "name": "Affected Boundaries",
+   "verdict": "pass",
+   "note": "hooks/useAutoScroll.ts is shared with BubbleTranscript and the two Mission feeds: an upward move now detaches also right after the hook's own write, and the hook keeps the offset the browser accepted. Reviewed independently in three rounds; stated residual: a browser-limited offset followed by growth within one frame can still stop following (one click undoes it)."
+  },
+  {
+   "name": "Test Hygiene Probe",
+   "verdict": "pass",
+   "note": "Every added or edited test names FR-01.86; no existing test was renamed; three existing tests were edited because the behaviour they pinned changed on purpose (44 px minimum height, scroll on a strip selection beside a panel, group opened by a strip click on the desktop)."
+  }
+ ]
+}
