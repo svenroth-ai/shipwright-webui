@@ -1,0 +1,1 @@
+- (iterate-2026-12-24-tablet-tabrow-chip-watch) A pill that only shows when another service answers (Watched by needs Leadwright candidates) needs a route fake in the browser test, or a height assertion silently has nothing to measure.
