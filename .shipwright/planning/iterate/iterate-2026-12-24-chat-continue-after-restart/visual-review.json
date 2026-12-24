@@ -1,0 +1,44 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-24-chat-continue-after-restart",
+    "revision": "ab35237da66dab47f12c92fa3193c8dc57eb301d0e615ed654595f74c933a877",
+    "screens": [
+      {
+        "id": "continued-line",
+        "route": "/tasks/11111111-1111-4111-8111-111111111105",
+        "state": "an earlier conversation that the server continued after a restart: instead of a message bubble the chat shows one muted line 'Continued after a restart of the Command Center.', followed by Claude's normal answer; no line about a Claude Code version",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "b9c84ae4e8cb429551b04f76d8e3ac2c6b258ac5a4d16d17b366243bba5da3c1",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "6288e24a869d6ca4aa6962a2ccd969ee2a553b9c6907a6926ad6daa9ae4a0c4f",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "7f397d81f3da5acf5837f47e23346ff6e591ecbb23f1c6f344e16205df485e24",
+    "verdict": "approve",
+    "scope": "The one new rendered branch (ChatRows.tsx, chat-continued) is shown in its real state: earlier turn, muted continue line, then the answer. No version notice is visible at either width. The refused-continue case reuses the existing 'This turn was interrupted' line, so it needs no new screen. Scope checked against the spec, the caller's change summary and client source, not a full diff. No design exists for this change.",
+    "screens": {
+      "continued-line": {
+        "desktop": {
+          "layout": "At 1440 px the line sits in the chat column between the two answers, in a dashed muted box as wide as the feed. It is clearly distinct from the right-aligned user bubble. Text fits on one line, with no clipping, overlap or horizontal overflow in the chat. The three panels keep their places.",
+          "usability": "The muted grey 14 px text is readable on the dark panel and stays secondary to the answers. It explains the break without looking like a user message. The composer is fully visible at the bottom of the chat, with its mode buttons and the send button (dimmed while the field is empty)."
+        },
+        "phone": {
+          "layout": "At 390 px the line fits on one row inside its dashed box with even side margins. The answer below wraps cleanly. No clipping or horizontal overflow; header, tabs and feed are aligned and nothing overlaps.",
+          "usability": "The line is legible and distinct from the user bubble and Claude's text. The Chat tab is clearly active. The composer is fully visible at the bottom, with the add, mode and send controls in reach and not covered by the feed."
+        }
+      }
+    }
+  }
+}
