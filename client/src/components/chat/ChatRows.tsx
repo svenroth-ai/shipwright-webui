@@ -60,7 +60,9 @@ interface RowProps {
 
 export function ChatRow({ row, running, ready, previews, onAnswer, onPlan }: RowProps) {
   switch (row.type) {
-    case "user": return <UserBubble item={row.item} previews={previews} />;
+    case "user": return row.item.continued
+      ? <div className="chat-notice-line" data-testid="chat-continued">Continued after a restart of the Command Center.</div> // the server's own message
+      : <UserBubble item={row.item} previews={previews} />;
     case "text": return <div className="chat-row chat-row-text"><ChatText text={row.item.text} done={row.item.done} /></div>;
     case "notice": return <ChatFeedNotice item={row.item} />;
     case "activity": return <ChatActivity items={row.items} live={running} />;
