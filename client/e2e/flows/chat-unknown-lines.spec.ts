@@ -128,12 +128,32 @@ test.describe("chat: the lines it did not know, and sending while it connects", 
       expect(Math.abs(a.x - s.x)).toBeGreaterThan(40);
       const working = (await page.getByTestId("chat-working").boundingBox())!;
       expect(a.y).toBeGreaterThanOrEqual(working.y + working.height - 1); // below the working line
-      const height = (await shell.getByTestId("chat-running-open").boundingBox())!.height;
-      expect(height).toBeGreaterThanOrEqual(project() === "chromium" ? 24 : 44);
+      // One text line tall everywhere; on a phone or a touch device the touch reaches 44 px through the area around it.
+      const opener = shell.getByTestId("chat-running-open");
+      const height = (await opener.boundingBox())!.height;
+      expect(height).toBeGreaterThanOrEqual(24);
+      expect(height).toBeLessThanOrEqual(28);
+      if (project() !== "chromium") expect(await opener.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height))).toBeGreaterThanOrEqual(44);
       await noOverflow(page);
       await shot(page, "strip");
-      await shell.getByTestId("chat-running-open").click();
+      const feedTop = await page.getByTestId("chat-feed").evaluate((el) => el.scrollTop);
+      await opener.click();
       await expect(page.getByTestId("chat-step-description")).toHaveText("Dev server");
+      const jump = page.getByTestId("chat-jump");
+      if (await jump.isVisible()) { // in place the reader left the end: the button stands above the status block, not on it
+        const [j, live] = [(await jump.boundingBox())!, (await page.getByTestId("chat-live").boundingBox())!];
+        expect(j.y + j.height).toBeLessThanOrEqual(live.y + 1);
+      }
+      if (project() === "chromium") { // beside the panel the conversation stays as it was: no line opens, nothing scrolls
+        const actLine = page.getByTestId("chat-activity").first().locator(".chat-act-line");
+        await expect(actLine).toHaveAttribute("aria-expanded", "false");
+        await expect(page.getByTestId("chat-step").filter({ visible: true })).toHaveCount(0);
+        expect(await page.getByTestId("chat-feed").evaluate((el) => el.scrollTop)).toBe(feedTop);
+        await page.getByTestId("chat-step-close").click();
+        await expect(opener).toBeFocused();
+        await expect(actLine).toHaveAttribute("aria-expanded", "false");
+        await opener.click();
+      }
       await expect(page.getByTestId("chat-step-input")).toHaveText(/^npm run dev/);
       await expect(page.getByTestId("chat-step-input")).not.toContainText("description");
       await shot(page, "description");

@@ -7,6 +7,7 @@ import { Image as ImageIcon } from "lucide-react";
 import type { ChatItem } from "../../types/chatWire";
 import { ChatActivity } from "./ChatActivity";
 import { ChatFeedNotice } from "./ChatFeedNotice";
+import { ChatImageViewer } from "./ChatImageViewer";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
@@ -22,10 +23,10 @@ const ImageMarker = ({ gone }: { gone?: boolean }) => (
   <span className="chat-image-marker" data-testid="chat-image-marker" data-gone={gone ? "" : undefined}><ImageIcon size={14} aria-hidden="true" />{gone ? "image no longer kept" : "image"}</span>
 );
 
-/** A sent image; one that cannot be loaded (no longer kept, refused) turns into the marker once and is not asked for again (R-9, R-10). */
+/** A sent image, which opens large; one that cannot be loaded (no longer kept, refused) turns into the marker once and is not asked for again (R-9, R-10). */
 function SentImage({ url }: { url: string }) {
   const [failed, setFailed] = useState(false);
-  return failed ? <ImageMarker gone /> : <img className="chat-thumb" src={url} alt="attached image" onError={() => setFailed(true)} />;
+  return failed ? <ImageMarker gone /> : <ChatImageViewer url={url} onError={() => setFailed(true)} />;
 }
 
 function UserBubble({ item, previews }: { item: User; previews: ImagePreviews }) {

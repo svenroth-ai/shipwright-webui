@@ -134,6 +134,13 @@ describe("the running strip stands side by side (R)", () => {
     expect(css).toMatch(/\.chat-live \{[^}]*grid-template-columns: minmax\(0, 668px\); justify-content: center;/); // the conversation's column, not the pane's edge
     expect(css).toMatch(/\.chat-running-item \{[^}]*max-width: min\(100%, \d+px\)/);
     expect(css).toMatch(/\.chat-running-text \{[^}]*text-overflow: ellipsis/);
-    expect(readFileSync(resolve(styles, "chat-detail.css"), "utf8")).toMatch(/\.chat-running-btn \{ min-height: 44px; \}/);
+    // An entry is one text line tall; its 44 px touch height is an unseen area around it.
+    const detail = readFileSync(resolve(styles, "chat-detail.css"), "utf8");
+    expect(detail).toMatch(/\.chat-running-btn \{[^}]*min-height: 24px;/);
+    expect(detail).not.toMatch(/\.chat-running-btn \{[^}]*min-height: 44px/);
+    expect(detail).toMatch(/\.chat-running-btn::after \{[^}]*height: 44px;/);
+    expect(detail).toMatch(/\.chat-running-list \{ row-gap: 20px; \}/); // wrapped rows keep their touch areas apart
+    expect(css).toMatch(/\.chat-running-progress \{[^}]*min-width: 0; overflow: hidden; text-overflow: ellipsis;/); // a long tool name is cut, not drawn over the next entry
+    expect(css).toMatch(/@media \(max-width: 640px\) \{ \.chat-running-item \{ max-width: calc\(50% - 8px\); \}/); // two entries share one phone row
   });
 });

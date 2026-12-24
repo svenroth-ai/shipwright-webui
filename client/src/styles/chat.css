@@ -61,6 +61,7 @@
 .chat-status-time { flex-shrink: 0; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) { .chat-status-sign { animation: chat-sign-turn var(--motion-pulse) linear infinite; } } /* still under reduced motion: the line is complete without it */
 @keyframes chat-sign-turn { to { transform: rotate(360deg); } }
+.chat-jump-anchor { position: relative; height: 0; flex-shrink: 0; } /* the end of the conversation: the button hangs above it, clear of the status block below */
 .chat-jump { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--chat-ctl); background: var(--chat-card); color: var(--chat-ink); font-size: 14px; font-weight: 600; box-shadow: var(--chat-shadow); z-index: 2; }
 .chat-image-marker { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--chat-line-strong); }
 
@@ -85,6 +86,7 @@
 .chat-chev { color: var(--chat-faint); flex-shrink: 0; }
 @media (prefers-reduced-motion: no-preference) { .chat-chev { transition: transform var(--motion-fast) var(--ease-standard); } }
 [aria-expanded="true"] > .chat-chev { transform: rotate(90deg); }
+.chat-steps[hidden] { display: none; } /* a closed group keeps its selected step mounted, unseen */
 .chat-steps { list-style: none; margin: 4px 0 0 4px; padding: 0 0 0 12px; border-left: 1px solid var(--chat-line-strong); display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .chat-step { min-width: 0; }
 .chat-step-btn, .chat-step-static { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0; background: none; border: 0; text-align: left; font-size: 12px; color: var(--chat-muted); max-width: 100%; }
@@ -226,14 +228,15 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 
 /* ── what runs now: agents and background shells (AC-8, AC-10); static, no timer ── */
 .chat-running-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; } /* side by side, wrapping */
-.chat-running-progress { flex-shrink: 0; color: var(--chat-faint); }
+.chat-running-progress { flex: 0 4 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chat-faint); } /* gives way before the name does, and is cut, never drawn over the next entry */
 .chat-live { display: grid; grid-template-columns: minmax(0, 668px); justify-content: center; gap: 2px; margin: 0; padding: 6px 16px; border-top: 1px solid var(--chat-line); background: var(--chat-dock); font-size: 12px; color: var(--chat-muted); min-width: 0; } /* O-8: the one block of what runs now: one border, no line between its rows */
 @media (max-width: 640px) { .chat-live { padding-inline: 12px; } } /* the conversation's own inset on a phone */
 .chat-live[data-empty] { padding: 0; border-top: 0; }
 .chat-running { margin: 0; font-size: 12px; color: var(--chat-muted); min-width: 0; }
 .chat-running-item { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: min(100%, 280px); }
+@media (max-width: 640px) { .chat-running-item { max-width: calc(50% - 8px); } .chat-running-item:only-child { max-width: 100%; } } /* two entries share one row on a phone */
 .chat-running-item > svg { flex-shrink: 0; color: var(--chat-faint); }
-.chat-running-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-running-text { min-width: min(8ch, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-task-result { white-space: normal; font-family: inherit; font-size: 14px; }
 .chat-task-result .chat-text { margin: 0; }
 .chat-task-result .chat-text + .chat-text { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--chat-line-strong); }

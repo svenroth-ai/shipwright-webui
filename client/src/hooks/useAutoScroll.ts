@@ -110,15 +110,19 @@ export function useAutoScroll(
       //     the next polling tick — that was the reported flicker.
       //   - RE-ATTACH purely by position: landing within the threshold
       //     (incl. a rubber-band bounce) clears the detach.
+      // Our own writes only ever move DOWN (to the end), so an upward move is
+      // the reader's even inside the 50 ms echo window (FR-01.86: text that
+      // streams in faster than that must not pull a slow scroll-up back).
+      const readerMovedUp = movedUp && !inRubberbandZone;
       let detached = !atBottom;
-      if (movedUp && !isProgrammaticEcho && !inRubberbandZone) {
+      if (readerMovedUp) {
         detached = true;
       }
       userDetached.current = detached;
       setIsAtBottom(!detached);
 
       // Stamp the active-scroll guard for the layout-effect / RO paths.
-      if (!isProgrammaticEcho) {
+      if (!isProgrammaticEcho || readerMovedUp) {
         lastUserScrollAt.current = now;
       }
       lastScrollTop.current = el.scrollTop;
@@ -149,8 +153,13 @@ export function useAutoScroll(
     const run = () => {
       const node = containerRef.current;
       if (!node) return;
+      // The reader may have left the end between the effect and this frame.
+      if (userDetached.current) return;
       lastProgrammaticScrollAt.current = Date.now();
       node.scrollTop = node.scrollHeight;
+      // The value the browser accepted is the baseline for "moved up": the
+      // next scroll event must not read our own write as the reader's.
+      lastScrollTop.current = node.scrollTop;
     };
     requestAnimationFrame(() => {
       run();
@@ -204,7 +213,9 @@ export function useAutoScroll(
         // Sync the upward-delta baseline so the synthesized echo scroll
         // can't be misread as user intent (AC4 — robust-by-construction,
         // not just by the 50ms echo guard + always-downward coincidence).
-        lastScrollTop.current = now;
+        // The browser limits the write to scrollHeight - clientHeight: keep
+        // what it accepted, or the echo would look like an upward move.
+        lastScrollTop.current = node.scrollTop;
       } finally {
         // Always refresh the baseline — covers growth, shrink, and
         // no-op transitions. A stale baseline would misclassify the

@@ -45,6 +45,7 @@ test.describe("chat step detail", () => {
       await shot(page, "strip");
       await page.getByTestId("chat-running-agent").getByTestId("chat-running-open").click();
       await expect(detail(page)).toHaveCount(1);
+      if (desktop()) await openGroup(page); // beside the panel the line stays closed (chat-unknown-lines.spec.ts)
       if (desktop()) await expect(inPanel(page)).toBeVisible();
       else await expect(page.getByTestId("chat-feed").getByTestId("chat-step-detail")).toBeVisible();
       await expect(page.getByTestId("chat-step-state")).toHaveText("Running");

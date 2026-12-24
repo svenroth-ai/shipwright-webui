@@ -35,6 +35,28 @@ test.describe("chat images after a reload", () => {
       await expect(img).toHaveAttribute("src", new RegExp(`^/api/chat/${taskId}/image/img-\\d{13}-[0-9a-f]{8}\\.png$`));
       await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0);
 
+      // The image opens large, fitted to the screen, and closes again with the focus back on it.
+      const opener = page.getByTestId("chat-image-open");
+      await opener.click();
+      const large = page.getByTestId("chat-image-large");
+      await expect(large).toBeVisible();
+      await expect.poll(() => large.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      const box = (await large.boundingBox())!;
+      const view = page.viewportSize()!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+      await page.getByTestId("chat-image-view").click({ position: { x: 8, y: view.height / 2 } }); // beside the image
+      await expect(large).toHaveCount(0);
+      await opener.click();
+      await page.keyboard.press("Escape");
+      await expect(large).toHaveCount(0);
+      await expect(opener).toBeFocused();
+      await opener.click();
+      await page.getByTestId("chat-image-close").click();
+      await expect(large).toHaveCount(0);
+
       await fs.rm(stored);
       const fresh = await browser.newContext({ ...test.info().project.use }); // the first page holds the image for an hour (Cache-Control); a new browser context does not
       try {

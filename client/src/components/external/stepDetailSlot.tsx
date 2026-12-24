@@ -12,6 +12,8 @@ import { useActiveChatPlace, type ChatPlace } from "./chatSlot";
 
 export interface StepState {
   selected: string | null;
+  /** The selection was made from outside the steps (the running strip), not on a step line. */
+  outside: boolean;
   /** A pending "bring into view" (the running strip), for one step; consumed by the line that acts on it. */
   reveal: { id: string; nonce: number } | null;
   available: Partial<Record<ChatPlace, boolean>>;
@@ -21,7 +23,7 @@ export interface StepState {
 }
 
 export class StepStore {
-  private state: StepState = { selected: null, reveal: null, available: {}, shown: {}, host: {} };
+  private state: StepState = { selected: null, outside: false, reveal: null, available: {}, shown: {}, host: {} };
   private nonce = 0;
   private feeds = 0;
   private listeners = new Set<() => void>();
@@ -36,8 +38,19 @@ export class StepStore {
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((fn) => fn());
   }
-  select = (id: string, reveal = false): void => this.set({ selected: id, reveal: reveal ? { id, nonce: ++this.nonce } : null });
-  clear = (): void => { if (this.state.selected !== null) this.set({ selected: null, reveal: null }); };
+  /** The control outside the steps that selected one (the running strip); the focus goes back to it on close. */
+  private opener: HTMLElement | null = null;
+  select = (id: string, reveal = false, opener: HTMLElement | null = null): void => {
+    this.opener = opener;
+    this.set({ selected: id, outside: opener !== null, reveal: reveal ? { id, nonce: ++this.nonce } : null });
+  };
+  /** The opener of the current selection if it is still on the page; asked once. */
+  takeOpener = (): HTMLElement | null => {
+    const el = this.opener;
+    this.opener = null;
+    return el?.isConnected ? el : null;
+  };
+  clear = (): void => { if (this.state.selected !== null) this.set({ selected: null, outside: false, reveal: null }); };
   consumeReveal = (): void => { if (this.state.reveal !== null) this.set({ reveal: null }); };
   /**
    * The component that renders the steps holds the selection: when the last one unmounts (terminal view, refused

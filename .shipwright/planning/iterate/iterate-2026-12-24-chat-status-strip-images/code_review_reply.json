@@ -1,0 +1,38 @@
+{
+ "reviewed_commit": "daac8b1c536888bb921074b4bd8ddf5224b4e213",
+ "verdict": "pass",
+ "findings": [
+  {
+   "severity": "low",
+   "file": "client/src/hooks/useAutoScroll.ts",
+   "line": 116,
+   "summary": "A browser-limited offset (feed gains height or content shrinks without an own write) can still count as the reader moving up if content grows before the scroll event; the echo window no longer hides it during streaming.",
+   "scenario": "Reader at the end while text streams; the message field loses a line, the browser lowers scrollTop in that frame's layout, a streamed commit adds a line before the next frame's scroll event: movedUp with distance of about 22 px detaches, following stops and 'Jump to latest' appears."
+  },
+  {
+   "severity": "low",
+   "file": "client/src/components/chat/ChatStep.tsx",
+   "line": 64,
+   "summary": "Collapsing a step by its own line calls store.clear() instead of close(), so the focus fallback added for close() does not apply (looks pre-existing).",
+   "scenario": "No panel beside the chat; a running step opened in place from the strip is collapsed with Enter on its line; the running group leaves the feed with the focused button and focus falls to the page instead of the strip entry or the conversation."
+  }
+ ],
+ "review": [
+  {
+   "severity": "low",
+   "file": "client/src/hooks/useAutoScroll.ts",
+   "line": 116,
+   "summary": "A browser-limited offset (feed gains height or content shrinks without an own write) can still count as the reader moving up if content grows before the scroll event; the echo window no longer hides it during streaming.",
+   "scenario": "Reader at the end while text streams; the message field loses a line, the browser lowers scrollTop in that frame's layout, a streamed commit adds a line before the next frame's scroll event: movedUp with distance of about 22 px detaches, following stops and 'Jump to latest' appears.",
+   "finding": "A browser-limited offset (feed gains height or content shrinks without an own write) can still count as the reader moving up if content grows before the scroll event; the echo window no longer hides it during streaming. Scenario: Reader at the end while text streams; the message field loses a line, the browser lowers scrollTop in that frame's layout, a streamed commit adds a line before the next frame's scroll event: movedUp with distance of about 22 px detaches, following stops and 'Jump to latest' appears."
+  },
+  {
+   "severity": "low",
+   "file": "client/src/components/chat/ChatStep.tsx",
+   "line": 64,
+   "summary": "Collapsing a step by its own line calls store.clear() instead of close(), so the focus fallback added for close() does not apply (looks pre-existing).",
+   "scenario": "No panel beside the chat; a running step opened in place from the strip is collapsed with Enter on its line; the running group leaves the feed with the focused button and focus falls to the page instead of the strip entry or the conversation.",
+   "finding": "Collapsing a step by its own line calls store.clear() instead of close(), so the focus fallback added for close() does not apply (looks pre-existing). Scenario: No panel beside the chat; a running step opened in place from the strip is collapsed with Enter on its line; the running group leaves the feed with the focused button and focus falls to the page instead of the strip entry or the conversation."
+  }
+ ]
+}
