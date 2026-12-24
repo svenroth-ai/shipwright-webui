@@ -1,0 +1,36 @@
+{
+ "items": [
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a wide screen with the info panel beside the chat, when the user selects a running agent or shell above the message field, then the panel shows its step and the conversation stays as it was: no activity line opens, no hidden line comes back and the conversation does not scroll; and when the step is closed, the focus returns to the entry that was selected.",
+   "files": [
+    "client/src/components/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a phone on which one agent and one shell run, when they are shown above the message field, then both stand in one row below the line that says Claude is working, each entry is as tall as one line of text, and each still reacts to a touch within 44 pixels in height.",
+   "files": [
+    "client/src/components/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a message that shows an image, when the user selects the image, then it opens large over the page, fitted to the screen without being cut, and it closes with its close control, with the Escape key or with a touch beside the image, after which the focus is on the image in the message again.",
+   "files": [
+    "client/src/components/chat/"
+   ]
+  },
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.86",
+   "new_text": "Given a running turn whose text is streaming in, when the user scrolls up, then the conversation stays where the user put it and is not pulled back to the end.",
+   "files": [
+    "client/src/components/chat/"
+   ]
+  }
+ ]
+}
