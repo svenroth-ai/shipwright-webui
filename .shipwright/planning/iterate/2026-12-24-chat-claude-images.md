@@ -91,6 +91,15 @@ Wording for the decision record: no network path is ever READ; a local link that
 6. **Tests:** a returned picture in an open step detail is asked for again after a reconnect; a live send call whose input is larger than 64 KiB still yields its pictures (the assistant line carries the full input); the history-limit test fills the folder with several pictures of valid size and shows the newest one is still SERVED by the route.
 **Accepted, stated in the decision record:** failed copies are not remembered (tried again per rebuild, bounded by 40 and the time budget); a live copy from a drive that hangs can hold one file-system worker until the system gives up; there is no overall disk limit across tasks and a closed task keeps its pictures until it is deleted; leftover temp files are removed by the next live copy; one of the two project-delete tests is a source-text tripwire.
 
+## Final review round (pin 09cc4006e): spec PASS, code pass, adversarial pass
+All earlier findings are resolved or accepted. Four low points remain, accepted here and in the decision record, no code change:
+- A live copy at the task limit removes the oldest pictures before the final rename; if that rename itself fails, those are gone and the new one is not stored (needs a full folder and a failing rename inside the server's own folder at the same moment).
+- At the task limit a rebuild writes and removes a temp file for each missing picture that cannot fit (wasted disk work, bounded by 40 copies and the time budget).
+- Two servers that share one data root are not serialised against each other for the same task: one may sweep the other's unfinished temp file, whose picture then stays a name line until the next rebuild. No wrong picture can be served.
+- A task delete whose save fails leaves the picture folder, as it leaves scrollback and snapshot today (existing pattern, to be fixed for all three together).
+- With 40 or more permanently failing newer entries in one section, an older missing but valid picture of that section stays a name line.
+External code review (two models): glm approve, openai revise; its points were integrated in the previous round (fallback when the folder cannot be resolved, write before evict, tests) or shown not to apply (the live path reads the full input from the assistant line; pinned by a test).
+
 ## Out of scope
 - Pictures in user messages that came from another device (image blocks in a user line): noted as a follow-up; the store of part B can carry them.
 - Sent files that are not pictures (PDF, HTML, Markdown): shown as a name line only, not opened.

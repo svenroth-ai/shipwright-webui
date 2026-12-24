@@ -1,10 +1,10 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-24T07:33:28.682188+00:00",
+  "timestamp": "2026-12-24T13:03:00.705360+00:00",
   "provider": "openrouter",
-  "findings_count": 4,
+  "findings_count": 9,
   "self_review_fallback_ran": false,
-  "reason": "glm approve, openai revise; every finding fixed in 2b16b9e34 and fda8424cb except the unreadable-version point (existing behaviour, spec wording corrected) and the holder probe wait (fail closed on purpose) \u2014 only some provider legs could be itemized \u2014 the count (4) may understate what was found",
+  "reason": null,
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {

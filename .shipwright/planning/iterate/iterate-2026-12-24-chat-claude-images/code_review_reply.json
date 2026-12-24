@@ -1,46 +1,21 @@
 {
- "reviewed_commit": "aafb86a5d72beded355eac7cb8ea484fb405a031",
+ "reviewed_commit": "09cc4006e6b9071887f5e7c10ae384719e51dd92",
  "verdict": "pass",
  "previous_findings": [
   {
-   "title": "Deleting a project leaves the picture folders of all its tasks on disk",
+   "title": "A task linked to a project only by its folder keeps its pictures on disk after the project is deleted",
    "status": "resolved",
-   "evidence": "server/src/core/cascade-delete-project-tasks.ts:87-93 clears pictures per doomed task, best effort, after the store rows are deleted. server/src/index.ts:412 wires removeProjectTaskPictures(id, t). server/src/chat/chat-pictures.ts:177-180 builds the path from the project id through centralDataDir, so it does not matter that the project is already gone. That is the same folder centralPicturesDir gives for a task with this projectId, also for a shared project. The removal goes through the folder queue and the row is already gone, so a write waiting in the queue stores nothing. The behaviour test deletes the project first. The index.ts wiring is covered only by a source-text match, which is acceptable because that block runs only as the main module."
-  },
-  {
-   "title": "At the 200 MB limit, a rebuild or an older page evicts the newest pictures",
-   "status": "resolved",
-   "evidence": "server/src/chat/chat-picture-resolve.ts:72 passes evict:false for both history callers. makeRoom then removes nothing and returns false when the picture does not fit (chat-pictures.ts:108-125), and store returns null before writing (:137). chat-picture-resolve.ts:50 checks every named slot again after the copy loop. Two tests in chat-picture-resolve.test.ts cover the rebuild at the limit and a live copy that evicts an already named picture."
-  },
-  {
-   "title": "Two race tests pass with the protection they name removed",
-   "status": "resolved",
-   "evidence": "chat-pictures.test.ts now asserts the folder is gone directly after removeTask and again after the pending write. The new test 'a task deleted while its write waits in the queue stores nothing' proves by call count that the check inside the queue was reached. chat-pictures.paths.test.ts covers the time budget: name lines first, then the next rebuild finds the stored copy without reading the original."
-  },
-  {
-   "title": "One failed load turns a picture into a name line until the row is mounted again",
-   "status": "resolved",
-   "evidence": "client/src/components/chat/ChatSentFiles.tsx:21-30 clears the failed set on the change from not ready to ready. ready is `connected && state.ready` (useChatSend.ts:64); it does not change with turns, only on a socket loss and the next snapshot. The state update during render is guarded by seen !== ready, so it settles after one extra render. The result is at most one new request per failed picture per reconnect, still lazy. Older sections are inside the provider and use the context, not their ready={false} prop. The step detail is covered too: ChatStep.tsx:61-71 renders it inside the feed or through a portal from there, and a portal keeps the context. The builder's note that the step detail has no signal is therefore wrong, in the harmless direction."
-  },
-  {
-   "title": "All picture buttons have the same accessible name",
-   "status": "resolved",
-   "evidence": "ChatImageViewer.tsx uses aria-label={openLabel ?? \"Open image\"}. ChatSentFiles.tsx:45 passes 'Open image <file name>' and :65 passes 'Returned picture <n>'. The user's own images keep the old name. Tests query the buttons by role and name."
-  },
-  {
-   "title": "Windows device names pass the path string check",
-   "status": "resolved",
-   "evidence": "chat-pictures.ts:44-51 checks every segment, split on both slash kinds, before any file system call and again after realpath. Read against the requested names: `con.png.txt`, `nul `, `Aux .x.png`, `NUL. . ` and `C:/prn/a.png` are refused; `CONx`, `console.png`, `COM10` and `x.nul` are accepted. Both test lists contain reserved names."
+   "evidence": "server/src/chat/chat-pictures.ts:26-31 builds the folder from the central data root and the task id alone, so neither projectId nor cwd plays a part. Such a task keeps showing its pictures after the project is deleted, and its own DELETE removes them (external/tasks/lifecycle.ts:191 -> chat-wiring.ts:113-114). chat-picture-move.test.ts covers a move to another project and a task without a project, through the real PATCH, picture route and DELETE."
   }
  ],
  "review": [
   {
    "severity": "low",
-   "title": "A task linked to a project only by its folder keeps its pictures on disk after the project is deleted",
-   "finding": "centralPicturesDir falls back to the project whose path contains the task's cwd when the task has no matching projectId, so such a task stores pictures under projects/<id>/chat-pictures/<taskId>/. The project-delete cascade only covers tasks whose projectId equals the deleted id, so this task survives, which is correct. Afterwards its folder can no longer be resolved: picturesDir returns null (or another project's folder), its pictures show as name lines, and deleting the task later removes nothing. This is a rare edge case and does not block. I did not check how often tasks without a projectId use the chat.",
-   "evidence": "server/src/terminal/data-target.ts:46-60 (cwd fallback); server/src/core/cascade-delete-project-tasks.ts:52 (filter on projectId); server/src/chat/chat-wiring.ts removeTaskPictures (does nothing when the folder is null)",
-   "suggestion": "Optional: on project delete, remove the whole <central data dir of the project>/chat-pictures folder instead of one folder per task. That also covers these tasks, whose pictures cannot be reached afterwards anyway."
+   "title": "At the task limit, every rebuild writes and deletes temp files for pictures that cannot fit",
+   "finding": "The write-before-evict order also applies to history copies, which never evict. When the folder is full, a rebuild or an older page reads each missing picture, writes it completely to a temp file, and only then learns from makeRoom that it does not fit, so the temp file is deleted. This repeats on each such rebuild for up to 40 pictures of up to 8 MB. The previous pin checked the room before writing. The result is correct and the 1 s budget (the remaining deadline on the older route) stops new copies from starting, so this is wasted disk work, only for tasks at the 200 MB limit. It does not block.",
+   "evidence": "server/src/chat/chat-pictures.ts:146-154 (writeFile before makeRoom, whatever `evict` is); server/src/chat/chat-picture-resolve.ts:78 (evict: false, maxCopies 40)",
+   "suggestion": "Optional: before the write, `if (!evict && !(await makeRoom(dir, bytes.length, limit, false))) return null;`. Without evict, makeRoom only counts. Keep the current order for live copies."
   }
  ],
- "summary": "Pass. All six earlier findings are resolved in the code, and the new tests cover the behaviour they name. I looked for defects introduced by the fixes (cascade order and path building, history without eviction, the slot re-check, the check inside the queue, reserved names, the context-based retry, accessible names) and found one rare, non-blocking edge case.\n\nThe stated deviations are acceptable. Leaving .tmp files alone during a rebuild is harmless: they are not counted against the limit, and the next live copy into that folder removes them.\n\nTiny remaining gap, not raised as a finding: Windows also reserves COM and LPT followed by a superscript 1, 2 or 3. The binding fix list does not ask for them, and the regular-file and magic-byte checks still apply.\n\nThis was a read-only review: I ran no tests, type check or browser."
+ "summary": "Pass. The earlier low finding is resolved and the six binding points are implemented. One new low, optional finding.\n\nChecked for each area you named:\n- Path: the task id pattern admits no dot, slash or empty id, so the path cannot leave chat-pictures. The root comes from getConfig().registryDir.\n- Project-delete cascade: only rows with the deleted projectId are removed, each by its own task id, so a surviving task's folder is not touched. If persisting fails, the cascade throws before any folder is removed. The other row deletion I checked, wake-task retention, covers assistant tasks, which are not eligible for chat.\n- Write before evict: the temp name does not match PICTURE_NAME, so makeRoom does not count it, and the new bytes are counted once as `incoming`. The finally block covers a failed write, no room and a failed rename. `wx` with a random name cannot collide. Two writers of one key are serialised and the second finds the first's file, so rename never replaces an existing picture. The temp sweep runs inside the same queue and cannot hit another write of this server.\n- Remaining edge: if the final rename itself fails after room was made, evicted pictures are gone and the new one is not stored. That needs a failing rename inside the server's own folder; it fits the wording of the binding rule and I do not raise it.\n- Sniff then read: files under 12 bytes are refused, as before. The size limit is enforced on the handle before any read. A file of exactly 8 MB is read in full. A file that shrinks between the reads yields only the bytes read, and the magic bytes are checked again in store.\n- 1 s budget: a copy still running afterwards finishes, is stored without evicting anything and is found at the next rebuild; no further copy starts. The first snapshot waits at most about 1 s on top of the read.\n- Fallback: a picturesDir that throws or returns null leads to name lines and null entries, live and in history. The folder is resolved once per call, so it cannot throw later in that call. The picture route has its own catch and answers 404.\n\nTests: read against the previous code, the new tests for the project move, the task without a project, a throwing folder lookup, the failing write, the bytes read for a non-picture and the 1 s budget would each fail there, so they prove their titles. The history-limit test now uses 25 valid 8 MB pictures and checks that the newest is still served. The tests for the open step detail and the 64 KiB input pin behaviour that already worked. The 1 s test uses wall-clock time with 1.5 s of slack, which could flake on a heavily loaded machine.\n\nThis was a read-only review: I ran no tests, type check or browser."
 }
