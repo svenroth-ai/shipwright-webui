@@ -13,44 +13,69 @@ Claude sends screenshots and diagrams to the user with its file-send tool (`Send
 - ADD: Given a picture that a step of Claude returned (for example a screenshot it read), when the user opens that step's detail, then the picture is shown there; and when the Command Center no longer holds it, the detail says that a picture was here.
 - ADD: Given a request for a picture that this conversation's own file-send steps did not name, or for a file that is not one of the four picture kinds the chat accepts for pasted pictures, when it reaches the Command Center, then it is answered exactly like a missing picture and no file content is given out.
 
-## Design
+## Design (revised after the reviews; the operator chose the copy on 24 December 2026)
 
-### A. Pictures Claude sends (from disk, through an allowlist)
-- **Wire.** A tool item whose name is `SendUserFile` gets `sent?: {{ key: string; name: string }}[]` and `caption?: string` (server and client mirror of the chat wire type). `name` is the file's base name, `key` an opaque token. The absolute path is NOT added to anything new; the item's `input` stays as it is today.
-- **Allowlist.** New `server/src/chat/chat-sent-files.ts`: an in-memory registry per task, `key -> absolute path`. An entry is written wherever a `SendUserFile` tool item is BUILT: the live reducer, the rebuild of a conversation from the session log, and the older-pages route. `key` = the first 32 hex characters of SHA-256 over (session uuid, tool-use id, index), so the same call gives the same key before and after a restart. Bounded: at most 500 entries per task and 5000 in total, oldest dropped; a task's entries are dropped when the task is deleted. The registry is derived state: after a restart it is filled again by the rebuild that precedes every client request.
-- **Route.** `GET /api/chat/:taskId/sent/:key` in new `server/src/chat/chat-sent-route.ts`, mounted beside the image route and under the same guard (`imageReadVerdict`: no Origin on an `<img>` request, a present `Sec-Fetch-Site` must be same-origin or none). Order of checks, each alone sufficient to refuse: key shape (32 hex) -> task exists -> key is in THIS task's registry -> the registered path is absolute -> `realpath` -> open ONE handle read-only and non-blocking -> `isFile()` and size at most `MAX_IMAGE_BYTES` (the pasted-picture limit, 8 MB) -> magic bytes via `sniffImageKind` (PNG, JPEG, WebP, GIF; SVG is never served). Every refusal is `404` without a body. The answer's type comes from the magic bytes; headers as the image route (`nosniff`, `Content-Disposition: inline`, `Cross-Origin-Resource-Policy: same-origin`, `Cache-Control: private, max-age=3600`).
-- **No path from the client.** The client sends a key only. There is no folder guard, by the operator's decision: the file may lie anywhere. What bounds it instead: the path was named by this conversation's own `SendUserFile` call, the content must be a picture by its bytes, and the size limit.
-- **Client.** New `client/src/components/chat/ChatSentFiles.tsx`: below the place of the step in the conversation, a row of pictures (same look as a user message's pictures, left-aligned, not a bubble) with the caption under it in muted text. A picture that fails to load (404) becomes one muted line with the file's name. Selecting a picture opens the existing `ChatImageViewer`. The sent pictures are shown in the conversation itself, outside the collapsed activity line, because they are what Claude wants the user to see.
+**One mechanism for both kinds: a picture the chat may show is a FILE in the task's own picture folder.** Nothing is read from an arbitrary place on request, nothing is held in memory, and a restart needs no rebuild of any list.
 
-### B. Pictures a step returned (from memory, bounded)
-- **Parse.** `resultText` (both copies: `chat-protocol.ts` and `chat-history.ts`) keeps writing "[image]" into the text. In addition the image blocks of a tool result (`type: "image"`, `source.type: "base64"`, `media_type` PNG/JPEG/WebP/GIF) are handed to a new `server/src/chat/chat-result-images.ts`.
-- **Store.** In-memory, per server: `key -> {{ taskId, mediaType, base64 }}`, key = first 32 hex of SHA-256 over (session uuid, tool-use id, block index). Bounded by total characters (24 000 000) and count (200), least recently used dropped; one block larger than 12 000 000 characters is not kept. Nothing is written to disk and nothing is read from disk.
-- **Wire.** The tool item gets `resultImages?: string[]` (keys).
-- **Route.** `GET /api/chat/:taskId/result-image/:key` in the same route file and under the same guard: key shape -> task -> the entry exists AND belongs to this task -> decode -> magic bytes must match one of the four kinds (the declared media type is not trusted) -> answer with the same headers. Otherwise `404`.
-- **Client.** `StepDetail.tsx` shows the pictures of the selected step above its text result; a 404 shows the muted line "A picture was here." The collapsed step line is unchanged.
+### The picture folder
+- `<central data folder of the task's project>/chat-pictures/<taskId>/`, resolved ONLY through `core/project-data-dir.ts` and ALWAYS the central folder outside the repository, also for a project with `shared === true` (pictures must never land in a repository). A task without a project uses the same fallback the paste folder uses, minus any in-repo case; if no central folder can be resolved, nothing is stored and the name line shows. New dependency `picturesDir(task)` beside `pastesDir`.
+- File name `<key>.<ext>`: `key` = first 32 hex of SHA-256 over `JSON.stringify([kind, sessionUuid, toolUseId, index])` with kind `"sent"` or `"result"`; `ext` from the magic bytes (png, jpg, webp, gif). An empty tool-use id stores nothing. The same call gives the same name live and after a rebuild, so a stored picture is found again by name alone.
+- Limits: 8 MB per picture (`MAX_IMAGE_BYTES`), 200 MB per task; when a new picture would pass the task limit, the oldest files of that task are removed first. Written as temp file + rename inside the folder. The folder is removed when the task is DELETED (the delete handler in `external/tasks/lifecycle.ts`, next to the existing privacy wipe), not when it is closed.
+- New module `server/src/chat/chat-pictures.ts` owns all of it: `storeSentFile`, `storeResultImage`, `has`, `removeTask`, the name pattern, the limits. Serialised per task (one small queue) so two writers cannot race the limit.
 
-### Shared
-- `server/src/chat/chat-image-serve.ts`: the one function that answers picture bytes with the fixed headers, used by the existing image route and both new ones (the existing route's behaviour and tests stay unchanged).
-- Files stay under 300 lines; `chat-reducer.ts`, `chat-history.ts`, `chat-session.ts` and `chat-manager.ts` are near that limit, so the new logic lives in the new modules and those files gain calls only.
+### A. Pictures Claude sends
+- **Admitted only after success.** A `SendUserFile` call (exact tool name) yields pictures only when ITS tool result arrived and is not an error: live in the reducer's `onUserReplay`, in history in `Builder.result`. A call that was denied, failed, was cut off or whose result lies outside the loaded window yields none.
+- **Paths come from the RAW input** of that call (`files`: array of strings; at most 20 per call; anything else is ignored), never from `item.input` after it was clipped or stubbed.
+- **The one read of the original** (`storeSentFile`), in this order, each alone enough to refuse: string check BEFORE any file system call (no NUL byte; on Windows exactly drive letter + `:` + separator and no further `:`, which refuses UNC, `\\?\`, `\\.\` device and pipe forms with either slash, and alternate data streams; elsewhere an absolute path) -> `realpath` -> the same string check on the result -> open ONE handle read-only -> `isFile()` and size within the limit on the handle -> read -> magic bytes -> write the copy. A refused or failed file is simply not a picture.
+- **Wire.** The tool item gains `sent?: { name: string; file?: string }[]` (base name, at most 200 characters; `file` = stored file name, absent when there is no picture) and `caption?: string` (at most 2000 characters). No absolute path is added. `measure()` in `chat-budget.ts` counts the new fields.
+- **Live order.** The result patch goes out as today; the copy runs after it; when it settles, a second patch sets `sent` (with or without `file`). The client shows nothing for the call until `sent` exists.
+- **History.** `mapHistory` stays PURE: it returns, beside the items, the list of successful send calls (item id, tool-use id, raw paths, caption) and of result image blocks, only for items that survive the cap. Exactly two callers act on it, BEFORE they hand items on: the seeder (`chat-history-retry.ts`, before `session.seed`) and the older-pages route (before its answer). For each file: a stored copy with that key exists -> use it; else try the copy now (at most 40 new copies per rebuild); else name only. `turnFinished` and `cutNow` ignore the lists.
+- **Stated consequence.** For a send that happened before this feature, in a terminal session, or while the Command Center was down, the copy is made at the first rebuild and shows the file as it is THEN, or the name line if it is gone.
 
-## Affected boundaries
-- New HTTP read surface: two GET routes that give out picture bytes. One reads a file OUTSIDE the project folder (by decision). Architecture rules touched: path handling is `realpath` on the registered path and a one-handle read (rule 10's `path.relative` guard does not apply because there is deliberately no folder; this is stated in the route's header and in the decision record). DO-NOT #1 holds (Claude's session logs are read only).
-- The chat wire type gains three optional fields (server type and its client mirror; the mirror test guards drift).
+### B. Pictures a step returned
+- The parser hands the image blocks of a tool result on (`type: "image"`, `source.type: "base64"`) instead of dropping them; the text keeps "[image]". One shared extraction function for the live parser and the history mapper.
+- `storeResultImage` decodes, checks the size limit and the magic bytes (the declared media type is not trusted) and writes `<key>.<ext>`. Live after the result patch, in history through the same two callers. The tool item gains `resultPictures?: (string | null)[]`, one entry per image block in order, `null` when it could not be stored.
+- Client: `StepDetail.tsx` shows the pictures above the text result; a `null` entry or a failed load shows the muted line "A picture was here."
+
+### Route and guard
+- ONE route: `GET /api/chat/:taskId/picture/:file`, `file` must match `^[0-9a-f]{32}\.(png|jpg|webp|gif)$`. Task exists -> `realPathGuard(picturesDir, file)` (rule 10, the same guard as the paste route) -> one handle -> `isFile`, size, magic bytes -> bytes with the existing fixed headers. Every refusal: `404`, no body, `Cache-Control: no-store`.
+- The existing serving code moves into `server/src/chat/chat-image-serve.ts` and is used by both routes; the paste route's behaviour and tests stay unchanged.
+- `chat-guard.ts` / `isImageRead`: the no-Origin branch is widened to exactly this second GET shape, pattern included. Tested through the real `createChatGuard`: no Origin and no `Sec-Fetch-Site` passes, cross-site and same-site are refused, chat setting off is refused, POST and near-miss paths stay under the operator guard.
+
+### Client
+- The sent pictures are a feed row OF THEIR OWN (`chatGroups.ts` `buildFeed`: after pushing the send step into its activity group, close the group and push a row `sent:<item id>`), so they stay visible while the next step runs and keep their place; rendered through `ChatRow` in the feed and in older pages by new `ChatSentFiles.tsx`: thumbnails like a user message's pictures (left-aligned, no bubble, fixed box, `loading="lazy"`, `decoding="async"`), at most 8 shown and a "+N" line, caption in muted text under them, a file without picture or a failed load as one muted line with its name. A thumbnail opens `ChatImageViewer`.
+
+### Limits of what is protected (goes into the decision record)
+A Claude that was talked into sending can make the operator's own browser show any local picture file it names, once, as it is at that moment; magic bytes prove only the start of a file; a link is followed (the resolved path is checked again). No network, device or pipe path is ever opened. A second task cannot get a picture: the folder is per task.
+
+### Files
+- Keep `chat-session.ts` (299 lines) and `chat-manager.ts` (296) untouched; wiring goes through `chat-manager-entry.ts`, the reducer gets a small sink object. Every file stays under 300 lines.
 
 ## Mini-plan
-1. `chat-image-serve.ts` extracted from the existing route (no behaviour change; its tests stay green).
-2. Registry + route + tests for A (unit tests with real temp files: picture, non-picture, too large, missing, directory, symlink to a non-picture, key of another task, unknown key, wrong `Sec-Fetch-Site`).
-3. Store + route + tests for B.
-4. Reducer, history and older-pages hooks; wire type and mirror.
-5. Client components + unit tests.
-6. Fake Claude fixture: a `sendfile` word that plays a `SendUserFile` call naming a picture outside the project folder and a non-picture, and a `readimage` word whose tool result carries an image block. Browser test: the sent picture shows in the conversation, opens large, survives a reload; the non-picture shows as a name line; the read picture shows in the step's detail; on chromium, mobile-chromium and tablet-touch.
+1. `chat-image-serve.ts` extracted (no behaviour change).
+2. `chat-pictures.ts` + unit tests with real temp files: picture, non-picture, too large, missing, directory, link to a picture (stored), link to a non-picture (refused), UNC / device / pipe / stream path refused with the file system functions never called, task limit removes the oldest, same key twice does not double, `removeTask`.
+3. Route + guard + tests (name of another task's picture is 404; near-miss names; guard cases above; refusal headers).
+4. Parser: shared image-block extraction; reducer sink (success only: denied call, failed call, call without result give nothing); `mapHistory` returns the lists and stays pure; seeder and older route act on them; a new manager over the same session log finds the stored picture again (restart half of criterion 1); wire type and client mirror; `measure()`.
+5. Client: feed row, `ChatSentFiles`, `StepDetail`, unit tests (row order, visible while a following step runs, older page, "+N", name line, "A picture was here.").
+6. Fake Claude: a word that plays a successful `SendUserFile` naming a picture OUTSIDE the project folder plus a non-picture, followed by a slow step; a word whose tool result carries an image block; a denied send. Browser test on chromium, mobile-chromium, tablet-touch: picture shows while the next step runs, opens large, survives a reload; non-picture is a name line; returned picture shows in the step's detail; pictures far above the view are not requested on open.
+7. Task delete removes the folder (test in the lifecycle tests).
 
-**Alternative considered:** send the picture bytes inside the chat's WebSocket frames (no route, no registry). Rejected: a conversation with thirty screenshots would hold 20 MB or more in every tab and in the server's item list, which is the memory problem the phone had on 23 December 2026.
-**Alternative considered:** read a returned picture again from the file Claude read. Rejected: it would give out files outside the project folder that the operator's decision does not cover, and the file may have changed since.
+**Alternative considered:** read the original in place on every request through an in-memory list of allowed paths (the first plan). Not taken: the operator chose the copy after the external architecture review rejected the standing read surface for arbitrary paths; the copy also keeps the picture as it was and needs no list to rebuild.
+**Alternative considered:** picture bytes inside the chat's live connection. Not taken: dozens of pictures would sit in every tab's memory, the phone memory problem of 23 December 2026.
+
+## Architecture Review
+- **External, two models, over the brief.** openai: approve (read in place). glm: REJECT, simpler alternative: copy the sent picture and serve it through existing machinery, so no route reads arbitrary absolute paths and no decision record exempts a route from the folder guard.
+- **Internal (fresh context):** revise; read in place with conditions; named the paste folder's keep-newest-20 rule as the reason a copy must not go THERE.
+- **Reconciliation.** The run stopped and asked the operator, who chose the copy ("1. ja", 24 December 2026) in the form: own folder in the Command Center's data folder per task, 8 MB per picture, 200 MB per task, removed with the task. That answers the reject (no arbitrary-path read on request, rule 10 holds for the route) and the internal objection (not the paste folder). Judgement call by the author, reported to the operator: returned pictures are stored the same way instead of a memory store, so there is one mechanism and they survive a restart; their bytes already lie in the session log on the same disk.
+
+## Internal Plan Review
+- Ran: yes (opus plan reviewer). Verdict revise, 4 high, 6 medium, 3 low. All integrated above: admission only after success; network/device paths refused before any file system call; guard matcher widened and tested; feed row of its own; pure mapper with two committing callers; raw input, caps, `measure()`; unambiguous key; delete hook in the delete handler; lazy thumbnails; refusal answers `no-store`; restart test. Made moot by the copy: eviction of an allowlist, memory store shares. Not taken: signed token (no list exists any more).
+- External plan review (glm, openai): revise; same themes (eviction, success semantics, cache lifetime, restart test, shared extraction); all integrated or moot. Task access: the chat routes have no per-user authorisation by design (single operator, network boundary); unchanged here.
 
 ## Out of scope
 - Pictures in user messages that came from another device (image blocks in a user line): noted as a follow-up; the store of part B can carry them.
 - Sent files that are not pictures (PDF, HTML, Markdown): shown as a name line only, not opened.
+- A `display` of stored pictures in the terminal view or the Mission tab.
 - The `display` hint of `SendUserFile`.
 
 ## Tests

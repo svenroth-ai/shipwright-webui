@@ -1,0 +1,40 @@
+{
+ "verdict": "revise",
+ "recommended_option": "A",
+ "summary": "Build option A, but tighten it first. The need is real, recurring and ordered by the operator. Nothing in the code absorbs it. B breaks on the paste folder's keep-last-20 pruning, C conflicts with the chat's memory budget, D contradicts the operator's decision, and E leaves the need unmet. Three changes are needed before build: refuse network and device paths, admit a file only after its send step succeeded, and keep registration out of the pure history builder. The returned-pictures half is separable and carries the larger standing cost for the smaller benefit.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "A named path may be a network or device path; opening it is itself harmful"
+  },
+  {
+   "severity": "medium",
+   "title": "A file is admitted when the step is built, not when it succeeded"
+  },
+  {
+   "severity": "medium",
+   "title": "The history builder is pure and is also run for other purposes"
+  },
+  {
+   "severity": "medium",
+   "title": "The byte store for returned pictures is the costliest part for the smaller benefit"
+  },
+  {
+   "severity": "medium",
+   "title": "The claim that a rebuild precedes every client request is not true for older pages"
+  },
+  {
+   "severity": "low",
+   "title": "The path is a pointer, not a copy: the picture may change or vanish"
+  },
+  {
+   "severity": "low",
+   "title": "The guard exemption must be widened explicitly and narrowly"
+  },
+  {
+   "severity": "low",
+   "title": "One mechanism instead of two routes"
+  }
+ ],
+ "note": "Condensed to titles; reconciliation in the iterate spec, section Architecture Review. The operator chose the copy variant after the external reject."
+}

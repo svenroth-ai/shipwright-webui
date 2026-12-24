@@ -1,0 +1,59 @@
+{
+ "verdict": "revise",
+ "summary": "The direction holds: a key-only route, an in-memory allowlist, no frames carrying bytes, and a history read already bounded by a 2 MiB window. Five defects need fixing in the plan first: a picture becomes servable when Claude merely proposes the send; network and device paths on Windows are not refused; the chat guard does not let the new routes through; pictures vanish while the next step of the same group runs; and the registry/store have no defined way into the reducer and the pure history mapper. All claims were checked by reading code; nothing was run.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "Allowlist is filled when the call is BUILT, not when the send succeeded: a denied or failed send is still served"
+  },
+  {
+   "severity": "high",
+   "title": "UNC, device and pipe paths are not refused before the first file system call (Windows)"
+  },
+  {
+   "severity": "high",
+   "title": "The new routes will be refused by the chat guard unless chat-guard.ts / isImageRead change, and the plan does not say so"
+  },
+  {
+   "severity": "high",
+   "title": "Sent pictures disappear while Claude runs the next step"
+  },
+  {
+   "severity": "medium",
+   "title": "How the registry and the store reach the reducer and the history mapper is undefined; side effects in the mapper would be wrong"
+  },
+  {
+   "severity": "medium",
+   "title": "A large call input loses its files, and eviction can break pictures still on screen"
+  },
+  {
+   "severity": "medium",
+   "title": "Part B: memory is bounded, but one busy chat or an older page can push out everything else"
+  },
+  {
+   "severity": "medium",
+   "title": "Large pictures in the feed can bring back the phone memory problem"
+  },
+  {
+   "severity": "medium",
+   "title": "Key derivation is ambiguous as written"
+  },
+  {
+   "severity": "medium",
+   "title": "Deletion hook and file sizes are not planned concretely"
+  },
+  {
+   "severity": "low",
+   "title": "What the bound does and does not cover should be stated in the decision record"
+  },
+  {
+   "severity": "low",
+   "title": "Tests missing from the plan"
+  },
+  {
+   "severity": "low",
+   "title": "Simpler design considered: a signed token instead of the registry"
+  }
+ ],
+ "note": "Finding details and suggestions are condensed to titles here; the disposition of each is in the iterate spec, section Internal Plan Review."
+}
