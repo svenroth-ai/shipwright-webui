@@ -100,12 +100,13 @@ describe("skill-check task — the intent/upgrade step as a board task", () => {
   // @covers FR-01.73
   it("creates through the operator CLI with the task list, behind the operator-route guard", async () => {
     const { app, runOperatorCli } = setup();
-    runOperatorCli.mockResolvedValueOnce(ok({ taskId: "0b3c9a8e-0000-4000-8000-000000000001", skill: "content-planner", assistant: "planner", resultPath: "C:/x", task: {} }));
+    runOperatorCli.mockResolvedValueOnce(ok({ taskId: "0b3c9a8e-0000-4000-8000-000000000001", skill: "content-planner", assistant: "planner", snapshotDirectory: "C:/fixtures/private/files", resultPath: "C:/x", task: {} }));
     const res = await app.request("/api/org/assistants/skill-check-task", post({ skill: "content-planner" }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ taskId: "0b3c9a8e-0000-4000-8000-000000000001", skill: "content-planner", assistant: "planner" });
-    expect(runOperatorCli.mock.calls[0][1]).toEqual(["skill", "check-task", "create", "content-planner"]);
-    expect(runOperatorCli.mock.calls[0][2]).toEqual({ leadsRoot: "C:/leads-test", sdkSessionsPath: "C:/data/sdk-sessions.json" });
+    expect(await res.json()).toEqual({ taskId: "0b3c9a8e-0000-4000-8000-000000000001", skill: "content-planner", assistant: "planner", snapshotDirectory: "C:/fixtures/private/files" });
+    expect(runOperatorCli.mock.calls[0][1]).toEqual(["skill", "check-task", "create", "content-planner", "--require-snapshot"]);
+    expect(runOperatorCli.mock.calls[0][2]).toMatchObject({ leadsRoot: "C:/leads-test", sdkSessionsPath: "C:/data/sdk-sessions.json",
+      requiredCommandUsage: "skill check-task create <assistant|skill> [--control on] [--require-snapshot]" });
   });
 
   // @covers FR-01.73
@@ -121,6 +122,17 @@ describe("skill-check task — the intent/upgrade step as a board task", () => {
       expect(await response.json()).toEqual({ error: "shared_skill_model_task_refused" });
     }
     expect(runOperatorCli).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.73
+  it("reports that an older CLI needs an update and never retries with unprotected arguments", async () => { // @covers FR-01.73
+    const { app, runOperatorCli } = setup();
+    runOperatorCli.mockResolvedValueOnce({ kind: "transport_failed", code: "command_unsupported" });
+    const response = await app.request("/api/org/assistants/skill-check-task", post({ skill: "content-planner" }));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "skill_snapshot_update_needed" });
+    expect(runOperatorCli).toHaveBeenCalledTimes(1);
+    expect(runOperatorCli.mock.calls[0][1]).toContain("--require-snapshot");
   });
 
   // @covers FR-01.73
@@ -150,10 +162,10 @@ describe("WU 9B — the assistant page reuses the wizard's routes", () => {
   // @covers FR-01.71
   it("the control hint's Fix asks for the task with control on, for the assistant named", async () => {
     const { app, runOperatorCli } = setup();
-    runOperatorCli.mockResolvedValueOnce(ok({ taskId: "0b3c9a8e-0000-4000-8000-000000000002", skill: "content-planner", assistant: "planner", resultPath: "C:/x", task: {}, control: true }));
+    runOperatorCli.mockResolvedValueOnce(ok({ taskId: "0b3c9a8e-0000-4000-8000-000000000002", skill: "content-planner", assistant: "planner", snapshotDirectory: "C:/fixtures/private/files", resultPath: "C:/x", task: {}, control: true }));
     const res = await app.request("/api/org/assistants/skill-check-task", post({ skill: "planner", control: true }));
     expect(res.status).toBe(200);
-    expect(runOperatorCli.mock.calls[0][1]).toEqual(["skill", "check-task", "create", "planner", "--control", "on"]);
+    expect(runOperatorCli.mock.calls[0][1]).toEqual(["skill", "check-task", "create", "planner", "--require-snapshot", "--control", "on"]);
     expect((await app.request("/api/org/assistants/skill-check-task", post({ skill: "planner", control: "on" }))).status).toBe(400);
     expect(runOperatorCli).toHaveBeenCalledTimes(1);
   });

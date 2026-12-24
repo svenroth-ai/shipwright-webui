@@ -50,6 +50,7 @@ export interface SkillCheckView {
 }
 
 export interface CheckTaskCreatedView {
+  snapshotDirectory: string;
   taskId: string;
   skill: string;
   assistant: string;
@@ -283,9 +284,13 @@ export function wizardErrorText(err: unknown, write = false, recheck = "Reload t
   // `recheck` names where the result shows (WU 9B, from the 9A review: a task shows on the board, not the Org page).
   if (p.applied === true) return `Leadwright applied it but reported a failure. ${recheck} to see the result before doing anything else.`;
   if (p.outcomeUnknown === true) return `Leadwright did not answer clearly, so it is not known whether this was applied. ${recheck} before trying again.`;
+  if (p.reason === "skill-snapshot-unavailable" || p.reason === "skill-snapshot-limit" || p.reason === "skill-backup-unavailable")
+    return typeof p.message === "string" && p.message ? p.message : "Leadwright could not verify the private skill backup. No Board draft was created.";
   // Only a refusal the server gave before anything ran (a 4xx) is known to have written nothing.
   const nothingWritten = write && err.status < 500 ? " Nothing was written." : "";
   switch (err.code) {
+    case "skill_snapshot_update_needed":
+      return "Update Leadwright before creating a protected skill-check draft.";
     case "leadwright_not_configured":
       return "Leadwright is not configured on this server (no Leadwright checkout is set).";
     case "operator_route_refused":

@@ -66,6 +66,7 @@ export interface SkillCheckView {
 }
 
 export interface CheckTaskCreatedView {
+  snapshotDirectory: string;
   taskId: string;
   skill: string;
   assistant: string;
