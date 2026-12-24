@@ -46,6 +46,11 @@ Two low findings, both accepted and stated here:
 - Collapsing a step that was opened in place by pressing its own line ends the selection without the focus fallback of the close control; when that step's group is the running group, the focus falls to the page. Older than this unit.
 The replies of all three rounds are kept under `.shipwright/runs/<run>/review-candidates/`; the review record holds the passing round.
 
+## After the reviews (commit bdaa8c53a)
+- Found in the phone screenshot of the visual capture: "Jump to latest" lay over the status block. It now stands in an own zero-height anchor above the block (`ChatFeed.tsx`, `.chat-jump-anchor`). The browser test `chat-unknown-lines.spec.ts` asserts it; no code review round covered this small change, the spec review at `de2780ea8` read it.
+- Spec review (Stage 1, pin `de2780ea8`): pass. Its notes: the fitted-image browser test uses a small picture, so the size limits rest on the CSS and the visual review; criterion 4 has unit tests only.
+- Accepted from the visual review: on a phone a long agent entry is shortened at half the row although room is free to its right.
+
 ## Tests
 - Unit: strip selection with and without a panel (group stays closed or opens), focus return, image viewer open and close, the feed's effect.
 - Browser (`chat-step-detail.spec.ts`, `chat-images` spec): desktop and phone.

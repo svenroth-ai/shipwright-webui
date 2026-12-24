@@ -91,16 +91,20 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "not_applicable",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-24T01:35:18.634724+00:00",
-      "disposition": "closed by reason_code complexity-below-threshold",
-      "recorded_by": "none",
-      "parse_status": null,
+      "completed_at": "2026-12-24T02:51:21.807707+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
       "raw_excerpt": null,
-      "reason_code": "complexity-below-threshold"
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "de2780ea8cd6f8c09ab027ba5214e4a5c93c841b",
+      "payload_sha256": "e9d0801be81822bfa5df7e2d1a61b3e1d41af6feee6c8ea006d7621953705d32",
+      "payload_reviewed_commit": "de2780ea8cd6f8c09ab027ba5214e4a5c93c841b"
     },
     "plan_internal": {
       "review_type": "plan_internal",
