@@ -351,3 +351,25 @@ it("asks again after reloading a different draft from another tab", async () => 
   expect(screen.queryByText("Save and check skill")).toBeNull();
   expect(creatorButton(/Continue previous/)).toBeVisible();
 });
+
+// @covers FR-01.84
+it("tracks corrections to the actual proposal and labels a failed revision", async () => {
+  const next = { ...draft, revision:8, plan:{ ...draft.plan, intent:"Review new issues", capabilities:["Check priority"] } };
+  const results = [draft,next,{ ...next, revision:9, outcome:"failed" }];
+  stubFetch({ "POST /api/org/skill-creator": () => ({ status:200, body:results.shift() }) });
+  renderWizard();
+  begin();
+  const rail = await screen.findByTestId("wizard-flightplan");
+  await waitFor(() => expect(rail).toHaveTextContent("List changes"));
+  const send = (message:string) => {
+    fireEvent.change(screen.getByLabelText("Message Claude"),{ target:{ value:message } });
+    fireEvent.click(creatorButton(/^Send$/));
+  };
+  send("Review issues instead");
+  await waitFor(() => expect(rail).toHaveTextContent("Check priority"));
+  expect(rail).not.toHaveTextContent("List changes");
+  expect(rail).toHaveTextContent("Review new issues");
+  send("Research priority standards");
+  await waitFor(() => expect(rail).toHaveTextContent("Request failed"));
+  expect(screen.getByText(/previous reviewed version/)).toBeVisible();
+});

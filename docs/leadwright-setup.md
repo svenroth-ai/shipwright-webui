@@ -446,7 +446,7 @@ tests and prompt audit. Missing or unresolved theme mappings block publication.
 The local file limit is 256 KiB of learnings. A request accepts up to 4096
 source references. Oversized or unverifiable inputs fail without truncation.
 
-All three entry points open the same full-screen chat. The history scrolls above the composer. Use **References** for optional local files. Saving returns to setup or offers explicit activation for an existing assistant.
+New assistant shows the conversation beside the live Flight plan. On phones, open the progress chip to review the current goal and capabilities. Existing assistants use the same conversation full screen. The history scrolls above the composer. Use **References** for optional local files. Saving returns to setup or offers explicit activation for an existing assistant.
 
 Ask for research in chat, for example “Create a UX designer. Research current UX
 best practices and update the reference file.” Only a direct request authorizes

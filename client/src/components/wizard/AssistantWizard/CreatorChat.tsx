@@ -1,3 +1,5 @@
+import type { FlightRow } from "../IntentWizard/types";
+import { FlightPlanRail } from "../IntentWizard/FlightPlanRail";
 import { AssistantMessage, ConversationDock, ConversationFeed, ConversationSurface, UserMessage } from "../../common/ConversationSurface";
 import { useEffect, useState, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -7,7 +9,7 @@ import { ArrowLeft, Plus } from "lucide-react";
 import { ConversationComposer } from "../../common/ConversationComposer";
 import { useSharedChatAppearance } from "../../../hooks/useChatAppearance";
 import { ApiError } from "../../../lib/externalApi";
-import { skillDraft, type SkillDraft, type DraftRequest, type SkillPlan, type CreatorLearningSource } from "../../../lib/skillCreatorApi";
+import { creatorActivity, skillDraft, type SkillDraft, type DraftRequest, type SkillPlan, type CreatorLearningSource } from "../../../lib/skillCreatorApi";
 import { ConfirmDialog } from "../../common/ConfirmDialog";
 import "./creator-chat.css";
 import "./assistant-wizard.css";
@@ -45,9 +47,9 @@ function failure(error: unknown) {
   return "We couldn’t confirm the latest draft. Check again before resending.";
 }
 
-type Props = { base?: string; back: () => void; useSkill?: (folder: string, intent: string) => void; onBusy?: (busy: boolean) => void;
+type Props = { flight?:FlightRow[]; base?: string; back: () => void; useSkill?: (folder: string, intent: string) => void; onBusy?: (busy: boolean) => void;
   learning?: { source: CreatorLearningSource; assistantName: string; activeSkill?: string; labels?: Record<number,string>; assistantRevision: number; exclude?: (lines: number[]) => void; activated: () => void } };
-export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
+export function CreatorChat({ flight, base, back, useSkill, learning, onBusy }: Props) {
   const [writing, setWriting] = useState(false);
   const [message, setMessage] = useState("");
   const [reference, setReference] = useState("");
@@ -77,14 +79,15 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   useEffect(() => { onBusy?.(busy); }, [busy, onBusy]);
   const error = change.error ?? (latest ? null : read.error);
   const appearance = useSharedChatAppearance();
+  const turn = change.isPending && change.variables.action === "turn" ? change.variables : undefined;
   const feed = useRef<HTMLDivElement>(null);
   const [attach,setAttach] = useState(false);
   useEffect(() => {
     const el = feed.current;
     if (!el) return;
     const anchor = el.querySelector<HTMLElement>("[data-latest]");
-    el.scrollTop = anchor ? Math.max(0, anchor.offsetTop - 24) : 0;
-  }, [d?.revision, discard, resume]);
+    el.scrollTop = anchor ? Math.max(0, anchor.offsetTop - 8) : 0;
+  }, [d?.revision, discard, resume, turn]);
   const hasDraft = !!d?.messages.length;
   const sourceMismatch = hasDraft && d?.source?.assistantId !== learning?.source.assistantId;
   const differentLearningSelection = !!learning && !!d?.source && !sourceMismatch &&
@@ -103,21 +106,40 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
       revision: d.revision, ...(!hasDraft && base ? { base } : {}), ...(!hasDraft && learning ? { source: learning.source } : {}) });
   };
   const composing = d && !discard && !mismatch && !d.folder && !limit && !(grouping && d.batches !== undefined);
-  return <Dialog.Root open onOpenChange={open => { if (!open && !busy && !activate) back(); }}>
-    <Dialog.Portal><Dialog.Content className="creator-surface" aria-describedby={undefined} onPointerDownOutside={e => e.preventDefault()}>
+  const [activity, setActivity] = useState<string | null>(null);
+  useEffect(() => {
+    setActivity(null);
+    if (!turn) return;
+    let done = false;
+    const poll = async () => {
+      const status = await creatorActivity(turn.revision + 1).catch(() => null);
+      if (done) return;
+      setActivity(status);
+      timer = window.setTimeout(poll, 4000);
+    };
+    let timer = window.setTimeout(poll, 1500);
+    return () => { done = true; window.clearTimeout(timer); };
+  }, [turn]);
+  const phase = error ? "Could not verify the draft" : mismatch ? "Choose a conversation" : turn ? activity ?? "Preparing your request"
+    : busy ? "Checking…" : d?.folder ? "Saved" : d?.outcome === "failed" ? "Request failed"
+    : d?.outcome === "clarifying" ? "Confirm the public topic" : d?.ready ? "Draft ready for review"
+    : hasDraft ? "Waiting for your reply" : "Describe your skill";
+  const title = learning?.assistantName ?? (base ? "Improve skill" : "Create skill");
+  const chat = (
     <ConversationSurface testId="skill-creator" appearance={appearance}>
       <header>
         <button className="chat-icon-btn" type="button" aria-label="Back" disabled={busy} onClick={back}><ArrowLeft size={18} /></button>
-        <Dialog.Title>{learning?.assistantName ?? (base ? "Improve skill" : "Create skill")}</Dialog.Title>
+        {flight ? <h2>{title}</h2> : <Dialog.Title>{title}</Dialog.Title>}
         {hasDraft && !discard && <button type="button" disabled={busy} onClick={() => setDiscard(true)}>Start over</button>}
       </header>
       <ConversationFeed scroller={feed}>
-      {!hasDraft && d && <AssistantMessage plain text={base
+      {!hasDraft && !turn && d && <AssistantMessage plain text={base
         ? "What would you like to change? I’ll keep the original skill intact."
         : "What should this skill help you do? You can ask me to research public sources, too."} />}
       {!sourceMismatch && !discard && d?.messages.map((m,i) => m.role === "user"
-        ? <UserMessage key={i} latest={i === d.messages.length - 2} text={m.text} />
+        ? <UserMessage key={i} latest={!turn && i === d.messages.length - 2} text={m.text} />
         : <AssistantMessage key={i} text={m.text} plain />)}
+      {turn && <UserMessage latest text={turn.message} />}
       <div className="creator-actions">
     {hasDraft && !sourceMismatch && d?.base && <p>Based on <strong>{d.base.split(/[\\/]/).pop()}</strong></p>}
     {mismatch && !discard && <div className="ac-save">
@@ -126,7 +148,8 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
         : "This organisation already has a conversation. Continue it or start over to use the skill you selected."}</p>
       {!sourceMismatch && <button className="btn-primary" disabled={busy || !!error} onClick={() => setResume(true)}>Continue previous conversation</button>}
     </div>}
-    {d && !discard && !mismatch && <>
+    {d && !turn && !discard && !mismatch && <>
+      {d.outcome && d.ready && <p>The previous reviewed version is still available. Saving uses that version.</p>}
       {d.candidate && <div><p>{d.candidate}</p>
         <button type="button" className="btn-outline" disabled={busy || !!message.trim() || !!error}
           onClick={() => change.mutate({ action:"turn", revision:d.revision, message:"Search publicly for " + d.candidate, researchTopic:d.candidate })}>
@@ -176,7 +199,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
         <button className="btn-outline btn-outline--danger" disabled={busy || !!error}
           onClick={() => change.mutate({ action: "discard", revision: d.revision })}>Clear conversation</button></div>
     </div>}
-    {busy && !writing && <p role="status">{change.variables?.action === "turn" ? "Claude is working on your skill…" : "Checking your draft…"}</p>}
+    {busy && !writing && <p role="status">{phase}</p>}
     {error && <div role="alert"><p>{failure(error)}</p>
       <button className="btn-outline" disabled={busy} onClick={() => change.mutate({ action: "read" })}>Check again</button></div>}
     {learning && d && !sourceMismatch && <ConfirmDialog leadwright tone="primary" open={activate}
@@ -194,11 +217,30 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
           <p>Only the named reference is shared for drafting. It stays out of searches.</p>
           {!d.research && <ReferenceAmendment revision={d.revision} canAppend={false} busy={busy} setWriting={setWriting} />}
         </div>}
-        <ConversationComposer fieldId="creator-composer" text={message} setText={setMessage} maxLength={1800}
+        <ConversationComposer fieldId="creator-composer" text={turn ? "" : message} setText={setMessage} maxLength={1800}
           canSend={!error && !busy && !!message.trim()} sending={busy} disabled={busy} onSend={send}
           actions={<button className="chat-icon-btn" aria-label="References" aria-expanded={attach}
             type="button" onClick={() => setAttach(v => !v)} disabled={busy}><Plus size={16} /></button>} />
       </ConversationDock>}
-    </ConversationSurface></Dialog.Content></Dialog.Portal>
+    </ConversationSurface>
+  );
+  if (flight) {
+    const draft = mismatch || error || turn ? undefined : d;
+    const goal = draft?.plan?.intent ?? draft?.messages.find(m => m.role === "user")?.text;
+    const latest = turn?.message ?? draft?.messages.filter(m => m.role === "user").at(-1)?.text;
+    const row = (key:string, value?:string) => ({ key, value:value ?? "", answered:!!value, why:"" });
+    const rows = [
+      row("Current step",phase), row(draft?.plan ? "Goal" : "Starting request",goal ?? (!hasDraft ? latest : undefined)),
+      ...(latest && latest !== goal && hasDraft ? [row("Latest request",latest)] : []),
+      row("Capabilities",draft?.plan?.capabilities.join(" · ")),
+      row("Skill",draft?.plan?.name), ...flight.slice(2),
+    ];
+    return <><div className="creator-surface creator-in-setup">{chat}</div>
+      <FlightPlanRail leadwright rows={rows} current={phase} /></>;
+  }
+  return <Dialog.Root open onOpenChange={open => { if (!open && !busy && !activate) back(); }}>
+    <Dialog.Portal><Dialog.Content className="creator-surface" aria-describedby={undefined} onPointerDownOutside={e => e.preventDefault()}>
+      {chat}
+    </Dialog.Content></Dialog.Portal>
   </Dialog.Root>;
 }

@@ -47,7 +47,7 @@ function FlightPlanRows({ rows }: { rows: FlightRow[] }) {
   );
 }
 
-export function FlightPlanRail({ rows, leadwright }: { rows: FlightRow[]; leadwright?: boolean }) {
+export function FlightPlanRail({ rows, leadwright, current }: { rows: FlightRow[]; leadwright?: boolean; current?:string }) {
   const isPhone = useIsPhoneViewport();
   const [open, setOpen] = useState(false);
 
@@ -65,7 +65,7 @@ export function FlightPlanRail({ rows, leadwright }: { rows: FlightRow[]; leadwr
           <Sparkles size={15} className="fp-chip-ic" aria-hidden="true" />
           <span className="fp-chip-t">
             <b>Flight plan</b>
-            <span>{answeredCount} of {rows.length} answered</span>
+            <span>{current ?? `${answeredCount} of ${rows.length} answered`}</span>
           </span>
           <span className="fp-chip-dots" aria-hidden="true">
             {rows.map((r) => (

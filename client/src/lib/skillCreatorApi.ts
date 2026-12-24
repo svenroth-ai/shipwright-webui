@@ -9,7 +9,7 @@ export type CreatorLearningRef = { line: number; hash: string };
 export type CreatorLearningSource = { assistantId: string; learnings: CreatorLearningRef[] };
 export type SkillDraft = {
   dependencies?: string[]; before?: string; preview?: string; reference?: string; referenceText?: string;
-  candidate?: string;
+  candidate?: string; outcome?:"failed" | "declined" | "clarifying";
   research?: { sources: { title: string; url: string; finding: string }[] };
   coverage?: { lines: number[]; capability: number; treatment: string; unresolved: boolean }[];
   batches?: { themes: { capability: string; guidance: string; lines: number[] }[]; exceptions: string }[];
@@ -57,4 +57,15 @@ export async function creatorDocuments(target?: string) {
   });
   if (!response.ok) throw await decodeApiError(response);
   return await response.json() as { documents:string[]; added?:string };
+}
+
+export async function creatorActivity(revision:number) {
+  const response = await fetch(ORG_API + "/skill-creator", {
+    method:"POST", cache:"no-store", headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify({ action:"activity", revision }),
+  });
+  if (!response.ok) return null;
+  const { activity } = await response.json();
+  return ({ researching:"Researching public sources", checking:"Checking the draft", drafting:"Preparing a reply",
+    grouping:"Grouping learnings" } as Record<string,string>)[activity] ?? null;
 }

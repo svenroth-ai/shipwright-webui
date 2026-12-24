@@ -38,8 +38,11 @@ for (const [width, height, touch] of sizes) {
         finding:"Use a visible label for each form control." }] };
       const calls: string[] = [];
       let revision = 0;
+      let finish!: () => void;
+      const search = new Promise<void>(resolve => { finish = resolve; });
       await page.route("**/api/org/skill-creator", async route => {
         const q = route.request().postDataJSON();
+        if (q.action === "activity") return route.fulfill({ json:{ activity:"researching" } });
         if (q.action === "documents") return route.fulfill({ json:{ documents:["ux-guide"] } });
         if (q.action === "reference") {
           expect(q.approval).toBeUndefined();
@@ -47,6 +50,7 @@ for (const [width, height, touch] of sizes) {
         }
         if (q.action !== "read") {
           expect(q.revision).toBe(revision);
+          if (revision === 0 && q.action === "turn") await search;
           calls.push(q.action);
           ++revision;
         }
@@ -90,22 +94,47 @@ for (const [width, height, touch] of sizes) {
       await page.getByLabel("Message Claude").fill(goal);
       await page.getByLabel("Message Claude").blur();
       await expect(page.getByLabel("Public research topic")).toHaveCount(0);
+      const progress = page.getByTestId(width === 390 ? "wizard-flightplan-chip" : "wizard-flightplan");
+      await expect(progress).toContainText("Describe your skill");
+      const input = page.getByTestId("creator-composer");
+      await expect(input).toBeInViewport();
+      expect((await page.getByTestId("skill-creator").boundingBox())!.height).toBeGreaterThan(400);
       await shot("single-chat");
       await page.getByLabel("Message Claude").fill(goal);
       await send.click();
+      await expect(progress).toContainText("Researching public sources");
+      await shot("researching");
+      finish();
       await expect(page.getByText(question)).toBeVisible();
       await page.reload();
       await start.click();
       await expect(page.locator(".creator-surface .chat-row-text").last()).toContainText(question);
       await page.getByLabel("Message Claude").fill("Start with mobile sign-up forms.");
       await expect(send).toBeEnabled();
+      await expect(progress).toContainText("Waiting for your reply");
       await shot("reply");
       await send.click();
       const save = page.getByRole("button", { name: "Save and check skill" });
       await expect(save).toBeEnabled();
       await expect(page.getByText(goal, { exact:true }).first()).toBeVisible();
       await expect(page.getByRole("link", { name:/W3C/ })).toHaveAttribute("href",research.sources[0]!.url);
+      await expect(progress).toContainText("Draft ready for review");
+      if (width === 390) {
+        await progress.click();
+        await expect(page.getByTestId("wizard-flightplan-sheet")).toContainText(plan.intent);
+        await page.screenshot({path:info.outputPath("flight-mobile.png"), animations:"disabled"});
+        await page.getByTestId("wizard-flightplan-sheet-close").click();
+      } else await expect(progress).toContainText(plan.intent);
       await shot("preview");
+      const feed = page.getByTestId("creator-feed");
+      const top = (await input.boundingBox())!.y;
+      await feed.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await expect(input).toBeInViewport();
+      expect((await input.boundingBox())!.y).toBeCloseTo(top, 0);
+      await expect(page.getByText("Update an external reference")).toBeInViewport();
+      await feed.evaluate(el => { el.scrollTop = 0; });
+      await expect(page.getByText(goal, {exact:true}).first()).toBeInViewport();
+      expect((await input.boundingBox())!.y).toBeCloseTo(top, 0);
       await page.getByText("Update an external reference").click();
       await page.getByRole("combobox", { name:"Document" }).selectOption("ux-guide");
       await page.getByText("Preview research notes").click();

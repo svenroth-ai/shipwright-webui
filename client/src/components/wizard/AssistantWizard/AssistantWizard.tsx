@@ -84,7 +84,7 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode }: { fir
       }} />;
       break;
     case 1:
-      body = creator ? <CreatorChat base={creator.base}
+      body = creator ? <CreatorChat flight={deriveRows(a)} base={creator.base}
         back={() => { if (creator.base) setCreator(null); else dispatch({ t: "back" }); }}
         useSkill={(folder, intent) => {
           dispatch({ t: "pickSkill", choice: { kind: "folder", folder } });
@@ -115,7 +115,7 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode }: { fir
   return (
     <div className={state.step === 0 ? "wz !grid-cols-1 mx-auto max-w-3xl" : "wz"} data-testid="lead-setup-wizard" data-first-assistant={firstAssistant ? "true" : undefined}>
       {body}
-      {state.step > 0 && <FlightPlanRail leadwright rows={deriveRows(a)} />}
+      {state.step > 0 && !(state.step === 1 && creator) && <FlightPlanRail leadwright rows={deriveRows(a)} />}
     </div>
   );
 }

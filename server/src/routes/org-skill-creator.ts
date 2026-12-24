@@ -47,6 +47,7 @@ function parse(raw: unknown) {
       (isAbsolute(raw.target) || win32.isAbsolute(raw.target)) && /\.md$/i.test(raw.target))
     return { action, target: raw.target, confirm:true } as const;
   if (!rev(revision)) return null;
+  if (action === "activity" && n === 2) return { action, revision } as const;
   if (action === "reference" && text(raw.name) && /^[a-z][a-z0-9-]{0,47}$/.test(raw.name) &&
       (raw.mode === "append" || raw.mode === "restore") &&
       (raw.approval === undefined ? n === 4 : n === 5 && text(raw.approval) && /^[a-f0-9]{64}$/.test(raw.approval))) {
@@ -79,6 +80,10 @@ function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>>) {
     if (!list(documents) || !documents.every(v => /^[a-z][a-z0-9-]{0,47}$/.test(v)) ||
         (request.action === "grantDocument" && (!text(added) || !documents.includes(added)))) return null;
     return request.action === "documents" ? { documents } : { documents, added };
+  }
+  if (request.action === "activity") {
+    const { activity } = raw;
+    return activity === null || (text(activity) && ["researching","checking","grouping","drafting"].includes(activity)) ? { activity } : null;
   }
   if (request.action === "reference") {
     const { target, before, after, token, written } = raw;
@@ -133,9 +138,10 @@ function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>>) {
   if (research !== undefined && (!record(research) || !Array.isArray(research.sources) || research.sources.length > 4 ||
       research.sources.some(s => !record(s) || !text(s.title) || !text(s.url) || !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?:\/[\w./~%+-]*)?$/i.test(s.url) || !text(s.finding)))) return null;
   if (raw.dependencies !== undefined && !list(raw.dependencies)) return null;
-  const { candidate } = raw;
+  const { candidate, outcome } = raw;
+  if (outcome !== undefined && (!text(outcome) || !["failed","clarifying","declined"].includes(outcome))) return null;
   if (candidate !== undefined && (!text(candidate) || !/^[\p{L}][\p{L}\p{N} ,-]{2,119}$/u.test(candidate))) return null;
-  return { candidate, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
+  return { candidate, outcome, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
 }
 
 export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps) {
@@ -143,12 +149,14 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps) 
     bodyLimit({ maxSize: 256 * 1024, onError: c => c.json({ error: "body_too_large" }, 413) }));
   const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
   let busy = false;
+  let checking = false;
   app.post("/api/org/skill-creator", guard, async c => {
     const request = parse(await c.req.json().catch(() => null));
     if (!request) return c.json({ error: "invalid_creator" }, 400);
-    if (busy) return c.json({ error: "creator_busy" }, 429);
+    const status = request.action === "activity";
+    if (status ? checking : busy) return c.json({ error: "creator_busy" }, 429);
     const args = ["skill", "creator"];
-    busy = true;
+    if (status) checking = true; else busy = true;
     try {
       const outcome = await run(deps.leadwrightCheckoutRoot, args, {
         leadsRoot: deps.leadsRoot, requiredCommandUsage: "skill creator --stdin",
@@ -158,10 +166,10 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps) 
       if (outcome.kind === "transport_failed" && outcome.code === "command_unsupported")
         return c.json({ error: "skill_creator_unavailable" }, 503);
       const result = answerCliOutcome(c, outcome, args, reply => view(reply.creator, request),
-        { checkId: false, write: request.action !== "read" && request.action !== "inspect", tag: "org-skill-creator" });
+        { checkId: false, write: !status && request.action !== "read" && request.action !== "inspect", tag: "org-skill-creator" });
       return result.ok ? c.json(result.value, 200, { "Cache-Control": "no-store" }) : result.response;
     } finally {
-      busy = false;
+      if (status) checking = false; else busy = false;
     }
   });
 }

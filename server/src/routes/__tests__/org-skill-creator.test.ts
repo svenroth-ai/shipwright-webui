@@ -121,3 +121,13 @@ it("returns only document names and grants one confirmed Markdown file", async (
   expect(await (await post(grant)).json()).toEqual({ documents:["forms"], added:"forms" });
   expect(run).toHaveBeenCalledTimes(2);
 });
+
+// @covers FR-01.84
+it("returns only an allowed phase for the requested creator revision", async () => {
+  const q = {action:"activity", revision:4};
+  const {post,run} = fixture(success({activity:"checking",messages:["hidden"]}),success({activity:"other"}));
+  expect((await post({ ...q, revision:-1 })).status).toBe(400);
+  expect(await (await post(q)).json()).toEqual({activity:"checking"});
+  expect(run.mock.calls[0]?.[2]?.input).toEqual({ creator:q });
+  expect((await post(q)).status).toBe(502);
+});
