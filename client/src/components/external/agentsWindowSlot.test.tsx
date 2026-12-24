@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AgentsWindowProvider, useAgentsOpener, useRegisterAgentsWindow, type OpenAgents } from "./agentsWindowSlot";
 import { ChatSlotProvider, useChatSlotPlace, type ChatPlace } from "./chatSlot";
 
-const knows = (...known: string[]) => vi.fn<OpenAgents>(async (ids) => ids.some((id) => known.includes(id)));
+const knows = (...known: string[]) => vi.fn<OpenAgents>(async (ids) => (ids.some((id) => known.includes(id)) ? "opened" : "unknown"));
 const from = document.createElement("button");
 const wanted = () => true;
 
@@ -39,14 +39,14 @@ describe("agents window slot", () => {
   it("opens through the host of the active place, trying each id until one is known", async () => {
     const home = knows("b");
     render(page(<Host place="home" openAgents={home} />));
-    await expect(opener(["a", "b"], from, wanted)).resolves.toBe(true);
+    await expect(opener(["a", "b"], from, wanted)).resolves.toBe("opened");
     expect(home).toHaveBeenCalledWith(["a", "b"], from, wanted);
   });
 
   // @covers FR-01.86
   it("returns false when the host knows none of the ids", async () => {
     render(page(<Host place="home" openAgents={knows()} />));
-    await expect(opener(["a", "b"], from, wanted)).resolves.toBe(false);
+    await expect(opener(["a", "b"], from, wanted)).resolves.toBe("unknown");
   });
 
   // @covers FR-01.86
@@ -54,7 +54,7 @@ describe("agents window slot", () => {
     const home = knows("a");
     const mission = knows("a");
     render(page(<><Host place="home" openAgents={home} /><Host place="mission" openAgents={mission} /><MissionPlace /></>));
-    await act(async () => { await expect(opener(["a"], from, wanted)).resolves.toBe(true); });
+    await act(async () => { await expect(opener(["a"], from, wanted)).resolves.toBe("opened"); });
     expect(mission).toHaveBeenCalled();
     expect(home).not.toHaveBeenCalled();
   });
@@ -77,7 +77,7 @@ describe("agents window slot", () => {
     const second = knows("a");
     const view = render(page(<Host place="home" openAgents={first} />));
     view.rerender(page(<Host place="home" openAgents={second} />));
-    await expect(opener(["a"], from, wanted)).resolves.toBe(true);
+    await expect(opener(["a"], from, wanted)).resolves.toBe("opened");
     expect(first).not.toHaveBeenCalled();
   });
 

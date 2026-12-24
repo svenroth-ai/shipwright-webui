@@ -29,17 +29,17 @@ function Probe() {
   store = useStepStore();
   return null;
 }
-function Host() {
-  window_ = useMissionAgents("t1", "active");
-  useRegisterAgentsWindow("home", window_.openForFresh, true);
+function Host({ shown }: { shown: boolean }) {
+  window_ = useMissionAgents(shown ? "t1" : null, "active"); // as both real hosts do
+  useRegisterAgentsWindow("home", window_.openForFresh, shown);
   return null;
 }
-const page = (items: ToolItem[]) => (
+const page = (items: ToolItem[], shown = true) => (
   <QueryClientProvider client={client}>
     <AgentsWindowProvider>
       <StepSelectionProvider scope="t1">
         <Probe />
-        <Host />
+        <Host shown={shown} />
         <ChatRunning items={items} background={items.length === 0 ? [] : background} />
       </StepSelectionProvider>
     </AgentsWindowProvider>
@@ -90,6 +90,7 @@ describe("running strip and the Agents window", () => {
     expect(window_.selectedId).toBe("agent1");
     expect(window_.returnFocusRef.current).toBe(entry("agent"));
     expect(store.get().selected).toBeNull();
+    expect(scans()).toBe(1); // opening on a fresh list asks for no second one
   });
 
   // @covers FR-01.86
@@ -140,6 +141,41 @@ describe("running strip and the Agents window", () => {
     await act(async () => { answer(list({ agentId: "agent1" })); });
     expect(store.get().selected).toBe("toolu_s");
     expect(window_.open).toBe(false);
+  });
+
+  // @covers FR-01.86
+  it("does nothing when the window's place is left while the scan runs", async () => {
+    let answer!: (v: unknown) => void;
+    const { view, click } = await setup(list(), () => new Promise((r) => { answer = r; }));
+    await click("agent");
+    view.rerender(page([agent, shell], false));
+    await act(async () => { answer(list({ agentId: "agent1" })); });
+    view.rerender(page([agent, shell]));
+    expect(window_.open).toBe(false);
+    expect(store.get().selected).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("leaves a step picked in the conversation alone while the scan runs", async () => {
+    let answer!: (v: unknown) => void;
+    const { click } = await setup(list(), () => new Promise((r) => { answer = r; }));
+    await click("agent");
+    act(() => store.select("toolu_line")); // a step line of the feed
+    await act(async () => { answer(list({ agentId: "agent1" })); });
+    expect(window_.open).toBe(false);
+    expect(store.get().selected).toBe("toolu_line");
+  });
+
+  // @covers FR-01.86
+  it("marks the entry busy only while its scan runs", async () => {
+    let answer!: (v: unknown) => void;
+    const { entry, click } = await setup(list(), () => new Promise((r) => { answer = r; }));
+    expect(entry("agent")).not.toHaveAttribute("aria-busy");
+    await click("agent");
+    expect(entry("agent")).toHaveAttribute("aria-busy", "true");
+    expect(entry("shell")).not.toHaveAttribute("aria-busy");
+    await act(async () => { answer(list()); });
+    await waitFor(() => expect(entry("agent")).not.toHaveAttribute("aria-busy"));
   });
 
   // @covers FR-01.86

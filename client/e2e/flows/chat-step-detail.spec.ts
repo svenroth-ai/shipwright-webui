@@ -82,9 +82,12 @@ test.describe("chat step detail", () => {
     await withChatTask(request, "Chat agent window [slow-team]", true, async (taskId) => {
       // The list as the window holds it when an agent has just started: everything real, the agent not in it yet.
       // Without this, whether an earlier scan already saw the agent is a matter of timing.
-      let stale = true;
+      // Only a request made after the click gets the real list.
+      let clicked = false;
+      let afterClick = 0;
       await page.route("**/session-info*", async (route) => {
-        const hide = stale;
+        const hide = !clicked;
+        if (clicked) afterClick += 1;
         const response = await route.fetch();
         const body = (await response.json()) as { status: string; info?: { subagents: unknown[] } };
         if (hide && body.info) body.info.subagents = [];
@@ -94,8 +97,6 @@ test.describe("chat step detail", () => {
       await say(page, "team");
       const entry = page.getByTestId("chat-running-agent").getByTestId("chat-running-open");
       await expect(entry).toBeVisible({ timeout: 20_000 });
-      stale = false; // no reload: only a scan made after this click can know the agent
-      const rescan = page.waitForRequest((r) => r.url().includes("/session-info"));
       const win = page.getByTestId("agents-window");
       const throughEntry = async (name: string) => {
         await entry.click();
@@ -117,8 +118,11 @@ test.describe("chat step detail", () => {
         await expect(win).toBeHidden();
         await expect(entry).toBeFocused();
       };
+      // The task turning active rescans by itself: let that happen first, so the count below is the click's alone.
+      await expect(page.getByText("In progress", { exact: true }).first()).toBeVisible({ timeout: 15_000 });
+      clicked = true; // no reload: only a scan made from here on can know the agent
       await throughEntry("agent-window-files"); // the first click
-      await rescan;
+      expect(afterClick).toBe(1); // the click's own scan; opening the window on it asked for no second one
       // The phone layout (also a tablet held upright) shows no chat on its Mission tab: the activity feed stands there.
       if (phone()) return void (await page.unrouteAll({ behavior: "ignoreErrors" }));
       if (test.info().project.name === "tablet-touch") await page.setViewportSize({ width: 1180, height: 820 }); // turned: Mission holds the chat

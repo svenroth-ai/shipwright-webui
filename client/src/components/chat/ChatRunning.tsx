@@ -5,11 +5,12 @@
  * shells (and anything else) come from the meta's background list, agent entries left out, unique by task id. It is
  * in the DOM only while something runs, carries no timer and no motion of its own: under reduced motion it is static and complete.
  * An entry whose step the chat knows is a control. An agent's opens the Agents window on that agent, and selects
- * the step only when a fresh scan of the session does not know it either; a shell's selects the step. The controls
+ * the step only when a fresh scan of the session does not know it either; a shell's selects the step. A click the
+ * user has moved on from (another entry, a step picked in the conversation) does neither. The controls
  * stay outside the live region, which announces the names only.
  */
 import { Bot, SquareTerminal } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import type { ChatBackgroundTask, ChatItem } from "../../types/chatWire";
 import { useAgentsOpener } from "../external/agentsWindowSlot";
@@ -52,19 +53,25 @@ export function ChatRunning({ items, background }: { items: ChatItem[]; backgrou
   const store = useStepStore();
   const openAgent = useAgentsOpener();
   const pending = useRef<{ key: string } | null>(null); // the agent attempt under way; a later click replaces it
+  const [busy, setBusy] = useState<string | null>(null);
   const entries = runningEntries(items, background);
   if (entries.length === 0) return null;
   const select = async (e: Entry, button: HTMLElement) => {
     if (pending.current?.key === e.key) return;
     const attempt = { key: e.key };
     pending.current = attempt;
-    const wanted = () => pending.current === attempt && button.isConnected; // not replaced, and the entry is still there
+    const picked = store.get().selected;
+    // Not replaced, no other step picked meanwhile, and the entry is still there.
+    const wanted = () => pending.current === attempt && store.get().selected === picked && button.isConnected;
     const opening = e.agentIds ? openAgent(e.agentIds, button, wanted) : null;
+    setBusy(opening ? e.key : null);
     if (opening) {
-      const opened = await opening;
-      const still = wanted();
-      if (pending.current === attempt) pending.current = null;
-      if (opened || !still) return;
+      const outcome = await opening;
+      if (pending.current === attempt) {
+        pending.current = null;
+        setBusy(null);
+      }
+      if (outcome !== "unknown") return;
     } else pending.current = null;
     store.select(e.itemId!, true, button);
   };
@@ -76,7 +83,7 @@ export function ChatRunning({ items, background }: { items: ChatItem[]; backgrou
         {entries.map((e) => (
           <li key={e.key} className="chat-running-item" data-kind={e.kind} data-testid={`chat-running-${e.kind}`}>
             {e.itemId === undefined ? <EntryBody e={e} /> : (
-              <button type="button" className="chat-running-btn" data-testid="chat-running-open" onClick={(ev) => void select(e, ev.currentTarget)}><EntryBody e={e} /></button>
+              <button type="button" className="chat-running-btn" data-testid="chat-running-open" aria-busy={busy === e.key || undefined} onClick={(ev) => void select(e, ev.currentTarget)}><EntryBody e={e} /></button>
             )}
           </li>
         ))}

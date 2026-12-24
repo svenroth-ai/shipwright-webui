@@ -7,10 +7,11 @@
  */
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
+import type { AgentOpen } from "../../hooks/useMissionAgents";
 import { useActiveChatPlace, type ChatPlace } from "./chatSlot";
 
-/** Opens the window on the first of `ids` that names an agent; `from` gets the focus back; `wanted` is asked again after a wait. False = not opened. */
-export type OpenAgents = (ids: string[], from: HTMLElement, wanted: () => boolean) => Promise<boolean>;
+/** Opens the window on the first of `ids` that names an agent; `from` gets the focus back; `wanted` is asked again after a wait. */
+export type OpenAgents = (ids: string[], from: HTMLElement, wanted: () => boolean) => Promise<AgentOpen>;
 type Registry = Map<ChatPlace, OpenAgents>;
 
 const AgentsWindowContext = createContext<Registry | null>(null);
@@ -34,7 +35,7 @@ export function useRegisterAgentsWindow(place: ChatPlace, openAgents: OpenAgents
 }
 
 /** The window of the active chat place; null = there is none, so the caller can act at once. */
-export function useAgentsOpener(): (...args: Parameters<OpenAgents>) => Promise<boolean> | null {
+export function useAgentsOpener(): (...args: Parameters<OpenAgents>) => Promise<AgentOpen> | null {
   const registry = useContext(AgentsWindowContext);
   const place = useActiveChatPlace();
   return useCallback((...args: Parameters<OpenAgents>) => registry?.get(place)?.(...args) ?? null, [registry, place]);
