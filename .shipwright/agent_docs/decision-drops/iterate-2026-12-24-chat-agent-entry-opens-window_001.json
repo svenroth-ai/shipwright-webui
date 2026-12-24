@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-24-chat-agent-entry-opens-window",
+  "date": "2026-12-24",
+  "section": "Iterate - change: agent entry opens the Agents window",
+  "title": "The running agent above the chat's message field opens the Agents window on that agent",
+  "context": "A running agent was reachable from the strip above the message field (it opened the agent's step) and from the info panel (it opened the Agents window). Two targets for the same thing, and on a phone the window was not reachable from the chat at all.",
+  "decision": "A page-scope registry (agentsWindowSlot) gives the chat the Agents window of the place it is shown at. The entry asks it to open on the agent; an unknown agent is looked up by one fresh read; only then does the entry fall back to the step. On a phone the Files and Chat host stays active while the chat is on screen.",
+  "consequences": "The entry's click is asynchronous: an overtaken attempt does nothing. On a phone the chat pane now reads the agents list on entry, focus and task-state change. Shell entries keep opening their step.",
+  "rationale": "One target per thing; the window shows more than the step (list, transcript) and is what the operator expects from the info panel.",
+  "rejected": "Keeping the step and adding a second control for the window; moving the agents controller up to the page (it would read for tabs nobody sees); a synchronous opener (the first click on a new agent fell back to the step).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-24-chat-agent-entry-opens-window.md",
+  "kind": "decision",
+  "supersedes_none": true
+}

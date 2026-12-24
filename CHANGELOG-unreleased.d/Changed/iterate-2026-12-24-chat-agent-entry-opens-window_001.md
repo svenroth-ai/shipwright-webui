@@ -1,0 +1,1 @@
+A running agent shown above the chat's message field now opens the Agents window on that agent, the same window the info panel's agents entry opens, also on a phone. Closing it returns to the entry. A running shell still opens its step.
