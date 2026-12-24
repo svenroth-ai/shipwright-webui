@@ -10,6 +10,9 @@ const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !
 /** Leading texts of what other sessions, agents and background tasks deliver (client/src/external/parsers/handback.ts). */
 const NOT_TYPED = ["<agent-message", "<cross-session-message", "<task-notification>", "Another Claude session sent a message", "[Subagent hand-back]", "The coordinator sent a message"];
 
+/** True when the text opens like something no user typed: what another session, an agent or a background task delivers. */
+export const opensAsDelivery = (text: string): boolean => NOT_TYPED.some((start) => text.trimStart().startsWith(start));
+
 /** True when the attachment itself names a human as its origin. */
 export const saysHuman = (attachment: unknown): boolean => isRec(attachment) && isRec(attachment.origin) && attachment.origin.kind === "human";
 
@@ -23,5 +26,5 @@ export function queuedUserContent(attachment: unknown): string | unknown[] | nul
   if (typeof prompt !== "string" && !Array.isArray(prompt)) return null;
   const lead = typeof prompt === "string" ? prompt : prompt.map((b) => (isRec(b) && typeof b.text === "string" ? b.text : "")).join("\n");
   if (saysHuman(attachment)) return prompt;
-  return NOT_TYPED.some((start) => lead.trimStart().startsWith(start)) ? null : prompt;
+  return opensAsDelivery(lead) ? null : prompt;
 }

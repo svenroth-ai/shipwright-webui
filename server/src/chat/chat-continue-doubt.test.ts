@@ -67,12 +67,28 @@ describe("the user's act while the continue waits", () => {
 
   it("takes it when the start text of a launch is refused", async () => { // @covers FR-01.86
     const { h, n, s, run, open, calm } = await waiting();
-    await s.mgr.startFromServer("t1", "the launch text").catch(() => undefined);
+    const real = { find: h.deps.findSession, view: h.deps.taskView };
+    let asked = 0;
+    h.deps.findSession = async () => null; // no conversation yet: the text is about to be sent
+    h.deps.taskView = async () => (++asked === 1 ? real.view() : "terminal"); // and the start refuses
+    await expect(s.mgr.startFromServer("t1", "the launch text")).rejects.toMatchObject({ code: expect.any(String) });
+    Object.assign(h.deps, { findSession: real.find, taskView: real.view });
     calm();
     open();
     await finish(h, n, run);
     expect(continuesSent(h, n)).toEqual([]);
     expect(reasons()).toEqual(["user_message"]);
+  });
+
+  it("keeps it when a launch finds a conversation and so sends no text", async () => { // @covers FR-01.86
+    const { h, n, s, run, open, calm } = await waiting();
+    calm();
+    expect(await s.mgr.startFromServer("t1", "the launch text")).toEqual({ started: false });
+    open();
+    await finish(h, n, run);
+    expect(sentTexts(h, n)).toHaveLength(1);
+    expect(continuesSent(h, n)).toHaveLength(1);
+    expect(reasons()).toEqual([]);
   });
 
   it("sends the message alone when it succeeds", async () => { // @covers FR-01.86
@@ -213,5 +229,58 @@ describe("a message sent before the continue is confirmed", () => {
     expect(order(s.mgr.sessionOf("t1")!.items as never)).toEqual([CONTINUE_TEXT, "mine"]);
     expect(order(shown as never)).toEqual([CONTINUE_TEXT, "mine"]);
     h.children[n]!.line(resultLine());
+  });
+});
+
+describe("a line another device or program announced", () => {
+  const spent = async (line: Record<string, unknown>) => {
+    const { h, at } = world("t1");
+    const n = await cutOff(h, at);
+    const s = after(h, at);
+    await finish(h, n, s.run());
+    const uuid = "00000000-0000-4000-8000-0000000000cc";
+    h.children[n]!.line({ type: "command_lifecycle", command_uuid: uuid, state: "queued" });
+    h.children[n]!.line({ type: "user", uuid, isReplay: true, ...line });
+    await pause();
+    await s.record.flush();
+    expect(s.mgr.sessionOf("t1")!.items.filter((i) => i.kind === "user" && i.remote)).toHaveLength(1); // shown either way
+    return onDisk(at).chats.t1!.continuedAt ?? [];
+  };
+  const says = (content: string) => ({ message: { role: "user", content } });
+
+  it.each([
+    ["from another session, by its origin", { ...says("done"), origin: { kind: "peer" } }],
+    ["from a background task, by its origin", { ...says("done"), origin: { kind: "task-notification" } }],
+    ["without an origin, opening as a delivery", says("<task-notification>\n<task-id>1</task-id>")],
+  ])("%s, leaves the count", async (_n, line) => { // @covers FR-01.86
+    expect(await spent(line)).toHaveLength(1);
+  });
+
+  it.each([
+    ["typed on the phone", { ...says("go on"), origin: { kind: "human" } }],
+    ["without an origin and with ordinary text", says("go on")],
+    ["typed by a human who quotes such a tag", { ...says("<task-notification> what is this?"), origin: { kind: "human" } }],
+  ])("%s, clears the count", async (_n, line) => { // @covers FR-01.86
+    expect(await spent(line)).toEqual([]);
+  });
+});
+
+describe("a shutdown while a continue start is being checked", () => {
+  it("leaves the mark for the next server", async () => { // @covers FR-01.86
+    const { h, at, n, s, run, open, calm } = await waiting();
+    let answer!: () => void;
+    const held = new Promise<boolean>((r) => { answer = () => r(false); });
+    h.deps.sessionHeld = () => held;
+    calm();
+    const clicked = s.mgr.startForRemote("t1");
+    await pause(20);
+    s.mgr.killAll();
+    answer();
+    expect(await clicked).toBe(false);
+    open();
+    await run;
+    await s.record.flush();
+    expect(h.children).toHaveLength(n);
+    expect(onDisk(at).chats.t1!.turn).toBe(true);
   });
 });

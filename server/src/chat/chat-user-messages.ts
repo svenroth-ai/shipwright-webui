@@ -19,7 +19,7 @@ export class UserMessages {
   readonly takeBack: TakeBack;
   /** The CLI has named one of our uuids: from then on a replay with another uuid confirms nothing (T-1). */
   honoursUuids = false;
-  /** The items the SERVER wrote (the continue after a restart): no message of the user, whatever they read like. */
+  /** The items that are no message of the user, whatever they read like: the server's continue, and what another session or a task sent. */
   readonly generated = new Set<string>();
   /** A continue written but not yet confirmed by the CLI: its row reaches the feed only then. */
   private readonly unpublished = new Map<string, ChatItem>();

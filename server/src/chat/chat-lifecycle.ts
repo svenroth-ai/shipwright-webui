@@ -57,7 +57,7 @@ export class ChatLifecycle {
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private closed = false;
   /** The turns a restart cut off that are still to be continued (chat-continue.ts). */
-  readonly continues = new ChatContinues(() => this.record, (limitMs) => this.flush(limitMs));
+  readonly continues = new ChatContinues(() => (this.closed ? null : this.record), /* closing: the record stays as it is */ (limitMs) => this.flush(limitMs));
 
   constructor(private readonly wishOf: (taskId: string) => boolean, private readonly choices: () => Record<string, boolean>) {}
 

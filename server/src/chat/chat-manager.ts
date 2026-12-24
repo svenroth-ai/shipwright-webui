@@ -155,7 +155,7 @@ export class ChatManager {
 
   /** The first message of a task started from the launch route (E-6): see chat-server-start.ts. */
   startFromServer(taskId: string, text: string | undefined): Promise<ServerStartResult> {
-    const e = this.entry(taskId); if (text !== undefined) this.lifecycle.continues.userActed(taskId, "send");
+    const e = this.entry(taskId);
     return runServerStart({
       sessionUuid: () => this.deps.getTask(taskId)?.sessionUuid,
       plan: async () => { await e.history.pending; return checkStart(this.deps, taskId, await this.ownExit.fingerprint(taskId)); },
@@ -163,7 +163,7 @@ export class ChatManager {
       ending: () => e.discardOnExit || this.entries.get(taskId) !== e,
       hasProcess: () => e.proc !== null && !e.proc.hasExited,
       busy: () => (e.proc !== null && !e.proc.hasExited) || e.starting !== null,
-      ensureProcess: () => this.ensureProcess(e),
+      ensureProcess: () => { this.lifecycle.continues.userActed(taskId, "send"); return this.ensureProcess(e); }, // reached only when the start text is about to be sent
       freshSpawn: () => e.freshSpawn,
       write: (line) => writeLine(e, line),
       end: () => this.endTask(taskId, "stopped"),

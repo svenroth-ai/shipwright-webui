@@ -31,7 +31,7 @@ export interface LiveChat {
   exits: number;
   /** A turn was running (set at the CLI's start line); absent: none. */
   turn?: boolean;
-  /** Automatic continues in a row without a finished turn or a message of the user; absent: none. */
+  /** The times of the automatic continues since the last real message of the user (chat-continue-limit.ts); absent: none. */
   continuedAt?: number[];
 }
 
