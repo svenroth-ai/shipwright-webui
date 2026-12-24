@@ -1,0 +1,1 @@
+- (iterate-2026-12-24-chat-picture-labels-arch-trim) A UI polish that changes no criterion is declared to the criteria tool as kind unchanged for each criterion it touches, with all observable files listed; an empty list is refused. The gated capture refuses a screen state text over 500 characters only at record time, after the review: keep it short before capturing.

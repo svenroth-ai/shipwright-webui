@@ -1,0 +1,51 @@
+{
+  "run_id": "iterate-2026-12-24-chat-picture-labels-arch-trim",
+  "date": "2026-12-24T14:41:40.055531Z",
+  "event_at": "2026-12-24T13:18:57.650387+00:00",
+  "type": "change",
+  "complexity": "small",
+  "branch": "iterate/chat-picture-labels-arch-trim",
+  "spec": ".shipwright/planning/iterate/2026-12-24-chat-picture-labels-arch-trim.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-24-chat-picture-labels-arch-trim",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "The caption of pictures Claude sent stands directly under the pictures, before the name line of a file without a picture, in the text colour.",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatSentFiles.test.tsx (puts the caption directly under the pictures, before the name line); client/e2e/flows/chat-pictures.spec.ts on chromium, mobile-chromium, tablet-touch; gated capture sent-picture desktop and phone, visual review approve"
+      },
+      {
+        "behavior": "Returned pictures in a step's detail carry a label by their number; a step without pictures has neither block nor label.",
+        "disposition": "tested",
+        "evidence": "client/src/components/chat/ChatSentFiles.test.tsx (carry a label of their own above them, by their number; a step without pictures has no such block); client/e2e/flows/chat-step-detail.spec.ts; gated capture returned-picture desktop and phone"
+      },
+      {
+        "behavior": "The always-loaded architecture document stays under its size limit and the documentation guards hold after two sections moved to a sibling file.",
+        "disposition": "tested",
+        "evidence": "server/src/test/agent-doc-ceiling.test.ts (5 passed), client/src/test/doc-sync.test.ts and claude-md-lean.test.ts (140 passed); blob size 69'263 bytes"
+      }
+    ],
+    "counts": {
+      "testable": 3,
+      "tested": 3,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- flows/chat-pictures flows/chat-step-detail flows/chat-images --project=chromium --project=mobile-chromium --project=tablet-touch",
+    "exit_code": 0,
+    "tests_run": 29,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\chat-picture-labels-arch-trim\\.shipwright\\runs\\iterate-2026-12-24-chat-picture-labels-arch-trim\\surface_verification.log",
+    "timestamp": "2026-12-24T14:30:00.425Z",
+    "attempts": 1
+  }
+}
