@@ -15,6 +15,8 @@ import { randomUUID } from "node:crypto";
 import { readCommands } from "./chat-commands.js";
 import { isContinueText } from "./chat-continue-text.js";
 import { readModels } from "./chat-models.js";
+import { pictureJobsOf } from "./chat-picture-calls.js";
+import { takePictures } from "./chat-picture-live.js";
 import { SESSION_SWITCHED_TEXT } from "./chat-end-text.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { CliAssistantBlock, CliEvent } from "./chat-protocol.js";
@@ -183,7 +185,11 @@ export class CliEventReducer {
   private onUserReplay(ev: Extract<CliEvent, { kind: "user_replay" }>): void {
     for (const r of ev.toolResults) {
       const t = this.s.getItem(r.toolUseId);
-      if (t && t.kind === "tool") this.s.setToolResult(t.id, r.content, r.isError);
+      if (!t || t.kind !== "tool") continue;
+      // Read before the result patch: the budget may stub the input of a finished call. A call that had ended (turn over, chat ended) gives nothing.
+      const jobs = t.status === "running" ? pictureJobsOf({ itemId: t.id, toolUseId: t.id, name: t.name, input: t.input }, r.isError, r.images) : [];
+      this.s.setToolResult(t.id, r.content, r.isError);
+      takePictures(this.s, jobs); // the result goes out first; the pictures follow in their own patch
     }
     if (ev.toolResults.length > 0) return;
     if (this.s.msgs.ownReplay(ev)) return; // our own message: matched by its uuid, never by text and never a phone message (T-1)

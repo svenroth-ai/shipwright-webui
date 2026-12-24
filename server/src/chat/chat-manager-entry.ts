@@ -6,6 +6,7 @@ import type { ChatDeps } from "./chat-deps.js";
 import type { ChatProcess } from "./chat-process.js";
 import type { HistoryDeps, OwnFingerprint } from "./chat-history-load.js";
 import { HistorySeeder } from "./chat-history-retry.js";
+import { bindPictureSink } from "./chat-picture-live.js";
 import { ChatSession } from "./chat-session.js";
 import type { KeptMessages, TakeBackReply } from "./chat-take-back.js";
 import { ChatRefusal, type ChatClientFrame, type ChatItem } from "./chat-types.js";
@@ -45,6 +46,7 @@ export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc
  */
 export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, memory: CommandMemory, taskId: string, endedHint: () => ChatItem | null = () => null, kept: KeptMessages = new Map(), lastOwn?: OwnFingerprint): Entry {
   const session = new ChatSession(taskId, deps.now);
+  bindPictureSink(session, deps); // live results: copy the pictures and patch the item
   const task = deps.getTask(taskId);
   if (task) {
     session.boundSessionId = task.sessionUuid;

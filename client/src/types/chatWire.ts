@@ -28,13 +28,19 @@ export type ChatItem =
   | { kind: "user"; id: string; text: string; ts: number; images?: string[]; queued?: boolean; truncated?: boolean; clientId?: string; remote?: true; /** The server's own message that continues a turn after a restart. */ continued?: true; /** Claude Code is being asked to take it back. */ takingBack?: boolean; /** Taken back: "hidden" is not shown, "kept" reads "Not sent", "none" (only in a patch) lifts the mark: it did run. */ takenBack?: "hidden" | "kept" | "none" }
   | { kind: "assistant_text"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "thinking"; id: string; text: string; done: boolean; truncated?: boolean }
-  | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean; task?: ChatTask; resultMissing?: boolean; inputDropped?: boolean }
+  | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean; task?: ChatTask; resultMissing?: boolean; inputDropped?: boolean; /** The files a send call gave the user, once it succeeded and the copies settled; `file`: the stored picture. */ sent?: ChatSentFile[]; caption?: string; /** The pictures the result carried, one per image block: the stored file, or null. */ resultPictures?: (string | null)[] }
   | { kind: "permission"; id: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; state: DecisionState; message?: string; truncated?: boolean; remote?: true }
   | { kind: "question"; id: string; questions: ChatQuestion[]; state: DecisionState; answers?: Record<string, string>; truncated?: boolean; remote?: true }
   | { kind: "plan"; id: string; plan: string; input: Record<string, unknown>; state: DecisionState; truncated?: boolean; remote?: true }
   | { kind: "notice"; id: string; text: string; level: "info" | "warn" | "error"; href?: string };
 
 export type ChatItemKind = ChatItem["kind"];
+
+/** One file Claude sent to the user: its base name, and the stored picture when it is one. */
+export interface ChatSentFile {
+  name: string;
+  file?: string;
+}
 
 /** A result that the session released from memory in a long conversation reads as this text. */
 export const CHAT_STUB_RESULT = "[result dropped: the session reached its size limit]";

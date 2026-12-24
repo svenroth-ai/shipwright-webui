@@ -19,6 +19,7 @@
  *    file has grown by then, it is read again and replaces the seed, unless the chat has a live item or a child.
  */
 import { HISTORY_TIMEOUT_MS, loadHistory, type Held, type HistoryDeps, type OlderCursor, type OwnFingerprint } from "./chat-history-load.js";
+import { commitHistoryPictures } from "./chat-picture-resolve.js";
 import { InterruptedRejudge, type RejudgeTimers } from "./chat-history-rejudge.js";
 import type { ChatSession } from "./chat-session.js";
 import type { ChatItem } from "./chat-types.js";
@@ -112,7 +113,12 @@ export class HistorySeeder {
   private read(limitMs: number, retry: boolean, again?: (loaded: boolean) => void): Promise<void> {
     if (this.inflight) return this.inflight;
     if (this.uuid === undefined) { this.state = "absent"; return Promise.resolve(); }
-    const p: Promise<void> = loadHistory(this.deps, this.uuid, limitMs, this.lastOwn, this.held).then((r) => {
+    const uuid = this.uuid;
+    const p: Promise<void> = loadHistory(this.deps, uuid, limitMs, this.lastOwn, this.held).then(async (r) => {
+      // Pictures go onto the items before anyone sees them; still "in flight", so a page or a start waits.
+      if (r.status === "loaded" && !this.stopped) await commitHistoryPictures(this.deps, this.session.taskId, uuid, r.items, r.pictures);
+      return r;
+    }).then((r) => {
       if (this.inflight === p) { this.inflight = null; this.retrying = false; }
       if (again) { again(r.status === "loaded"); if (r.status !== "loaded") return; }
       if (!this.mayRead(!retry && r.status === "loaded" ? this.hasChild : this.spawned, again !== undefined)) return; // a start waits for a normal read: it has no child yet
