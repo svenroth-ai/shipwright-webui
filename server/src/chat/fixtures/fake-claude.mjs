@@ -15,7 +15,7 @@
 //   shell      leaves a background shell running after the turn   shellstop  the shell ends (an empty background list)
 //   team       a background shell and an agent in one activity group; the agent runs ~6 s ("[slow-team]" in the title: ~30 s) and has its own transcript file
 //   elsewhere  a Write permission request that is decided elsewhere after ~2.5 s (control_cancel_request); the turn goes on
-//   publish    a repository change, two pull request lines and a notice (each sent twice), then a reply
+//   publish    a repository change, two pull request lines and a notice (each sent twice), then a reply (picture words: fake-claude-pictures.mjs)
 // A user line with a `uuid` goes through the CLI's queue (fake-claude-queue.mjs, which also holds the words `hold` and `pickup`, the cancel and its title switches).
 // Control requests are answered like the real CLI; an interrupt first withdraws every open request (control_cancel_request, turn ends error_during_execution).
 // `remote_control` on answers with a session address `https://claude.ai/code/session_FIXTURE` and then prints bridge_state ready and connected;
@@ -29,6 +29,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { commandEcho, commandList, interimLines, publishedLines, watchQuit } from "./fake-claude-data.mjs";
 import { createQueue } from "./fake-claude-queue.mjs";
+import { PICTURE_WORDS, pictureTurn } from "./fake-claude-pictures.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
@@ -108,7 +109,6 @@ const noInitialize = process.env.SHIPWRIGHT_CHAT_FAKE_NO_INITIALIZE === "1" || (
 const LOCAL_ANSWERS = { "/recap": "Recap: you said hello.", "/goal": "Goal set.", "/skill-doctor": "Skills loaded: my-skill, demo:review", "/reload-skills": "Skills reloaded." };
 const isLocal = (text) => ["/context", "/compact", ...Object.keys(LOCAL_ANSWERS)].includes(text.trim().split(/\s+/)[0]);
 const typedCommand = (text) => { const w = text.trim().split(/\s+/)[0]; return w.startsWith("/") ? COMMANDS.find((c) => !c.builtin && c.name === w.slice(1)) : undefined; };
-
 async function turn(text, uuid) {
   if ((flag("--name") ?? "").includes("[hang-start]")) return new Promise(() => {}); // no init: the chat stays "starting"
   interrupted = false;
@@ -231,6 +231,7 @@ async function turn(text, uuid) {
     out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: "Started in the background", is_error: false }] } });
     await say("The dev server runs.");
   } else if (word === "interim") { interimLines(id).forEach(out); await say("The readme is fine.");
+  } else if (PICTURE_WORDS.has(word)) { await pictureTurn(word, { out, record, id, say, sleep });
   } else if (word === "shellstop") {
     out({ type: "system", subtype: "background_tasks_changed", tasks: [] });
     await say("The dev server stopped.");
@@ -272,9 +273,7 @@ function remoteControl(m) {
     if (remoteTitle.includes("[remote-message]")) setTimeout(() => { if (bridgeOn) queue.enqueue({ run: phoneTurn }); }, 700);
   }, 400);
 }
-
 const queue = createQueue({ out, record, turn, say, result, id, sleep, title: remoteTitle, interrupted: () => interrupted });
-
 createInterface({ input: process.stdin }).on("line", (line) => {
   let m;
   try { m = JSON.parse(line); } catch { return; }
