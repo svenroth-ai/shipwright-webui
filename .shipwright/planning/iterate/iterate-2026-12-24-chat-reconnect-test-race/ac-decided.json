@@ -1,0 +1,21 @@
+{
+  "unattended": false,
+  "status": "invalid",
+  "errors": [
+    "item 0: the diff changes observable behaviour (server/src/chat/chat-reconnect-safety.test.ts) - an exemption does not apply; name the AC it restores or add one"
+  ],
+  "ac_mode": {
+    "mode": "ask",
+    "source": "--ac-mode"
+  },
+  "run_id": "iterate-2026-12-24-chat-reconnect-test-race",
+  "bind_id": "iterate-2026-12-24-chat-reconnect-test-race",
+  "exemption_check": "tested against the current diff (4 file(s), 3 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "server/src/chat/chat-reconnect-safety.test.ts"
+    ],
+    "ignored": 3
+  }
+}
