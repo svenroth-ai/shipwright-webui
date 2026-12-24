@@ -30,6 +30,12 @@ A running agent is reachable from two places: the entry above the message field 
 3. **Races.** While an attempt is pending a second click on the same entry does nothing; when the entry is gone or the user picked another entry meanwhile, nothing opens. The window returns the focus to the clicked entry, which is passed explicitly.
 4. **Stated limits.** When the host's very first read is still in flight at the click, the rescan joins it and the entry can fall back once. On a very large session the rescan takes a moment and the window opens after it, without a loading indicator.
 
+## After the code review (pin 16b1a482a, pass with one medium and four low findings; all fixed in e154449d6)
+- The opener answers `opened`, `unknown` or `left`. The entry selects the step only on `unknown` (a failed rescan included). `left` (the place was left, the host unmounted, the entry is gone, another entry or a step line was picked meanwhile) does nothing.
+- The fresh path opens the window without a second read: exactly one rescan per click.
+- The entry's button carries `aria-busy` while its attempt is pending.
+- The browser test hands the real list only to the read that follows the click and asserts the window at that first click with exactly one request.
+
 ## Affected boundaries
 None on disk or on the wire. Client only.
 
