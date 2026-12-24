@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-24-chat-status-strip-images",
+  "date": "2026-12-24",
+  "section": "Iterate - change: chat status strip and image viewer",
+  "title": "A step selected from the status strip opens beside the chat without touching the conversation; images open large; the feed no longer pulls a reader back",
+  "context": "Selecting a running shell above the message field also expanded the activity line in the conversation. The status block was tall on a phone, a message's image could not be opened large, and scrolling up while text streamed was pulled back to the end.",
+  "decision": "The step store records that a selection came from outside the conversation (opener element); the feed then neither expands nor reveals a line when a panel shows the step. Running entries share one row with an own 44 px touch area. ChatImageViewer (Radix Dialog) shows an image large. useAutoScroll treats a real upward move as the reader's also inside its echo window.",
+  "consequences": "useAutoScroll is shared with the transcript and two Mission feeds, which get the same behaviour. A browser that limits the scroll offset while content grows within one frame can still stop following (accepted, stated in the spec). The agent entry still opens its step, not the Agents window.",
+  "rationale": "The panel is the place for a step's detail on a wide screen; changing the conversation at the same time moved what the reader was looking at.",
+  "rejected": "Opening the Agents window from the strip's agent entry in this unit (changes an existing criterion and needs the operator's yes); a scroll library (DO-NOT #2).",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": ".shipwright/planning/iterate/2026-12-24-chat-status-strip-images.md",
+  "kind": "decision",
+  "supersedes_none": true
+}
