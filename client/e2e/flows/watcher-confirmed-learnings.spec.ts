@@ -28,7 +28,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
           intent: { purpose: "Learn how the operator works.", source: "written", confirmed: true, capabilities: [], scenarios: [], nonGoals: [] } } });
         if (endpoint.endsWith("/messages")) return route.fulfill({ json: { messages: [], total: 0 } });
         if (endpoint.endsWith("/learnings/list")) return route.fulfill({ json: { lines: recovered ? [line] : [], unfolded: recovered ? 1 : 0, listHash: "0123456789abcdef", remind: false } });
-        if (endpoint.endsWith("/learnings/reconcile")) { recovered = true; return route.fulfill({ json: { promoted: 1, pending: 0 } }); }
+        if (endpoint.endsWith("/learnings/reconcile")) { recovered = true; return route.fulfill({ json: { promoted: 1, pending: 0, tooLong: 0 } }); }
         if (endpoint.endsWith("/skill/improve") || endpoint.endsWith("/skill/evolve")) {
           prohibited.push(endpoint); return route.fulfill({ status: 403, json: { error: "denied" } });
         }

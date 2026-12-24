@@ -79,10 +79,10 @@ export async function fetchLearningList(id: string): Promise<LearningListView> {
   return (await r.json()) as LearningListView;
 }
 
-export async function reconcileLearnings(id: string): Promise<{ promoted: number; pending: number }> {
+export async function reconcileLearnings(id: string): Promise<{ promoted: number; pending: number; tooLong: number }> {
   const r = await fetch(learningsUrl(id, "reconcile"), { ...JSON_POST, body: "{}" });
   if (!r.ok) throw await decodeApiError(r);
-  return await r.json() as { promoted: number; pending: number };
+  return await r.json() as { promoted: number; pending: number; tooLong: number };
 }
 
 /** `POST /api/org/leads/:id/learnings/fold` — folds exactly the list the operator saw (`listHash`). */

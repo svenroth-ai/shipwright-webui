@@ -37,6 +37,7 @@ import { randomBytes } from "node:crypto";
 import { normalizeLine } from "./proposed-grammar.js";
 import { decisionOwnerFailure, type DecisionOwnerFailure } from "./decision-owner.js";
 import { pluginReviewKind } from "./plugin-review.js";
+import { learningConfirmationProblem } from "./learning-label.js";
 import { decisionKeyOf } from "./proposed-decision-key.js";
 import { proposalFacts, proposalDecisionId, proposalFingerprint, blockDigest, checkEditedLine, checkOriginalLine, checkNoteText, toLoggedLineBlock, parseLoggedLineBlock, isEdited, type ProposalFacts } from "./proposed-line.js";
 import { withLoggedNote } from "./proposed-entry-format.js";
@@ -91,7 +92,7 @@ export type CountersignOutcome =
   /** The entry IS in the log, but its audit record could not be written (the file became unusable after the pre-check):
    *  it stays listed so a retry finishes it. `message` names the file to fix. */
   | { status: "audit_pending"; number: number; decisionId?: string; decisionLabel?: string; message: string }
-  | { status: "line_rejected"; error: "line_empty" | "line_too_long" | "line_contains_quote" | "edit_not_supported" | "line_review_unreadable" }
+  | { status: "line_rejected"; error: "line_empty" | "line_too_long" | "line_contains_quote" | "edit_not_supported" | "line_review_unreadable" | "line_learning_label_invalid" | "line_learning_too_long" }
   /** The operator's note is longer than NOTE_MAX or repeats a quote of the entry; nothing was written. */
   | { status: "note_rejected"; error: "note_too_long" | "note_contains_quote" }
   /** `loggedNumber`: an earlier, different version of this identity is already logged under that ADR (the lead rewrote it). */
@@ -185,7 +186,7 @@ export async function performCountersign(
           proposedRaw.slice(stillProposed.endIndex);
         atomicWrite(ctx.proposedPath, nextProposed);
       }
-      return { status: "already_countersigned", number: existing.number, ...(/^## [^\r\n]+\r?\n<!-- decisionKey: learning\.[a-z0-9-]+ -->/.test(existing.block) && loggedLine !== null ? { learning: true as const } : {}), ...(existing.decisionId ? { decisionId: existing.decisionId, decisionLabel: shortDecisionId(existing.decisionId, loggedEntries) } : {}), ...(differs ? { loggedLineDiffers: true } : {}) };
+      return { status: "already_countersigned", number: existing.number, ...(/^## [^\r\n]+\r?\n<!-- decisionKey: learning\.[a-z0-9._:-]+ -->/i.test(existing.block) && loggedLine !== null ? { learning: true as const } : {}), ...(existing.decisionId ? { decisionId: existing.decisionId, decisionLabel: shortDecisionId(existing.decisionId, loggedEntries) } : {}), ...(differs ? { loggedLineDiffers: true } : {}) };
     }
 
     const proposedRaw = ctx.readProposed();
@@ -241,6 +242,11 @@ export async function performCountersign(
       if (loggedEntries.some((entry) => entry.decisionId === decisionId)) return { status: "duplicate_identity", count: 2 };
     }
     const number = decisionId ? 0 : nextLoggedNumber(loggedEntries);
+    const learningKey = decisionKeyOf(target.block);
+    if (finalLine !== null && learningKey?.toLowerCase().startsWith("learning.")) {
+      const problem = learningConfirmationProblem(finalLine, noteVerdict.text, learningKey, decisionId ?? `ADR-${String(number).padStart(4, "0")}`);
+      if (problem) return { status: "line_rejected", error: problem };
+    }
     const loggedBlock = facts === null || finalLine === null
       ? withLoggedNote(toLoggedBlock(target.block, number), noteVerdict.text)
       : toLoggedLineBlock(target, number, finalLine, noteVerdict.text, decisionId);
@@ -260,6 +266,6 @@ export async function performCountersign(
     }
     atomicWrite(ctx.proposedPath, nextProposed);
 
-    return { status: "countersigned", number, ...(decisionKeyOf(target.block)?.startsWith("learning.") ? { learning: true as const } : {}), ...(decisionId ? { decisionId, decisionLabel: shortDecisionId(decisionId, loggedEntries) } : {}), edited };
+    return { status: "countersigned", number, ...(decisionKeyOf(target.block)?.toLowerCase().startsWith("learning.") ? { learning: true as const } : {}), ...(decisionId ? { decisionId, decisionLabel: shortDecisionId(decisionId, loggedEntries) } : {}), edited };
   });
 }

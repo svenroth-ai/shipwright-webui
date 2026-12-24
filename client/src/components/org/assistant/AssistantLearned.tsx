@@ -99,7 +99,7 @@ export function AssistantLearned({ id, skill }: { id: string; skill?: string }) 
   const recovery = useMutation({
     mutationFn: () => reconcileLearnings(id),
     onSuccess: async (reply) => {
-      setDone(reply.pending > 0 ? "Some confirmed learnings still need attention." : "Confirmed learnings are up to date.");
+      setDone(reply.tooLong > 0 ? `${reply.tooLong} confirmed learning(s) are too long to recover. Check the decision log and shorten the rule or its note before recovering again.` : reply.pending > 0 ? "Some confirmed learnings still need attention." : "Confirmed learnings are up to date.");
       await Promise.all([qc.invalidateQueries({ queryKey: learningKeys.all(id) }), qc.invalidateQueries({ queryKey: ["org", "shared-doc", "sharedprofile.md"] }), qc.invalidateQueries({ queryKey: ["org", "principal"] })]);
     },
     onError: () => setDone("Couldn't recover confirmed learnings. Try again."),

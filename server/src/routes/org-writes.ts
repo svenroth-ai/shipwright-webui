@@ -38,6 +38,7 @@ export interface OrgWriteActionsDeps {
   leadsRoot: string;
   leadwrightCheckoutRoot?: string;
   operatorGuard?: MiddlewareHandler;
+  runOperatorCli?: typeof runLeadwrightOperatorCli;
   lstatSync?: OrgFileWriteDeps["lstatSync"];
   withDecisionsLock?: OrgFileWriteDeps["withDecisionsLock"];
   now?: () => Date;
@@ -93,7 +94,7 @@ export function registerOrgWriteActions(app: Hono, deps: OrgWriteActionsDeps): v
       let recovered = false;
       await deps.operatorGuard(c, async () => {
         try {
-          const outcome = await runLeadwrightOperatorCli(deps.leadwrightCheckoutRoot, ["learning", "reconcile", leadId, "--stdin"],
+          const outcome = await (deps.runOperatorCli ?? runLeadwrightOperatorCli)(deps.leadwrightCheckoutRoot, ["learning", "reconcile", leadId, "--stdin"],
             { leadsRoot, requiredCommandUsage: "learning reconcile <id> --stdin" });
           recovered = outcome.kind === "ok" && outcome.reply.id === leadId && outcome.reply.pending === 0;
         } catch { /* the decision is already durable; recovery is retryable */ }

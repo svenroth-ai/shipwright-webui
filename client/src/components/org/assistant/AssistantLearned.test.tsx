@@ -67,7 +67,7 @@ describe("AssistantLearned — Mark as reviewed (WU 10)", () => {
     expect(screen.queryByTestId("assistant-learned-folded-1")).toBeNull();
     // Nothing folds by itself.
     expect(fold).not.toHaveBeenCalled();
-    expect(screen.getByText(/separate skill editor/)).toHaveTextContent("Put deterministic rules in code.");
+    expect(screen.getByText(/You can create a skill from confirmed learnings/)).toBeVisible();
 
     const button = screen.getByTestId("assistant-fold") as HTMLButtonElement;
     expect(button.disabled).toBe(false);

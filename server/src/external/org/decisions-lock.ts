@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 /*
  * external/org/decisions-lock.ts — the FR-04.28 cross-process lock contract
  * + the decision-log transfer format (opaque, header-delimited blocks — see
@@ -107,11 +108,20 @@ export function findLoggedEntry(
   return entries.find((e) => e.timestamp === timestamp && e.leadId === leadId);
 }
 
-/** Show the shortest unique prefix, at least eight hex digits, while retaining the full id. */
+/** Show the shortest unique prefix, accounting for the display aliases of historical decisions too. */
 export function shortDecisionId(id: string, entries: readonly LoggedEntry[]): string {
+  const candidates = entries.map(entry => {
+    const reference = /^## (ADR-\d+|D[0-9A-F]{32}) /.exec(entry.block)?.[1];
+    const old = entry.block.split("\n").slice(1, 3).map(row => /^<!-- proposal: ([0-9a-f]{32}) -->\r?$/.exec(row)?.[1]).find(Boolean);
+    const fallback = "D" + createHash("sha256").update(`${reference} ${entry.timestamp} ${entry.leadId}`).digest("hex").slice(0, 32).toUpperCase();
+    return { current: entry.decisionId !== undefined, alias: entry.decisionId ?? (old ? "D" + old.toUpperCase() : fallback), fallback };
+  });
+  for (const candidate of candidates) {
+    if (!candidate.current && (candidate.alias === id || candidates.some(other => other !== candidate && other.alias === candidate.alias))) candidate.alias = candidate.fallback;
+  }
   for (let length = 9; length < id.length; length++) {
     const prefix = id.slice(0, length);
-    if (!entries.some((entry) => entry.decisionId && entry.decisionId !== id && entry.decisionId.startsWith(prefix))) return prefix;
+    if (!candidates.some(candidate => candidate.alias !== id && candidate.alias.startsWith(prefix))) return prefix;
   }
   return id;
 }

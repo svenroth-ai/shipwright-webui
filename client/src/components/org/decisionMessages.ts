@@ -7,6 +7,8 @@ import type { EntryStatus } from "./DecisionEntryRow";
 
 export const LINE_PROBLEMS: Record<string, string> = {
   line_empty: "The line is empty. Write the line you want in the log.",
+  line_learning_too_long: "The learning and optional note are too long together. Shorten the wording or remove the note, then approve again.",
+  line_learning_label_invalid: "The learning scope or priority could not be read. Correct the learning before approving.",
   line_too_long: "The line is too long. Shorten it (2000 characters at most).",
   line_contains_quote: "Your line repeats a quote from the lead. Quotes never go into the log - rewrite it in your own words.",
   edit_not_supported: "This entry has no editable line.",

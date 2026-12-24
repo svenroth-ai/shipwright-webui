@@ -169,7 +169,7 @@ export function registerLearningFoldRoute(app: Hono, deps: LearningFoldRouterDep
     const outcome = await run(deps.leadwrightCheckoutRoot, args,
       { leadsRoot: deps.leadsRoot, requiredCommandUsage: "learning reconcile <id> --stdin" });
     const read = answerCliOutcome(c, outcome, args, (reply) =>
-      isCount(reply.promoted) && isCount(reply.pending) ? { promoted: reply.promoted, pending: reply.pending } : null,
+      reply.id === id && isCount(reply.promoted) && isCount(reply.pending) && isCount(reply.tooLong) && Number(reply.tooLong) <= Number(reply.pending) ? { promoted: reply.promoted, pending: reply.pending, tooLong: reply.tooLong } : null,
       { ...LEARNING_ANSWER, write: true });
     return read.ok ? c.json(read.value, 200) : read.response;
   });
