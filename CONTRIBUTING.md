@@ -83,7 +83,8 @@ existing runtime versions in place. The runtime is reused for an unchanged
 revision pair. Fetch or preparation failure stops deployment before the server
 swap and preserves the previous installation receipt. Missing optional siblings
 still allow WebUI startup. An explicit trusted prebuilt installation supplied
-through `SHIPWRIGHT_LEADWRIGHT_CHECKOUT` skips automatic preparation and its
+through `SHIPWRIGHT_LEADWRIGHT_CHECKOUT` (environment or WebUI root `.env.local`)
+skips automatic preparation and its
 network fetch. For that installation, `LEADWRIGHT_SKILL_CHECK_ROOT` can name its
 installed checker when it is elsewhere. Setup runs in a same-origin browser on a loopback listener.
 

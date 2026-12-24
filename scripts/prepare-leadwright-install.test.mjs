@@ -127,6 +127,19 @@ test("archive deployment reuses exact runtimes and leaves dirty or ahead sibling
       else process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT = override;
     }
 
+    write(webui, ".env.local", 'SHIPWRIGHT_LEADWRIGHT_CHECKOUT="synthetic custom"\nUNRELATED_TEST_SETTING=private\n');
+    assert.equal(prepareLeadwrightInstall(webui, () => assert.fail("file override fetched")), false);
+    assert.equal(readFileSync(manifest, "utf8"), receipt);
+    assert.equal(process.env.UNRELATED_TEST_SETTING, undefined);
+    try {
+      process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT = "";
+      assert.throws(() => prepareLeadwrightInstall(webui, () => { throw new Error("synthetic fetch"); }), /Could not fetch and verify/);
+      assert.equal(readFileSync(manifest, "utf8"), receipt);
+    } finally {
+      delete process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT;
+    }
+    write(webui, ".env.local", "");
+
     git(remote, "update-ref", "-d", "refs/heads/main");
     assert.throws(() => prepareLeadwrightInstall(webui, fetch), /Could not fetch and verify/);
     assert.equal(readFileSync(manifest, "utf8"), receipt);

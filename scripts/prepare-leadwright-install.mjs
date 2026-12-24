@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 
 function command(executable, args, cwd, options = {}) {
   const run = spawnSync(executable, args, { cwd, encoding: "utf8", windowsHide: true, timeout: 180_000, ...options });
@@ -90,8 +91,18 @@ function buildRuntime(directory) {
   }
 }
 
+function explicitCheckout(webuiRoot) {
+  if (process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT !== undefined) return process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT;
+  try {
+    return parseEnv(readFileSync(path.join(webuiRoot, ".env.local"), "utf8")).SHIPWRIGHT_LEADWRIGHT_CHECKOUT;
+  } catch (error) {
+    if (error.code === "ENOENT") return undefined;
+    throw new Error("Could not read the WebUI deployment configuration. Check .env.local and retry production startup.");
+  }
+}
+
 export function prepareLeadwrightInstall(webuiRoot, fetch = command) {
-  if (process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT) {
+  if (explicitCheckout(webuiRoot)) {
     console.log("Using the explicit Leadwright checkout; automatic runtime preparation skipped.");
     return false;
   }
