@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-24-chat-reconnect-test-race",
+  "date": "2026-12-24",
+  "section": "Iterate - bug: reconnect test race",
+  "title": "A test that releases a deferred answer waits for the question, not for a fixed time",
+  "context": "The server test for a refusal that arrives after a message started the chat failed once in CI on pull request 835 with release is not a function: it waited a fixed 40 ms and assumed the reconnect had asked who holds the session by then.",
+  "decision": "The test resolves a promise when the session holder is asked and waits for that before it sends the message and releases the answer.",
+  "consequences": "The test is deterministic on a slow machine. Four other tests use a deferred callback assigned inside a later-called function; none waits a fixed time, so they stay as they are.",
+  "rationale": "The root cause is the assumption about timing, not the length of the wait; a longer wait would only make the failure rarer.",
+  "rejected": "Raising the fixed wait; retrying the test in CI.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "server/src/chat/chat-reconnect-safety.test.ts",
+  "kind": "finished-work",
+  "supersedes_none": true
+}

@@ -215,9 +215,11 @@ describe("a change belongs to a process", () => {
     const { h, at } = world("t1");
     const n = await before(h, at, { t1: null }, true);
     let release!: (pid: number) => void;
-    const s = after(h, at, true, { sessionHolder: () => new Promise<number>((r) => { release = r; }) });
+    let asked!: () => void;
+    const asking = new Promise<void>((r) => { asked = r; });
+    const s = after(h, at, true, { sessionHolder: () => new Promise<number>((r) => { release = r; asked(); }) });
     const done = s.run();
-    await pause();
+    await asking; // not a fixed wait: on a slow machine the reconnect had not asked yet and there was nothing to release
     await sendAs(s.mgr, "t1", { type: "send", text: "hi" }); // the reconnect is still asking who holds the session
     release(4711);
     await done;

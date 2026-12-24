@@ -1,0 +1,49 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-24-chat-reconnect-test-race",
+    "date": "2026-12-24",
+    "unit": {
+      "status": "passed",
+      "passed": 16193,
+      "skipped": 56,
+      "total": 16249
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "not_run"
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "n/a",
+      "reason_code": "trivial-auto"
+    },
+    "surface_verification": {
+      "surface": "none",
+      "runner": "",
+      "exit_code": 0,
+      "tests_run": 0,
+      "evidence_path": "",
+      "timestamp": "2026-12-24T18:15:56.521Z",
+      "attempts": 0,
+      "justification": "Test-only change in one server unit test; no product code, route or screen is touched."
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-24-chat-reconnect-test-race",
+    "commit": "183577db7cda3bd31150f056d01f8497ad95059a",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
