@@ -72,6 +72,16 @@ A Claude that was talked into sending can make the operator's own browser show a
 - Ran: yes (opus plan reviewer). Verdict revise, 4 high, 6 medium, 3 low. All integrated above: admission only after success; network/device paths refused before any file system call; guard matcher widened and tested; feed row of its own; pure mapper with two committing callers; raw input, caps, `measure()`; unambiguous key; delete hook in the delete handler; lazy thumbnails; refusal answers `no-store`; restart test. Made moot by the copy: eviction of an allowlist, memory store shares. Not taken: signed token (no list exists any more).
 - External plan review (glm, openai): revise; same themes (eviction, success semantics, cache lifetime, restart test, shared extraction); all integrated or moot. Task access: the chat routes have no per-user authorisation by design (single operator, network boundary); unchanged here.
 
+## After the code review (pin 25e2c53d1, verdict reject; binding)
+1. **Deleting a project removes the picture folders of its tasks.** The cascade that deletes a project's tasks (`core/cascade-delete-project-tasks.ts`, wired in `index.ts`) removes each doomed task's picture folder, best effort. The project is deleted BEFORE the cascade runs, so the folder must be resolved before that or built from the project id through `centralDataDir`; a call that resolves to nothing is a defect. Test: project delete leaves no `chat-pictures/<taskId>` folder.
+2. **History never evicts.** A copy made while rebuilding the earlier conversation or an older page is stored only when it fits under the task limit; it removes nothing. Only a LIVE copy may remove the oldest files. After the copy loop the already-stored slots are checked again, so no item names a file that is gone. Test: folder at the limit, older page with a missing old picture, the newest stored picture survives and the old one shows as a name line.
+3. **Tests that prove their titles:** the folder is gone directly after `removeTask` behind a write under way; a task deleted while a write waits in the queue stores nothing (the re-check inside the queue is reached); a tiny time budget returns name lines and the next rebuild finds the stored copy.
+4. **A failed load is forgotten when the chat becomes ready again after a reconnect**, so a picture that failed while the server restarted is asked for once more.
+5. **Each picture button has its own accessible name:** "Open image <file name>" for sent pictures, "Returned picture <n>" for returned ones.
+6. **Windows device names are refused by the string check:** any path segment whose base name (before the first dot, trailing dots and spaces removed, any letter case) is CON, PRN, AUX, NUL, COM1-9 or LPT1-9; both test lists contain them.
+7. Cheap: resolve the task's folder once per `resolvePictures` call instead of per picture.
+Wording for the decision record: no network path is ever READ; a local link that leads to a share is resolved once before the second check refuses it.
+
 ## Out of scope
 - Pictures in user messages that came from another device (image blocks in a user line): noted as a follow-up; the store of part B can carry them.
 - Sent files that are not pictures (PDF, HTML, Markdown): shown as a name line only, not opened.

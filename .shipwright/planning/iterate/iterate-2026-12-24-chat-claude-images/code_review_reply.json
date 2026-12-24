@@ -1,0 +1,49 @@
+{
+  "reviewed_commit": "25e2c53d1b933b1c62a8a3fade77190b38607e62",
+  "verdict": "reject",
+  "review": [
+    {
+      "severity": "medium",
+      "title": "Deleting a project leaves the picture folders of all its tasks on disk, and nothing can remove them later",
+      "finding": "Pictures are removed only by DELETE /api/external/tasks/:id. DELETE /api/projects/:id deletes the project's tasks through cascadeDeleteProjectTasks, which clears pty, scrollback and snapshot but never calls removeChatPictures. That module's header says it mirrors the single-task DELETE and that the delete is the authoritative privacy boundary. After a project delete, <registryDir>/projects/<id>/chat-pictures/<taskId>/ stays (up to 200 MB per task: screenshots and copies of files from outside the project). The task rows are gone, so no later action can reach the folders. I found no other code under server/src that removes projects/<id>. Existing `pastes` folders appear to have the same gap, but this change adds a new and larger store with an explicit 'removed with the task' promise.",
+      "evidence": "server/src/core/cascade-delete-project-tasks.ts:14-19,52-84; server/src/index.ts:403-411; server/src/routes/projects.ts:156-161; server/src/external/tasks/lifecycle.ts:182-191 (the only removeChatPictures caller)",
+      "suggestion": "Add a best-effort picture removal per doomed task to the cascade, wired in index.ts, with a test. Trap: projectManager.delete(id) runs BEFORE the cascade, so centralPicturesDir(task, getAll) no longer finds the project and returns null. Calling removeChatPictures(row) there would silently do nothing. Resolve the folders before the project is deleted, or build the path from the project id via centralDataDir."
+    },
+    {
+      "severity": "medium",
+      "title": "At the 200 MB limit, a rebuild or an older page evicts the newest pictures to restore old ones, and a sent picture can be lost for good",
+      "finding": "makeRoom evicts by file mtime, which is the time the copy was made, not the picture's place in the conversation. When a rebuild or an older page finds an old picture missing (evicted earlier), it copies it again. That copy gets a fresh mtime, and the copies with the oldest mtime go, which can be the newest pictures of the conversation. Two consequences. (1) resolvePictures decides 'already stored' for every slot before any copy runs, so a copy made in the same pass can delete a file that another slot has already reported: the item is sent out naming a file that no longer exists. (2) Returned pictures can always be made again from the session log. A sent picture whose scratch original is gone cannot, so scrolling back through old screenshots can permanently delete a picture Claude sent. This only happens for tasks at the limit (for example about 25 sent files of 8 MB, or a very screenshot-heavy task).",
+      "evidence": "server/src/chat/chat-pictures.ts:104-120 (mtime order), :132; server/src/chat/chat-picture-resolve.ts:19-28 (has() for all slots first, then copies); server/src/chat/chat-older-route.ts:86",
+      "suggestion": "Let history copies store only when there is room and never evict (live copies may evict). Alternatively, evict 'result' pictures before 'sent' ones; the kind would have to be recoverable from the name or a subfolder. In either case re-check has() for the already-stored slots after the copy loop. Add a test: folder at the limit, older page with a missing old picture, the newest stored picture must survive."
+    },
+    {
+      "severity": "low",
+      "title": "Two race tests pass with the protection they name removed",
+      "finding": "(a) 'removeTask removes the folder, also after a write that is under way' never checks the folder after the first removeTask plus `await writing`. It stores again, removes again, and only then asserts. If removeTask did not wait for the queue and the write recreated the folder, the second removal would hide it. (b) 'a task deleted while the copy waits' deletes the task while readSource is still awaiting, so store() returns null at its first dirOf() check. The re-check inside the queue (line 128), which covers a delete while the job is queued, is never reached and could be removed with all tests green. The time budget of resolvePictures (budgetMs / stopped) has no test in the changed test files either.",
+      "evidence": "server/src/chat/chat-pictures.test.ts 'removeTask removes the folder, also after a write that is under way' and 'stores nothing without a folder, for an unknown task, and for a task deleted while the copy waits'; server/src/chat/chat-pictures.ts:124-128; server/src/chat/chat-picture-resolve.ts:30-44",
+      "suggestion": "(a) Assert existsSync(folder) === false directly after `await writing`. (b) Use storeResultImage, which reaches the queue synchronously, behind another queued write, then delete the task and expect null and no file. (c) Add a test with a tiny budgetMs: the conversation is returned with name lines, and the next rebuild finds the stored copy."
+    },
+    {
+      "severity": "low",
+      "title": "One failed load turns a picture into a name line until the row is mounted again",
+      "finding": "useFailed keeps failed addresses for the life of the component, and the row key `sent:<id>` is stable, so a reconnect with a fresh snapshot does not clear it. Because thumbnails are lazy, a picture scrolled into view while the server restarts or the phone is offline fails once and then reads as 'a file without a picture' (or 'A picture was here.') although the file is stored. The user's own images behave the same way (SentImage), so this follows an existing pattern, but lazy loading makes it more likely here because the request is made at scroll time.",
+      "evidence": "client/src/components/chat/ChatSentFiles.tsx:17-20,26-29,50-57; client/src/components/chat/chatGroups.ts:55; client/src/components/chat/ChatRows.tsx:27-31",
+      "suggestion": "Clear the failed set when the chat becomes ready again after a reconnect (ChatRow already receives `ready`). A real 404 simply fails once more."
+    },
+    {
+      "severity": "low",
+      "title": "All picture buttons have the same accessible name",
+      "finding": "The trigger button has the fixed aria-label 'Open image', which overrides the alt text of the image inside it. The new `label` (the file name) therefore never reaches a screen reader on the thumbnail. A row of up to 8 sent pictures reads as 'Open image' eight times.",
+      "evidence": "client/src/components/chat/ChatImageViewer.tsx:26-27",
+      "suggestion": "Use aria-label={label ? `Open image ${label}` : 'Open image'}, and number the returned pictures ('Returned picture 2')."
+    },
+    {
+      "severity": "low",
+      "title": "Windows device names pass the path string check",
+      "finding": "isPlainLocalPath accepts C:\\x\\NUL, C:\\x\\COM1 or C:\\x\\CON.png. On Windows versions that map such names to devices in any folder, realpath() would open the device before anything refuses it. The spec states that no device path is ever opened. No content can leak, because isFile() and the magic bytes still apply. I could not run this, so whether realpath rejects or blocks on such a name is unverified, and behaviour differs between Windows 10 and 11.",
+      "evidence": "server/src/chat/chat-pictures.ts:44-48,72-76; the path lists in chat-pictures.test.ts and chat-pictures.paths.test.ts contain no reserved name",
+      "suggestion": "On win32 also refuse any path segment whose base name (before the first dot, trailing spaces and dots removed) is CON, PRN, AUX, NUL, COM1-9 or LPT1-9, and add these to both test lists."
+    }
+  ],
+  "summary": "Rejected for the two medium findings: project deletion leaves picture folders behind, and eviction at the 200 MB limit can lose a sent picture for good. Both are small fixes. This was a read-only review: no tests, type check or browser were run.\n\nChecked in the code and found sound:\n- Admission: exact tool name, only a running call with a non-error result; subagent assistant lines are ignored live and sidechain lines in history; crafted text cannot create a job.\n- Live and rebuild use the same session uuid (task.sessionUuid) and the same shared extraction, so keys and index alignment agree.\n- Raw input is read before the budget can stub it.\n- The read is bounded to the size taken from the handle, so a growing file is safe; a FIFO cannot hang the open.\n- The base64 length bound is correct.\n- The queue serialises writers and removal, and a single-task delete cannot regrow the folder.\n- The guard exemption is limited to the exact GET shape, and refusals are uniform 404 no-store.\n- The paste route keeps its checks and headers.\n- turnFinished, cutNow and the re-judge comparison are not affected by pictures.\n- The older route strips the job list from its answer.\n- The auto-scroll dependency accepts the new string value, thumbnails have a fixed box, there is no motion, and the new source files are under 300 lines.\n\nAccepted by the spec, not findings:\n- A local link to a network share is contacted by realpath before the second string check refuses it, so 'no network path is ever opened' holds for reading, not for resolving. Word the decision record accordingly.\n- Pictures beyond the 8th are only counted.\n\nMinor, not raised as a finding: has() does up to 4 synchronous stat calls per picture and resolves the task folder each time. That is fine for normal windows; resolving the folder once per resolvePictures call would be cheaper.\n\nNot verified: whether the real SendUserFile tool can also be given relative paths. Those would always show as a name line."
+}

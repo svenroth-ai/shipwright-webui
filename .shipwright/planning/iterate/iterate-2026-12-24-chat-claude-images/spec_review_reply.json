@@ -1,0 +1,164 @@
+{
+ "stage": "spec-compliance",
+ "reviewed_commit": "25e2c53d1b933b1c62a8a3fade77190b38607e62",
+ "verdict": "PASS",
+ "findings": [
+  {
+   "severity": "low",
+   "title": "The time limit on history copies is not in the spec",
+   "detail": "The spec allows 'name only' after a failed copy or beyond 40 copies. The code adds a time limit. On a slow disk a still existing picture shows as a name line, and a returned one as 'A picture was here.', until the next rebuild. No criterion fails in normal operation, and it keeps the existing history limit intact. Record it in the decision record.",
+   "evidence": "server/src/chat/chat-picture-resolve.ts:38-44; chat-older-route.ts:86"
+  },
+  {
+   "severity": "low",
+   "title": "Returned pictures above about 3 MB cannot arrive live",
+   "detail": "The existing 4 MB limit per stdout line drops a tool result whose base64 exceeds it, so the 8 MB picture limit is not reachable for live returned pictures; the 2 MB history window limits the rebuild in the same way. This behaviour predates the change, and the spec measured a maximum of 680 000 characters. Name it in the decision record's limits.",
+   "evidence": "server/src/chat/chat-limits.ts:14; server/src/chat/chat-process.ts:115; server/src/chat/chat-history-load.ts:18"
+  },
+  {
+   "severity": "info",
+   "title": "Small additions beyond the spec's text, all needed or harmless",
+   "detail": "The auto-scroll dependency now counts 'sent' rows, because those rows arrive after their step. Leftover .tmp files are cleaned up when room is made. Blank lines were removed in fake-claude.mjs.",
+   "evidence": "client/src/components/chat/ChatFeed.tsx:100; server/src/chat/chat-pictures.ts:108"
+  }
+ ],
+ "summary": "All four criteria and every listed design point are implemented as specified, checked by reading the code at the pin. The six reported deviations are either the specified behaviour or acceptable. No missing or wrong behaviour that would block; two low findings belong in the decision record. Tests were read, not run. The diff matches the disk where files were opened; the pin itself could not be confirmed without git.",
+ "design_point_citations": [
+  {
+   "criterion_or_design_point": "Criterion 1: sent pictures shown with caption, after reload and restart, open large",
+   "evidence": "server/src/chat/chat-reducer.ts:190-192; server/src/chat/chat-history-retry.ts:119; client/src/components/chat/ChatSentFiles.tsx:24; tests chat-picture-flow.test.ts (new manager finds stored pictures after the originals are gone), client/e2e/flows/chat-pictures.spec.ts",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Criterion 2: non-picture, too large or missing file is one name line",
+   "evidence": "server/src/chat/chat-pictures.ts:72; server/src/chat/chat-picture-resolve.ts:46-52; client/src/components/chat/ChatSentFiles.tsx:40",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Criterion 3: returned picture in the step detail, otherwise 'A picture was here.'",
+   "evidence": "client/src/components/chat/StepDetail.tsx:62,74; client/src/components/chat/ChatSentFiles.tsx:49",
+   "status": "met (see the low finding on result lines over 4 MB)"
+  },
+  {
+   "criterion_or_design_point": "Criterion 4: unnamed or non-picture request answered like a missing picture",
+   "evidence": "server/src/chat/chat-picture-route.ts:18-31; server/src/chat/chat-picture-route.test.ts",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Admission only after success (live and history)",
+   "evidence": "server/src/chat/chat-reducer.ts:190 (status running); server/src/chat/chat-picture-calls.ts:38-45 (!isError); server/src/chat/chat-history.ts:128-138",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Raw input and caps (20 files, name 200, caption 2000)",
+   "evidence": "server/src/chat/chat-picture-calls.ts:8-9,27-35; chat-history.ts:124 keeps the raw input when the item's is dropped; live input is neither clipped by the parser (chat-protocol.ts:131) nor stubbed while running (chat-budget.ts:85)",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Path string check before any file system call and again after realpath; one handle",
+   "evidence": "server/src/chat/chat-pictures.ts:44,72-91; chat-pictures.paths.test.ts",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Central folder, never in a repository, also for shared projects",
+   "evidence": "server/src/chat/chat-pictures.ts:28-36 (shared forced to false, resolved through terminal/data-target.ts:42 and core/project-data-dir.ts); server/src/chat/chat-wiring.ts:89",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Key derivation; empty tool-use id stores nothing",
+   "evidence": "server/src/chat/chat-pictures.ts:38-41",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Limits 8 MB / 200 MB, oldest first, temp file + rename, serialised per task",
+   "evidence": "server/src/chat/chat-pictures.ts:20,95,104,123-143",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Folder removed on task DELETE, not on close",
+   "evidence": "server/src/external/tasks/lifecycle.ts:181,191; chat-picture-lifecycle.test.ts",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Pure mapHistory; exactly two committing callers, before items are handed on; at most 40 new copies",
+   "evidence": "server/src/chat/chat-history.ts:262-268; chat-history-retry.ts:119; chat-older-route.ts:86; chat-picture-resolve.ts:11 (a search finds no third caller)",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Live order: result patch first, second patch when the copies settle",
+   "evidence": "server/src/chat/chat-reducer.ts:191-192; chat-picture-live.ts:20",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "measure() counts the new fields",
+   "evidence": "server/src/chat/chat-budget.ts:29-30",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Shared image-block extraction; resultPictures one entry per block, null when not stored",
+   "evidence": "server/src/chat/chat-picture-calls.ts:19; chat-protocol.ts:147; chat-history.ts:137; chat-picture-resolve.ts:50",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "One route with path guard; every refusal 404, no body, no-store; shared serving code",
+   "evidence": "server/src/chat/chat-picture-route.ts:18-31; chat-image-serve.ts:18; chat-image-check.ts:19-27 (realPathGuard)",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Guard widened to exactly the new GET shape",
+   "evidence": "server/src/chat/chat-guard.ts:32; chat-picture-route.ts:13-16; guard cases in chat-picture-route.test.ts",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Feed row of its own; also in older pages",
+   "evidence": "client/src/components/chat/chatGroups.ts:55; ChatRows.tsx:71",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Lazy thumbnails, fixed box, 8 + '+N', caption, name line",
+   "evidence": "client/src/components/chat/ChatSentFiles.tsx:13,24-45; ChatImageViewer.tsx (lazy, async, 96x96); client/src/styles/chat-detail.css",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "chat-session.ts (299) and chat-manager.ts (296) untouched; files under 300 lines",
+   "evidence": "neither file is in the diff; line counts on disk: largest touched files fake-claude.mjs 298, chat-protocol.ts 281, chat-reducer.ts 275",
+   "status": "met"
+  },
+  {
+   "criterion_or_design_point": "Mini-plan tests present and tagged",
+   "evidence": "chat-pictures.test.ts, chat-pictures.paths.test.ts, chat-picture-route.test.ts, chat-picture-flow.test.ts, chat-picture-lifecycle.test.ts, ChatSentFiles.test.tsx, e2e/flows/chat-pictures.spec.ts; each test carries @covers FR-01.86, the e2e tests also @FR-01.86",
+   "status": "met (read, not run)"
+  },
+  {
+   "criterion_or_design_point": "Deviation 1: a rebuild stops waiting for copies after the time limit",
+   "evidence": "server/src/chat/chat-picture-resolve.ts:38-44; chat-older-route.ts:86",
+   "status": "accepted: addition beyond the spec, see finding 1"
+  },
+  {
+   "criterion_or_design_point": "Deviation 2: playwright.config.ts lists the new spec",
+   "evidence": "client/playwright.config.ts mobile-chromium and tablet-touch testMatch",
+   "status": "accepted: required by mini-plan step 6"
+  },
+  {
+   "criterion_or_design_point": "Deviation 3: folder junction in the link test; one route link test can skip",
+   "evidence": "chat-pictures.test.ts 'follows a link to a picture and refuses a link to something else'; chat-picture-route.test.ts ctx.skip()",
+   "status": "accepted: both link cases of step 2 are covered; the skipped route test is not one the mini-plan names"
+  },
+  {
+   "criterion_or_design_point": "Deviation 4: deleting a project keeps the picture folders",
+   "evidence": "iterate spec line 23 names only the task delete handler",
+   "status": "accepted: within the spec"
+  },
+  {
+   "criterion_or_design_point": "Deviation 5: call and result in different older sections give no pictures",
+   "evidence": "iterate spec line 27: a call 'whose result lies outside the loaded window yields none'",
+   "status": "accepted: this is the specified behaviour"
+  },
+  {
+   "criterion_or_design_point": "Deviation 6: temp file + rename has no test of its own",
+   "evidence": "implemented at chat-pictures.ts:134-139; mini-plan step 2 does not list such a test",
+   "status": "accepted"
+  }
+ ],
+ "spec_citations": []
+}
