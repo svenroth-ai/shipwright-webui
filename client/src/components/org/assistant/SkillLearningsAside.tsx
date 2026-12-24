@@ -3,7 +3,7 @@
  * beside the skill editor (FR-01.81): read and copy only, so the operator can
  * work them into the skill. A failed read never blocks editing.
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { cliErrorText } from "../../../lib/assistantApi";
@@ -12,7 +12,7 @@ import { fetchLearningList, learningKeys } from "../../../lib/learningsApi";
 
 const muted = "text-[12px] text-[var(--color-muted,#6b7280)]";
 
-export function SkillLearningsAside({ assistantId }: { assistantId: string }) {
+export function SkillLearningsAside({ assistantId, before }: { assistantId: string; before?: ReactNode }) {
   const [status, setStatus] = useState<{ line: number; text: string } | null>(null);
   const list = useQuery({
     queryKey: learningKeys.list(assistantId),
@@ -34,6 +34,7 @@ export function SkillLearningsAside({ assistantId }: { assistantId: string }) {
       data-testid="skill-learnings"
       className="flex max-h-[28vh] shrink-0 flex-col gap-2 overflow-auto border-t border-[var(--color-border,#e0dbd4)] p-3 [&>*]:shrink-0 md:max-h-none md:w-[300px] md:border-l md:border-t-0"
     >
+      {before}
       <h3 className="m-0 text-[12px] font-semibold">Learnings awaiting review</h3>
       {list.isPending && <p className={muted} role="status">Reading the learnings…</p>}
       {list.isError && <p className={muted} data-testid="skill-learnings-error">Couldn't read the learnings: {cliErrorText(list.error)}</p>}
