@@ -36,6 +36,7 @@ export interface SkillWriteCheckView {
 export interface SkillWriteView {
   hash: string;
   changed: boolean;
+  backupDirectory?: string;
   warnings: SkillWriteWarningView[];
   check: SkillWriteCheckView;
 }
@@ -57,6 +58,8 @@ const UNKNOWN_OUTCOME =
   "The answer did not arrive, and the file does not show your text. Your draft is kept: wait a moment, then save again (a file that changed meanwhile is reported, not overwritten).";
 
 const REASON_TEXT: Record<string, string> = {
+  "skill-backup-unavailable": "Leadwright could not make a private backup beside this skill. Use a local skill folder outside Git, or have the operator exclude its backup folder from Git.",
+  "skill-backup-changed": "the skill or its backup changed. Check the backup again.",
   "skill-md-too-large": "the SKILL.md would be larger than Leadwright accepts (128 KiB)",
   "skill-md-not-utf8": "the SKILL.md on disk, or the new text, is not valid UTF-8; if the file is the cause, save it as UTF-8 in another editor first",
   "skill-md-linked": "the SKILL.md is a link to another file, which Leadwright does not overwrite",
@@ -82,7 +85,8 @@ export function skillSaveErrorText(err: unknown): string {
   if (err.code === "busy") return "Leadwright is busy with another change; try again in a moment";
   if (err.code === "denied" && !reason) return "Leadwright did not accept the Command Center's operator secret";
   if (err.code === "body_too_large") return REASON_TEXT["skill-md-too-large"];
-  if (err.code === "usage") return NEEDS_UPDATE;
+  if (err.code === "usage" || err.code === "skill_backup_update_needed") return "Update Leadwright to a version with private skill backups.";
+  if (err.code === "timeout") return "The backup result is unknown. Check the backup again before trying another restore.";
   return cliErrorText(err);
 }
 
@@ -102,6 +106,29 @@ async function afterUnknownOutcome(id: string, sent: { skill: string; text: stri
   const now = await loadSkillMd(id).catch(() => null);
   if (now && now.skill === sent.skill && now.text === sent.text) return { kind: "unconfirmed" };
   throw new Error(UNKNOWN_OUTCOME);
+}
+
+export interface SkillBackupView {
+  skill: string;
+  affected: string[];
+  backupDirectory: string;
+  token: string | null;
+}
+
+export async function skillBackup(id: string, request: { action: "status" } | { action: "restore"; token: string }): Promise<SkillBackupView> {
+  const response = await fetch(`${skillUrl(id)}/backup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) {
+    const error = await decodeApiError(response);
+    if (request.action === "restore" && (error.payload.outcomeUnknown === true || error.payload.applied === true))
+      throw new Error("The restore result could not be confirmed. Check the backup again before trying anything else.");
+    throw new Error(skillSaveErrorText(error));
+  }
+  return await response.json() as SkillBackupView;
 }
 
 /**

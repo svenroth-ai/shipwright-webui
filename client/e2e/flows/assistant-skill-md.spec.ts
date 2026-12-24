@@ -78,10 +78,10 @@ const SAVED = {
   },
 };
 
-async function open(page: Page) {
+async function open(page: Page, loadTimeout = 5000) {
   await page.goto("/org/assistants/planner");
   await page.getByTestId("assistant-skillmd-edit").click();
-  await expect(page.getByTestId("md-editor-raw")).toHaveValue(/Content planner/);
+  await expect(page.getByTestId("md-editor-raw")).toHaveValue(/Content planner/, { timeout: loadTimeout });
 }
 
 /** Type at the end of the heading line, with the keyboard. */
@@ -171,7 +171,9 @@ test.describe("Edit SKILL.md (FR-01.81)", () => {
   });
 
   // @covers FR-01.81
-  test("real Leadwright: one typed change reaches the file and no other byte moves", async ({ page }) => {
+  test("real Leadwright: saves and restores the original skill bytes", async ({ page }) => {
+    // Native Windows ACL checks, contract checks and two CLI writes in this flow.
+    test.setTimeout(180_000);
     test.skip(!cli || !existsSync(cli), "set SHIPWRIGHT_LEADWRIGHT_CHECKOUT to run against the real Leadwright CLI");
     // Outside the leads folder: Leadwright refuses a secrets folder inside it.
     base = mkdtempSync(path.join(tmpdir(), "sw-e2e-skill-"));
@@ -186,13 +188,19 @@ test.describe("Edit SKILL.md (FR-01.81)", () => {
       windowsHide: true,
     });
 
-    await open(page);
+    await open(page, 30_000);
     await editHeading(page);
     await page.getByTestId("md-editor-review").click();
     await page.getByTestId("md-editor-save").click();
-    await expect(page.getByTestId("skill-saved")).toContainText("The skill file was saved.", { timeout: 60_000 });
+    await expect(page.getByTestId("skill-saved")).toContainText("The skill file was saved.", { timeout: 90_000 });
     const expected = Buffer.from(`﻿${SKILL_MD.replace("# Content planner", "# Content planner (weekly)")}`, "utf8");
     expect(readFileSync(skillMd).equals(expected)).toBe(true);
+    await expect(page.getByTestId("skill-saved")).toContainText(".leadwright-skill-backup-");
+    await page.getByText("Skill backup", { exact: true }).click();
+    await page.getByRole("button", { name: "Restore previous instructions" }).click({ timeout: 40_000 });
+    await page.getByRole("button", { name: "Restore instructions", exact: true }).click();
+    await expect(page.getByText("Previous instructions restored.")).toBeVisible({ timeout: 90_000 });
+    expect(readFileSync(skillMd)).toEqual(Buffer.from("﻿" + SKILL_MD));
   });
 });
 
@@ -201,6 +209,37 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
     test.use({ viewport: { width, height }, hasTouch: touch, isMobile: width === 390 });
     test.beforeEach(() => { removeLeadsPath(LEADS_ROOT); writeState(); });
     test.afterEach(() => removeLeadsPath(LEADS_ROOT));
+
+    test("shows the private backup location and confirms a guarded restore", async ({ page }, info) => {
+      const writes: Array<Record<string, unknown>> = [];
+      const directory = "C:/Synthetic/Skills/.env.leadwright-skill-backup-example";
+      await mockApi(page, writes, () => ({ ...SAVED, json: { ...SAVED.json, backupDirectory: directory } }));
+      const restoreCalls: string[] = [];
+      await page.route("**/api/org/leads/planner/skill/backup", (route) => {
+        const request = route.request().postDataJSON() as { action: string; token?: string };
+        if (request.action === "restore") restoreCalls.push(request.token ?? "");
+        return route.fulfill({ json: { skill: "planner", affected: ["planner", "writer"], backupDirectory: directory,
+          token: request.action === "status" && writes.length && !restoreCalls.length ? "b".repeat(64) : null } });
+      });
+      await open(page);
+      await expect(page.getByRole("region", { name: "Skill backup" })).toContainText(directory);
+      await editHeading(page);
+      await page.getByTestId("md-editor-review").click();
+      await page.getByTestId("md-editor-save").click();
+      await expect(page.getByTestId("skill-saved")).toContainText(directory);
+      await page.getByText("Skill backup", { exact: true }).click();
+      await expect(page.getByRole("button", { name: "Restore previous instructions" })).toBeVisible();
+      await page.screenshot({ path: info.outputPath("skill-backup-saved.png"), animations: "disabled" });
+      await page.getByRole("button", { name: "Restore previous instructions" }).click();
+      await expect(page.getByTestId("skill-backup-restore")).toContainText("every assistant");
+      await page.screenshot({ path: info.outputPath("skill-backup-confirm.png"), animations: "disabled" });
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      expect(restoreCalls).toHaveLength(0);
+      await page.getByRole("button", { name: "Restore previous instructions" }).click();
+      await page.getByRole("button", { name: "Restore instructions", exact: true }).click();
+      await expect(page.getByText("Previous instructions restored.")).toBeVisible();
+      expect(restoreCalls).toEqual(["b".repeat(64)]);
+    });
 
     test("adds optional formatting, previews and reviews exact instructions before save", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });

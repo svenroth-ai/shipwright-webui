@@ -64,6 +64,11 @@ export function AssistantSkillSaved({ result, onDismiss }: { result: SkillSaveRe
             <span>{warningText(w)}</span>
           </p>
         ))}
+      {result.kind === "saved" && result.view.backupDirectory && (
+        <p className="m-0 [overflow-wrap:anywhere]">
+          Previous instructions saved in <code>{result.view.backupDirectory}</code>. Open Skill backup to restore them.
+        </p>
+      )}
       {result.kind === "saved" && result.view.changed && <CheckResult check={result.view.check} />}
       <p className="m-0 text-[var(--muted)]">Nothing was committed; commit the skill folder yourself to keep a history.</p>
       <button type="button" className="self-start text-[12px] underline" onClick={onDismiss} data-testid="skill-saved-dismiss">

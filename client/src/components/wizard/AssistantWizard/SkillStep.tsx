@@ -114,8 +114,11 @@ export function SkillStep({
       blocker={choice?.kind === "folder" && !canNext ? "The skill folder must be an absolute path." : null}
     >
       <SkillPicker choice={choice} onPick={(c) => dispatch({ t: "pickSkill", choice: c })} assistants={assistants.filter((a) => a.skill !== "leadwright-observer")} />
-      {canNext && choice && <button type="button" className="btn-outline mt-3"
-        onClick={() => onTailor(choice.kind === "assistant" ? choice.skill : choice.folder.trim())}>Tailor a copy with Claude</button>}
+      {canNext && choice && <div className="mt-3">
+        <p className="aw-muted">Claude can use the instructions to draft a new skill. Extra files are not copied.</p>
+        <button type="button" className="btn-outline btn-row-level"
+          onClick={() => onTailor(choice.kind === "assistant" ? choice.skill : choice.folder.trim())}>Create a new skill from these instructions</button>
+      </div>}
     </WizardStep>
   );
 }

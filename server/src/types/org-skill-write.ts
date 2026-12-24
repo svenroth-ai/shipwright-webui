@@ -38,6 +38,7 @@ export interface SkillWriteView {
   hash: string;
   /** false: the file already held these bytes; nothing was written. */
   changed: boolean;
+  backupDirectory?: string;
   warnings: SkillWriteWarningView[];
   check: SkillWriteCheckView;
 }
