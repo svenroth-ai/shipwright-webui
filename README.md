@@ -174,7 +174,10 @@ cd server && npm start   # restart (stop the old one with Ctrl+C first)
 The production server runs the **compiled** output, so a `git pull` alone
 won't show new changes until you rebuild. A one-step rebuild + restart
 helper ships for both platforms — `scripts\start-server-production.ps1`
-(Windows) and `scripts/start-server-production.sh` (macOS / Linux).
+(Windows) and `scripts/start-server-production.sh` (macOS / Linux). On Windows,
+run the PowerShell launcher directly to fetch and fast-forward the latest
+trusted WebUI main before rebuilding. Local tracked changes or commits that
+prevent a fast-forward must be resolved first.
 See [guide §7](docs/guide.md#7-updating-the-command-center).
 
 ## Use it without Shipwright
