@@ -168,12 +168,14 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
           {interrupted && !running && <div className="chat-notice-line" data-testid="chat-turn-interrupted">This turn was interrupted</div>}
         </div>
       </div>
-      <ChatLiveBlock items={items} background={background} working={showWorking} step={showWorking ? liveStep(items, activity, compacting) : ""} turnStartedAt={turnStartedAt} clockSkew={clockSkew} />
-      {!isAtBottom && (
-        <button type="button" className="chat-jump" onClick={scrollToBottom} data-testid="chat-jump">
-          <ArrowDown size={14} aria-hidden="true" />Jump to latest
-        </button>
+      {!isAtBottom && ( /* above the block of what runs now, never over it */
+        <div className="chat-jump-anchor">
+          <button type="button" className="chat-jump" onClick={scrollToBottom} data-testid="chat-jump">
+            <ArrowDown size={14} aria-hidden="true" />Jump to latest
+          </button>
+        </div>
       )}
+      <ChatLiveBlock items={items} background={background} working={showWorking} step={showWorking ? liveStep(items, activity, compacting) : ""} turnStartedAt={turnStartedAt} clockSkew={clockSkew} />
     </div>
     </FeedDetachContext.Provider>
   );

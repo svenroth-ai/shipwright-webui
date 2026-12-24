@@ -139,6 +139,11 @@ test.describe("chat: the lines it did not know, and sending while it connects", 
       const feedTop = await page.getByTestId("chat-feed").evaluate((el) => el.scrollTop);
       await opener.click();
       await expect(page.getByTestId("chat-step-description")).toHaveText("Dev server");
+      const jump = page.getByTestId("chat-jump");
+      if (await jump.isVisible()) { // in place the reader left the end: the button stands above the status block, not on it
+        const [j, live] = [(await jump.boundingBox())!, (await page.getByTestId("chat-live").boundingBox())!];
+        expect(j.y + j.height).toBeLessThanOrEqual(live.y + 1);
+      }
       if (project() === "chromium") { // beside the panel the conversation stays as it was: no line opens, nothing scrolls
         const actLine = page.getByTestId("chat-activity").first().locator(".chat-act-line");
         await expect(actLine).toHaveAttribute("aria-expanded", "false");
