@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec Compliance",
+   "verdict": "pass",
+   "note": "Both ordered points are met and no criterion changes: the caption follows the pictures and precedes a file's name line; returned pictures carry a label. The two picture criteria hold as written (declared unchanged)."
+  },
+  {
+   "name": "Error Handling",
+   "verdict": "pass",
+   "note": "No new failure path: the label is rendered with the block it names, so a step without pictures shows neither; a picture that is gone keeps its note under the label."
+  },
+  {
+   "name": "Security Basics",
+   "verdict": "pass",
+   "note": "No new input, route, stored shape or markup source; caption and label are plain text nodes."
+  },
+  {
+   "name": "Test Quality",
+   "verdict": "pass",
+   "note": "Two added unit tests assert document order (pictures, caption, name line) and the label's wording by count and its absence without pictures; the existing tests keep their names."
+  },
+  {
+   "name": "Performance Basics",
+   "verdict": "pass",
+   "note": "One extra paragraph element per step detail with pictures."
+  },
+  {
+   "name": "Naming & Structure",
+   "verdict": "pass",
+   "note": "Change stays in ChatSentFiles.tsx (73 lines) and one CSS rule using the existing text colour token; the moved rules live in architecture_areas.md with a pointer under the unchanged headings."
+  },
+  {
+   "name": "Affected Boundaries",
+   "verdict": "pass",
+   "note": "None in code. Documentation: doc-sync, claude-md-lean and agent-doc-ceiling were run against the split and pass (140 + 5 tests); readers of architecture.md in the server read the update sections, not the moved ones."
+  },
+  {
+   "name": "Test Hygiene Probe",
+   "verdict": "pass",
+   "note": "scan_test_hygiene.py --diff: no findings. Both added tests carry @covers FR-01.86; one existing test gained one assertion, no rename."
+  }
+ ]
+}
