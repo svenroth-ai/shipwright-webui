@@ -47,8 +47,8 @@ describe("AssistantPage — the skill Edit (WU 9B, AS-14: a skill change always 
     const save = within(dialog).getByTestId("assistant-edit-save");
     expect(save).toHaveTextContent("Use /content-writer");
     fireEvent.click(save);
-    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
-    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ rev: 4, change: { skill: "content-writer" } });
+    await waitFor(() => expect(posts(calls).length > 0).toBe(true));
+    expect(posts(calls)[0]?.body).toEqual({ rev: 4, change: { skill: "content-writer" } });
     expect(calls.find((c) => c.url.includes("skill-check?"))?.url).toContain("target=writer");
   });
 

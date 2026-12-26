@@ -50,7 +50,7 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
     expect(state).toHaveTextContent("On a schedule (0 9 * * *)");
     expect(state).toHaveTextContent("weekly plan");
     expect(within(dialog).getByTestId("assistant-edit-save")).toBeDisabled();
-    const post = calls.find((c) => c.method === "POST")!;
+    const post = posts(calls)[0]!;
     expect(post.url).toBe("/api/org/leads/planner/settings/wake-output");
     expect(post.body).toEqual({ rev: 4, change: { wake: { event: { type: "task_done" } }, outputName: "content plan" } });
     // The picker for an existing assistant is its own (`wake options <id>`), never the new-assistant one.
