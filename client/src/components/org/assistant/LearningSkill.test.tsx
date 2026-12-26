@@ -74,7 +74,8 @@ it("passes selected learning references to native chat and requires a separate a
 });
 
 // @covers FR-01.84
-it("withholds another assistant's draft and does not use it from a learning selection", async () => {
+it.each([false,true])("withholds another assistant's saved draft and leaves Start over reachable (compact=%s)", async compact => {
+  if(compact)vi.stubGlobal("matchMedia",(query:string)=>({matches:query.includes("max-width")||query.includes("coarse"),media:query,addEventListener:vi.fn(),removeEventListener:vi.fn()}));
   const fetch = vi.fn(async (url: string, init?: RequestInit) => JSON.parse(String(init?.body ?? "{}")).action === "inspect" ? Response.json({ problems: [] }) : url.endsWith("/skill-creator")
     ? Response.json({ ...saved, source: { ...saved.source, assistantId: "another" } })
     : Response.json({ rev: 7, name: "Studio planner", status: "active" }));
@@ -84,6 +85,9 @@ it("withholds another assistant's draft and does not use it from a learning sele
   expect(await screen.findByText(/Another skill conversation is saved/)).toBeVisible();
   expect(screen.queryByText("Write a project decision brief.")).toBeNull();
   expect(screen.queryByRole("button", { name: "Check and use this skill" })).toBeNull();
+  expect(screen.queryByTestId("creator-overview-sheet")).toBeNull();
+  expect(screen.queryByRole("button",{name:/Skill overview/})).toBeNull();
+  expect(screen.getByRole("button",{name:"Start over"})).toBeEnabled();
   expect(activated).not.toHaveBeenCalled();
   unmount();
   cache.clear();
@@ -178,4 +182,46 @@ it("explicitly attaches a named local reference without sending the unsent goal"
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() => expect(sent).toEqual([expect.objectContaining({ text: message, creator: { revision: 0, reference: "briefs/references/style.md" } })]));
   unmount(); cache.clear();
+});
+
+// @covers FR-01.84
+it("hides stale source wording when an earlier draft has the same line number but a different hash", async () => {
+  const stale = {...ready, source:{assistantId:"planner",learnings:[{line:1,hash:"f".repeat(16)}]},
+    coverage:[{capability:1,lines:[1],treatment:plan.instructions,unresolved:false}]};
+  mockCreatorSocket(() => { throw new Error("No model call expected"); });
+  vi.stubGlobal("fetch", vi.fn(async (url:string, init?:RequestInit) => {
+    if (url.endsWith("/chat")) return Response.json({id:"creator-test"});
+    if (!url.endsWith("/skill-creator")) return Response.json({rev:7,skill:"briefs",name:"Studio planner",status:"active"});
+    return Response.json(JSON.parse(String(init?.body)).action==="inspect"?{problems:[]}:stale);
+  }));
+  const {cache,unmount}=mount(); await openCreator();
+  fireEvent.click(await screen.findByRole("button",{name:"Continue previous conversation"}));
+  await screen.findByLabelText("Message Claude");
+  const row=screen.getByText("Put the decision first",{exact:true}).closest("details")!;
+  fireEvent.click(row.querySelector("summary")!);
+  expect(row).toHaveTextContent("Source 1");
+  expect(row).not.toHaveTextContent(lesson);
+  unmount();cache.clear();
+});
+
+// @covers FR-01.84
+it("does not relabel an earlier mapped source when the live learning list changes while chat is open", async () => {
+  const accepted = {...ready, coverage:[{capability:1,lines:[1],treatment:plan.instructions,unresolved:false}]};
+  mockCreatorSocket(() => { throw new Error("No model call expected"); });
+  vi.stubGlobal("fetch", vi.fn(async (url:string, init?:RequestInit) => {
+    if (url.endsWith("/chat")) return Response.json({id:"creator-test"});
+    if (!url.endsWith("/skill-creator")) return Response.json({rev:7,skill:"briefs",name:"Studio planner",status:"active"});
+    return Response.json(JSON.parse(String(init?.body)).action==="inspect"?{problems:[]}:accepted);
+  }));
+  const {cache,unmount,rerender,activated}=mount(); await openCreator();
+  await screen.findByLabelText("Message Claude");
+  const row=screen.getByText("Put the decision first",{exact:true}).closest("details")!;
+  fireEvent.click(row.querySelector("summary")!);
+  expect(row).toHaveTextContent(lesson);
+  const changed={...lines[0]!,hash:"f".repeat(16),text:lines[0]!.text.replace(lesson,"A different confirmed learning.")};
+  rerender(<QueryClientProvider client={cache}><LearningSkillButton id="planner" lines={[changed,lines[1]!]} disabled={false} onActivated={activated} /></QueryClientProvider>);
+  expect(row).toHaveTextContent("Source 1");
+  expect(row).not.toHaveTextContent("A different confirmed learning.");
+  expect(row).not.toHaveTextContent(lesson);
+  unmount();cache.clear();
 });

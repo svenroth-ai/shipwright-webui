@@ -1,0 +1,109 @@
+import type { ReactNode } from "react";
+import { BookOpen, ChevronRight, CircleCheck, FileText, Globe, Layers, ListChecks, Paperclip, type LucideIcon } from "lucide-react";
+import type { SkillDraft } from "../../../lib/skillCreatorApi";
+import { compareCapabilities } from "./capabilityComparison";
+
+function OverviewItems({ values }: { values: string[] }) {
+  return <ul>{values.map((value, i) => <li key={i}>{value}</li>)}</ul>;
+}
+
+/** Native disclosure preserves keyboard access and keeps every section in one scroll region. */
+export function OverviewRow({ icon: Icon, title, detail, children }: {
+  icon: LucideIcon; title: string; detail?: string; children: ReactNode;
+}) {
+  return <details className="creator-overview-row">
+    <summary><Icon size={17} aria-hidden="true" /><span className="creator-row-title">{title}</span>
+      {detail && <span className="creator-row-detail">{detail}</span>}
+      <ChevronRight className="creator-row-chevron" size={16} aria-hidden="true" />
+    </summary>
+    <div className="creator-row-body">{children}</div>
+  </details>;
+}
+
+export function OverviewGroup({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+  return <section className="creator-overview-group">
+    <h3>{title}{count !== undefined && <span className="creator-section-count"> {count}</span>}</h3>
+    <div className="creator-row-group">{children}</div>
+  </section>;
+}
+
+export function OverviewPhase({ phase, ready }: { phase: string; ready: boolean }) {
+  return <span className="creator-phase" role="status">{ready && <CircleCheck size={15} aria-hidden="true" />}{phase}</span>;
+}
+
+function CapabilityChanges({ before, capabilities }: { before: string; capabilities: string[] }) {
+  const changes = compareCapabilities(before, capabilities);
+  return <section aria-label="Capability changes">
+    {!changes ? <p>The original has no unambiguous capability list. Compare the earlier and proposed instructions below.</p> : <>
+      {changes.newOrRephrased.length ? <><strong>New or rephrased ({changes.newOrRephrased.length})</strong><OverviewItems values={changes.newOrRephrased} /></> : <p>No new capability wording.</p>}
+      {!!changes.previousWording.length && <details><summary>Previous wording no longer present ({changes.previousWording.length})</summary><OverviewItems values={changes.previousWording} /></details>}
+      {!!changes.unchanged.length && <details><summary>Exact wording unchanged ({changes.unchanged.length})</summary><OverviewItems values={changes.unchanged} /></details>}
+    </>}
+  </section>;
+}
+
+function mappedLines(draft: SkillDraft, capability?: number): number[] {
+  const selected = new Set(draft.source?.learnings.map(row => row.line) ?? []);
+  const plan = draft.plan;
+  return [...new Set(draft.coverage?.filter(row => !row.unresolved && row.capability > 0 && row.capability <= (plan?.capabilities.length ?? 0) &&
+    (capability === undefined || row.capability === capability) && !!row.treatment && plan?.instructions.includes(row.treatment))
+    .flatMap(row => row.lines).filter(line => selected.has(line)) ?? [])];
+}
+
+export function SkillCapabilities({ draft, sources }: {
+  draft: SkillDraft; sources: (lines: number[]) => ReactNode;
+}) {
+  const { plan, coverage } = draft;
+  if (!plan) return null;
+  return <section className="creator-section-stack" aria-label="Skill preview">
+    <section className="creator-purpose"><h3>Purpose</h3><p>{plan.intent}</p></section>
+    <OverviewGroup title="Capabilities" count={plan.capabilities.length}>
+      {plan.capabilities.map((capability, i) => {
+        const rows = coverage?.filter(row => row.capability === i + 1) ?? [];
+        const lines = mappedLines(draft, i + 1);
+        const detail = lines.length ? lines.length + (lines.length === 1 ? " learning" : " learnings") : undefined;
+        return <OverviewRow key={i} icon={Layers} title={capability} detail={detail}>
+          {rows.length ? <>{rows.map((row, j) => <div key={j}><p>{row.unresolved && <strong>Unresolved: </strong>}{row.treatment}</p>{row.unresolved && sources(row.lines)}</div>)}
+            {!!lines.length && <><strong>From {detail}</strong>{sources(lines)}</>}</> : <p>No individual learning mapping in this draft.</p>}
+        </OverviewRow>;
+      })}
+    </OverviewGroup>
+  </section>;
+}
+
+export function SkillReview({ draft }: { draft: SkillDraft }) {
+  const { plan, audit, before, preview, dependencies, reference, referenceText } = draft;
+  if (!plan && !before && !preview && !dependencies?.length && !reference) return null;
+  return <OverviewGroup title="Review">
+    {audit && <OverviewRow icon={CircleCheck} title="Prompt review" detail="Complete">
+      <p>Claude’s review findings. You can ask for revisions in the chat.</p><pre>{audit}</pre>
+    </OverviewRow>}
+    {plan && <OverviewRow icon={FileText} title="Skill instructions"><pre>{plan.instructions}</pre></OverviewRow>}
+    {plan && <OverviewRow icon={ListChecks} title="Examples and limits">
+      <OverviewItems values={plan.scenarios} />
+      {!!plan.boundaries.length && <><strong>Out of scope</strong><OverviewItems values={plan.boundaries} /></>}
+    </OverviewRow>}
+    {before && plan && <OverviewRow icon={Layers} title="Capability changes"><CapabilityChanges before={before} capabilities={plan.capabilities} /></OverviewRow>}
+    {before && <OverviewRow icon={FileText} title="Before · current instructions"><pre>{before}</pre></OverviewRow>}
+    {preview && <OverviewRow icon={FileText} title="After · proposed instructions"><pre>{preview}</pre></OverviewRow>}
+    {plan?.step && <OverviewRow icon={ListChecks} title={"Automated step · " + plan.step.name}>
+      {plan.step.transform.tests.map((test, i) => <pre key={i}>{test.input} → {test.expected}</pre>)}
+      <details><summary>View code</summary><pre>{JSON.stringify(plan.step.config, null, 2)}{"\n"}{plan.step.transform.code}</pre></details>
+    </OverviewRow>}
+    {!!dependencies?.length && <OverviewRow icon={FileText} title="Preserved files"><OverviewItems values={dependencies} /></OverviewRow>}
+    {reference && <OverviewRow icon={Paperclip} title={"Reference · " + reference}><pre>{referenceText}</pre></OverviewRow>}
+  </OverviewGroup>;
+}
+
+export function SkillSources({ draft, count, children }: { draft: SkillDraft; count: number; children: ReactNode }) {
+  const mapped = mappedLines(draft).length;
+  const detail = draft.ready && !!draft.audit && mapped === count ? mapped + " of " + count + " used" :
+    mapped ? mapped + " of " + count + " mapped" : count + " selected";
+  if (!count && !draft.research) return null;
+  return <OverviewGroup title="Learnings and research">
+    {count > 0 && <OverviewRow icon={BookOpen} title="Learnings" detail={detail}>{children}</OverviewRow>}
+    {draft.research && <OverviewRow icon={Globe} title="Public sources" detail={draft.research.sources.length + " verified"}>
+      <ol>{draft.research.sources.map((source, i) => <li key={i}><a href={source.url} rel="noreferrer" target="_blank">{source.title}</a><p>{source.finding}</p></li>)}</ol>
+    </OverviewRow>}
+  </OverviewGroup>;
+}

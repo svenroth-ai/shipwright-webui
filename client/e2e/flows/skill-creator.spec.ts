@@ -76,8 +76,11 @@ for (const [width, height, touch] of sizes) {
         skill: plan.name, durationMs: 5, underControl: false, changedSinceControl: false,
         intent: { purpose: plan.intent, source: "derived", confirmed: false, capabilities: [], scenarios: [], nonGoals: [] },
       } }));
+      const openOverview = async () => {
+        if (width < 1024) await page.getByRole("button", { name: /Skill overview/ }).click();
+      };
       const shot = async (name: string) => {
-        const panel = name === "choose" ? page.locator(".aw-creator") : page.getByTestId("skill-creator");
+        const panel = name === "choose" ? page.locator(".aw-creator") : await page.getByTestId("creator-overview-sheet").isVisible() ? page.getByTestId("creator-overview-sheet") : page.getByTestId("skill-creator");
         expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
         const colors = await panel.evaluate(el => Array.from(el.querySelectorAll("h1,h2,p,summary,button:not(:disabled)"))
           .filter(e => e.getClientRects().length).map(e => {
@@ -94,6 +97,14 @@ for (const [width, height, touch] of sizes) {
       await shot("choose");
       await start.click();
       await page.getByLabel("Message Claude").fill(goal);
+      const [focusedBorder, focusedBackground, outline] = await page.locator(".creator-surface .chat-box").evaluate(el => {
+        const style = getComputedStyle(el);
+        return [style.borderTopColor, style.backgroundColor, getComputedStyle(el.querySelector("textarea")!).outlineStyle] as const;
+      });
+      const channels=focusedBorder.match(/\d+/g)!.map(Number);
+      expect(Math.max(...channels)-Math.min(...channels)).toBeLessThan(30);
+      expect(contrastRatio(focusedBorder,focusedBackground)).toBeGreaterThanOrEqual(3);
+      expect(outline).toBe("none");
       await page.getByLabel("Message Claude").blur();
       const [border, background] = await page.locator(".creator-surface .chat-box").evaluate(el => {
         const style = getComputedStyle(el);
@@ -109,6 +120,42 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByTestId("creator-composer")).toBeInViewport();
       expect((await page.getByLabel("Message Claude").boundingBox())!.height).toBeLessThanOrEqual(210);
       await shot("long-input");
+      if (width === 390) {
+        await page.evaluate(() => {
+          const viewport = window.visualViewport!;
+          Object.defineProperty(viewport,"height",{configurable:true,get:()=>430});
+          Object.defineProperty(viewport,"offsetTop",{configurable:true,get:()=>32});
+          viewport.dispatchEvent(new Event("resize"));
+        });
+        await expect(page.locator("html")).toHaveAttribute("data-kbd-open","");
+        await expect.poll(async()=> (await page.locator(".creator-surface").boundingBox())!.y).toBeGreaterThanOrEqual(32);
+        const surface=await page.locator(".creator-surface").boundingBox();
+        const composerBox=await page.getByTestId("creator-composer").boundingBox();
+        const bar=page.getByRole("button",{name:/Skill overview/});
+        const barBox=await bar.boundingBox();
+        expect(surface!.y).toBeGreaterThanOrEqual(32);
+        expect(composerBox!.y+composerBox!.height).toBeLessThanOrEqual(barBox!.y+1);
+        expect(barBox!.y+barBox!.height).toBeLessThanOrEqual(462);
+        await shot("keyboard-composer");
+        await bar.click();
+        const overview=page.getByTestId("creator-overview-sheet");
+        await expect(overview).toBeVisible();
+        await expect.poll(async()=> {const box=await overview.boundingBox();return box!==null&&box.y>=32&&box.y+box.height<=462;}).toBe(true);
+        const sheetBox=await overview.boundingBox();
+        expect(sheetBox!.y).toBeGreaterThanOrEqual(32);
+        expect(sheetBox!.y+sheetBox!.height).toBeLessThanOrEqual(462);
+        await shot("keyboard-overview");
+        await page.keyboard.press("Escape");
+        await expect(overview).toHaveCount(0);
+        await expect(page.getByLabel("Message Claude")).toHaveValue(longInput);
+        await page.evaluate(() => {
+          const viewport=window.visualViewport!;
+          Reflect.deleteProperty(viewport,"height");
+          Reflect.deleteProperty(viewport,"offsetTop");
+          viewport.dispatchEvent(new Event("resize"));
+        });
+        await expect(page.locator("html")).not.toHaveAttribute("data-kbd-open","");
+      }
       await page.getByLabel("Message Claude").fill(goal);
       await page.getByLabel("Message Claude").blur();
       await expect(page.getByLabel("Public research topic")).toHaveCount(0);
@@ -136,12 +183,18 @@ for (const [width, height, touch] of sizes) {
       await page.getByLabel("Message Claude").fill("Start with mobile sign-up forms.");
       await expect(send).toBeEnabled(); await shot("reply");
       await send.click();
+      if (width < 1024) {
+        await expect(page.getByRole("button", { name: /Skill overview Ready for review/ })).toBeVisible();
+        await shot("preview-collapsed");
+      }
+      await openOverview();
       const save = page.getByRole("button", { name: "Save and check skill" });
       await expect(save).toBeEnabled();
-      await expect(page.getByRole("link", { name:/W3C/ })).toHaveAttribute("href",research.sources[0]!.url);
       await expect(page.getByText(plan.intent, { exact:true })).toBeVisible();
       await shot("preview");
-      await page.getByText("Prompt review", { exact: true }).click();
+      await page.locator(".creator-overview-row > summary").filter({hasText:"Public sources"}).click();
+      await expect(page.getByRole("link", { name:/W3C/ })).toHaveAttribute("href",research.sources[0]!.url);
+      await page.locator(".creator-overview-row > summary").filter({hasText:"Prompt review"}).click();
       await expect(page.getByText(audit)).toBeVisible();
       await shot("audit");
       expect(calls).toEqual(["nativeTurn", "nativeTurn", "nativeTurn"]);
@@ -242,31 +295,41 @@ for (const [width, height, touch] of sizes) {
       await chat.getByLabel("Message Claude").fill("Draft a weekly brief.");
       await chat.getByLabel("Message Claude").blur();
       await chat.getByRole("button", { name: "Send" }).click();
-      const save = chat.getByRole("button", { name: "Save skill", exact: true });
+      const showOverview = async () => {
+        if (width < 1024) await page.getByRole("button", { name: /Skill overview/ }).click();
+      };
+      if (width < 1024) await expect(page.getByRole("button", { name: /Skill overview Ready for review/ })).toBeVisible();
+      await showOverview();
+      const save = page.getByRole("button", { name: "Save skill", exact: true });
       await expect(save).toBeVisible();
       await save.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("audited-skill.png"), animations: "disabled" });
       if (improving) {
-        const compare = chat.getByRole("region", { name:"Capability changes" });
+        await page.locator(".creator-overview-row > summary").filter({hasText:"Capability changes"}).click();
+        const compare = page.getByRole("region", { name:"Capability changes" });
         await compare.scrollIntoViewIfNeeded();
         await expect(compare.getByText("Show the owner of each agreed action")).toBeVisible();
         await compare.getByText(/Previous wording no longer present/).click();
         await expect(compare.getByText("List all proposed actions")).toBeVisible();
         await page.screenshot({ path: info.outputPath("capability-changes.png"), animations:"disabled" });
       }
+      if (width < 1024) await page.getByTestId("creator-overview-sheet").getByRole("button", { name: "Close" }).click();
       await chat.getByRole("button", { name: "Back", exact: true }).click();
       await dialog.getByRole("checkbox", { name: "Assign an owner to each action." }).check();
       await dialog.getByRole("button", { name: "Continue" }).click();
       await expect(chat.getByText(/A previous conversation/)).toBeVisible();
+      if(width<1024)await expect(page.getByRole("button",{name:/Skill overview/})).toHaveCount(0);
+      await expect(page.getByRole("button",{name:"Start over"})).toBeEnabled();
       await chat.getByRole("button", { name: "Continue previous conversation" }).click();
+      await showOverview();
       await save.click();
-      await chat.getByRole("button", { name: "Check and use this skill" }).click();
+      await page.getByRole("button", { name: "Check and use this skill" }).click();
       const confirm = page.getByTestId("learning-skill-confirm");
       await expect(confirm).toBeVisible();
       await page.screenshot({ path: info.outputPath("confirm-skill.png"), animations: "disabled" });
       await confirm.getByRole("button", { name: "Cancel" }).click();
       expect(submitted).toEqual([{ action: "nativeTurn", message: "Draft a weekly brief." }, { action: "save", revision: 1 }]);
-      await chat.getByRole("button", { name: "Check and use this skill" }).click();
+      await page.getByRole("button", { name: "Check and use this skill" }).click();
       await confirm.getByRole("button", { name: "Use skill" }).click();
       await expect(chat).toHaveCount(0);
       await expect(page.getByText("New skill in use for the next session.")).toBeVisible();

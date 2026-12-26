@@ -23,7 +23,6 @@ import { useCreateAvailability } from "./useAssistantWizardQueries";
 import "../IntentWizard/intent-wizard.css";
 import "../IntentWizard/intent-wizard-panels.css";
 import "../IntentWizard/flightplan-mobile.css";
-import "./creator-setup.css";
 import { useWidthClass } from "../../../hooks/useWidthClass";
 
 function Frame({ children, watcher = false }: { children: ReactNode; watcher?: boolean }) {
