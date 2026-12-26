@@ -134,6 +134,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, 
       <ChatFeed
         items={items}
         running={status === "running"}
+        loading={!closedTask && !problem ? ((!connected && !everConnected.current) || (connected && !state.ready) ? { text: "Connecting…", id: "chat-connecting" } : status === "starting" ? { text: "Starting Claude Code…", id: "chat-starting" } : pending && status === "idle" ? { text: "Waiting for Claude…", id: "chat-sending" } : undefined) : undefined}
         ready={ready}
         active={active}
         place={place}
@@ -153,12 +154,10 @@ function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, 
       </TakeBackContext.Provider>
       <ConversationDock task>
         {creatorPrompt}
-        {!creator && status === "starting" && <ChatNotice testId="chat-starting">Starting Claude Code…</ChatNotice>}
         {creatorOptions?.librarySkill && <ChatNotice testId="creator-attached-library">Attached to your next message: {creatorOptions.librarySkill.name}</ChatNotice>}
         {creatorOptions?.reference && <ChatNotice testId="creator-attached-reference" action={onCreatorRemoveReference ? { label: "Remove", testId: "creator-remove-reference", onClick: onCreatorRemoveReference } : undefined}>Attached to your next message: {creatorOptions.reference}</ChatNotice>}
         {creatorOptions?.restart && <ChatNotice testId="creator-restart-notice">Your next message starts a new Claude session using the saved draft.</ChatNotice>}
         {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect.{!hasUnconfirmed && " A message you send now goes out once the chat is back."}</ChatNotice>}
-        {!connected && !everConnected.current && <ChatNotice testId="chat-connecting">Connecting...</ChatNotice>}
         {closedTask && <ChatNotice testId="chat-task-done">{errorText("task_done")}</ChatNotice>}
         {endedNote && <ChatNotice testId="chat-ended" onDismiss={() => setEndedNote(null)}>{endedNote}</ChatNotice>}
         {takeBack.imagesNote && <ChatNotice testId="chat-take-back-images" onDismiss={takeBack.dismissImagesNote}>{takeBack.imagesNote}</ChatNotice>}

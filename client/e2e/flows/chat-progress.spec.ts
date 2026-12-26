@@ -21,6 +21,8 @@ test.describe("chat progress", () => {
     test.setTimeout(120_000);
     await withChatTask(request, "Chat status line", true, async (taskId) => {
       await open(page, taskId);
+      await say(page, "hello");
+      await idle(page);
       await say(page, "step");
       const step = page.getByTestId("chat-status-step");
       await expect(step).toHaveText("Run npm test", { timeout: 20_000 });
@@ -134,3 +136,52 @@ test.describe("chat progress", () => {
     });
   });
 });
+
+for (const [width, height] of [[390, 844], [820, 1180], [1180, 820], [1440, 900]]) {
+  test.describe(`chat loading at ${width}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: width < 1440, isMobile: width < 500 });
+    // @covers FR-01.86
+    test("centres the first turn and places motion inline on the follow-up", async ({page, request}, info) => {
+      test.setTimeout(120_000);
+      await withChatTask(request, "Synthetic chat loading", true, async taskId => {
+        await openTracked(page, `${serverBase()}/tasks/${taskId}`);
+        await expect(page.getByTestId("chat-input")).toBeEnabled({timeout:15000});
+        await say(page,"step");
+        await expect(page.getByTestId("chat-status-step")).toHaveText("Run npm test",{timeout:15000});
+        const live = page.getByTestId("chat-live");
+        const dots = page.getByTestId("chat-status-sign");
+        await expect(live).toHaveAttribute("data-centered");
+        const feed = (await page.locator(".chat-feed-wrap").boundingBox())!;
+        const signal = (await dots.boundingBox())!;
+        expect(Math.abs(signal.x + signal.width/2 - (feed.x + feed.width/2))).toBeLessThan(8);
+        const user = (await page.getByTestId("chat-user").last().boundingBox())!;
+        const working = (await page.getByTestId("chat-working").boundingBox())!;
+        expect(Math.abs(working.y + working.height/2 - (user.y + user.height + feed.y + feed.height)/2)).toBeLessThan(48);
+        const opacity = () => dots.locator("span").evaluateAll(nodes => nodes.map(node=>getComputedStyle(node).opacity));
+        const a = await opacity();
+        await page.waitForTimeout(220);
+        expect(await opacity()).not.toEqual(a);
+        await page.screenshot({path:info.outputPath("center-first.png")});
+        if (width === 390) {
+          for (let frame = 0; frame < 8; frame++) {
+            await page.getByTestId("chat-working").screenshot({path:info.outputPath(`animation-${frame}.png`)});
+            await page.waitForTimeout(120);
+          }
+        }
+        await page.emulateMedia({reducedMotion:"reduce"});
+        expect(await dots.locator("span").first().evaluate(node=>getComputedStyle(node).animationName)).toBe("none");
+        await page.screenshot({path:info.outputPath("reduced-motion.png")});
+        await page.emulateMedia({reducedMotion:"no-preference"});
+        await idle(page);
+        await expect(dots).toHaveCount(0);
+        await say(page,"step");
+        await expect(page.getByTestId("chat-status-step")).toHaveText("Run npm test",{timeout:15000});
+        await expect(live).not.toHaveAttribute("data-centered");
+        expect(await live.evaluate(node=>node.parentElement?.lastElementChild===node)).toBe(true);
+        await page.screenshot({path:info.outputPath("inline-followup.png")});
+        await idle(page);
+        await expect(dots).toHaveCount(0);
+      });
+    });
+  });
+}

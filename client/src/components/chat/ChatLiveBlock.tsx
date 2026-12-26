@@ -15,16 +15,18 @@ interface Props {
   /** The status row is shown (a turn or a compaction runs). */
   working: boolean;
   step: string;
+  centered?: boolean;
+  loadingId?: string;
   turnStartedAt: number | undefined;
   clockSkew: number | undefined;
 }
 
-export function ChatLiveBlock({ items, background, working, step, turnStartedAt, clockSkew }: Props) {
+export function ChatLiveBlock({ items, background, working, step, turnStartedAt, clockSkew, centered, loadingId }: Props) {
   const empty = !working && runningEntries(items, background).length === 0;
   return (
-    <div className="chat-live" data-testid="chat-live" data-empty={empty ? "" : undefined}>
+    <div className="chat-live" data-testid="chat-live" data-empty={empty ? "" : undefined} data-centered={centered ? "" : undefined}>
       <div role="status" data-testid="chat-status-live">
-        {working && <ChatStatusLine step={step} startedAt={turnStartedAt} skew={clockSkew} />}
+        {working && <div data-testid={loadingId}><ChatStatusLine step={step} startedAt={turnStartedAt} skew={clockSkew} /></div>}
       </div>
       <ChatRunning items={items} background={background} />
     </div>

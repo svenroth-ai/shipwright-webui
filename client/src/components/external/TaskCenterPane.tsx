@@ -1,3 +1,4 @@
+import { CenteredChatLoading } from "../common/ChatLoading";
 /*
  * TaskCenterPane — the centre card of the task page (FR-01.86, AC-1, E-9, E-10).
  *
@@ -68,7 +69,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
     <div className="flex h-full min-h-0 flex-col">
       {notice}
       <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
-        <Suspense fallback={<div className="chat-loading p-4 text-xs text-[var(--color-muted,#6b7280)]">Loading chat…</div>}>
+        <Suspense fallback={<CenteredChatLoading text="Loading chat…" />}>
           <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} livePlace={livePlace} onUnsupported={openInTerminal} onOpenInTerminal={openInTerminal} onTaskViewStale={refreshTask} afterTerminal={justLeftTerminal} emptyHint={emptyChatHint(task, nothingSent)} />
         </Suspense>
       </div>

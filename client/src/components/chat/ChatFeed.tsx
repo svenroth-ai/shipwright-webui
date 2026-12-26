@@ -24,7 +24,7 @@ import { ChatLiveBlock } from "./ChatLiveBlock";
 import { ChatOlderControl, ChatOlderSections } from "./ChatOlder";
 import { ChatRow } from "./ChatRows";
 import { ChatReadyContext } from "./ChatSentFiles";
-import { buildFeed } from "./chatGroups";
+import { buildFeed, pendingPermission } from "./chatGroups";
 import { liveStep, waitsForCard } from "./chatLiveStep";
 import type { ImagePreviews } from "./chatImages";
 import type { OlderPages } from "./useOlderPages";
@@ -68,6 +68,7 @@ function restorePosition(el: HTMLElement, pos: ReadingPosition): void {
 interface Props {
   items: ChatItem[];
   running: boolean;
+  loading?: { text: string; id: string };
   ready: boolean;
   active: boolean;
   /** Where the pane is shown now ("home" or "mission"); a change restores the reading position. */
@@ -94,7 +95,7 @@ interface Props {
   onPlan: (id: string, decision: "approve" | "keep_planning") => void;
 }
 
-export function ChatFeed({ items, running, ready, active, place, livePlace, emptyHint, previews, older, activity, compacting, interrupted, turnStartedAt, clockSkew, background, onAnswer, onPlan }: Props) {
+export function ChatFeed({ items, running, loading, ready, active, place, livePlace, emptyHint, previews, older, activity, compacting, interrupted, turnStartedAt, clockSkew, background, onAnswer, onPlan }: Props) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildFeed(items), [items]);
   const lastItem = items[items.length - 1];
@@ -147,7 +148,8 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
     if (el && active && (before.place !== place || !before.active)) restorePosition(el, position.current);
   }, [place, active]);
   // The one status line (R-7): while a turn runs or a compaction does, except while the turn waits for an answer to an inline card.
-  const showWorking = (running || compacting === true) && (compacting === true || !waitsForCard(items));
+  const showWorking = !pendingPermission(items) && (!!loading || running || compacting === true) && (compacting === true || !waitsForCard(items));
+  const centered = showWorking && !older?.pages.length && !items.some(item => item.kind === "assistant_text" && item.text.trim());
 
   // The group whose step the status line names stays out of the feed (the block shows it); a card waiting for the user never counts, and without a status line nothing is hidden.
   const hiddenKey = showWorking ? [...rows].reverse().find((r) => r.type === "activity" && r.items.some((i) => (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) || (i.kind === "thinking" && !i.done)) && (stepBeside || !r.items.some((i) => i.id === selected)))?.key : undefined;
@@ -163,11 +165,11 @@ export function ChatFeed({ items, running, ready, active, place, livePlace, empt
           </button>
         </div>
       )}
-      <ChatLiveBlock items={items} background={background} working={showWorking} step={showWorking ? liveStep(items, activity, compacting) : ""} turnStartedAt={turnStartedAt} clockSkew={clockSkew} />
+      <ChatLiveBlock items={items} background={background} working={showWorking} centered={centered} loadingId={loading?.id} step={showWorking ? loading?.text ?? liveStep(items, activity, compacting) : ""} turnStartedAt={turnStartedAt} clockSkew={clockSkew} />
     </>}>
           {older && <ChatOlderControl older={older} />}
           {older && <ChatOlderSections pages={older.pages} previews={previews} />}
-          {rows.length === 0 && !older?.pages.length && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
+          {!showWorking && rows.length === 0 && !older?.pages.length && <p className="chat-empty" data-testid="chat-empty">{emptyHint ?? "Ask Claude anything about this task."}</p>}
           {rows.map((r) => r.key === hiddenKey ? ( /* the running group is shown in the live block only (O-8); unseen, it still carries its selected step into the panel */
             r.type === "activity" && r.items.some((i) => i.id === selected) ? <div key={r.key} hidden><ChatRow row={r} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} /></div> : null
           ) : (

@@ -1,3 +1,4 @@
+import { CenteredChatLoading } from "../../common/ChatLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -153,7 +154,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     if (kind === "build" && canBuild) consent.mutate({ id: chatId, request: { kind, revision: d.revision } });
     else if (pending?.kind === "research") consent.mutate({ id: chatId, request: { kind, revision: d.revision, candidate: pending.topic } });
   };
-  const actionPrompt = running ? <p className="creator-inline-status" role="status">{activity ?? "Starting Claude Code…"}</p> : pending ? <div className="creator-inline-status" role="status">
+  const actionPrompt = !running && pending ? <div className="creator-inline-status" role="status">
     {pending.kind === "research" ? <><strong>Public research needs your permission</strong><p>Topic: {pending.topic}</p><p>Reply yes or no to this topic, or confirm using the button.</p><button className="btn-outline" disabled={!canAsk} onClick={() => confirm("research")}>Confirm public research</button></> : <><strong>Build and check the skill draft?</strong><p>Reply yes or no, or use the build button.</p>{compact && !overview && <button className="btn-outline" disabled={!canBuild} onClick={() => confirm("build")}>Build and check draft</button>}</>}
   </div> : null;
   const conversationPrompt = <>{actionPrompt}{needsReattach && !running && <div className="creator-inline-status" role="status"><p>An attachment was selected before you left. Open Skill overview to attach it again before sending.</p><button type="button" className="btn-outline" onClick={() => { markCreatorAttachment(unsentScope, false); setAttachmentDismissed(unsentScope); }}>Continue without attachment</button></div>}</>;
@@ -201,13 +202,13 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
       <button type="button" className="btn-outline creator-reset" disabled={busy || !hasDraft || discard} onClick={() => setDiscard(true)}><RotateCcw size={16} aria-hidden="true" />Start over</button>
     </header>
     <main className="creator-native-body">
-      <section className="creator-conversation" aria-label="Claude Code conversation">
+      <section className="creator-conversation" data-chat-appearance="dark" aria-label="Claude Code conversation">
         {mismatch && !discard ? <div className="creator-state"><p>{sourceMismatch ? "Another skill conversation is saved for an assistant. Open it from where it started, or start over to replace the draft." : "A previous conversation has been saved. Continue it or start over with this selection."}</p>
           {!sourceMismatch && <button className="btn-primary" disabled={busy} onClick={() => { setResume(true); setLibraryAttachment(undefined); setAttached(undefined); setReference(""); }}>Continue previous conversation</button>}</div> : null}
         {discard && d && <div className="creator-state"><p>Clear this conversation and draft? Saved skills stay available.</p><div className="org-actions"><button className="btn-outline" disabled={busy} onClick={() => setDiscard(false)}>Cancel</button><button className="btn-outline btn-outline--danger" disabled={busy} onClick={() => change.mutate({ action: "discard", revision: d.revision })}>Clear conversation</button></div></div>}
         {error && <div className="creator-state" role="alert"><p>{failure(error)}</p><button className="btn-outline" disabled={busy} onClick={retry}>Check again</button></div>}
         {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={conversationPrompt} creatorInputDisabled={needsRefresh || needsReattach || staleRevision || read.isFetching || !!d?.folder || (d?.messages.length ?? 0) >= 512 || !!(d?.restartRequired && !restartAllowed)} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorReconciledText={reconciled?.scope === unsentScope ? reconciled.text : undefined} creatorOptions={d ? { revision: d.revision, ...(attached ? { reference: attached } : {}), ...(libraryAttachment ? { librarySkill: libraryAttachment } : {}), ...(d.restartRequired && restartAllowed ? { restart: true } : {}) } : undefined} onCreatorRetry={retry} onCreatorSent={onSent} onCreatorSubmitted={text => storeCreatorUnsent(unsentScope, text, d?.revision, true)} onCreatorRemoveReference={() => chooseReference(undefined)} onUnsupported={retry} emptyHint={opening} />}
-        {!chatId && !mismatch && !discard && !error && <p role="status" className="creator-state">{d?.folder ? "Skill saved." : "Connecting to your skill conversation…"}</p>}
+        {!chatId && !mismatch && !discard && !error && (d?.folder ? <p role="status" className="creator-state">Skill saved.</p> : <CenteredChatLoading text="Connecting to your skill conversation…" />)}
       </section>
       {!compact && <aside className="creator-actions creator-overview lw-form-surface lw-task-form" aria-label="Skill overview">
         <header className="creator-overview-head"><h2>Skill overview</h2>{status}</header>{overviewBody}
