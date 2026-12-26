@@ -360,7 +360,7 @@ it("tracks native replies and refreshes the actual skill overview after each set
 });
 
 // @covers FR-01.84
-it("discards the actual saved scope without erasing another selection's unsent input", async () => {
+it.each([false, true])("discards the saved scope without erasing another selection's unsent input (resume first: %s)", async resumeFirst => {
   const a = creatorDraftScope("/skills/older");
   const b = creatorDraftScope("/skills/new");
   storeCreatorUnsent(a, "Older unsent text"); markCreatorAttachment(a, true);
@@ -375,8 +375,13 @@ it("discards the actual saved scope without erasing another selection's unsent i
     fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
     fireEvent.click(creatorButton(/Create a new skill from these instructions/));
     await screen.findByText(/A previous conversation/);
+    if (resumeFirst) {
+      fireEvent.click(creatorButton(/Continue previous/));
+      expect(await screen.findByLabelText("Message Claude")).toHaveValue("Older unsent text");
+      expect(readCreatorUnsent(b).text).toBe("New unsent text"); expect(pendingCreatorAttachment(b)).toBe(true);
+    }
     fireEvent.click(creatorButton(/Start over/)); fireEvent.click(creatorButton(/Clear conversation/));
-    expect(await screen.findByLabelText("Message Claude")).toHaveValue("New unsent text");
+    await waitFor(() => expect(screen.getByLabelText("Message Claude")).toHaveValue("New unsent text"));
     expect(readCreatorUnsent(a).text).toBe(""); expect(pendingCreatorAttachment(a)).toBe(false);
     expect(readCreatorUnsent(b).text).toBe("New unsent text"); expect(pendingCreatorAttachment(b)).toBe(true);
     expect(screen.getByText(/An attachment was selected before you left/)).toBeVisible();
