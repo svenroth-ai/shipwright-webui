@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=20.12.0"
+    "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
   },
   "scripts": {
     "dev": "vite",
@@ -81,7 +81,7 @@
     "@vitejs/plugin-react": "^4.0.0",
     "@vitest/coverage-v8": "^4.1.12",
     "esbuild": "^0.25.12",
-    "jsdom": "^25.0.0",
+    "jsdom": "^27.4.0",
     "msw": "^2.0.0",
     "oxlint": "^1.66.0",
     "tailwindcss": "^4.0.0",
