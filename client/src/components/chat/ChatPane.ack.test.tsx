@@ -286,3 +286,16 @@ it("shows ordinary chat startup before cancel start becomes available", () => {
   rerender(<ChatPane {...props} />);
   expect(screen.queryByTestId("chat-starting")).not.toBeInTheDocument();
 });
+
+// @covers FR-01.84
+it("clears only the restored creator input confirmed after reconnect", () => {
+  setSock({ state: state() });
+  const creatorProps = { ...props, creator: true, creatorInitialDraft: "saved input" };
+  const { rerender } = render(<ChatPane {...creatorProps} />);
+  expect(screen.getByLabelText("Message Claude")).toHaveValue("saved input");
+  rerender(<ChatPane {...creatorProps} creatorReconciledText="saved input" />);
+  expect(screen.getByLabelText("Message Claude")).toHaveValue("");
+  fireEvent.change(screen.getByLabelText("Message Claude"), { target: { value: "another input" } });
+  rerender(<ChatPane {...creatorProps} creatorReconciledText="earlier input" />);
+  expect(screen.getByLabelText("Message Claude")).toHaveValue("another input");
+});

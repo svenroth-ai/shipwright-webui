@@ -34,6 +34,7 @@ export interface ChatPaneProps {
   onCreatorActivity?: (running: boolean, revision?: number, needsRefresh?: boolean, activity?: string | null) => void;
   onCreatorDraft?: (text: string) => void;
   creatorInitialDraft?: string;
+  creatorReconciledText?: string;
   onCreatorRetry?: () => void;
   onCreatorSent?: () => void;
   onCreatorSubmitted?: (text: string) => void;
@@ -85,7 +86,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, onCreatorDraft, creatorInitialDraft, onCreatorRetry, onCreatorSent, onCreatorSubmitted, onCreatorRemoveReference, creatorInputDisabled, creatorOptions, creatorPrompt, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, onCreatorRemoveReference, creatorInputDisabled, creatorOptions, creatorPrompt, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId, creator);
   const { state } = sock;
   const previews = useImagePreviews(taskId);
@@ -101,6 +102,12 @@ function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, 
   useEffect(() => {
     if (creator) onCreatorActivity?.(status === "running" || status === "starting", state.meta?.creatorRevision, state.meta?.creatorNeedsRefresh, state.meta?.activity);
   }, [creator, onCreatorActivity, status, state.meta?.creatorRevision, state.meta?.creatorNeedsRefresh, state.meta?.activity]);
+
+  useEffect(() => {
+    if (creatorReconciledText !== undefined) draft.setText(current => current === creatorReconciledText ? "" : current);
+    // Only a new durable recovery receipt may clear the field, never a later matching edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [creatorReconciledText]);
 
   useEffect(() => {
     if (creator) onCreatorDraft?.(draft.text);

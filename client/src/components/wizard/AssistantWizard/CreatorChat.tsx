@@ -34,6 +34,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const [activity, setActivity] = useState<string | null>(null);
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [composer, setComposer] = useState<{ scope: string; text: string }>();
+  const [reconciled, setReconciled] = useState<{ scope: string; text: string }>();
   const [serverRevision, setServerRevision] = useState<number>();
   const [libraryAttachment, setLibraryAttachment] = useState<CreatorLibrarySkill>();
   const [activate, setActivate] = useState(false);
@@ -75,10 +76,11 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   useEffect(() => { onBusy?.(busy); return () => onBusy?.(false); }, [busy, onBusy]);
   const storedChecked = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!d || mismatch || storedChecked.current === unsentScope) return;
-    storedChecked.current = unsentScope;
+    if (!d || mismatch || storedChecked.current === JSON.stringify([unsentScope, d.revision])) return;
+    storedChecked.current = JSON.stringify([unsentScope, d.revision]);
     const saved = readCreatorUnsent(unsentScope);
     if (saved.submitted === true && saved.revision !== undefined && d.revision > saved.revision && d.messages.filter(message => message.role === "user").at(-1)?.text === saved.text.trim()) {
+      setReconciled({ scope: unsentScope, text: saved.text });
       setUnsent(""); storeCreatorUnsent(unsentScope, "");
     }
   }, [d, unsentScope, mismatch, setUnsent]);
@@ -191,7 +193,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
           {!sourceMismatch && <button className="btn-primary" disabled={busy} onClick={() => { setResume(true); setLibraryAttachment(undefined); setAttached(undefined); setReference(""); }}>Continue previous conversation</button>}</div> : null}
         {discard && d && <div className="creator-state"><p>Clear this conversation and draft? Saved skills stay available.</p><div className="org-actions"><button className="btn-outline" disabled={busy} onClick={() => setDiscard(false)}>Cancel</button><button className="btn-outline btn-outline--danger" disabled={busy} onClick={() => change.mutate({ action: "discard", revision: d.revision })}>Clear conversation</button></div></div>}
         {error && <div className="creator-state" role="alert"><p>{failure(error)}</p><button className="btn-outline" disabled={busy} onClick={retry}>Check again</button></div>}
-        {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={conversationPrompt} creatorInputDisabled={needsRefresh || staleRevision || read.isFetching || !!d?.folder || (d?.messages.length ?? 0) >= 512 || !!(d?.restartRequired && !restartAllowed)} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorOptions={d ? { revision: d.revision, ...(attached ? { reference: attached } : {}), ...(libraryAttachment ? { librarySkill: libraryAttachment } : {}), ...(d.restartRequired && restartAllowed ? { restart: true } : {}) } : undefined} onCreatorRetry={retry} onCreatorSent={onSent} onCreatorSubmitted={text => storeCreatorUnsent(unsentScope, text, d?.revision, true)} onCreatorRemoveReference={() => setAttached(undefined)} onUnsupported={retry} emptyHint={opening} />}
+        {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={conversationPrompt} creatorInputDisabled={needsRefresh || staleRevision || read.isFetching || !!d?.folder || (d?.messages.length ?? 0) >= 512 || !!(d?.restartRequired && !restartAllowed)} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorReconciledText={reconciled?.scope === unsentScope ? reconciled.text : undefined} creatorOptions={d ? { revision: d.revision, ...(attached ? { reference: attached } : {}), ...(libraryAttachment ? { librarySkill: libraryAttachment } : {}), ...(d.restartRequired && restartAllowed ? { restart: true } : {}) } : undefined} onCreatorRetry={retry} onCreatorSent={onSent} onCreatorSubmitted={text => storeCreatorUnsent(unsentScope, text, d?.revision, true)} onCreatorRemoveReference={() => setAttached(undefined)} onUnsupported={retry} emptyHint={opening} />}
         {!chatId && !mismatch && !discard && !error && <p role="status" className="creator-state">{d?.folder ? "Skill saved." : "Connecting to your skill conversation…"}</p>}
       </section>
       {!compact && <aside className="creator-actions creator-overview lw-form-surface lw-task-form" aria-label="Skill overview">
