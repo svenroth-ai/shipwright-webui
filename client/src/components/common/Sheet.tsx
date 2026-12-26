@@ -38,6 +38,8 @@ interface Props {
   children: ReactNode;
   /** Keep the title for screen readers only. */
   hideTitle?: boolean;
+  /** An optional status or other short element beside the visible title. */
+  headerAccessory?: ReactNode;
   initialDetent?: Detent;
   /** Wider screens: anchor a popover here instead of the right-hand panel. */
   anchorRef?: RefObject<HTMLElement | null>;
@@ -77,6 +79,7 @@ export function Sheet({
   title,
   children,
   hideTitle = false,
+  headerAccessory,
   initialDetent = "half",
   anchorRef,
   bottom = false,
@@ -175,6 +178,7 @@ export function Sheet({
             {compact && <div className="sw-sheet-grab" aria-hidden="true" />}
             <div className={hideTitle ? "sr-only" : "sw-sheet-bar"}>
               <Dialog.Title className="sw-sheet-title">{title}</Dialog.Title>
+              {headerAccessory}
               {!hideTitle && (
                 <Dialog.Close className="sw-sheet-close" aria-label="Close">
                   <X size={18} aria-hidden="true" />

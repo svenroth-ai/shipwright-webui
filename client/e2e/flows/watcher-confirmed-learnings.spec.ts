@@ -46,7 +46,20 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       });
       await page.route("**/api/org/assistants/planner/communication", route =>
         route.fulfill({ json: { rev: 1, enabled: true, recipients: [], people: [] } }));
-      await creatorSocket(page, () => []);
+      let revision = 0;
+      const prompt = "Create a UX skill from these 25 learnings. Focus on accessibility, layout and motion.";
+      const response = "**The draft is ready for review.** I mapped all 25 selected learnings to six capabilities. The skill would review a sign-up form like this:\n\n- **Labels** stay visible as you type.\n- **Keyboard focus** stays visible as you move between fields.\n- **Motion** respects reduced motion settings.\n\nOpen a capability to inspect the learning evidence. You can still ask for changes before saving.";
+      const messages = [{role:"user",text:prompt},{role:"assistant",text:response}];
+      const capabilities = ["Layout and spacing", "Typography and contrast", "Keyboard and focus", "Forms and feedback", "Responsive design with a long name that can wrap naturally", "Motion and animation"];
+      const treatments = ["Keep related fields together.","Keep all text readable.","Preserve visible keyboard focus.","Use visible labels and specific feedback.","Check narrow and wide screens.","Respect reduced motion."];
+      const groups = [[1,2,3,4,5],[6,7,8,9],[10,11,12,13],[14,15,16,17,18],[19,20,21,22],[23,24,25]];
+      const coverage = groups.map((rows,i)=>({lines:rows,capability:i+1,treatment:treatments[i],unresolved:false}));
+      const plan = {name:"ux-designer", intent:"Review digital experiences for clarity, accessibility and consistency across desktop and mobile.",
+        capabilities, scenarios:["Review a signup form and propose a testable improvement."], boundaries:["Never publish changes."], instructions:treatments.join("\n")};
+      const research = {sources:[{title:"W3C: Focus Visible",url:"https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html",finding:"Keep keyboard focus visible."},
+        {title:"W3C: Contrast",url:"https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",finding:"Use sufficient text contrast."},
+        {title:"W3C: Animation from Interactions",url:"https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html",finding:"Support reduced motion."}]};
+      await creatorSocket(page, () => revision ? messages : [], message => { expect(message).toBe(prompt); revision=1; });
       await page.route("**/api/org/skill-creator", route => {
         const request = route.request().postDataJSON();
         creatorCalls.push(request.action);
@@ -54,7 +67,8 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
           expect(request.source).toEqual({ assistantId: "planner", learnings: lines.map(({line,hash})=>({line,hash})) });
           return route.fulfill({ json: { problems: [] } });
         }
-        if (request.action === "read") return route.fulfill({ json: { revision: 0, messages: [], ready: false, costUsd: null } });
+        if (request.action === "read") return route.fulfill({ json: revision ? {revision, messages, ready:true, plan, coverage, research, audit:"The skill has clear scope and all selected learnings are represented.", source:{assistantId:"planner",learnings:lines.map(({line,hash})=>({line,hash}))}, costUsd:0.02}
+          : { revision: 0, messages: [], ready: false, costUsd: null } });
         return route.fulfill({ status: 403, json: { error: "synthetic_only" } });
       });
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -90,6 +104,71 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await expect(creator).toHaveCount(0);
       expect(creatorCalls).toEqual(["inspect", "read"]);
       await page.screenshot({ path: info.outputPath("watcher-creator-chat.png"), animations: "disabled" });
+      const composer = page.getByLabel("Message Claude");
+      await composer.fill(prompt);
+      await page.getByRole("button", { name: "Send" }).click();
+      await expect(page.getByText("The draft is ready for review.",{exact:true})).toBeVisible();
+      const toggle = page.getByRole("button", { name: /Skill overview/ });
+      const panel = width < 1024 ? page.getByTestId("creator-overview-sheet") : page.getByRole("complementary", {name:"Skill overview"});
+      const pending = "Please keep this unsent revision.";
+      await composer.fill(pending);
+      if (width < 1024) {
+        await expect(toggle).toHaveText(/Ready for review/);
+        await page.screenshot({path:info.outputPath("overview-unsent.png"), animations:"disabled"});
+        await toggle.click();
+        await expect(panel).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(panel).toHaveCount(0);
+        await expect(toggle).toBeFocused();
+        await expect(composer).toHaveValue(pending);
+        await toggle.click();
+      }
+      const save=panel.getByRole("button",{name:"Save skill",exact:true});
+      await expect(save).toBeDisabled();
+      if(width<1024)await panel.getByRole("button",{name:"Close",exact:true}).click();
+      await composer.fill("");
+      await composer.blur();
+      if(width<1024){
+        await page.screenshot({path:info.outputPath("overview-collapsed.png"),animations:"disabled"});
+        await toggle.click();
+      }
+      await expect(save).toBeEnabled();
+      await expect(panel.getByText("25 of 25 used", {exact:true})).toBeVisible();
+      await expect(panel.getByText("3 verified", {exact:true})).toBeVisible();
+      await expect(panel.getByText("5 learnings", {exact:true}).first()).toBeVisible();
+      expect(await panel.locator(".creator-overview-row > summary").evaluateAll(rows=>rows.every(row=>row.getBoundingClientRect().height>=44&&row.getBoundingClientRect().width>=44))).toBe(true);
+      await page.screenshot({path:info.outputPath("overview.png"), animations:"disabled"});
+      const capability = panel.locator(".creator-overview-row").filter({has:page.getByText("Layout and spacing",{exact:true})});
+      await capability.locator(":scope > summary").click();
+      await expect(capability.getByText("Put the decision first.",{exact:false})).toBeVisible();
+      await expect(capability.getByText("D78C44D47",{exact:true})).toBeVisible();
+      await expect(capability.getByText("From 5 learnings",{exact:true})).toBeVisible();
+      await page.screenshot({path:info.outputPath("capability.png"), animations:"disabled"});
+      await capability.locator(":scope > summary").focus();
+      await page.keyboard.press("Enter");
+      await expect(capability).not.toHaveAttribute("open", "");
+      const allLearnings = panel.locator(".creator-overview-row").filter({has:page.getByText("Learnings",{exact:true})});
+      await allLearnings.locator(":scope > summary").click();
+      await allLearnings.getByText(/Review practice 25\./).scrollIntoViewIfNeeded();
+      await expect(allLearnings.getByText(/Review practice 25\./)).toBeInViewport();
+      expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+      await page.screenshot({path:info.outputPath("all-learnings.png"),animations:"disabled"});
+      await allLearnings.locator(":scope > summary").click();
+      await panel.locator(".creator-overview-row > summary").filter({hasText:"Prompt review"}).scrollIntoViewIfNeeded();
+      await panel.locator(".creator-overview-row > summary").filter({hasText:"Prompt review"}).click();
+      await expect(panel.getByText("The skill has clear scope and all selected learnings are represented.",{exact:true})).toBeVisible();
+      await expect(save).toBeInViewport();
+      await page.screenshot({path:info.outputPath("review.png"), animations:"disabled"});
+      if(width===390){
+        await panel.getByRole("button",{name:"Close",exact:true}).click();
+        await composer.fill(pending);
+        await page.setViewportSize({width:1180,height:820});
+        await expect(page.getByRole("complementary",{name:"Skill overview"})).toBeVisible();
+        await expect(composer).toHaveValue(pending);
+        await page.setViewportSize({width,height});
+        await expect(toggle).toBeVisible();
+        await expect(composer).toHaveValue(pending);
+      }
     });
   });
 }

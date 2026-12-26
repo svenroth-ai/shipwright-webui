@@ -37,6 +37,7 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
   const [chat, setChat] = useState(false);
   const [busy, setBusy] = useState(false);
   const selection = selected;
+  const selectedLines = lines.filter(line => selection.some(ref => ref.line === line.line && ref.hash === line.hash));
   const improvingCurrent = improve && assistant.data?.bundledObserver !== true;
   const inspect = async () => {
     if (!selection.length && improvingCurrent) { setChat(true); return; }
@@ -50,7 +51,7 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
     finally { setBusy(false); }
   };
   const choose = ({ line, hash }: CreatorLearningRef, checked: boolean) =>
-    setSelected(checked ? [...selection, { line, hash }] : selection.filter((ref) => ref.line !== line));
+    setSelected(checked ? [...selection.filter(ref => ref.line !== line), { line, hash }] : selection.filter(ref => ref.line !== line));
   const activated = () => {
     void cache.invalidateQueries({ queryKey: assistantKeys.page(id) });
     void cache.invalidateQueries({ queryKey: assistantKeys.overview(id) });
@@ -60,7 +61,7 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
   };
 
   if (chat && assistant.isSuccess && assistant.data.status === "active") return <CreatorChat base={improvingCurrent ? assistant.data.skill : undefined} back={() => setChat(false)} onBusy={setBusy}
-            learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, activeSkill: assistant.data.skill, hasLearningFocus: Boolean(assistant.data.watcherFocus?.trim()), labels: Object.fromEntries(lines.map(line => [line.line, decisionLabel(line)])), evidence: Object.fromEntries(lines.map(line => [line.line, learningLineWords(line.text) ?? ""])), assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />;
+            learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, activeSkill: assistant.data.skill, hasLearningFocus: Boolean(assistant.data.watcherFocus?.trim()), labels: Object.fromEntries(selectedLines.map(line => [line.line, decisionLabel(line)])), evidence: Object.fromEntries(selectedLines.map(line => [line.line, learningLineWords(line.text) ?? ""])), assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />;
   return <FormDialog open ground="leadwright" onOpenChange={(next) => { if (!next && !busy) close(); }}
     testId="learning-skill" title={improvingCurrent ? "Improve current skill" : "Create a skill from learnings"} subtitle="Prepare a reusable skill for this assistant."
     sheetClassName="lw-task-form" className="lw-task-form skill-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(38rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl shadow-xl">
