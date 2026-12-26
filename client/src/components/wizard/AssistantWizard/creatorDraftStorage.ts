@@ -18,3 +18,14 @@ export function storeCreatorUnsent(scope: string, text: string, revision?: numbe
     else sessionStorage.removeItem(PREFIX + scope);
   } catch { /* storage may be disabled; the mounted composer still retains its text */ }
 }
+
+const ATTACHMENT_PREFIX = "shipwright.creator.attachment:";
+export function pendingCreatorAttachment(scope: string): boolean {
+  try { return sessionStorage.getItem(ATTACHMENT_PREFIX + scope) === "1"; } catch { return false; }
+}
+export function markCreatorAttachment(scope: string, pending: boolean): void {
+  try {
+    if (pending) sessionStorage.setItem(ATTACHMENT_PREFIX + scope, "1");
+    else sessionStorage.removeItem(ATTACHMENT_PREFIX + scope);
+  } catch { /* storage may be disabled */ }
+}

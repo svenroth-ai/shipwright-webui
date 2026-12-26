@@ -60,8 +60,8 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
     expect(within(dialog).getByTestId("assistant-wizard-output")).toHaveValue("weekly plan");
     expect(within(dialog).getByTestId("assistant-wizard-schedule")).toHaveValue("current");
     fireEvent.click(within(dialog).getByTestId("assistant-edit-save"));
-    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(2));
-    expect(calls.filter((c) => c.method === "POST")[1].body).toEqual({ rev: 6, change: { wake: { schedule: "0 9 * * *" }, outputName: "weekly plan" } });
+    await waitFor(() => expect(posts(calls)).toHaveLength(2));
+    expect(posts(calls)[1].body).toEqual({ rev: 6, change: { wake: { schedule: "0 9 * * *" }, outputName: "weekly plan" } });
   });
 
   // @covers FR-01.71

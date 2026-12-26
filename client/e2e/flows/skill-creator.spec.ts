@@ -182,6 +182,21 @@ for (const [width, height, touch] of sizes) {
       await shot("library-picker");
       if(width<1024) await page.getByTestId("creator-overview-sheet").getByRole("button",{name:"Close"}).click();
       await expect(page.getByTestId("creator-attached-library")).toContainText("WritingGuide");
+      if (width === 390) {
+        await page.getByRole("button", { name: "Back", exact: true }).click();
+        await start.click();
+        await expect(page.getByText(/An attachment was selected before you left/)).toBeVisible();
+        await expect(send).toBeDisabled();
+        await openOverview();
+        await page.locator("summary").filter({hasText:"Use a Claude skill as a reference"}).click();
+        await page.getByRole("button",{name:"Browse Claude skills"}).click();
+        await page.getByLabel("Claude skill",{exact:true}).selectOption("WritingGuide");
+        await page.getByRole("checkbox",{name:"Style.md"}).check();
+        await page.getByRole("button",{name:"Attach skill for next message"}).click();
+        await page.getByTestId("creator-overview-sheet").getByRole("button",{name:"Close"}).click();
+        await expect(page.getByTestId("creator-attached-library")).toContainText("WritingGuide");
+        await expect(page.getByText(/An attachment was selected before you left/)).toHaveCount(0);
+      }
       await page.getByLabel("Message Claude").fill(goal);
       await send.click();
       const confirmResearch = page.getByRole("button", { name:"Confirm public research" });
