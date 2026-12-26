@@ -67,7 +67,7 @@ for (const [width, height, touch] of sizes) {
       await page.route("**/api/org/skill-creator", async route => {
         const q = route.request().postDataJSON();
         if (q.action === "activity") return route.fulfill({ json:{ activity:"researching" } });
-        if (q.action === "library") return route.fulfill({json:{skills:[{name:"WritingGuide",references:["references/Style.md","references/Other.md"]}]}});
+        if (q.action === "library") return route.fulfill({json:{skills:[{name:"WritingGuide",references:["references/Style.md","references/DesignAccessibilityAndResponsiveValidationGuidelines.md"]}]}});
         if (q.action === "documents") return route.fulfill({ json:{ documents:["ux-guide"] } });
         if (q.action === "reference") {
           expect(q.approval).toBeUndefined();
@@ -177,7 +177,11 @@ for (const [width, height, touch] of sizes) {
       await page.locator("summary").filter({hasText:"Use a Claude skill as a reference"}).click();
       await page.getByRole("button",{name:"Browse Claude skills"}).click();
       await page.getByLabel("Claude skill",{exact:true}).selectOption("WritingGuide");
-      await page.getByRole("checkbox",{name:"Style.md"}).check();
+      const reference = page.getByRole("checkbox",{name:"Style.md"});
+      expect((await reference.boundingBox())!.width).toBeLessThanOrEqual(24);
+      expect((await reference.locator("..").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(page.getByText("DesignAccessibilityAndResponsiveValidationGuidelines.md",{exact:true})).toBeVisible();
+      await reference.check();
       await page.getByRole("button",{name:"Attach skill for next message"}).click();
       await shot("library-picker");
       if(width<1024) await page.getByTestId("creator-overview-sheet").getByRole("button",{name:"Close"}).click();
