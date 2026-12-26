@@ -64,8 +64,12 @@ for (const [width, height, touch] of sizes) {
         }
         await route.fulfill({json:{ok:true}});
       });
+      let releaseInitialRead!: () => void;
+      const initialRead = new Promise<void>(resolve => { releaseInitialRead = resolve; });
+      let firstRead = true;
       await page.route("**/api/org/skill-creator", async route => {
         const q = route.request().postDataJSON();
+        if (q.action === "read" && firstRead) { firstRead = false; await initialRead; }
         if (q.action === "activity") return route.fulfill({ json:{ activity:"researching" } });
         if (q.action === "library") return route.fulfill({json:{skills:[{name:"WritingGuide",references:["references/Style.md","references/DesignAccessibilityAndResponsiveValidationGuidelines.md"]}]}});
         if (q.action === "documents") return route.fulfill({ json:{ documents:["ux-guide"] } });
@@ -106,6 +110,15 @@ for (const [width, height, touch] of sizes) {
       await expect(start).toBeVisible();
       await shot("choose");
       await start.click();
+      const preopen = page.getByRole("status").filter({hasText:"Connecting to your skill conversation"});
+      await expect(preopen).toBeVisible();
+      const pane = (await page.getByRole("region",{name:"Claude Code conversation"}).boundingBox())!;
+      const preopenBox = (await preopen.boundingBox())!;
+      expect(Math.abs(preopenBox.y + preopenBox.height / 2 - (pane.y + pane.height / 2))).toBeLessThanOrEqual(2);
+      const colors = await preopen.evaluate(el => [getComputedStyle(el).color, getComputedStyle(el.parentElement!).backgroundColor]);
+      expect(contrastRatio(colors[0]!, colors[1]!)).toBeGreaterThanOrEqual(4.5);
+      await page.screenshot({path:info.outputPath("preopen-centered.png")});
+      releaseInitialRead();
       await page.getByLabel("Message Claude").fill(goal);
       const [focusedBorder, focusedBackground, outline] = await page.locator(".creator-surface .chat-box").evaluate(el => {
         const style = getComputedStyle(el);

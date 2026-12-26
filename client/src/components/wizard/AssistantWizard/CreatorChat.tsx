@@ -202,7 +202,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
       <button type="button" className="btn-outline creator-reset" disabled={busy || !hasDraft || discard} onClick={() => setDiscard(true)}><RotateCcw size={16} aria-hidden="true" />Start over</button>
     </header>
     <main className="creator-native-body">
-      <section className="creator-conversation" aria-label="Claude Code conversation">
+      <section className="creator-conversation" data-chat-appearance="dark" aria-label="Claude Code conversation">
         {mismatch && !discard ? <div className="creator-state"><p>{sourceMismatch ? "Another skill conversation is saved for an assistant. Open it from where it started, or start over to replace the draft." : "A previous conversation has been saved. Continue it or start over with this selection."}</p>
           {!sourceMismatch && <button className="btn-primary" disabled={busy} onClick={() => { setResume(true); setLibraryAttachment(undefined); setAttached(undefined); setReference(""); }}>Continue previous conversation</button>}</div> : null}
         {discard && d && <div className="creator-state"><p>Clear this conversation and draft? Saved skills stay available.</p><div className="org-actions"><button className="btn-outline" disabled={busy} onClick={() => setDiscard(false)}>Cancel</button><button className="btn-outline btn-outline--danger" disabled={busy} onClick={() => change.mutate({ action: "discard", revision: d.revision })}>Clear conversation</button></div></div>}
