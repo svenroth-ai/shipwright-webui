@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Security
 
-- Patch the server and client npm dependency trees, including the HTML parser used for Markdown and jsdom. Source builds and tests require Node 20.19+, 22.12+ or 24+.
+- Patch the server, client and published bootstrapper npm dependency trees, including the HTML parser used for Markdown and jsdom. Source builds and tests require Node 20.19+, 22.12+ or 24+.
 
 ### Changed
 
