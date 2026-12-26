@@ -37,9 +37,11 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
         <h2 id="assistant-job-h">Its job</h2>
       </div>
       <div className="org-card org-rows assistant-job-content">
-        <div className="org-row">
+        <AssistantSkillOverview key={JSON.stringify([view.id, view.skill])} id={view.id} skill={view.skill} readOnly={view.bundledObserver} />
+        <LearningFocus key={view.id} view={view} />
+        <div className="org-row assistant-skill-tools">
           <span className="org-row-main assistant-job-main">
-            Skill{" "}
+            {view.bundledObserver ? "Watcher skill" : "Skill"}{" "}
             <button
               type="button"
               onClick={() => setSkillOpen(true)}
@@ -52,14 +54,12 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
           </span>
           <EditButton ariaLabel={view.bundledObserver ? "Change skill" : "Edit the skill"} testId="assistant-skill-edit" onClick={() => setEditOpen(true)} />
           {!view.bundledObserver && !isReusableSkillVersion(view.skill) && <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />}
+          {!view.bundledObserver && <PreviousSkill key={JSON.stringify([view.id,view.skill,view.rev])} view={view} />}
         </div>
-        {!view.bundledObserver && <PreviousSkill key={JSON.stringify([view.id,view.skill,view.rev])} view={view} />}
-        <LearningFocus key={view.id} view={view} />
-        <AssistantSkillOverview key={JSON.stringify([view.id, view.skill])} id={view.id} skill={view.skill} readOnly={view.bundledObserver} />
-        {!view.bundledObserver && <SkillImprovements key={view.skill} id={view.id} initiallyOpen={params.get("skill") === "improve"}>
-          <SkillEvolutionButton id={view.id} skill={view.skill} />
-          <SkillConsolidation id={view.id} skill={view.skill} />
-        </SkillImprovements>}
+        {!view.bundledObserver && <SkillImprovements key={view.skill} id={view.id} initiallyOpen={params.get("skill") === "improve"}
+          changes={<SkillEvolutionButton id={view.id} skill={view.skill} />}
+          consolidate={<SkillConsolidation id={view.id} skill={view.skill} />}
+        />}
       </div>
       {editOpen && <AssistantSkillEdit view={view} onClose={() => setEditOpen(false)} />}
       {skillOpen && (

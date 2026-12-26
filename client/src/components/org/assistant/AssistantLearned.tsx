@@ -211,7 +211,7 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
           </ul>
         </>
       )}
-      <div className="org-row org-meta">
+      <div className="org-row org-meta assistant-learning-actions">
         <button
           type="button"
           className={bundledObserver ? "btn-outline btn-row-level" : "btn-primary"}

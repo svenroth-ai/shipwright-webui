@@ -69,9 +69,11 @@ export function AssistantWaiting({ id }: { id: string }) {
           ? "Leadwright's state file could not be read, so what this assistant waits on is not shown."
           : "What this assistant waits on could not be loaded."}
       </SheetNote>
-    ) : mine.length === 0 ? (
-      <SheetNote testId="assistant-waiting-none">Nothing waits for you.</SheetNote>
     ) : null;
+  if (!note && mine.length === 0) {
+    return <Sheet title="Waiting for you" testId="assistant-waiting" bare
+      caption={<span data-testid="assistant-waiting-none">All caught up</span>}>{null}</Sheet>;
+  }
   return (
     <Sheet title="Waiting for you" testId="assistant-waiting" bare>
       {note !== null ? (

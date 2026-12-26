@@ -33,14 +33,15 @@ function errorMessage(err: unknown, learning = false) {
   return "Could not load skill improvements. Try again.";
 }
 
-export function SkillImprovements({ id, initiallyOpen, children }: { id: string; initiallyOpen: boolean; children?: ReactNode }) {
+export function SkillImprovements({ id, initiallyOpen, changes, consolidate }: { id: string; initiallyOpen: boolean; changes?: ReactNode; consolidate?: ReactNode }) {
   const [open, setOpen] = useState(initiallyOpen);
   return <div className="org-form justify-items-start">
     <div className="org-actions">
-      {children}
+      {changes}
       <button type="button" className={button} aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Hide suggestions" : "Suggestions"}
       </button>
+      {consolidate}
     </div>
     {open && <ImprovementPanel id={id} target={skillTarget} />}
   </div>;

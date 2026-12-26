@@ -129,6 +129,22 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
   });
 
   // @covers FR-01.71
+  it("leads with the job, then keeps the watcher’s learnings after the Inbox and ahead of run history", async () => {
+    setup({ pageView: view({ skill: "leadwright-observer", bundledObserver: true, stage: "watches", watcherFocus: "Watch for accessible form labels." }) });
+    renderPage();
+    const job = await screen.findByTestId("assistant-job");
+    const purpose = await within(job).findByText("Plan the week.");
+    const focus = within(job).getByText("Watch for accessible form labels.");
+    const precedes = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(precedes(purpose, focus)).toBe(true);
+    expect(precedes(focus, within(job).getByTestId("assistant-skill-link"))).toBe(true);
+    expect(within(job).queryByTestId("assistant-skillmd-edit")).toBeNull();
+    const learned = screen.getByTestId("assistant-learned");
+    expect(precedes(screen.getByTestId("assistant-waiting"), learned)).toBe(true);
+    expect(precedes(learned, screen.getByTestId("assistant-doing-now"))).toBe(true);
+  });
+
+  // @covers FR-01.71
   it("shows no More button when five or fewer outputs are finished, and says so when none are", async () => {
     setup({ pageView: view({ finished: finished(3) }) });
     const { unmount } = renderPage();

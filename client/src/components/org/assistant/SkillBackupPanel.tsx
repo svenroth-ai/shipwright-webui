@@ -56,8 +56,8 @@ export function SkillBackupPanel({ assistantId, skill, editing = false }: {
 
   if (editing) return <section aria-label="Skill backup" className="flex flex-col gap-2">{content}</section>;
   return <>
-    <details className="w-full" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary className="btn-outline btn-row-level w-fit cursor-pointer">Skill backup</summary>
+    <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary>Skill backup</summary>
       {expanded && content}
     </details>
     <ConfirmDialog leadwright open={restoreToken !== null} title="Restore previous instructions?"
