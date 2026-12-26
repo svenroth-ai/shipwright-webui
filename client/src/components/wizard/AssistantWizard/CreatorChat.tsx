@@ -82,7 +82,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     const saved = readCreatorUnsent(unsentScope);
     if (saved.submitted === true && saved.revision !== undefined && d.revision > saved.revision && d.messages.filter(message => message.role === "user").at(-1)?.text === saved.text.trim()) {
       setReconciled({ scope: unsentScope, text: saved.text });
-      setUnsent(""); storeCreatorUnsent(unsentScope, "");
+      setUnsent(""); storeCreatorUnsent(unsentScope, ""); markCreatorAttachment(unsentScope, false);
     }
   }, [d, unsentScope, mismatch, setUnsent]);
   const onDraft = useCallback((text: string) => {
