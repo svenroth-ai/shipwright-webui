@@ -154,6 +154,36 @@ describe("organisation controls", () => {
     expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/daemon\/stop$/), expect.objectContaining({ body: '{"confirm":true}' }));
   });
 
+  it("saves only the selected path when Codex project names match @FR-01.73", async () => { // @covers FR-01.73
+    const projects = ["C:/Alpha", "C:/elsewhere/Alpha"];
+    const writes: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        writes.push(JSON.parse(String(init.body)));
+        return reply({ saved: true });
+      }
+      if (url.endsWith("/observation-scope")) return reply({ rev: 2, sources: null, editable: true });
+      if (url.endsWith("/projects")) return reply({ data: projects.map((path, index) => ({ id: `alpha-${index}`, name: "Alpha", path })) });
+      return reply({ projects, claude: [], codex: [], incomplete: false });
+    }));
+    show(<AssistantObservationScope id="observer" stage="acts" />);
+    fireEvent.click(screen.getByRole("button", { name: "Manage observation access" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Choose new access" }));
+    const codex = within(screen.getByRole("group", { name: "Codex" }));
+    fireEvent.change(codex.getByRole("combobox"), { target: { value: "projects" } });
+    const first = await codex.findByRole("checkbox", { name: "Alpha C:/Alpha" });
+    const second = codex.getByRole("checkbox", { name: "Alpha C:/elsewhere/Alpha" });
+    fireEvent.click(first);
+    fireEvent.click(second);
+    fireEvent.click(first);
+    expect(first).not.toBeChecked();
+    expect(second).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Save observation access" }));
+    await waitFor(() => expect(writes).toMatchObject([{
+      rev: 2, sources: { claude: { mode: "none" }, codex: { mode: "projects", projects: ["C:/elsewhere/Alpha"] } },
+    }]));
+  });
+
   it("keeps the exact selected ID accessible and uses it for lookup and save @FR-01.73", async () => { // @covers FR-01.73
     let refused = false;
     const fetch = vi.fn(async (url: string, init) => {
