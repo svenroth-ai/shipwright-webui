@@ -196,7 +196,7 @@ describe("the status line without motion", () => {
     expect(screen.getByTestId("chat-status-step")).toHaveTextContent("Working");
     expect(screen.queryByTestId("chat-status-time")).toBeNull();
     expect(screen.getByTestId("chat-status-sign")).toHaveAttribute("aria-hidden", "true");
-    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.chat-loading-dots > span \{ animation: chat-dot-fade/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.chat-loading-dots > span \{ animation: chat-loading-fade/);
     expect(screen.getByTestId("chat-status-sign").children).toHaveLength(3);
   });
 

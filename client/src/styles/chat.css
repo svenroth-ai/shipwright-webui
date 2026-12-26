@@ -61,11 +61,11 @@
 .chat-status-step { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-status-time { flex-shrink: 0; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) {
-  .chat-loading-dots > span { animation: chat-dot-fade 1.5s ease-in-out infinite; }
+  .chat-loading-dots > span { animation: chat-loading-fade 1.5s ease-in-out infinite; }
   .chat-loading-dots > span:nth-child(2) { animation-delay: 180ms; }
   .chat-loading-dots > span:nth-child(3) { animation-delay: 360ms; }
 }
-@keyframes chat-dot-fade { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+@keyframes chat-loading-fade { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
 #task-center-panel-chat > .chat-loading-center { position: absolute; inset: 0; }
 .chat-loading-center { display: flex; flex: 1 1 auto; min-height: 0; width: 100%; align-items: center; justify-content: center; flex-direction: column; gap: 10px; font-size: 12px; color: var(--chat-muted, var(--color-muted)); text-align: center; }
 /* Keep live agents pinned; only the first-turn status expands into the free message space. */
