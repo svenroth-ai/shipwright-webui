@@ -1,0 +1,22 @@
+export type CreatorLibrarySelection = { name: string; references: string[] };
+export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[] };
+export type CreatorPendingAction = { kind: "research"; topic: string; revision: number } | { kind: "build"; revision: number };
+const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+const bounded = (value: unknown, cap: number): value is string => typeof value === "string" && value.length <= cap;
+const strings = (value: unknown, count: number, cap: number): value is string[] => Array.isArray(value) && value.length <= count && value.every(item => bounded(item, cap));
+
+export function creatorLibrarySelection(value: unknown): CreatorLibrarySelection | null {
+  if (!record(value) || Object.keys(value).length !== 2 || !bounded(value.name, 64) || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(value.name) ||
+    !strings(value.references, 64, 160) || !value.references.every(ref => /^references\/[A-Za-z0-9][A-Za-z0-9_-]{0,95}\.md$/.test(ref)) || new Set(value.references).size !== value.references.length) return null;
+  return { name: value.name, references: value.references };
+}
+export function creatorSummary(value: unknown): CreatorSummary | null {
+  if (!record(value) || Object.keys(value).length !== 3 || !bounded(value.intent, 320) || !strings(value.capabilities, 12, 160) || !strings(value.openQuestions, 6, 240)) return null;
+  return { intent: value.intent, capabilities: value.capabilities, openQuestions: value.openQuestions };
+}
+export function creatorPendingAction(value: unknown, revision: number): CreatorPendingAction | null {
+  if (!record(value) || value.revision !== revision) return null;
+  if (value.kind === "build" && Object.keys(value).length === 2) return { kind: "build", revision };
+  if (value.kind === "research" && Object.keys(value).length === 3 && bounded(value.topic, 120) && value.topic.trim().length >= 3 && !/[\u0000-\u001f\u007f]/.test(value.topic)) return { kind: "research", topic: value.topic, revision };
+  return null;
+}

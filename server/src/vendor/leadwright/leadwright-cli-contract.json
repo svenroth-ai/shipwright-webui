@@ -45,7 +45,7 @@
     "start-projects set <id> --stdin": "operator only; stdin.change.projects replaces the list (an empty list takes it away); at most 20 existing folders, stored as their real path; refused: a network or device path, the home folder or one holding it, a folder that is, holds or lies in the assistants folder, the secrets folder, the Claude settings folder or the web interface's data folder, two folders of one name, a folder that is, holds or lies in one of the assistant's write folders. An assistant with no list can start work nowhere; an acting assistant with one has no web search and no web fetch",
     "skill show <id>": "read; the SKILL.md text and its hash (SHA-256, lowercase hex, of the file's raw bytes: the --if-match of skill write), resolved inside the daemon config's skillRoots (refused over 128 KiB: error.reason skill-md-too-large)",
     "skill refine-focus --stdin": "Operator only. Send focus with text and up to three turns of question and answer. Returns question or draft and costUsd. No write. USD 0.50 estimate cap per call.",
-    "skill creator --stdin": "Operator only. Send creator with action read, turn (revision, message, optional base or source on the first turn), save or discard (revision), or activate (revision, assistantRevision). Use nativeTurn for resumable chat, restart true only after restartRequired, researchTopic only to confirm the current candidate. Cancel with action cancel and the pre-turn revision. Source binds one assistant and its confirmed learning line/hash references. Activate checks the saved learning-based skill and assigns it to that same assistant. Base is a skill name or approved absolute skill folder. Use documents for names only, or grantDocument with an absolute existing Markdown target and confirm true. Reference append and restore previews use name, mode and revision. Approve the returned token separately. Explicit public research adds one USD 0.50 request. Each explicit turn uses a USD 0.50 estimate cap plus up to USD 0.50 for auditing a ready draft. A verified audit is required for save. Saving creates a separate skill under the managed Organization folder. Discard does not remove saved files.",
+    "skill creator --stdin": "Operator only. Send creator with action read, turn (revision, message, optional base or source on the first turn), save or discard (revision), or activate (revision, assistantRevision). Use nativeTurn with mode chat for conversation and mode build for explicit synthesis and audit. Use library for personal skill names and reference choices, librarySkill for read-only context. Only confirm a pending chat action at its exact revision. Use restart true only after restartRequired, researchTopic only to confirm the current candidate. Cancel with action cancel and the pre-turn revision. Source binds one assistant and its confirmed learning line/hash references. Activate checks the saved learning-based skill and assigns it to that same assistant. Base is a skill name or approved absolute skill folder. Use documents for names only, or grantDocument with an absolute existing Markdown target and confirm true. Reference append and restore previews use name, mode and revision. Approve the returned token separately. Explicit public research adds one USD 0.50 request. Each explicit turn uses a USD 0.50 estimate cap plus up to USD 0.50 for auditing a ready draft. A verified audit is required for save. Saving creates a separate skill under the managed Organization folder. Discard does not remove saved files.",
     "step run <name> <input>": "An active proposing or acting task can run a named pure transformation of its own skill on one quoted text argument. No tools or file access.",
     "skill evolve <id> --stdin": "Operator only. Send evolution with action status, prepare (line, hash), activate or rollback (token). The draft and its required prompt audit each use up to USD 0.50 of the assistant's estimated budget. A changed assistant revision invalidates approval to activate a draft. Activation changes the source for all users of this skill.",
     "skill evolve <id> --stdin (consolidation)": "Operator only. Uses skill evolve with consolidation-status, consolidation-prepare, consolidation-activate or consolidation-rollback. Applies audited skill guidance only in managed sessions.",
@@ -158,6 +158,10 @@
             "maximum": 9007199254740991
           },
           "creatorChatVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "creatorConversationVersion": {
             "type": "number",
             "const": 1
           },
@@ -2618,6 +2622,111 @@
               {
                 "type": "object",
                 "properties": {
+                  "pendingAction": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "research"
+                          },
+                          "topic": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 120
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "topic",
+                          "revision"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "build"
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "revision"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "summary": {
+                    "type": "object",
+                    "properties": {
+                      "intent": {
+                        "type": "string",
+                        "maxLength": 320
+                      },
+                      "capabilities": {
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160,
+                          "pattern": "^[^\\r\\n]+$"
+                        }
+                      },
+                      "openQuestions": {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240,
+                          "pattern": "^[^\\r\\n]+$"
+                        }
+                      }
+                    },
+                    "required": [
+                      "intent",
+                      "capabilities",
+                      "openQuestions"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "librarySkill": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
+                      },
+                      "references": {
+                        "maxItems": 64,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^references\\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}\\.md$"
+                        }
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "references"
+                    ],
+                    "additionalProperties": false
+                  },
                   "revision": {
                     "type": "integer",
                     "minimum": 0,
@@ -3061,6 +3170,40 @@
               {
                 "type": "object",
                 "properties": {
+                  "skills": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
+                        },
+                        "references": {
+                          "maxItems": 64,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^references\\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}\\.md$"
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "references"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "skills"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
                   "cancelled": {
                     "type": "boolean"
                   }
@@ -3078,6 +3221,7 @@
                       {
                         "type": "string",
                         "enum": [
+                          "chatting",
                           "researching",
                           "drafting",
                           "checking",

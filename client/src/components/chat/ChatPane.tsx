@@ -38,6 +38,7 @@ export interface ChatPaneProps {
   onCreatorSent?: () => void;
   onCreatorRemoveReference?: () => void;
   creatorInputDisabled?: boolean;
+  creatorPrompt?: React.ReactNode;
   creatorOptions?: Extract<import("../../types/chatWire").ChatClientFrame, { type: "send" }>["creator"];
   taskState: string;
   /** The pane is visible (another tab of the page may hide it). */
@@ -83,7 +84,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, onCreatorDraft, creatorInitialDraft, onCreatorRetry, onCreatorSent, onCreatorRemoveReference, creatorInputDisabled, creatorOptions, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, onCreatorDraft, creatorInitialDraft, onCreatorRetry, onCreatorSent, onCreatorRemoveReference, creatorInputDisabled, creatorOptions, creatorPrompt, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId, creator);
   const { state } = sock;
   const previews = useImagePreviews(taskId);
@@ -143,6 +144,8 @@ function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, 
       />
       </TakeBackContext.Provider>
       <ConversationDock task>
+        {creatorPrompt}
+        {creatorOptions?.librarySkill && <ChatNotice testId="creator-attached-library">Attached to your next message: {creatorOptions.librarySkill.name}</ChatNotice>}
         {creatorOptions?.reference && <ChatNotice testId="creator-attached-reference" action={onCreatorRemoveReference ? { label: "Remove", testId: "creator-remove-reference", onClick: onCreatorRemoveReference } : undefined}>Attached to your next message: {creatorOptions.reference}</ChatNotice>}
         {creatorOptions?.restart && <ChatNotice testId="creator-restart-notice">Your next message starts a new Claude session using the saved draft.</ChatNotice>}
         {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect.{!hasUnconfirmed && " A message you send now goes out once the chat is back."}</ChatNotice>}
@@ -173,7 +176,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, 
           focusKey={takeBack.focusKey}
           onSend={send}
           onStop={() => act({ type: "stop" })}
-          onCancelStart={() => act({ type: "end" })}
+          onCancelStart={() => act({ type: creator ? "stop" : "end" })}
           onModel={(model) => act({ type: "set_model", model })}
           onMode={(mode) => act({ type: "set_mode", mode })}
         />

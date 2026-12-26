@@ -95,3 +95,8 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
   .creator-row-detail { max-width: 82px; }
   .creator-row-body { padding-left: 39px; }
 }
+
+.creator-native .creator-inline-status { padding: 10px 12px; margin: 0 auto 8px; width: min(100%, 700px); border: 1px solid var(--chat-muted, #a3a09a); border-radius: 8px; color: inherit; overflow-wrap: anywhere; }
+.creator-native .creator-inline-status p { margin: 4px 0; }
+.creator-native .creator-inline-status button { min-height: 44px; }
+.creator-overview-content .creator-section-stack ul { padding-inline-start: 1.25rem; list-style: disc; }

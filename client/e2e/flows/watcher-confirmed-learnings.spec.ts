@@ -49,7 +49,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       let revision = 0;
       const prompt = "Create a UX skill from these 25 learnings. Focus on accessibility, layout and motion.";
       const response = "**The draft is ready for review.** I mapped all 25 selected learnings to six capabilities. The skill would review a sign-up form like this:\n\n- **Labels** stay visible as you type.\n- **Keyboard focus** stays visible as you move between fields.\n- **Motion** respects reduced motion settings.\n\nOpen a capability to inspect the learning evidence. You can still ask for changes before saving.";
-      const messages = [{role:"user",text:prompt},{role:"assistant",text:response}];
+      const messages = [{role:"user",text:prompt},{role:"assistant",text:"Six capabilities fit these learnings. Shall I build and check the draft?"},{role:"user",text:"Build and check the skill draft"},{role:"assistant",text:response}];
       const capabilities = ["Layout and spacing", "Typography and contrast", "Keyboard and focus", "Forms and feedback", "Responsive design with a long name that can wrap naturally", "Motion and animation"];
       const treatments = ["Keep related fields together.","Keep all text readable.","Preserve visible keyboard focus.","Use visible labels and specific feedback.","Check narrow and wide screens.","Respect reduced motion."];
       const groups = [[1,2,3,4,5],[6,7,8,9],[10,11,12,13],[14,15,16,17,18],[19,20,21,22],[23,24,25]];
@@ -59,7 +59,12 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       const research = {sources:[{title:"W3C: Focus Visible",url:"https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html",finding:"Keep keyboard focus visible."},
         {title:"W3C: Contrast",url:"https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",finding:"Use sufficient text contrast."},
         {title:"W3C: Animation from Interactions",url:"https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html",finding:"Support reduced motion."}]};
-      await creatorSocket(page, () => revision ? messages : [], message => { expect(message).toBe(prompt); revision=1; });
+      const socket = await creatorSocket(page, () => messages.slice(0,revision*2), message => { expect(message).toBe(messages[revision*2]?.text); revision++; });
+      await page.route("**/api/org/skill-creator/chat/*/confirm", async route => {
+        expect(route.request().postDataJSON()).toEqual({kind:"build",revision:1});
+        void socket.start("Build and check the skill draft");
+        await route.fulfill({json:{ok:true}});
+      });
       await page.route("**/api/org/skill-creator", route => {
         const request = route.request().postDataJSON();
         creatorCalls.push(request.action);
@@ -67,7 +72,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
           expect(request.source).toEqual({ assistantId: "planner", learnings: lines.map(({line,hash})=>({line,hash})) });
           return route.fulfill({ json: { problems: [] } });
         }
-        if (request.action === "read") return route.fulfill({ json: revision ? {revision, messages, ready:true, plan, coverage, research, audit:"The skill has clear scope and all selected learnings are represented.", source:{assistantId:"planner",learnings:lines.map(({line,hash})=>({line,hash}))}, costUsd:0.02}
+        if (request.action === "read") return route.fulfill({ json: revision ? {revision, messages:messages.slice(0,revision*2), ready:revision===2, summary:{intent:plan.intent,capabilities,openQuestions:[]}, ...(revision===1?{pendingAction:{kind:"build",revision},outcome:"clarifying"}:{plan,coverage,research,audit:"The skill has clear scope and all selected learnings are represented."}), source:{assistantId:"planner",learnings:lines.map(({line,hash})=>({line,hash}))}, costUsd:0.02}
           : { revision: 0, messages: [], ready: false, costUsd: null } });
         return route.fulfill({ status: 403, json: { error: "synthetic_only" } });
       });
@@ -102,11 +107,14 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await expect(page.getByLabel("Message Claude")).toBeVisible();
       await expect(page.getByText(/I’ll use your 25 selected learnings and learning focus/)).toBeVisible();
       await expect(creator).toHaveCount(0);
-      expect(creatorCalls).toEqual(["inspect", "read"]);
+      expect(creatorCalls.filter(action=>action!=="read")).toEqual(["inspect"]);
       await page.screenshot({ path: info.outputPath("watcher-creator-chat.png"), animations: "disabled" });
       const composer = page.getByLabel("Message Claude");
       await composer.fill(prompt);
       await page.getByRole("button", { name: "Send" }).click();
+      await expect(page.getByText("Build and check the skill draft?",{exact:true})).toBeVisible();
+      await expect(page.getByRole("button",{name:"Save skill",exact:true})).toHaveCount(0);
+      await page.getByRole("button",{name:"Build and check draft",exact:true}).click();
       await expect(page.getByText("The draft is ready for review.",{exact:true})).toBeVisible();
       const toggle = page.getByRole("button", { name: /Skill overview/ });
       const panel = width < 1024 ? page.getByTestId("creator-overview-sheet") : page.getByRole("complementary", {name:"Skill overview"});

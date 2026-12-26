@@ -243,6 +243,9 @@ export interface RunLeadwrightOperatorCliOptions extends RunLeadwrightCliOptions
   /** Optional capability that the CLI must advertise before an authenticated call. */
   requiredCommandUsage?: string;
   requiredCreatorChatVersion?: number;
+  requiredCreatorConversationVersion?: number;
+  /** Internal caller cancellation before the authenticated CLI dispatch. */
+  beforeDispatch?: () => boolean;
 }
 
 /**
@@ -279,6 +282,10 @@ export async function runLeadwrightOperatorCli(
     options.onClosed?.();
     return { kind: "transport_failed", code: "command_unsupported", reason: "The installed Leadwright CLI does not support native creator chat.", outcomeUnknown: false };
   }
+  if (options.requiredCreatorConversationVersion !== undefined && contract.reply.creatorConversationVersion !== options.requiredCreatorConversationVersion) {
+    options.onClosed?.();
+    return { kind: "transport_failed", code: "command_unsupported", reason: "The installed Leadwright CLI does not support natural creator conversations.", outcomeUnknown: false };
+  }
   const secretDeps: OperatorSecretDeps = { ...options.secretDeps };
   if (secretDeps.env === undefined && options.leadsRoot !== undefined) {
     secretDeps.env = { ...process.env, LEADWRIGHT_LEADS_ROOT: options.leadsRoot };
@@ -287,6 +294,10 @@ export async function runLeadwrightOperatorCli(
   if (!secret.ok) {
     options.onClosed?.();
     return { kind: "secret_unavailable", reason: secret.reason, message: secret.message };
+  }
+  if (options.beforeDispatch && !options.beforeDispatch()) {
+    options.onClosed?.();
+    return { kind: "transport_failed", code: "not_run", reason: "The request was cancelled before dispatch.", outcomeUnknown: false };
   }
   const observer = options.onStderrLine;
   const commandOptions = observer ? { ...options, onStderrLine: (line: string) => observer(line.split(secret.secret).join("[operator secret]")) } : options;

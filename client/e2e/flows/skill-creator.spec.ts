@@ -42,22 +42,32 @@ for (const [width, height, touch] of sizes) {
       let finish!: () => void;
       const search = new Promise<void>(resolve => { finish = resolve; });
       const topic = "Accessible mobile forms (2026)";
+      const librarySkill = {name:"WritingGuide",references:["references/Style.md"]};
+      const typedConsent = width === 820;
+      const researchConsent = typedConsent ? "Ja, mach das." : "Search this public topic";
       const messages = [{ role: "user", text: goal }, { role: "assistant", text: "May I research accessible mobile forms publicly?" },
-        { role: "user", text: "Search this public topic" }, { role: "assistant", text: question },
-        { role: "user", text: "Start with mobile sign-up forms." }, { role: "assistant", text: "Here’s a UX designer skill for reviewing mobile forms." }];
+        { role: "user", text: researchConsent }, { role: "assistant", text: question },
+        { role: "user", text: "Start with mobile sign-up forms." }, { role: "assistant", text: "Shall I build and check the skill now?" }, { role: "user", text: "Build and check the skill draft" }, { role: "assistant", text: "Here’s a UX designer skill for reviewing mobile forms." }];
       const socket = await creatorSocket(page, () => messages.slice(0, revision * 2), async message => {
         expect(message).toBe(messages[revision * 2]?.text);
         if (revision === 1) await search;
         calls.push("nativeTurn"); ++revision;
-      });
+      }, message => typedConsent && message === researchConsent);
       await page.route("**/api/org/skill-creator/chat/*/confirm", async route => {
-        expect(route.request().postDataJSON()).toEqual({kind:"research",revision:1,candidate:topic});
-        void socket.start("Search this public topic", undefined, true);
+        const request = route.request().postDataJSON();
+        if (request.kind === "research") {
+          expect(request).toEqual({kind:"research",revision:1,candidate:topic});
+          void socket.start("Search this public topic", undefined, true);
+        } else {
+          expect(request).toEqual({kind:"build",revision:3});
+          void socket.start("Build and check the skill draft");
+        }
         await route.fulfill({json:{ok:true}});
       });
       await page.route("**/api/org/skill-creator", async route => {
         const q = route.request().postDataJSON();
         if (q.action === "activity") return route.fulfill({ json:{ activity:"researching" } });
+        if (q.action === "library") return route.fulfill({json:{skills:[{name:"WritingGuide",references:["references/Style.md","references/Other.md"]}]}});
         if (q.action === "documents") return route.fulfill({ json:{ documents:["ux-guide"] } });
         if (q.action === "reference") {
           expect(q.approval).toBeUndefined();
@@ -69,8 +79,8 @@ for (const [width, height, touch] of sizes) {
           ++revision;
         }
         await route.fulfill({ json: { revision, messages: messages.slice(0, revision * 2),
-          ...(revision === 1 ? { candidate:topic,outcome:"clarifying" } : {}), ...(revision >= 2 ? { research } : {}), ...(revision >= 3 ? { plan, audit } : {}), ...(revision === 4 ? { folder: "C:/Skills/ux-designer" } : {}),
-          ready: revision === 3, costUsd: 0.17 } });
+          ...(revision >= 1 ? { librarySkill } : {}), ...(revision === 1 ? { candidate:topic,outcome:"clarifying",pendingAction:{kind:"research",topic,revision} } : {}), ...(revision >= 2 ? { research } : {}), ...(revision >= 1 ? { summary:{intent:plan.intent,capabilities:plan.capabilities,openQuestions:["Which forms should the skill review?"]} } : {}), ...(revision === 3 ? { pendingAction:{kind:"build",revision},outcome:"clarifying" } : {}), ...(revision >= 4 ? { plan, audit } : {}), ...(revision === 5 ? { folder: "C:/Skills/ux-designer" } : {}),
+          ready: revision === 4, costUsd: 0.17 } });
       });
       await page.route("**/api/org/assistants/skill-check?*", route => route.fulfill({ json: {
         skill: plan.name, durationMs: 5, underControl: false, changedSinceControl: false,
@@ -163,13 +173,30 @@ for (const [width, height, touch] of sizes) {
       await expect(input).toBeInViewport();
       expect((await page.getByTestId("skill-creator").boundingBox())!.height).toBeGreaterThan(400);
       await shot("single-chat");
+      await openOverview();
+      await page.getByText("Use a Claude skill as a reference",{exact:true}).click();
+      await page.getByRole("button",{name:"Browse Claude skills"}).click();
+      await page.getByLabel("Claude skill",{exact:true}).selectOption("WritingGuide");
+      await page.getByRole("checkbox",{name:"Style.md"}).check();
+      await page.getByRole("button",{name:"Attach skill for next message"}).click();
+      await shot("library-picker");
+      if(width<1024) await page.getByTestId("creator-overview-sheet").getByRole("button",{name:"Close"}).click();
+      await expect(page.getByTestId("creator-attached-library")).toContainText("WritingGuide");
       await page.getByLabel("Message Claude").fill(goal);
       await send.click();
       const confirmResearch = page.getByRole("button", { name:"Confirm public research" });
       await expect(confirmResearch).toBeEnabled();
-      await confirmResearch.click();
+      expect(socket.sent[0]).toMatchObject({creator:{revision:0,librarySkill}});
+      await expect(page.getByText(`Topic: ${topic}`,{exact:true})).toBeVisible();
+      await shot("research-consent");
+      if(typedConsent) { await page.getByLabel("Message Claude").fill(researchConsent); await send.click(); }
+      else await confirmResearch.click();
       await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
       await shot("researching");
+      await page.getByRole("button", { name:"Back", exact:true }).click();
+      await expect(start).toBeVisible();
+      await start.click();
+      await expect(page.getByRole("button", { name:"Stop" })).toBeVisible();
       socket.disconnect();
       await expect(page.getByTestId("chat-disconnected")).toBeVisible();
       await expect(page.getByRole("button", { name:"Stop" })).toBeEnabled();
@@ -178,11 +205,21 @@ for (const [width, height, touch] of sizes) {
       await shot("reconnected");
       finish();
       await expect(page.getByText(question)).toBeVisible();
+      await page.getByLabel("Message Claude").fill("Start with mobile sign-up forms.");
       await page.reload(); await start.click();
       await expect(page.getByText(question)).toBeVisible();
-      await page.getByLabel("Message Claude").fill("Start with mobile sign-up forms.");
+      await expect(page.getByLabel("Message Claude")).toHaveValue("Start with mobile sign-up forms.");
       await expect(send).toBeEnabled(); await shot("reply");
       await send.click();
+      await expect(page.getByText("Build and check the skill draft?",{exact:true})).toBeVisible();
+      await expect(page.getByRole("button",{name:"Save and check skill"})).toHaveCount(0);
+      await shot("conversation-refined");
+      await openOverview();
+      await expect(page.getByText("Purpose so far",{exact:true})).toBeVisible();
+      await expect(page.getByText("Which forms should the skill review?",{exact:true})).toBeVisible();
+      await shot("discussion-overview");
+      if(width<1024) await page.getByTestId("creator-overview-sheet").getByRole("button",{name:"Close"}).click();
+      await page.getByRole("button",{name:"Build and check draft",exact:true}).click();
       if (width < 1024) {
         await expect(page.getByRole("button", { name: /Skill overview Ready for review/ })).toBeVisible();
         await shot("preview-collapsed");
@@ -197,10 +234,10 @@ for (const [width, height, touch] of sizes) {
       await page.locator(".creator-overview-row > summary").filter({hasText:"Prompt review"}).click();
       await expect(page.getByText(audit)).toBeVisible();
       await shot("audit");
-      expect(calls).toEqual(["nativeTurn", "nativeTurn", "nativeTurn"]);
+      expect(calls).toEqual(["nativeTurn", "nativeTurn", "nativeTurn", "nativeTurn"]);
       await save.click();
       await expect(page.getByTestId("assistant-wizard-check-result")).toBeVisible();
-      expect(calls).toEqual(["nativeTurn", "nativeTurn", "nativeTurn", "save"]);
+      expect(calls).toEqual(["nativeTurn", "nativeTurn", "nativeTurn", "nativeTurn", "save"]);
     });
     test("starts with confirmed learnings, saves separately, then explicitly activates on the same assistant", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -247,8 +284,13 @@ for (const [width, height, touch] of sizes) {
       const previous = "# Studio\n\n## Capabilities\n\n- Put the decision before the action list\n- List all proposed actions\n\n## Instructions\nWrite a report.";
       let step = 0;
       const submitted: unknown[] = [];
-      const messages = [{ role: "user", text: "Draft a weekly brief." }, { role: "assistant", text: "I used the confirmed decision-first guidance." }];
-      await creatorSocket(page, () => step ? messages : [], message => { submitted.push({ action: "nativeTurn", message }); step++; });
+      const messages = [{ role: "user", text: "Draft a weekly brief." }, { role: "assistant", text: "Should I build and check this skill?" }, { role: "user", text: "Build and check the skill draft" }, { role: "assistant", text: "I used the confirmed decision-first guidance." }];
+      const learningSocket = await creatorSocket(page, () => messages.slice(0, step * 2), message => { submitted.push({ action: "nativeTurn", message }); step++; });
+      await page.route("**/api/org/skill-creator/chat/*/confirm", async route => {
+        expect(route.request().postDataJSON()).toEqual({kind:"build",revision:1});
+        void learningSocket.start("Build and check the skill draft");
+        await route.fulfill({json:{ok:true}});
+      });
       await page.route("**/api/org/skill-creator", async route => {
         const request = route.request().postDataJSON();
         if (request.action === "inspect") return route.fulfill({ json: { problems: [] } });
@@ -258,8 +300,9 @@ for (const [width, height, touch] of sizes) {
         }
         const folder = "C:/Skills/ux-designer";
         await route.fulfill({ json: step === 0 ? { revision: 0, messages: [], ready: false, costUsd: null } : {
-          revision: Math.min(step, 2), messages, plan, source, ...(improving ? {base:"studio",before:previous,preview:plan.instructions} : {}), audit: "Only use confirmed decisions.",
-          ready: step === 1, costUsd: 0.11, ...(step >= 2 ? { folder } : {}),
+          revision: Math.min(step, 3), messages: messages.slice(0, step * 2), source, ...(improving ? {base:"studio",before:previous,preview:plan.instructions} : {}),
+          summary:{intent:plan.intent,capabilities:plan.capabilities,openQuestions:[]}, ...(step === 1 ? {pendingAction:{kind:"build",revision:1},outcome:"clarifying"} : {plan,audit:"Only use confirmed decisions."}),
+          ready: step === 2, costUsd: 0.11, ...(step >= 3 ? { folder } : {}),
         } });
       });
       await page.goto("/org/assistants/planner");
@@ -295,6 +338,9 @@ for (const [width, height, touch] of sizes) {
       await chat.getByLabel("Message Claude").fill("Draft a weekly brief.");
       await chat.getByLabel("Message Claude").blur();
       await chat.getByRole("button", { name: "Send" }).click();
+      await expect(chat.getByText("Build and check the skill draft?",{exact:true})).toBeVisible();
+      await expect(page.getByRole("button",{name:"Save skill",exact:true})).toHaveCount(0);
+      await page.getByRole("button",{name:"Build and check draft",exact:true}).click();
       const showOverview = async () => {
         if (width < 1024) await page.getByRole("button", { name: /Skill overview/ }).click();
       };
@@ -328,12 +374,12 @@ for (const [width, height, touch] of sizes) {
       await expect(confirm).toBeVisible();
       await page.screenshot({ path: info.outputPath("confirm-skill.png"), animations: "disabled" });
       await confirm.getByRole("button", { name: "Cancel" }).click();
-      expect(submitted).toEqual([{ action: "nativeTurn", message: "Draft a weekly brief." }, { action: "save", revision: 1 }]);
+      expect(submitted).toEqual([{ action: "nativeTurn", message: "Draft a weekly brief." }, { action: "nativeTurn", message: "Build and check the skill draft" }, { action: "save", revision: 2 }]);
       await page.getByRole("button", { name: "Check and use this skill" }).click();
       await confirm.getByRole("button", { name: "Use skill" }).click();
       await expect(chat).toHaveCount(0);
       await expect(page.getByText("New skill in use for the next session.")).toBeVisible();
-      expect(submitted.at(-1)).toEqual({ action: "activate", revision: 2, assistantRevision: 1 });
+      expect(submitted.at(-1)).toEqual({ action: "activate", revision: 3, assistantRevision: 1 });
     });
   });
 }

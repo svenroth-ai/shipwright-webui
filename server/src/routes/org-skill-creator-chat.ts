@@ -1,3 +1,4 @@
+import type { CreatorLibrarySelection, CreatorSummary, CreatorPendingAction } from "../core/creator-conversation-contract.js";
 import { randomUUID } from "node:crypto";
 import { ChatSession } from "../chat/chat-session.js";
 import { parseCliLine } from "../chat/chat-protocol.js";
@@ -11,17 +12,32 @@ export function sameSelection(left: CreatorSelection, right: CreatorSelection): 
 }
 export type CreatorState = CreatorSelection & {
   revision: number;
+  running?: boolean;
   messages: { role: "user" | "assistant"; text: string }[];
   folder?: string;
   candidate?: string;
   outcome?: string;
   restartRequired?: boolean;
+  summary?: CreatorSummary; pendingAction?: CreatorPendingAction; librarySkill?: CreatorLibrarySelection;
 };
-export type CreatorTurn = CreatorSelection & { action: "nativeTurn"; revision: number; message: string; researchTopic?: string; reference?: string; restart?: true };
+export type CreatorTurn = CreatorSelection & { action: "nativeTurn"; mode: "chat" | "build"; revision: number; message: string; researchTopic?: string; reference?: string; restart?: true; librarySkill?: CreatorLibrarySelection };
+export class CreatorTurnBlocked extends Error {
+  constructor(code: string | undefined) {
+    const messages: Record<string, string> = {
+      denied: "Leadwright refused this turn. Check access or the assistant budget before retrying.",
+      conflict: "The conversation or its sources changed. Check the saved draft before sending again.",
+      validation: "Check the input and selected learning or skill references, then check the saved draft.",
+      busy: "Another request is still running. Check the saved draft before retrying.",
+      failed: "Leadwright could not verify the result. Check the saved draft before trying again.",
+    };
+    super(code && Object.hasOwn(messages, code) ? messages[code] : "Could not confirm the request. Check the saved draft before sending again.");
+  }
+}
 export interface CreatorChatPorts {
-  turn(request: CreatorTurn, onLine: (line: string) => void): Promise<CreatorState | null>;
+  turn(request: CreatorTurn, onLine: (line: string) => void, signal: AbortSignal): Promise<CreatorState | null>;
   cancel(revision: number): Promise<boolean>;
   canStart(): boolean;
+  close?(): void;
 }
 
 interface Entry {
@@ -33,6 +49,7 @@ interface Entry {
   uncertain: boolean;
   seen: Set<string>;
   cancelRequested: boolean;
+  controller?: AbortController;
   closeSockets: Set<() => void>;
 }
 
@@ -51,7 +68,7 @@ export class CreatorChatManager implements Pick<ChatManager, "attachWhenReady" |
   private entry?: Entry;
   constructor(private readonly ports: CreatorChatPorts) {}
   get running(): boolean { return this.entry?.running === true; }
-  get draft(): CreatorState | undefined { return this.entry?.draft; }
+  get draft(): CreatorState | undefined { return this.entry ? { ...this.entry.draft, ...this.entry.selection, running: this.entry.running } : undefined; }
   has(id: string): boolean { return this.entry?.id === id; }
   open(draft: CreatorState, selection: CreatorSelection): string | null {
     const current = this.entry;
@@ -69,6 +86,7 @@ export class CreatorChatManager implements Pick<ChatManager, "attachWhenReady" |
     if (this.running) return;
     const entry = this.entry;
     this.entry = undefined;
+    this.ports.close?.();
     for (const close of entry?.closeSockets ?? []) close();
   }
   async attachWhenReady(id: string, listener: Parameters<ChatSession["subscribe"]>[0], onDiscard?: () => void): Promise<(() => void) & { session: ChatSession }> {
@@ -80,19 +98,35 @@ export class CreatorChatManager implements Pick<ChatManager, "attachWhenReady" |
   }
   confirmResearch(id: string, revision: number, candidate: string): boolean {
     const e = this.entry;
-    if (!e || e.id !== id || e.running || !this.ports.canStart() || e.uncertain || e.draft.revision !== revision || e.draft.candidate !== candidate || e.draft.restartRequired || e.draft.outcome !== "clarifying" || !e.draft.candidate) return false;
-    this.begin(e, "Search this public topic", undefined, e.draft.candidate);
+    if (!e || e.id !== id || e.running || !this.ports.canStart() || e.uncertain || e.draft.revision !== revision || e.draft.restartRequired ||
+        e.draft.pendingAction?.kind !== "research" || e.draft.pendingAction.revision !== revision || e.draft.pendingAction.topic !== candidate) return false;
+    this.begin(e, "Search this public topic", undefined, candidate);
+    return true;
+  }
+  confirmBuild(id: string, revision: number): boolean {
+    const e = this.entry;
+    if (!e || e.id !== id || e.running || !this.ports.canStart() || e.uncertain || e.draft.revision !== revision || e.draft.restartRequired ||
+        e.draft.folder || !e.draft.messages.length || e.draft.messages.length >= 512 || e.draft.pendingAction?.kind === "research") return false;
+    this.begin(e, "Build and check the skill draft", undefined, undefined, undefined, "build");
     return true;
   }
   async handle(id: string, frame: ChatClientFrame, bound: ChatSession): Promise<ChatRefusal | null> {
     const e = this.entry;
     if (!e || e.id !== id || e.session !== bound) return new ChatRefusal("session_ended");
-    if (frame.type === "stop" || frame.type === "end") {
+    if (frame.type === "stop") {
       if (!e.running || e.cancelRequested) return null;
       e.cancelRequested = true;
-      const cancelled = await this.ports.cancel(e.draft.revision).catch(() => false);
+      e.controller?.abort();
+      e.session.st.setActivity("Stopping…");
+      const revision = e.draft.revision;
+      let cancelled = await this.ports.cancel(revision).catch(() => false);
+      // A dispatched CLI may not have published its pending revision yet. Recheck once;
+      // a cancellation is never a retry of the model request.
+      if (!cancelled && e.running && e.draft.revision === revision) {
+        await new Promise(resolve => setTimeout(resolve, 300));
+        if (e.running && e.draft.revision === revision) cancelled = await this.ports.cancel(revision).catch(() => false);
+      }
       if (!cancelled && e.running) { e.cancelRequested = false; return new ChatRefusal("not_running", "Could not confirm cancellation. Wait for the current request to settle."); }
-      if (e.running) e.session.st.setActivity("Stopping…");
       return null;
     }
     if (frame.type !== "send") return new ChatRefusal("invalid_frame", "This skill chat only accepts text messages and Stop.");
@@ -100,7 +134,7 @@ export class CreatorChatManager implements Pick<ChatManager, "attachWhenReady" |
     if (e.running || !this.ports.canStart()) return new ChatRefusal("turn_running");
     if (e.uncertain || e.draft.folder) return new ChatRefusal("session_ended", "Check the saved draft before sending again.");
     if (e.draft.messages.length >= 512) return new ChatRefusal("invalid_frame", "The conversation limit was reached. Review and save the draft or start over.");
-    if (frame.creator && frame.creator.revision !== e.draft.revision) return new ChatRefusal("invalid_frame", "The draft changed. Check it again before sending.");
+    if (frame.creator?.revision !== e.draft.revision) return new ChatRefusal("invalid_frame", "The draft changed. Check it again before sending.");
     if (Boolean(e.draft.restartRequired) !== Boolean(frame.creator?.restart)) return new ChatRefusal("invalid_frame", "Confirm continuing in a new session first.");
     if (frame.images?.length) return new ChatRefusal("image_not_allowed");
     const message = frame.text.trim();
@@ -109,14 +143,17 @@ export class CreatorChatManager implements Pick<ChatManager, "attachWhenReady" |
     return null;
   }
 
-  private begin(e: Entry, message: string, clientId?: string, researchTopic?: string, options?: Extract<ChatClientFrame, { type: "send" }>["creator"]): void {
+  private begin(e: Entry, message: string, clientId?: string, researchTopic?: string, options?: Extract<ChatClientFrame, { type: "send" }>["creator"], mode: "chat" | "build" = "chat"): void {
     e.running = true;
     e.cancelRequested = false;
+    const controller = new AbortController();
+    e.controller = controller;
     const { session, draft } = e;
     const turnStart = session.items.length;
-    const request: CreatorTurn = { action: "nativeTurn", revision: draft.revision, message,
-      ...(draft.messages.length === 0 && e.selection.base ? { base: e.selection.base } : {}), ...(draft.messages.length === 0 && e.selection.source ? { source: e.selection.source } : {}), ...(options?.restart ? { restart: true } : {}), ...(researchTopic ? { researchTopic } : {}), ...(options?.reference ? { reference: options.reference } : {}) };
+    const request: CreatorTurn = { action: "nativeTurn", mode, revision: draft.revision, message,
+      ...(draft.messages.length === 0 && e.selection.base ? { base: e.selection.base } : {}), ...(draft.messages.length === 0 && e.selection.source ? { source: e.selection.source } : {}), ...(options?.restart ? { restart: true } : {}), ...(researchTopic ? { researchTopic } : {}), ...(options?.reference ? { reference: options.reference } : {}), ...(options?.librarySkill ? { librarySkill: options.librarySkill } : {}) };
     session.setStatus("starting");
+    session.st.setActivity("Starting Claude Code…");
     let accepted = false;
     const accept = (): void => {
       if (accepted) return;
@@ -134,8 +171,8 @@ export class CreatorChatManager implements Pick<ChatManager, "attachWhenReady" |
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
       const value = raw as Record<string, unknown>;
       if (value.type === "system" && value.subtype === "status") {
-        const activity = ({ grouping: "Reviewing learnings", drafting: "Drafting", researching: "Researching public sources", checking: "Checking the draft" } as Record<string, string>)[String(value.status)];
-        if (activity) { accept(); session.st.setActivity(activity); }
+        const activity = ({ chatting: "Talking with Claude", grouping: "Reviewing learnings", drafting: "Drafting", researching: "Researching public sources", checking: "Checking the draft" } as Record<string, string>)[String(value.status)];
+        if (activity) { accept(); session.st.setActivity(e.cancelRequested ? "Stopping…" : activity); }
         return;
       }
       const event = parseCliLine(payload);
@@ -155,7 +192,7 @@ export class CreatorChatManager implements Pick<ChatManager, "attachWhenReady" |
         accept(); session.feed(event);
       }
     };
-    void this.ports.turn(request, stream).then(next => {
+    void this.ports.turn(request, stream, controller.signal).then(next => {
       if (!next || next.revision <= draft.revision) throw new Error("unconfirmed turn");
       if (next.messages.length > draft.messages.length) accept();
       e.draft = next;
@@ -169,13 +206,15 @@ export class CreatorChatManager implements Pick<ChatManager, "attachWhenReady" |
       session.replaceTranscript(matchedHistory ? [...session.items.slice(0, turnStart), ...transcript] : transcript);
       session.setCreatorState(next.revision);
       if (!accepted) session.refuseSend(new ChatRefusal("spawn_failed", "The message was not accepted. Check the draft before retrying."), clientId);
-    }).catch(() => {
+    }).catch((error: unknown) => {
+      const notice = controller.signal.aborted ? "Stop was requested. Check the saved draft before continuing." : error instanceof CreatorTurnBlocked ? error.message : "Could not confirm the request. Check the saved draft before sending again.";
       e.uncertain = true;
       session.setCreatorState(draft.revision, true);
-      session.addNotice("Could not confirm the request. Check the saved draft before sending again.", "warn");
-      if (!accepted) session.refuseSend(new ChatRefusal("spawn_failed", "Could not confirm the request. Check the saved draft before sending again."), clientId);
+      session.addNotice(notice, "warn");
+      if (!accepted) session.refuseSend(new ChatRefusal("spawn_failed", notice), clientId);
     }).finally(() => {
       e.running = false;
+      e.controller = undefined;
       session.st.setActivity(null);
       session.setStatus("idle");
     });
