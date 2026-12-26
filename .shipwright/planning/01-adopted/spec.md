@@ -2237,6 +2237,9 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (G) The assistant skill page lets the operator explicitly prepare a scoped suggestion from confirmed learnings. It shows linked examples, affected assistants, unresolved issues and the prompt review. Activation requires explicit review. An unavailable installed rule offers scoped removal, and the latest activation can be undone. In both cases the original learnings remain individually available for review. The operator can alternatively review exact before-and-after skill instructions, explicitly assign a separate reusable version to the listed assistants and restore the prior assignment.
 
 ### FR-01.84 Guided skill creation
+- (E) Given an open skill conversation, when the operator sends an ordinary message, then Claude discusses the purpose and capabilities without automatically building or auditing a new draft. Building requires a distinct request or confirmation of the current displayed action.
+- (E) Given a saved conversation for a different base or learning selection, when the operator opens the creator, then the operator explicitly continues or discards the previous conversation. Continuing restores its own unsent text and input scope.
+- (E) Given a running creator turn, when the operator leaves and later reconnects, then the same turn continues without a duplicate request and the conversation is restored. Stop and Start over are separate decisions.
 
 - (E) Given a new assistant, when the operator starts setup, then the first choice is new or existing. Existing skills can be checked without paid authoring. A variation uses a separate skill and requires a deliberate choice before continuing another conversation.
 - (E) Given an unfinished organisation draft, when the operator returns, then Leadwright restores the latest accepted turn. Only explicit sends request Claude. An interrupted or conflicting request requires a fresh read without a paid retry.

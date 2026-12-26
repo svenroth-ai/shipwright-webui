@@ -19,7 +19,7 @@ const ready = { revision: 1, messages: [{ role: "assistant", text: "Here is the 
   source: { assistantId: "planner", learnings: [ref] }, ready: true, costUsd: 0.05, plan, audit: "Keep the successful prompt in the brief." };
 const saved = { ...ready, ready: false, revision: 2, folder: "/local/decision-brief" };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); sessionStorage.clear(); });
 
 function mount() {
   const activated = vi.fn();
@@ -67,7 +67,7 @@ it("passes selected learning references to native chat and requires a separate a
   fireEvent.click(screen.getByRole("button", { name: "Cancel" })); expect(activated).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Check and use this skill" })); fireEvent.click(screen.getByRole("button", { name: "Use skill" }));
   await waitFor(() => expect(activated).toHaveBeenCalledOnce());
-  expect(requests.at(-1)).toEqual({ action: "activate", revision: 2, assistantRevision: 7 });
+  expect(requests.filter(request => request.action !== "read").at(-1)).toEqual({ action: "activate", revision: 2, assistantRevision: 7 });
   expect(sent).toEqual(["Write a decision brief."]);
   expect(requests.some(request => request.action === "turn")).toBe(false);
   unmount(); cache.clear();
@@ -97,7 +97,7 @@ it.each([false,true])("withholds another assistant's saved draft and leaves Star
 it("keeps unresolved sources visible and obtains an explicit public research confirmation", async () => {
   let current: unknown = empty;
   const opened: unknown[] = [], confirms: unknown[] = [];
-  mockCreatorSocket(frame => { expect(frame.text).toBe("Recherchiere aktuelle Richtlinien"); current = { ...ready, ready: false, audit: undefined, candidate: "Report design", outcome: "clarifying" }; });
+  mockCreatorSocket(frame => { expect(frame.text).toBe("Recherchiere aktuelle Richtlinien"); current = { ...ready, ready: false, audit: undefined, candidate: "Report design", outcome: "clarifying", pendingAction: { kind: "research", topic: "Report design", revision: 1 } }; });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith("/chat")) { opened.push(JSON.parse(String(init?.body))); return Response.json({ id: "creator-test" }); }
     if (url.endsWith("/confirm")) { confirms.push(JSON.parse(String(init?.body))); return Response.json({ ok: true }); }
@@ -135,9 +135,12 @@ it("opens the improvement conversation for an existing assistant without learnin
 });
 
 // @covers FR-01.84
-it("never offers to improve the bundled observer without sources", () => {
-  const { unmount } = render(<LearningSkillButton bundledObserver skill="leadwright-observer" id="planner" lines={[]}
-    disabled={false} onActivated={vi.fn()} />);
+it("never offers to improve the bundled observer without sources", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(empty)));
+  const cache = new QueryClient();
+  const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton bundledObserver skill="leadwright-observer" id="planner" lines={[]}
+    disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
+  await waitFor(() => expect(cache.getQueryData(["skill-creator-resume"])).toEqual(empty));
   expect(screen.queryByRole("button")).toBeNull();
   unmount();
 });
@@ -223,5 +226,56 @@ it("does not relabel an earlier mapped source when the live learning list change
   expect(row).toHaveTextContent("Source 1");
   expect(row).not.toHaveTextContent("A different confirmed learning.");
   expect(row).not.toHaveTextContent(lesson);
+  unmount();cache.clear();
+});
+
+// @covers FR-01.84
+it("resumes the saved assistant conversation directly and keeps an unsent message across reopening", async () => {
+  const draft = { ...empty, revision: 2, messages: [{ role:"user",text:"Discuss the report" },{role:"assistant",text:"Who reads it?"}], source: ready.source,
+    summary: { intent:"Report",capabilities:["Summarise decisions"],openQuestions:["Who reads it?"] } };
+  const opened: unknown[] = [];
+  mockCreatorSocket(() => { throw new Error("Unexpected send"); });
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/chat")) { opened.push(JSON.parse(String(init?.body))); return Response.json({id:"creator-test"}); }
+    if (url.endsWith("/skill-creator")) return Response.json(draft);
+    return Response.json({rev:7,name:"Studio planner",status:"active"});
+  }));
+  const {cache,unmount}=mount();
+  fireEvent.click(await screen.findByRole("button",{name:"Resume skill conversation"}));
+  const field=await screen.findByLabelText("Message Claude");
+  fireEvent.change(field,{target:{value:"The project owner"}});
+  expect(await screen.findByText("Summarise decisions")).toBeVisible();
+  expect(screen.queryByRole("button",{name:"Save skill"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Back"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Resume skill conversation"}));
+  expect(await screen.findByLabelText("Message Claude")).toHaveValue("The project owner");
+  expect(opened).toHaveLength(2);
+  unmount();cache.clear();
+});
+
+// @covers FR-01.84
+it("includes only the explicitly selected global Claude skill and reference files with the next message", async () => {
+  const sent: unknown[] = [];
+  mockCreatorSocket(frame => sent.push(frame));
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/chat")) return Response.json({id:"creator-test"});
+    if (!url.endsWith("/skill-creator")) return Response.json({rev:7,name:"Studio planner",status:"active"});
+    const req = JSON.parse(String(init?.body));
+    if (req.action === "library") return Response.json({skills:[{name:"WritingGuide",references:["references/Style.md","references/Other.md"]}]});
+    if (req.action === "inspect") return Response.json({problems:[]});
+    return Response.json(empty);
+  }));
+  const {cache,unmount}=mount();await openCreator();
+  fireEvent.click(await screen.findByText("Use a Claude skill as a reference"));
+  fireEvent.click(screen.getByRole("button",{name:"Browse Claude skills"}));
+  fireEvent.change(await screen.findByLabelText("Claude skill"),{target:{value:"WritingGuide"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:"Style.md"}));
+  fireEvent.click(screen.getByRole("button",{name:"Attach skill for next message"}));
+  await screen.findByTestId("creator-attached-library");
+  expect(sent).toHaveLength(0);
+  fireEvent.change(screen.getByLabelText("Message Claude"),{target:{value:"Discuss style"}});
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Send"})).toBeEnabled());
+  fireEvent.click(screen.getByRole("button",{name:"Send"}));
+  await waitFor(()=>expect(sent).toEqual([expect.objectContaining({text:"Discuss style",creator:{revision:0,librarySkill:{name:"WritingGuide",references:["references/Style.md"]}}})]));
   unmount();cache.clear();
 });

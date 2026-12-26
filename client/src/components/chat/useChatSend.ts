@@ -49,9 +49,10 @@ interface Args {
   creator?: boolean;
   creatorOptions?: Extract<ChatClientFrame, { type: "send" }>["creator"];
   onCreatorSent?: () => void;
+  onCreatorSubmitted?: (text: string) => void;
 }
 
-export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, creatorOptions, onCreatorSent }: Args) {
+export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, creatorOptions, onCreatorSent, onCreatorSubmitted }: Args) {
   const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
   // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).
   const [unconfirmed, setUnconfirmed] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
@@ -167,6 +168,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     setProblem(null);
     setUnconfirmed(null);
     setEndedNote(null);
+    if (creator) onCreatorSubmitted?.(draft.text);
     setPending({ clientId, submitted: draft.snapshot() });
     return true;
   };

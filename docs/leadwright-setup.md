@@ -425,15 +425,14 @@ stay with that assistant. Review later changes with **Improve skill**.
 
 Creating a skill, improving an existing one, and creating from learnings all open
 the Claude Code chat with a live skill overview. Write your request in the message
-field. Claude can ask questions and show progress as it works. To stop a running
+field. Claude can ask questions, refine the purpose and capabilities, and show progress as it works. When ready, explicitly request **Build and check draft** or confirm the displayed build question in chat. Ordinary discussion does not draft or audit the skill. To stop a running
 request, choose **Stop** and wait for it to settle. Opening or reconnecting to the
-conversation restores the existing draft; it does not send a new request. If the
+conversation restores the existing draft; it does not send a new request. You can leave while Claude works and reopen the conversation. Unsent text stays in the same browser tab and selection. Stop interrupts a turn; Start over explicitly clears the conversation. If the
 earlier Claude session is unavailable, explicitly choose **Continue in a new session**.
 
 Ask naturally about public research. Review the proposed public topic and choose
-**Confirm public research** before any search. You can explicitly attach an approved
-local skill reference for the next drafting message. Public research never receives
-that reference. The overview shows the proposed purpose, capabilities, source coverage,
+**Confirm public research** or answer the displayed question before any search. You can browse local Claude skills and explicitly attach the instructions and optional references, or attach an approved local skill reference for the next message. Attachments that have not been sent must be selected again after leaving. Public research never receives
+that reference. The overview shows the purpose, capabilities and open questions during discussion, then the draft and its source coverage,
 research links and prompt review. On phones, open **Skill overview** to inspect these
 and save. Saving and using a skill remain separate decisions where applicable.
 

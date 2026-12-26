@@ -73,7 +73,7 @@ export function stubFetch(routes: Record<string, Reply | (() => Reply | Promise<
 
 /** Only the writes: the page's other sections read through fetch too. */
 export function posts(calls: Calls): Calls {
-  return calls.filter((c) => c.method === "POST");
+  return calls.filter((c) => c.method === "POST" && !(c.url === "/api/org/skill-creator" && (c.body as { action?: string } | undefined)?.action === "read"));
 }
 
 export function setup(pageView = view(), underControl = false) {

@@ -11,6 +11,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantWizard } from "./AssistantWizard";
+import { creatorDraftScope, markCreatorAttachment, pendingCreatorAttachment, readCreatorUnsent, storeCreatorUnsent } from "./creatorDraftStorage";
 import { mockCreatorSocket } from "../../../test/fakeCreatorSocket";
 
 const CHECK = {
@@ -356,4 +357,36 @@ it("tracks native replies and refreshes the actual skill overview after each set
   await waitFor(() => expect(overview).toHaveTextContent("Check priority"));
   expect(overview).not.toHaveTextContent("List changes");
   expect(sent).toEqual(["Review issues instead"]);
+});
+
+// @covers FR-01.84
+it.each([false, true])("discards the saved scope without erasing another selection's unsent input (resume first: %s)", async resumeFirst => {
+  const a = creatorDraftScope("/skills/older");
+  const b = creatorDraftScope("/skills/new");
+  storeCreatorUnsent(a, "Older unsent text"); markCreatorAttachment(a, true);
+  storeCreatorUnsent(b, "New unsent text"); markCreatorAttachment(b, true);
+  const empty = { revision: 8, ready: false, messages: [], costUsd: null };
+  const replies = [{ ...draft, base: "/skills/older" }, empty];
+  stubFetch({ "POST /api/org/skill-creator": () => ({ status: 200, body: replies.shift() }) });
+  mockCreatorSocket(() => { throw new Error("No paid turn expected"); });
+  try {
+    renderWizard(); fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
+    fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
+    fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
+    fireEvent.click(creatorButton(/Create a new skill from these instructions/));
+    await screen.findByText(/A previous conversation/);
+    if (resumeFirst) {
+      fireEvent.click(creatorButton(/Continue previous/));
+      expect(await screen.findByLabelText("Message Claude")).toHaveValue("Older unsent text");
+      expect(readCreatorUnsent(b).text).toBe("New unsent text"); expect(pendingCreatorAttachment(b)).toBe(true);
+    }
+    fireEvent.click(creatorButton(/Start over/)); fireEvent.click(creatorButton(/Clear conversation/));
+    await waitFor(() => expect(screen.getByLabelText("Message Claude")).toHaveValue("New unsent text"));
+    expect(readCreatorUnsent(a).text).toBe(""); expect(pendingCreatorAttachment(a)).toBe(false);
+    expect(readCreatorUnsent(b).text).toBe("New unsent text"); expect(pendingCreatorAttachment(b)).toBe(true);
+    expect(screen.getByText(/An attachment was selected before you left/)).toBeVisible();
+  } finally {
+    storeCreatorUnsent(a, ""); markCreatorAttachment(a, false);
+    storeCreatorUnsent(b, ""); markCreatorAttachment(b, false);
+  }
 });

@@ -59,7 +59,7 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
 .creator-actions a { color: #0b6b5f; text-decoration: underline; text-underline-offset: 3px; }
 .creator-actions pre { white-space: pre-wrap; font: inherit; overflow-wrap: anywhere; padding: 8px; border: 1px solid var(--creator-rule); border-radius: 6px; background: var(--creator-white); }
 .creator-actions button { min-height: 44px; max-width: 100%; }
-.creator-actions input { display: block; width: 100%; min-height: 44px; margin: 6px 0; padding: 8px; border: 1px solid #a8a29e; border-radius: 8px; background: var(--creator-white); color: var(--creator-text); font-size: 16px; }
+.creator-actions input:not([type="checkbox"]):not([type="radio"]) { display: block; width: 100%; min-height: 44px; margin: 6px 0; padding: 8px; border: 1px solid #a8a29e; border-radius: 8px; background: var(--creator-white); color: var(--creator-text); font-size: 16px; }
 .creator-reference-row > .creator-overview-row { background: transparent; }
 .creator-reference-row > .creator-overview-row > summary { padding-inline: 0; }
 .creator-reference-row > .creator-overview-row > .creator-row-body { padding-inline: 0; }
@@ -95,3 +95,13 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
   .creator-row-detail { max-width: 82px; }
   .creator-row-body { padding-left: 39px; }
 }
+
+.creator-native .creator-inline-status { padding: 10px 12px; margin: 0 auto 8px; width: min(100%, 700px); border: 1px solid var(--chat-muted, #a3a09a); border-radius: 8px; color: inherit; overflow-wrap: anywhere; }
+.creator-native .creator-inline-status p { margin: 4px 0; }
+.creator-native .creator-inline-status button { min-height: 44px; }
+.creator-overview-content .creator-section-stack ul { padding-inline-start: 1.25rem; list-style: disc; }
+
+.creator-actions .creator-library-reference { min-height: 44px; }
+.creator-actions .creator-library-reference input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; flex: 0 0 20px; accent-color: var(--color-primary); }
+.creator-actions .creator-library-attached { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.creator-actions .creator-library-attached span { min-width: 0; overflow-wrap: anywhere; }

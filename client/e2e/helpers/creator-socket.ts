@@ -1,12 +1,13 @@
 import type { Page, WebSocketRoute } from "@playwright/test";
 
 /** The real ChatPane receives server wire frames; the simulated provider never leaves the test browser. */
-export async function creatorSocket(page: Page, read: () => { role: string; text: string }[], turn: (message: string) => Promise<void> | void = () => undefined) {
+export async function creatorSocket(page: Page, read: () => { role: string; text: string }[], turn: (message: string) => Promise<void> | void = () => undefined, isResearch?: (message: string) => boolean) {
   const sockets = new Set<WebSocketRoute>();
   let seq = 0, running = false;
   let active: { text: string; clientId?: string } | undefined;
   let lastClientId: string | undefined;
   let stopped = false;
+  const sent: unknown[] = [];
   const meta = () => ({ taskId: "creator-test", status: running ? "running" : "idle", model: null, mode: null, sessionId: null, unknownLines: 0, creatorRevision: Math.floor(read().length / 2), ...(running ? { activity: "Researching public sources" } : {}) });
   function items() {
     const history = read();
@@ -31,8 +32,9 @@ export async function creatorSocket(page: Page, read: () => { role: string; text
       if (frame.type === "ping") { socket.send(JSON.stringify({ type: "pong" })); return; }
       if (frame.type === "stop") { stopped = true; return; }
       if (frame.type !== "send" || running) return;
-      await start(frame.text, frame.clientId);
+      sent.push(frame);
+      await start(frame.text, frame.clientId, isResearch?.(frame.text));
     });
   });
-  return { start, disconnect: () => { for (const socket of sockets) socket.close({ code: 1012, reason: "Synthetic reconnect" }); }, get stopped() { return stopped; } };
+  return { start, sent, disconnect: () => { for (const socket of sockets) socket.close({ code: 1012, reason: "Synthetic reconnect" }); }, get stopped() { return stopped; } };
 }

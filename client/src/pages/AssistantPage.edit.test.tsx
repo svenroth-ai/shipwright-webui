@@ -50,7 +50,7 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
     expect(state).toHaveTextContent("On a schedule (0 9 * * *)");
     expect(state).toHaveTextContent("weekly plan");
     expect(within(dialog).getByTestId("assistant-edit-save")).toBeDisabled();
-    const post = calls.find((c) => c.method === "POST")!;
+    const post = posts(calls)[0]!;
     expect(post.url).toBe("/api/org/leads/planner/settings/wake-output");
     expect(post.body).toEqual({ rev: 4, change: { wake: { event: { type: "task_done" } }, outputName: "content plan" } });
     // The picker for an existing assistant is its own (`wake options <id>`), never the new-assistant one.
@@ -60,8 +60,8 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
     expect(within(dialog).getByTestId("assistant-wizard-output")).toHaveValue("weekly plan");
     expect(within(dialog).getByTestId("assistant-wizard-schedule")).toHaveValue("current");
     fireEvent.click(within(dialog).getByTestId("assistant-edit-save"));
-    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(2));
-    expect(calls.filter((c) => c.method === "POST")[1].body).toEqual({ rev: 6, change: { wake: { schedule: "0 9 * * *" }, outputName: "weekly plan" } });
+    await waitFor(() => expect(posts(calls)).toHaveLength(2));
+    expect(posts(calls)[1].body).toEqual({ rev: 6, change: { wake: { schedule: "0 9 * * *" }, outputName: "weekly plan" } });
   });
 
   // @covers FR-01.71
