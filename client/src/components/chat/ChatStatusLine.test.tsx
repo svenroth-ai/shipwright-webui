@@ -196,8 +196,8 @@ describe("the status line without motion", () => {
     expect(screen.getByTestId("chat-status-step")).toHaveTextContent("Working");
     expect(screen.queryByTestId("chat-status-time")).toBeNull();
     expect(screen.getByTestId("chat-status-sign")).toHaveAttribute("aria-hidden", "true");
-    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{ \.chat-status-sign \{ animation: chat-sign-turn var\(--motion-pulse\) linear infinite; \} \}/);
-    expect(css.replace(/@media \(prefers-reduced-motion: no-preference\) \{ \.chat-status-sign[^}]*\} \}/, "")).not.toMatch(/\.chat-status-sign \{[^}]*animation/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.chat-loading-dots > span \{ animation: chat-dot-fade/);
+    expect(screen.getByTestId("chat-status-sign").children).toHaveLength(3);
   });
 
   // @covers FR-01.86
@@ -205,4 +205,26 @@ describe("the status line without motion", () => {
     expect(css).toMatch(/\.chat-status-step \{[^}]*text-overflow: ellipsis; white-space: nowrap;/);
     expect(css).toMatch(/\.chat-status-time \{ flex-shrink: 0;/);
   });
+});
+
+// @covers FR-01.86
+it("centres initial loading and the first turn, then places the one indicator after conversation rows", () => {
+  const { rerender } = render(feed([], { running: false, loading: { text: "Connecting…", id: "chat-connecting" } }));
+  expect(screen.getByTestId("chat-live")).toHaveAttribute("data-centered");
+  expect(screen.getByTestId("chat-connecting")).toHaveTextContent("Connecting");
+  expect(screen.queryByTestId("chat-empty")).toBeNull();
+  rerender(feed([user]));
+  expect(screen.getByTestId("chat-live")).toHaveAttribute("data-centered");
+  const replied: ChatItem = {kind:"assistant_text",id:"reply",text:"Here is an answer.",done:true};
+  rerender(feed([user,replied]));
+  expect(screen.getByTestId("chat-live")).not.toHaveAttribute("data-centered");
+  expect(screen.getByTestId("chat-feed").nextElementSibling).toBe(screen.getByTestId("chat-live"));
+  expect(screen.getAllByTestId("chat-status-sign")).toHaveLength(1);
+});
+
+// @covers FR-01.86
+it("does not animate while a permission card waits for the user", () => {
+  const permission: ChatItem = { kind:"permission",id:"p",toolName:"Bash",input:{},state:"pending" };
+  render(feed([user, permission], { running:true }));
+  expect(screen.queryByTestId("chat-status-sign")).toBeNull();
 });

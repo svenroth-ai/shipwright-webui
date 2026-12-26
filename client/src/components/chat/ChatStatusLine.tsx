@@ -9,7 +9,7 @@
  * Reduced motion (or no `matchMedia`): the sign stands still, the line is complete.
  */
 import { useEffect, useState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { ChatLoadingDots } from "../common/ChatLoading";
 
 import { formatElapsed } from "./chatLiveStep";
 
@@ -36,7 +36,7 @@ export function ChatStatusLine({ step, startedAt, skew = 0 }: Props) {
   return (
     <div className="chat-working" data-testid="chat-working">
       <span className="chat-status-main">
-        <LoaderCircle size={12} className="chat-status-sign" aria-hidden="true" data-testid="chat-status-sign" />
+        <ChatLoadingDots />
         <span className="chat-status-step" data-testid="chat-status-step" title={step}>{step}</span>
       </span>
       {startedAt !== undefined && <ChatElapsed startedAt={startedAt} skew={skew} />}

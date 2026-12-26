@@ -1,3 +1,4 @@
+import { ChatLoadingDots } from "../../common/ChatLoading";
 import { useState } from "react";
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import { editErrorText, isConflict, refineFocus } from "../../../lib/assistantEditApi";
@@ -85,7 +86,7 @@ function FocusEditor({ view, close }: { view: AssistantPageView; close: () => vo
         </>
       ) : <button type="button" className="btn-outline btn-row-level self-start" disabled={locked}
         onClick={() => { setDraft(null); setTurns([]); }}>Use my version</button>}
-      <p role="status">{busy ? "Waiting for Claude…" : cost > 0 ? `Claude requests so far: $${cost.toFixed(3)}` : ""}</p>
+      <p role="status">{busy ? <><ChatLoadingDots /> Waiting for Claude…</> : cost > 0 ? `Claude requests so far: $${cost.toFixed(3)}` : ""}</p>
       {failed && <p role="alert">Claude could not help this time. You can still edit and save the focus yourself.</p>}
       {conflict ? <p role="alert">This assistant changed. Copy your edits and reopen the focus to review the latest version.</p>
         : save.isError && <p role="alert">{editErrorText(save.error)}</p>}
