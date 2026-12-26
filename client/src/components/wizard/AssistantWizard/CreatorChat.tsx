@@ -10,7 +10,7 @@ import { ApiError } from "../../../lib/externalApi";
 import { confirmCreatorChat, openCreatorChat, skillDraft, type DraftRequest, type CreatorLearningSource, type CreatorLibrarySkill } from "../../../lib/skillCreatorApi";
 import { OverviewRow, OverviewPhase, SkillCapabilities, SkillReview, SkillSources } from "./CreatorOverview";
 import { CreatorLibraryPicker } from "./CreatorLibraryPicker";
-import { readCreatorUnsent, storeCreatorUnsent, pendingCreatorAttachment, markCreatorAttachment } from "./creatorDraftStorage";
+import { readCreatorUnsent, storeCreatorUnsent, pendingCreatorAttachment, markCreatorAttachment, creatorDraftScope } from "./creatorDraftStorage";
 import { ReferenceAmendment } from "./ReferenceAmendment";
 import "./creator-chat.css";
 import "./assistant-wizard.css";
@@ -51,9 +51,17 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const queryKey = ["skill-creator", learning?.source.assistantId];
   const read = useQuery({ queryKey, queryFn: () => skillDraft({ action: "read" }), retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const change = useMutation({ mutationFn: (request: DraftRequest) => skillDraft(request), retry: false,
-    onSuccess: (data, request) => {
+    onMutate: request => request.action === "discard" && d ? creatorDraftScope(d.base, d.source) : undefined,
+    onSuccess: (data, request, discardedScope) => {
       setDiscard(false);
-      if (request.action === "discard") { setChatId(undefined); setResume(false); setRestartAllowed(false); setUnsent(""); storeCreatorUnsent(unsentScope, ""); markCreatorAttachment(unsentScope, false); setLibraryAttachment(undefined); setAttached(undefined); setReference(""); }
+      if (request.action === "discard") {
+        if (discardedScope !== undefined) {
+          storeCreatorUnsent(discardedScope, ""); markCreatorAttachment(discardedScope, false);
+          setComposer(current => current?.scope === discardedScope ? undefined : current);
+        }
+        setChatId(undefined); setResume(false); setRestartAllowed(false); setAttachmentDismissed(undefined);
+        setLibraryAttachment(undefined); setAttached(undefined); setReference("");
+      }
       if (request.action === "save" && data.folder && data.plan) { setChatId(undefined); useSkill?.(data.folder, data.plan.intent); }
       if (request.action === "activate" || request.action === "restore") learning?.activated();
       queryClient.setQueryData(queryKey, data);
@@ -65,7 +73,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const hasDraft = !!(d?.messages.length || d?.running || d?.folder);
   const effectiveBase = resume && hasDraft ? d?.base : base;
   const effectiveSource = resume && hasDraft ? d?.source : learning?.source;
-  const unsentScope = JSON.stringify([effectiveSource?.assistantId ?? null, effectiveBase ?? null, effectiveSource?.learnings.map(row => `${row.line}:${row.hash}`).sort() ?? []]);
+  const unsentScope = creatorDraftScope(effectiveBase, effectiveSource);
   const unsent = composer?.scope === unsentScope ? composer.text : readCreatorUnsent(unsentScope).text;
   const setUnsent = useCallback((text: string) => setComposer({ scope: unsentScope, text }), [unsentScope]);
   const sourceMismatch = hasDraft && d?.source?.assistantId !== learning?.source.assistantId;

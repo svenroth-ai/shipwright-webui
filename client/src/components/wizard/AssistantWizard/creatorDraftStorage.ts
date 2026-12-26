@@ -1,3 +1,9 @@
+import type { CreatorLearningSource } from "../../../lib/skillCreatorApi";
+
+export function creatorDraftScope(base?: string, source?: CreatorLearningSource): string {
+  return JSON.stringify([source?.assistantId ?? null, base ?? null, source?.learnings.map(row => `${row.line}:${row.hash}`).sort() ?? []]);
+}
+
 type StoredDraft = { revision?: number; submitted?: boolean; text: string };
 const PREFIX = "shipwright.creator.unsent:";
 export function readCreatorUnsent(scope: string): StoredDraft {
