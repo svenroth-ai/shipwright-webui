@@ -316,7 +316,16 @@ for (const [width, height, touch] of sizes) {
       for (const id of ["assistant-settings", "assistant-observation-access", "assistant-doing-now", "assistant-waiting"]) {
         const section = page.getByTestId(id);
         await expect(section).toHaveCSS("background-color", "rgba(53, 45, 37, 0.76)");
-        await expect(section.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+        if (id === "assistant-waiting") {
+          // Empty inbox status sits directly on the translucent panel, not in a button-shaped card.
+          const empty = section.getByTestId("assistant-waiting-none");
+          await expect(empty).toHaveText("All caught up");
+          await expect(section.locator(".org-card")).toHaveCount(0);
+          const foreground = await empty.evaluate(el => getComputedStyle(el).color);
+          expect(contrastRatio(foreground, "rgb(101, 95, 89)")).toBeGreaterThanOrEqual(4.5);
+        } else {
+          await expect(section.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+        }
       }
       await expect(page.getByTestId("assistant-messages-error")).toHaveCount(0);
       await expect(page.getByTestId("assistant-learned-empty")).toBeVisible();

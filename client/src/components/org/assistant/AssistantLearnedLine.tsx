@@ -16,6 +16,7 @@
  * operator typed; a conflict replaces the line with the current one.
  */
 
+import { Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { LearningLineView } from "../../../lib/learningsApi";
@@ -100,7 +101,7 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <div className="assistant-learning-row">
           {parsed ? (
             <div className="min-w-0 [overflow-wrap:anywhere]">
               <p className="org-meta"><time dateTime={parsed.date}>{parsed.date}</time>{descriptions.length > 0 && <> · {descriptions.join(" · ")}</>}</p>
@@ -128,10 +129,10 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
               </button>
             </span>
           ) : (
-            <span className="inline-flex gap-2">
+            <span className="org-actions">
               {words !== null && (
                 <button type="button" className={btn} disabled={disabled} onClick={() => { setDraft(words); setMode("edit"); }} data-testid={`assistant-learned-edit-${n}`}>
-                  Edit
+                  <Pencil size={14} aria-hidden="true" /> Edit
                 </button>
               )}
               <button type="button" className={btn} disabled={disabled} aria-busy={pending || undefined} onClick={() => setMode("remove")} data-testid={`assistant-learned-remove-${n}`}>
@@ -141,8 +142,8 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
           )}
           {mode === "view" && improvement}
           {parsed && (
-            <details className="min-w-0 basis-full">
-              <summary className="btn-outline btn-row-level cursor-pointer">Original learning line</summary>
+            <details className="assistant-source">
+              <summary>Original learning line</summary>
               <p className="mt-2 whitespace-pre-wrap font-mono text-[12px] [overflow-wrap:anywhere]">{line.text}</p>
             </details>
           )}

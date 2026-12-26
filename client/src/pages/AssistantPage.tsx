@@ -59,6 +59,8 @@ function Note({ children, error = false, testId }: { children: ReactNode; error?
 }
 
 function AssistantBody({ view }: { view: AssistantPageView }) {
+  // Preserve the activation receipt when a watcher becomes a specialist and this section moves.
+  const learnings = <AssistantLearned key="learnings" id={view.id} bundledObserver={view.bundledObserver} skill={view.bundledObserver ? undefined : view.skill} />;
   return (
     <>
       <div className="assistant-columns">
@@ -66,8 +68,9 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
           <div className="assistant-col">
             <AssistantJob view={view} />
             <AssistantWaiting id={view.id} />
+            {view.bundledObserver && learnings}
             <AssistantDoingNow id={view.id} />
-            <AssistantLearned id={view.id} bundledObserver={view.bundledObserver} skill={view.bundledObserver ? undefined : view.skill} />
+            {!view.bundledObserver && learnings}
             <AssistantFinished view={view} />
           </div>
           <div className="assistant-col">

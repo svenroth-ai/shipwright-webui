@@ -7,7 +7,7 @@ import { EditButton } from "./assistantBits";
 export function LearningFocus({ view }: { view: AssistantPageView }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="org-row">
+    <div className="org-row assistant-focus">
       <div className="org-row-main min-w-0 [overflow-wrap:anywhere]">
         <strong>Learning focus</strong>
         <p>{view.watcherFocus || "No priority set"}</p>

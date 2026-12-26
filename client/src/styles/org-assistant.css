@@ -16,10 +16,12 @@ html[data-width="compact"] .assistant-col > :first-child { order: -1; }
 
 /* Padding and hairlines come from the Settings page's rows (`.settings-rows`); this only aligns label, value and Edit. */
 .assistant-setting { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; }
-.assistant-setting-label { font-weight: 500; }
+.assistant-setting-label { font-weight: 600; }
 .assistant-setting-value { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
-html[data-width="compact"] .assistant-setting { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-html[data-width="compact"] .assistant-setting-value { max-width: 100%; }
+html[data-width="compact"] .assistant-setting { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+html[data-width="compact"] .assistant-setting-value { grid-column: 1; grid-row: 2; }
+html[data-width="compact"] .assistant-setting:not(:has(> button)) > .assistant-setting-value { grid-column: 1 / -1; }
+html[data-width="compact"] .assistant-setting > button { grid-column: 2; grid-row: 1 / span 2; }
 
 .assistant-grid .org-panel {
   padding: 16px 12px 12px;
@@ -47,7 +49,6 @@ html[data-width="compact"] .assistant-setting-value { max-width: 100%; }
   border-color: var(--color-border);
 }
 .assistant-grid .org-card .ax-btn2 { background: var(--color-surface); color: var(--color-text); }
-.assistant-grid .org-card .ax-btn2:hover { background: var(--color-muted-bg); }
 .assistant-grid .org-card > .lw-task-form .org-fieldset { background: var(--color-surface); }
 .assistant-grid .org-card:is(.org-rows, .settings-rows) > * + * { border-top-color: var(--color-border); }
 .assistant-grid .org-card a { color: var(--link); }
@@ -74,6 +75,7 @@ html[data-input="touch"] .assistant-skill-link { min-height: 44px; min-width: 44
 
 .assistant-line { padding: 12px 16px; list-style: none; overflow-wrap: anywhere; }
 html[data-width="compact"] .assistant-job-main { flex-basis: 100%; }
+html[data-width="compact"] .assistant-skill-tools:has(> .assistant-job-main + button:last-child) .assistant-job-main { flex-basis: 9rem; }
 
 @container (min-width: 46rem) {
   .assistant-skill-overview[data-has-overview="true"] {
@@ -98,16 +100,62 @@ html[data-width="compact"] .assistant-job-main { flex-basis: 100%; }
   background: var(--color-muted-bg); color: var(--color-text);
 }
 
-/* Match the profile's edit controls, without changing buttons in dialogs or the Inbox. */
-.assistant-grid :is(.ax-btn2, .btn-outline.btn-row-level) {
-  min-height: var(--btn-h, 36px);
+/* Keep the brief, its learning focus and the skill controls visually distinct. */
+.assistant-job .assistant-focus,
+.assistant-setting:is([data-setting="Approved by"], [data-setting="Stage"]),
+.assistant-learning-actions { background: var(--color-muted-bg); }
+.assistant-job .assistant-focus { align-items: flex-start; }
+.assistant-job .assistant-focus strong { display: block; margin-bottom: 4px; }
+.assistant-job .assistant-skill-tools { gap: 8px; }
+.assistant-skill-tools > details { flex: 1 1 calc(50% - 4px); min-width: 0; }
+.assistant-skill-tools > details[open] { flex-basis: 100%; overflow-wrap: anywhere; }
+.assistant-skill-tools > details > summary,
+.assistant-source > summary {
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--btn-h);
+  padding: 8px 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+html[data-input="touch"] .assistant-skill-tools > details > summary,
+html[data-input="touch"] .assistant-source > summary { min-height: 44px; padding-block: 12px; }
+.assistant-grid .assistant-stage .sw-seg-item { min-width: 44px; }
+.assistant-grid .assistant-stage { border: 1px solid var(--color-border); }
+.assistant-learning-actions { border-radius: 0 0 11px 11px; }
+.assistant-learning-actions > span { flex: 1 1 14rem; }
+
+.assistant-learning-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+}
+.assistant-learning-row > :first-child { flex: 1 1 15rem; min-width: 0; }
+.assistant-learning-row .org-meta { margin-bottom: 4px; }
+.assistant-source { min-width: 0; flex-basis: 100%; }
+html[data-width="compact"] .assistant-learning-row { column-gap: 8px; }
+html[data-width="compact"] .assistant-source:not([open]) { flex-basis: auto; }
+.assistant-grid :is(.ax-btn2, .btn-outline) {
+  min-height: var(--btn-h);
   height: auto;
-  padding-inline: 12px;
+  max-width: 100%;
+  padding: 6px 12px;
   border-color: var(--surface-form-line, #8e847e);
   border-radius: var(--radius-button);
   font-size: 13px;
+  line-height: 18px;
   font-weight: 500;
   gap: 5px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.assistant-grid .btn-outline.btn-row-level:enabled:hover { background: var(--surface-form-sunken-strong, #d9d3cc); }
-html[data-input="touch"] .assistant-grid :is(.ax-btn2, .btn-outline.btn-row-level) { min-height: 44px; }
+.assistant-grid :is(.ax-btn2, .btn-outline):disabled { cursor: not-allowed; opacity: .55; }
+.assistant-grid .org-card :is(.ax-btn2, .btn-outline):enabled:hover,
+.assistant-grid summary.btn-outline:hover { background: var(--surface-form-sunken-strong, #d9d3cc); }
+.assistant-grid .org-card :is(button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html[data-input="touch"] .assistant-grid :is(.ax-btn2, .btn-outline) { min-height: 44px; }
+html[data-input="touch"] .assistant-grid .btn-primary { white-space: normal; height: auto; padding-block: 8px; line-height: 1.25; }

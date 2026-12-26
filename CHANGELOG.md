@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Assistant profiles lead with the job and learning focus, keep watcher learnings near the top, and group skill and learning actions consistently on tablets, phones and desktop.
 - Skill creation and improvement use the native Claude Code task chat with streaming, cancellation, reconnect and a separate review overview. Learning-based creation retains explicit source selection and activation.
 
 ## [0.36.0] - 2026-11-30
