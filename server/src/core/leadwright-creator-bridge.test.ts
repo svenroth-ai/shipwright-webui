@@ -67,3 +67,13 @@ it("never replays an uncertain failed request and can be explicitly started agai
   const next = await bridge.chat(request(1, "New input"), () => undefined);
   expect(next?.creator).toMatchObject({ count: 1, echo: "New input" });
 });
+
+// @covers FR-01.84
+it("does not dispatch a cancelled startup", async () => {
+  const { bridge } = fixture();
+  const controller = new AbortController();
+  controller.abort();
+  expect(await bridge.chat(request(1), () => undefined, controller.signal)).toBeNull();
+  const first = await bridge.chat(request(1), () => undefined);
+  expect(first?.creator).toMatchObject({ count: 1 });
+});

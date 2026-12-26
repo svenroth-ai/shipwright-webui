@@ -69,7 +69,7 @@ function installSyntheticClaude(home: string) {
 const fs=require('node:fs'),rl=require('node:readline').createInterface({input:process.stdin});
 const args=process.argv.slice(2),id=args[args.indexOf(args.includes('--resume')?'--resume':'--session-id')+1];
 let count=0;rl.on('line',()=>{count++;fs.appendFileSync(${JSON.stringify(log)},JSON.stringify({pid:process.pid,count})+String.fromCharCode(10));
-console.log(JSON.stringify({type:'result',session_id:id,total_cost_usd:count*0.01,structured_output:{message:count===1?'Who reads the report?':'The scope is weekly reporting.',summary:{intent:'Weekly reporting',capabilities:['Summarise decisions'],openQuestions:count===1?['Who reads the report?']:[]}}}));});`);
+console.log(JSON.stringify({type:'result',session_id:id,total_cost_usd:count*0.01,structured_output:{message:count===1?'Who reads the report?':'The scope is weekly reporting.',summary:{intent:'Weekly reporting',capabilities:['Summarise decisions'],openQuestions:count===1?['Who reads the report?']:[]},...(count===2?{publicTopic:'Accessible reporting forms'}:{})}}));});`);
     chmodSync(executable, 0o700);
   } else {
     const compiler = path.join(process.env.SystemRoot ?? "C:/Windows", "Microsoft.NET/Framework64/v4.0.30319/csc.exe");
@@ -79,7 +79,7 @@ console.log(JSON.stringify({type:'result',session_id:id,total_cost_usd:count*0.0
 public static class Stub { public static void Main(string[] args) {
   var json = new JavaScriptSerializer(); var id = args[Array.IndexOf(args, Array.IndexOf(args,"--resume")>=0?"--resume":"--session-id")+1]; int count=0;
   while(Console.ReadLine()!=null){ count++; File.AppendAllText(${JSON.stringify(log)},json.Serialize(new {pid=Process.GetCurrentProcess().Id,count=count})+Environment.NewLine);
-    Console.WriteLine(json.Serialize(new {type="result",session_id=id,total_cost_usd=count*0.01,structured_output=new {message=count==1?"Who reads the report?":"The scope is weekly reporting.",summary=new {intent="Weekly reporting",capabilities=new []{"Summarise decisions"},openQuestions=count==1?new []{"Who reads the report?"}:new string[0]}}}));
+    var output = new System.Collections.Generic.Dictionary<string,object>(); output["message"]=count==1?"Who reads the report?":"The scope is weekly reporting."; output["summary"]=new {intent="Weekly reporting",capabilities=new []{"Summarise decisions"},openQuestions=count==1?new []{"Who reads the report?"}:new string[0]}; if(count==2) output["publicTopic"]="Accessible reporting forms"; Console.WriteLine(json.Serialize(new {type="result",session_id=id,total_cost_usd=count*0.01,structured_output=output}));
   }
 }}`);
     execFileSync(compiler, ["/nologo", "/target:exe", "/r:System.Web.Extensions.dll", `/out:${executable}`, source], { windowsHide:true,stdio:"pipe" });
@@ -122,6 +122,12 @@ it.skipIf(!live || !hasCompiler)("keeps two successful synthetic model turns on 
     const second=await connect();second.ws.send(JSON.stringify({type:"send",clientId:"second",text:"The project team",creator:{revision:1}}));
     await vi.waitFor(()=>expect(second.frames.some(f=>f.type==="snapshot"&&f.items.some(i=>i.kind==="assistant_text"&&i.text==="The scope is weekly reporting."))).toBe(true),{timeout:30000});
     const after=await (await post(endpoint,{action:"read"})).json();expect(after).toMatchObject({revision:2,ready:false,summary:{intent:"Weekly reporting",openQuestions:[]},costUsd:0.01});
+    expect(after.pendingAction).toEqual({kind:"research",topic:"Accessible reporting forms",revision:2});
+    second.ws.send(JSON.stringify({type:"send",clientId:"decline",text:"Nein, danke.",creator:{revision:2}}));
+    await vi.waitFor(()=>expect(second.frames.some(f=>f.type==="status"&&f.meta.creatorRevision===3&&f.meta.status==="idle")).toBe(true),{timeout:30000});
+    const declined=await (await post(endpoint,{action:"read"})).json();
+    expect(declined).toMatchObject({revision:3,ready:false,outcome:"declined"});
+    expect(declined.pendingAction).toBeUndefined();
     const rows=readFileSync(log,"utf8").trim().split(/\r?\n/).map(line=>JSON.parse(line) as {pid:number;count:number});
     expect(rows).toEqual([{pid:rows[0]?.pid,count:1},{pid:rows[0]?.pid,count:2}]);
     expect((await discard() as Response).status).toBe(200);discard=undefined;

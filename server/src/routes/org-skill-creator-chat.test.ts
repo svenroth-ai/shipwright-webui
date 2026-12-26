@@ -114,3 +114,19 @@ it("requires the current revision for every chat message and explicit build, and
   await vi.waitFor(() => expect(manager.running).toBe(false));
   second();
 });
+
+// @covers FR-01.84
+it("keeps submitted text unacknowledged until the exact input is durable", async () => {
+  const { manager, id, emit, settle } = harness();
+  const frames: ChatServerFrame[] = [];
+  const socket = await manager.attachWhenReady(id, frame => frames.push(frame));
+  await manager.handle(id, { type: "send", clientId: "first-send", text: "Preserve this", creator: { revision: 3 } }, socket.session);
+  emit(event({ type: "system", subtype: "status", status: "chatting" }));
+  expect(socket.session.items).toEqual([expect.objectContaining({ kind: "user", text: "Preserve this" })]);
+  expect(socket.session.items[0]).not.toHaveProperty("clientId");
+  settle(null);
+  await vi.waitFor(() => expect(manager.running).toBe(false));
+  expect(socket.session.items).not.toEqual(expect.arrayContaining([expect.objectContaining({ kind: "user", clientId: "first-send" })]));
+  expect(frames).toEqual(expect.arrayContaining([expect.objectContaining({ type: "error", clientId: "first-send" })]));
+  socket();
+});

@@ -155,11 +155,11 @@ export class CreatorChatManager implements Pick<ChatManager, "attachWhenReady" |
     session.setStatus("starting");
     session.st.setActivity("Starting Claude Code…");
     let accepted = false;
+    if (clientId) e.seen.add(clientId);
     const accept = (): void => {
       if (accepted) return;
       accepted = true;
-      if (clientId) e.seen.add(clientId);
-      session.add({ kind: "user", id: `u-${randomUUID()}`, text: message, ts: Date.now(), ...(clientId ? { clientId } : {}) });
+      session.add({ kind: "user", id: `u-${randomUUID()}`, text: message, ts: Date.now() });
       session.setStatus("running");
     };
     let openedText = false;
@@ -199,19 +199,25 @@ export class CreatorChatManager implements Pick<ChatManager, "attachWhenReady" |
       e.selection = { base: next.base, source: next.source };
       const matchedHistory = draft.messages.every((message, i) => next.messages[i]?.role === message.role && next.messages[i]?.text === message.text);
       const projected = messages(next, session.items);
+      // Streaming activity is provisional. Only a durable reply containing this exact input
+      // acknowledges the composer send and permits it to clear the recovery copy.
+      const input = projected[draft.messages.length];
+      const confirmed = matchedHistory && input?.kind === "user" && input.text === message;
+      if (confirmed && clientId) input.clientId = clientId;
       const transcript = matchedHistory ? projected.slice(draft.messages.length) : projected;
       // Native tools stay with this turn; older tools remain in their earlier positions.
       const tools = session.items.slice(turnStart).filter(item => item.kind === "tool");
       if (transcript.at(-1)?.kind === "assistant_text") transcript.splice(transcript.length - 1, 0, ...tools);
       session.replaceTranscript(matchedHistory ? [...session.items.slice(0, turnStart), ...transcript] : transcript);
       session.setCreatorState(next.revision);
-      if (!accepted) session.refuseSend(new ChatRefusal("spawn_failed", "The message was not accepted. Check the draft before retrying."), clientId);
+      if (clientId && !confirmed) session.refuseSend(new ChatRefusal("spawn_failed", "The message was not accepted. Check the draft before retrying."), clientId);
     }).catch((error: unknown) => {
       const notice = controller.signal.aborted ? "Stop was requested. Check the saved draft before continuing." : error instanceof CreatorTurnBlocked ? error.message : "Could not confirm the request. Check the saved draft before sending again.";
       e.uncertain = true;
       session.setCreatorState(draft.revision, true);
+      session.replaceTranscript(session.items.slice(0, turnStart));
       session.addNotice(notice, "warn");
-      if (!accepted) session.refuseSend(new ChatRefusal("spawn_failed", notice), clientId);
+      if (clientId) session.refuseSend(new ChatRefusal("spawn_failed", notice), clientId);
     }).finally(() => {
       e.running = false;
       e.controller = undefined;

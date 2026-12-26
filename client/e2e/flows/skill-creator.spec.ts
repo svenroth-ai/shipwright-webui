@@ -174,7 +174,7 @@ for (const [width, height, touch] of sizes) {
       expect((await page.getByTestId("skill-creator").boundingBox())!.height).toBeGreaterThan(400);
       await shot("single-chat");
       await openOverview();
-      await page.getByText("Use a Claude skill as a reference",{exact:true}).click();
+      await page.locator("summary").filter({hasText:"Use a Claude skill as a reference"}).click();
       await page.getByRole("button",{name:"Browse Claude skills"}).click();
       await page.getByLabel("Claude skill",{exact:true}).selectOption("WritingGuide");
       await page.getByRole("checkbox",{name:"Style.md"}).check();

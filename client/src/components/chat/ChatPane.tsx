@@ -36,6 +36,7 @@ export interface ChatPaneProps {
   creatorInitialDraft?: string;
   onCreatorRetry?: () => void;
   onCreatorSent?: () => void;
+  onCreatorSubmitted?: (text: string) => void;
   onCreatorRemoveReference?: () => void;
   creatorInputDisabled?: boolean;
   creatorPrompt?: React.ReactNode;
@@ -84,7 +85,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, onCreatorDraft, creatorInitialDraft, onCreatorRetry, onCreatorSent, onCreatorRemoveReference, creatorInputDisabled, creatorOptions, creatorPrompt, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, onCreatorDraft, creatorInitialDraft, onCreatorRetry, onCreatorSent, onCreatorSubmitted, onCreatorRemoveReference, creatorInputDisabled, creatorOptions, creatorPrompt, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId, creator);
   const { state } = sock;
   const previews = useImagePreviews(taskId);
@@ -92,7 +93,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, 
   const items = state.items;
   const older = useOlderPages(taskId, state.olderBefore, state.olderToken);
   useForgetLostSelection(state.ready, items, older.pages);
-  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, creatorOptions, onCreatorSent });
+  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, creatorOptions, onCreatorSent, onCreatorSubmitted });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
   const takeBack = useTakeBack({ taskId, sock, draft, blocked: pending !== null || chat.hasUnconfirmed || waiting });
   const permission = useMemo(() => pendingPermission(items), [items]);
@@ -145,6 +146,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, 
       </TakeBackContext.Provider>
       <ConversationDock task>
         {creatorPrompt}
+        {!creator && status === "starting" && <ChatNotice testId="chat-starting">Starting Claude Code…</ChatNotice>}
         {creatorOptions?.librarySkill && <ChatNotice testId="creator-attached-library">Attached to your next message: {creatorOptions.librarySkill.name}</ChatNotice>}
         {creatorOptions?.reference && <ChatNotice testId="creator-attached-reference" action={onCreatorRemoveReference ? { label: "Remove", testId: "creator-remove-reference", onClick: onCreatorRemoveReference } : undefined}>Attached to your next message: {creatorOptions.reference}</ChatNotice>}
         {creatorOptions?.restart && <ChatNotice testId="creator-restart-notice">Your next message starts a new Claude session using the saved draft.</ChatNotice>}

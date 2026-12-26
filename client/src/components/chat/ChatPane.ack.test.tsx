@@ -275,3 +275,14 @@ describe("late acceptance is reconciled (F-1, F-2)", () => {
   });
 });
 
+
+// @covers FR-01.86
+it("shows ordinary chat startup before cancel start becomes available", () => {
+  setSock({ state: state([], {}, "starting") });
+  const { rerender } = view();
+  expect(screen.getByTestId("chat-starting")).toHaveTextContent("Starting Claude Code");
+  expect(screen.getByRole("button", { name: "Starting" })).toBeDisabled();
+  setSock({ state: state([], {}, "running") });
+  rerender(<ChatPane {...props} />);
+  expect(screen.queryByTestId("chat-starting")).not.toBeInTheDocument();
+});
