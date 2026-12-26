@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Patch the server, client and published bootstrapper npm dependency trees, including the HTML parser used for Markdown and jsdom. Source builds and tests require Node 20.19+, 22.12+ or 24+.
+
 ### Changed
 
 - Skill creation and improvement use the native Claude Code task chat with streaming, cancellation, reconnect and a separate review overview. Learning-based creation retains explicit source selection and activation.

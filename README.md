@@ -118,6 +118,8 @@ touching the plugins? Add `--webui-only`. Full flag list:
 <details>
 <summary><strong>From source</strong> (contributors, or to run an unpublished checkout)</summary>
 
+Source builds and rebuilds require Node 20.19+, 22.12+ or 24+ (LTS recommended).
+
 The repo is two independent workspaces with no root `package.json`:
 
 ```bash

@@ -118,7 +118,7 @@ export function DecisionEntryRow({
     <li
       className="rounded-[8px] border border-[var(--color-border,#e0dbd4)] p-4 sm:p-5 text-[12px]"
       data-testid={`org-decisions-proposed-entry-${rowKey}`}
-      aria-labelledby={labelId}
+      aria-label={`Proposal from ${entry.leadId} at ${entry.timestamp}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <span id={labelId} className="org-meta mr-auto [overflow-wrap:anywhere]">
