@@ -152,7 +152,7 @@ for (const [width, height, touch] of sizes) {
     test("starts with confirmed learnings, saves separately, then explicitly activates on the same assistant", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       const plan = { name: "weekly-brief", intent: "Turn project decisions into a weekly brief.",
-        capabilities: ["Put the decision before the action list"], scenarios: ["When a decision has no owner, indicate that it is unassigned."],
+        capabilities: ["Put the decision before the action list", "Show the owner of each agreed action"], scenarios: ["When a decision has no owner, indicate that it is unassigned."],
         instructions: "Use confirmed decisions only.", boundaries: ["Never publish the brief."] };
       const lesson = "Put the decision before the action list.";
       const ref = { line: 1, hash: "1".repeat(16) };
@@ -190,6 +190,8 @@ for (const [width, height, touch] of sizes) {
           { line: 3, hash: "3".repeat(16), valid: true, folded: true, text: "- 2026-12-15 [importance=3 source=operator scope=lead]: Assign an owner to each action. → decision_log.md D1234567890ABCDEF1234567890ABCDEF (learning.assign-owner)" },
         ], unfolded: 0, listHash: "0".repeat(64), remind: false,
       } }));
+      const improving = width === 390 || width === 1440;
+      const previous = "# Studio\n\n## Capabilities\n\n- Put the decision before the action list\n- List all proposed actions\n\n## Instructions\nWrite a report.";
       let step = 0;
       const submitted: unknown[] = [];
       const messages = [{ role: "user", text: "Draft a weekly brief." }, { role: "assistant", text: "I used the confirmed decision-first guidance." }];
@@ -203,7 +205,7 @@ for (const [width, height, touch] of sizes) {
         }
         const folder = "C:/Skills/ux-designer";
         await route.fulfill({ json: step === 0 ? { revision: 0, messages: [], ready: false, costUsd: null } : {
-          revision: Math.min(step, 2), messages, plan, source, audit: "Only use confirmed decisions.",
+          revision: Math.min(step, 2), messages, plan, source, ...(improving ? {base:"studio",before:previous,preview:plan.instructions} : {}), audit: "Only use confirmed decisions.",
           ready: step === 1, costUsd: 0.11, ...(step >= 2 ? { folder } : {}),
         } });
       });
@@ -232,6 +234,7 @@ for (const [width, height, touch] of sizes) {
       if (touch) await choice.tap();
       else { await choice.focus(); await page.keyboard.press("Space"); }
       await expect(choice).toBeChecked();
+      if (improving) await dialog.getByRole("combobox").selectOption("existing");
       await page.screenshot({ path: info.outputPath("select-learnings.png"), animations: "disabled" });
       await dialog.getByRole("button", { name: "Continue" }).click();
       expect(submitted).toEqual([]);
@@ -243,6 +246,14 @@ for (const [width, height, touch] of sizes) {
       await expect(save).toBeVisible();
       await save.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("audited-skill.png"), animations: "disabled" });
+      if (improving) {
+        const compare = chat.getByRole("region", { name:"Capability changes" });
+        await compare.scrollIntoViewIfNeeded();
+        await expect(compare.getByText("Show the owner of each agreed action")).toBeVisible();
+        await compare.getByText(/Previous wording no longer present/).click();
+        await expect(compare.getByText("List all proposed actions")).toBeVisible();
+        await page.screenshot({ path: info.outputPath("capability-changes.png"), animations:"disabled" });
+      }
       await chat.getByRole("button", { name: "Back", exact: true }).click();
       await dialog.getByRole("checkbox", { name: "Assign an owner to each action." }).check();
       await dialog.getByRole("button", { name: "Continue" }).click();

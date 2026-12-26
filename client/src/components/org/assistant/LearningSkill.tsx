@@ -76,7 +76,7 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
           {assistant.data.watcherFocus && <p>Learning focus · {assistant.data.watcherFocus}</p>}
           <h3 className="font-semibold">{selection.length} of {lines.length} personal learnings selected</h3>
           <p>All confirmed personal learnings start selected. Exclude any that do not apply. Claude also uses the assistant’s learning focus. Its current skill stays in use while you work.</p>
-          <div className="flex max-h-64 flex-col gap-1 overflow-y-auto" aria-label="Confirmed learnings">
+          <div className="flex max-h-64 flex-col gap-1 overflow-y-auto [&>*]:shrink-0" aria-label="Confirmed learnings">
             {lines.map((line) => {
               const checked = selection.some((ref) => ref.line === line.line && ref.hash === line.hash);
               return <label key={line.line + "-" + line.hash} className="flex min-h-11 min-w-0 shrink-0 items-start gap-2 rounded px-2 py-2">

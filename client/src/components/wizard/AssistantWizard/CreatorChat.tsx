@@ -8,6 +8,7 @@ import { ChatPane } from "../../chat/ChatPane";
 import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { ApiError } from "../../../lib/externalApi";
 import { confirmCreatorChat, openCreatorChat, skillDraft, type DraftRequest, type SkillPlan, type CreatorLearningSource } from "../../../lib/skillCreatorApi";
+import { compareCapabilities } from "./capabilityComparison";
 import { ReferenceAmendment } from "./ReferenceAmendment";
 import "./creator-chat.css";
 import "./assistant-wizard.css";
@@ -15,9 +16,20 @@ import "./assistant-wizard.css";
 function Items({ values }: { values: string[] }) {
   return <ul>{values.map((value, i) => <li key={i}>{value}</li>)}</ul>;
 }
-function Preview({ plan, audit, coverage, sources }: { plan: SkillPlan; audit?: string; coverage?: import("../../../lib/skillCreatorApi").SkillDraft["coverage"]; sources: (lines: number[]) => ReactNode }) {
+function CapabilityChanges({ before, capabilities }: { before: string; capabilities: string[] }) {
+  const changes = compareCapabilities(before, capabilities);
+  return <section aria-label="Capability changes"><h3>Capability changes</h3>
+    {!changes ? <p>The original has no unambiguous capability list. Compare the earlier and proposed instructions below.</p> : <>
+      {changes.newOrRephrased.length ? <><strong>New or rephrased ({changes.newOrRephrased.length})</strong><Items values={changes.newOrRephrased} /></> : <p>No new capability wording.</p>}
+      {!!changes.previousWording.length && <details><summary>Previous wording no longer present ({changes.previousWording.length})</summary><Items values={changes.previousWording} /></details>}
+      {!!changes.unchanged.length && <details><summary>Exact wording unchanged ({changes.unchanged.length})</summary><Items values={changes.unchanged} /></details>}
+    </>}
+  </section>;
+}
+function Preview({ plan, audit, before, coverage, sources }: { plan: SkillPlan; audit?: string; before?: string; coverage?: import("../../../lib/skillCreatorApi").SkillDraft["coverage"]; sources: (lines: number[]) => ReactNode }) {
   return <section aria-label="Skill preview">
     <h3>Purpose</h3><p>{plan.intent}</p>
+    {before && <CapabilityChanges before={before} capabilities={plan.capabilities} />}
     <h3>What it can do</h3>{plan.capabilities.map((capability, i) => {
       const rows = coverage?.filter(row => row.capability === i + 1) ?? [];
       return rows.length ? <details className="creator-capability" key={i}><summary>{capability} · {new Set(rows.flatMap(row => row.lines)).size} sources</summary>
@@ -147,7 +159,7 @@ export function CreatorChat({ flight, base, back, useSkill, learning, onBusy }: 
           {!running && !consent.isPending && d.outcome === "clarifying" && d.candidate && <div><p>Research publicly: <strong>{d.candidate}</strong></p><button type="button" disabled={busy || !chatId} className="btn-primary" onClick={() => chatId && consent.mutate({ id: chatId, request: { kind: "research", revision: d.revision, candidate: d.candidate! } })}>Confirm public research</button></div>}
           {d.messages.length >= 512 && !d.folder && <p>Conversation limit reached (512 messages). Review and save this draft or start over.</p>}
           {d.outcome && d.plan && <p>An earlier proposal is shown. {d.ready ? "You can choose to save that previously reviewed version." : "It needs a new review before saving."}</p>}
-          {d.plan && <Preview plan={d.plan} audit={d.audit} coverage={d.coverage} sources={sources} />}
+          {d.plan && <Preview plan={d.plan} audit={d.audit} before={d.before} coverage={d.coverage} sources={sources} />}
           {!d.folder && <details><summary>Attach a skill reference</summary><label>Include a skill reference<input value={reference} disabled={busy} placeholder="my-skill/references/guide.md" maxLength={160} onChange={event => setReference(event.target.value)} /></label><p>The selected reference is included with your next message and stays in the skill conversation. Public research never receives it.</p>
             <button type="button" className="btn-outline" disabled={busy || !chatId || !/^[a-z][a-z0-9-]{0,63}\/references\/[a-z0-9][a-z0-9_-]{0,63}\.md$/.test(reference.trim())} onClick={() => setAttached(reference.trim())}>Attach reference</button>
             {attached && <p>Attached: {attached} <button type="button" className="btn-outline" disabled={busy} onClick={() => setAttached(undefined)}>Remove</button></p>}
