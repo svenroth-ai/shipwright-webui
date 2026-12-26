@@ -125,12 +125,16 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
       {value.mode === "projects" && (
         <div className="org-choices" aria-label={`${label} projects`}>
           {allProjects.length === 0 && <p>No projects are available.</p>}
-          {allProjects.map((project) => <label key={project} className="org-choice sw-switch-row" title={project}>
-            <input type="checkbox" className="sw-switch" checked={value.projects.includes(project)}
-              disabled={!value.projects.includes(project) && value.projects.length >= 32}
-              onChange={(e) => set({ mode: "projects", projects: e.target.checked ? [...value.projects, project] : value.projects.filter((p) => p !== project) })} />
-            <span><ProjectName project={project} labels={labels} /></span>
-          </label>)}
+          {allProjects.map((project) => {
+            const item = labels.get(project);
+            const name = item?.detail && item.detail !== item.name ? `${item.name} ${item.detail}` : item?.name ?? project;
+            return <label key={project} className="org-choice sw-switch-row" title={project}>
+              <input type="checkbox" className="sw-switch" checked={value.projects.includes(project)} aria-label={name}
+                disabled={!value.projects.includes(project) && value.projects.length >= 32}
+                onChange={(e) => set({ mode: "projects", projects: e.target.checked ? [...value.projects, project] : value.projects.filter((p) => p !== project) })} />
+              <span><ProjectName project={project} labels={labels} /></span>
+            </label>;
+          })}
         </div>
       )}
       {value.mode === "sessions" && (

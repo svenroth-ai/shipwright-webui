@@ -187,6 +187,8 @@ see [§8](#8-autostart-on-windows). That's the smoothest setup for daily use.
 
 ### From source (contributors, or an unpublished checkout)
 
+Source builds and rebuilds require Node 20.19+, 22.12+ or 24+ (LTS recommended).
+
 The repo is two independent workspaces with no root `package.json`.
 
 ```bash

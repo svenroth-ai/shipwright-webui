@@ -30,7 +30,7 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
 
 ## Development Setup
 
-Prerequisites: Node 20+, npm 10+, a Claude Code CLI install at version ≥ `MIN_SUPPORTED_CLI` (see `server/src/core/cli-compat.ts`).
+Prerequisites: Node 20.19+, 22.12+ or 24+ (use an LTS release), npm 10+, and a Claude Code CLI install at version ≥ `MIN_SUPPORTED_CLI` (see `server/src/core/cli-compat.ts`). The patched HTML parser and jsdom require these Node versions for source builds and tests. The prebuilt server still supports its documented runtime floor.
 
 This repo has **no root `package.json`**. `server/` and `client/` are independent npm workspaces:
 

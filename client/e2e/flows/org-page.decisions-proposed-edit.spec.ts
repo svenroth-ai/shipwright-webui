@@ -76,7 +76,7 @@ test.describe("Org page - edit before approving", () => {
     await page.goto("/org");
     await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
     await page.getByTestId(`org-decisions-proposed-countersign-${TS}|${LEAD_ID}|0`).click();
-    await expect(page.getByTestId(`org-decisions-proposed-result-${TS}|${LEAD_ID}|0`)).toContainText("Countersigned as ADR-0001");
+    await expect(page.getByTestId(`org-decisions-proposed-result-${TS}|${LEAD_ID}|0`)).toContainText(`Countersigned as Decision D${NONCE.slice(0, 8).toUpperCase()}`);
     const rec = JSON.parse(readFileSync(AUDIT_PATH, "utf8").trim().split("\n")[0]);
     expect(rec.data.edit).toBe("approved_as_proposed");
     expect(readFileSync(LOG_PATH, "utf8")).not.toContain("QUOTE-SECRET-E2E");
