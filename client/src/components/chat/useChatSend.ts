@@ -46,9 +46,12 @@ interface Args {
   onUnsupported: () => void;
   onTaskViewStale?: () => void;
   afterTerminal?: boolean;
+  creator?: boolean;
+  creatorOptions?: Extract<ChatClientFrame, { type: "send" }>["creator"];
+  onCreatorSent?: () => void;
 }
 
-export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal }: Args) {
+export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, creatorOptions, onCreatorSent }: Args) {
   const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
   // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).
   const [unconfirmed, setUnconfirmed] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
@@ -77,6 +80,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     if (!pending) return;
     if (items.some((i) => i.kind === "user" && i.clientId === pending.clientId)) {
       draft.consume(pending.submitted);
+      onCreatorSent?.();
       setPending(null);
     }
   }, [items, pending, draft]);
@@ -85,6 +89,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
   useEffect(() => {
     if (!unconfirmed || !items.some((i) => i.kind === "user" && i.clientId === unconfirmed.clientId)) return;
     draft.consume(unconfirmed.submitted);
+    onCreatorSent?.();
     setUnconfirmed(null);
     setProblem((p) => (p?.lost ? null : p));
   }, [items, unconfirmed, draft]);
@@ -99,7 +104,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     if (QUIET.has(err.code)) return;
     // Refused because the chat had ended and this socket is going away: not accepted, so the same send waits for the next one, once (S-e).
     const lost = [pending, unconfirmed].find((s) => s !== null && s.clientId === err.clientId);
-    if (err.code === "session_ended" && (!connected || closing) && lost && rearmed.current !== lost.clientId) {
+    if (!creator && err.code === "session_ended" && (!connected || closing) && lost && rearmed.current !== lost.clientId) {
       rearmed.current = lost.clientId;
       armed.arm({ taskId, clientId: lost.clientId, submitted: lost.submitted });
       setPending(null);
@@ -153,7 +158,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
   /** One frame out. False only when the socket did not take it. */
   const transmit = (clientId: string): boolean => {
     const paths = draft.paths();
-    const frame: ChatClientFrame = { type: "send", text: draft.text.trim(), clientId, ...(paths.length > 0 ? { images: paths } : {}) };
+    const frame: ChatClientFrame = { type: "send", text: draft.text.trim(), clientId, ...(paths.length > 0 ? { images: paths } : {}), ...(creatorOptions ? { creator: creatorOptions } : {}) };
     if (new TextEncoder().encode(JSON.stringify(frame)).length > CHAT_INBOUND_FRAME_BYTES) { // the server would refuse it unread: say so here, send nothing (D-2)
       setProblem({ text: errorText("frame_too_large") });
       return true;
@@ -176,11 +181,15 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
   const send = (): void => {
     if (pending || closedTask || holdUnconfirmed || armed.intent.current || sock.connection === "refused" || !hasContent()) return;
     if (!sendable) { // the page is reconnecting: the press is kept, the text stays in the field (S-b)
+      if (creator) { setProblem({ text: "Wait for the skill chat to reconnect before sending." }); return; }
       wait(newClientId());
       return;
     }
     const clientId = unchanged && unconfirmed ? unconfirmed.clientId : newClientId();
-    if (!transmit(clientId)) wait(clientId); // the page looked ready, the socket was not
+    if (!transmit(clientId)) {
+      if (creator) setProblem({ text: "Not sent. Wait for the skill chat to reconnect." });
+      else wait(clientId);
+    } // the page looked ready, the socket was not
   };
 
   // What no waiting send survives (S-f); declared before the effect that sends it.

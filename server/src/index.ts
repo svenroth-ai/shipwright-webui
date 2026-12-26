@@ -594,6 +594,7 @@ if (isMainModule) {
         "/",
         createExternalRoutes(
           buildExternalRoutesArgs({
+            upgradeWebSocket,
             sdkSessionsStore,
             sessionWatcher,
             projectManager,

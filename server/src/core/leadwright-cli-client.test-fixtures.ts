@@ -15,6 +15,7 @@ export const SECRET = "A".repeat(20) + "b".repeat(20) + "_-9";
 export interface Scripted {
   stdout: unknown;
   code: number | null;
+  stderrChunks?: Buffer[];
 }
 
 /** A spawn fake that answers each call with the next scripted reply and records argv, options and stdin. */
@@ -31,6 +32,7 @@ export function scriptedSpawn(replies: Scripted[]) {
     setImmediate(() => {
       const text = typeof reply.stdout === "string" ? reply.stdout : JSON.stringify(reply.stdout);
       if (text) child.stdout.emit("data", Buffer.from(text));
+      for (const chunk of reply.stderrChunks ?? []) child.stderr.emit("data", chunk);
       child.emit("close", reply.code, null);
     });
     return child;

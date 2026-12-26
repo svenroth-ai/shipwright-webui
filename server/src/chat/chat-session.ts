@@ -48,6 +48,8 @@ export class ChatSession {
   /** Activity text, background tasks and the unknown-line kinds (chat-session-status.ts). */
   readonly st = new SessionStatus(() => this.emit({ type: "status", meta: this.meta() }), () => this.now(), () => this.status === "running");
   private status: ChatStatus = "idle";
+  private creatorRevision?: number;
+  private creatorNeedsRefresh = false;
   private model: string | null = null;
   private mode: ChatMode | null = null;
   private sessionId: string | null = null;
@@ -62,7 +64,7 @@ export class ChatSession {
 
   // ---- meta, frames --------------------------------------------------------------------------
   meta(): ChatMeta {
-    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...(this.msgs.takeBack.unsupported ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
+    return { taskId: this.taskId, status: this.status, ...(this.creatorRevision === undefined ? {} : { creatorRevision: this.creatorRevision, creatorNeedsRefresh: this.creatorNeedsRefresh }), model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...(this.msgs.takeBack.unsupported ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
   }
 
   get currentSeq(): number { return this.seq; }
@@ -115,6 +117,27 @@ export class ChatSession {
     for (const i of items) this.add(i, true);
     this.seeded = items.length; this.enforceBudget();
     this.seq++; this.deliver(this.snapshot());
+  }
+
+  /** A separately persisted, operator-owned conversation provides an authoritative transcript. */
+  replaceTranscript(items: ChatItem[]): void {
+    for (const old of this.items.splice(0)) { this.byId.delete(old.id); this.budget.drop(old.id); }
+    for (const item of items) this.add(item, true);
+    this.seeded = items.length;
+    this.enforceBudget();
+    this.seq++;
+    this.deliver(this.snapshot());
+  }
+
+  setCreatorState(revision: number, needsRefresh = false): void {
+    this.creatorRevision = revision;
+    this.creatorNeedsRefresh = needsRefresh;
+    this.emitStatus();
+  }
+
+  /** Report a refused send that settled asynchronously. */
+  refuseSend(code: ChatRefusal, clientId?: string): void {
+    this.deliver({ type: "error", code: code.code, message: code.message, ...(clientId ? { clientId } : {}) });
   }
 
   /** Something beyond the earlier conversation exists: the session is in use. With only the seed it is as unused as an empty one (E-4). */

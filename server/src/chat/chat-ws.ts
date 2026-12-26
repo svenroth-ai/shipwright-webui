@@ -54,7 +54,7 @@ function sendFrame(ws: WSContext, frame: ChatServerFrame): void {
 /** An error for a refused `send` carries the send's client id, so the page can tell its own refusal from an unrelated one. */
 const errorFrame = (e: ChatRefusal, frame?: ChatClientFrame | null): ChatServerFrame => ({ type: "error", code: e.code, message: e.message, ...(frame?.type === "send" && frame.clientId ? { clientId: frame.clientId } : {}) });
 
-export function chatWsEvents(manager: ChatManager, taskId: string): WSEvents {
+export function chatWsEvents(manager: Pick<ChatManager, "attachWhenReady" | "handle">, taskId: string): WSEvents {
   let detach: (() => void) | null = null;
   let stopBeat: (() => void) | null = null;
   let session: ChatSession | null = null;

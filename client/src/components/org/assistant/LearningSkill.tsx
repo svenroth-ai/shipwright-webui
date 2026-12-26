@@ -60,7 +60,7 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
   };
 
   if (chat && assistant.isSuccess && assistant.data.status === "active") return <CreatorChat base={improvingCurrent ? assistant.data.skill : undefined} back={() => setChat(false)} onBusy={setBusy}
-            learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, activeSkill: assistant.data.skill, hasLearningFocus: Boolean(assistant.data.watcherFocus?.trim()), labels: Object.fromEntries(lines.map(line => [line.line, decisionLabel(line)])), assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />;
+            learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, activeSkill: assistant.data.skill, hasLearningFocus: Boolean(assistant.data.watcherFocus?.trim()), labels: Object.fromEntries(lines.map(line => [line.line, decisionLabel(line)])), evidence: Object.fromEntries(lines.map(line => [line.line, learningLineWords(line.text) ?? ""])), assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />;
   return <FormDialog open ground="leadwright" onOpenChange={(next) => { if (!next && !busy) close(); }}
     testId="learning-skill" title={improvingCurrent ? "Improve current skill" : "Create a skill from learnings"} subtitle="Prepare a reusable skill for this assistant."
     sheetClassName="lw-task-form" className="lw-task-form skill-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(38rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl shadow-xl">
@@ -76,13 +76,13 @@ function LearningSkillDialog({ id, lines, close, onActivated }: {
           {assistant.data.watcherFocus && <p>Learning focus · {assistant.data.watcherFocus}</p>}
           <h3 className="font-semibold">{selection.length} of {lines.length} personal learnings selected</h3>
           <p>All confirmed personal learnings start selected. Exclude any that do not apply. Claude also uses the assistant’s learning focus. Its current skill stays in use while you work.</p>
-          <div className="grid max-h-64 gap-1 overflow-y-auto" aria-label="Confirmed learnings">
+          <div className="flex max-h-64 flex-col gap-1 overflow-y-auto" aria-label="Confirmed learnings">
             {lines.map((line) => {
               const checked = selection.some((ref) => ref.line === line.line && ref.hash === line.hash);
-              return <label key={line.line + "-" + line.hash} className="flex min-h-11 items-start gap-2 rounded px-2 py-2">
+              return <label key={line.line + "-" + line.hash} className="flex min-h-11 min-w-0 shrink-0 items-start gap-2 rounded px-2 py-2">
                 <input className="h-5 w-5 shrink-0" type="checkbox" checked={checked}
                   disabled={busy} onChange={(event) => choose(line, event.target.checked)} />
-                <span>{learningLineWords(line.text)}<small className="block" aria-hidden="true">{decisionLabel(line)}</small>
+                <span className="min-w-0 break-words">{learningLineWords(line.text)}<small className="block" aria-hidden="true">{decisionLabel(line)}</small>
                   {issues.find(p => p.line === line.line)?.reason}</span>
               </label>;
             })}

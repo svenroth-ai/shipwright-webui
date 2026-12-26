@@ -411,15 +411,31 @@ shows scan coverage and the number of inputs re-reviewed separately.
 
 Under **What it learned**, choose **Create a skill from learnings** to start with all
 confirmed personal learnings. Exclude unwanted lines. Continue checks evidence locally.
-Resolve unavailable sources or explicitly exclude them. For multiple learnings, each
-group of up to 40 requires an explicit request (estimated cap USD 0.50 per group).
-Review the capability, source lines, exceptions and conflicts before drafting.
+Resolve unavailable sources or explicitly exclude them. Claude reviews the selected
+learnings in its skill conversation. Review the capability, source lines, exceptions
+and conflicts before saving.
 Excluding a theme returns to selection. Start over to use that selection. Claude uses the
 selected rules and learning focus to propose a skill. Each reply and prompt
 review uses the assistant's budget. Save the separate skill, then check and
 explicitly use it on the same assistant. Stage, access, reporting and learnings
 stay with that assistant. Review later changes with **Improve skill**.
 
+
+## Work in the skill conversation
+
+Creating a skill, improving an existing one, and creating from learnings all open
+the Claude Code chat with a live skill overview. Write your request in the message
+field. Claude can ask questions and show progress as it works. To stop a running
+request, choose **Stop** and wait for it to settle. Opening or reconnecting to the
+conversation restores the existing draft; it does not send a new request. If the
+earlier Claude session is unavailable, explicitly choose **Continue in a new session**.
+
+Ask naturally about public research. Review the proposed public topic and choose
+**Confirm public research** before any search. You can explicitly attach an approved
+local skill reference for the next drafting message. Public research never receives
+that reference. The overview shows the proposed purpose, capabilities, source coverage,
+research links and prompt review. On phones, open **Skill overview** to inspect these
+and save. Saving and using a skill remain separate decisions where applicable.
 
 ## Safely change an existing skill
 

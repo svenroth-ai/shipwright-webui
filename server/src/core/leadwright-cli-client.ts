@@ -242,6 +242,7 @@ export interface RunLeadwrightOperatorCliOptions extends RunLeadwrightCliOptions
   secretDeps?: OperatorSecretDeps;
   /** Optional capability that the CLI must advertise before an authenticated call. */
   requiredCommandUsage?: string;
+  requiredCreatorChatVersion?: number;
 }
 
 /**
@@ -256,7 +257,7 @@ export async function runLeadwrightOperatorCli(
 ): Promise<LeadwrightCliOutcome> {
   if (!checkoutRoot) return { kind: "not_configured" };
   // `onClosed` belongs to the command, not to the read-only contract probe in front of it (WU 14C 3f-bis, fixed in WU 12).
-  const contract = await checkLeadwrightCliContract(checkoutRoot, { ...options, onClosed: undefined });
+  const contract = await checkLeadwrightCliContract(checkoutRoot, { ...options, onClosed: undefined, onStderrLine: undefined });
   // Nothing that writes was spawned before the command: report the end now so a caller's in-flight key is not held for a probe.
   if (contract.kind !== "ok") {
     options.onClosed?.();
@@ -274,6 +275,10 @@ export async function runLeadwrightOperatorCli(
       reason: "The installed Leadwright CLI does not advertise the required command.", outcomeUnknown: false,
     };
   }
+  if (options.requiredCreatorChatVersion !== undefined && contract.reply.creatorChatVersion !== options.requiredCreatorChatVersion) {
+    options.onClosed?.();
+    return { kind: "transport_failed", code: "command_unsupported", reason: "The installed Leadwright CLI does not support native creator chat.", outcomeUnknown: false };
+  }
   const secretDeps: OperatorSecretDeps = { ...options.secretDeps };
   if (secretDeps.env === undefined && options.leadsRoot !== undefined) {
     secretDeps.env = { ...process.env, LEADWRIGHT_LEADS_ROOT: options.leadsRoot };
@@ -283,7 +288,9 @@ export async function runLeadwrightOperatorCli(
     options.onClosed?.();
     return { kind: "secret_unavailable", reason: secret.reason, message: secret.message };
   }
-  const outcome = await runCli(checkoutRoot, args, { ...options.input, operatorSecret: secret.secret }, options, secret.secret);
+  const observer = options.onStderrLine;
+  const commandOptions = observer ? { ...options, onStderrLine: (line: string) => observer(line.split(secret.secret).join("[operator secret]")) } : options;
+  const outcome = await runCli(checkoutRoot, args, { ...options.input, operatorSecret: secret.secret }, commandOptions, secret.secret);
   return scrubSecret(outcome, secret.secret);
 }
 

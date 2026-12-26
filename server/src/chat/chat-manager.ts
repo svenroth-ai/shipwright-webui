@@ -123,6 +123,7 @@ export class ChatManager {
 
   /** One client frame. Returns an error code to send back, or null. Never throws. */
   async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession, reply?: FrameContext["reply"]): Promise<ChatRefusal | null> {
+    if (frame.type === "send" && frame.creator) return new ChatRefusal("invalid_frame", "Skill creator options belong to the skill conversation.");
     this.lifecycle.continues.userActed(taskId, frame.type); // the user's send or stop takes a pending continue, refused or not
     const reg = this.entries.get(taskId);
     if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply); // a session the registry no longer holds creates nothing: the socket must reconnect

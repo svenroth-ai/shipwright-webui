@@ -9,7 +9,7 @@ export type CreatorLearningRef = { line: number; hash: string };
 export type CreatorLearningSource = { assistantId: string; learnings: CreatorLearningRef[] };
 export type SkillDraft = {
   dependencies?: string[]; before?: string; preview?: string; reference?: string; referenceText?: string;
-  candidate?: string; outcome?:"failed" | "declined" | "clarifying";
+  candidate?: string; restartRequired?: boolean; outcome?:"failed" | "declined" | "clarifying";
   research?: { sources: { title: string; url: string; finding: string }[] };
   coverage?: { lines: number[]; capability: number; treatment: string; unresolved: boolean }[];
   batches?: { themes: { capability: string; guidance: string; lines: number[] }[]; exceptions: string }[];
@@ -68,4 +68,19 @@ export async function creatorActivity(revision:number) {
   const { activity } = await response.json();
   return ({ researching:"Researching public sources", checking:"Checking the draft", drafting:"Preparing a reply",
     grouping:"Grouping learnings" } as Record<string,string>)[activity] ?? null;
+}
+
+export async function openCreatorChat(request: { revision: number; base?: string; source?: CreatorLearningSource; resume?: true }): Promise<{ id: string }> {
+  const response = await fetch(ORG_API + "/skill-creator/chat", {
+    method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
+  });
+  if (!response.ok) throw await decodeApiError(response);
+  return response.json();
+}
+
+export async function confirmCreatorChat(id: string, request: { kind: "research"; revision: number; candidate: string }): Promise<void> {
+  const response = await fetch(ORG_API + "/skill-creator/chat/" + encodeURIComponent(id) + "/confirm", {
+    method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
+  });
+  if (!response.ok) throw await decodeApiError(response);
 }

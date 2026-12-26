@@ -131,3 +131,14 @@ it("returns only an allowed phase for the requested creator revision", async () 
   expect(run.mock.calls[0]?.[2]?.input).toEqual({ creator:q });
   expect((await post(q)).status).toBe(502);
 });
+
+// @covers FR-01.84
+it("accepts six valid capability mappings for 25 selected learnings previously reviewed in five groups", async () => {
+  const learnings = Array.from({ length:25 }, (_, i) => ({ line:i+1, hash:(i+1).toString(16).padStart(16,"0") }));
+  const groups = Array.from({ length:5 }, (_, i) => ({ lines:learnings.slice(i*5,i*5+5).map(row=>row.line), capability:"Review reports", guidance:"Read notes" }));
+  const mapped = [...groups.slice(0,4).map(group=>group.lines), [21,22,23], [24,25]].map(lines=>({lines,capability:1,treatment:plan.instructions,unresolved:false}));
+  const projected = { ...draft, ready:true, audit:"Reviewed", plan, source:{assistantId:"planner",learnings}, batches:[{themes:groups, exceptions:"Retain exceptions"}], coverage:mapped };
+  const { post } = fixture(success(projected),success({...projected,coverage:mapped.slice(1)}),success({...projected,coverage:[...mapped,mapped[0]]}),success({...projected,coverage:mapped.map(row=>({...row,unresolved:true}))}));
+  expect(await (await post({ action:"read" })).json()).toEqual(projected);
+  for (let i=0; i<3; i++) expect((await post({action:"read"})).status).toBe(502);
+});

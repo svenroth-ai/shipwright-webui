@@ -1,4 +1,7 @@
 import type { Hono } from "hono";
+import type { UpgradeWebSocket } from "hono/ws";
+import { chatWsEvents } from "../chat/chat-ws.js";
+import { CreatorChatManager, sameSelection, type CreatorSelection, type CreatorState } from "./org-skill-creator-chat.js";
 import { bodyLimit } from "hono/body-limit";
 import { every } from "hono/combine";
 import { isAbsolute, win32 } from "node:path";
@@ -112,11 +115,11 @@ function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>>) {
       ((request.action === "activate" || request.action === "restore") && (!source || !folder))) return null;
   if (!rev(revision) || typeof ready !== "boolean" ||
       (request.revision !== undefined && ((request.action === "activate" || request.action === "restore") ? revision !== request.revision : revision <= request.revision)) ||
-      !Array.isArray(messages) || !messages.every(m => record(m) && (m.role === "user" || m.role === "assistant") && text(m.text)) ||
+      !Array.isArray(messages) || messages.length > 512 || !messages.every(m => record(m) && (m.role === "user" || m.role === "assistant") && text(m.text)) ||
       (base !== undefined && !text(base)) ||
       (costUsd !== null && (typeof costUsd !== "number" || !Number.isFinite(costUsd) || costUsd < 0))) return null;
   if (plan !== undefined && (!record(plan) || !text(plan.name) || !text(plan.intent) ||
-      !list(plan.capabilities) || !list(plan.scenarios) || !list(plan.boundaries) ||
+      !list(plan.capabilities) || (plan.capabilities as unknown[]).length > 12 || !list(plan.scenarios) || (plan.scenarios as unknown[]).length > 12 || !list(plan.boundaries) ||
       !text(plan.instructions) || (plan.step !== undefined && !stepValid(plan.step)))) return null;
   if ((audit !== undefined && (!text(audit) || !audit.trim() || audit.length > 16000)) || (ready && (!plan || !audit)) || (request.action === "save" && !folder) ||
       (folder !== undefined && (!plan || !text(folder) || !(isAbsolute(folder) || win32.isAbsolute(folder))))) return null;
@@ -133,29 +136,100 @@ function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>>) {
   if (coverage !== undefined && (!Array.isArray(coverage) || coverage.length > 4096 ||
       coverage.some(row => !record(row) || !Array.isArray(row.lines) || !row.lines.every(rev) || !rev(row.capability) ||
         !text(row.treatment) || typeof row.unresolved !== "boolean"))) return null;
+  if (ready && source && (source.learnings.length > 1 || (Array.isArray(batches) && batches.length > 0))) {
+    if (!Array.isArray(coverage) || !record(plan) || !Array.isArray(plan.capabilities) || !text(plan.instructions)) return null;
+    const selected = new Set(source.learnings.map(ref => ref.line));
+    for (const row of coverage) {
+      if (!record(row) || row.unresolved !== false || !rev(row.capability) || row.capability < 1 || row.capability > plan.capabilities.length ||
+          !text(row.treatment) || !row.treatment || !plan.instructions.includes(row.treatment) || !Array.isArray(row.lines) ||
+          row.lines.some(line => !selected.delete(line))) return null;
+    }
+    if (selected.size) return null;
+  }
   const { before, preview, reference, referenceText, research } = raw;
   if ([before, preview, reference, referenceText].some(v => v !== undefined && !text(v))) return null;
   if (research !== undefined && (!record(research) || !Array.isArray(research.sources) || research.sources.length > 4 ||
       research.sources.some(s => !record(s) || !text(s.title) || !text(s.url) || !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?:\/[\w./~%+-]*)?$/i.test(s.url) || !text(s.finding)))) return null;
   if (raw.dependencies !== undefined && !list(raw.dependencies)) return null;
-  const { candidate, outcome } = raw;
+  const { candidate, outcome, restartRequired } = raw;
+  if (restartRequired !== undefined && restartRequired !== true) return null;
   if (outcome !== undefined && (!text(outcome) || !["failed","clarifying","declined"].includes(outcome))) return null;
-  if (candidate !== undefined && (!text(candidate) || !/^[\p{L}][\p{L}\p{N} ,-]{2,119}$/u.test(candidate))) return null;
-  return { candidate, outcome, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
+  if (candidate !== undefined && (!text(candidate) || candidate.trim().length < 3 || candidate.length > 120 || /[\u0000-\u001f\u007f]/.test(candidate))) return null;
+  return { candidate, outcome, restartRequired, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
 }
 
-export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps) {
+export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, upgradeWebSocket?: UpgradeWebSocket<WebSocket, { onError: (err: unknown) => void }>) {
   const guard = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard,
     bodyLimit({ maxSize: 256 * 1024, onError: c => c.json({ error: "body_too_large" }, 413) }));
   const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
   let busy = false;
   let checking = false;
+  const args = ["skill", "creator"];
+  const nativeUsage = "skill creator --stdin";
+  const invoke = (creator: object, requiredCommandUsage = nativeUsage, onStderrLine?: (line: string) => void) =>
+    run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, requiredCommandUsage, requiredCreatorChatVersion: 1,
+      timeoutMs: onStderrLine ? 405_000 : 60_000, input: { creator }, onStderrLine });
+  const current = (reply: unknown): CreatorState | null => {
+    const projected = view(reply, { action: "read" });
+    return projected && "messages" in projected ? projected as CreatorState : null;
+  };
+  const manager = new CreatorChatManager({
+    canStart: () => !busy,
+    async turn(request, onLine) {
+      const outcome = await invoke(request, nativeUsage, onLine);
+      if (outcome.kind !== "ok") return null;
+      const { restart: _restart, ...legacy } = request;
+      const check = parse({ ...legacy, action: "turn" });
+      const projected = check && view(outcome.reply.creator, check);
+      return projected && "messages" in projected ? projected as CreatorState : null;
+    },
+    async cancel(revision) {
+      const result = await invoke({ action: "cancel", revision });
+      return result.kind === "ok" && record(result.reply.creator) && result.reply.creator.cancelled === true;
+    },
+  });
+  if (upgradeWebSocket) {
+    app.post("/api/org/skill-creator/chat", guard, async c => {
+      const raw: unknown = await c.req.json().catch(() => null);
+      if (!record(raw) || !rev(raw.revision) || Object.keys(raw).some(k => !["revision", "base", "source", "resume"].includes(k)) ||
+          (raw.base !== undefined && (!text(raw.base) || !raw.base.trim() || raw.base.length > 1024)) ||
+          (raw.resume !== undefined && raw.resume !== true)) return c.json({ error: "invalid_creator" }, 400);
+      const source = raw.source === undefined ? undefined : sourceOf(raw.source);
+      if (source === null || (source && !source.learnings.length && !raw.base)) return c.json({ error: "invalid_creator" }, 400);
+      if (busy) return c.json({ error: "creator_busy" }, 429);
+      busy = true;
+      try {
+        const outcome = manager.running ? null : await invoke({ action: "read" });
+        const draft = outcome ? outcome.kind === "ok" ? current(outcome.reply.creator) : null : manager.draft;
+        if (!draft) return c.json({ error: "skill_creator_unavailable" }, 503);
+        if (draft.revision !== raw.revision) return c.json({ error: "creator_changed" }, 409);
+        if (draft.messages.length && (draft.source?.assistantId !== source?.assistantId ||
+            (!raw.resume && !sameSelection({ source: draft.source }, { source: source ?? undefined })))) return c.json({ error: "creator_changed" }, 409);
+        const selection: CreatorSelection = draft.messages.length ? { ...(draft.base ? { base: draft.base } : {}), ...(draft.source ? { source: draft.source } : {}) } : { ...(raw.base ? { base: raw.base as string } : {}), ...(source ? { source } : {}) };
+        const id = manager.open(draft, selection);
+        return id ? c.json({ id }, 200, { "Cache-Control": "no-store" }) : c.json({ error: "creator_busy" }, 429);
+      } finally { busy = false; }
+    });
+    app.get("/api/org/skill-creator/chat/:id/ws", hostAllowlist(deps.honoHost), deps.operatorGuard,
+      async (c, next) => {
+        if (!manager.has(c.req.param("id"))) return c.json({ error: "task_not_found" }, 404);
+        await next();
+      }, upgradeWebSocket(c => chatWsEvents(manager, c.req.param("id") ?? "")));
+    app.post("/api/org/skill-creator/chat/:id/confirm", guard, async c => {
+      const raw: unknown = await c.req.json().catch(() => null);
+      if (!record(raw)) return c.json({ error: "invalid_creator" }, 400);
+      if (raw.kind !== "research" || !rev(raw.revision) || Object.keys(raw).length !== 3 || !text(raw.candidate)) return c.json({ error: "invalid_creator" }, 400);
+      if (busy) return c.json({ error: "creator_busy" }, 429);
+      const ok = manager.confirmResearch(c.req.param("id"), raw.revision, raw.candidate);
+      return ok ? c.json({ ok: true }) : c.json({ error: "creator_changed" }, 409);
+    });
+  }
   app.post("/api/org/skill-creator", guard, async c => {
     const request = parse(await c.req.json().catch(() => null));
     if (!request) return c.json({ error: "invalid_creator" }, 400);
     const status = request.action === "activity";
-    if (status ? checking : busy) return c.json({ error: "creator_busy" }, 429);
-    const args = ["skill", "creator"];
+    if (request.action === "read" && manager.running && manager.draft) return c.json(manager.draft, 200, { "Cache-Control": "no-store" });
+    if (status ? checking : busy || manager.running) return c.json({ error: "creator_busy" }, 429);
     if (status) checking = true; else busy = true;
     try {
       const outcome = await run(deps.leadwrightCheckoutRoot, args, {
@@ -167,6 +241,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps) 
         return c.json({ error: "skill_creator_unavailable" }, 503);
       const result = answerCliOutcome(c, outcome, args, reply => view(reply.creator, request),
         { checkId: false, write: !status && request.action !== "read" && request.action !== "inspect", tag: "org-skill-creator" });
+      if (result.ok && ["discard", "save", "activate", "restore", "turn"].includes(request.action)) manager.invalidate();
       return result.ok ? c.json(result.value, 200, { "Cache-Control": "no-store" }) : result.response;
     } finally {
       if (status) checking = false; else busy = false;

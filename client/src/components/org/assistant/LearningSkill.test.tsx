@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { mockCreatorSocket } from "../../../test/fakeCreatorSocket";
 import type { DraftRequest } from "../../../lib/skillCreatorApi";
 import { LearningSkillButton } from "./LearningSkill";
 
@@ -36,37 +37,40 @@ async function openCreator() {
 }
 
 // @covers FR-01.84
-it("passes selected learning references to the creator and requires a separate activation confirmation", async () => {
+it("passes selected learning references to native chat and requires a separate activation confirmation", async () => {
   const requests: DraftRequest[] = [];
-  const replies = { read: empty, turn: ready, save: saved, activate: saved, restore: saved };
+  const opened: unknown[] = [];
+  let current: unknown = empty;
+  const sent: string[] = [];
+  mockCreatorSocket(frame => { sent.push(frame.text); current = ready; });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/skill-creator/chat")) { opened.push(JSON.parse(String(init?.body))); return Response.json({ id: "creator-test" }); }
     if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, name: "Studio planner", status: "active" });
     const request = JSON.parse(String(init?.body)) as DraftRequest;
     if ((request.action as string) === "inspect") return Response.json({ problems: [] });
     requests.push(request);
-    return Response.json(request.action === "discard" ? empty : replies[request.action]);
+    if (request.action === "save" || request.action === "activate") current = saved;
+    return Response.json(current);
   }));
-  const { activated, cache, unmount } = mount();
-  await openCreator();
+  const { activated, cache, unmount } = mount(); await openCreator();
   const message = await screen.findByLabelText("Message Claude");
-  expect(screen.getByText(/I’ll use your 1 selected learning\./)).toBeVisible();
-  expect(requests).toEqual([{ action: "read" }]);
+  expect(opened).toEqual([{ revision: 0, source: ready.source }]);
   expect(screen.queryByRole("checkbox", { name: "Unconfirmed rule" })).toBeNull();
   fireEvent.change(message, { target: { value: "Write a decision brief." } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Save skill" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Check and use this skill" }));
-  expect(screen.getByRole("dialog", { name: "Use this skill for Studio planner?" })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(requests).toEqual([{ action: "read" }, { action: "turn", revision: 0, message: "Write a decision brief.", source: ready.source },
-    { action: "save", revision: 1 }]);
-  expect(activated).not.toHaveBeenCalled();
+  const save = await screen.findByRole("button", { name: "Save skill" });
+  await waitFor(() => expect(save).toBeEnabled()); fireEvent.click(save);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Check and use this skill" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Check and use this skill" }));
-  fireEvent.click(screen.getByRole("button", { name: "Use skill" }));
+  expect(screen.getByRole("dialog", { name: "Use this skill for Studio planner?" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" })); expect(activated).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Check and use this skill" })); fireEvent.click(screen.getByRole("button", { name: "Use skill" }));
   await waitFor(() => expect(activated).toHaveBeenCalledOnce());
   expect(requests.at(-1)).toEqual({ action: "activate", revision: 2, assistantRevision: 7 });
-  unmount();
-  cache.clear();
+  expect(sent).toEqual(["Write a decision brief."]);
+  expect(requests.some(request => request.action === "turn")).toBe(false);
+  unmount(); cache.clear();
 });
 
 // @covers FR-01.84
@@ -86,49 +90,44 @@ it("withholds another assistant's draft and does not use it from a learning sele
 });
 
 // @covers FR-01.84
-it("keeps unresolved sources visible and requests public research in chat when improving", async () => {
-  const calls: DraftRequest[] = [];
+it("keeps unresolved sources visible and obtains an explicit public research confirmation", async () => {
+  let current: unknown = empty;
+  const opened: unknown[] = [], confirms: unknown[] = [];
+  mockCreatorSocket(frame => { expect(frame.text).toBe("Recherchiere aktuelle Richtlinien"); current = { ...ready, ready: false, audit: undefined, candidate: "Report design", outcome: "clarifying" }; });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/chat")) { opened.push(JSON.parse(String(init?.body))); return Response.json({ id: "creator-test" }); }
+    if (url.endsWith("/confirm")) { confirms.push(JSON.parse(String(init?.body))); return Response.json({ ok: true }); }
     if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, skill: "briefs", name: "Studio planner", status: "active" });
     const q = JSON.parse(String(init?.body));
     if (q.action === "inspect") return Response.json({ problems: [{ line: 1, reason: "Source unavailable." }] });
-    calls.push(q);
-    if (q.action === "read") return Response.json(empty);
-    return Response.json({ ...ready, source: q.source, base: "briefs", before: "Original guidance", preview: "Updated guidance",
-      research: { sources: [{ title: "Public examples", url: "https://example.org/guide", finding: "Start with a decision." }] } });
+    return Response.json(current);
   }));
-  const { cache, unmount } = mount();
-  await openCreator();
+  const { cache, unmount } = mount(); await openCreator();
   expect(await screen.findByText(/Source unavailable/)).toBeVisible();
-  expect(calls).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: "Exclude unresolved learnings" }));
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "existing" } });
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  fireEvent.change(await screen.findByLabelText("Message Claude"), { target: { value: "Research report design" } });
+  fireEvent.change(await screen.findByLabelText("Message Claude"), { target: { value: "Recherchiere aktuelle Richtlinien" } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  expect(await screen.findByRole("link", { name: /Public examples/ })).toHaveAttribute("href", "https://example.org/guide");
-  expect(calls[1]).toEqual({ action: "turn", revision: 0, message: "Research report design",
-    base: "briefs", source: { assistantId: "planner", learnings: [] } });
-  expect(screen.getByText("Original guidance")).toBeInTheDocument();
-  expect(screen.getByText("Updated guidance")).toBeInTheDocument();
-  unmount();
-  cache.clear();
+  const confirm = await screen.findByRole("button", { name: "Confirm public research" });
+  expect(confirms).toEqual([]); fireEvent.click(confirm);
+  await waitFor(() => expect(confirms).toEqual([{ kind: "research", revision: 1, candidate: "Report design" }]));
+  expect(opened).toEqual([{ revision: 0, base: "briefs", source: { assistantId: "planner", learnings: [] } }]);
+  unmount(); cache.clear();
 });
 
 // @covers FR-01.84
 it("opens the improvement conversation for an existing assistant without learnings", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/skill-creator")
+  mockCreatorSocket(() => { throw new Error("No message expected"); });
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/chat") ? Response.json({ id: "creator-test" }) : url.endsWith("/skill-creator")
     ? Response.json(empty) : Response.json({ rev: 8, skill: "briefs", name: "Studio planner", status: "active" })));
   const cache = new QueryClient();
-  const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[]}
-    disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "Improve current skill" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[]} disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Improve current skill" })); fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
   expect(await screen.findByLabelText("Message Claude")).toBeVisible();
-  expect(screen.getByText(/What would you like to change/)).toBeVisible();
-  expect(screen.getByLabelText("References")).toBeVisible();
-  unmount();
-  cache.clear();
+  expect(screen.getByText("Attach a skill reference")).toBeVisible();
+  unmount(); cache.clear();
 });
 
 // @covers FR-01.84
@@ -159,29 +158,23 @@ it("offers only new skill creation for the actual bundled watcher and uses the l
 });
 
 // @covers FR-01.84
-it("retains the unsent goal and local reference across a research-first turn", async () => {
-  const calls: DraftRequest[] = [];
-  const second = { ...lines[0]!, line: 3, hash: "c".repeat(16), text: lines[0]!.text.replace(lesson, "Keep exceptions.") };
+it("explicitly attaches a named local reference without sending the unsent goal", async () => {
+  const sent: unknown[] = [];
+  mockCreatorSocket(frame => sent.push(frame));
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/chat")) return Response.json({ id: "creator-test" });
     if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, skill: "briefs", name: "Studio planner", status: "active" });
     const q = JSON.parse(String(init?.body));
-    if (q.action === "inspect") return Response.json({ problems: [] });
-    calls.push(q);
-    if (q.action === "read") return Response.json(empty);
-    return Response.json({ ...empty, revision: 1, source: q.source, messages: [{role:"assistant",text:"Review findings."}] });
+    return Response.json(q.action === "inspect" ? { problems: [] } : empty);
   }));
-  const cache = new QueryClient();
-  const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[...lines, second]}
-    disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
-  await openCreator();
-  expect(await screen.findByText(/I’ll use your 2 selected learnings\./)).toBeVisible();
-  fireEvent.click(await screen.findByLabelText("References"));
+  const { cache, unmount } = mount(); await openCreator();
   const message = "Recherchiere aktuelle UX-Best-Practices und ergänze die Referenzdatei";
-  fireEvent.change(screen.getByLabelText("Message Claude"), { target: { value: message } });
+  const field = await screen.findByLabelText("Message Claude"); fireEvent.change(field, { target: { value: message } });
+  fireEvent.click(screen.getByText("Attach a skill reference"));
   fireEvent.change(screen.getByLabelText(/Include a skill reference/), { target: { value: "briefs/references/style.md" } });
+  fireEvent.click(screen.getByRole("button", { name: "Attach reference" }));
+  await screen.findByTestId("creator-attached-reference"); expect(field).toHaveValue(message); expect(sent).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await waitFor(() => expect(calls[1]).toMatchObject({ message, reference:"briefs/references/style.md" }));
-  expect(calls[1]).not.toHaveProperty("researchTopic");
-  unmount();
-  cache.clear();
+  await waitFor(() => expect(sent).toEqual([expect.objectContaining({ text: message, creator: { revision: 0, reference: "briefs/references/style.md" } })]));
+  unmount(); cache.clear();
 });

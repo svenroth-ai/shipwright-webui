@@ -53,7 +53,7 @@ export function liveToolLine(tool: Pick<Tool, "name" | "input" | "task">): strin
   const words = TOOLS[tool.name];
   if (!words) return `Use ${tool.name}`;
   const raw = tool.task?.description ? tool.task.description : words.field ? tool.input[words.field] : undefined;
-  if (typeof raw !== "string" || raw === "") return words.now;
+  if (typeof raw !== "string" || raw === "") return tool.name === "WebSearch" ? "Search the web" : tool.name === "WebFetch" ? "Read source" : words.now;
   return `${words.now} ${words.category === "read" || words.category === "edit" ? baseName(raw) : clip(raw)}`;
 }
 
@@ -63,7 +63,11 @@ export function toolLine(tool: Pick<Tool, "name" | "input" | "status" | "task">)
   if (!words) return tool.status === "running" ? `Using ${tool.name}` : `Used ${tool.name}`;
   const verb = tool.status === "running" ? words.running : words.done;
   const raw = tool.task?.description ? tool.task.description : words.field ? tool.input[words.field] : undefined; // the CLI's own description of the task wins
-  if (typeof raw !== "string" || raw === "") return verb;
+  if (typeof raw !== "string" || raw === "") {
+    if (tool.name === "WebSearch") return tool.status === "running" ? "Searching the web" : "Searched the web";
+    if (tool.name === "WebFetch") return tool.status === "running" ? "Reading source" : "Read source";
+    return verb;
+  }
   const target = words.category === "read" || words.category === "edit" ? baseName(raw) : clip(raw);
   return `${verb} ${target}`;
 }
