@@ -128,6 +128,7 @@ for (const [width, height, touch] of sizes) {
           viewport.dispatchEvent(new Event("resize"));
         });
         await expect(page.locator("html")).toHaveAttribute("data-kbd-open","");
+        await expect.poll(async()=> (await page.locator(".creator-surface").boundingBox())!.y).toBeGreaterThanOrEqual(32);
         const surface=await page.locator(".creator-surface").boundingBox();
         const composerBox=await page.getByTestId("creator-composer").boundingBox();
         const bar=page.getByRole("button",{name:/Skill overview/});
@@ -139,6 +140,7 @@ for (const [width, height, touch] of sizes) {
         await bar.click();
         const overview=page.getByTestId("creator-overview-sheet");
         await expect(overview).toBeVisible();
+        await expect.poll(async()=> {const box=await overview.boundingBox();return box!==null&&box.y>=32&&box.y+box.height<=462;}).toBe(true);
         const sheetBox=await overview.boundingBox();
         expect(sheetBox!.y).toBeGreaterThanOrEqual(32);
         expect(sheetBox!.y+sheetBox!.height).toBeLessThanOrEqual(462);
