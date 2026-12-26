@@ -7,7 +7,7 @@ import { ConversationDock, ConversationSurface } from "../common/ConversationSur
  * server says so: the draft is cleared only when the matching `user` item arrives; an error frame
  * or a lost connection while a send is in flight leaves the draft where it is and shows the reason.
  */
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 import { ChatMarkdownContext } from "../external/MarkdownText";
 import { ChatComposer } from "./ChatComposer";
@@ -29,6 +29,16 @@ import { useChatSocket } from "./useChatSocket";
 
 export interface ChatPaneProps {
   taskId: string;
+  /** Explicitly scoped, operator-only skill creation chat. */
+  creator?: boolean;
+  onCreatorActivity?: (running: boolean, revision?: number, needsRefresh?: boolean, activity?: string | null) => void;
+  onCreatorDraft?: (text: string) => void;
+  creatorInitialDraft?: string;
+  onCreatorRetry?: () => void;
+  onCreatorSent?: () => void;
+  onCreatorRemoveReference?: () => void;
+  creatorInputDisabled?: boolean;
+  creatorOptions?: Extract<import("../../types/chatWire").ChatClientFrame, { type: "send" }>["creator"];
   taskState: string;
   /** The pane is visible (another tab of the page may hide it). */
   active: boolean;
@@ -73,18 +83,26 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
-  const sock = useChatSocket(taskId);
+function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, onCreatorDraft, creatorInitialDraft, onCreatorRetry, onCreatorSent, onCreatorRemoveReference, creatorInputDisabled, creatorOptions, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+  const sock = useChatSocket(taskId, creator);
   const { state } = sock;
   const previews = useImagePreviews(taskId);
-  const draft = useChatDraft(taskId, previews);
+  const draft = useChatDraft(taskId, previews, creatorInitialDraft);
   const items = state.items;
   const older = useOlderPages(taskId, state.olderBefore, state.olderToken);
   useForgetLostSelection(state.ready, items, older.pages);
-  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal });
+  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, creatorOptions, onCreatorSent });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
   const takeBack = useTakeBack({ taskId, sock, draft, blocked: pending !== null || chat.hasUnconfirmed || waiting });
   const permission = useMemo(() => pendingPermission(items), [items]);
+
+  useEffect(() => {
+    if (creator) onCreatorActivity?.(status === "running" || status === "starting", state.meta?.creatorRevision, state.meta?.creatorNeedsRefresh, state.meta?.activity);
+  }, [creator, onCreatorActivity, status, state.meta?.creatorRevision, state.meta?.creatorNeedsRefresh, state.meta?.activity]);
+
+  useEffect(() => {
+    if (creator) onCreatorDraft?.(draft.text);
+  }, [creator, onCreatorDraft, draft.text]);
 
   if (sock.connection === "refused" && sock.refusal) {
     return (
@@ -92,7 +110,7 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
         <div className="chat-refusal" data-testid="chat-refusal" role="alert">
           <h2 className="chat-refusal-title">Chat is not available</h2>
           <p>{sock.refusal.text}</p>
-          <button type="button" className="chat-btn chat-btn-primary" onClick={sock.retry} data-testid="chat-retry">Try again</button>
+          <button type="button" className="chat-btn chat-btn-primary" onClick={creator && onCreatorRetry ? onCreatorRetry : sock.retry} data-testid="chat-retry">Try again</button>
           {sock.refusal.code === "folder_not_trusted" && onOpenInTerminal && (
             <button type="button" className="chat-btn" onClick={onOpenInTerminal} data-testid="chat-open-terminal">Open in terminal</button>
           )}
@@ -125,6 +143,8 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
       />
       </TakeBackContext.Provider>
       <ConversationDock task>
+        {creatorOptions?.reference && <ChatNotice testId="creator-attached-reference" action={onCreatorRemoveReference ? { label: "Remove", testId: "creator-remove-reference", onClick: onCreatorRemoveReference } : undefined}>Attached to your next message: {creatorOptions.reference}</ChatNotice>}
+        {creatorOptions?.restart && <ChatNotice testId="creator-restart-notice">Your next message starts a new Claude session using the saved draft.</ChatNotice>}
         {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect.{!hasUnconfirmed && " A message you send now goes out once the chat is back."}</ChatNotice>}
         {!connected && !everConnected.current && <ChatNotice testId="chat-connecting">Connecting...</ChatNotice>}
         {closedTask && <ChatNotice testId="chat-task-done">{errorText("task_done")}</ChatNotice>}
@@ -144,10 +164,11 @@ function ChatPaneInner({ taskId, taskState, active, place, livePlace, onUnsuppor
         {permission && <ChatPermissionCard item={permission} ready={ready} onDecide={(id, decision, remember) => act({ type: "permission", id, decision, ...(remember ? { remember: true } : {}) })} />}
         <ChatComposer
           draft={draft}
+          creator={creator}
           meta={state.meta}
           commands={state.commands}
           ready={ready && !closedTask}
-          canSubmit={!closedTask}
+          canSubmit={!closedTask && (!creator || (ready && !creatorInputDisabled && status !== "running" && status !== "starting"))}
           sending={pending !== null || holdUnconfirmed || waiting}
           focusKey={takeBack.focusKey}
           onSend={send}

@@ -85,10 +85,7 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode }: { fir
       break;
     case 1:
       body = creator ? <CreatorChat base={creator.base}
-        flight={{ remaining:deriveRows(a).slice(2), render:(chat,rows,current) => <>
-          <div className="creator-surface creator-in-setup">{chat}</div>
-          <FlightPlanRail leadwright rows={rows} current={current} />
-        </> }}
+        flight={{ remaining:deriveRows(a).slice(2), render:chat => <div className="creator-surface creator-in-setup">{chat}</div> }}
         back={() => { if (creator.base) setCreator(null); else dispatch({ t: "back" }); }}
         useSkill={(folder, intent) => {
           dispatch({ t: "pickSkill", choice: { kind: "folder", folder } });

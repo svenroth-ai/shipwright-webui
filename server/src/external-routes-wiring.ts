@@ -1,3 +1,4 @@
+import type { UpgradeWebSocket } from "hono/ws";
 /*
  * server/src/external-routes-wiring.ts — builds the `createExternalRoutes`
  * injection object from index.ts's already-constructed singletons. Split
@@ -36,6 +37,7 @@ import { registerSkillImprovementRoute } from "./routes/org-skill-improvement.js
 import { createSkillCheckLedger, type SkillCheckLedger } from "./core/skill-check-ledger.js";
 
 export interface ExternalRoutesWiringDeps {
+  upgradeWebSocket?: UpgradeWebSocket<WebSocket, { onError: (err: unknown) => void }>;
   sdkSessionsStore: SdkSessionsStore;
   sessionWatcher: SessionWatcher;
   projectManager: ProjectManager;
@@ -211,7 +213,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
   registerSkillWriteRoute(start.router, learningDeps);
   registerSkillImprovementRoute(start.router, learningDeps);
   registerSkillEvolutionRoute(start.router, learningDeps);
-  registerSkillCreatorRoute(start.router, learningDeps);
+  registerSkillCreatorRoute(start.router, learningDeps, deps.upgradeWebSocket);
   return start;
 }
 

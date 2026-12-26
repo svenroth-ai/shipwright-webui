@@ -26,7 +26,12 @@ export function parseClientFrame(raw: string): ChatClientFrame {
       if (!isStr(f.text)) return bad("text");
       if (f.images !== undefined && !(Array.isArray(f.images) && f.images.length <= 10 && f.images.every(isStr))) return bad("images");
       if (f.clientId !== undefined && !(isStr(f.clientId) && f.clientId.length > 0 && f.clientId.length <= 64 && isSafeId(f.clientId))) return bad("clientId");
-      return { type: "send", text: f.text, ...(f.images ? { images: f.images as string[] } : {}), ...(isStr(f.clientId) ? { clientId: f.clientId } : {}) };
+      const creator = f.creator;
+      if (creator !== undefined && (!isRec(creator) || !Number.isSafeInteger(creator.revision) || Number(creator.revision) < 0 ||
+          Object.keys(creator).some(key => !["revision", "reference", "restart"].includes(key)) ||
+          (creator.reference !== undefined && (!isStr(creator.reference) || !/^[a-z][a-z0-9-]{0,63}\/references\/[a-z0-9][a-z0-9_-]{0,63}\.md$/.test(creator.reference))) ||
+          (creator.restart !== undefined && creator.restart !== true))) return bad("creator");
+      return { type: "send", text: f.text, ...(f.images ? { images: f.images as string[] } : {}), ...(isStr(f.clientId) ? { clientId: f.clientId } : {}), ...(creator !== undefined ? { creator: creator as { revision: number; reference?: string; restart?: true } } : {}) };
     case "permission":
       if (!isStr(f.id) || (f.decision !== "allow" && f.decision !== "deny")) return bad("permission");
       return { type: "permission", id: f.id, decision: f.decision, ...(isStr(f.message) ? { message: f.message } : {}), ...(f.remember === true ? { remember: true } : {}) };

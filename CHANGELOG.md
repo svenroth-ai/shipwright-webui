@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Skill creation and improvement use the native Claude Code task chat with streaming, cancellation, reconnect and a separate review overview. Learning-based creation retains explicit source selection and activation.
+
 ## [0.36.0] - 2026-11-30
 
 ### Changed

@@ -33,3 +33,7 @@ The chat engine (`iterate-2026-12-19-chat-engine-server`) had no screen. ADR-034
 ## Review record
 
 External plan review (two models), internal plan and architecture reviews, external code review (both "revise", accepted points fixed), spec review, code review and adversarial review over four fix rounds; the last full round returned no finding. The internal plan review found six wrong assumptions before the build, two of them user-facing (Launch would have blocked the chat for about 30 minutes; a refused first message would have been lost). Visual review: six screens on desktop and phone in the capture bundle, the refusal pane from two separate screenshots; approved.
+
+## Subsequent scoped extension: skill creation
+
+FR-01.84 adds a second explicit mount, `components/wizard/AssistantWizard/CreatorChat.tsx`, for the operator-owned skill conversation. It imports only `ChatPane` and uses the same message field, feed and wire protocol with the separate native Creator WebSocket. All other imports from the chat folder remain fenced. Task view settings, ordinary task eligibility and the default terminal remain governed by the original decision.

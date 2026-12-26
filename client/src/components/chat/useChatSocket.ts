@@ -39,13 +39,13 @@ export interface ChatSocket {
   retry(): void;
 }
 
-function socketUrl(taskId: string): string {
+function socketUrl(taskId: string, creator: boolean): string {
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${proto}//${window.location.host}/api/chat/${encodeURIComponent(taskId)}/ws`;
+  return `${proto}//${window.location.host}${httpUrl(taskId, creator)}`;
 }
-const httpUrl = (taskId: string): string => `/api/chat/${encodeURIComponent(taskId)}/ws`;
+const httpUrl = (taskId: string, creator: boolean): string => `${creator ? "/api/org/skill-creator/chat" : "/api/chat"}/${encodeURIComponent(taskId)}/ws`;
 
-export function useChatSocket(taskId: string): ChatSocket {
+export function useChatSocket(taskId: string, creator = false): ChatSocket {
   const [state, dispatch] = useReducer(reduce, INITIAL_CHAT_STATE);
   const [connection, setConnection] = useState<ChatConnection>("connecting");
   const [refusal, setRefusal] = useState<UpgradeRefusal | null>(null);
@@ -98,7 +98,7 @@ export function useChatSocket(taskId: string): ChatSocket {
 
     const checkRefusal = async (): Promise<void> => {
       try {
-        const res = await fetch(httpUrl(taskId), { method: "GET", headers: { Accept: "application/json" } });
+        const res = await fetch(httpUrl(taskId, creator), { method: "GET", headers: { Accept: "application/json" } });
         const body: unknown = await res.json().catch(() => null);
         if (cancelled) return;
         const found = parseUpgradeRefusal(res.status, body);
@@ -130,7 +130,7 @@ export function useChatSocket(taskId: string): ChatSocket {
       refused = false;
       setRefusal(null);
       let opened = false;
-      const ws = new WebSocket(socketUrl(taskId));
+      const ws = new WebSocket(socketUrl(taskId, creator));
       socketRef.current = ws;
       watchdog.arm(ws);
       ws.addEventListener("open", () => {
@@ -195,7 +195,7 @@ export function useChatSocket(taskId: string): ChatSocket {
       socketRef.current = null;
       try { ws?.close(); } catch { /* already gone */ }
     };
-  }, [taskId]);
+  }, [taskId, creator]);
 
   const send = useCallback((frame: ChatClientFrame): boolean => {
     const ws = socketRef.current;

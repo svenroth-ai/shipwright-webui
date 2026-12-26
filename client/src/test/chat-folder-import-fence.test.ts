@@ -1,7 +1,7 @@
 /*
- * Fence: nothing outside client/src/components/chat/ imports from it, except the one mount file
+ * Fence: nothing outside client/src/components/chat/ imports from it, except the explicitly authorised mount files
  * (FR-01.86, E-13, DO-NOT #3). The message field and the chat- test ids live only inside that
- * folder, mounted only when the task is shown as a chat.
+ * folder, mounted only for a task shown as a chat or the operator-owned skill creator.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -9,7 +9,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const MOUNT_FILE = ["components", "external", "TaskCenterPane.tsx"].join(sep);
+const MOUNT_FILES = [
+  join("components", "external", "TaskCenterPane.tsx"),
+  join("components", "wizard", "AssistantWizard", "CreatorChat.tsx"),
+];
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -29,10 +32,10 @@ export function importsFromChatFolder(source: string): boolean {
 
 describe("chat folder import fence", () => {
   // @covers FR-01.86
-  it("no file outside components/chat/ imports from it but the mount file", () => {
+  it("no file outside components/chat/ imports from it but the authorised mount files", () => {
     const offenders = walk(SRC)
       .map((f) => relative(SRC, f))
-      .filter((rel) => !rel.startsWith(`components${sep}chat${sep}`) && rel !== MOUNT_FILE && !rel.endsWith(".test.ts") && !rel.endsWith(".test.tsx"))
+      .filter((rel) => !rel.startsWith(`components${sep}chat${sep}`) && !MOUNT_FILES.includes(rel) && !rel.endsWith(".test.ts") && !rel.endsWith(".test.tsx"))
       .filter((rel) => importsFromChatFolder(readFileSync(join(SRC, rel), "utf-8")));
     expect(offenders).toEqual([]);
   });
@@ -54,7 +57,12 @@ describe("chat folder import fence", () => {
   });
 
   // @covers FR-01.86
-  it("the mount file does import the pane (the exception is real)", () => {
-    expect(importsFromChatFolder(readFileSync(join(SRC, MOUNT_FILE), "utf-8"))).toBe(true);
+  it.each(MOUNT_FILES)("the authorised mount %s imports only ChatPane from the chat folder", file => {
+    const source = readFileSync(join(SRC, file), "utf-8");
+    const chatImports = source.split("\n").filter(importsFromChatFolder);
+    expect(chatImports).toHaveLength(1);
+    expect(chatImports[0]?.trim()).toBe(file === MOUNT_FILES[0]
+      ? 'const ChatPane = lazy(() => import("../chat/ChatPane").then((m) => ({ default: m.ChatPane })));'
+      : 'import { ChatPane } from "../../chat/ChatPane";');
   });
 });

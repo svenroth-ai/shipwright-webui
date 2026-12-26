@@ -106,6 +106,9 @@ export interface ChatModelChoice {
 /** Everything a screen shows about the session besides its items. */
 export interface ChatMeta {
   taskId: string;
+  /** A skill chat has an authoritative persisted draft revision, independent of its streaming turn. */
+  creatorRevision?: number;
+  creatorNeedsRefresh?: boolean;
   status: ChatStatus;
   model: string | null;
   mode: ChatMode | null;
@@ -171,7 +174,7 @@ export interface ChatHandback {
 
 /** Client -> server frames. */
 export type ChatClientFrame =
-  | { type: "send"; text: string; images?: string[]; clientId?: string }
+  | { type: "send"; text: string; images?: string[]; clientId?: string; creator?: { revision: number; reference?: string; restart?: true } }
   | { type: "permission"; id: string; decision: "allow" | "deny"; message?: string; remember?: boolean }
   | { type: "answer"; id: string; answers: Record<string, string> }
   | { type: "plan"; id: string; decision: "approve" | "keep_planning" }

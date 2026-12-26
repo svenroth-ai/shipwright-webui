@@ -411,15 +411,31 @@ shows scan coverage and the number of inputs re-reviewed separately.
 
 Under **What it learned**, choose **Create a skill from learnings** to start with all
 confirmed personal learnings. Exclude unwanted lines. Continue checks evidence locally.
-Resolve unavailable sources or explicitly exclude them. For multiple learnings, each
-group of up to 40 requires an explicit request (estimated cap USD 0.50 per group).
-Review the capability, source lines, exceptions and conflicts before drafting.
+Resolve unavailable sources or explicitly exclude them. Claude reviews the selected
+learnings in its skill conversation. Review the capability, source lines, exceptions
+and conflicts before saving.
 Excluding a theme returns to selection. Start over to use that selection. Claude uses the
 selected rules and learning focus to propose a skill. Each reply and prompt
 review uses the assistant's budget. Save the separate skill, then check and
 explicitly use it on the same assistant. Stage, access, reporting and learnings
 stay with that assistant. Review later changes with **Improve skill**.
 
+
+## Work in the skill conversation
+
+Creating a skill, improving an existing one, and creating from learnings all open
+the Claude Code chat with a live skill overview. Write your request in the message
+field. Claude can ask questions and show progress as it works. To stop a running
+request, choose **Stop** and wait for it to settle. Opening or reconnecting to the
+conversation restores the existing draft; it does not send a new request. If the
+earlier Claude session is unavailable, explicitly choose **Continue in a new session**.
+
+Ask naturally about public research. Review the proposed public topic and choose
+**Confirm public research** before any search. You can explicitly attach an approved
+local skill reference for the next drafting message. Public research never receives
+that reference. The overview shows the proposed purpose, capabilities, source coverage,
+research links and prompt review. On phones, open **Skill overview** to inspect these
+and save. Saving and using a skill remain separate decisions where applicable.
 
 ## Safely change an existing skill
 
@@ -456,15 +472,15 @@ skill version.
 Use the same conversation for a new skill or choose **Improve** for the current
 assistant. Add your goal, constraints and exceptions. Before saving, review the
 source decisions, capability mapping, instructions, examples, deterministic step
-tests and prompt audit. Missing or unresolved theme mappings block publication.
+tests and prompt audit. Missing or unresolved selected-learning coverage blocks publication.
 The local file limit is 256 KiB of learnings. A request accepts up to 4096
 source references. Oversized or unverifiable inputs fail without truncation.
 
-New assistant shows the conversation beside the live Flight plan. On phones, open the progress chip to review the current goal and capabilities. Existing assistants use the same conversation full screen. The history scrolls above the composer. Use **References** for optional local files. Saving returns to setup or offers explicit activation for an existing assistant.
+The new-assistant wizard shows the conversation beside the live skill overview. On phones open **Skill overview** to review the purpose, capabilities and source evidence. Existing assistants use the same conversation full screen. The history scrolls above the composer. Use **Attach a skill reference** for an optional approved local file. When improving an existing skill, the overview compares exact capability wording where the original has a clear capability list. Otherwise compare the earlier and proposed instructions. Saving returns to setup or offers explicit activation for an existing assistant.
 
 Ask for research in chat, for example “Create a UX designer. Research current UX
-best practices and update the reference file.” Only a direct request authorizes
-search. Review unfamiliar public topics before searching. A separate Claude
+best practices and update the reference file.” Claude proposes the public subject.
+Review it and explicitly confirm every public search before it starts. A separate Claude
 request receives only the public topic and uses WebSearch and WebFetch.
 A citation requires both a search result and a successful fetch. Review the
 linked sources. The draft uses verified findings and saves a research note in

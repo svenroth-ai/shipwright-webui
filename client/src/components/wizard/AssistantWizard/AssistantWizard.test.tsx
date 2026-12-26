@@ -11,6 +11,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantWizard } from "./AssistantWizard";
+import { mockCreatorSocket } from "../../../test/fakeCreatorSocket";
 
 const CHECK = {
   skill: "content-publisher",
@@ -35,6 +36,7 @@ function stubFetch(routes: Record<string, Route>) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
+    if (url.endsWith("/skill-creator/chat")) return { ok: true, status: 200, json: async () => ({ id: "creator-test" }) };
     // The longest matching prefix wins (`.../skill-check-task/<id>` over `.../skill-check`).
     const key = Object.keys(routes)
       .filter((k) => `${init?.method ?? "GET"} ${url}`.startsWith(k))
@@ -278,60 +280,46 @@ const creatorButton = (name: RegExp) => screen.getByRole("button", { name });
 const begin = () => fireEvent.click(creatorButton(/Create a new skill/));
 
 // @covers FR-01.84
-it("keeps draft code optional, requires a fresh decision on conflict and never retries a paid action", async () => {
+it("keeps code optional, preserves the unsent message and requires a fresh decision on conflict", async () => {
   const results = [{ status: 200, body: draft }, { status: 409, body: { error: "conflict" } },
     { status: 200, body: { ...draft, revision: 9 } }, { status: 200, body: { ...draft, folder: "/tmp/brief", revision: 10 } }];
   const calls = stubFetch({ "POST /api/org/skill-creator": () => results.shift()!,
     "GET /api/org/assistants/skill-check": { status: 200, body: CHECK } });
-  renderWizard();
-  begin();
+  mockCreatorSocket(() => { throw new Error("No paid turn expected"); });
+  renderWizard(); begin();
   const save = await screen.findByRole("button", { name: "Save and check skill" });
   expect(screen.getByText(/input =>/)).not.toBeVisible();
-  fireEvent.click(screen.getByText(/Automated step/));
-  fireEvent.click(screen.getByText("View code"));
+  fireEvent.click(screen.getByText(/Automated step/)); fireEvent.click(screen.getByText("View code"));
   expect(screen.getByText(/input =>/)).toBeVisible();
-  const reply = screen.getByLabelText("Message Claude");
-  fireEvent.change(reply, { target: { value: "Please revise" } });
-  expect(save).toBeDisabled();
-  fireEvent.change(reply, { target: { value: "" } });
-  fireEvent.click(save);
-  await screen.findByText(/draft changed/);
-  expect(save).toBeDisabled();
-  fireEvent.click(creatorButton(/Check again/));
-  await waitFor(() => expect(save).toBeEnabled());
-  fireEvent.click(save);
-  await screen.findByTestId("assistant-wizard-check-result");
+  const reply = await screen.findByLabelText("Message Claude");
+  fireEvent.change(reply, { target: { value: "Please revise" } }); expect(save).toBeDisabled();
+  fireEvent.change(reply, { target: { value: "" } }); await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save); await screen.findByText(/draft changed/); expect(save).toBeDisabled();
+  fireEvent.click(creatorButton(/Check again/)); await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save); await screen.findByTestId("assistant-wizard-check-result");
   expect(calls.filter(c => c.url.endsWith("/skill-creator")).map(c => JSON.parse(String(c.init?.body)))).toEqual([
     { action: "read" }, { action: "save", revision: 7 }, { action: "read" }, { action: "save", revision: 9 },
   ]);
 });
 
 // @covers FR-01.84
-it("does not silently continue another template or mutate the original skill", async () => {
+it("requires an explicit decision before continuing another existing skill draft", async () => {
   const empty = { revision: 8, ready: false, messages: [], costUsd: null };
-  const results = [{ ...draft, base: "/skills/older" }, empty, { ...draft, ready: false, audit: undefined }];
+  const results = [{ ...draft, base: "/skills/older" }, empty];
   const calls = stubFetch({ "POST /api/org/skill-creator": () => ({ status: 200, body: results.shift() }) });
-  renderWizard();
-  fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
+  mockCreatorSocket(() => { throw new Error("No paid turn expected"); });
+  renderWizard(); fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
   fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
   fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
   fireEvent.click(creatorButton(/Create a new skill from these instructions/));
-  await screen.findByText("older");
-  expect(screen.queryByText("Save and check skill")).toBeNull();
-  fireEvent.click(creatorButton(/Continue previous/));
+  await screen.findByText(/A previous conversation/); expect(screen.queryByText("Save and check skill")).toBeNull();
+  fireEvent.click(creatorButton(/Continue previous/)); await screen.findByLabelText("Message Claude");
   expect(creatorButton(/Save and check/)).toBeVisible();
-  fireEvent.click(creatorButton(/Start over/));
-  fireEvent.click(creatorButton(/Cancel/));
-  fireEvent.click(creatorButton(/Start over/));
-  fireEvent.click(creatorButton(/Clear conversation/));
-  fireEvent.change(await screen.findByLabelText("Message Claude"), { target: { value: "Make a shorter brief" } });
-  fireEvent.click(creatorButton(/Send/));
-  await screen.findByLabelText("Message Claude");
+  fireEvent.click(creatorButton(/Start over/)); fireEvent.click(creatorButton(/Cancel/));
+  fireEvent.click(creatorButton(/Start over/)); fireEvent.click(creatorButton(/Clear conversation/));
+  await waitFor(() => expect(calls.filter(c => c.url.endsWith("/skill-creator/chat")).some(c => JSON.parse(String(c.init?.body)).revision === 8)).toBe(true));
   expect(screen.queryByText("Save and check skill")).toBeNull();
-  expect(calls.filter(c => c.url.endsWith("/skill-creator")).map(c => JSON.parse(String(c.init?.body)))).toEqual([
-    { action: "read" }, { action: "discard", revision: 7 },
-    { action: "turn", base: "/skills/new", message: "Make a shorter brief", revision: 8 },
-  ]);
+  expect(calls.filter(c => c.url.endsWith("/skill-creator")).map(c => JSON.parse(String(c.init?.body)))).toEqual([{ action: "read" }, { action: "discard", revision: 7 }]);
 });
 
 // @covers FR-01.84
@@ -339,37 +327,33 @@ it("asks again after reloading a different draft from another tab", async () => 
   const results = [{ status: 200, body: { ...draft, base: "/skills/first" } }, { status: 409, body: { error: "conflict" } },
     { status: 200, body: { ...draft, base: "/skills/second", revision: 12 } }];
   stubFetch({ "POST /api/org/skill-creator": () => results.shift()! });
-  renderWizard();
-  fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
+  mockCreatorSocket(() => { throw new Error("No paid turn expected"); });
+  renderWizard(); fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
   fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
   fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
   fireEvent.click(creatorButton(/Create a new skill from these instructions/));
   fireEvent.click(await screen.findByText("Continue previous conversation"));
-  fireEvent.click(creatorButton(/Save and check/));
-  fireEvent.click(await screen.findByText("Check again"));
-  await screen.findByText("second");
+  await waitFor(() => expect(creatorButton(/Save and check/)).toBeEnabled());
+  fireEvent.click(creatorButton(/Save and check/)); fireEvent.click(await screen.findByText("Check again"));
+  await waitFor(() => expect(creatorButton(/Continue previous/)).toBeVisible());
   expect(screen.queryByText("Save and check skill")).toBeNull();
-  expect(creatorButton(/Continue previous/)).toBeVisible();
 });
 
 // @covers FR-01.84
-it("tracks corrections to the actual proposal and labels a failed revision", async () => {
+it("tracks native replies and refreshes the actual skill overview after each settled turn", async () => {
   const next = { ...draft, revision:8, plan:{ ...draft.plan, intent:"Review new issues", capabilities:["Check priority"] } };
-  const results = [draft,next,{ ...next, revision:9, outcome:"failed" }];
-  stubFetch({ "POST /api/org/skill-creator": () => ({ status:200, body:results.shift() }) });
-  renderWizard();
-  begin();
-  const rail = await screen.findByTestId("wizard-flightplan");
-  await waitFor(() => expect(rail).toHaveTextContent("List changes"));
-  const send = (message:string) => {
-    fireEvent.change(screen.getByLabelText("Message Claude"),{ target:{ value:message } });
-    fireEvent.click(creatorButton(/^Send$/));
-  };
-  send("Review issues instead");
-  await waitFor(() => expect(rail).toHaveTextContent("Check priority"));
-  expect(rail).not.toHaveTextContent("List changes");
-  expect(rail).toHaveTextContent("Review new issues");
-  send("Research priority standards");
-  await waitFor(() => expect(rail).toHaveTextContent("Request failed"));
-  expect(screen.getByText(/previous reviewed version/)).toBeVisible();
+  let current = draft;
+  const sent: string[] = [];
+  stubFetch({ "POST /api/org/skill-creator": () => ({ status:200, body:current }) });
+  mockCreatorSocket(frame => { sent.push(frame.text); current = sent.length === 1 ? next : { ...next, revision:9 }; });
+  renderWizard(); begin();
+  const overview = await screen.findByRole("complementary", { name: "Skill overview" });
+  await waitFor(() => expect(overview).toHaveTextContent("List changes"));
+  const field = await screen.findByLabelText("Message Claude");
+  fireEvent.change(field, { target: { value:"Review issues instead" } });
+  await waitFor(() => expect(creatorButton(/^Send$/)).toBeEnabled());
+  fireEvent.click(creatorButton(/^Send$/));
+  await waitFor(() => expect(overview).toHaveTextContent("Check priority"));
+  expect(overview).not.toHaveTextContent("List changes");
+  expect(sent).toEqual(["Review issues instead"]);
 });

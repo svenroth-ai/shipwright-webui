@@ -1,21 +1,58 @@
-/* The creator shares the task chat surface, but sends only structured operator turns. */
-.creator-surface { position: fixed; inset: 0; height: 100dvh; z-index: 50; }
-.creator-surface .chat-pane > header { display: flex; gap: 12px; align-items: center; padding: 8px 16px; color: var(--chat-ink); border-bottom: 1px solid var(--chat-line); }
-.creator-surface header h2 { font-weight: 600; flex: 1; }
-.creator-surface .chat-feed { position: relative; }
-.creator-surface button { min-height: 44px; }
-.creator-actions, .creator-actions .ac-save { display: grid; gap: 12px; overflow-wrap: anywhere; }
+/* The native task chat fills the left pane; the reviewed skill remains independently visible. */
+.creator-surface { position: fixed; inset: 0; height: 100dvh; z-index: 50; background: var(--card); color: var(--ink); }
+.creator-surface.creator-in-setup { position: relative; inset: auto; height: 100%; min-height: 0; z-index: auto; grid-column: 1 / -1; }
+.creator-native { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--card); }
+.creator-head { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.creator-head h2 { flex: 1; min-width: 0; font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
+.creator-head button { min-height: 44px; }
+.creator-native-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 34%); }
+.creator-conversation { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.creator-conversation > .chat-pane { position: relative; inset: auto; flex: 1; min-height: 0; }
+.creator-state { padding: 16px; display: grid; gap: 10px; }
+.creator-state button { justify-self: start; }
+.creator-actions { display: flex; flex-direction: column; gap: 0; padding: 0; min-width: 0; min-height: 0; overflow-wrap: anywhere; overflow: hidden; border-left: 1px solid var(--line); }
 .creator-actions > * { min-width: 0; }
-.creator-actions :is(summary,h3) { font-weight: 600; }
-.creator-actions summary { cursor: pointer; padding: 10px 0; }
+.creator-overview-head { flex-shrink: 0; padding: 16px 20px 12px; border-bottom: 1px solid var(--line-strong); }
+.creator-overview-content { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 16px 20px; }
+.creator-overview-actions { flex-shrink: 0; padding: 12px 20px; border-top: 1px solid var(--line-strong); }
+.creator-overview-actions .ac-save { display: grid; gap: 8px; }
+.creator-overview-actions .ac-save h3 { margin-top: 0; }
+.creator-overview-actions button { justify-self: start; }
+.creator-actions h2 { font-size: 1.15rem; font-weight: 600; }
+.creator-actions h3 { font-weight: 600; margin: 12px 0 5px; }
+.creator-actions section { display: grid; gap: 6px; }
+.creator-actions ul, .creator-actions ol { padding-left: 20px; list-style: disc; }
+.creator-actions summary { font-weight: 600; cursor: pointer; padding: 10px 0; }
 .creator-actions a { text-decoration: underline; text-underline-offset: 3px; }
-.creator-actions .ac-plan { background: var(--chat-card); border-color: var(--chat-line-strong); color: var(--chat-ink); }
-.creator-actions pre { white-space: pre-wrap; font: inherit; background: var(--chat-card); overflow-wrap: anywhere; }
-.creator-actions :is(input,select) { display: block; width: 100%; min-height: 44px; border: 1px solid var(--chat-ctl); padding: 8px; border-radius: 8px; color: var(--chat-ink); background: var(--chat-card); }
-.creator-surface .chat-dock .creator-actions { max-height: 35dvh; overflow-y: auto; }
-.creator-surface .chat-pane :is(h2,h3), .creator-surface .chat-pane header .chat-icon-btn { color: var(--chat-ink); }
-.creator-surface .chat-pane .chat-send { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
-.creator-surface .chat-pane .chat-send:disabled { color: var(--chat-muted); }
-.creator-surface .chat-pane button { transition: none; }
-.creator-surface .chat-send:enabled { color: var(--chat-btn-ink); background: var(--chat-btn); }
-.creator-surface .chat-input:focus { outline: none; box-shadow: none; }
+.creator-actions pre { white-space: pre-wrap; font: inherit; overflow-wrap: anywhere; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.creator-actions .ac-save { gap: 8px; }
+.creator-overview-toggle { display: none !important; }
+@media (max-width: 900px) {
+  .creator-head { gap: 8px; padding: 8px; }
+  .creator-head h2 { font-size: 1rem; }
+  .creator-overview-toggle { display: inline-flex !important; align-items: center; gap: 4px; }
+  .creator-native-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .creator-overview { display: none; border-left: 0; border-top: 1px solid var(--line); height: min(48dvh, 390px); padding: 0; }
+  .creator-overview[data-expanded="true"] { display: flex; }
+}
+
+.creator-mobile-status { display: none; }
+.creator-actions input { display: block; width: 100%; min-height: 44px; margin: 6px 0; padding: 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--ink); }
+@media (max-width: 900px) { .creator-mobile-status { display: block; flex-shrink: 0; padding: 4px 12px; font-size: .875rem; } .creator-native[data-overview-expanded="true"] .creator-mobile-status { display: none; }
+.creator-overview-head, .creator-overview-content, .creator-overview-actions { padding: 8px 12px; }
+.creator-overview-actions .ac-save p { font-size: .875rem; } }
+
+.creator-head .btn-icon { min-width: 44px; display: grid; place-items: center; }
+.creator-actions .creator-capability { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+
+.creator-head .btn-icon { color: var(--color-text); background: var(--lw-field, #fff); border: 1px solid var(--color-border); border-radius: 8px; }
+
+.creator-native .chat-pane .chat-send { transition: none; }
+.creator-native .chat-pane .chat-send:enabled { background: var(--chat-btn); color: var(--chat-btn-ink); }
+.creator-actions button { min-height: 44px; }
+@media (max-width: 540px) {
+  .creator-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .creator-head h2 { grid-column: 2; }
+  .creator-head .creator-overview-toggle { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
+  .creator-head > button:last-child:not(.creator-overview-toggle) { grid-column: 3; grid-row: 1; }
+}

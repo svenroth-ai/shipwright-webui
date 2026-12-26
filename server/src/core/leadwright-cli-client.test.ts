@@ -171,3 +171,17 @@ describe("runLeadwrightOperatorCli — the operator secret", () => {
     expect(leadwrightCliHttp(outcome)).toEqual({ status: 403, body: { error: "denied", message: "refused: denied" } });
   });
 });
+
+// @covers FR-01.84
+it("requires the native creator feature and streams complete UTF-8 stderr lines without the operator secret", async () => {
+  const old = scriptedSpawn([{ stdout:{contractVersion:2,ok:true,command:"contract",secretsContractVersion:2,commands:["skill creator --stdin"]},code:0 }]);
+  expect(await runLeadwrightOperatorCli(CHECKOUT,["skill","creator"],{spawn:old.spawn as never,secretDeps,requiredCommandUsage:"skill creator --stdin",requiredCreatorChatVersion:1})).toMatchObject({kind:"transport_failed",code:"command_unsupported",outcomeUnknown:false});
+  expect(old.calls).toHaveLength(1);
+  const payload = Buffer.from("LW_CREATOR Grüezi " + SECRET + "\n");
+  const split = payload.indexOf(Buffer.from("ü")) + 1;
+  const fresh = scriptedSpawn([{ stdout:{contractVersion:2,ok:true,command:"contract",secretsContractVersion:2,commands:["skill creator --stdin"],creatorChatVersion:1},code:0,stderrChunks:[Buffer.from("do not emit the contract probe\n")] },
+    { stdout:{contractVersion:2,ok:true,command:"skill creator"},code:0,stderrChunks:[payload.subarray(0,split),payload.subarray(split)] }]);
+  const lines: string[]=[];
+  expect(await runLeadwrightOperatorCli(CHECKOUT,["skill","creator"],{spawn:fresh.spawn as never,secretDeps,requiredCommandUsage:"skill creator --stdin",requiredCreatorChatVersion:1,onStderrLine:line=>lines.push(line)})).toMatchObject({kind:"ok"});
+  expect(lines).toEqual(["LW_CREATOR Grüezi [operator secret]"]);
+});

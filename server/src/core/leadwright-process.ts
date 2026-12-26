@@ -48,6 +48,7 @@
  * the settle.
  */
 import { spawn as realSpawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
 
 import { treeKill as realTreeKill } from "./preview-child-lifecycle.js";
 
@@ -65,6 +66,8 @@ export interface LeadwrightProcessOptions {
   platform?: NodeJS.Platform;
   /** Called once when the child is really gone (its `close`, or a spawn that failed), whatever the result said. */
   onClosed?: () => void;
+  /** Optional live, bounded diagnostic protocol on complete stderr lines. */
+  onStderrLine?: (line: string) => void;
 }
 
 export interface LeadwrightProcessSpec {
@@ -124,6 +127,8 @@ export function runLeadwrightProcess(
     // across two chunks must not turn into U+FFFD.
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
+    const decoder = new StringDecoder("utf8");
+    let stderrLine = "";
 
     let closedReported = false;
     const reportClosed = (): void => {
@@ -199,6 +204,14 @@ export function runLeadwrightProcess(
           mayHaveRun: true,
         });
         endTree();
+        return;
+      }
+      if (sink === "stderr" && options.onStderrLine) {
+        const lines = (stderrLine + decoder.write(chunk)).split("\n");
+        stderrLine = lines.pop() ?? "";
+        for (const line of lines) {
+          try { options.onStderrLine(line.replace(/\r$/, "")); } catch { /* observer cannot change the command outcome */ }
+        }
       }
     };
 
