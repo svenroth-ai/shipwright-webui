@@ -74,7 +74,8 @@ it("passes selected learning references to native chat and requires a separate a
 });
 
 // @covers FR-01.84
-it("withholds another assistant's draft and does not use it from a learning selection", async () => {
+it.each([false,true])("withholds another assistant's saved draft and leaves Start over reachable (compact=%s)", async compact => {
+  if(compact)vi.stubGlobal("matchMedia",(query:string)=>({matches:query.includes("max-width")||query.includes("coarse"),media:query,addEventListener:vi.fn(),removeEventListener:vi.fn()}));
   const fetch = vi.fn(async (url: string, init?: RequestInit) => JSON.parse(String(init?.body ?? "{}")).action === "inspect" ? Response.json({ problems: [] }) : url.endsWith("/skill-creator")
     ? Response.json({ ...saved, source: { ...saved.source, assistantId: "another" } })
     : Response.json({ rev: 7, name: "Studio planner", status: "active" }));
@@ -84,6 +85,9 @@ it("withholds another assistant's draft and does not use it from a learning sele
   expect(await screen.findByText(/Another skill conversation is saved/)).toBeVisible();
   expect(screen.queryByText("Write a project decision brief.")).toBeNull();
   expect(screen.queryByRole("button", { name: "Check and use this skill" })).toBeNull();
+  expect(screen.queryByTestId("creator-overview-sheet")).toBeNull();
+  expect(screen.queryByRole("button",{name:/Skill overview/})).toBeNull();
+  expect(screen.getByRole("button",{name:"Start over"})).toBeEnabled();
   expect(activated).not.toHaveBeenCalled();
   unmount();
   cache.clear();

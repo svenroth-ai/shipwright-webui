@@ -99,7 +99,10 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   })}</ul>;
   const restoring = !!d?.before && !!d.folder && learning?.activeSkill === d.plan?.name;
   const phase = running ? activity ?? "Connecting to Claude Code" : busy ? "Checking…" : mismatch ? "Choose a conversation" : d?.folder ? "Saved" : d?.outcome === "failed" ? "Request stopped or failed" : d?.outcome === "clarifying" ? "Claude needs your reply" : d?.outcome === "declined" ? "Research declined" : d?.ready ? "Ready for review" : "Waiting for your message";
-  useEffect(() => { if (!mismatch && (d?.candidate || d?.restartRequired || d?.folder)) setOverview(true); }, [mismatch, d?.candidate, d?.restartRequired, d?.folder, d?.revision]);
+  useEffect(() => {
+    if (mismatch || discard) setOverview(false);
+    else if (d?.candidate || d?.restartRequired || d?.folder) setOverview(true);
+  }, [mismatch, discard, d?.candidate, d?.restartRequired, d?.folder, d?.revision]);
   const title = learning?.assistantName ?? (base ? "Improve skill" : "Create skill");
   const learningInputs = [count ? `${count} selected learning${count === 1 ? "" : "s"}` : "", learning?.hasLearningFocus ? "learning focus" : ""].filter(Boolean).join(" and ");
   const opening = (learningInputs ? `I’ll use your ${learningInputs}. ` : "") + (base ? "What would you like to change? The original stays intact." : "What should this skill help you do? You can ask about public research, too.");
@@ -155,7 +158,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
         <header className="creator-overview-head"><h2>Skill overview</h2>{status}</header>{overviewBody}
       </aside>}
     </main>
-    {compact && <>
+    {compact && !mismatch && !discard && <>
       <button type="button" className="creator-overview-toggle" aria-haspopup="dialog" aria-expanded={overview} onClick={() => setOverview(true)}><PanelRight size={17} aria-hidden="true" /><strong>Skill overview</strong><span className="creator-toggle-phase" aria-live="polite">{phase}</span><ChevronUp size={17} aria-hidden="true" /></button>
       <Sheet open={overview} onOpenChange={open => { if (open || !writing) setOverview(open); }} title="Skill overview" headerAccessory={status} bottom pinned initialDetent="full" contentClassName="creator-overview-sheet creator-actions lw-form-surface lw-task-form" testId="creator-overview-sheet">{overviewBody}</Sheet>
     </>}

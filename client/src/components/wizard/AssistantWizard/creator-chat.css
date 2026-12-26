@@ -1,5 +1,6 @@
 /* The authoring chat and independently scrollable skill overview share the full view. */
 .creator-surface { position: fixed; inset: 0; height: 100dvh; z-index: 50; background: var(--card); color: var(--ink); }
+html[data-kbd-open] .creator-surface { top: var(--app-top, 0px); bottom: auto; height: var(--app-vh, 100dvh); }
 .creator-native { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--card); }
 .creator-native, .creator-overview-sheet { --creator-paper: #f2f0ee; --creator-white: #fff; --creator-rule: #d9d5d1; --creator-text: #1c1917; --creator-muted: #57534e; }
 .creator-head { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 24px 8px 12px; border-bottom: 1px solid var(--creator-rule); flex-shrink: 0; background: var(--creator-paper); color: var(--creator-text); }
@@ -73,11 +74,12 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
   .creator-head h2 { font-size: 16px; }
   .creator-native-body { grid-template-columns: minmax(0, 1fr); }
   .creator-overview-toggle { display: flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 52px; padding: 8px 16px max(8px, var(--safe-b, 0px)); background: var(--creator-paper); color: var(--creator-text); border-top: 1px solid var(--creator-rule); text-align: left; }
+  html[data-kbd-open] .creator-overview-toggle { padding-bottom: 8px; }
   .creator-overview-toggle strong { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
   .creator-toggle-phase { font-size: 12px; color: var(--creator-muted); text-align: right; max-width: 48%; }
   .creator-overview-toggle > svg { flex-shrink: 0; }
-  .sw-sheet.creator-overview-sheet[data-detent="full"] { height: min(86dvh, calc(100dvh - var(--safe-t, 0px) - 24px)); padding-bottom: var(--safe-b, 0px); }
-  html[data-kbd-open] .sw-sheet.creator-overview-sheet[data-detent="full"] { height: calc(var(--app-vh, 100dvh) - 24px); }
+  .creator-overview-sheet.sw-sheet[data-detent="full"] { height: min(86dvh, calc(100dvh - var(--safe-t, 0px) - 24px)); padding-bottom: var(--safe-b, 0px); }
+  html[data-kbd-open] .creator-overview-sheet.sw-sheet[data-detent="full"] { height: calc(var(--app-vh, 100dvh) - 24px); }
   .creator-overview-sheet .sw-sheet-grab { display: none; }
   .creator-overview-sheet .sw-sheet-head { border-bottom: 1px solid var(--creator-rule); }
   .creator-overview-sheet .sw-sheet-bar { min-height: 60px; padding: 8px 8px 8px 16px; }

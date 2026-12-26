@@ -120,6 +120,40 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByTestId("creator-composer")).toBeInViewport();
       expect((await page.getByLabel("Message Claude").boundingBox())!.height).toBeLessThanOrEqual(210);
       await shot("long-input");
+      if (width === 390) {
+        await page.evaluate(() => {
+          const viewport = window.visualViewport!;
+          Object.defineProperty(viewport,"height",{configurable:true,get:()=>430});
+          Object.defineProperty(viewport,"offsetTop",{configurable:true,get:()=>32});
+          viewport.dispatchEvent(new Event("resize"));
+        });
+        await expect(page.locator("html")).toHaveAttribute("data-kbd-open","");
+        const surface=await page.locator(".creator-surface").boundingBox();
+        const composerBox=await page.getByTestId("creator-composer").boundingBox();
+        const bar=page.getByRole("button",{name:/Skill overview/});
+        const barBox=await bar.boundingBox();
+        expect(surface!.y).toBeGreaterThanOrEqual(32);
+        expect(composerBox!.y+composerBox!.height).toBeLessThanOrEqual(barBox!.y+1);
+        expect(barBox!.y+barBox!.height).toBeLessThanOrEqual(462);
+        await shot("keyboard-composer");
+        await bar.click();
+        const overview=page.getByTestId("creator-overview-sheet");
+        await expect(overview).toBeVisible();
+        const sheetBox=await overview.boundingBox();
+        expect(sheetBox!.y).toBeGreaterThanOrEqual(32);
+        expect(sheetBox!.y+sheetBox!.height).toBeLessThanOrEqual(462);
+        await shot("keyboard-overview");
+        await page.keyboard.press("Escape");
+        await expect(overview).toHaveCount(0);
+        await expect(page.getByLabel("Message Claude")).toHaveValue(longInput);
+        await page.evaluate(() => {
+          const viewport=window.visualViewport!;
+          Reflect.deleteProperty(viewport,"height");
+          Reflect.deleteProperty(viewport,"offsetTop");
+          viewport.dispatchEvent(new Event("resize"));
+        });
+        await expect(page.locator("html")).not.toHaveAttribute("data-kbd-open","");
+      }
       await page.getByLabel("Message Claude").fill(goal);
       await page.getByLabel("Message Claude").blur();
       await expect(page.getByLabel("Public research topic")).toHaveCount(0);
@@ -282,6 +316,8 @@ for (const [width, height, touch] of sizes) {
       await dialog.getByRole("checkbox", { name: "Assign an owner to each action." }).check();
       await dialog.getByRole("button", { name: "Continue" }).click();
       await expect(chat.getByText(/A previous conversation/)).toBeVisible();
+      if(width<1024)await expect(page.getByRole("button",{name:/Skill overview/})).toHaveCount(0);
+      await expect(page.getByRole("button",{name:"Start over"})).toBeEnabled();
       await chat.getByRole("button", { name: "Continue previous conversation" }).click();
       await showOverview();
       await save.click();
