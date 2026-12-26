@@ -174,6 +174,7 @@ it("explicitly attaches a named local reference without sending the unsent goal"
   fireEvent.change(screen.getByLabelText(/Include a skill reference/), { target: { value: "briefs/references/style.md" } });
   fireEvent.click(screen.getByRole("button", { name: "Attach reference" }));
   await screen.findByTestId("creator-attached-reference"); expect(field).toHaveValue(message); expect(sent).toHaveLength(0);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() => expect(sent).toEqual([expect.objectContaining({ text: message, creator: { revision: 0, reference: "briefs/references/style.md" } })]));
   unmount(); cache.clear();
