@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { mockCreatorSocket } from "../../../test/fakeCreatorSocket";
 import type { DraftRequest } from "../../../lib/skillCreatorApi";
 import { LearningSkillButton } from "./LearningSkill";
+import { creatorDraftScope, readCreatorUnsent, storeCreatorUnsent } from "../../wizard/AssistantWizard/creatorDraftStorage";
 
 const ref = { line: 1, hash: "a".repeat(16) };
 const lesson = "Put the project decision first.";
@@ -284,5 +285,132 @@ it("includes only the explicitly selected global Claude skill and reference file
   await waitFor(()=>expect(screen.getByRole("button",{name:"Send"})).toBeEnabled());
   fireEvent.click(screen.getByRole("button",{name:"Send"}));
   await waitFor(()=>expect(sent).toEqual([expect.objectContaining({text:expect.stringContaining("library.json")})]));
+  unmount();cache.clear();
+});
+
+// @covers FR-01.84
+it("activates a fresh improvement whose selected name resolves to an absolute folder, and recovers from a name conflict", async () => {
+  const workspace = { id:"01234567-2222-4333-8444-555555555555", directory:"/local/workspace", draft:"draft.json" as const };
+  const source = { assistantId:"planner", learnings:[] };
+  let current: Record<string, unknown> = empty;
+  const requests: unknown[] = [];
+  let sends = 0, saves = 0;
+  mockCreatorSocket(() => { if (++sends === 2) current = { ...current, revision:3, ready:false }; });
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const q = JSON.parse(String(init?.body ?? "{}"));
+    if (url.endsWith("/chat")) {
+      expect(q.base).toBe("briefs");
+      current = { ...empty, revision:1, base:"/local/skills/briefs", source, workspace };
+      return Response.json({ id:"creator-test", draft:current });
+    }
+    if (url.endsWith("/summary")) return Response.json({summary:null,revision:current.revision});
+    if (!url.endsWith("/skill-creator")) return Response.json({ rev:7, skill:"briefs", name:"Studio planner", status:"active" });
+    if (q.action === "inspect") return Response.json({problems:[]});
+    if (q.action === "import") {
+      requests.push(q);
+      current = {...current, revision:sends === 1 ? 2 : 4, ready:true, plan, audit:"Reviewed" };
+    }
+    if (q.action === "save") {
+      requests.push(q);
+      if (++saves === 1) return Response.json({error:"validation",reason:"creator-name-conflict"},{status:422});
+      current = {...current, revision:5, ready:false, folder:"/local/decision-brief" };
+    }
+    if (q.action === "activate") requests.push(q);
+    return Response.json(current);
+  }));
+  const cache = new QueryClient(), activated=vi.fn();
+  const {unmount}=render(<QueryClientProvider client={cache}><LearningSkillButton id="planner" skill="briefs" lines={[]} disabled={false} onActivated={activated}/></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button",{name:"Improve current skill"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Continue"}));
+  const field=await screen.findByLabelText("Message Claude");
+  fireEvent.change(field,{target:{value:"Prepare an improved draft."}});
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Send"})).toBeEnabled());
+  fireEvent.click(screen.getByRole("button",{name:"Send"}));
+  let review=await screen.findByRole("button",{name:"Review draft"});
+  await waitFor(()=>expect(review).toBeEnabled());fireEvent.click(review);
+  const save=await screen.findByRole("button",{name:"Save skill"});fireEvent.click(save);
+  expect(await screen.findByText(/This skill name is already in use/)).toBeVisible();
+  fireEvent.change(field,{target:{value:"Choose a different name and update the draft."}});
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Send"})).toBeEnabled());
+  fireEvent.click(screen.getByRole("button",{name:"Send"}));
+  await waitFor(()=>expect(screen.queryByText(/This skill name is already in use/)).toBeNull());
+  review=await screen.findByRole("button",{name:"Review draft"});
+  await waitFor(()=>expect(review).toBeEnabled());fireEvent.click(review);
+  fireEvent.click(await screen.findByRole("button",{name:"Save skill"}));
+  expect(screen.queryByText(/A previous conversation/)).toBeNull();
+  fireEvent.click(await screen.findByRole("button",{name:"Check and use this skill"}));
+  fireEvent.click(screen.getByRole("button",{name:"Use skill"}));
+  await waitFor(()=>expect(activated).toHaveBeenCalledOnce());
+  expect(requests.at(-1)).toEqual({action:"activate",revision:5,assistantRevision:7});
+  unmount();cache.clear();
+});
+
+// @covers FR-01.84
+it.each([true,false])("reconciles a left-before-ack native submission only with its own client id (accepted=%s)", async accepted => {
+  const workspace = { id:"01234567-2222-4333-8444-555555555555",directory:"/local/workspace",draft:"draft.json" as const };
+  const source = ready.source;
+  const current = {...empty,revision:1,workspace,source};
+  let sent: string | undefined;
+  const scope = creatorDraftScope(undefined,source);
+  // A saved browser receipt may survive a page unload before the server's corresponding user item arrives.
+  storeCreatorUnsent(scope,"Previously submitted message",1,true,"c-receipt",workspace.id);
+  mockCreatorSocket(frame => { sent=frame.clientId; },()=>accepted ?
+    [{kind:"user",id:"history",clientId:"c-receipt",text:"Previously submitted message",ts:0}] :
+    [{kind:"user",id:"other",clientId:"c-other",text:"Previously submitted message",ts:0}]);
+  vi.stubGlobal("fetch",vi.fn(async (url:string,init?:RequestInit) => {
+    const q=JSON.parse(String(init?.body??"{}"));
+    if (url.endsWith("/chat")) return Response.json({id:"creator-test",draft:current});
+    if (url.endsWith("/summary")) return Response.json({summary:null,revision:1});
+    if (url.endsWith("/skill-creator")) return Response.json(q.action==="inspect"?{problems:[]}:current);
+    return Response.json({rev:7,name:"Studio planner",status:"active"});
+  }));
+  const {cache,unmount}=mount();
+  fireEvent.click(await screen.findByRole("button",{name:/Resume skill conversation/}));
+  const field=await screen.findByLabelText("Message Claude");
+  if (accepted) {
+    await waitFor(()=>expect(field).toHaveValue(""));
+    expect(readCreatorUnsent(scope).text).toBe("");
+  } else {
+    expect(field).toHaveValue("Previously submitted message");
+    expect(await screen.findByText(/connection was lost before Claude confirmed/)).toBeVisible();
+    expect(readCreatorUnsent(scope).clientId).toBe("c-receipt");
+  }
+  expect(sent).toBeUndefined();
+  unmount();cache.clear();
+});
+
+// @covers FR-01.84
+it("keeps the submitted native client id when leaving before the acknowledgement, then clears the accepted text on reopen", async () => {
+  const workspace = { id:"01234567-2222-4333-8444-555555555555",directory:"/local/workspace",draft:"draft.json" as const };
+  let current: Record<string,unknown> = empty;
+  const sent: string[] = [];
+  const scope = creatorDraftScope(undefined,ready.source);
+  mockCreatorSocket(frame => sent.push(frame.clientId!), undefined, true);
+  vi.stubGlobal("fetch",vi.fn(async (url:string,init?:RequestInit) => {
+    const q=JSON.parse(String(init?.body??"{}"));
+    if (url.endsWith("/chat")) {
+      current={...empty,revision:1,workspace,source:ready.source};
+      return Response.json({id:"creator-test",draft:current});
+    }
+    if (url.endsWith("/summary")) return Response.json({summary:null,revision:1});
+    if (url.endsWith("/skill-creator")) return Response.json(q.action==="inspect"?{problems:[]}:current);
+    return Response.json({rev:7,name:"Studio planner",status:"active"});
+  }));
+  const {cache,unmount}=mount();
+  await openCreator();
+  const field=await screen.findByLabelText("Message Claude");
+  fireEvent.change(field,{target:{value:"Keep this one accepted message."}});
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Send"})).toBeEnabled());
+  fireEvent.click(screen.getByRole("button",{name:"Send"}));
+  await waitFor(()=>expect(readCreatorUnsent(scope)).toMatchObject({text:"Keep this one accepted message.",clientId:sent[0],workspaceId:workspace.id,submitted:true}));
+  expect(field).toHaveValue("Keep this one accepted message.");
+  await screen.findByRole("button",{name:"Stop"});
+  fireEvent.click(screen.getByRole("button",{name:"Back"}));
+  await waitFor(()=>expect(screen.queryByLabelText("Message Claude")).toBeNull());
+  fireEvent.click(await screen.findByRole("button",{name:"Resume skill conversation"}));
+  const reopened=await screen.findByLabelText("Message Claude");
+  await waitFor(()=>expect(reopened).toHaveValue(""));
+  await waitFor(()=>expect(readCreatorUnsent(scope).text).toBe(""));
+  expect(sent).toHaveLength(1);
   unmount();cache.clear();
 });

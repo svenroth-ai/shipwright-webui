@@ -17,13 +17,13 @@ import "./creator-chat.css";
 import "./assistant-wizard.css";
 
 function failure(error: unknown, reviewing = false) {
+  const reason = error instanceof ApiError ? error.payload.reason : undefined;
+  if (reason === "creator-name-conflict") return "This skill name is already in use. Ask Claude to choose another name and prepare an updated draft.";
   if (reviewing) {
-    const reason = error instanceof ApiError ? error.payload.reason : undefined;
     if (reason === "creator-draft-missing") return "Claude hasn’t prepared a draft yet. Ask Claude to prepare it in the conversation, then review again.";
     if (reason === "creator-draft-invalid" || reason === "creator-draft-coverage") return "The draft is incomplete or invalid. Ask Claude to revise the draft and account for all selected learnings, then review again.";
     if (reason === "creator-audit-failed") return "The draft check could not finish. Keep discussing the draft or try the review again.";
     if (reason === "creator-audit-budget") return "The draft review allowance has been reached. You can keep discussing the skill and try the review when it is available.";
-    if (reason === "creator-name-conflict") return "This skill name is already in use. Ask Claude to choose another name and prepare an updated draft.";
     return "The draft could not be reviewed. Ask Claude to check the draft file and its selected learning coverage, then review again.";
   }
   if (error instanceof ApiError) {
@@ -50,6 +50,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const [resume, setResume] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [chatId, setChatId] = useState<string>();
+  const [boundWorkspace, setBoundWorkspace] = useState<string>();
   const [overview, setOverview] = useState(false);
   const compact = useIsCompactViewport();
   const [reference, setReference] = useState("");
@@ -66,7 +67,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
           storeCreatorUnsent(discardedScope, ""); markCreatorAttachment(discardedScope, false);
           setComposer(current => current?.scope === discardedScope ? undefined : current);
         }
-        setChatId(undefined); setResume(false); setInsert(undefined);
+        setChatId(undefined); setBoundWorkspace(undefined); setResume(false); setInsert(undefined);
         setReference("");
       }
       if (request.action === "save" && data.folder && data.plan) { setChatId(undefined); useSkill?.(data.folder, data.plan.intent); }
@@ -89,11 +90,12 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
         const resolvedScope = creatorDraftScope(draft.base, draft.source);
         const stored = readCreatorUnsent(selectedScope);
         if (selectedScope !== resolvedScope && stored.text && !readCreatorUnsent(resolvedScope).text) {
-          storeCreatorUnsent(resolvedScope, stored.text, stored.revision, stored.submitted);
+          storeCreatorUnsent(resolvedScope, stored.text, stored.revision, stored.submitted, stored.clientId, stored.workspaceId);
           storeCreatorUnsent(selectedScope, "");
         }
       }
       queryClient.setQueryData(queryKey, draft);
+      setBoundWorkspace(draft.workspace?.id);
     }
     setChatId(id);
   } });
@@ -101,15 +103,19 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     enabled: !!chatId && !!read.data?.workspace, retry: false, refetchInterval: running ? 2000 : 5000 });
   const d = read.data;
   const hasDraft = !!(d?.workspace || d?.messages.length || d?.running || d?.folder || d?.base || d?.source);
-  const effectiveBase = (resume || chatId) && hasDraft ? d?.base : base;
-  const effectiveSource = (resume || chatId) && hasDraft ? d?.source : learning?.source;
+  const boundCurrent = !!d?.workspace && d.workspace.id === boundWorkspace;
+  const effectiveBase = (resume || chatId || boundCurrent) && hasDraft ? d?.base : base;
+  const effectiveSource = (resume || chatId || boundCurrent) && hasDraft ? d?.source : learning?.source;
   const unsentScope = creatorDraftScope(effectiveBase, effectiveSource);
-  const unsent = composer?.scope === unsentScope ? composer.text : readCreatorUnsent(unsentScope).text;
+  const storedUnsent = readCreatorUnsent(unsentScope);
+  const unsent = composer?.scope === unsentScope ? composer.text : storedUnsent.text;
+  const recovery = storedUnsent.submitted && storedUnsent.clientId && !!d?.workspace && d.workspace.id === storedUnsent.workspaceId
+    ? { text: storedUnsent.text, clientId: storedUnsent.clientId } : undefined;
   const setUnsent = useCallback((text: string) => setComposer({ scope: unsentScope, text }), [unsentScope]);
   const sourceMismatch = hasDraft && d?.source?.assistantId !== learning?.source.assistantId;
   const differentLearningSelection = !!learning && !!d?.source && !sourceMismatch &&
     (learning.source.learnings.length !== d.source.learnings.length || !learning.source.learnings.every(ref => d.source!.learnings.some(row => row.line === ref.line && row.hash === ref.hash)));
-  const mismatch = sourceMismatch || (hasDraft && !resume && !chatId && (d?.base !== base || differentLearningSelection));
+  const mismatch = sourceMismatch || (hasDraft && !resume && !chatId && !boundCurrent && (d?.base !== base || differentLearningSelection));
   const latestRevision = Math.max(d?.revision ?? 0, live.data?.revision ?? 0);
   const staleRevision = !!d && latestRevision !== d.revision;
   const checkedRevision = useRef<number | undefined>(undefined);
@@ -126,7 +132,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     if (!d || mismatch || storedChecked.current === JSON.stringify([unsentScope, d.revision])) return;
     storedChecked.current = JSON.stringify([unsentScope, d.revision]);
     const saved = readCreatorUnsent(unsentScope);
-    if (saved.submitted === true && saved.revision !== undefined && d.revision > saved.revision && d.messages.filter(message => message.role === "user").at(-1)?.text === saved.text.trim()) {
+    if (saved.submitted === true && !saved.clientId && saved.revision !== undefined && d.revision > saved.revision && d.messages.filter(message => message.role === "user").at(-1)?.text === saved.text.trim()) {
       setReconciled({ scope: unsentScope, text: saved.text });
       setUnsent(""); storeCreatorUnsent(unsentScope, ""); markCreatorAttachment(unsentScope, false);
     }
@@ -139,8 +145,9 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   useEffect(() => {
     if (!d || d.folder || read.isFetching || mismatch || discard || chatId || open.isPending || open.isError || starting.current) return;
     starting.current = true;
-    open.mutate({ revision: d.revision, ...(base ? { base } : {}), ...(learning ? { source: learning.source } : {}), ...(resume ? { resume: true } : {}) }, { onSettled: () => { starting.current = false; } });
-  }, [d, read.isFetching, mismatch, discard, chatId, open, base, learning, resume]);
+    open.mutate({ revision: d.revision, ...(effectiveBase ? { base: effectiveBase } : {}),
+      ...(effectiveSource ? { source: effectiveSource } : {}), ...(resume || boundCurrent ? { resume: true } : {}) }, { onSettled: () => { starting.current = false; } });
+  }, [d, read.isFetching, mismatch, discard, chatId, open, effectiveBase, effectiveSource, resume, boundCurrent]);
 
   const refetch = read.refetch;
   const wasRunning = useRef(false);
@@ -155,7 +162,11 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     wasRunning.current = active;
   }, [refetch]);
 
-  const onSent = useCallback(() => { markCreatorAttachment(unsentScope, false); if (!d?.workspace || d.ready) void refetch(); }, [unsentScope, refetch, d?.workspace, d?.ready]);
+  const onSent = useCallback(() => {
+    markCreatorAttachment(unsentScope, false);
+    if (change.isError) change.reset();
+    if (!d?.workspace || d.ready) void refetch();
+  }, [unsentScope, refetch, d?.workspace, d?.ready, change.isError, change.reset]);
   const chooseLibrary = (selection?: CreatorLibrarySkill) => {
     if (!selection || !d?.workspace) return;
     change.mutate({ action: "attach", revision: latestRevision, workspaceId: d.workspace.id, librarySkill: selection });
@@ -245,7 +256,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
           {!sourceMismatch && <button className="btn-primary" disabled={busy} onClick={() => { setResume(true); setReference(""); }}>Continue previous conversation</button>}</div> : null}
         {discard && d && <div className="creator-state"><p>Clear this conversation and draft? Saved skills stay available.</p><div className="org-actions"><button className="btn-outline" disabled={busy} onClick={() => setDiscard(false)}>Cancel</button><button className="btn-outline btn-outline--danger" disabled={busy} onClick={() => change.mutate({ action: "discard", revision: d.revision })}>Clear conversation</button></div></div>}
         {error && <div className="creator-state" role="alert"><p>{failure(error, change.error === error && change.variables?.action === "import")}</p>{error instanceof ApiError && error.code === "folder_not_trusted" && typeof error.payload.directory === "string" && <p className="creator-learning-list">{error.payload.directory.replace(/[\\/][^\\/]+$/, "")}</p>}<button className="btn-outline" disabled={busy} onClick={retry}>Check again</button></div>}
-        {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={conversationPrompt} creatorInputDisabled={change.isPending || !!d?.folder} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorInsert={insert} onCreatorInserted={() => setInsert(undefined)} creatorReconciledText={reconciled?.scope === unsentScope ? reconciled.text : undefined} onCreatorRetry={retry} onCreatorSent={onSent} onCreatorSubmitted={text => storeCreatorUnsent(unsentScope, text, d?.revision, true)} onUnsupported={retry} emptyHint={opening} />}
+        {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={conversationPrompt} creatorInputDisabled={change.isPending || !!d?.folder} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorRecovery={recovery} creatorInsert={insert} onCreatorInserted={() => setInsert(undefined)} creatorReconciledText={reconciled?.scope === unsentScope ? reconciled.text : undefined} onCreatorRetry={retry} onCreatorSent={onSent} onCreatorSubmitted={(text, clientId) => storeCreatorUnsent(unsentScope, text, d?.revision, true, clientId, d?.workspace?.id)} onUnsupported={retry} emptyHint={opening} />}
         {!chatId && !mismatch && !discard && !error && (d?.folder ? <p role="status" className="creator-state">Skill saved.</p> : <CenteredChatLoading text="Connecting to your skill conversation…" />)}
       </section>
       {!compact && <aside className="creator-actions creator-overview lw-form-surface lw-task-form" aria-label="Skill overview">

@@ -44,7 +44,7 @@ it("shows verified reviewed usage and real public sources, keeping each disclosu
   render(<><SkillSources draft={confirmed} count={3}><p>Three actual selected learnings.</p></SkillSources>
     <SkillReview draft={{...confirmed, before:"# Before", preview:"# After", dependencies:["reference.md"], reference:"briefs/references/style.md",referenceText:"Original text."}} /></>);
   expect(screen.getByText("3 of 3 used")).toBeVisible();
-  expect(screen.getByText("1 verified")).toBeVisible();
+  expect(screen.getByText("1 source")).toBeVisible();
   fireEvent.click(screen.getByText("Public sources"));
   expect(screen.getByRole("link",{name:"Public reference"})).toHaveAttribute("href","https://example.com/accessibility");
   fireEvent.click(screen.getByText("Prompt review"));

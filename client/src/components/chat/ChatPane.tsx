@@ -39,7 +39,8 @@ export interface ChatPaneProps {
   creatorReconciledText?: string;
   onCreatorRetry?: () => void;
   onCreatorSent?: () => void;
-  onCreatorSubmitted?: (text: string) => void;
+  onCreatorSubmitted?: (text: string, clientId: string) => void;
+  creatorRecovery?: { text: string; clientId: string };
   creatorInputDisabled?: boolean;
   creatorPrompt?: React.ReactNode;
   taskState: string;
@@ -86,7 +87,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorInputDisabled, creatorPrompt, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId, creator);
   const { state } = sock;
   const prefix = creator ? "/api/org/skill-creator/chat" : "/api/chat";
@@ -110,7 +111,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCr
   }, [creatorInsert]);
   const older = useOlderPages(taskId, state.olderBefore, state.olderToken, prefix);
   useForgetLostSelection(state.ready, items, older.pages);
-  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, onCreatorSent, onCreatorSubmitted });
+  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, onCreatorSent, onCreatorSubmitted, creatorRecovery });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
   const takeBack = useTakeBack({ taskId, sock, draft, blocked: pending !== null || chat.hasUnconfirmed || waiting });
   const permission = useMemo(() => pendingPermission(items), [items]);

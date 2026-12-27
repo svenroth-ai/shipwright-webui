@@ -1,4 +1,4 @@
-import { closeSync, fstatSync, lstatSync, openSync, readSync, realpathSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { UNASSIGNED_PROJECT_ID, type ExternalTask } from "../core/sdk-sessions-store.js";
 import type { ChatManager } from "./chat-manager.js";
@@ -81,13 +81,14 @@ export function creatorSummaryFile(directory: string): unknown {
   const file = path.join(directory, "summary.json");
   let fd: number | undefined;
   try {
-    if (!samePath(realpathSync(directory), directory) || lstatSync(directory).isSymbolicLink()) return null;
-    const before = lstatSync(file);
-    if (!before.isFile() || before.isSymbolicLink() || before.nlink !== 1 || before.size > 32768) return null;
-    fd = openSync(file, "r");
-    if (!samePath(realpathSync(directory), directory) || lstatSync(directory).isSymbolicLink()) return null;
+    // Open first, then validate the actual file and its current directory name before reading.
+    fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     const opened = fstatSync(fd);
-    if (opened.dev !== before.dev || opened.ino !== before.ino || opened.size !== before.size || opened.nlink !== 1) return null;
+    if (!opened.isFile() || opened.nlink !== 1 || opened.size > 32768) return null;
+    const named = lstatSync(file);
+    if (!named.isFile() || named.isSymbolicLink() || named.nlink !== 1 ||
+        named.dev !== opened.dev || named.ino !== opened.ino || named.size !== opened.size) return null;
+    if (!samePath(realpathSync(directory), directory) || lstatSync(directory).isSymbolicLink()) return null;
     const bytes = Buffer.alloc(opened.size);
     if (readSync(fd, bytes, 0, bytes.length, 0) !== bytes.length) return null;
     const after = fstatSync(fd);
