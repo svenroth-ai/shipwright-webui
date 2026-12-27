@@ -83,7 +83,7 @@ export function useChatDraft(taskId: string, previews: ImagePreviews, initialTex
       const url = previews.temp(file);
       setImageError(null);
       setAttachments((a) => [...a, { key, name: file.name || "image", url, path: null }]);
-      void uploadChatImage(taskId, file).then(
+      void uploadChatImage(taskId, file, fetch, previews.prefix).then(
         (stored) => {
           if (!mounted.current) return; // unmounted: the cleanup already revoked this URL
           if (!live.current.some((x) => x.key === key)) { previews.release(url); return; } // removed while uploading: discarded

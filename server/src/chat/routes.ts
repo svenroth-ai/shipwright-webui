@@ -36,6 +36,8 @@ export interface ChatRoutesDeps {
   /** Central data dir for the task's (non-shared) project; null = paste under the cwd. */
   centralRootFor: (task: { projectId?: string; cwd?: string }) => string | null;
   pastesKeepLast?: number;
+  /** Dedicated authoring content routes; the operator route binds its own socket. */
+  creatorContentOnly?: boolean;
 }
 
 /** The HTTP status a refused upgrade answers with (a real answer, never a thrown 500). */
@@ -45,13 +47,14 @@ const MAX_BODY = 9 * 1024 * 1024; // 8 MiB image + multipart envelope, as the te
 
 export function createChatRoutes(d: ChatRoutesDeps) {
   return (app: Hono): Hono => {
-    app.use("/api/chat/*", d.guard);
-    mountRemoteRoutes(app, { remote: d.manager.remote, deps: d.deps, start: (id) => d.manager.startForRemote(id), canConnect: (id) => d.manager.canConnect(id), stopStarted: (id) => { d.manager.endRemoteOnlyStart(id); } });
-    mountImageRoute(app, d.deps);
-    mountPictureRoute(app, d.deps);
-    mountOlderRoute(app, d.deps);
+    const prefix = d.creatorContentOnly ? "/api/org/skill-creator/chat" : "/api/chat";
+    app.use(prefix + "/*", d.guard);
+    if (!d.creatorContentOnly) mountRemoteRoutes(app, { remote: d.manager.remote, deps: d.deps, start: (id) => d.manager.startForRemote(id), canConnect: (id) => d.manager.canConnect(id), stopStarted: (id) => { d.manager.endRemoteOnlyStart(id); } });
+    mountImageRoute(app, d.deps, prefix);
+    mountPictureRoute(app, d.deps, prefix);
+    mountOlderRoute(app, d.deps, prefix);
 
-    app.get(
+    if (!d.creatorContentOnly) app.get(
       "/api/chat/:taskId/ws",
       // Like the request guard before it: an unknown task or untrusted folder answers a JSON status, the upgrade never starts.
       async (c, next) => {
@@ -71,8 +74,8 @@ export function createChatRoutes(d: ChatRoutesDeps) {
       }),
     );
 
-    app.post("/api/chat/:taskId/paste-image", async (c) => {
-      const taskId = c.req.param("taskId");
+    app.post(prefix + "/:taskId/paste-image", async (c) => {
+      const taskId = c.req.param("taskId") ?? "";
       const task = d.deps.getTask(taskId);
       if (!task) return c.json({ error: "task_not_found" }, 404);
       const cwd = realCwdOf(task);

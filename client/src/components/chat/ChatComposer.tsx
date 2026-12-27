@@ -78,13 +78,13 @@ export function ChatComposer({ draft, creator = false, meta, commands = [], read
   };
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>): void => {
     const images = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
-    if (images.length === 0 || creator) return;
+    if (images.length === 0) return;
     e.preventDefault();
     draft.addFiles(images);
   };
 
   return <ConversationComposer text={draft.text} setText={draft.setText} canSend={canSend} sending={sending}
-    focusKey={focusKey} onSend={onSend} onPaste={onPaste} fieldId={creator ? "creator-composer" : undefined} maxLength={creator ? 1800 : undefined}
+    focusKey={focusKey} onSend={onSend} onPaste={onPaste} fieldId={creator ? "creator-composer" : undefined}
     menu={slash.open ? { controls:listId, active:optionId(listId,slash.active), handle } : undefined}
     before={<>
       {draft.imageError && <ChatNotice level="warn" onDismiss={draft.dismissImageError} testId="chat-image-error">{draft.imageError}</ChatNotice>}
@@ -102,7 +102,7 @@ export function ChatComposer({ draft, creator = false, meta, commands = [], read
           </div>
         )}
     </>}
-    actions={!creator && <>
+    actions={<>
           <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
           <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={16} aria-hidden="true" /></button>
           <ChatChips meta={meta} disabled={!ready || running || starting} onModel={onModel} onMode={onMode} />
@@ -115,7 +115,7 @@ export function ChatComposer({ draft, creator = false, meta, commands = [], read
                 onClick={starting ? onCancelStart : onStop}
                 disabled={starting && !canCancelStart}
                 aria-label={starting ? (canCancelStart ? "Cancel start" : "Starting") : "Stop"}
-                title={starting ? (creator ? "Cancel this turn" : "Ending a start discards the conversation held by the server") : "Stop"}
+                title={starting ? "Ending a start discards the conversation held by the server" : "Stop"}
                 data-testid="chat-stop"
               >
                 {starting && canCancelStart ? <span className="chat-stop-text">Cancel start</span> : <Square size={14} aria-hidden="true" />}

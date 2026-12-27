@@ -33,7 +33,7 @@ const isPage = (v: unknown): v is ChatOlderPage => {
   return !!p && Array.isArray(p.items) && (p.before === null || typeof p.before === "number");
 };
 
-export function useOlderPages(taskId: string, olderBefore: number | null, olderToken: string | null): OlderPages {
+export function useOlderPages(taskId: string, olderBefore: number | null, olderToken: string | null, prefix = "/api/chat"): OlderPages {
   const chain = olderBefore !== null && olderToken !== null ? `${taskId}|${olderToken}|${olderBefore}` : "";
   const fresh: Held = { chain, pages: [], status: "idle", before: chain === "" ? null : olderBefore };
   const [stored, setStored] = useState<Held>(fresh);
@@ -56,7 +56,7 @@ export function useOlderPages(taskId: string, olderBefore: number | null, olderT
     void (async () => {
       let answer: ChatOlderPage | "changed" | null = null;
       try {
-        const res = await fetch(`/api/chat/${encodeURIComponent(taskId)}/older`, {
+        const res = await fetch(`${prefix}/${encodeURIComponent(taskId)}/older`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ before: asked.before, token }),
@@ -73,10 +73,14 @@ export function useOlderPages(taskId: string, olderBefore: number | null, olderT
       if (answer === null) return change({ status: "failed" });
       beforeCommit.current();
       if (answer === "changed") return change({ pages: [], before: null, status: "changed" });
-      const { items, before } = answer;
+      const { before } = answer;
+      const items = prefix === "/api/chat" ? answer.items : answer.items.map(item =>
+        item.kind === "user" && item.text.startsWith("/leadwright-skill-creator ") ?
+          { ...item, text: item.text.slice("/leadwright-skill-creator ".length) } : item);
+
       setStored((s) => (same(s) ? { ...s, pages: items.length > 0 ? [items, ...s.pages] : s.pages, before, status: items.length === 0 ? "nothing" : "idle" } : s));
     })();
-  }, [taskId]);
+  }, [taskId, prefix]);
 
   return { pages: held.pages, status: held.status, before: held.before, load, beforeCommit };
 }

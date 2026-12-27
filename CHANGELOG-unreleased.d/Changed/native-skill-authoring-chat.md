@@ -1,0 +1,1 @@
+Skill creation, improvement and creation from learnings now use the normal Claude Code task chat, with model and permission controls, live tools, a resumable authoring workspace, and a separate explicit draft review before saving.

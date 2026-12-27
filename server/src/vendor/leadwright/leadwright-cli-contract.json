@@ -165,6 +165,10 @@
             "type": "number",
             "const": 1
           },
+          "creatorWorkspaceVersion": {
+            "type": "number",
+            "const": 1
+          },
           "commands": {
             "type": "array",
             "items": {
@@ -2622,6 +2626,30 @@
               {
                 "type": "object",
                 "properties": {
+                  "workspace": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "directory": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "draft": {
+                        "type": "string",
+                        "const": "draft.json"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "directory",
+                      "draft"
+                    ],
+                    "additionalProperties": false
+                  },
                   "pendingAction": {
                     "oneOf": [
                       {
@@ -2678,7 +2706,7 @@
                         "maxLength": 320
                       },
                       "capabilities": {
-                        "maxItems": 12,
+                        "maxItems": 32,
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -2780,7 +2808,7 @@
                     "properties": {
                       "sources": {
                         "minItems": 1,
-                        "maxItems": 4,
+                        "maxItems": 16,
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -2855,7 +2883,7 @@
                         "capability": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 12
+                          "maximum": 32
                         },
                         "treatment": {
                           "type": "string",
@@ -2988,7 +3016,7 @@
                       },
                       "capabilities": {
                         "minItems": 1,
-                        "maxItems": 12,
+                        "maxItems": 32,
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -2999,7 +3027,7 @@
                       },
                       "scenarios": {
                         "minItems": 1,
-                        "maxItems": 12,
+                        "maxItems": 32,
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -3009,7 +3037,7 @@
                         }
                       },
                       "boundaries": {
-                        "maxItems": 12,
+                        "maxItems": 32,
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -3021,7 +3049,7 @@
                       "instructions": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 4800
+                        "maxLength": 16000
                       },
                       "step": {
                         "type": "object",

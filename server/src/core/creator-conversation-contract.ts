@@ -11,7 +11,7 @@ export function creatorLibrarySelection(value: unknown): CreatorLibrarySelection
   return { name: value.name, references: value.references };
 }
 export function creatorSummary(value: unknown): CreatorSummary | null {
-  if (!record(value) || Object.keys(value).length !== 3 || !bounded(value.intent, 320) || !strings(value.capabilities, 12, 160) || !strings(value.openQuestions, 6, 240)) return null;
+  if (!record(value) || Object.keys(value).length !== 3 || !bounded(value.intent, 320) || !strings(value.capabilities, 32, 160) || !strings(value.openQuestions, 6, 240)) return null;
   return { intent: value.intent, capabilities: value.capabilities, openQuestions: value.openQuestions };
 }
 export function creatorPendingAction(value: unknown, revision: number): CreatorPendingAction | null {

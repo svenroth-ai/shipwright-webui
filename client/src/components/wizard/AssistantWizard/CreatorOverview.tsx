@@ -102,7 +102,7 @@ export function SkillSources({ draft, count, children }: { draft: SkillDraft; co
   if (!count && !draft.research) return null;
   return <OverviewGroup title="Learnings and research">
     {count > 0 && <OverviewRow icon={BookOpen} title="Learnings" detail={detail}>{children}</OverviewRow>}
-    {draft.research && <OverviewRow icon={Globe} title="Public sources" detail={draft.research.sources.length + " verified"}>
+    {draft.research && <OverviewRow icon={Globe} title="Public sources" detail={draft.research.sources.length + (draft.research.sources.length === 1 ? " source" : " sources")}>
       <ol>{draft.research.sources.map((source, i) => <li key={i}><a href={source.url} rel="noreferrer" target="_blank">{source.title}</a><p>{source.finding}</p></li>)}</ol>
     </OverviewRow>}
   </OverviewGroup>;

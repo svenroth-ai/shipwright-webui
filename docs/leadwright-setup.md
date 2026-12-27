@@ -415,26 +415,45 @@ Resolve unavailable sources or explicitly exclude them. Claude reviews the selec
 learnings in its skill conversation. Review the capability, source lines, exceptions
 and conflicts before saving.
 Excluding a theme returns to selection. Start over to use that selection. Claude uses the
-selected rules and learning focus to propose a skill. Each reply and prompt
-review uses the assistant's budget. Save the separate skill, then check and
+selected rules and learning focus to propose a skill. The conversation uses your ordinary Claude Code session. Leadwright checks the selected evidence and applies its configured review and audit budget when you request a draft review. Save the separate skill, then check and
 explicitly use it on the same assistant. Stage, access, reporting and learnings
 stay with that assistant. Review later changes with **Improve skill**.
 
 
 ## Work in the skill conversation
 
-Creating a skill, improving an existing one, and creating from learnings all open
-the Claude Code chat with a live skill overview. Write your request in the message
-field. Claude can ask questions, refine the purpose and capabilities, and show progress as it works. When ready, explicitly request **Build and check draft** or confirm the displayed build question in chat. Ordinary discussion does not draft or audit the skill. To stop a running
-request, choose **Stop** and wait for it to settle. Opening or reconnecting to the
-conversation restores the existing draft; it does not send a new request. You can leave while Claude works and reopen the conversation. Unsent text stays in the same browser tab and selection. Stop interrupts a turn; Start over explicitly clears the conversation. If the
-earlier Claude session is unavailable, explicitly choose **Continue in a new session**.
+Creating a skill, improving an existing one, and creating from learnings all open the
+same Claude Code chat used for tasks. Choose a model and permission mode in the
+message area. Discuss the job, ask follow-up questions and request public
+research naturally. Claude uses the normal tool and permission prompts. Use the
+chat for refining the skill's purpose, capabilities and examples.
 
-Ask naturally about public research. Review the proposed public topic and choose
-**Confirm public research** or answer the displayed question before any search. You can browse local Claude skills and explicitly attach the instructions and optional references, or attach an approved local skill reference for the next message. Attachments that have not been sent must be selected again after leaving. Public research never receives
-that reference. The overview shows the purpose, capabilities and open questions during discussion, then the draft and its source coverage,
-research links and prompt review. On phones, open **Skill overview** to inspect these
-and save. Saving and using a skill remain separate decisions where applicable.
+When you are satisfied, ask Claude to prepare the skill draft. Open **Skill overview**
+and choose **Review draft**. Leadwright validates the draft and the selected
+learning coverage and runs its prompt review. If the draft needs changes, continue
+the conversation, ask Claude to update it, and review again. A review is required
+before saving. Saving a separate skill and using it on an assistant remain
+explicit decisions. The original skill stays available.
+
+You can leave while Claude works and reopen the same conversation. Reconnecting
+does not send the previous message again. Unsent text stays in the same browser
+tab and selection. **Stop** interrupts a turn. **Start over** clears the current
+conversation after confirmation and keeps any saved skill. Earlier creator
+drafts remain available when you open the new conversation.
+
+The first time Claude runs in the authoring workspace, the host may need its
+Leadwright workspace parent trusted in Claude Code. The application shows the
+folder and offers a retry. Confirm trust on the host once if you expect to use
+that working folder.
+
+Browse local Claude skills and select the reference files you want to use,
+or select an approved local skill reference. Leadwright stages that material
+in the authoring workspace and adds an editable request to the message field.
+Send it to Claude when ready. Follow the usual Claude permission prompts for
+tools and public research. The optional Skill overview shows the developing
+purpose, capabilities and questions, then the reviewed draft, source coverage,
+public source links and prompt review. Public source links are supplied for your
+review. On phones, open **Skill overview** to inspect and save.
 
 ## Safely change an existing skill
 

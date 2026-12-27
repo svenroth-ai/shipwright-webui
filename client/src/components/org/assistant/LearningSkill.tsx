@@ -18,7 +18,7 @@ export function LearningSkillButton({ id, lines, disabled, onActivated, skill, b
   const cache = useQueryClient();
   const saved = useQuery({ queryKey: ["skill-creator-resume"], queryFn: () => skillDraft({ action: "read" }), enabled: !disabled, retry: false, gcTime: 0 });
   const eligible = lines.filter(isConfirmedPersonalLearning);
-  const resumable = saved.data?.source?.assistantId === id && (saved.data.running || saved.data.messages.length > 0 || saved.data.summary) && (!saved.data.folder || saved.data.plan?.name !== skill) ? saved.data : undefined;
+  const resumable = saved.data?.source?.assistantId === id && (saved.data.workspace || saved.data.running || saved.data.messages.length > 0 || saved.data.summary) && (!saved.data.folder || saved.data.plan?.name !== skill) ? saved.data : undefined;
   if (!resumable && !eligible.length && (!skill || bundledObserver)) return null;
 
   return <div className="org-row">

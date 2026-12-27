@@ -87,8 +87,8 @@ async function handle(deps: OlderRouteDeps, c: Context, deadline: number): Promi
   return c.json(section);
 }
 
-export function mountOlderRoute(app: Hono, deps: OlderRouteDeps): void {
-  app.post("/api/chat/:taskId/older", async (c: Context) => {
+export function mountOlderRoute(app: Hono, deps: OlderRouteDeps, prefix = "/api/chat"): void {
+  app.post(prefix + "/:taskId/older", async (c: Context) => {
     const limitMs = deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS;
     let timer: NodeJS.Timeout | undefined;
     const limit = new Promise<Response>((resolve) => { timer = setTimeout(() => resolve(c.json({ error: "history_timeout" }, 503)), limitMs); });
