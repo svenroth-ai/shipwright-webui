@@ -11,6 +11,7 @@ export type CreatorLibrarySkill = { name: string; references: string[] };
 export type CreatorPendingAction = { kind: "research"; topic: string; revision: number } | { kind: "build"; revision: number };
 export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[] };
 export type SkillDraft = {
+  workspace?: { id: string; directory: string; draft: "draft.json" };
   summary?: CreatorSummary; pendingAction?: CreatorPendingAction; librarySkill?: CreatorLibrarySkill;
   dependencies?: string[]; before?: string; preview?: string; reference?: string; referenceText?: string;
   candidate?: string; restartRequired?: boolean; outcome?:"failed" | "declined" | "clarifying";
@@ -22,7 +23,10 @@ export type SkillDraft = {
 };
 export type DraftRequest = { action: "read" } | { action: "discard" | "save"; revision: number } |
   { action: "turn"; revision: number; message: string; researchTopic?: string; reference?: string; base?: string; source?: CreatorLearningSource } |
-  { action: "activate" | "restore"; revision: number; assistantRevision: number };
+  { action: "activate" | "restore"; revision: number; assistantRevision: number } |
+  { action: "import"; revision: number; workspaceId: string } |
+  { action: "attach"; revision: number; workspaceId: string; reference: string } |
+  { action: "attach"; revision: number; workspaceId: string; librarySkill: CreatorLibrarySkill };
 
 export type LearningProblem = { line: number; reason: string };
 export function skillDraft(request: DraftRequest): Promise<SkillDraft>;
@@ -74,7 +78,7 @@ export async function creatorActivity(revision:number) {
     grouping:"Grouping learnings", chatting:"Talking with Claude" } as Record<string,string>)[activity] ?? null;
 }
 
-export async function openCreatorChat(request: { revision: number; base?: string; source?: CreatorLearningSource; resume?: true }): Promise<{ id: string }> {
+export async function openCreatorChat(request: { revision: number; base?: string; source?: CreatorLearningSource; resume?: true }): Promise<{ id: string; draft?: SkillDraft }> {
   const response = await fetch(ORG_API + "/skill-creator/chat", {
     method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
   });
@@ -82,12 +86,7 @@ export async function openCreatorChat(request: { revision: number; base?: string
   return response.json();
 }
 
-export async function confirmCreatorChat(id: string, request: { kind: "research"; revision: number; candidate: string } | { kind: "build"; revision: number }): Promise<void> {
-  const response = await fetch(ORG_API + "/skill-creator/chat/" + encodeURIComponent(id) + "/confirm", {
-    method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
-  });
-  if (!response.ok) throw await decodeApiError(response);
-}
+
 
 export async function creatorLibrary(): Promise<{ skills: CreatorLibrarySkill[] }> {
   const response = await fetch(ORG_API + "/skill-creator", {
@@ -95,4 +94,14 @@ export async function creatorLibrary(): Promise<{ skills: CreatorLibrarySkill[] 
   });
   if (!response.ok) throw await decodeApiError(response);
   return response.json();
+}
+
+export async function creatorWorkspaceSummary(id: string): Promise<{ summary: CreatorSummary | null; revision?: number }> {
+  const response = await fetch(ORG_API + "/skill-creator/chat/" + encodeURIComponent(id) + "/summary", { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: "{}" });
+  if (!response.ok) throw await decodeApiError(response);
+  const value = await response.json();
+  if (!value || typeof value !== "object" || !Number.isSafeInteger(value.revision) ||
+      (value.summary !== null && (!value.summary || typeof value.summary.intent !== "string" ||
+      !Array.isArray(value.summary.capabilities) || !Array.isArray(value.summary.openQuestions)))) throw new Error("Skill overview unavailable");
+  return value;
 }

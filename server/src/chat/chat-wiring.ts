@@ -36,6 +36,7 @@ import { realSpawn } from "./chat-process.js";
 import { planReconnect } from "./chat-restart-reconnect.js";
 import { sessionHeldProbe } from "./chat-session-holder.js";
 import { installChatRuntime } from "./chat-registry.js";
+import { CreatorWorkspaceTasks, installCreatorChatRuntime } from "./creator-workspace.js";
 import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
 import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
@@ -96,7 +97,17 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     idleMs: idleLimitMs(env),
     maxProcesses: chatMaxProcesses(env), // SHIPWRIGHT_CHAT_MAX_PROCESSES
   };
-  const manager = new ChatManager(deps);
+  const creatorTasks = new CreatorWorkspaceTasks(w.config.leadsRoot);
+  const managerDeps: ChatDeps = {
+    ...deps,
+    getTask: (id) => creatorTasks.get(id) ?? deps.getTask(id),
+    refreshTask: (id) => Promise.resolve(creatorTasks.get(id) ?? deps.refreshTask?.(id)),
+    markLaunched: (id) => creatorTasks.get(id) ? Promise.resolve() : deps.markLaunched(id),
+    isCreatorTask: (id) => creatorTasks.get(id) !== undefined,
+    pastesDir: task => creatorTasks.get(task.taskId) ? { dir: path.join(task.cwd, PASTES_DIR), central: false } : deps.pastesDir(task),
+  };
+  const manager = new ChatManager(managerDeps);
+  installCreatorChatRuntime({ manager, tasks: creatorTasks, deps: managerDeps });
   remoteStore = manager.remote;
   const record = new ChatLiveRecord(liveRecordFile(w.config.registryDir, w.config.port));
   const reconnectAfterRestart = planReconnect(manager, record, deps, readSettings); // read before any request; run once the server listens
@@ -125,6 +136,21 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     upgradeWebSocket: w.upgradeWebSocket,
     centralRootFor,
     pastesKeepLast: w.config.claudePastesKeepLast,
+  })(w.app);
+  const creatorContentTask = (id: string) => {
+    const task = creatorTasks.get(id);
+    return task && deps.folderTrust(task.cwd).trusted ? task : undefined;
+  };
+  const creatorContentDeps: ChatDeps = { ...managerDeps, getTask: creatorContentTask,
+    refreshTask: async id => creatorContentTask(id) };
+  createChatRoutes({
+    manager,
+    deps: creatorContentDeps,
+    guard: createChatGuard({ policy: w.policy, audit, taskView: async () => "chat", creatorContent: true }),
+    upgradeWebSocket: w.upgradeWebSocket,
+    centralRootFor: () => null,
+    pastesKeepLast: w.config.claudePastesKeepLast,
+    creatorContentOnly: true,
   })(w.app);
   // A hard exit kills the children too (the server's own `exit` handler path); idempotent with an earlier killAll.
   process.on("exit", () => manager.killAll());

@@ -8,7 +8,7 @@
  * A start registers its `starting` entry before its first await and re-checks the
  * pty state synchronously right before the spawn (the two race windows of E-6).
  */
-import { checkStart, type StartPlan } from "./chat-checks.js";
+import { checkStart, realCwdOf, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
 import { CommandMemory } from "./chat-command-memory.js";
 import { taskImageOk } from "./chat-image-check.js";
@@ -135,6 +135,8 @@ export class ChatManager {
       await handleClientFrame({
         session: e.session, reply,
         ensureProcess: () => this.ensureProcess(e),
+        prepareText: (text) => this.deps.isCreatorTask?.(taskId) && e.freshSpawn && !e.session.hasUserMessage
+          ? "/leadwright-skill-creator " + text : text,
         write: (line) => { writeLine(e, line); this.lifecycle.sync(e); }, // a written stop counts at once
         imageOk: (p) => taskImageOk(this.deps, taskId, p),
         end: () => this.endTask(taskId, "stopped"),
@@ -174,6 +176,7 @@ export class ChatManager {
 
   /** Start without a message for Remote Control, on an explicit act or for the reconnect at start: never ends another chat, needs an earlier conversation (chat-remote-start.ts). */
   async startForRemote(taskId: string, opts: { cause?: StartCause; refused?: (code: string) => void } = {}): Promise<boolean> {
+    if (this.deps.isCreatorTask?.(taskId)) return false;
     const e = this.entry(taskId);
     if (!this.isLive(taskId)) { // checked before anything is registered (start() checks again)
       e.holds = (e.holds ?? 0) + 1; // a page that leaves meanwhile must not drop the entry the child will hang on
@@ -199,13 +202,14 @@ export class ChatManager {
   /** The setting was saved: switched off, a chat that follows it (no own choice of on) loses a process only a start without a message made. */
   settingSavedForRemote(on: boolean): void {
     const keep = new Set(Array.from(this.entries.keys()).filter((id) => { const v = this.remote.view(id); return v.own && v.on; }));
-    this.remote.settingSaved(on);
+    const creatorIds = new Set(Array.from(this.entries.keys()).filter(id => this.deps.isCreatorTask?.(id)));
+    this.remote.settingSaved(on, creatorIds);
     if (!on) for (const id of Array.from(this.entries.keys())) if (!keep.has(id)) this.endRemoteOnlyStart(id);
   }
 
   /** Whether "Connect now" makes sense: no process, none starting, and an earlier conversation exists. Creates no entry. */
   async canConnect(taskId: string): Promise<boolean> {
-    return !this.isLive(taskId) && (await connectBlocker(this.deps, this.ownExit, taskId)) === null;
+    return !this.deps.isCreatorTask?.(taskId) && !this.isLive(taskId) && (await connectBlocker(this.deps, this.ownExit, taskId)) === null;
   }
 
   /** Single-flight start: a second caller waits for the first (AC-2). `evict: false` never ends another chat for the place. */
@@ -236,6 +240,7 @@ export class ChatManager {
   private async start(e: Entry, opts: StartOpts = {}): Promise<void> {
     await e.history.pending; // the session file is only read, and the read is over before a child exists (AC-6)
     const wasEnded = e.session.isEnded;
+    const creator = this.deps.isCreatorTask?.(e.taskId) === true;
     const priorReason = e.session.meta().endedReason;
     let plan: StartPlan;
     try {
@@ -247,9 +252,15 @@ export class ChatManager {
       if (opts.needsConversation && !plan.sessionExists) throw new ChatRefusal("no_conversation", "there is no earlier conversation to resume");
       await this.lifecycle.continues.prepare(this.deps, e, opts);
       // The setting is read once more directly before the spawn (AC-13).
-      const setting = await this.deps.taskView().catch(() => undefined);
+      const setting = creator ? "chat" : await this.deps.taskView().catch(() => undefined);
       if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
       if (taskViewOf(setting, this.deps.getTask(e.taskId)) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
+      if (creator) {
+        const current = this.deps.getTask(e.taskId);
+        if (!current || !this.deps.isCreatorTask?.(e.taskId) || realCwdOf(current) !== plan.cwd || !this.deps.folderTrust(plan.cwd).trusted)
+          throw new ChatRefusal("folder_not_trusted", "The authoring working folder changed or is no longer trusted.");
+        this.remote.set(e.taskId, false);
+      }
       launchChild({ deps: this.deps, remote: this.remote, hints: this.hints, ...this.child, started: (x, spawned) => this.lifecycle.started(x, opts.cause ?? "message", spawned) }, e, plan);
       this.lifecycle.continues.send(e, opts); // no await since the spawn: no message of the user is ahead
     } catch (err) {

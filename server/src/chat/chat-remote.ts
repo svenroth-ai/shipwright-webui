@@ -66,10 +66,11 @@ export class ChatRemote {
    * Selects by the ACTUAL state, not by the wish. A request still open is superseded by the newer one (its answer is ignored by id).
    * A save of the unchanged value still runs: a read may already have put the new value in, and the loop only sends where the state disagrees.
    */
-  settingSaved(on: boolean): void {
+  settingSaved(on: boolean, excluded: ReadonlySet<string> = new Set()): void {
     this.saved = true;
     this.setting = on;
     for (const [id, r] of Array.from(this.recs)) {
+      if (excluded.has(id)) continue;
       r.wish = null;
       if (r.write === null) { this.recs.delete(id); continue; } // no process, no own wish: the setting alone decides
       r.eff = on;

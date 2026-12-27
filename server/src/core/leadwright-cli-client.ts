@@ -244,6 +244,7 @@ export interface RunLeadwrightOperatorCliOptions extends RunLeadwrightCliOptions
   requiredCommandUsage?: string;
   requiredCreatorChatVersion?: number;
   requiredCreatorConversationVersion?: number;
+  requiredCreatorWorkspaceVersion?: number;
   /** Internal caller cancellation before the authenticated CLI dispatch. */
   beforeDispatch?: () => boolean;
 }
@@ -285,6 +286,10 @@ export async function runLeadwrightOperatorCli(
   if (options.requiredCreatorConversationVersion !== undefined && contract.reply.creatorConversationVersion !== options.requiredCreatorConversationVersion) {
     options.onClosed?.();
     return { kind: "transport_failed", code: "command_unsupported", reason: "The installed Leadwright CLI does not support natural creator conversations.", outcomeUnknown: false };
+  }
+  if (options.requiredCreatorWorkspaceVersion !== undefined && contract.reply.creatorWorkspaceVersion !== options.requiredCreatorWorkspaceVersion) {
+    options.onClosed?.();
+    return { kind: "transport_failed", code: "command_unsupported", reason: "The installed Leadwright CLI does not support skill authoring workspaces.", outcomeUnknown: false };
   }
   const secretDeps: OperatorSecretDeps = { ...options.secretDeps };
   if (secretDeps.env === undefined && options.leadsRoot !== undefined) {

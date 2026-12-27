@@ -13,6 +13,7 @@ import { ChatRefusal, type ChatClientFrame } from "./chat-types.js";
 export interface FrameContext {
   session: ChatSession;
   ensureProcess(): Promise<void>;
+  prepareText?(text: string): string;
   write(line: string): void;
   imageOk(path: string): boolean;
   hasProcess(): boolean;
@@ -35,7 +36,7 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       if (frame.clientId && session.hasAccepted(frame.clientId)) return;
       await ctx.ensureProcess();
       if (frame.clientId && session.hasAccepted(frame.clientId)) return; // an identical send got in while this one waited for the start
-      ctx.write(session.addUserMessage(frame.text, images, frame.clientId));
+      ctx.write(session.addUserMessage(ctx.prepareText?.(frame.text) ?? frame.text, images, frame.clientId));
       return;
     }
     case "take_back": {

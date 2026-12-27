@@ -25,6 +25,8 @@ export type CliRead<T> = { ok: true; value: T } | { ok: false; response: Respons
 export interface AnswerCliOptions {
   /** Prefix of the server-log lines (default `leadwright-cli`). */
   tag?: string;
+  /** Private authoring payloads report only a bounded refusal category. */
+  privateInput?: boolean;
   /** Projects a conflict's `current` for the browser; null leaves it out. */
   pickCurrent?: (current: Record<string, unknown>) => unknown;
   /** A write: a reply that cannot be read may follow a change that already landed, so the 502 says the outcome is unknown. */
@@ -46,7 +48,7 @@ export function answerCliOutcome<T>(
     const rawReason = outcome.kind === "refused" ? outcome.reply.error?.reason : undefined;
     // Leadwright's reasons are slugs; anything else (a path, a sentence) stays server-side.
     const reason = typeof rawReason === "string" && REASON_SLUG.test(rawReason) ? rawReason : undefined;
-    if (outcome.kind === "refused") console.warn(`[${tag}] leadwright ${args.slice(0, 2).join(" ")} refused: ${String(outcome.reply.error?.message ?? "").slice(0, 300)}`);
+    if (outcome.kind === "refused") console.warn(`[${tag}] leadwright ${args.slice(0, 2).join(" ")} refused: ${options.privateInput ? reason ?? outcome.exit : String(outcome.reply.error?.message ?? "").slice(0, 300)}`);
     const rawCurrent = outcome.kind === "refused" && outcome.exit === "conflict" ? outcome.reply.error?.current : undefined;
     const current = options.pickCurrent !== undefined && typeof rawCurrent === "object" && rawCurrent !== null ? options.pickCurrent(rawCurrent) : null;
     // `applied` / `outcomeUnknown` are booleans only (never the message): a failed write must say whether it may have landed (WU 14C review).

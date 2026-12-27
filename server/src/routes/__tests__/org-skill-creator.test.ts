@@ -28,7 +28,7 @@ function fixture(...responses: LeadwrightCliOutcome[]) {
 
 
 // @covers FR-01.84
-it("restricts the draft to operator actions and hands only the question or exact revision to Leadwright", async () => {
+it("restricts the draft to operator actions and preserves legacy reviewed drafts without model turns", async () => {
   const ready = { ...draft, plan, ready: true, audit: "Reviewed" };
   const saved = { ...ready, ready: false, revision: 2, folder: "/skills/review" };
   const { post, run } = fixture(success(ready), success(saved));
@@ -38,10 +38,11 @@ it("restricts the draft to operator actions and hands only the question or exact
     { ...turn, message: " " }, { action: "read", folder: "/tmp" }, { ...turn, tools: ["Read"] }])
     expect((await post(bad)).status).toBe(400);
   expect(run).not.toHaveBeenCalled();
-  const r = await post(turn);
+  expect((await post(turn)).status).toBe(400);
+  const r = await post({ action: "read" });
   expect(r.headers.get("cache-control")).toBe("no-store");
   expect(await r.json()).toEqual(ready);
-  expect(run.mock.calls[0]?.[2]?.input).toEqual({ creator: turn });
+  expect(run.mock.calls[0]?.[2]?.input).toEqual({ creator: { action: "read" } });
   expect(await (await post({ action: "save", revision: 1 })).json()).toEqual(saved);
 });
 
@@ -68,12 +69,13 @@ it("forwards a learning draft and explicit activation with exact source and revi
   expect((await post({ ...turn, source: { ...source, assistantId: "../other" } })).status).toBe(400);
   expect((await post({ action: "activate", revision: 1, assistantRevision: 3, folder: "/untrusted" })).status).toBe(400);
   expect(run).not.toHaveBeenCalled();
-  expect(await (await post(turn)).json()).toEqual({ ...draft, source });
+  expect((await post(turn)).status).toBe(400);
+  expect(await (await post({ action: "read" })).json()).toEqual({ ...draft, source });
   const activate = { action: "activate", revision: 1, assistantRevision: 3 };
   expect((await post(activate, "cross-site")).status).toBe(403);
   expect(await (await post(activate)).json()).toEqual(saved);
   expect(run.mock.calls[1]?.[2].input).toEqual({ creator: activate });
-  expect((await post(turn)).status).toBe(502);
+  expect((await post({ action: "activate", revision: 1, assistantRevision: 3 })).status).toBe(502);
 });
 
 // @covers FR-01.84

@@ -47,12 +47,11 @@ interface Args {
   onTaskViewStale?: () => void;
   afterTerminal?: boolean;
   creator?: boolean;
-  creatorOptions?: Extract<ChatClientFrame, { type: "send" }>["creator"];
   onCreatorSent?: () => void;
   onCreatorSubmitted?: (text: string) => void;
 }
 
-export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, creatorOptions, onCreatorSent, onCreatorSubmitted }: Args) {
+export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, onCreatorSent, onCreatorSubmitted }: Args) {
   const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
   // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).
   const [unconfirmed, setUnconfirmed] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
@@ -159,7 +158,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
   /** One frame out. False only when the socket did not take it. */
   const transmit = (clientId: string): boolean => {
     const paths = draft.paths();
-    const frame: ChatClientFrame = { type: "send", text: draft.text.trim(), clientId, ...(paths.length > 0 ? { images: paths } : {}), ...(creatorOptions ? { creator: creatorOptions } : {}) };
+    const frame: ChatClientFrame = { type: "send", text: draft.text.trim(), clientId, ...(paths.length > 0 ? { images: paths } : {}) };
     if (new TextEncoder().encode(JSON.stringify(frame)).length > CHAT_INBOUND_FRAME_BYTES) { // the server would refuse it unread: say so here, send nothing (D-2)
       setProblem({ text: errorText("frame_too_large") });
       return true;

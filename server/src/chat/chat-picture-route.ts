@@ -17,8 +17,8 @@ export const isPictureRead = (c: Context): boolean => c.req.method === "GET" && 
 
 const refused = (c: Context) => c.body(null, 404, { "Cache-Control": "no-store" });
 
-export function mountPictureRoute(app: Hono, deps: Pick<ChatDeps, "getTask" | "picturesDir">): void {
-  app.get("/api/chat/:taskId/picture/:file", async (c) => {
+export function mountPictureRoute(app: Hono, deps: Pick<ChatDeps, "getTask" | "picturesDir">, prefix = "/api/chat"): void {
+  app.get(prefix + "/:taskId/picture/:file", async (c) => {
     const file = c.req.param("file") ?? "";
     const task = deps.getTask(c.req.param("taskId") ?? "");
     if (!task || !PICTURE_NAME.test(file)) return refused(c);

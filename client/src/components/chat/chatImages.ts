@@ -32,14 +32,14 @@ export class ChatImageError extends Error {
 
 export interface StoredImage { path: string; kind: string }
 
-export async function uploadChatImage(taskId: string, file: File, fetchFn: typeof fetch = fetch): Promise<StoredImage> {
+export async function uploadChatImage(taskId: string, file: File, fetchFn: typeof fetch = fetch, prefix = "/api/chat"): Promise<StoredImage> {
   const early = checkImageFile(file);
   if (early) throw new ChatImageError("rejected", early);
   const body = new FormData();
   body.append("image", file, file.name || "image");
   let res: Response;
   try {
-    res = await fetchFn(`/api/chat/${encodeURIComponent(taskId)}/paste-image`, { method: "POST", body });
+    res = await fetchFn(`${prefix}/${encodeURIComponent(taskId)}/paste-image`, { method: "POST", body });
   } catch {
     throw new ChatImageError("network", "The image could not be sent. Check the connection and try again.");
   }
@@ -61,14 +61,14 @@ const STORED_NAME = /^img-\d{13}-[0-9a-f]{8}\.(png|jpg|gif|webp)$/;
 const PICTURE_NAME = /^[0-9a-f]{32}\.(png|jpg|webp|gif)$/;
 
 /** The route address of a picture in the task's picture folder, or undefined for a name that cannot be one. */
-export function pictureUrl(taskId: string | undefined, file: string): string | undefined {
-  return taskId !== undefined && PICTURE_NAME.test(file) ? `/api/chat/${encodeURIComponent(taskId)}/picture/${file}` : undefined;
+export function pictureUrl(taskId: string | undefined, file: string, prefix = "/api/chat"): string | undefined {
+  return taskId !== undefined && PICTURE_NAME.test(file) ? `${prefix}/${encodeURIComponent(taskId)}/picture/${file}` : undefined;
 }
 
 /** Local preview URLs by stored file name. */
 export class ImagePreviews {
   private readonly urls = new Map<string, string>();
-  constructor(private readonly taskId?: string) {}
+  constructor(private readonly taskId?: string, readonly prefix = "/api/chat") {}
   /** A preview for a stored image, or null when object URLs are unavailable. */
   add(path: string, file: Blob): string | null {
     if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return null;
@@ -80,11 +80,11 @@ export class ImagePreviews {
   urlFor(name: string): string | undefined {
     const local = this.urls.get(name);
     if (local) return local;
-    return this.taskId !== undefined && STORED_NAME.test(name) ? `/api/chat/${encodeURIComponent(this.taskId)}/image/${name}` : undefined;
+    return this.taskId !== undefined && STORED_NAME.test(name) ? `${this.prefix}/${encodeURIComponent(this.taskId)}/image/${name}` : undefined;
   }
   /** A picture Claude sent, by its stored name (`pictureUrl` for this pane's task). */
   pictureUrl(file: string): string | undefined {
-    return pictureUrl(this.taskId, file);
+    return pictureUrl(this.taskId, file, this.prefix);
   }
   /** The draft hands a preview it made (`temp`) to the store once the upload stored the file: from here the store revokes it. */
   adopt(path: string, url: string | null): void {
@@ -110,9 +110,9 @@ export class ImagePreviews {
 }
 
 /** One store per mounted pane, released on unmount (E-18). */
-export function useImagePreviews(taskId?: string): ImagePreviews {
+export function useImagePreviews(taskId?: string, prefix = "/api/chat"): ImagePreviews {
   const ref = useRef<ImagePreviews | null>(null);
-  if (ref.current === null) ref.current = new ImagePreviews(taskId);
+  if (ref.current === null) ref.current = new ImagePreviews(taskId, prefix);
   useEffect(() => {
     const store = ref.current;
     return () => store?.revokeAll();

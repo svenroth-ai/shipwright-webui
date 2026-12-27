@@ -75,12 +75,15 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
   const refusal = upgradeRefusal(deps, taskId);
   if (refusal) throw refusal;
   if (isHandingOver(taskId)) throw new ChatRefusal("view_switching", "this task is being switched between chat and terminal");
-  const setting = await deps.taskView().catch(() => undefined);
+  const setting = deps.isCreatorTask?.(taskId) ? "chat" : await deps.taskView().catch(() => undefined);
   if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
   // Like the launch route: the in-memory row can be stale, so a claim another process wrote to disk is read fresh (D-3).
-  const task = ((await deps.refreshTask?.(taskId).catch(() => undefined)) ?? deps.getTask(taskId)) as ExternalTask;
+  const task = (await deps.refreshTask?.(taskId).catch(() => undefined)) ?? deps.getTask(taskId);
+  if (!task) throw new ChatRefusal("task_not_found");
   if (taskViewOf(setting, task) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
-  const cwd = realCwdOf(task) as string;
+  const cwd = realCwdOf(task);
+  if (!cwd) throw new ChatRefusal("task_cwd_unresolvable");
+  if (!deps.folderTrust(cwd).trusted) throw new ChatRefusal("folder_not_trusted");
   const ineligible = chatIneligibility(task, deps.classifyAssistant);
   if (ineligible) throw ineligible;
   if (task.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");

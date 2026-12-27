@@ -34,8 +34,8 @@ export function imageReadVerdict(c: Context): Response | null {
 
 const notFound = (c: Context) => c.body(null, 404);
 
-export function mountImageRoute(app: Hono, deps: Pick<ChatDeps, "getTask" | "pastesDir">): void {
-  app.get("/api/chat/:taskId/image/:name", async (c) => {
+export function mountImageRoute(app: Hono, deps: Pick<ChatDeps, "getTask" | "pastesDir">, prefix = "/api/chat"): void {
+  app.get(prefix + "/:taskId/image/:name", async (c) => {
     const name = c.req.param("name") ?? "";
     if (!PASTED_IMAGE_NAME.test(name)) return notFound(c);
     const task = deps.getTask(c.req.param("taskId") ?? "");

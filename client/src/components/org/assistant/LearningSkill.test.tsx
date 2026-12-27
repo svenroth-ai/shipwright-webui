@@ -94,7 +94,7 @@ it.each([false,true])("withholds another assistant's saved draft and leaves Star
 });
 
 // @covers FR-01.84
-it("keeps unresolved sources visible and obtains an explicit public research confirmation", async () => {
+it("keeps unresolved sources visible and sends a natural research request to Claude", async () => {
   let current: unknown = empty;
   const opened: unknown[] = [], confirms: unknown[] = [];
   mockCreatorSocket(frame => { expect(frame.text).toBe("Recherchiere aktuelle Richtlinien"); current = { ...ready, ready: false, audit: undefined, candidate: "Report design", outcome: "clarifying", pendingAction: { kind: "research", topic: "Report design", revision: 1 } }; });
@@ -114,9 +114,9 @@ it("keeps unresolved sources visible and obtains an explicit public research con
   fireEvent.change(await screen.findByLabelText("Message Claude"), { target: { value: "Recherchiere aktuelle Richtlinien" } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  const confirm = await screen.findByRole("button", { name: "Confirm public research" });
-  expect(confirms).toEqual([]); fireEvent.click(confirm);
-  await waitFor(() => expect(confirms).toEqual([{ kind: "research", revision: 1, candidate: "Report design" }]));
+  await waitFor(() => expect(screen.getByLabelText("Message Claude")).toHaveValue(""));
+  expect(confirms).toEqual([]);
+  expect(screen.queryByRole("button", { name: "Confirm public research" })).toBeNull();
   expect(opened).toEqual([{ revision: 0, base: "briefs", source: { assistantId: "planner", learnings: [] } }]);
   unmount(); cache.clear();
 });
@@ -167,11 +167,14 @@ it("offers only new skill creation for the actual bundled watcher and uses the l
 // @covers FR-01.84
 it("explicitly attaches a named local reference without sending the unsent goal", async () => {
   const sent: unknown[] = [];
+  const staged: unknown[] = [];
+  const workspace = { id: "00000000-0000-4000-8000-000000000001", directory: "/local/workspace", draft: "draft.json" };
   mockCreatorSocket(frame => sent.push(frame));
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/chat")) return Response.json({ id: "creator-test" });
+    if (url.endsWith("/chat")) return Response.json({ id: "creator-test", draft: { ...empty, workspace, source: ready.source } });
     if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, skill: "briefs", name: "Studio planner", status: "active" });
     const q = JSON.parse(String(init?.body));
+    if (q.action === "attach") { staged.push(q); return Response.json({ ...empty, workspace, source: ready.source, revision: 1 }); }
     return Response.json(q.action === "inspect" ? { problems: [] } : empty);
   }));
   const { cache, unmount } = mount(); await openCreator();
@@ -179,11 +182,12 @@ it("explicitly attaches a named local reference without sending the unsent goal"
   const field = await screen.findByLabelText("Message Claude"); fireEvent.change(field, { target: { value: message } });
   fireEvent.click(screen.getByText("Attach a skill reference"));
   fireEvent.change(screen.getByLabelText(/Include a skill reference/), { target: { value: "briefs/references/style.md" } });
-  fireEvent.click(screen.getByRole("button", { name: "Attach reference" }));
-  await screen.findByTestId("creator-attached-reference"); expect(field).toHaveValue(message); expect(sent).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
+  await waitFor(() => expect(field).toHaveValue(message + "\n\nUse the attached reference style.md (reference.json)."));
+  expect(sent).toHaveLength(0); expect(staged).toEqual([{ action: "attach", revision: 0, workspaceId: workspace.id, reference: "briefs/references/style.md" }]);
   await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await waitFor(() => expect(sent).toEqual([expect.objectContaining({ text: message, creator: { revision: 0, reference: "briefs/references/style.md" } })]));
+  await waitFor(() => expect(sent).toEqual([expect.objectContaining({ text: expect.stringContaining("reference.json") })]));
   unmount(); cache.clear();
 });
 
@@ -256,12 +260,15 @@ it("resumes the saved assistant conversation directly and keeps an unsent messag
 // @covers FR-01.84
 it("includes only the explicitly selected global Claude skill and reference files with the next message", async () => {
   const sent: unknown[] = [];
+  const staged: unknown[] = [];
+  const workspace = { id: "00000000-0000-4000-8000-000000000001", directory: "/local/workspace", draft: "draft.json" };
   mockCreatorSocket(frame => sent.push(frame));
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/chat")) return Response.json({id:"creator-test"});
+    if (url.endsWith("/chat")) return Response.json({id:"creator-test", draft: { ...empty, workspace, source: ready.source }});
     if (!url.endsWith("/skill-creator")) return Response.json({rev:7,name:"Studio planner",status:"active"});
     const req = JSON.parse(String(init?.body));
     if (req.action === "library") return Response.json({skills:[{name:"WritingGuide",references:["references/Style.md","references/Other.md"]}]});
+    if (req.action === "attach") { staged.push(req); return Response.json({ ...empty, workspace, source: ready.source, revision: 1 }); }
     if (req.action === "inspect") return Response.json({problems:[]});
     return Response.json(empty);
   }));
@@ -271,11 +278,11 @@ it("includes only the explicitly selected global Claude skill and reference file
   fireEvent.change(await screen.findByLabelText("Claude skill"),{target:{value:"WritingGuide"}});
   fireEvent.click(screen.getByRole("checkbox",{name:"Style.md"}));
   fireEvent.click(screen.getByRole("button",{name:"Attach skill for next message"}));
-  await screen.findByTestId("creator-attached-library");
+  await waitFor(() => expect(screen.getByLabelText("Message Claude")).toHaveValue("Use the attached skill WritingGuide as a reference (library.json)."));
   expect(sent).toHaveLength(0);
-  fireEvent.change(screen.getByLabelText("Message Claude"),{target:{value:"Discuss style"}});
+  expect(staged).toEqual([{ action: "attach", revision: 0, workspaceId: workspace.id, librarySkill: { name: "WritingGuide", references: ["references/Style.md"] } }]);
   await waitFor(()=>expect(screen.getByRole("button",{name:"Send"})).toBeEnabled());
   fireEvent.click(screen.getByRole("button",{name:"Send"}));
-  await waitFor(()=>expect(sent).toEqual([expect.objectContaining({text:"Discuss style",creator:{revision:0,librarySkill:{name:"WritingGuide",references:["references/Style.md"]}}})]));
+  await waitFor(()=>expect(sent).toEqual([expect.objectContaining({text:expect.stringContaining("library.json")})]));
   unmount();cache.clear();
 });

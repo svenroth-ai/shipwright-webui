@@ -7,7 +7,7 @@ import { ConversationDock, ConversationSurface } from "../common/ConversationSur
  * server says so: the draft is cleared only when the matching `user` item arrives; an error frame
  * or a lost connection while a send is in flight leaves the draft where it is and shows the reason.
  */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { ChatMarkdownContext } from "../external/MarkdownText";
 import { ChatComposer } from "./ChatComposer";
@@ -31,6 +31,8 @@ export interface ChatPaneProps {
   taskId: string;
   /** Explicitly scoped, operator-only skill creation chat. */
   creator?: boolean;
+  creatorInsert?: { text: string; key: number };
+  onCreatorInserted?: () => void;
   onCreatorActivity?: (running: boolean, revision?: number, needsRefresh?: boolean, activity?: string | null) => void;
   onCreatorDraft?: (text: string) => void;
   creatorInitialDraft?: string;
@@ -38,10 +40,8 @@ export interface ChatPaneProps {
   onCreatorRetry?: () => void;
   onCreatorSent?: () => void;
   onCreatorSubmitted?: (text: string) => void;
-  onCreatorRemoveReference?: () => void;
   creatorInputDisabled?: boolean;
   creatorPrompt?: React.ReactNode;
-  creatorOptions?: Extract<import("../../types/chatWire").ChatClientFrame, { type: "send" }>["creator"];
   taskState: string;
   /** The pane is visible (another tab of the page may hide it). */
   active: boolean;
@@ -86,15 +86,31 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, onCreatorRemoveReference, creatorInputDisabled, creatorOptions, creatorPrompt, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorInputDisabled, creatorPrompt, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId, creator);
   const { state } = sock;
-  const previews = useImagePreviews(taskId);
+  const prefix = creator ? "/api/org/skill-creator/chat" : "/api/chat";
+  const previews = useImagePreviews(taskId, prefix);
   const draft = useChatDraft(taskId, previews, creatorInitialDraft);
-  const items = state.items;
-  const older = useOlderPages(taskId, state.olderBefore, state.olderToken);
+  const items = useMemo(() => {
+    if (!creator) return state.items;
+    const first = state.items.findIndex(item => item.kind === "user");
+    return state.items.map((item, index) => index === first && item.kind === "user" && item.text.startsWith("/leadwright-skill-creator ")
+      ? { ...item, text: item.text.slice("/leadwright-skill-creator ".length) } : item);
+  }, [creator, state.items]);
+  const lastInsertion = useRef<typeof creatorInsert>(undefined);
+  useEffect(() => {
+    if (creatorInsert && creatorInsert !== lastInsertion.current) {
+      lastInsertion.current = creatorInsert;
+      draft.setText(current => current ? current + "\n\n" + creatorInsert.text : creatorInsert.text);
+      onCreatorInserted?.();
+    }
+    // The insertion object is the one-time explicit selection, not the changing draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [creatorInsert]);
+  const older = useOlderPages(taskId, state.olderBefore, state.olderToken, prefix);
   useForgetLostSelection(state.ready, items, older.pages);
-  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, creatorOptions, onCreatorSent, onCreatorSubmitted });
+  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, onCreatorSent, onCreatorSubmitted });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
   const takeBack = useTakeBack({ taskId, sock, draft, blocked: pending !== null || chat.hasUnconfirmed || waiting });
   const permission = useMemo(() => pendingPermission(items), [items]);
@@ -154,9 +170,6 @@ function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, 
       </TakeBackContext.Provider>
       <ConversationDock task>
         {creatorPrompt}
-        {creatorOptions?.librarySkill && <ChatNotice testId="creator-attached-library">Attached to your next message: {creatorOptions.librarySkill.name}</ChatNotice>}
-        {creatorOptions?.reference && <ChatNotice testId="creator-attached-reference" action={onCreatorRemoveReference ? { label: "Remove", testId: "creator-remove-reference", onClick: onCreatorRemoveReference } : undefined}>Attached to your next message: {creatorOptions.reference}</ChatNotice>}
-        {creatorOptions?.restart && <ChatNotice testId="creator-restart-notice">Your next message starts a new Claude session using the saved draft.</ChatNotice>}
         {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect.{!hasUnconfirmed && " A message you send now goes out once the chat is back."}</ChatNotice>}
         {closedTask && <ChatNotice testId="chat-task-done">{errorText("task_done")}</ChatNotice>}
         {endedNote && <ChatNotice testId="chat-ended" onDismiss={() => setEndedNote(null)}>{endedNote}</ChatNotice>}
@@ -179,12 +192,12 @@ function ChatPaneInner({ taskId, taskState, creator = false, onCreatorActivity, 
           meta={state.meta}
           commands={state.commands}
           ready={ready && !closedTask}
-          canSubmit={!closedTask && (!creator || (ready && !creatorInputDisabled && status !== "running" && status !== "starting"))}
+          canSubmit={!closedTask && (!creator || (ready && !creatorInputDisabled))}
           sending={pending !== null || holdUnconfirmed || waiting}
           focusKey={takeBack.focusKey}
           onSend={send}
           onStop={() => act({ type: "stop" })}
-          onCancelStart={() => act({ type: creator ? "stop" : "end" })}
+          onCancelStart={() => act({ type: "end" })}
           onModel={(model) => act({ type: "set_model", model })}
           onMode={(mode) => act({ type: "set_mode", mode })}
         />

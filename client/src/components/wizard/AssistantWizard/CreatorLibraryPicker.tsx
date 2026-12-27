@@ -14,7 +14,7 @@ export function CreatorLibraryPicker({ busy, selected, attached, onSelect }: {
   const skill = library.data?.skills.find(item => item.name === name);
   return <OverviewRow title="Use a Claude skill as a reference" icon={BookOpen}>
     <p>Read the selected instructions and optional reference files to inform this conversation. The source remains unchanged and its tools are never enabled. If you leave before sending, attach your selection again.</p>
-    {selected ? <><p><strong>{selected.name}</strong> · {selected.references.length} reference files</p><p>This reference is already part of the conversation.</p></> : <>
+    {selected ? <><p><strong>{selected.name}</strong> · {selected.references.length} reference files</p><p>The selected material is available in this skill workspace. You can refer to it in the conversation.</p></> : <>
       {!browse && <button type="button" className="btn-outline" disabled={busy} onClick={() => setBrowse(true)}>Browse Claude skills</button>}
       {browse && <>
         {library.isPending && <p role="status">Loading available skills…</p>}
