@@ -407,6 +407,8 @@ it("keeps the submitted native client id when leaving before the acknowledgement
   await screen.findByRole("button",{name:"Stop"});
   fireEvent.click(screen.getByRole("button",{name:"Back"}));
   await waitFor(()=>expect(screen.queryByLabelText("Message Claude")).toBeNull());
+  // Back may return to the selection before the parent has observed native activity.
+  if (screen.queryByTestId("learning-skill")) fireEvent.click(screen.getByRole("button", {name:"Cancel"}));
   fireEvent.click(await screen.findByRole("button",{name:"Resume skill conversation"}));
   const reopened=await screen.findByLabelText("Message Claude");
   await waitFor(()=>expect(reopened).toHaveValue(""));
