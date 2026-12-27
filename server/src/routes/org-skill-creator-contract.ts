@@ -191,4 +191,3 @@ export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>
       (pendingAction?.kind === "research" && pendingAction.topic !== candidate)) return null;
   return { workspace, candidate, outcome, restartRequired, summary, pendingAction, librarySkill, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
 }
-

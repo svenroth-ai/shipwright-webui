@@ -65,7 +65,7 @@ function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft }: {
     close();
   };
 
-  if (chat && assistant.isSuccess && assistant.data.status === "active") return <CreatorChat base={resumeDraft?.base ?? (improvingCurrent ? assistant.data.skill : undefined)} back={() => { if (busy || resumeDraft) close(); else setChat(false); }} onBusy={setBusy}
+  if (chat && assistant.isSuccess && assistant.data.status === "active") return <CreatorChat base={resumeDraft?.base ?? (improvingCurrent ? assistant.data.skill : undefined)} back={close} onBusy={setBusy}
             learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, activeSkill: assistant.data.skill, hasLearningFocus: Boolean(assistant.data.watcherFocus?.trim()), labels: Object.fromEntries(selectedLines.map(line => [line.line, decisionLabel(line)])), evidence: Object.fromEntries(selectedLines.map(line => [line.line, learningLineWords(line.text) ?? ""])), assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />;
   return <FormDialog open ground="leadwright" onOpenChange={(next) => { if (!next && !busy) close(); }}
     testId="learning-skill" title={improvingCurrent ? "Improve current skill" : "Create a skill from learnings"} subtitle="Prepare a reusable skill for this assistant."

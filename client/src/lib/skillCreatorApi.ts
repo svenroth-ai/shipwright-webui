@@ -12,6 +12,7 @@ export type CreatorPendingAction = { kind: "research"; topic: string; revision: 
 export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[] };
 export type SkillDraft = {
   workspace?: { id: string; directory: string; draft: "draft.json" };
+  reviewing?: boolean;
   summary?: CreatorSummary; pendingAction?: CreatorPendingAction; librarySkill?: CreatorLibrarySkill;
   dependencies?: string[]; before?: string; preview?: string; reference?: string; referenceText?: string;
   candidate?: string; restartRequired?: boolean; outcome?:"failed" | "declined" | "clarifying";
@@ -96,11 +97,12 @@ export async function creatorLibrary(): Promise<{ skills: CreatorLibrarySkill[] 
   return response.json();
 }
 
-export async function creatorWorkspaceSummary(id: string): Promise<{ summary: CreatorSummary | null; revision?: number }> {
+export async function creatorWorkspaceSummary(id: string): Promise<{ summary: CreatorSummary | null; revision?: number; reviewing?: boolean }> {
   const response = await fetch(ORG_API + "/skill-creator/chat/" + encodeURIComponent(id) + "/summary", { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: "{}" });
   if (!response.ok) throw await decodeApiError(response);
   const value = await response.json();
   if (!value || typeof value !== "object" || !Number.isSafeInteger(value.revision) ||
+      (value.reviewing !== undefined && typeof value.reviewing !== "boolean") ||
       (value.summary !== null && (!value.summary || typeof value.summary.intent !== "string" ||
       !Array.isArray(value.summary.capabilities) || !Array.isArray(value.summary.openQuestions)))) throw new Error("Skill overview unavailable");
   return value;

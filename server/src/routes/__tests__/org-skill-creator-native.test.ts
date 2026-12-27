@@ -48,6 +48,8 @@ it.each([{}, { base: "example" }, { source }, { base: "example", source }])(
     installChatRuntime({ isLive: id => manager.isLive(id), endTask: (id, reason) => manager.endTask(id, reason),
       originAllows: createChatOriginVerdict({ policy, audit: () => undefined }) });
     let draft: { revision: number; ready: boolean; [key: string]: unknown } = empty;
+    let finishReview!: () => void;
+    const reviewGate = new Promise<void>(resolve => { finishReview = resolve; });
     const run = vi.fn<typeof runLeadwrightOperatorCli>().mockImplementation(async (_root, _args, options) => {
       const request = options?.input?.creator as { action: string };
       if (request.action === "workspace") {
@@ -55,6 +57,7 @@ it.each([{}, { base: "example" }, { source }, { base: "example", source }])(
         draft = { ...empty, ...selection, workspace, revision: 1 };
       }
       if (request.action === "import") {
+        await reviewGate;
         draft = { ...draft, revision: 2, ready: true, audit: "Reviewed", plan: { name: "new-skill", intent: "Review reports",
           capabilities: ["Compare"], scenarios: ["A review"], boundaries: [], instructions: "Read" },
           ...("source" in selection ? { coverage: [{ lines: [1, 2], capability: 1, treatment: "Read", unresolved: false }] } : {}),
@@ -109,6 +112,10 @@ it.each([{}, { base: "example" }, { source }, { base: "example", source }])(
     const long = "A useful drafting goal. ".repeat(100) + "UNIQUE-TAIL";
     first.socket.send(JSON.stringify({ type: "send", clientId: "first", text: long }));
     await vi.waitFor(() => expect(fake.children).toHaveLength(1));
+    const startingOpen = await post(endpoint, {revision:1,...selection});
+    expect(startingOpen.status).toBe(200);
+    expect(await startingOpen.json()).toMatchObject({id});
+    expect(fake.children).toHaveLength(1);
     fake.children[0].line(initLine({ session_id: workspace.id }));
     await vi.waitFor(() => expect(JSON.stringify(fake.children[0].sent)).toContain("UNIQUE-TAIL"));
     expect(JSON.stringify(fake.children[0].sent)).toContain("/leadwright-skill-creator ");
@@ -121,8 +128,19 @@ it.each([{}, { base: "example" }, { source }, { base: "example", source }])(
     fake.children[0].line({ ...user, isReplay: true });
     fake.children[0].line(resultLine());
     await vi.waitFor(() => expect(manager.sessionOf(id)?.meta().status).toBe("idle"));
-    const imported = await post("/api/org/skill-creator", { action: "import", revision: 1, workspaceId: workspace.id });
+    const importing = post("/api/org/skill-creator", { action: "import", revision: 1, workspaceId: workspace.id });
+    await vi.waitFor(() => expect(run.mock.calls.some(call => (call[2]?.input?.creator as {action:string}).action === "import")).toBe(true));
+    const callsBeforeReviewAttach = run.mock.calls.length;
+    const reviewingOpen = await post(endpoint, {revision:1,...selection});
+    expect(reviewingOpen.status).toBe(200);
+    expect(await reviewingOpen.json()).toMatchObject({id,draft:{reviewing:true}});
+    expect((await post(endpoint, {revision:0,...selection})).status).toBe(429);
+    expect(await (await post(endpoint + "/" + id + "/summary", {})).json()).toMatchObject({reviewing:true});
+    expect(run.mock.calls).toHaveLength(callsBeforeReviewAttach);
+    finishReview();
+    const imported = await importing;
     expect(imported.status).toBe(200);
+    expect(await (await post(endpoint + "/" + id + "/summary", {})).json()).toMatchObject({reviewing:false});
     expect(await imported.json()).toMatchObject({ready:true,revision:2,research:{sources:[{url:"https://www.w3.org/WAI/WCAG22/#contrast-minimum"}]}});
     first.socket.terminate();
     const second = await connect();
@@ -131,7 +149,7 @@ it.each([{}, { base: "example" }, { source }, { base: "example", source }])(
     expect(fake.children).toHaveLength(1);
     expect(run.mock.calls.filter(call => (call[2]?.input?.creator as {action:string}).action === "invalidate")).toHaveLength(1);
     expect(draft.ready).toBe(false);
-    expect(run.mock.calls.filter(call => (call[2]?.input?.creator as {action: string}).action === "workspace").map(call => call[2]?.input?.creator)).toEqual([{ action: "workspace", revision: 0, ...selection }, { action: "workspace", revision: 1 }]);
+    expect(run.mock.calls.filter(call => (call[2]?.input?.creator as {action: string}).action === "workspace").map(call => call[2]?.input?.creator)).toEqual([{ action: "workspace", revision: 0, ...selection }, { action: "workspace", revision: 1 }, { action: "workspace", revision: 1 }]);
     expect(run.mock.calls.some(call => (call[2]?.input?.creator as {action: string}).action === "nativeTurn")).toBe(false);
     writeFileSync(path.join(workspace.directory, "summary.json"), JSON.stringify({ intent: "Review work", capabilities: ["Find gaps"], openQuestions: [] }));
     const summary = await fetch(origin + endpoint + "/" + id + "/summary", { method: "POST", headers: { origin: headers.origin, "content-type": "application/json" }, body: "{}" });

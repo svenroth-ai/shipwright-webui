@@ -21,6 +21,8 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
     bodyLimit({ maxSize: 256 * 1024, onError: c => c.json({ error: "body_too_large" }, 413) }));
   const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
   let busy = false;
+  let reviewing = false;
+  let sending = false;
   const args = ["skill", "creator"];
   const invoke = (creator: object, requireWorkspace = false, timeoutMs = 60_000) =>
     run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, requiredCommandUsage: "skill creator --stdin",
@@ -48,7 +50,16 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
       const { resume, ...selection } = raw;
       const request = parse({ action: "workspace", ...selection });
       if (!request || request.action !== "workspace") return c.json({ error: "invalid_creator" }, 400);
-      if (busy) return c.json({ error: "creator_busy" }, 429);
+      if (busy) {
+        const id = openId();
+        // Reattaching to the same bound session while a send or review is in progress starts nothing.
+        if ((reviewing || sending) && id && active?.workspace && active.revision === request.revision &&
+            active.source?.assistantId === request.source?.assistantId &&
+            (resume || sameSelection(active, { base: request.base, source: request.source })) &&
+            !upgradeRefusal(rt.deps, id))
+          return c.json({ id, draft: { ...active, reviewing } }, 200, { "Cache-Control": "no-store" });
+        return c.json({ error: "creator_busy" }, 429);
+      }
       busy = true;
       try {
         const outcome = await invoke({ action: "read" }, true);
@@ -105,6 +116,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
             if (busy) return new ChatRefusal("invalid_frame", "A skill review is in progress.");
             if (!active?.workspace || active.folder) return new ChatRefusal("invalid_frame", "This skill has already been saved.");
             busy = true;
+            sending = true;
             try {
               if (active.ready) {
                 const request = { action: "invalidate", revision: active.revision, workspaceId: active.workspace.id };
@@ -115,7 +127,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
                 update(draft);
               }
               return await rt.manager.handle(taskId, frame, session, reply);
-            } finally { busy = false; }
+            } finally { busy = false; sending = false; }
           },
         }, id);
       }));
@@ -124,7 +136,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
       const id = c.req.param("id");
       const task = rt?.tasks.get(id);
       if (!task || id !== openId() || !rt || upgradeRefusal(rt.deps, id) || !await chatOriginAllows(c)) return c.json({ error: "task_not_found" }, 404);
-      return c.json({ summary: creatorSummary(creatorSummaryFile(task.cwd)) ?? null, revision: active?.revision }, 200, { "Cache-Control": "no-store" });
+      return c.json({ summary: creatorSummary(creatorSummaryFile(task.cwd)) ?? null, revision: active?.revision, reviewing }, 200, { "Cache-Control": "no-store" });
     });
   }
   app.post("/api/org/skill-creator", guard, async c => {
@@ -132,7 +144,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
     if (!request || request.action === "workspace" || request.action === "invalidate" || request.action === "turn") return c.json({ error: "invalid_creator" }, 400);
     const readOnly = ["read", "inspect", "library", "documents", "activity"].includes(request.action);
     if (!readOnly && (busy || running())) return c.json({ error: "creator_busy" }, 429);
-    if (!readOnly) busy = true;
+    if (!readOnly) { busy = true; reviewing = request.action === "import"; }
     try {
       const rt = creatorChatRuntime();
       const id = openId();
@@ -158,6 +170,6 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
         if (draft?.workspace && draft.workspace.id === active?.workspace?.id) update(draft);
       }
       return c.json(result.value, 200, { "Cache-Control": "no-store" });
-    } finally { if (!readOnly) busy = false; }
+    } finally { if (!readOnly) { busy = false; reviewing = false; } }
   });
 }
