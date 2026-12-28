@@ -1,0 +1,118 @@
+import { Hono, type Context } from "hono";
+import { readFile, writeFile, lstat, mkdir, rename, unlink } from "node:fs/promises";
+import { join } from "node:path";
+import { defaults, finishText, revision, settingsOf, type DictationSettings, type SpeechProvider } from "../core/dictation.js";
+import { localProvider } from "../core/dictation-local.js";
+import { cloudProvider } from "../core/dictation-cloud.js";
+import { writeTextAtomic } from "../core/atomic-text-write.js";
+
+import { createOperatorRouteGuard, sharedOperatorRouteAudit, type OperatorRouteGuardDeps } from "../lib/operator-route-guard.js";
+
+// Take the server-only key out of the inherited environment before spawning tasks.
+export function prepareDictation(env: NodeJS.ProcessEnv) {
+  const openai = cloudProvider(env.SHIPWRIGHT_DICTATION_OPENAI_KEY);
+  delete env.SHIPWRIGHT_DICTATION_OPENAI_KEY;
+  return (app: Hono, directory:string, policy:OperatorRouteGuardDeps["policy"]) => {
+    const guard = createOperatorRouteGuard({policy,audit:sharedOperatorRouteAudit(directory)});
+    app.use(settingsPath,guard);
+    app.use("/api/dictation",guard);
+    app.route("/",createDictationRoutes(directory,{local:localProvider(env),openai}));
+  };
+}
+
+const settingsPath = "/api/settings/dictation";
+const audioLimit = 20*1024*1024;
+const settingsLimit = 256*1024;
+
+async function body(c: Context, limit: number) {
+  const stream=c.req.raw.body;
+  if(!stream || Number(c.req.header("content-length"))>limit) return null;
+  const reader=stream.getReader();
+  let expired=false;
+  const timer=setTimeout(()=>{expired=true;void reader.cancel().catch(()=>{});},15000);
+  let ended=false;
+  const chunks:Buffer[]=[];
+  let size=0;
+  try {
+    for (;;) {
+      const {done,value}=await reader.read();
+      if(done) {ended=true;break;}
+      if((size+=value.length)>limit) return null;
+      chunks.push(Buffer.from(value));
+    }
+    return expired ? null : Buffer.concat(chunks);
+  } finally {
+    clearTimeout(timer);
+    if(!ended) void reader.cancel().catch(()=>{});
+  }
+}
+
+export function createDictationRoutes(directory:string, providers:Record<"local"|"openai",SpeechProvider>={
+  local:localProvider(),openai:cloudProvider(undefined),
+}) {
+  const app=new Hono();
+  const path=join(directory,"dictation.json");
+  let busy=false;
+  async function load() {
+    const info=await lstat(path).catch((err:NodeJS.ErrnoException)=>{
+      if(err.code!=="ENOENT") throw err;
+      return null;
+    });
+    if(!info) return defaults;
+    if(!info.isFile() || info.nlink!==1 || info.size>settingsLimit) throw new Error("Invalid preferences");
+    const settings=settingsOf(JSON.parse(await readFile(path,"utf8")));
+    if(!settings) throw new Error("Invalid preferences");
+    return settings;
+  }
+  async function view(settings:DictationSettings) {
+    if (!settings.enabled) return {data:{settings,ready:false,issue:null,revision:revision(settings)}};
+    const issue=await providers[settings.provider].issue(settings);
+    return {data:{settings,ready:!issue,issue,revision:revision(settings)}};
+  }
+  app.get(settingsPath,async c=>{
+    c.header("Cache-Control","no-store");
+    try {return c.json(await view(await load()));}
+    catch {return c.json({error:"Cannot read dictation settings."},503);}
+  });
+  app.put(settingsPath,async c=>{
+    c.header("Cache-Control","no-store");
+    if(busy) return c.json({error:"Wait for dictation to finish."},409);
+    busy=true;
+    try {
+      const bytes=await body(c,settingsLimit);
+      if(!bytes) return c.json({error:"Settings are too large."},413);
+      const settings=settingsOf(JSON.parse(bytes.toString()));
+      if(!settings) return c.json({error:"Check the dictation settings and dictionary entries."},400);
+      await mkdir(directory,{recursive:true,mode:0o700});
+      await writeTextAtomic(path,JSON.stringify(settings),{
+        writeFile:(p,data)=>writeFile(p,data,{mode:0o600,flag:"wx"}),rename,unlink,
+      });
+      return c.json(await view(settings));
+    } catch {return c.json({error:"Cannot save dictation settings."},400);}
+    finally {busy=false;}
+  });
+  app.post("/api/dictation",async c=>{
+    c.header("Cache-Control","no-store");
+    if(busy) return c.json({error:"Dictation is busy."},409);
+    busy=true;
+    try {
+      const settings=await load();
+      const token=c.req.header("x-dictation-revision");
+      if(!settings.enabled || token!==revision(settings)) return c.json({error:"Refresh dictation settings before recording."},409);
+      const format=/^audio\/(webm|ogg|mp4|wav)(?:;|$)/i.exec(c.req.header("content-type")??"")?.[1]?.toLowerCase();
+      if(!format) return c.json({error:"Unsupported recording format."},415);
+      const audio=await body(c,audioLimit);
+      if(!audio?.length) return c.json({error:"Record up to 20 MiB of audio."},413);
+      const provider=providers[settings.provider];
+      const issue=await provider.issue(settings);
+      if(issue) return c.json({error:issue},503);
+      if(token!==revision(await load())) return c.json({error:"Refresh dictation settings."},409);
+      const signal=AbortSignal.any([c.req.raw.signal,AbortSignal.timeout(120000)]);
+      const text=finishText(settings,await provider.transcribe(settings,audio,format,signal));
+      if(!text) return c.json({error:"No speech detected."},422);
+      return c.json({data:{text}});
+    } catch {return c.json({error:"Dictation failed. Check the recording and provider settings."},502);}
+    finally {busy=false;}
+  });
+  return app;
+}
