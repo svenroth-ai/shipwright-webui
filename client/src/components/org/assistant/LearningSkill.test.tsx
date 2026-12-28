@@ -330,6 +330,38 @@ it("retries a saved conversation only on request, retaining its precise selectio
 });
 
 // @covers FR-01.84
+it("requires confirmation for a replacement workspace with identical learning references and never replays the old send", async () => {
+  const workspace = {id:"00000000-0000-4000-8000-000000000001",directory:"/local/workspace",draft:"draft.json"};
+  let current = { ...empty, revision:2, workspace, source:ready.source };
+  const opened: unknown[] = [];
+  const sent: unknown[] = [];
+  mockCreatorSocket(frame => sent.push(frame));
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/chat")) {
+      opened.push(JSON.parse(String(init?.body)));
+      return opened.length === 1 ? Response.json({error:"creator_changed"},{status:409}) : Response.json({id:"creator-new",draft:current});
+    }
+    if (url.endsWith("/skill-creator")) return Response.json(current);
+    return Response.json({rev:7,name:"Studio planner",status:"active"});
+  }));
+  storeCreatorUnsent(creatorDraftScope(undefined,current.source),"Old unconfirmed question",2,true,"old-send",workspace.id);
+  const {cache,unmount}=mount();
+  fireEvent.click(await screen.findByRole("button",{name:"Resume skill conversation"}));
+  await screen.findByText("The draft changed. Check the saved draft before continuing.");
+  current = {...current,revision:3,workspace:{...workspace,id:"00000000-0000-4000-8000-000000000002"}};
+  fireEvent.click(screen.getByRole("button",{name:"Check again"}));
+  expect(await screen.findByText(/replaced in another tab/)).toBeVisible();
+  expect(opened).toHaveLength(1);
+  expect(screen.queryByLabelText("Message Claude")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Continue previous conversation"}));
+  expect(await screen.findByLabelText("Message Claude")).toHaveValue("Old unconfirmed question");
+  expect(screen.getByText(/An unconfirmed message from the previous conversation/)).toBeVisible();
+  expect(opened).toHaveLength(2);
+  expect(sent).toEqual([]);
+  unmount();cache.clear();
+});
+
+// @covers FR-01.84
 it("includes only the explicitly selected global Claude skill and reference files with the next message", async () => {
   const sent: unknown[] = [];
   const staged: unknown[] = [];
