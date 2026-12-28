@@ -432,7 +432,7 @@ When you are satisfied, ask Claude to prepare the skill draft. Open **Skill over
 and choose **Review draft**. Leadwright validates the draft and the selected
 learning coverage and runs its prompt review. If the draft needs changes, continue
 the conversation, ask Claude to update it, and review again. A review is required
-before saving. Saving a separate skill and using it on an assistant remain
+before saving. If an automatic check in the draft cannot be validated, **Ask Claude to fix it** adds an editable repair request to the conversation. Send the request when ready and review the updated draft. Saving a separate skill and using it on an assistant remain
 explicit decisions. The original skill stays available.
 
 You can leave while Claude works and reopen the same conversation. Reconnecting
