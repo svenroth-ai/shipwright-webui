@@ -377,6 +377,7 @@ it("offers a safe editable repair request for a checked automatic step without s
   fireEvent.click(fix);
   await waitFor(()=>expect(field).toHaveValue("Keep the original examples.\n\nPlease correct the skill’s automatic check. Its code must be a pure JavaScript arrow function (input, config) => string, and every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review."));
   expect(fix).toBeDisabled();
+  expect(screen.getByRole("button",{name:"Review again"})).toBeDisabled();
   expect(sent).toEqual([]);
   fireEvent.click(screen.getByRole("button",{name:"Send"}));
   await waitFor(()=>expect(screen.queryByText(/automatic check could not be validated/)).toBeNull());
