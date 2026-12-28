@@ -127,17 +127,28 @@ html[data-input="touch"] .assistant-source > summary { min-height: 44px; padding
 .assistant-learning-actions { border-radius: 0 0 11px 11px; }
 .assistant-learning-actions > span { flex: 1 1 14rem; }
 
-.assistant-learning-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px 16px;
-}
-.assistant-learning-row > :first-child { flex: 1 1 15rem; min-width: 0; }
-.assistant-learning-row .org-meta { margin-bottom: 4px; }
-.assistant-source { min-width: 0; flex-basis: 100%; }
-html[data-width="compact"] .assistant-learning-row { column-gap: 8px; }
-html[data-width="compact"] .assistant-source:not([open]) { flex-basis: auto; }
+/* Keep learning text and status separate from the action controls. */
+.assistant-learning-row { display: grid; gap: 8px; min-width: 0; }
+.assistant-learning-copy .org-meta { margin-bottom: 4px; }
+.assistant-learning-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 12px; min-width: 0; }
+.assistant-learning-controls > .org-actions { margin-left: auto; }
+.assistant-source { min-width: 0; max-width: 100%; margin-right: auto; }
+.assistant-source[open] { flex-basis: 100%; }
+.assistant-source > summary,
+.assistant-learning-archive > summary { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; }
+.assistant-source > summary::-webkit-details-marker,
+.assistant-learning-archive > summary::-webkit-details-marker { display: none; }
+.assistant-source > summary > svg,
+.assistant-learning-archive > summary > svg { flex: none; color: var(--color-muted); }
+.assistant-source[open] > summary > svg,
+.assistant-learning-archive[open] > summary > svg { transform: rotate(90deg); }
+.assistant-learning-archive { min-width: 0; overflow-wrap: anywhere; }
+.assistant-learning-archive > summary { justify-content: space-between; min-height: 56px; padding: 14px 16px; }
+.assistant-learning-archive > summary .org-meta { margin-top: 3px; }
+.assistant-learning-archive > ul { border-top: 1px solid var(--color-border); }
+.assistant-archive-line { padding: 12px 16px 6px; }
+.assistant-archive-line > p { margin-bottom: 2px; }
+.assistant-archive-note { padding: 6px 16px 14px; }
 .assistant-grid :is(.ax-btn2, .btn-outline) {
   min-height: var(--btn-h);
   height: auto;

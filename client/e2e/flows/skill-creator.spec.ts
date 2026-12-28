@@ -273,6 +273,8 @@ for (const [width, height, touch] of sizes) {
         {name:"owner-label",config:{},transform:{code:"(input, config) => input.toUpperCase()",tests:[{input:"a",expected:"A"},{input:"b",expected:"B"}]}},
       ];
       let activated = false;
+      let allArchived = false;
+      const longLearning = "When the report contains several unrelated decisions, give each decision a clear heading, explain the consequence in ordinary language and preserve the original agreement so the reader can review it independently.";
       const lesson = "Put the decision before the action list.";
       const ref = { line: 1, hash: "1".repeat(16) };
       const source = { assistantId: "planner", learnings: [ref] };
@@ -311,8 +313,8 @@ for (const [width, height, touch] of sizes) {
       await page.route("**/api/org/leads/planner/learnings/list", route => route.fulfill({ json: {
         lines: [
           { ...ref, valid: true, folded: true, ...(activated ? {archivedBy:"weekly-brief"} : {}), text: "- 2026-12-15 [importance=3 source=operator scope=lead]: " + lesson + " → decision_log.md ADR-0001 (learning.decision-first)" },
-          { line: 2, hash: "2".repeat(16), valid: true, folded: true, text: "- 2026-12-15: Unconfirmed preference → beat 5" },
-          { line: 3, hash: "3".repeat(16), valid: true, folded: true, text: "- 2026-12-15 [importance=3 source=operator scope=lead]: Assign an owner to each action. → decision_log.md D1234567890ABCDEF1234567890ABCDEF (learning.assign-owner)" },
+          ...(allArchived ? [] : [{ line: 2, hash: "2".repeat(16), valid: true, folded: true, text: "- 2026-12-15: Unconfirmed preference → beat 5" }]),
+          { line: 3, hash: "3".repeat(16), valid: true, folded: true, ...(allArchived ? {archivedBy:"weekly-brief"} : {}), text: "- 2026-12-15 [importance=3 source=operator scope=lead]: " + (allArchived ? longLearning : "Assign an owner to each action.") + " → decision_log.md D1234567890ABCDEF1234567890ABCDEF (learning.assign-owner)" },
         ], unfolded: 0, listHash: "0".repeat(64), remind: false,
       } }));
       const improving = width === 390 || width === 1440;
@@ -350,6 +352,16 @@ for (const [width, height, touch] of sizes) {
       await status.getByRole("button", { name: "Refresh sources" }).click();
       await expect(status.getByText("Last scheduled session started")).toBeVisible();
 
+      const learningSection = page.getByTestId("assistant-learned");
+      await expect(learningSection.getByTestId("assistant-learned-line-1")).toBeVisible();
+      await expect(learningSection.getByTestId("assistant-learned-archive")).toHaveCount(0);
+      await expect(learningSection.getByTestId("assistant-fold")).toHaveCount(0);
+      const reviewed = learningSection.getByTestId("assistant-learned-folded-3");
+      await expect(reviewed).toHaveText("Reviewed");
+      await expect(reviewed).toHaveCSS("border-top-width", "0px");
+      await expect(reviewed).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await learningSection.scrollIntoViewIfNeeded();
+      await page.screenshot({path:info.outputPath("current-learnings.png"), animations:"disabled"});
       await page.getByRole("button", { name: "Create a skill from learnings" }).click();
       const dialog = page.getByTestId("learning-skill");
       const choice = dialog.getByRole("checkbox", { name: lesson });
@@ -422,11 +434,28 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByText("Some confirmed learnings could not be recovered.")).toHaveCount(0);
       await expect(page.getByRole("button", {name:"Retry recovery"})).toHaveCount(0);
       await expect(page.getByTestId("assistant-learned-archive")).toBeVisible();
-      await page.getByText("Incorporated into the active skill (1)").click();
+      await expect(page.getByTestId("assistant-fold")).toHaveCount(0);
+      await expect(page.getByTestId("assistant-learned-archive")).not.toHaveAttribute("open", "");
+      await learningSection.evaluate(element => element.scrollIntoView({block:"center"}));
+      await page.screenshot({path:info.outputPath("archive-collapsed.png"),animations:"disabled"});
+      await page.getByTestId("assistant-learned-archive").locator(":scope > summary").click();
       await expect(page.getByTestId("assistant-learned-archive").getByText(lesson,{exact:true})).toBeVisible();
       await expect(page.getByTestId("assistant-learned-line-3")).toBeVisible();
-      await page.getByTestId("assistant-learned-archive").scrollIntoViewIfNeeded();
+      await learningSection.evaluate(element => element.scrollIntoView({block:"center"}));
       await page.screenshot({path:info.outputPath("archived-learnings.png"),animations:"disabled"});
+      allArchived = true;
+      await page.reload();
+      const archive = page.getByTestId("assistant-learned-archive");
+      await expect(archive.getByText("Archive (2)",{exact:true})).toBeVisible();
+      await expect(page.getByTestId("assistant-learned-list")).toHaveCount(0);
+      await expect(page.getByTestId("assistant-fold")).toHaveCount(0);
+      await archive.locator(":scope > summary").click();
+      await expect(archive.getByText(longLearning,{exact:true})).toBeVisible();
+      await learningSection.evaluate(element => element.scrollIntoView({block:"center"}));
+      await page.screenshot({path:info.outputPath("all-archived.png"),animations:"disabled"});
+      await archive.locator(".assistant-source > summary").last().click();
+      await expect(archive.getByText(new RegExp("^\\- 2026-12-15.*When the report contains"))).toBeVisible();
+
     });
   });
 }
