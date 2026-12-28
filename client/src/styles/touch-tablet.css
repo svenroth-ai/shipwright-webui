@@ -15,11 +15,8 @@
      smaller pitch without covering their neighbours, so the row IS the touch area
      and its pitch is the compromise below. Decided by the operator.
    - text fields keep 16px (iOS zooms the page into a field below 16px) and their
-     44px height: a field cannot carry a pseudo-element. The ONE exception is the
-     chat's message field (mouse size, 14px): on iOS and iPadOS the focus zoom is
-     held off by maximum-scale=1 in the viewport meta while the field has the
-     focus (lib/iosViewport.ts). Fallback if a device still zooms: set the rule
-     below to 16px; the hook in ChatComposer is then unused.
+     44px height: a field cannot carry a pseudo-element. The chat field also
+     stays at 16px so zoom and native input work without viewport mutations.
    ============================================================================ */
 
 /* ── pills: Triage tiles, Inbox and Board filter pills ───────────────────── */
@@ -109,7 +106,7 @@ html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) 
    row is the touch area. Their ::before is the selected row's accent bar (mission-record.css). */
 
 /* ── chat: the message field (the one exception to the 16px floor) ───────── */
-html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .chat-pane .chat-input { font-size: 14px !important; }
+html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) .chat-pane .chat-input { font-size: 16px !important; }
 
 /* ── Info panel: the line under the Remote Control switch and its action ──── */
 html[data-input="touch"]:not([data-width="compact"]):not([data-screen="phone"]) [data-testid="env-rc-note"] { font-size: 12px; }

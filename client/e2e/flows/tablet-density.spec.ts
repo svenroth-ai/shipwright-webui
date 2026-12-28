@@ -139,13 +139,13 @@ test.describe("task page", () => {
 
 test.describe("chat", () => {
   // @covers FR-01.86
-  test("the message field is 14px, send and stop end the bottom row of the message box", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+  test("the message field is 16px, send and stop end the bottom row of the message box", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
     test.setTimeout(90_000);
     await withChatTask(request, "Density chat", true, async (taskId) => {
       await page.setViewportSize(TABLET);
       await openChat(page, taskId);
       const field = page.getByTestId("chat-input");
-      expect(await field.evaluate((el) => getComputedStyle(el).fontSize)).toBe("14px");
+      expect(await field.evaluate((el) => getComputedStyle(el).fontSize)).toBe("16px");
       await say(page, "hello");
       await idle(page);
       await expectActionsInBar(page, "chat-send");
@@ -200,7 +200,7 @@ test.describe("chat", () => {
 test.describe("iPad", () => {
   test.use({ userAgent: IPAD_UA });
   // @covers FR-01.86
-  test("the message field holds off focus zoom only while it has the focus", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
+  test("the message field preserves the viewport zoom settings while focused", { tag: ["@FR-01.86"] }, async ({ page, request }) => {
     test.setTimeout(90_000);
     await withChatTask(request, "Density zoom", true, async (taskId) => {
       await page.setViewportSize(TABLET);
@@ -209,7 +209,7 @@ test.describe("iPad", () => {
       const original = await meta.getAttribute("content");
       expect(original).not.toContain("maximum-scale");
       await page.getByTestId("chat-input").focus();
-      await expect(meta).toHaveAttribute("content", /maximum-scale=1$/);
+      await expect(meta).toHaveAttribute("content", original!);
       await page.getByTestId("chat-input").blur();
       await expect(meta).toHaveAttribute("content", original!);
     });

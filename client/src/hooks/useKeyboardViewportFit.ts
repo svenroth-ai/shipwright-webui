@@ -43,7 +43,8 @@ export function computeKeyboardFit(
 ): FitState {
   // Pinch-zoom also shrinks visualViewport.height (innerHeight / scale) — that
   // is not a keyboard, so only an unzoomed visual viewport can report one.
-  const open = scale <= 1.01 && layoutHeight - vvHeight >= KEYBOARD_MIN_PX;
+  const valid = Number.isFinite(vvHeight) && vvHeight > 0 && Number.isFinite(vvOffsetTop) && Number.isFinite(layoutHeight) && layoutHeight > 0;
+  const open = valid && scale <= 1.01 && layoutHeight - vvHeight >= KEYBOARD_MIN_PX;
   return {
     open,
     terminal: open && terminalFocused,
@@ -98,11 +99,17 @@ export function useKeyboardViewportFit(): void {
     vv.addEventListener('scroll', apply);
     document.addEventListener('focusin', apply);
     document.addEventListener('focusout', apply);
+    window.addEventListener('resize', apply);
+    window.addEventListener('pageshow', apply);
+    document.addEventListener('visibilitychange', apply);
     return () => {
       vv.removeEventListener('resize', apply);
       vv.removeEventListener('scroll', apply);
       document.removeEventListener('focusin', apply);
       document.removeEventListener('focusout', apply);
+      window.removeEventListener('resize', apply);
+      window.removeEventListener('pageshow', apply);
+      document.removeEventListener('visibilitychange', apply);
       root.style.removeProperty('--app-vh');
       root.style.removeProperty('--app-top');
       root.style.removeProperty('--app-bottom');

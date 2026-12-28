@@ -1358,3 +1358,12 @@ part, saves the broken original as `~/.claude.json.corrupt-<timestamp>.bak`
 It is best-effort and never blocks the deploy; if the file is too
 damaged to salvage safely it is left untouched: restore it from a
 `.bak`, or just let the Claude CLI recreate it.
+
+
+### Dictation in chats
+
+Open **Settings > Dictation** and enable dictation. Local Whisper is the default provider and runs on the Command Center host. OpenAI cloud is optional and must be selected explicitly; it sends audio and selected language context to OpenAI and can incur charges. The host must have a working local model or cloud configuration. Settings shows the readiness status; no automatic provider fallback occurs.
+
+Choose spoken and written language, including German (Switzerland), and your editing preference. Add special terms and spoken-to-written corrections for names or technical vocabulary. Translation and advanced local editing require a compatible local editor.
+
+In an active chat, tap the microphone beside Send, speak, then tap Stop recording. The text appears in your unsent message, which you can edit and send yourself. Dictation never sends a message. Recordings are limited to two minutes. If transcription fails, you can retry or discard the temporary recording while staying in the chat. In native Codex terminal tasks, dictate into the editable preview and choose Copy before pasting where you want it.

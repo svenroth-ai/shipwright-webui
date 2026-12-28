@@ -189,6 +189,8 @@ function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCr
         {permission && <ChatPermissionCard item={permission} ready={ready} onDecide={(id, decision, remember) => act({ type: "permission", id, decision, ...(remember ? { remember: true } : {}) })} />}
         <ChatComposer
           draft={draft}
+          dictationScope={taskId}
+          dictationActive={active && !closedTask && !creatorInputDisabled}
           creator={creator}
           meta={state.meta}
           commands={state.commands}

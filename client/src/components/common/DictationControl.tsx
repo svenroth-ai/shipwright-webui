@@ -1,0 +1,165 @@
+import { useEffect, useRef, useState } from "react";
+import { Mic, Square, X } from "lucide-react";
+import { canRecordDictation, transcribeDictation, useDictationAvailability } from "../../lib/dictationApi";
+
+const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_SECONDS = 120;
+const MAX_WAIT = 200_000;
+const FORMATS = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/wav"];
+
+export function DictationControl({ active = true, onText, onStart }: { active?: boolean; onText: (text: string) => void; onStart?: () => void }) {
+  const view = useDictationAvailability(active);
+  const [state, setState] = useState<"idle" | "requesting" | "recording" | "processing" | "failed">("idle");
+  const [error, setError] = useState("");
+  const [seconds, setSeconds] = useState(0);
+  const [level, setLevel] = useState(0);
+  const meter = useRef<{ context: AudioContext; analyser: AnalyserNode; samples: Uint8Array<ArrayBuffer> } | undefined>(undefined);
+  const recorder = useRef<MediaRecorder | undefined>(undefined);
+  const clip = useRef<{ data: Blob; revision: string; text?: string } | undefined>(undefined);
+  const attempt = useRef(0);
+  const controller = useRef<AbortController | undefined>(undefined);
+  const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const callback = useRef(onText);
+  callback.current = onText;
+
+  function releaseMeter() {
+    const audio = meter.current;
+    meter.current = undefined;
+    if (audio) void audio.context.close().catch(() => undefined);
+  }
+  function release() {
+    releaseMeter();
+    const rec = recorder.current;
+    recorder.current = undefined;
+    rec?.stream.getTracks().forEach(track => track.stop());
+    if (rec?.state !== "inactive") rec?.stop();
+    clearTimeout(timeout.current);
+    controller.current?.abort();
+  }
+  function cancel() {
+    attempt.current++;
+    release();
+    clip.current = undefined;
+    setState("idle");
+    setError("");
+  }
+  useEffect(() => () => { attempt.current++; release(); clip.current = undefined; }, []);
+  useEffect(() => { if (!active) cancel(); }, [active]);
+
+  async function transcribe() {
+    const captured = clip.current;
+    if (!captured) return;
+    if (captured.text === undefined && (!view?.settings.enabled || !view.ready || view.revision !== captured.revision)) {
+      setError("Dictation settings changed. Discard this recording and record again.");
+      setState("failed");
+      return;
+    }
+    const id = ++attempt.current;
+    const abort = new AbortController();
+    controller.current = abort;
+    setState("processing");
+    setError("");
+    timeout.current = setTimeout(() => abort.abort(), MAX_WAIT);
+    try {
+      const text = captured.text ?? await transcribeDictation(captured.data, captured.revision, abort.signal);
+      captured.text = text;
+      if (id !== attempt.current) return;
+      if (!text.trim()) throw new Error("No speech was recognised. Try again or discard the recording.");
+      callback.current(text);
+      clip.current = undefined;
+      setState("idle");
+    } catch (cause) {
+      if (id !== attempt.current) return;
+      setError(abort.signal.aborted ? "Transcription timed out. Retry or discard the recording." : cause instanceof Error ? cause.message : "Transcription failed. Try again.");
+      setState("failed");
+    } finally {
+      if (id === attempt.current) clearTimeout(timeout.current);
+    }
+  }
+
+  async function start() {
+    if (!view?.settings.enabled || !view.ready) return;
+    const revision = view.revision;
+    const id = ++attempt.current;
+    onStart?.();
+    setError("");
+    setState("requesting");
+    setSeconds(0);
+    let stream: MediaStream | undefined;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (id !== attempt.current) { stream.getTracks().forEach(track => track.stop()); return; }
+      const format = FORMATS.find(value => MediaRecorder.isTypeSupported(value));
+      const rec = new MediaRecorder(stream, format ? { mimeType: format } : undefined);
+      recorder.current = rec;
+      const chunks: Blob[] = [];
+      let bytes = 0;
+      rec.ondataavailable = event => {
+        if (id !== attempt.current || !event.data.size) return;
+        bytes += event.data.size;
+        if (bytes <= MAX_BYTES) chunks.push(event.data);
+        else {
+          cancel();
+          setError("Recording is too large. Try a shorter dictation.");
+        }
+      };
+      rec.onerror = () => { if (id === attempt.current) { cancel(); setError("Recording failed. Try again."); } };
+      rec.onstop = () => {
+        stream?.getTracks().forEach(track => track.stop());
+        releaseMeter();
+        if (id !== attempt.current) return;
+        recorder.current = undefined;
+        const data = new Blob(chunks, { type: rec.mimeType || chunks[0]?.type });
+        if (!data.size) { setState("idle"); setError("No audio was recorded. Try again."); return; }
+        clip.current = { data, revision };
+        void transcribe();
+      };
+      rec.start(1000);
+      try {
+        const context = new AudioContext();
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 256;
+        context.createMediaStreamSource(stream).connect(analyser);
+        meter.current = { context, analyser, samples: new Uint8Array(analyser.fftSize) };
+        void context.resume().catch(() => undefined);
+      } catch { /* A meter is optional; recording still works. */ }
+      setState("recording");
+    } catch {
+      stream?.getTracks().forEach(track => track.stop());
+      if (id !== attempt.current) return;
+      setState("idle");
+      setError("Microphone unavailable. Check browser permission and try again.");
+    }
+  }
+  function stop() {
+    const rec = recorder.current;
+    if (rec?.state === "recording") rec.stop();
+  }
+  useEffect(() => {
+    if (state !== "recording") return;
+    const started = Date.now();
+    const interval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - started) / 1000);
+      setSeconds(elapsed);
+      const audio = meter.current;
+      if (audio) {
+        audio.analyser.getByteTimeDomainData(audio.samples);
+        const energy = audio.samples.reduce((sum, value) => sum + (value - 128) ** 2, 0);
+        setLevel(Math.min(100, Math.sqrt(energy / audio.samples.length) * 3));
+      }
+      if (elapsed >= MAX_SECONDS) stop();
+    }, 250);
+    return () => clearInterval(interval);
+  }, [state]);
+
+  if (!active || (!canRecordDictation() && state === "idle") || (!view?.settings.enabled && state === "idle" && !error) || (!view?.ready && state === "idle" && !error)) return null;
+  return <div className="dictation-control" data-state={state}>
+    {state === "idle" && view?.ready && view.settings.enabled && <button type="button" className="chat-icon-btn" aria-label="Dictate message" title="Dictate message" onClick={() => { void start(); }}><Mic size={17} aria-hidden="true" /></button>}
+    {state === "recording" && <><span className="dictation-meter" aria-hidden="true"><span style={{ width: `${level}%` }} /></span><span role="status" className="dictation-elapsed">Recording {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span><button type="button" className="chat-icon-btn" aria-label="Stop recording" onClick={stop}><Square size={15} aria-hidden="true" /></button></>}
+    {state === "requesting" && <span role="status">Opening microphone…</span>}
+    {state === "processing" && <span role="status">Transcribing…</span>}
+    {state === "failed" && <button type="button" className="chat-notice-btn" onClick={() => { void transcribe(); }}>Retry</button>}
+    {state !== "idle" && <button type="button" className="chat-icon-btn" aria-label="Discard recording" onClick={cancel}><X size={16} aria-hidden="true" /></button>}
+    {error && <span role="alert" className="dictation-error">{error}</span>}
+  </div>;
+}
