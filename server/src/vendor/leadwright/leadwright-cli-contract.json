@@ -2783,6 +2783,95 @@
               {
                 "type": "object",
                 "properties": {
+                  "steps": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                        },
+                        "transform": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 4096,
+                              "pattern": "=>",
+                              "description": "One JavaScript arrow expression (input, config) => string. Return text. No function declarations or calls outside the expression."
+                            },
+                            "tests": {
+                              "minItems": 2,
+                              "maxItems": 6,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "input": {
+                                    "type": "string",
+                                    "maxLength": 1024
+                                  },
+                                  "expected": {
+                                    "type": "string",
+                                    "maxLength": 1024
+                                  }
+                                },
+                                "required": [
+                                  "input",
+                                  "expected"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "tests"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "config": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,39}$"
+                          },
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 500
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "transform",
+                        "config"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "archivedLines": {
+                    "maxItems": 4096,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
                   "workspace": {
                     "type": "object",
                     "properties": {
@@ -3050,6 +3139,9 @@
                         },
                         "unresolved": {
                           "type": "boolean"
+                        },
+                        "incorporated": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -3293,6 +3385,87 @@
                           "config"
                         ],
                         "additionalProperties": false
+                      },
+                      "steps": {
+                        "minItems": 1,
+                        "maxItems": 8,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                            },
+                            "transform": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 4096,
+                                  "pattern": "=>",
+                                  "description": "One JavaScript arrow expression (input, config) => string. Return text. No function declarations or calls outside the expression."
+                                },
+                                "tests": {
+                                  "minItems": 2,
+                                  "maxItems": 6,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "input": {
+                                        "type": "string",
+                                        "maxLength": 1024
+                                      },
+                                      "expected": {
+                                        "type": "string",
+                                        "maxLength": 1024
+                                      }
+                                    },
+                                    "required": [
+                                      "input",
+                                      "expected"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "tests"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "config": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,39}$"
+                              },
+                              "additionalProperties": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "transform",
+                            "config"
+                          ],
+                          "additionalProperties": false
+                        }
                       }
                     },
                     "required": [
@@ -4397,6 +4570,9 @@
                 },
                 "folded": {
                   "type": "boolean"
+                },
+                "archivedBy": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -4538,6 +4714,9 @@
                 },
                 "folded": {
                   "type": "boolean"
+                },
+                "archivedBy": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -4636,6 +4815,9 @@
                 },
                 "folded": {
                   "type": "boolean"
+                },
+                "archivedBy": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -4734,6 +4916,9 @@
                 },
                 "folded": {
                   "type": "boolean"
+                },
+                "archivedBy": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -4790,6 +4975,9 @@
                 },
                 "folded": {
                   "type": "boolean"
+                },
+                "archivedBy": {
+                  "type": "string"
                 }
               },
               "required": [
