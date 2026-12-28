@@ -149,7 +149,7 @@ export function ChatFeed({ items, running, loading, ready, active, place, livePl
   }, [place, active]);
   // The one status line (R-7): while a turn runs or a compaction does, except while the turn waits for an answer to an inline card.
   const showWorking = !pendingPermission(items) && (!!loading || running || compacting === true) && (compacting === true || !waitsForCard(items));
-  const centered = showWorking && !older?.pages.length && !items.some(item => item.kind === "assistant_text" && item.text.trim());
+  const centered = showWorking && loading?.id === "chat-connecting" && items.length === 0 && !older?.pages.length;
 
   // The group whose step the status line names stays out of the feed (the block shows it); a card waiting for the user never counts, and without a status line nothing is hidden.
   const hiddenKey = showWorking ? [...rows].reverse().find((r) => r.type === "activity" && r.items.some((i) => (i.kind === "tool" && i.status === "running" && i.task === undefined && !CARD_TOOLS.has(i.name)) || (i.kind === "thinking" && !i.done)) && (stepBeside || !r.items.some((i) => i.id === selected)))?.key : undefined;

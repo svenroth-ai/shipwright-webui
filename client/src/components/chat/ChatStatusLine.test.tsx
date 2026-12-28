@@ -208,13 +208,15 @@ describe("the status line without motion", () => {
 });
 
 // @covers FR-01.86
-it("centres initial loading and the first turn, then places the one indicator after conversation rows", () => {
+it("centres only initial connection and pins the first turn above the composer", () => {
   const { rerender } = render(feed([], { running: false, loading: { text: "Connecting…", id: "chat-connecting" } }));
   expect(screen.getByTestId("chat-live")).toHaveAttribute("data-centered");
   expect(screen.getByTestId("chat-connecting")).toHaveTextContent("Connecting");
   expect(screen.queryByTestId("chat-empty")).toBeNull();
+  rerender(feed([], { running: false, loading: { text: "Starting…", id: "chat-starting" } }));
+  expect(screen.getByTestId("chat-live")).not.toHaveAttribute("data-centered");
   rerender(feed([user]));
-  expect(screen.getByTestId("chat-live")).toHaveAttribute("data-centered");
+  expect(screen.getByTestId("chat-live")).not.toHaveAttribute("data-centered");
   const replied: ChatItem = {kind:"assistant_text",id:"reply",text:"Here is an answer.",done:true};
   rerender(feed([user,replied]));
   expect(screen.getByTestId("chat-live")).not.toHaveAttribute("data-centered");
