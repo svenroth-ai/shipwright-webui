@@ -140,6 +140,9 @@ describe("work/review browser wire contract", () => {
       truncated: false,
     };
     expect(workView(work)).toEqual(work);
+    expect(workView({ ...work, planCurrent: false })).toEqual({ ...work, planCurrent: false });
+    expect(workView({ ...work, planCurrent: true })).toEqual({ ...work, planCurrent: true });
+    expect(workView({ ...work, planCurrent: "false" })).toBeNull();
     expect(
       workView({ ...work, runs: [{ ...run, steps: [{ ...run.steps[0], status: "unknown" }] }] }),
     ).toBeNull();

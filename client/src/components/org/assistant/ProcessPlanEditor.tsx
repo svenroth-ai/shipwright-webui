@@ -65,6 +65,22 @@ export function PlanEditor({
         ? []
         : filter.split(",").map((value) => value.trim().toLowerCase().replace(/^\./, "")),
   }));
+  const missingCapability = payload.some(
+    (step) =>
+      !options.some(
+        (option) =>
+          option.assistant === step.assistant &&
+          option.capability === step.capability &&
+          option.role === step.role,
+      ),
+  );
+  const invalidFilters = payload.some(
+    (step) =>
+      step.scope !== "all" &&
+      (step.values.length > 32 ||
+        new Set(step.values).size !== step.values.length ||
+        !step.values.every((value) => /^[a-z0-9][a-z0-9_-]{0,39}$/.test(value))),
+  );
   const valid =
     steps.length === 0 ||
     (steps.length >= 2 &&
@@ -83,21 +99,20 @@ export function PlanEditor({
           ((step.role === "check" || step.role === "advice") &&
             (step.assistant !== view.id || (index === 1 && step.role === "check"))),
       ) &&
-      payload.every((step) =>
-        options.some(
-          (option) =>
-            option.assistant === step.assistant &&
-            option.capability === step.capability &&
-            option.role === step.role,
-        ),
-      ) &&
-      payload.every(
-        (step) =>
-          step.scope === "all" ||
-          (step.values.length <= 32 &&
-            new Set(step.values).size === step.values.length &&
-            step.values.every((value) => /^[a-z0-9][a-z0-9_-]{0,39}$/.test(value))),
-      ));
+      !missingCapability &&
+      !invalidFilters);
+  const guidance =
+    !options.some((option) => option.role === "create") && steps[0]?.role !== "create"
+      ? "No eligible creator. Check skill capabilities and communication access."
+      : !options.some((option) => option.role === "final")
+        ? "The configured approver is unavailable. Check Approved by, stage and communication access."
+        : missingCapability
+          ? "A selected capability is unavailable. Remove that step and choose an available one."
+          : invalidFilters
+            ? "Enter unique file extensions or result types, separated by commas."
+            : !valid
+              ? "Complete the creation and final decision steps before saving."
+              : undefined;
   const cache = useQueryClient();
   const save = useMutation({
     mutationFn: () => saveWorkPlan(view.id, rev, payload),
@@ -194,51 +209,58 @@ export function PlanEditor({
         ))}
       </ol>
       {adding ? (
-        <label className="work-select">
-          Choose a step
-          <select
-            autoFocus
-            value=""
-            onChange={(e) => {
-              const option = allowed.find((row) => optionKey(row) === e.target.value);
-              if (!option) return;
-              const step = {
-                assistant: option.assistant,
-                capability: option.capability,
-                role: option.role,
-                scope: option.scope,
-                values: option.values,
-                filter: option.filter,
-              };
-              setSteps((rows) => {
-                const finalIndex = rows.findIndex((row) => row.role === "final");
-                const position =
-                  rows[0]?.role !== "create"
-                    ? 0
-                    : step.assistant === view.id
-                      ? 1
-                      : finalIndex < 0
-                        ? rows.length
-                        : finalIndex;
-                return [...rows.slice(0, position), step, ...rows.slice(position)];
-              });
-              setAdding(false);
-            }}
-          >
-            <option value="">Select assistant and capability</option>
-            {Object.entries(roles).map(([role, label]) => (
-              <optgroup key={role} label={role === "final" ? finalLabel : label}>
-                {allowed.map((option) =>
-                  option.role === role ? (
-                    <option key={optionKey(option)} value={optionKey(option)}>
-                      {option.label}
-                    </option>
-                  ) : null,
-                )}
-              </optgroup>
-            ))}
-          </select>
-        </label>
+        <div className="work-plan-chooser">
+          <label className="work-select">
+            Choose a step
+            <select
+              autoFocus
+              value=""
+              onChange={(e) => {
+                const option = allowed.find((row) => optionKey(row) === e.target.value);
+                if (!option) return;
+                const step = {
+                  assistant: option.assistant,
+                  capability: option.capability,
+                  role: option.role,
+                  scope: option.scope,
+                  values: option.values,
+                  filter: option.filter,
+                };
+                setSteps((rows) => {
+                  const finalIndex = rows.findIndex((row) => row.role === "final");
+                  const position =
+                    rows[0]?.role !== "create"
+                      ? 0
+                      : step.assistant === view.id
+                        ? 1
+                        : finalIndex < 0
+                          ? rows.length
+                          : finalIndex;
+                  return [...rows.slice(0, position), step, ...rows.slice(position)];
+                });
+                setAdding(false);
+              }}
+            >
+              <option value="">Select assistant and capability</option>
+              {Object.entries(roles)
+                .filter(([role]) => allowed.some((option) => option.role === role))
+                .map(([role, label]) => (
+                  <optgroup key={role} label={role === "final" ? finalLabel : label}>
+                    {allowed.map((option) =>
+                      option.role === role ? (
+                        <option key={optionKey(option)} value={optionKey(option)}>
+                          {option.label}
+                        </option>
+                      ) : null,
+                    )}
+                  </optgroup>
+                ))}
+            </select>
+          </label>
+          <button type="button" className="ax-btn2" onClick={() => setAdding(false)}>
+            Close chooser
+          </button>
+        </div>
       ) : (
         <button
           type="button"
@@ -249,8 +271,10 @@ export function PlanEditor({
           <Plus size={19} strokeWidth={2.8} /> Add step
         </button>
       )}
-      {!valid && (
-        <p className="work-muted">Complete the first creation and final decision steps before saving.</p>
+      {guidance && (
+        <p className="work-muted" role="status">
+          {guidance}
+        </p>
       )}
       {save.isError && (
         <p role="alert">

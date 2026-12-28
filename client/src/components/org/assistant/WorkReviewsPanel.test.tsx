@@ -100,8 +100,16 @@ const work: WorkSnapshot = {
   ],
   workPlan: [first, final],
   capabilities: [
-    { assistant: "writer", skill: "writer", capabilities: [{ id: "draft", name: "Draft" }] },
-    { assistant: "designer", skill: "design", capabilities: [{ id: "inspect", name: "Inspect" }] },
+    {
+      assistant: "writer",
+      skill: "writer",
+      capabilities: [{ id: "draft", name: "Draft" }],
+    },
+    {
+      assistant: "designer",
+      skill: "design",
+      capabilities: [{ id: "inspect", name: "Inspect" }],
+    },
     {
       assistant: "you",
       skill: "operator",
@@ -147,7 +155,9 @@ describe("assistant work and reviews", () => {
     open();
     expect(screen.getByText("Current card review")).toBeVisible();
     expect(screen.getByRole("link", { name: "Review in Inbox" })).toBeVisible();
-    fireEvent.change(screen.getByLabelText("View version"), { target: { value: "v1" } });
+    fireEvent.change(screen.getByLabelText("View version"), {
+      target: { value: "v1" },
+    });
     expect(screen.queryByText("Current card review")).toBeNull();
     expect(screen.queryByRole("link", { name: "Review in Inbox" })).toBeNull();
     expect(screen.getByText("A later version replaced this submission.")).toBeVisible();
@@ -236,7 +246,9 @@ describe("assistant work and reviews", () => {
     expect(screen.getAllByRole("link", { name: "Open task" }).length).toBe(2);
     fireEvent.click(screen.getByText("Feedback"));
     expect(screen.getByText("Readable at both sizes")).toBeVisible();
-    fireEvent.change(screen.getByLabelText("Choose work"), { target: { value: "card" } });
+    fireEvent.change(screen.getByLabelText("Choose work"), {
+      target: { value: "card" },
+    });
     expect(screen.getByText("Version 2 · File matches this version")).toBeVisible();
   });
 
@@ -248,7 +260,16 @@ describe("assistant work and reviews", () => {
     fireEvent.click(screen.getByText("Check · Inspect"));
     const when = screen.getByLabelText("When");
     fireEvent.change(when, { target: { value: "extensions" } });
-    fireEvent.change(screen.getByLabelText("Values (comma-separated)"), { target: { value: ".svg, pdf" } });
+    fireEvent.change(screen.getByLabelText("Values (comma-separated)"), {
+      target: { value: "svg, svg" },
+    });
+    expect(
+      screen.getByText("Enter unique file extensions or result types, separated by commas."),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save process" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Values (comma-separated)"), {
+      target: { value: ".svg, pdf" },
+    });
     expect(screen.getByRole("button", { name: "Save process" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Save process" }));
     await waitFor(() =>
@@ -261,12 +282,48 @@ describe("assistant work and reviews", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save process" })).toBeNull());
   });
 
+  it("explains unavailable creators and missing final approvers and lets the user close the chooser", () => {
+    const { unmount } = open({ ...work, workPlan: [], capabilities: [] });
+    fireEvent.click(screen.getByRole("radio", { name: "Process" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit process" }));
+    expect(screen.getByText(/No eligible creator/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add step" })).toBeDisabled();
+    unmount();
+    open({
+      ...work,
+      workPlan: [first],
+      capabilities: work.capabilities?.filter((cap) => cap.assistant !== "you"),
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Process" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit process" }));
+    expect(screen.getByText(/configured approver is unavailable/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Add step" }));
+    expect(screen.queryByRole("group", { name: "Final decision" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close chooser" }));
+    expect(screen.getByText("Create · Draft")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save process" })).toBeDisabled();
+  });
   it("shows the planned next action before an output and opens the existing work activity", () => {
     open({ ...work, outputs: [], runs: [], assignments: [] });
     expect(screen.getByText("Ready for work")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "View planned process" }));
     expect(screen.getByText("Planned process")).toBeVisible();
   });
+  it("guides a stale planned process back to review and save", () => {
+    open({
+      ...work,
+      outputs: [],
+      runs: [],
+      assignments: [],
+      planCurrent: false,
+    });
+    expect(screen.queryByText("Ready for work")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Review planned process" }));
+    expect(screen.getByText(/A skill or process has changed/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Edit process" }));
+    expect(screen.getByRole("button", { name: "Save process" })).toBeEnabled();
+  });
+
   it("requires an explicit current digest when a shared reference changes", () => {
     const old = { name: "guide", sha256: "a".repeat(64) };
     const current = { name: "guide", sha256: "b".repeat(64) };

@@ -34,6 +34,11 @@ export function ProcessPlan({
           </button>
         )}
       </div>
+      {work.planCurrent === false && !editing && (
+        <p role="status" className="work-muted">
+          A skill or process has changed. Review the steps and save the process before starting work.
+        </p>
+      )}
       {editing ? (
         <PlanEditor
           view={view}

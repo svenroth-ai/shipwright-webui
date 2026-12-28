@@ -92,6 +92,7 @@ export interface WorkSnapshot {
   reviewRules: ReviewRule[];
   rev: number;
   workPlan?: ProcessStep[];
+  planCurrent?: boolean;
   capabilities?: ProcessCapability[];
   runs?: ProcessRun[];
 }

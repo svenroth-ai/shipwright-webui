@@ -79,3 +79,6 @@ html[data-input="touch"] .work-card details summary { min-height:44px; }
 .work-plan-rows details[open] .work-plan-chevron { transform:rotate(90deg); }
 
 .work-plan-editor { border:0; margin:0; padding:0; min-inline-size:0; }
+
+.work-plan-chooser { display:grid; gap:6px; }
+.work-plan-chooser > button { justify-self:end; }

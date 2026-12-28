@@ -45,7 +45,12 @@ export function reviewRulesView(value: unknown): ReviewRule[] | null {
         (row.scope === "all" ? row.values.length !== 0 : row.values.length === 0)
       )
         return null;
-      return { reviewer: row.reviewer, scope: row.scope, values: row.values, brief: row.brief.trim() };
+      return {
+        reviewer: row.reviewer,
+        scope: row.scope,
+        values: row.values,
+        brief: row.brief.trim(),
+      };
     },
     12,
   );
@@ -293,7 +298,12 @@ function processRun(value: unknown): ProcessRun | null {
   };
 }
 export function workView(value: unknown): Omit<WorkSnapshot, "reviewRules" | "rev" | "workPlan"> | null {
-  if (!record(value) || typeof value.truncated !== "boolean") return null;
+  if (
+    !record(value) ||
+    typeof value.truncated !== "boolean" ||
+    !optional(value.planCurrent, (v) => typeof v === "boolean")
+  )
+    return null;
   const assignments = list(value.assignments, assignmentView, 512),
     outputs = list(value.outputs, outputView, 512);
   if (
@@ -323,6 +333,7 @@ export function workView(value: unknown): Omit<WorkSnapshot, "reviewRules" | "re
     assignments,
     outputs,
     truncated: value.truncated,
+    ...(typeof value.planCurrent === "boolean" ? { planCurrent: value.planCurrent } : {}),
     ...(capabilities ? { capabilities } : {}),
     ...(runs ? { runs } : {}),
   };

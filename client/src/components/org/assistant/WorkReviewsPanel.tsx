@@ -72,7 +72,10 @@ export function WorkReviewsPanel({
           onChange={setTab}
           options={[
             { value: "current", label: "Current work" },
-            { value: "rules", label: work.workPlan !== undefined ? "Process" : "Review rules" },
+            {
+              value: "rules",
+              label: work.workPlan !== undefined ? "Process" : "Review rules",
+            },
           ]}
         />
       </div>
@@ -128,25 +131,40 @@ export function WorkReviewsPanel({
               !work.runs?.length &&
               (work.workPlan?.length ? (
                 <div className="work-process-plan">
-                  <strong>Ready for work</strong>
-                  <p>
-                    Give {view.name} a work brief in its next assistant session. Its recorded process and
-                    assignments will appear here as work progresses.
-                  </p>
-                  <button
-                    type="button"
-                    className="ax-btn2"
-                    onClick={() => {
-                      const target = document.getElementById("assistant-doing-now-section");
-                      target?.scrollIntoView({ block: "start" });
-                      target?.focus({ preventScroll: true });
-                    }}
-                  >
-                    See assistant activity
-                  </button>
-                  <button type="button" className="ax-btn2" onClick={() => setTab("rules")}>
-                    View planned process
-                  </button>
+                  {work.planCurrent === false ? (
+                    <>
+                      <strong>Review the planned process</strong>
+                      <p>
+                        A skill or process has changed. Review the steps and save the process before starting
+                        work.
+                      </p>
+                      <button type="button" className="ax-btn2" onClick={() => setTab("rules")}>
+                        Review planned process
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <strong>Ready for work</strong>
+                      <p>
+                        Give {view.name} a work brief in its next assistant session. Its recorded process and
+                        assignments will appear here as work progresses.
+                      </p>
+                      <button
+                        type="button"
+                        className="ax-btn2"
+                        onClick={() => {
+                          const target = document.getElementById("assistant-doing-now-section");
+                          target?.scrollIntoView({ block: "start" });
+                          target?.focus({ preventScroll: true });
+                        }}
+                      >
+                        See assistant activity
+                      </button>
+                      <button type="button" className="ax-btn2" onClick={() => setTab("rules")}>
+                        View planned process
+                      </button>
+                    </>
+                  )}
                 </div>
               ) : (
                 <p className="work-muted">No work has been recorded yet.</p>

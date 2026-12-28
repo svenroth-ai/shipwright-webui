@@ -48,7 +48,10 @@ export function registerWorkReviewsRoutes(app: Hono, deps: WorkReviewsDeps) {
     const args = ["work", "show", id];
     const slot = await limiter.run(`work:${id}`, () => run(deps.leadwrightCheckoutRoot, args, readOptions));
     if (!slot.ok) return c.json({ error: "leadwright_busy" }, 429);
-    if (slot.value.kind === "transport_failed" && slot.value.code === "command_unsupported")
+    if (
+      slot.value.kind === "not_configured" ||
+      (slot.value.kind === "transport_failed" && slot.value.code === "command_unsupported")
+    )
       return c.json({ error: "work_reviews_unavailable" }, 503);
     const result = answerCliOutcome(c, slot.value, args, (reply) => workView(reply.work), {
       checkId: false,
@@ -208,7 +211,10 @@ export function registerWorkReviewsRoutes(app: Hono, deps: WorkReviewsDeps) {
       run(deps.leadwrightCheckoutRoot, args, sharedOptions),
     );
     if (!slot.ok) return c.json({ error: "leadwright_busy" }, 429);
-    if (slot.value.kind === "transport_failed" && slot.value.code === "command_unsupported")
+    if (
+      slot.value.kind === "not_configured" ||
+      (slot.value.kind === "transport_failed" && slot.value.code === "command_unsupported")
+    )
       return c.json({ error: "shared_skills_unavailable" }, 503);
     const result = answerCliOutcome(c, slot.value, args, (reply) => sharedSkillView(reply.shared), {
       checkId: false,
