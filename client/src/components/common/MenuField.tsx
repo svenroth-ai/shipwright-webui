@@ -51,7 +51,7 @@ export function MenuField({
             // Radix restores focus asynchronously. A newly opened menu owns it now.
             onCloseAutoFocus={event => { if (menuIsOpen()) event.preventDefault(); }}
             aria-label={label}
-            className="z-[80] w-[var(--radix-dropdown-menu-trigger-width)] max-h-[min(60dvh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto overscroll-contain rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)] motion-safe:animate-[motion-fade-up_var(--motion-fast)_var(--ease-entrance)]"
+            className="z-[80] w-[var(--radix-dropdown-menu-trigger-width,min(20rem,90vw))] max-h-[min(60dvh,var(--radix-dropdown-menu-content-available-height,60dvh))] overflow-y-auto overscroll-contain rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)] motion-safe:animate-[motion-fade-up_var(--motion-fast)_var(--ease-entrance)]"
           >
             <DropdownMenu.RadioGroup value={value} onValueChange={next => { if (next !== value) onChange(next); }}>
               {options.map(option => (
