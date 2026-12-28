@@ -1,0 +1,204 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AssistantPageView } from "../../../lib/assistantApi";
+import { ApiError } from "../../../lib/externalApi";
+import { saveWorkPlan, type ProcessStep, type WorkSnapshot } from "../../../lib/workApi";
+import { WorkReviewsPanel } from "./WorkReviewsPanel";
+import { SharedSkillPicker } from "./SharedSkillPicker";
+
+vi.mock("../../../lib/workApi", async (original) => ({
+  ...(await original<typeof import("../../../lib/workApi")>()),
+  saveWorkPlan: vi.fn(),
+}));
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+const view: AssistantPageView = {
+  id: "planner",
+  rev: 7,
+  name: "Planner",
+  skill: "planner",
+  stage: "proposes",
+  status: "active",
+  approver: null,
+  manages: [],
+  reportsTo: null,
+  wake: { schedule: null, event: null, from: null },
+  output: "Card",
+  trustsApprover: false,
+  approvedInARow: null,
+  readRoots: [],
+  writeRoots: [],
+  budgetUsd: null,
+  finished: [],
+  finishedTotal: 0,
+  finishedError: null,
+};
+const at = "2026-12-28T12:00:00Z";
+const first: ProcessStep = {
+  assistant: "writer",
+  capability: "draft",
+  role: "create",
+  scope: "all",
+  values: [],
+};
+const second: ProcessStep = {
+  assistant: "designer",
+  capability: "inspect",
+  role: "check",
+  scope: "all",
+  values: [],
+};
+const final: ProcessStep = {
+  assistant: "you",
+  capability: "operator-decision",
+  role: "final",
+  scope: "all",
+  values: [],
+};
+const work: WorkSnapshot = {
+  rev: 7,
+  truncated: false,
+  reviewRules: [],
+  assignments: [],
+  outputs: [
+    {
+      id: "v1",
+      groupId: "card",
+      versionNumber: 1,
+      output: {
+        assistant: "planner",
+        name: "Card",
+        status: "proposed",
+        at,
+        version: { kind: "file", bytes: 2, sha256: "a".repeat(64) },
+      },
+      integrity: "changed",
+      reviews: [],
+      blocked: ["superseded"],
+    },
+    {
+      id: "v2",
+      groupId: "card",
+      versionNumber: 2,
+      output: {
+        assistant: "planner",
+        name: "Card",
+        status: "proposed",
+        at,
+        version: { kind: "file", bytes: 3, sha256: "b".repeat(64) },
+      },
+      integrity: "current",
+      reviews: [],
+      blocked: [],
+      itemId: "item",
+      next: "you",
+    },
+  ],
+  workPlan: [first, final],
+  capabilities: [
+    { assistant: "writer", skill: "writer", capabilities: [{ id: "draft", name: "Draft" }] },
+    { assistant: "designer", skill: "design", capabilities: [{ id: "inspect", name: "Inspect" }] },
+    {
+      assistant: "you",
+      skill: "operator",
+      capabilities: [{ id: "operator-decision", name: "Final decision" }],
+    },
+  ],
+  runs: [
+    {
+      id: "run",
+      owner: "planner",
+      at,
+      brief: "Current card review",
+      status: "open",
+      outputId: "v2",
+      steps: [
+        { ...first, status: "done" },
+        { ...final, status: "waiting" },
+      ],
+    },
+  ],
+};
+const names = (id: string) =>
+  ({ planner: "Planner", writer: "Writer", designer: "Designer", you: "You" })[id] ?? id;
+function open(snapshot = work) {
+  return render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <WorkReviewsPanel
+          view={view}
+          work={snapshot}
+          nameOf={names}
+          finalLabel="Final decision"
+          onEditRules={vi.fn()}
+        />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+// @covers FR-01.87
+describe("assistant work and reviews", () => {
+  it("switches version history without borrowing another version's recorded process or approval action", () => {
+    open();
+    expect(screen.getByText("Current card review")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Review in Inbox" })).toBeVisible();
+    fireEvent.change(screen.getByLabelText("View version"), { target: { value: "v1" } });
+    expect(screen.queryByText("Current card review")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Review in Inbox" })).toBeNull();
+    expect(screen.getByText("A later version replaced this submission.")).toBeVisible();
+  });
+  it("adds a combined role and capability before final, and preserves draft on conflict", async () => {
+    vi.mocked(saveWorkPlan).mockRejectedValueOnce(new ApiError("conflict", 412, { error: "conflict" }));
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: "Process" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit process" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add step" }));
+    const choice = screen.getByLabelText("Choose a step");
+    const option = within(choice)
+      .getAllByRole<HTMLOptionElement>("option")
+      .find(
+        (row) =>
+          row.textContent === "Designer · Inspect" && row.parentElement?.getAttribute("label") === "Check",
+      )!;
+    fireEvent.change(choice, { target: { value: option.value } });
+    fireEvent.click(screen.getByRole("button", { name: "Save process" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("changed in another tab");
+    expect(saveWorkPlan).toHaveBeenCalledWith("planner", 7, [first, second, final]);
+    expect(screen.getByText("Check · Inspect")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save process" })).toBeDisabled();
+  });
+  it("shows the planned next action before an output and opens the existing work activity", () => {
+    open({ ...work, outputs: [], runs: [], assignments: [] });
+    expect(screen.getByText("Ready for work")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "View planned process" }));
+    expect(screen.getByText("Planned process")).toBeVisible();
+  });
+  it("requires an explicit current digest when a shared reference changes", () => {
+    const old = { name: "guide", sha256: "a".repeat(64) };
+    const current = { name: "guide", sha256: "b".repeat(64) };
+    const change = vi.fn();
+    render(
+      <SharedSkillPicker
+        ownSkill="own"
+        snapshot={{
+          available: [current, { name: "own", sha256: "c".repeat(64) }],
+          assigned: [{ ...old, status: "changed" }],
+          processOutline: [],
+          truncated: false,
+        }}
+        selected={[old]}
+        onChange={change}
+      />,
+    );
+    expect(screen.getByText(/Source changed/)).toBeVisible();
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Select current version" }));
+    expect(change).toHaveBeenCalledWith([current]);
+    expect(screen.queryByRole("option", { name: "own" })).toBeNull();
+  });
+});

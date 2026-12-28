@@ -111,9 +111,10 @@ export async function operatorCall<T>(
   args: string[],
   pick: (reply: LeadwrightCliReply) => T | null,
   life?: CliLifecycle,
+  requireVersion = false,
 ): Promise<Response> {
   const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
-  const outcome: LeadwrightCliOutcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(deps.sdkSessionsPath === undefined ? {} : { sdkSessionsPath: deps.sdkSessionsPath }), ...(life === undefined ? {} : { onClosed: life.onClosed }) });
+  const outcome: LeadwrightCliOutcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(deps.sdkSessionsPath === undefined ? {} : { sdkSessionsPath: deps.sdkSessionsPath }), ...(life === undefined ? {} : { onClosed: life.onClosed }), ...(requireVersion ? {requiredOutputVersion:1} : {}) });
   life?.onSettled(outcome);
   if (outcome.kind !== "ok") {
     const http = leadwrightCliHttp(outcome);
@@ -121,7 +122,8 @@ export async function operatorCall<T>(
     // A conflict's `current` (the record as it is now) and a validation's `problems` are Leadwright's raw state and
     // may name host paths; the buttons need neither (they re-read the list), so they stay on the server (WU 14D).
     const { current: _current, problems: _problems, ...body } = http.body;
-    return c.json(body, http.status);
+    const reason = outcome.kind === "refused" && outcome.reply.error?.reason === "output-version-changed" ? "output-version-changed" : undefined;
+    return c.json({...body,...(reason ? {reason} : {})}, http.status);
   }
   const value = pick(outcome.reply);
   if (value === null) {
@@ -191,8 +193,14 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
       const absent = requireLeadwright(c, deps);
       if (absent !== null) return absent;
       // `--if-match <rev>` (wake-session WU 5): Leadwright 3B answers a stale revision with `conflict` and changes nothing.
+      const state = readLeadwrightState(deps.leadsRoot,{openSync:deps.openSync});
+      if (!state.ok) {const failure = stateFailureResponse(state); return c.json(failure.body, failure.status);}
+      const item = state.state.items?.[id];
+      const outputDecision = !!item && ["output_approval", "assistant_approval", "assistant_rejection"].includes(item.kind);
+      if (outputDecision && state.state.outputsInvalid) return c.json({error:"leadwright_state_invalid"},502);
+      const versioned = !!(outputDecision && item?.ref && state.state.outputs?.[item.ref]?.version);
       const args = ["item", verb, id, ...(reason.value === undefined ? [] : [`--reason=${reason.value}`]), "--if-match", String(rev.value)];
-      return exclusive(c, `item:${id}`, (life) => operatorCall(c, deps, args, pickDecision(id, verb), life));
+      return exclusive(c, `item:${id}`, (life) => operatorCall(c, deps, args, pickDecision(id, verb), life,versioned));
     });
   decide("approve");
   decide("decline");
@@ -207,8 +215,12 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
     if (!reason.ok) return reason.response;
     const absent = requireLeadwright(c, deps);
     if (absent !== null) return absent;
+    const state=readLeadwrightState(deps.leadsRoot,{openSync:deps.openSync});
+    if (!state.ok) {const failure = stateFailureResponse(state); return c.json(failure.body, failure.status);}
+    if (state.state.outputsInvalid) return c.json({error:"leadwright_state_invalid"},502);
+    const versioned = !!state.state.outputs?.[id]?.version;
     const args = ["output", "confirm", id, ...(reason.value === undefined ? [] : [`--reason=${reason.value}`])];
-    return exclusive(c, `output:${id}`, (life) => operatorCall(c, deps, args, pickConfirm(id), life));
+    return exclusive(c, `output:${id}`, (life) => operatorCall(c, deps, args, pickConfirm(id), life,versioned));
   });
 
   const trust = (direction: "trust" | "trust-rejections") => app.post(`/api/org/leads/:leadId/${direction}`, guards, async (c) => {

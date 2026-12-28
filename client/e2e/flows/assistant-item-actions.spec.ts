@@ -103,3 +103,54 @@ test.describe("Assistant item actions (assistant-sessions WU 14D)", () => {
     await expect(page).toHaveURL(new RegExp(`/tasks/${TASK}\\?.*pane=terminal`));
   });
 });
+
+
+// @covers FR-01.87
+for (const [width,height,touch] of [[390,844,true],[1440,900,false]] as const) {
+  test.describe("Exact-version Inbox decision "+width,()=>{
+    test.use({viewport:{width,height},hasTouch:touch,isMobile:touch});
+    test.afterEach(()=>removeLeadsPath(LEADS_ROOT));
+    test("reviews current content, shows changed refusal and keeps the original item until an explicit new decision",async({page},info)=>{
+      removeLeadsPath(LEADS_ROOT);
+      writeState();
+      const version={kind:"file",sha256:"a".repeat(64),bytes:42};
+      let changed=false;
+      let approved=false;
+      await page.route("**/api/org/assistant-items",route=>route.fulfill({json:{items:approved?[]:[{
+        itemId:"item-1",rev:1,kind:"output_approval",assistantId:"planner",assistantName:"Content planner",
+        at:AT,reason:null,outputName:"Content plan, week 49",outputVersion:version,sessionTaskId:TASK,
+        messageText:null,messageToName:null,watcher:null,work:null,decidedBy:null,consentText:null,
+      }]}}));
+      await page.route("**/api/org/items/item-1/output-version",route=>route.fulfill({json:{integrity:changed?"changed":"current",usable:false,sha256:version.sha256}}));
+      const seen:unknown[]=[];
+      await page.route("**/api/org/items/item-1/approve",route=>{
+        seen.push(route.request().postDataJSON());
+        if(changed)return route.fulfill({status:412,json:{error:"conflict",reason:"output-version-changed"}});
+        approved=true;writeState("approved");
+        return route.fulfill({json:{id:"item-1",kind:"output_approval",state:"approved",result:"approved",outputStatus:"approved"}});
+      });
+      await page.goto("/inbox");
+      await page.getByTestId("inbox-assistant-item-title-item-1").click();
+      const detail=page.getByTestId("inbox-assistant-item-detail-item-1");
+      await expect(detail.getByText("The file matches the submitted version.")).toBeVisible();
+      await detail.getByText("The file matches the submitted version.").scrollIntoViewIfNeeded();
+      await page.screenshot({path:info.outputPath("output-version-current.png"),animations:"disabled"});
+      changed=true;
+      // File changes after the displayed check. The decision route must revalidate.
+      await detail.getByTestId("inbox-assistant-item-detail-actions-item-1-approve").click();
+      await expect(detail.getByText(/This version was not approved/)).toBeVisible();
+      await expect(detail.getByText("The file changed. A new submission is needed.")).toBeVisible();
+      await expect(detail.getByTestId("inbox-assistant-item-detail-actions-item-1-approve")).toBeDisabled();
+      expect(seen).toEqual([{rev:1}]);
+      await page.screenshot({path:info.outputPath("output-version-changed.png"),animations:"disabled"});
+      // A fresh page after restoring a verified synthetic fixture still requires an explicit decision.
+      changed=false;
+      await page.reload();
+      await page.getByTestId("inbox-assistant-item-title-item-1").click();
+      await expect(page.getByText("The file matches the submitted version.")).toBeVisible();
+      await page.getByTestId("inbox-assistant-item-detail-actions-item-1-approve").click();
+      await expect(page.getByTestId("inbox-assistant-item-item-1")).toHaveCount(0);
+      expect(seen).toEqual([{rev:1},{rev:1}]);
+    });
+  });
+}

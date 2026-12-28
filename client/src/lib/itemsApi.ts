@@ -16,6 +16,12 @@ import { decodeApiError } from "./externalApi";
 import { ORG_API } from "./orgApi";
 
 /** One open item of Leadwright's state file that waits for the operator (never `learning_fold`: the Inbox's fold reminder shows those). */
+export interface OutputVersionIdentity {
+  kind: "file" | "reference";
+  sha256: string;
+  bytes: number;
+}
+
 export interface AssistantItemView {
   itemId: string;
   /** Leadwright's item kind: output_approval, assistant_approval, watcher_answer, message, brake, interrupted, card_proposal, task_proposal. */
@@ -33,6 +39,8 @@ export interface AssistantItemView {
    * the item decides the output (`item approve` also confirms an assistant_approval), so the Inbox never needs it.
    */
   outputName: string | null;
+  /** Exact submitted identity, if this output has a version. */
+  outputVersion?: OutputVersionIdentity;
   /** The session the item came from (Discuss opens it); null when it came from a beat. */
   sessionTaskId: string | null;
   /**

@@ -27,6 +27,7 @@ export interface LeadwrightOutput {
   proposedBy?: string;
   reason?: string;
   taskId?: string;
+  version?: {kind:"file" | "reference";sha256:string;bytes:number};
 }
 
 export type OutputsSlice =

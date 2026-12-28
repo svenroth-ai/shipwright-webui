@@ -1,3 +1,4 @@
+import { sharedSkillRefs } from "../core/shared-skill-view.js";
 /*
  * routes/org-assistant-wizard.ts — the new-assistant wizard's routes
  * (assistant-sessions WU 9A, AS-13). Every Leadwright call goes through WU
@@ -88,7 +89,7 @@ export const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 /** The record fields the wizard sets; anything else is refused before the CLI runs. */
 export const WIZARD_RECORD_KEYS = new Set([
   "name", "skill", "reports_to", "stage", "wake", "output", "approver", "readRoots", "writeRoots", "budget",
-  "learnings_path", "max_concurrent_tasks", "model", "status", "observationSources", "protectedReadRoots", "watcherFocus",
+  "learnings_path", "max_concurrent_tasks", "model", "status", "observationSources", "protectedReadRoots", "watcherFocus", "sharedSkills",
 ]);
 const MAX_RECORD_CHARS = 32 * 1024;
 /** `skill check` runs the skill's own tests in `control.py check` (Leadwright allows it 120 s). */
@@ -302,11 +303,13 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
     const watcher = body?.watcher === true;
     const extra = Object.keys(record).filter((k) => !WIZARD_RECORD_KEYS.has(k) || (!watcher && k === "watcherFocus"));
     if (extra.length > 0) return c.json({ error: "invalid_record", fields: extra.slice(0, 10) }, 400);
+    const shared=(record as Record<string,unknown>).sharedSkills;
+    if(shared !== undefined && (watcher || !sharedSkillRefs(shared))) return c.json({error:"invalid_shared_skills"},400);
     if (JSON.stringify(record).length > MAX_RECORD_CHARS) return c.json({ error: "record_too_large" }, 413);
     const broken = brokenState(c);
     if (broken) return broken;
     const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, ["state", watcher ? "create-watcher" : "create", id], { ...operatorOptions, input: { record },
-      ...(watcher ? { requiredCommandUsage: "state create-watcher <id> --stdin" } : {}) });
+      ...(watcher ? { requiredCommandUsage: "state create-watcher <id> --stdin" } : {}), ...(shared !== undefined ? { requiredSharedSkillsVersion:1 } : {}) });
     const created = (reply: Parameters<typeof assistantCreatedView>[0]) => {
       const assistant = assistantCreatedView(reply);
       return assistant?.id === id && (!watcher || assistant.stage === "watches") ? assistant : null;

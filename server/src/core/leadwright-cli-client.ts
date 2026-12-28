@@ -105,7 +105,7 @@ export { leadwrightChildEnv };
  */
 export function expectedCommand(args: string[]): string {
   const [group, sub, verb] = args;
-  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "item", "message", "inbox", "wake", "observation", "daemon", "setup"].includes(group)) return group;
+  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "item", "message", "inbox", "wake", "observation", "daemon", "setup", "work"].includes(group)) return group;
   // `state trust set|clear <id> ...` answers for the full three-word command (WU 6).
   if (group === "state" && (sub === "trust" || sub === "trust-rejections") && (args[2] === "set" || args[2] === "clear")) return `state ${sub} ${args[2]}`;
   if (group === "skill" && sub === "check-task" && verb !== undefined && !verb.startsWith("-")) return `skill check-task ${verb}`;
@@ -245,6 +245,10 @@ export interface RunLeadwrightOperatorCliOptions extends RunLeadwrightCliOptions
   requiredCreatorChatVersion?: number;
   requiredCreatorConversationVersion?: number;
   requiredCreatorWorkspaceVersion?: number;
+  requiredWorkReviewsVersion?: number;
+  requiredSharedSkillsVersion?: number;
+  requiredOutputVersion?: number;
+  requiredWorkPlanVersion?: number;
   /** Internal caller cancellation before the authenticated CLI dispatch. */
   beforeDispatch?: () => boolean;
 }
@@ -290,6 +294,17 @@ export async function runLeadwrightOperatorCli(
   if (options.requiredCreatorWorkspaceVersion !== undefined && contract.reply.creatorWorkspaceVersion !== options.requiredCreatorWorkspaceVersion) {
     options.onClosed?.();
     return { kind: "transport_failed", code: "command_unsupported", reason: "The installed Leadwright CLI does not support skill authoring workspaces.", outcomeUnknown: false };
+  }
+  for (const [required, actual] of [
+    [options.requiredWorkReviewsVersion, contract.reply.workReviewsVersion],
+    [options.requiredSharedSkillsVersion, contract.reply.sharedSkillsVersion],
+    [options.requiredOutputVersion, contract.reply.outputVersion],
+    [options.requiredWorkPlanVersion, contract.reply.workPlanVersion],
+  ]) {
+    if (required !== undefined && actual !== required) {
+      options.onClosed?.();
+      return { kind: "transport_failed", code: "command_unsupported", reason: "The installed Leadwright CLI does not support this feature.", outcomeUnknown: false };
+    }
   }
   const secretDeps: OperatorSecretDeps = { ...options.secretDeps };
   if (secretDeps.env === undefined && options.leadsRoot !== undefined) {

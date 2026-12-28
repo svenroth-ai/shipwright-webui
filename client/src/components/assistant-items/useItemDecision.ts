@@ -113,6 +113,9 @@ export function useItemDecision(item: AssistantItemView) {
         qc.invalidateQueries({ queryKey: assistantKeys.page(item.assistantId) }),
         // An approved held message is delivered: its state on both assistants' pages changes (WU 7).
         qc.invalidateQueries({ queryKey: itemKeys.allMessages }),
+        // A reviewer, lead and final approver can share this output or assignment.
+        qc.invalidateQueries({ queryKey: ["assistant-work"] }),
+        qc.invalidateQueries({ queryKey: ["item-output-version", item.itemId] }),
       ]),
   });
 

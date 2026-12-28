@@ -71,6 +71,8 @@ interface Props {
   declineAs?: "popover" | "dialog";
   /** The row shows the notes itself (always visible); Approve points at this one. */
   noteId?: string;
+  /** A known/pending version check in the item details prevents a blind approval. */
+  approvalBlocked?: boolean;
   /** Told while a decline form is open here: it shows the error, the row does not repeat it. */
   onDeclineOpenChange?: (open: boolean) => void;
 }
@@ -84,7 +86,7 @@ function OwnDecision(props: Omit<Props, "decision">) {
   return <ItemActions {...props} decision={useItemDecision(props.item)} />;
 }
 
-function ItemActions({ item, tone, testIdBase, decision: d, declineAs = "popover", noteId: externalNoteId, onDeclineOpenChange }: Props & { decision: ItemDecision }) {
+function ItemActions({ item, tone, testIdBase, decision: d, declineAs = "popover", noteId: externalNoteId, onDeclineOpenChange, approvalBlocked }: Props & { decision: ItemDecision }) {
   const look = LOOK[tone];
   const seeDecline = useSeeDecline(item);
   const discuss = useDiscuss(item);
@@ -136,7 +138,7 @@ function ItemActions({ item, tone, testIdBase, decision: d, declineAs = "popover
         <button
           type="button"
           className={rejection ? `${look.secondary} btn-outline--danger` : look.primary}
-          disabled={d.pending || d.held || !canApprove(item)}
+          disabled={d.pending || d.held || approvalBlocked || !canApprove(item)}
           aria-describedby={note !== null ? noteId : undefined}
           aria-label={label === "Approve" || rejection ? undefined : `Approve: ${label}`}
           onClick={action.act}

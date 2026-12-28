@@ -531,3 +531,31 @@ assistants, permissions and stages do not change.
 
 See [Claude Code skills](https://code.claude.com/docs/en/skills) and the
 [CLI tool restrictions](https://code.claude.com/docs/en/cli-reference).
+
+## Follow work and reviews
+
+Open the assistant's **Work & reviews**. **Current work** shows the recorded
+output version, its reviews, the next decision and individual assignments,
+including parallel work. Choose an earlier version to see its history.
+An approval applies to the submitted version. If a file changes, submit a
+new version and repeat any required checks. A reference records a label
+without verifying file contents. Final decisions still use the Inbox.
+
+In **Review rules**, choose the required reviewer, what it should check and
+which outputs the rule covers. Reviewers need the appropriate communication
+rights. The final approver is configured separately. Optional feedback can
+still be requested during work.
+
+Where supported, the **Process** view also lets you define an optional ordered
+process. Choose **Edit process**, then **Add step** and select an assistant
+and capability. Creation comes first and the configured final decision comes
+last. You can reorder intermediate steps and restrict checks to specific file
+extensions or result types. Save to activate the plan. Existing review rules
+and communication permissions continue to apply. Actual process steps are
+marked complete from recorded activity for the submitted version.
+
+In **Its job**, shared skills are optional local read-only references. Choosing
+a reference pins its current content. If it changes, review and explicitly
+select the new version. The assistant's own skill and its permissions remain
+independent. Skill creator process outlines are suggestions; actual work is
+shown separately.

@@ -134,6 +134,8 @@ Functional Requirements are **capability-level** and grouped by feature area (th
 | FR-01.85 | PLT | CAP-07 | Observe work and contact other assistants | Must | Separate human input from agent reports. Grant communication by assistant and enforce autonomy at delivery. | interview | unit, integration |
 | FR-01.86 | TRM | CAP-01 | Chat with Claude inside a task | Must | Work with Claude in a task as a conversation instead of a terminal: the server runs Claude headless for the task and relays messages, permission requests, questions and plans to the browser. It is off unless the task view setting is chat, never runs beside the task's terminal, and starts nothing for a task it must not touch. | interview | unit, integration, e2e (inferred) |
 
+| FR-01.87 | PLT | CAP-07 | Versioned work and reviews | Must | Show immutable output versions, assigned work and required reviews. Let the operator configure review rules, an optional ordered process and pinned shared skill references. Existing approval authority stays in Leadwright. | interview | unit, integration, e2e |
+
 ## Scenario paths
 
 The requirements each key scenario of `intent.md` passes through. The scenario
@@ -150,7 +152,7 @@ text lives in `intent.md`; only the path is kept here.
 | SCN-07 | FR-01.59 |
 | SCN-08 | FR-01.33 |
 | SCN-09 | FR-01.45 |
-| SCN-10 | FR-01.73, FR-01.83, FR-01.84, FR-01.85 |
+| SCN-10 | FR-01.73, FR-01.83, FR-01.84, FR-01.85, FR-01.87 |
 | SCN-11 | FR-01.71, FR-01.81 |
 | SCN-12 | FR-01.78, FR-01.10, FR-01.28 |
 | SCN-13 | FR-01.71, FR-01.79 |
@@ -2422,6 +2424,16 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) **(iterate-2026-12-24-chat-claude-images)** Given a file Claude sent that is not a picture, is larger than the limit for pasted pictures, or is no longer there, when the conversation shows that place, then the file is shown as one line with its name and no picture, and nothing else in the conversation changes.
 - (E) **(iterate-2026-12-24-chat-claude-images)** Given a picture that a step of Claude returned (for example a screenshot it read), when the user opens that step's detail, then the picture is shown there; and when the Command Center no longer holds it, the detail says that a picture was here.
 - (E) **(iterate-2026-12-24-chat-claude-images)** Given a request for a picture that this conversation's own file-send steps did not name, or for a file that is not one of the four picture kinds the chat accepts for pasted pictures, when it reaches the Command Center, then it is answered exactly like a missing picture and no file content is given out.
+
+### FR-01.87 Versioned work and reviews
+
+- (E) Given a Leadwright installation with versioned work support, when the operator opens an assistant, then the page shows version-specific review states and the recorded next owner, and identifies changed content or earlier submissions without implying that they are usable.
+- (E) Given a returned result and parallel or nested assignments, when the operator opens Current work, then the individual assignments and their states remain visible without inferred completion.
+- (E) Given an existing required-review or ordered-process editor, when another session changes the assistant revision before Save, then the editor retains its entries and reports a conflict without silently overwriting the new revision.
+- (E) Given Leadwright supplies a supported capability catalogue, when the operator adds a step to an ordered process, then the user chooses a named assistant and capability and can review the order before explicitly saving. Existing review rules remain visible.
+- (E) Given actual process runs, when the operator switches between the planned process and current work, then only recorded completed steps show completion marks.
+- (E) Given a pinned shared skill changes on disk, when its reference is viewed, then the operator sees the changed status and must explicitly select the new fingerprint before saving.
+- (E) Given an older daemon or an unavailable work read, when the assistant page is opened, then the existing assistant information and actions remain usable and a temporary work failure has a retry action.
 
 ## Quality Requirements
 

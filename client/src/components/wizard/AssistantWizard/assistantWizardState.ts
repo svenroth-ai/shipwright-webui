@@ -1,3 +1,4 @@
+import type { SharedSkillRef } from "../../../lib/sharedSkillApi";
 /*
  * assistantWizardState — the new-assistant wizard's reducer, flight-plan rows
  * and the record Finish sends (assistant-sessions WU 9A, AS-13, mockup 9).
@@ -68,6 +69,7 @@ export interface AssistantWizardAnswers {
   writeRoots: string;
   budgetUsd: string;
   budgetModel: string;
+  sharedSkills?: SharedSkillRef[];
 }
 
 export interface AssistantWizardState {
@@ -230,6 +232,7 @@ export function buildAssistantRecord(a: AssistantWizardAnswers): { id: string; r
     model: "balanced",
     status: "active",
   };
+  if (a.sharedSkills?.length) record.sharedSkills = a.sharedSkills;
   // Greyed in watches and not sent; otherwise "you" or the assistant above it, never itself.
   if (a.stage !== "watches") record.approver = a.approver === "you" ? "you" : a.reportsTo;
   return { id: a.id, record };

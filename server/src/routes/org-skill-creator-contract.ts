@@ -149,7 +149,7 @@ export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>
       (costUsd !== null && (typeof costUsd !== "number" || !Number.isFinite(costUsd) || costUsd < 0))) return null;
   if (plan !== undefined && (!record(plan) || !text(plan.name) || !text(plan.intent) ||
       !list(plan.capabilities) || (plan.capabilities as unknown[]).length > 32 || !list(plan.scenarios) || (plan.scenarios as unknown[]).length > 32 || !list(plan.boundaries) ||
-      !text(plan.instructions) || (plan.step !== undefined && !stepValid(plan.step)))) return null;
+      !text(plan.instructions) || (plan.processOutline !== undefined && (!Array.isArray(plan.processOutline) || plan.processOutline.length > 12 || !plan.processOutline.every(step=>text(step)&&step.trim().length>0&&step.length<=160))) || (plan.step !== undefined && !stepValid(plan.step)))) return null;
   if ((audit !== undefined && (!text(audit) || !audit.trim() || audit.length > 16000)) || (ready && (!plan || !audit)) || (request.action === "save" && !folder) ||
       (folder !== undefined && (!plan || !text(folder) || !(isAbsolute(folder) || win32.isAbsolute(folder))))) return null;
   const batches = raw.batches;
