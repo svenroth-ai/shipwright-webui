@@ -40,6 +40,7 @@ import { CodexSettingsCard } from "../components/settings/CodexSettingsCard";
 import { InstallAppCard } from "../components/settings/InstallAppCard";
 import { StackProfilesCard } from "../components/settings/StackProfilesCard";
 import { TaskStatesCard } from "../components/settings/TaskStatesCard";
+import { DictationSettingsCard } from "../components/settings/DictationSettingsCard";
 import { LeadwrightSettingsCard } from "../components/settings/LeadwrightSettingsCard";
 import { SettingsPhoneList } from "../components/settings/SettingsPhoneList";
 import { SettingsSideNav } from "../components/settings/SettingsSideNav";
@@ -65,6 +66,7 @@ const CARDS: Record<SettingsSectionId, (projects: Project[], active: boolean) =>
   "stack-profiles": (projects) => <StackProfilesCard projects={projects} />,
   // FR-01.27 — per-project actions.json upload + reset.
   actions: (projects) => <ActionsConfigCard projects={projects} />,
+  dictation: (_projects, active) => <DictationSettingsCard active={active} />,
   leadwright: (_projects, active) => <LeadwrightSettingsCard active={active} />,
   // Installing the app (unit pwa): offered only where the browser can install it.
   "install-app": () => <InstallAppCard />,

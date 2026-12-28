@@ -1,0 +1,1 @@
+Optional dictation in shared chats, with local Whisper or explicit OpenAI transcription, editable text, language preferences and dictionary. Native Codex terminals offer a copy-only preview. First-turn activity stays above the message field; tablet chat keeps zoom available and recovers its viewport after interruption.

@@ -143,7 +143,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await expect(page.getByText("The draft is ready for review.",{exact:true})).toBeVisible();
       await expect(page.getByRole("button",{name:"Save skill",exact:true})).toHaveCount(0);
       if(width<1024) await page.getByRole("button",{name:/Skill overview/}).click();
-      await page.getByRole("button",{name:"Review draft",exact:true}).click();
+      await page.getByRole("button",{name:"Prepare skill",exact:true}).click();
       if(width<1024) await page.getByTestId("creator-overview-sheet").getByRole("button",{name:"Close",exact:true}).click();
       const toggle = page.getByRole("button", { name: /Skill overview/ });
       const panel = width < 1024 ? page.getByTestId("creator-overview-sheet") : page.getByRole("complementary", {name:"Skill overview"});

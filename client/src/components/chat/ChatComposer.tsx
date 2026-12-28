@@ -6,7 +6,7 @@
  * soon as the field has content so a message can be queued. While the chat is starting the button is
  * disabled for the first 10 s, then reads "Cancel start" (ending a start discards the conversation).
  * Model and mode chips and the plus (image) button each drop out without blocking the conversation (E-21).
- * There is no microphone (unit 2: removed with its hook, notice and styles).
+ * The shared composer offers opt-in dictation only when the selected provider is ready.
  */
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { Plus, Square, X } from "lucide-react";
@@ -29,6 +29,8 @@ export const START_CANCEL_AFTER_MS = 10_000;
 interface Props {
   draft: ChatDraft;
   creator?: boolean;
+  dictationScope?: string;
+  dictationActive?: boolean;
   meta: ChatMeta | null;
   /** The slash commands on offer (empty: no list is ever shown). */
   commands?: ChatCommand[];
@@ -47,7 +49,7 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatComposer({ draft, creator = false, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
+export function ChatComposer({ draft, creator = false, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
   const files = useRef<HTMLInputElement | null>(null);
   const status = meta?.status ?? "idle";
   const running = status === "running";
@@ -84,7 +86,7 @@ export function ChatComposer({ draft, creator = false, meta, commands = [], read
   };
 
   return <ConversationComposer text={draft.text} setText={draft.setText} canSend={canSend} sending={sending}
-    focusKey={focusKey} onSend={onSend} onPaste={onPaste} fieldId={creator ? "creator-composer" : undefined}
+    focusKey={focusKey} dictationScope={dictationScope} dictationActive={dictationActive} onSend={onSend} onPaste={onPaste} fieldId={creator ? "creator-composer" : undefined}
     menu={slash.open ? { controls:listId, active:optionId(listId,slash.active), handle } : undefined}
     before={<>
       {draft.imageError && <ChatNotice level="warn" onDismiss={draft.dismissImageError} testId="chat-image-error">{draft.imageError}</ChatNotice>}

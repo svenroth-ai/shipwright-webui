@@ -22,6 +22,7 @@ import { useTerminalNotices } from "./TerminalNotices";
 import { FocusModeToggle } from "./FocusModeToggle";
 import { ViewerToggle } from "./ViewerToggle";
 import { PrivacyDisclosureFooter } from "./TerminalPrivacyFooter";
+import { TerminalDictation } from "../terminal/TerminalDictation";
 import type { EmbeddedTerminalHandle } from "../terminal/EmbeddedTerminal";
 
 // Lazy-load the xterm bundle so the ~120 KB gz only ships when a TaskDetail
@@ -111,6 +112,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
               fileLinks={fileLinks}
             />
           </Suspense>
+          {task.runtime === "codex" && !task.claimToken && <TerminalDictation key={task.taskId} active={active} />}
           {notices.notices}
           {/* ADR-068-A1 AC-15 + iterate v0.8.2 AC-8/AC-9: privacy disclosure (compact, dismissible). */}
           <PrivacyDisclosureFooter

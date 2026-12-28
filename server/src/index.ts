@@ -48,6 +48,7 @@ import { lockClaimRecordFile } from "./core/claim-record-lock.js";
 import { createProjectRoutes } from "./routes/projects.js";
 import { centralRootForTask } from "./terminal/data-target.js";
 import { cascadeDeleteProjectTasks } from "./core/cascade-delete-project-tasks.js";
+import { prepareDictation } from "./routes/dictation.js";
 import { createSettingsRoutes } from "./routes/settings.js";
 import { createProfilesRoutes } from "./routes/profiles.js";
 import { createExternalRoutes } from "./external/routes.js";
@@ -89,6 +90,7 @@ import { createNodeWebSocket } from "@hono/node-ws";
 const config = getConfig();
 const startTime = Date.now();
 
+const mountDictation = prepareDictation(process.env);
 const honoHost = resolveHonoHost(process.env); // resolved once — org-router gate (FR-04.38) + serve() below
 
 export const app = new Hono();
@@ -296,6 +298,7 @@ if (isMainModule) {
       };
       // createProjectRoutes is registered below — its DELETE cascade needs the
       // scrollback + snapshot stores constructed further down.
+      mountDictation(app, config.registryDir, corsOriginPolicy);
       app.route("/", createSettingsRoutes(settingsPath, settingsDeps));
       app.route("/", createProfilesRoutes({ projectManager }));
       // Section 03 (iterate 3) — preview-session manager. Single instance

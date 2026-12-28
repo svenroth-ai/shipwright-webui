@@ -117,7 +117,7 @@ describe("model and mode chips (AC-6)", () => {
 
 describe("layout of the field (two rows)", () => {
   // @covers FR-01.86
-  it("the text field stands alone; stop and send end the bottom row with plus, model and mode, and there is no microphone", () => {
+  it("the text field stands alone; stop and send end the bottom row with plus, model and mode, and the microphone is hidden by default", () => {
     render(<Harness handlers={handlers()} status="running" />);
     const field = screen.getByTestId("chat-input");
     expect(field.parentElement!.className).toContain("chat-box");
@@ -176,9 +176,9 @@ describe("images (AC-7)", () => {
   });
 });
 
-describe("no microphone", () => {
+describe("opt-in microphone", () => {
   // @covers FR-01.86
-  it("the field has no microphone and no dictation notice, whatever the browser supports", () => {
+  it("legacy browser speech recognition alone does not enable dictation", () => {
     (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = class { start() { /* */ } stop() { /* */ } };
     try {
       render(<Harness handlers={handlers()} />);

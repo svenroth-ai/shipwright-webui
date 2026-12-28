@@ -1,6 +1,6 @@
 /*
- * The message field in the tablet scope (FR-01.86): the composer holds off iOS focus zoom while the field has
- * the focus, and measures the field again when the scope flips, because the font changes between 14 and 16px.
+ * The message field in the tablet scope (FR-01.86): the composer preserves the viewport zoom settings while focused
+ * and measures the field again when the scope flips.
  */
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,11 +36,11 @@ afterEach(() => {
 
 describe("message field on a tablet", () => {
   // @covers FR-01.86
-  it("limits the viewport while the field has the focus and restores it on blur", () => {
+  it("keeps the viewport zoom settings unchanged during focus and blur", () => {
     render(<Harness />);
     const field = screen.getByTestId("chat-input");
     act(() => field.focus());
-    expect(meta.getAttribute("content")).toBe(`${BASE}, maximum-scale=1`);
+    expect(meta.getAttribute("content")).toBe(BASE);
     act(() => field.blur());
     expect(meta.getAttribute("content")).toBe(BASE);
   });

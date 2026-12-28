@@ -230,7 +230,7 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByText("Purpose so far",{exact:true})).toBeVisible();
       await expect(page.getByText("Which forms should the skill review?",{exact:true})).toBeVisible();
       await shot("discussion-overview");
-      await page.getByRole("button",{name:"Review draft",exact:true}).click();
+      await page.getByRole("button",{name:"Prepare skill",exact:true}).click();
       await expect(page.getByRole("alert").filter({hasText:"The skill’s automatic check could not be validated"})).toBeVisible();
       if(width<1024) await expect(page.getByTestId("creator-overview-sheet")).toHaveCount(0);
       await shot("automatic-check-error");
@@ -242,7 +242,7 @@ for (const [width, height, touch] of sizes) {
       await send.click();
       await expect(page.getByText("The automatic check is corrected.",{exact:true})).toBeVisible();
       await openOverview();
-      await page.getByRole("button",{name:"Review draft",exact:true}).click();
+      await page.getByRole("button",{name:"Prepare skill",exact:true}).click();
       if(width<1024) await page.getByTestId("creator-overview-sheet").getByRole("button",{name:"Close"}).click();
       if (width < 1024) {
         await expect(page.getByRole("button", { name: /Skill overview Ready for review/ })).toBeVisible();
@@ -363,7 +363,7 @@ for (const [width, height, touch] of sizes) {
         if (width < 1024) await page.getByRole("button", { name: /Skill overview/ }).click();
       };
       await showOverview();
-      await page.getByRole("button",{name:"Review draft",exact:true}).click();
+      await page.getByRole("button",{name:"Prepare skill",exact:true}).click();
       const save = page.getByRole("button", { name: "Save skill", exact: true });
       await expect(save).toBeVisible();
       await save.scrollIntoViewIfNeeded();

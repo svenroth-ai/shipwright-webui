@@ -27,12 +27,12 @@ function failure(error: unknown, reviewing = false, learningScoped = false) {
   if (reason === "creator-evidence-unavailable") return "Some original learning sources could not be checked right now. Your selection and saved conversation are kept. Check again when Leadwright and the source are available, or come back later.";
   if (reason === "creator-name-conflict") return "This skill name is already in use. Ask Claude to choose another name and prepare an updated draft.";
   if (reviewing) {
-    if (invalidStep(error)) return "The skill’s automatic check could not be validated. Ask Claude to fix it, then review the updated draft.";
-    if (reason === "creator-draft-missing") return "Claude hasn’t prepared a draft yet. Ask Claude to prepare it in the conversation, then review again.";
-    if (reason === "creator-draft-invalid" || reason === "creator-draft-coverage") return "The draft is incomplete or invalid. Ask Claude to revise the draft and account for all selected learnings, then review again.";
-    if (reason === "creator-audit-failed") return "The draft check could not finish. Keep discussing the draft or try the review again.";
-    if (reason === "creator-audit-budget") return "The draft review allowance has been reached. You can keep discussing the skill and try the review when it is available.";
-    return "The draft could not be reviewed. Ask Claude to check the draft file and its selected learning coverage, then review again.";
+    if (invalidStep(error)) return "The skill’s automatic check could not be validated. Ask Claude to fix it, then choose Prepare skill again.";
+    if (reason === "creator-draft-missing") return "Claude hasn’t prepared a draft yet. Ask Claude to prepare it in the conversation, then choose Prepare skill again.";
+    if (reason === "creator-draft-invalid" || reason === "creator-draft-coverage") return "The draft is incomplete or invalid. Ask Claude to revise the draft and account for all selected learnings, then choose Prepare skill again.";
+    if (reason === "creator-audit-failed") return "The draft check could not finish. Keep discussing the draft or choose Prepare skill again.";
+    if (reason === "creator-audit-budget") return "The skill preparation allowance has been reached. You can keep discussing the skill and prepare it when the allowance is available.";
+    return "The skill could not be prepared. Ask Claude to check its draft and account for the selected learnings, then choose Prepare skill again.";
   }
   if (error instanceof ApiError) {
     if (error.code === "folder_not_trusted") return "Claude Code does not trust the Leadwright authoring folder yet. Open Claude Code on the host in the workspace parent folder and confirm trust once, then check again.";
@@ -205,7 +205,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     return <li key={line}><span className="creator-learning-id">{sourceLabel(line)}</span>{words && <> · {words}</>}</li>;
   })}</ul>;
   const restoring = !!d?.before && !!d.folder && learning?.activeSkill === d.plan?.name;
-  const phase = running ? activity ?? "Connecting to Claude Code" : reviewing || (change.isPending && change.variables?.action === "import") ? "Reviewing draft…" : busy ? "Checking…" : error ? "Action needed" : mismatch ? "Choose a conversation" : d?.folder ? "Saved" : d?.outcome === "failed" ? "Request stopped or failed" : d?.outcome === "clarifying" ? "Claude needs your reply" : d?.outcome === "declined" ? "Request declined" : d?.ready ? "Ready for review" : "Waiting for your message";
+  const phase = running ? activity ?? "Connecting to Claude Code" : reviewing || (change.isPending && change.variables?.action === "import") ? "Preparing skill…" : busy ? "Checking…" : error ? "Action needed" : mismatch ? "Choose a conversation" : d?.folder ? "Saved" : d?.outcome === "failed" ? "Request stopped or failed" : d?.outcome === "clarifying" ? "Claude needs your reply" : d?.outcome === "declined" ? "Request declined" : d?.ready ? "Ready for review" : "Waiting for your message";
   useEffect(() => {
     if (mismatch || discard) setOverview(false);
     else if (d?.folder) setOverview(true);
@@ -213,7 +213,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const changingPublishedState = change.isPending && change.variables?.action !== "import";
   const title = learning?.assistantName ?? (effectiveBase ? "Improve skill" : "Create skill");
   const learningInputs = [count ? `${count} selected learning${count === 1 ? "" : "s"}` : "", learning?.hasLearningFocus ? "learning focus" : ""].filter(Boolean).join(" and ");
-  const opening = (learningInputs ? `I’ll use your ${learningInputs}. ` : "") + (effectiveBase ? "What would you like to change? The original stays intact." : "What should this skill help you do? You can ask about public research, too.");
+  const opening = (learningInputs ? `I’ll use your ${learningInputs}. ` : "") + (effectiveBase ? "What would you like to change? The original stays intact." : "What should this skill help you do? You can ask about public research, too.") + " When Claude has drafted the skill, open Skill overview and choose Prepare skill.";
   const retry = async (reconnect = false) => {
     if (retrying.current) return;
     retrying.current = true;
@@ -258,7 +258,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
             {!!summary.openQuestions.length && <section><h3>Open questions</h3><ul>{summary.openQuestions.map((item, i) => <li key={i}>{item}</li>)}</ul></section>}
           </section>}
           {d.messages.length > 0 && d.workspace && <details><summary>Earlier saved conversation</summary>{d.messages.map((message, i) => <p key={i}><strong>{message.role === "user" ? "You" : "Claude"}</strong> {message.text}</p>)}</details>}
-          {d.plan && !d.folder && !d.ready && <p>An earlier draft is shown below. Review the latest draft before saving.</p>}
+          {d.plan && !d.folder && !d.ready && <p>An earlier draft is shown below. Prepare the latest skill before reviewing and saving.</p>}
           {d.plan && <SkillCapabilities draft={d} sources={sources} />}
           <SkillSources draft={d} count={count}>
             {selectedRefs.length > 0 && sources(selectedRefs.map(ref => ref.line))}
@@ -278,9 +278,9 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
         </>}
         </div>
         {!mismatch && d && (d.workspace || d.messages.length > 0 || d.ready || d.folder) && <footer className="creator-overview-actions">
-          {!d.ready && !d.folder && <div className="ac-save"><button type="button" className="btn-primary" disabled={!canReview} onClick={review}>Review draft</button><p>Ask Claude to prepare the skill draft in the conversation, then review and check it here.</p></div>}
+          {!d.ready && !d.folder && <div className="ac-save"><button type="button" className="btn-primary" disabled={!canReview} onClick={review}>Prepare skill</button><p>Ask Claude to draft the skill in the conversation, then choose Prepare skill here to check it before your review.</p></div>}
           {d.ready && d.audit && d.plan && !d.folder && <div className="ac-save">
-            <button type="button" className="btn-primary" disabled={busy || staleRevision || !!error || discard || !!unsent.trim()} onClick={() => change.mutate({ action: "save", revision: d.revision })}>{d.outcome ? "Save previous reviewed version" : learning ? "Save skill" : "Save and check skill"}</button><p>{learning ? "Your current skill stays active until you switch." : "Review your draft before continuing to the skill check."}</p></div>}
+            <button type="button" className="btn-primary" disabled={busy || staleRevision || !!error || discard || !!unsent.trim()} onClick={() => change.mutate({ action: "save", revision: d.revision })}>{d.outcome ? "Save previous reviewed version" : learning ? "Save skill" : "Save and check skill"}</button><p>{learning ? "Your current skill stays active until you switch." : "Review the prepared skill, then save it to continue to the skill check."}</p></div>}
           {d.folder && d.plan && (learning ? <button type="button" className="btn-primary" disabled={busy || !!error} onClick={() => setActivate(true)}>{restoring ? "Restore previous skill" : "Check and use this skill"}</button> : <button type="button" className="btn-primary" disabled={busy || !!error} onClick={() => useSkill?.(d.folder!, d.plan!.intent)}>Continue to skill check</button>)}
         </footer>}
   </>;

@@ -75,6 +75,20 @@ describe("useKeyboardViewportFit", () => {
     expect(root.style.getPropertyValue("--app-vh")).toBe("");
   });
 
+  it("clears a transient empty viewport and rechecks on page return", () => {
+    install(true, window.innerHeight - 300);
+    renderHook(() => useKeyboardViewportFit());
+    const root = document.documentElement;
+    expect(root.hasAttribute("data-kbd-open")).toBe(true);
+    Object.assign(window.visualViewport!, { height: 0 });
+    window.dispatchEvent(new Event("resize"));
+    expect(root.hasAttribute("data-kbd-open")).toBe(false);
+    expect(root.style.getPropertyValue("--app-vh")).toBe("");
+    Object.assign(window.visualViewport!, { height: window.innerHeight - 250 });
+    window.dispatchEvent(new Event("pageshow"));
+    expect(root.style.getPropertyValue("--app-vh")).toBe(`${window.innerHeight - 250}px`);
+  });
+
   it("is inert on a fine pointer (desktop)", () => {
     install(false, window.innerHeight - 300);
     renderHook(() => useKeyboardViewportFit());
