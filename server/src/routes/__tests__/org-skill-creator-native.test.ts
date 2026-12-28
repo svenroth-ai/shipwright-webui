@@ -92,6 +92,17 @@ it.each([{}, { base: "example" }, { source }, { base: "example", source }])(
     expect((await post(endpoint, { revision: 0, ...selection })).status).toBe(403);
     expect(fake.children).toHaveLength(0);
     fake.state.trusted = true;
+    if ("source" in selection) {
+      const unavailable = { kind: "refused", exit: "failed", reply: { ok: false, command: "skill creator", contractVersion: 2,
+        error: { code: "failed", reason: "creator-evidence-unavailable", message: "Private fixture path", applied: false } } } as const;
+      run.mockResolvedValueOnce({kind:"ok",reply:{ok:true,command:"skill creator",contractVersion:2,creator:draft}});
+      run.mockResolvedValueOnce(unavailable);
+      const failedOpen = await post(endpoint, {revision:1,...selection});
+      expect(failedOpen.status).toBe(502);
+      const failure = await failedOpen.json();
+      expect(failure).toMatchObject({error:"leadwright_failed",reason:"creator-evidence-unavailable"});
+      expect(JSON.stringify(failure)).not.toContain("Private fixture path");
+    }
     const opened = await post(endpoint, { revision: 1, ...selection });
     expect(opened.status).toBe(200);
     const { id } = await opened.json() as { id: string };
@@ -149,7 +160,7 @@ it.each([{}, { base: "example" }, { source }, { base: "example", source }])(
     expect(fake.children).toHaveLength(1);
     expect(run.mock.calls.filter(call => (call[2]?.input?.creator as {action:string}).action === "invalidate")).toHaveLength(1);
     expect(draft.ready).toBe(false);
-    expect(run.mock.calls.filter(call => (call[2]?.input?.creator as {action: string}).action === "workspace").map(call => call[2]?.input?.creator)).toEqual([{ action: "workspace", revision: 0, ...selection }, { action: "workspace", revision: 1 }, { action: "workspace", revision: 1 }]);
+    expect(run.mock.calls.filter(call => (call[2]?.input?.creator as {action: string}).action === "workspace").map(call => call[2]?.input?.creator)).toEqual([{ action: "workspace", revision: 0, ...selection }, ...("source" in selection ? [{ action: "workspace", revision: 1 }] : []), { action: "workspace", revision: 1 }, { action: "workspace", revision: 1 }]);
     expect(run.mock.calls.some(call => (call[2]?.input?.creator as {action: string}).action === "nativeTurn")).toBe(false);
     writeFileSync(path.join(workspace.directory, "summary.json"), JSON.stringify({ intent: "Review work", capabilities: ["Find gaps"], openQuestions: [] }));
     const summary = await fetch(origin + endpoint + "/" + id + "/summary", { method: "POST", headers: { origin: headers.origin, "content-type": "application/json" }, body: "{}" });

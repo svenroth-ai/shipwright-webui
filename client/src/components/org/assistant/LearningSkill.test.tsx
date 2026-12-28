@@ -98,27 +98,53 @@ it.each([false,true])("withholds another assistant's saved draft and leaves Star
 it("keeps unresolved sources visible and sends a natural research request to Claude", async () => {
   let current: unknown = empty;
   const opened: unknown[] = [], confirms: unknown[] = [];
+  const inspected: unknown[] = [];
   mockCreatorSocket(frame => { expect(frame.text).toBe("Recherchiere aktuelle Richtlinien"); current = { ...ready, ready: false, audit: undefined, candidate: "Report design", outcome: "clarifying", pendingAction: { kind: "research", topic: "Report design", revision: 1 } }; });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith("/chat")) { opened.push(JSON.parse(String(init?.body))); return Response.json({ id: "creator-test" }); }
     if (url.endsWith("/confirm")) { confirms.push(JSON.parse(String(init?.body))); return Response.json({ ok: true }); }
     if (!url.endsWith("/skill-creator")) return Response.json({ rev: 7, skill: "briefs", name: "Studio planner", status: "active" });
     const q = JSON.parse(String(init?.body));
-    if (q.action === "inspect") return Response.json({ problems: [{ line: 1, reason: "Source unavailable." }] });
+    if (q.action === "inspect") {
+      inspected.push(q.source);
+      return inspected.length === 1 ? Response.json({ error: "leadwright_failed", reason: "creator-evidence-unavailable" }, { status: 502 }) : Response.json({ problems: [] });
+    }
     return Response.json(current);
   }));
   const { cache, unmount } = mount(); await openCreator();
-  expect(await screen.findByText(/Source unavailable/)).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Exclude unresolved learnings" }));
+  expect(await screen.findByText(/Your selection is unchanged/)).toBeVisible();
+  expect(screen.getByRole("checkbox", { name: lesson })).toBeChecked();
+  expect(screen.queryByRole("button", { name: "Exclude unresolved learnings" })).toBeNull();
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "existing" } });
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
   fireEvent.change(await screen.findByLabelText("Message Claude"), { target: { value: "Recherchiere aktuelle Richtlinien" } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() => expect(screen.getByLabelText("Message Claude")).toHaveValue(""));
   expect(confirms).toEqual([]);
   expect(screen.queryByRole("button", { name: "Confirm public research" })).toBeNull();
-  expect(opened).toEqual([{ revision: 0, base: "briefs", source: { assistantId: "planner", learnings: [] } }]);
+  expect(inspected).toEqual([ready.source, ready.source]);
+  expect(opened).toEqual([{ revision: 0, base: "briefs", source: ready.source }]);
+  unmount(); cache.clear();
+});
+
+// @covers FR-01.84
+it.each([
+  ["Learning changed. Refresh the list.", "This learning changed. Reopen the selection to check its latest wording."],
+  ["Personal approval or safe wording could not be verified.", "Personal approval or safe wording could not be verified."],
+  ["Source unavailable or access changed.", "The original source is unavailable or its access changed."],
+  ["Work outcomes cannot be used as observation evidence.", "This is a work outcome and cannot be used as a personal learning here."],
+  ["Unrecognized private detail", "The original source could not be checked. Try again later."],
+])("preserves actionable line-specific legacy problems (%s)", async (reason, message) => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (!url.endsWith("/skill-creator")) return Response.json({rev:7,name:"Studio planner",status:"active"});
+    const request = JSON.parse(String(init?.body));
+    return Response.json(request.action === "inspect" ? {problems:[{line:1,reason}]} : empty);
+  }));
+  const {cache,unmount}=mount(); await openCreator();
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(screen.getByRole("checkbox", {checked:true})).toBeChecked();
+  expect(screen.queryByRole("button", {name:"Exclude unresolved learnings"})).toBeNull();
   unmount(); cache.clear();
 });
 
@@ -255,6 +281,37 @@ it("resumes the saved assistant conversation directly and keeps an unsent messag
   fireEvent.click(await screen.findByRole("button",{name:"Resume skill conversation"}));
   expect(await screen.findByLabelText("Message Claude")).toHaveValue("The project owner");
   expect(opened).toHaveLength(2);
+  unmount();cache.clear();
+});
+
+// @covers FR-01.84
+it("retries a saved conversation only on request, retaining its precise selection and unsent text", async () => {
+  const draft = { ...empty, revision: 2, workspace: { id: "00000000-0000-4000-8000-000000000001", directory: "/local/workspace", draft: "draft.json" }, source: ready.source };
+  const opened: unknown[] = [];
+  let response = 502;
+  mockCreatorSocket(() => { throw new Error("Unexpected send"); });
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/chat")) {
+      opened.push(JSON.parse(String(init?.body)));
+      return response === 200 ? Response.json({id:"creator-test",draft}) : Response.json(response === 502
+        ? {error:"leadwright_failed",reason:"creator-evidence-unavailable"} : {error:"conflict"}, {status:response});
+    }
+    if (url.endsWith("/skill-creator")) return Response.json(draft);
+    return Response.json({rev:7,name:"Studio planner",status:"active"});
+  }));
+  storeCreatorUnsent(creatorDraftScope(undefined, draft.source), "Keep my question", 2);
+  const {cache,unmount}=mount();
+  fireEvent.click(await screen.findByRole("button",{name:"Resume skill conversation"}));
+  expect(await screen.findByText(/Your selection and saved conversation are kept/)).toBeVisible();
+  expect(opened).toHaveLength(1);
+  response = 412;
+  fireEvent.click(screen.getByRole("button",{name:"Check again"}));
+  expect(await screen.findByText(/saved selection or its approval/)).toBeVisible();
+  expect(opened).toHaveLength(2);
+  response = 200;
+  fireEvent.click(screen.getByRole("button",{name:"Check again"}));
+  expect(await screen.findByLabelText("Message Claude")).toHaveValue("Keep my question");
+  expect(opened).toEqual(Array.from({length:3}, () => ({revision:2, source:draft.source})));
   unmount();cache.clear();
 });
 
