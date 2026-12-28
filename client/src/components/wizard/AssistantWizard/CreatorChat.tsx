@@ -222,7 +222,12 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     if (refreshed.isSuccess) {
       change.reset();
       open.reset();
-      if (reconnect) setChatId(undefined);
+      const scopeChanged = d && refreshed.data && creatorDraftScope(d.base, d.source) !== creatorDraftScope(refreshed.data.base, refreshed.data.source);
+      if (scopeChanged) {
+        setResume(false);
+        setBoundWorkspace(undefined);
+        setChatId(undefined);
+      } else if (reconnect) setChatId(undefined);
     }
   };
 
