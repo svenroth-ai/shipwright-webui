@@ -23,7 +23,7 @@ for (const [width,height] of [[390,844],[820,1180],[1180,820],[1440,900]]) {
       await page.getByLabel("Write instead",{exact:true}).last().fill("Codex");
       await page.getByRole("button",{name:"Save settings"}).click();
       await expect(page.getByText("Saved.",{exact:true})).toBeVisible();
-      await page.getByRole("heading",{name:"Dictation",exact:true}).first().scrollIntoViewIfNeeded();
+      await page.getByTestId("settings-scroll-body").evaluate(el => { el.scrollTop = 0; });
       await page.screenshot({path:info.outputPath("dictation-settings.png")});
       await page.getByRole("button",{name:"+ Add correction"}).scrollIntoViewIfNeeded();
       await page.screenshot({path:info.outputPath("dictation-dictionary.png")});
@@ -44,6 +44,7 @@ for (const [width,height] of [[390,844],[820,1180],[1180,820],[1440,900]]) {
       });
       await withChatTask(request,"Synthetic dictation",true,async taskId=>{
         await openChat(page,taskId);
+        if (width !== 390) await page.getByTestId("terminal-maximize").click();
         const composer=page.getByTestId("chat-input");
         await composer.fill("My unsent message.");
         await composer.blur();

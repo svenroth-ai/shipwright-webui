@@ -42,7 +42,7 @@ export function DictationSettingsCard({ active }: { active: boolean }) {
   }
   return <section className="settings-card flex flex-col gap-3" style={settingsCardStyle} data-testid="settings-dictation">
     <h2 className="m-0 text-[15px] font-semibold">Dictation</h2>
-    <p className="settings-intro text-sm">Record a message, turn it into text and review it before sending.</p>
+    <div className="settings-surface"><p className="settings-intro text-sm">Record a message, turn it into text and review it before sending.</p></div>
     {form && <fieldset disabled={busy} className="dictation-settings-fields flex flex-col gap-3">
       <div className="settings-surface flex flex-col gap-3">
         <label className="sw-switch-row flex items-center gap-2 font-medium"><input type="checkbox" className="sw-switch" checked={form.enabled} onChange={e => field("enabled", e.target.checked)} /> Enable dictation</label>
@@ -79,12 +79,20 @@ export function DictationSettingsCard({ active }: { active: boolean }) {
         </div>)}
         <button type="button" className="btn-outline self-start" disabled={form.corrections.length >= 100} onClick={() => field("corrections", [...form.corrections, {from:"",to:""}])}>+ Add correction</button>
       </div>
+      <div className="settings-surface"><div className="flex flex-col gap-3">
       {view?.settings.enabled && <p role="status">{view.ready ? "Saved settings: ready to dictate." : view.issue ?? "Dictation is unavailable."}</p>}
       {!canRecordDictation() && <p role="status">This browser does not currently offer secure microphone recording. Use HTTPS or the local address and a supported browser.</p>}
-      <button type="button" className="btn-primary self-start" disabled={busy} onClick={() => { void save(); }}>Save settings</button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn-primary" disabled={busy} onClick={() => { void save(); }}>Save settings</button>
+        <button type="button" className="btn-outline" disabled={busy} onClick={() => { void load(); }}>Check again</button>
+      </div>
+      {message && <p role="status">{message}</p>}
+      </div></div>
     </fieldset>}
-    {!form && busy && <p role="status">Checking dictation settings…</p>}
-    <button type="button" className="btn-outline self-start" disabled={busy} onClick={() => { void load(); }}>Check again</button>
-    {message && <p role="status">{message}</p>}
+    {!form && <div className="settings-surface"><div className="flex flex-col gap-2">
+      {busy && <p role="status">Checking dictation settings…</p>}
+      {message && <p role="status">{message}</p>}
+      <button type="button" className="btn-outline self-start" disabled={busy} onClick={() => { void load(); }}>Check again</button>
+    </div></div>}
   </section>;
 }
