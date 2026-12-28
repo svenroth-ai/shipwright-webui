@@ -9,6 +9,7 @@ import { useOrgChart } from "../../../hooks/useOrgChart";
 import { fetchAssistantWork, saveReviewRules, type WorkSnapshot } from "../../../lib/workApi";
 import { saveSharedSkills } from "../../../lib/sharedSkillApi";
 import { AssistantWorkReviews } from "./AssistantWorkReviews";
+import { ReviewRulesEditor } from "./ReviewRulesEditor";
 import { AssistantSharedSkills } from "./AssistantSharedSkills";
 
 vi.mock("../../../hooks/useOrgChart", () => ({ useOrgChart: vi.fn() }));
@@ -102,9 +103,8 @@ it("recovers a failed read and saves only the displayed review revision", async 
   fireEvent.change(within(editor).getByLabelText("Review brief"), {
     target: { value: "Check the exact report." },
   });
-  fireEvent.change(within(editor).getByLabelText("When is this review required?"), {
-    target: { value: "extensions" },
-  });
+  fireEvent.keyDown(within(editor).getByRole("button", { name: "When is this review required?" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Selected file extensions" }));
   fireEvent.change(within(editor).getByLabelText(/File extensions/), { target: { value: ".pdf, svg" } });
   fireEvent.click(within(editor).getByRole("button", { name: "Save review rules" }));
   expect(await within(editor).findByRole("alert")).toHaveTextContent("changed in another tab");
@@ -137,4 +137,40 @@ it("only closes shared references after a successful explicit save", async () =>
   fireEvent.click(within(dialog).getByRole("button", { name: "Save shared skills" }));
   await waitFor(() => expect(saveSharedSkills).toHaveBeenCalledWith("planner", 7, [changed]));
   await waitFor(() => expect(screen.queryByTestId("shared-skills-editor")).toBeNull());
+});
+
+// @covers FR-01.87
+it("keeps an unavailable reviewer visible, disallows duplicates and saves the replacement once", async () => {
+  const close = vi.fn();
+  vi.mocked(saveReviewRules).mockResolvedValue(undefined);
+  const reviewRules = [
+    ...snapshot.reviewRules,
+    { ...snapshot.reviewRules[0], reviewer: "former" },
+  ];
+  mount(
+    <ReviewRulesEditor
+      view={view}
+      snapshot={{ ...snapshot, reviewRules }}
+      close={close}
+      people={{
+        former: { ...writer, name: "Former", stage: "watches" },
+        writer,
+        analyst: { ...writer, name: "Analyst" },
+      }}
+    />,
+  );
+  const reviewer = screen.getAllByRole("button", { name: "Reviewer" })[1];
+  expect(reviewer).toHaveTextContent("Former (unavailable)");
+  fireEvent.keyDown(reviewer, { key: "ArrowDown" });
+  const item = (name: string) => screen.getByRole("menuitemradio", { name });
+  expect(item("Former (unavailable)")).toHaveAttribute("aria-disabled", "true");
+  expect(item("Writer")).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(item("Analyst"));
+  expect(reviewer).toHaveTextContent("Analyst");
+  expect(saveReviewRules).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Save review rules" }));
+  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  expect(saveReviewRules).toHaveBeenCalledExactlyOnceWith("planner", 7, [
+    reviewRules[0], { ...reviewRules[1], reviewer: "analyst" },
+  ]);
 });

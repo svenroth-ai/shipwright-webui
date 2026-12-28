@@ -2,9 +2,11 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import { assistantKeys } from "../../../lib/assistantApi";
+import { menuIsOpen } from "../../../lib/menuLayer";
 import { ApiError } from "../../../lib/externalApi";
 import { saveReviewRules, workKey, type ReviewRule, type WorkSnapshot } from "../../../lib/workApi";
 import type { OrgChartLeadView } from "../../../lib/orgApi";
+import { MenuField } from "../../common/MenuField";
 import { FormDialog } from "../../common/FormDialog";
 
 const tokenPattern = /^[a-z0-9][a-z0-9_-]{0,39}$/;
@@ -71,7 +73,8 @@ export function ReviewRulesEditor({
       subtitle="A required review must pass for this exact output version before final approval."
       testId="review-rules-editor"
       onOpenChange={(open) => {
-        if (!open && !save.isPending) close();
+        // Escape or a backdrop tap must dismiss the open menu before the draft.
+        if (!open && !save.isPending && !menuIsOpen()) close();
       }}
       className="lw-task-form fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(40rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl shadow-xl"
       sheetClassName="lw-task-form"
@@ -94,44 +97,36 @@ export function ReviewRulesEditor({
                 Remove review
               </button>
             </div>
-            <label className="grid gap-1">
-              Reviewer
-              <select
-                className="org-control"
-                value={rule.reviewer}
-                disabled={save.isPending}
-                onChange={(e) => update(i, { reviewer: e.target.value })}
-              >
-                <option value="">Choose reviewer</option>
-                {rule.reviewer && !candidates.some(([id]) => id === rule.reviewer) && (
-                  <option value={rule.reviewer}>
-                    {people[rule.reviewer]?.name ?? rule.reviewer} (unavailable)
-                  </option>
-                )}
-                {candidates.map(([id, person]) => (
-                  <option
-                    key={id}
-                    value={id}
-                    disabled={rules.some((other, j) => j !== i && other.reviewer === id)}
-                  >
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1">
-              When is this review required?
-              <select
-                className="org-control"
-                value={rule.scope}
-                disabled={save.isPending}
-                onChange={(e) => update(i, { scope: e.target.value as ReviewRule["scope"], valuesText: "" })}
-              >
-                <option value="all">Every output</option>
-                <option value="extensions">Selected file extensions</option>
-                <option value="types">Declared result types</option>
-              </select>
-            </label>
+            <MenuField
+              className="org-control"
+              label="Reviewer"
+              value={rule.reviewer}
+              disabled={save.isPending}
+              onChange={reviewer => update(i, { reviewer })}
+              options={[
+                { value: "", label: "Choose reviewer" },
+                ...(rule.reviewer && !candidates.some(([id]) => id === rule.reviewer)
+                  ? [{ value: rule.reviewer, label: (people[rule.reviewer]?.name ?? rule.reviewer) + " (unavailable)", disabled: true }]
+                  : []),
+                ...candidates.map(([id, person]) => ({
+                  value: id,
+                  label: person.name,
+                  disabled: rules.some((other, j) => j !== i && other.reviewer === id),
+                })),
+              ]}
+            />
+            <MenuField
+              className="org-control"
+              label="When is this review required?"
+              value={rule.scope}
+              disabled={save.isPending}
+              onChange={scope => update(i, { scope: scope as ReviewRule["scope"], valuesText: "" })}
+              options={[
+                { value: "all", label: "Every output" },
+                { value: "extensions", label: "Selected file extensions" },
+                { value: "types", label: "Declared result types" },
+              ]}
+            />
             {rule.scope !== "all" && (
               <label className="grid gap-1">
                 {rule.scope === "extensions"

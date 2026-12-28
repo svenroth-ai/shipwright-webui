@@ -1,5 +1,6 @@
 // @covers FR-01.87
 import { test, expect } from "@playwright/test";
+import { exerciseReviewMenus } from "../helpers/reviewMenus";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
@@ -394,6 +395,7 @@ for (const [width, height, touch] of [
       await page.screenshot({ path: info.outputPath("work-review-rules.png"), animations: "disabled" });
       await panel.getByRole("button", { name: "Edit review rules" }).click();
       const editor = page.getByTestId("review-rules-editor");
+      await exerciseReviewMenus(page, info, touch);
       await editor.getByLabel("Review brief").fill("Check the revised visual brief.");
       await editor.getByRole("button", { name: "Save review rules" }).click();
       await expect(editor.getByRole("alert")).toContainText("Review rules changed");

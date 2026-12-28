@@ -1,0 +1,76 @@
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Check, ChevronDown } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { menuIsOpen, menuLayer } from "../../lib/menuLayer";
+
+type Choice = { value: string; label: string; disabled?: boolean };
+
+/** A single-choice form field using the board's menu and shared portal, also inside dialogs. */
+export function MenuField({
+  label, value, options, onChange, disabled, className,
+}: {
+  label: string;
+  value: string;
+  options: Choice[];
+  onChange: (value: string) => void;
+  disabled: boolean;
+  className: string;
+}) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="grid min-w-0 gap-1">
+      <span id={id}>{label}</span>
+      <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>
+        <DropdownMenu.Trigger
+          ref={trigger}
+          type="button"
+          // Opening on touch-down lets the same tap dismiss the menu on WebKit.
+          // Use the completed click for both pointers. Radix handles keyboard activation.
+          onPointerDown={event => event.preventDefault()}
+          onClick={() => setOpen(!open)}
+          className={className}
+          aria-labelledby={id}
+          aria-describedby={id + "-value"}
+          disabled={disabled}
+        >
+          <span className="flex items-center justify-between gap-2 text-left">
+            <span id={id + "-value"} className="wrap-anywhere">{options.find(o => o.value === value)?.label}</span>
+            <ChevronDown size={16} className="shrink-0" aria-hidden />
+          </span>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal container={menuLayer()}>
+          <DropdownMenu.Content
+            align="start"
+            sideOffset={4}
+            collisionPadding={8}
+            onPointerDownOutside={event => {
+              if (trigger.current?.contains(event.target as Node)) event.preventDefault();
+            }}
+            // Radix restores focus asynchronously. A newly opened menu owns it now.
+            onCloseAutoFocus={event => { if (menuIsOpen()) event.preventDefault(); }}
+            aria-label={label}
+            className="z-[80] w-[var(--radix-dropdown-menu-trigger-width)] max-h-[min(60dvh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto overscroll-contain rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)] motion-safe:animate-[motion-fade-up_var(--motion-fast)_var(--ease-entrance)]"
+          >
+            <DropdownMenu.RadioGroup value={value} onValueChange={next => { if (next !== value) onChange(next); }}>
+              {options.map(option => (
+                <DropdownMenu.RadioItem
+                  key={option.value}
+                  value={option.value}
+                  disabled={option.disabled}
+                  className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-[var(--color-text)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)] data-[highlighted]:bg-[var(--color-muted-bg)] data-[disabled]:cursor-default data-[disabled]:text-[var(--color-muted)] pointer-coarse:text-base"
+                >
+                  <span className="w-4 shrink-0">
+                    <DropdownMenu.ItemIndicator><Check size={16} aria-hidden /></DropdownMenu.ItemIndicator>
+                  </span>
+                  <span className="wrap-anywhere">{option.label}</span>
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+    </div>
+  );
+}
