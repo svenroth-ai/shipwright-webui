@@ -46,7 +46,8 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       });
       await page.route("**/api/org/assistants/planner/communication", route =>
         route.fulfill({ json: { rev: 1, enabled: true, recipients: [], people: [] } }));
-      let revision = 0, turn = 0;
+      let revision = 0, turn = 0, inspections = 0, opens = 0;
+      let refuseResume = false;
       const prompt = "Create a UX skill from these 25 learnings. Focus on accessibility, layout and motion.";
       const response = "**The draft is ready for review.** I mapped all 25 selected learnings to six capabilities. The skill would review a sign-up form like this:\n\n- **Labels** stay visible as you type.\n- **Keyboard focus** stays visible as you move between fields.\n- **Motion** respects reduced motion settings.\n\nOpen a capability to inspect the learning evidence. You can still ask for changes before saving.";
       const messages = [{role:"user",text:prompt},{role:"assistant",text:response}];
@@ -66,13 +67,21 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
         ...(revision===2 ? {plan,coverage,research,audit:"The skill has clear scope and all selected learnings are represented."} : {}),costUsd:null}
         : {revision:0,messages:[],ready:false,costUsd:null};
       await creatorSocket(page, () => messages.slice(0,turn*2), message => { expect(message).toBe(prompt); turn++; });
-      await page.route("**/api/org/skill-creator/chat",route=>{if(!revision) revision=1;return route.fulfill({json:{id:"creator-test",draft:draft()}});});
+      await page.route("**/api/org/skill-creator/chat",route=>{
+        opens++;
+        expect(route.request().postDataJSON().source).toEqual(source);
+        if (refuseResume) return route.fulfill({status:502,json:{error:"leadwright_failed",reason:"creator-evidence-unavailable"}});
+        if(!revision) revision=1;
+        return route.fulfill({json:{id:"creator-test",draft:draft()}});
+      });
       await page.route("**/api/org/skill-creator/chat/*/summary",route=>route.fulfill({json:{summary:turn?summary:null,revision}}));
       await page.route("**/api/org/skill-creator", route => {
         const request = route.request().postDataJSON();
         creatorCalls.push(request.action);
         if (request.action === "inspect") {
           expect(request.source).toEqual(source);
+          inspections++;
+          if (inspections === 1) return route.fulfill({status:502,json:{error:"leadwright_failed",reason:"creator-evidence-unavailable"}});
           return route.fulfill({ json: { problems: [] } });
         }
         if (request.action === "import") { expect(request).toEqual({action:"import",revision:1,workspaceId:workspace.id}); revision=2; }
@@ -107,13 +116,29 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await page.screenshot({ path: info.outputPath("watcher-creator-sources-last.png"), animations: "disabled" });
       await list.evaluate(el => { el.scrollTop = 0; });
       await creator.getByRole("button", { name: "Continue" }).click();
+      await expect(creator.getByRole("alert")).toContainText("Your selection is unchanged");
+      await expect(creator.getByRole("checkbox", { checked: true })).toHaveCount(25);
+      await page.screenshot({path:info.outputPath("evidence-unavailable.png"),animations:"disabled"});
+      await creator.getByRole("button", {name:"Check again"}).click();
       await expect(page.getByLabel("Message Claude")).toBeVisible();
       await expect(page.getByText(/I’ll use your 25 selected learnings and learning focus/)).toBeVisible();
       await expect(creator).toHaveCount(0);
-      expect(creatorCalls.filter(action=>action!=="read")).toEqual(["inspect"]);
+      expect(creatorCalls.filter(action=>action!=="read")).toEqual(["inspect", "inspect"]);
       await page.screenshot({ path: info.outputPath("watcher-creator-chat.png"), animations: "disabled" });
       const composer = page.getByLabel("Message Claude");
       await composer.fill(prompt);
+      await page.getByRole("button", {name:"Back",exact:true}).click();
+      await creator.getByRole("button", {name:"Cancel",exact:true}).click();
+      refuseResume = true;
+      await sheet.getByRole("button", {name:"Resume skill conversation"}).click();
+      await expect(page.getByRole("alert").filter({hasText:"Your selection and saved conversation are kept"})).toBeVisible();
+      await page.screenshot({path:info.outputPath("resume-evidence-unavailable.png"),animations:"disabled"});
+      const previousOpens = opens;
+      refuseResume = false;
+      await page.getByRole("button", {name:"Check again",exact:true}).click();
+      await expect(composer).toHaveValue(prompt);
+      expect(opens).toBe(previousOpens + 1);
+      await page.screenshot({path:info.outputPath("resume-recovered.png"),animations:"disabled"});
       await page.getByRole("button", { name: "Send" }).click();
       await expect(page.getByText("The draft is ready for review.",{exact:true})).toBeVisible();
       await expect(page.getByRole("button",{name:"Save skill",exact:true})).toHaveCount(0);

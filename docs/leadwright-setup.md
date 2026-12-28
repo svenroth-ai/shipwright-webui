@@ -491,6 +491,10 @@ Use the same conversation for a new skill or choose **Improve** for the current
 assistant. Add your goal, constraints and exceptions. Before saving, review the
 source decisions, capability mapping, instructions, examples, deterministic step
 tests and prompt audit. Missing or unresolved selected-learning coverage blocks publication.
+If the local evidence check temporarily fails, keep the selected learnings and
+check again after the source is available. You can leave and reopen a saved
+skill conversation. A changed approval or unavailable source must be resolved
+before continuing.
 The local file limit is 256 KiB of learnings. A request accepts up to 4096
 source references. Oversized or unverifiable inputs fail without truncation.
 

@@ -4,11 +4,22 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { assistantKeys, fetchAssistantPage } from "../../../lib/assistantApi";
 import { decisionReferenceLabel } from "../../../lib/decisionDisplay";
 import { fetchOrgFileText } from "../../../lib/orgApi";
+import { ApiError } from "../../../lib/externalApi";
 import type { LearningLineView } from "../../../lib/learningsApi";
 import { skillDraft, type LearningProblem, type CreatorLearningRef, type SkillDraft } from "../../../lib/skillCreatorApi";
 import { FormDialog } from "../../common/FormDialog";
 import { CreatorChat } from "../../wizard/AssistantWizard/CreatorChat";
 import { isConfirmedPersonalLearning, learningLineWords } from "./AssistantLearnedLine";
+
+function problemMessage(reason: string) {
+  switch (reason) {
+    case "Learning changed. Refresh the list.": return "This learning changed. Reopen the selection to check its latest wording.";
+    case "Personal approval or safe wording could not be verified.": return "Personal approval or safe wording could not be verified.";
+    case "Source unavailable or access changed.": return "The original source is unavailable or its access changed.";
+    case "Work outcomes cannot be used as observation evidence.": return "This is a work outcome and cannot be used as a personal learning here.";
+    default: return "The original source could not be checked. Try again later.";
+  }
+}
 
 export function LearningSkillButton({ id, lines, disabled, onActivated, skill, bundledObserver = false }: {
   skill?: string; bundledObserver?: boolean; id: string; lines: LearningLineView[]; disabled: boolean; onActivated: () => void;
@@ -37,7 +48,7 @@ function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft }: {
   const decisionLabel = (line: LearningLineView) => decisionReferenceLabel(line.text, log.data) ?? "Source " + line.line;
   const [selected, setSelected] = useState<CreatorLearningRef[]>(() => resumeDraft?.source?.learnings ?? lines.map(({ line, hash }) => ({ line, hash })));
   const [issues, setIssues] = useState<LearningProblem[]>([]);
-  const [failure, setFailure] = useState(false);
+  const [failure, setFailure] = useState<string>();
   const [improve, setImprove] = useState(resumeDraft ? !!resumeDraft.base : lines.length === 0);
   const [chat, setChat] = useState(!!resumeDraft);
   const [busy, setBusy] = useState(false);
@@ -47,16 +58,26 @@ function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft }: {
   const inspect = async () => {
     if (!selection.length && improvingCurrent) { setChat(true); return; }
     setBusy(true);
-    setFailure(false);
+    setIssues([]);
+    setFailure(undefined);
     try {
       const { problems } = await skillDraft({ action: "inspect", source: { assistantId: id, learnings: selection } });
       setIssues(problems);
       if (!problems.length) setChat(true);
-    } catch { setFailure(true); }
+    } catch (error) {
+      setFailure(error instanceof ApiError && error.payload.reason === "creator-evidence-unavailable"
+        ? "Some original learning sources could not be checked right now. Your selection is unchanged. Check again when Leadwright and the source are available."
+        : error instanceof ApiError && error.status === 412
+          ? "A selected learning or its approval changed. Your selection is unchanged. Check the selected learnings and their source access."
+          : "Could not verify the selection. Your selection is unchanged. Check source access and try again.");
+    }
     finally { setBusy(false); }
   };
-  const choose = ({ line, hash }: CreatorLearningRef, checked: boolean) =>
+  const choose = ({ line, hash }: CreatorLearningRef, checked: boolean) => {
     setSelected(checked ? [...selection.filter(ref => ref.line !== line), { line, hash }] : selection.filter(ref => ref.line !== line));
+    setIssues([]);
+    setFailure(undefined);
+  };
   const activated = () => {
     void cache.invalidateQueries({ queryKey: assistantKeys.page(id) });
     void cache.invalidateQueries({ queryKey: assistantKeys.overview(id) });
@@ -85,23 +106,21 @@ function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft }: {
           <div className="flex max-h-64 flex-col gap-1 overflow-y-auto [&>*]:shrink-0" aria-label="Confirmed learnings">
             {lines.map((line) => {
               const checked = selection.some((ref) => ref.line === line.line && ref.hash === line.hash);
+              const problem = issues.find(p => p.line === line.line);
               return <label key={line.line + "-" + line.hash} className="flex min-h-11 min-w-0 shrink-0 items-start gap-2 rounded px-2 py-2">
                 <input className="h-5 w-5 shrink-0" type="checkbox" checked={checked}
                   disabled={busy} onChange={(event) => choose(line, event.target.checked)} />
                 <span className="min-w-0 break-words">{learningLineWords(line.text)}<small className="block" aria-hidden="true">{decisionLabel(line)}</small>
-                  {issues.find(p => p.line === line.line)?.reason}</span>
+                  {problem && <small className="block">{problemMessage(problem.reason)}</small>}</span>
               </label>;
             })}
           </div>
           {busy && <p role="status">Checking local evidence…</p>}
-          {failure && <p role="alert">Could not verify the complete selection. Check the assistant and Leadwright version, then retry.</p>}
-          {issues.length > 0 && <div role="alert">{issues.length} unresolved. Check the marked sources or
-            <button type="button" className="btn-outline" disabled={busy} onClick={() => {
-              setSelected(selection.filter(r => !issues.some(p => p.line === r.line))); setIssues([]);
-            }}>Exclude unresolved learnings</button></div>}
+          {failure && <p role="alert">{failure}</p>}
+          {issues.length > 0 && <p role="alert">{issues.length} of {selection.length} selected learnings could not be verified. Your selection is unchanged. Check the marked sources and try again.</p>}
           <div className="org-actions">
             <button className="btn-outline btn-row-level" type="button" onClick={close}>Cancel</button>
-            <button className="btn-primary" type="button" disabled={busy || (!improvingCurrent && selection.length === 0) || (lines.length > 0 && log.isPending)} onClick={() => void inspect()}>Continue</button>
+            <button className="btn-primary" type="button" disabled={busy || (!improvingCurrent && selection.length === 0) || (lines.length > 0 && log.isPending)} onClick={() => void inspect()}>{issues.length || failure ? "Check again" : "Continue"}</button>
           </div>
         </div>}
     </div>

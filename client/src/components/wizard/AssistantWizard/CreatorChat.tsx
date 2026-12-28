@@ -22,8 +22,9 @@ function invalidStep(error: unknown) {
   return error instanceof ApiError && error.payload.reason === "creator-step-invalid";
 }
 
-function failure(error: unknown, reviewing = false) {
+function failure(error: unknown, reviewing = false, learningScoped = false) {
   const reason = error instanceof ApiError ? error.payload.reason : undefined;
+  if (reason === "creator-evidence-unavailable") return "Some original learning sources could not be checked right now. Your selection and saved conversation are kept. Check again when Leadwright and the source are available, or come back later.";
   if (reason === "creator-name-conflict") return "This skill name is already in use. Ask Claude to choose another name and prepare an updated draft.";
   if (reviewing) {
     if (invalidStep(error)) return "The skill’s automatic check could not be validated. Ask Claude to fix it, then review the updated draft.";
@@ -36,7 +37,9 @@ function failure(error: unknown, reviewing = false) {
   if (error instanceof ApiError) {
     if (error.code === "folder_not_trusted") return "Claude Code does not trust the Leadwright authoring folder yet. Open Claude Code on the host in the workspace parent folder and confirm trust once, then check again.";
     if (error.code === "skill_creator_unavailable") return "Update Leadwright to use the native skill chat. You can still choose an existing skill.";
-    if (error.status === 409 || error.status === 412) return "The draft changed. Reload and check before continuing.";
+    if (error.status === 409) return "The draft changed. Check the saved draft before continuing.";
+    if (error.status === 412 && learningScoped) return "The saved selection or its approval could not be verified. Your draft is kept. Check the selected learning sources and their access before trying again.";
+    if (error.status === 412) return "The saved draft changed. Check it before continuing.";
     if (error.status === 429) return "Another request is in progress. Check again shortly.";
     if (error.status === 400 || error.status === 422) return "Check the selected skill or learning references before continuing.";
   }
@@ -58,6 +61,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const [discard, setDiscard] = useState(false);
   const [chatId, setChatId] = useState<string>();
   const [boundWorkspace, setBoundWorkspace] = useState<string>();
+  const [replacementPending, setReplacementPending] = useState(false);
   const [overview, setOverview] = useState(false);
   const compact = useIsCompactViewport();
   const [reference, setReference] = useState("");
@@ -77,7 +81,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
           storeCreatorUnsent(discardedScope, ""); markCreatorAttachment(discardedScope, false);
           setComposer(current => current?.scope === discardedScope ? undefined : current);
         }
-        setChatId(undefined); setBoundWorkspace(undefined); setResume(false); setInsert(undefined);
+        setChatId(undefined); setBoundWorkspace(undefined); setResume(false); setReplacementPending(false); setInsert(undefined);
         setReference("");
       }
       if (request.action === "save" && data.folder && data.plan) { setChatId(undefined); useSkill?.(data.folder, data.plan.intent); }
@@ -125,7 +129,8 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const sourceMismatch = hasDraft && d?.source?.assistantId !== learning?.source.assistantId;
   const differentLearningSelection = !!learning && !!d?.source && !sourceMismatch &&
     (learning.source.learnings.length !== d.source.learnings.length || !learning.source.learnings.every(ref => d.source!.learnings.some(row => row.line === ref.line && row.hash === ref.hash)));
-  const mismatch = sourceMismatch || (hasDraft && !resume && !chatId && !boundCurrent && (d?.base !== base || differentLearningSelection));
+  const workspaceMismatch = replacementPending || (!!boundWorkspace && !!d?.workspace && !boundCurrent);
+  const mismatch = sourceMismatch || workspaceMismatch || (hasDraft && !resume && !chatId && !boundCurrent && (d?.base !== base || differentLearningSelection));
   const latestRevision = Math.max(d?.revision ?? 0, live.data?.revision ?? 0);
   const staleRevision = !!d && latestRevision !== d.revision;
   const checkedRevision = useRef<number | undefined>(undefined);
@@ -137,7 +142,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   }, [staleRevision, latestRevision, read.isFetching, change.isPending, read.refetch]);
   const reviewing = (live.data?.revision ?? -1) >= (d?.revision ?? 0)
     ? live.data?.reviewing ?? d?.reviewing ?? false : d?.reviewing ?? false;
-  const busy = read.isFetching || change.isPending || open.isPending || running || writing || reviewing;
+  const busy = read.isFetching || change.isPending || open.isPending || (running && !workspaceMismatch) || writing || reviewing;
   useEffect(() => { onBusy?.(busy); return () => onBusy?.(false); }, [busy, onBusy]);
   const storedChecked = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -154,8 +159,9 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   }, [unsentScope, d?.revision]);
 
   const starting = useRef(false);
+  const retrying = useRef(false);
   useEffect(() => {
-    if (!d || d.folder || read.isFetching || mismatch || discard || chatId || open.isPending || open.isError || starting.current) return;
+    if (!d || d.folder || read.isFetching || read.isError || retrying.current || mismatch || discard || chatId || open.isPending || open.isError || starting.current) return;
     starting.current = true;
     open.mutate({ revision: d.revision, ...(effectiveBase ? { base: effectiveBase } : {}),
       ...(effectiveSource ? { source: effectiveSource } : {}), ...(resume || boundCurrent ? { resume: true } : {}) }, { onSettled: () => { starting.current = false; } });
@@ -199,7 +205,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     return <li key={line}><span className="creator-learning-id">{sourceLabel(line)}</span>{words && <> · {words}</>}</li>;
   })}</ul>;
   const restoring = !!d?.before && !!d.folder && learning?.activeSkill === d.plan?.name;
-  const phase = running ? activity ?? "Connecting to Claude Code" : reviewing || (change.isPending && change.variables?.action === "import") ? "Reviewing draft…" : busy ? "Checking…" : mismatch ? "Choose a conversation" : d?.folder ? "Saved" : d?.outcome === "failed" ? "Request stopped or failed" : d?.outcome === "clarifying" ? "Claude needs your reply" : d?.outcome === "declined" ? "Request declined" : d?.ready ? "Ready for review" : "Waiting for your message";
+  const phase = running ? activity ?? "Connecting to Claude Code" : reviewing || (change.isPending && change.variables?.action === "import") ? "Reviewing draft…" : busy ? "Checking…" : error ? "Action needed" : mismatch ? "Choose a conversation" : d?.folder ? "Saved" : d?.outcome === "failed" ? "Request stopped or failed" : d?.outcome === "clarifying" ? "Claude needs your reply" : d?.outcome === "declined" ? "Request declined" : d?.ready ? "Ready for review" : "Waiting for your message";
   useEffect(() => {
     if (mismatch || discard) setOverview(false);
     else if (d?.folder) setOverview(true);
@@ -208,21 +214,43 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const title = learning?.assistantName ?? (effectiveBase ? "Improve skill" : "Create skill");
   const learningInputs = [count ? `${count} selected learning${count === 1 ? "" : "s"}` : "", learning?.hasLearningFocus ? "learning focus" : ""].filter(Boolean).join(" and ");
   const opening = (learningInputs ? `I’ll use your ${learningInputs}. ` : "") + (effectiveBase ? "What would you like to change? The original stays intact." : "What should this skill help you do? You can ask about public research, too.");
-  const retry = () => { change.reset(); open.reset(); setChatId(undefined); setResume(false);  setReference(""); void read.refetch(); };
+  const retry = async (reconnect = false) => {
+    if (retrying.current) return;
+    retrying.current = true;
+    // Keep the attempted scope and a connected conversation. A fresh read must
+    // finish before permitting a single new open attempt.
+    const refreshed = await read.refetch();
+    retrying.current = false;
+    if (refreshed.isSuccess) {
+      change.reset();
+      open.reset();
+      const scopeChanged = d && refreshed.data && creatorDraftScope(d.base, d.source) !== creatorDraftScope(refreshed.data.base, refreshed.data.source);
+      const workspaceChanged = !!d?.workspace && !!refreshed.data?.workspace && d.workspace.id !== refreshed.data.workspace.id;
+      if (workspaceChanged) setReplacementPending(true);
+      if (scopeChanged || workspaceChanged) {
+        setResume(false);
+        setBoundWorkspace(undefined);
+        setChatId(undefined);
+        setRunning(false); setActivity(null); setInsert(undefined); wasRunning.current = false;
+      } else if (reconnect) setChatId(undefined);
+    }
+  };
 
   const summary = live.data?.summary ?? d?.summary;
   const canReview = !!chatId && !!d?.workspace && !busy && (!error || change.variables?.action === "import") && !unsent.trim();
   const review = () => {
     if (canReview && d?.workspace) change.mutate({ action: "import", workspaceId: d.workspace.id, revision: latestRevision });
   };
-  const conversationPrompt = attachmentDismissed !== unsentScope && pendingCreatorAttachment(unsentScope) && !running ? <div className="creator-inline-status" role="status">
+  const previousSubmission = storedUnsent.submitted && storedUnsent.workspaceId && d?.workspace?.id !== storedUnsent.workspaceId;
+  const attachmentPrompt = attachmentDismissed !== unsentScope && pendingCreatorAttachment(unsentScope) && !running ? <div className="creator-inline-status" role="status">
     <p>An attachment was selected before you left. You can select it again in Skill overview.</p>
     <button type="button" className="btn-outline" onClick={() => { markCreatorAttachment(unsentScope, false); setAttachmentDismissed(unsentScope); }}>Dismiss</button>
   </div> : null;
+  const conversationPrompt = <>{previousSubmission && <p className="creator-inline-status" role="status">An unconfirmed message from the previous conversation is kept in the message field. Review it before sending.</p>}{attachmentPrompt}</>;
   const status = <OverviewPhase phase={phase} ready={phase === "Ready for review"} />;
   const overviewBody = <>
         <div className="creator-overview-content">
-        {!busy && (d?.outcome === "failed") && <button className="btn-outline" type="button" onClick={retry}>Check saved draft</button>}
+        {!busy && (d?.outcome === "failed") && <button className="btn-outline" type="button" onClick={() => void retry()}>Check saved draft</button>}
         {!mismatch && d && <>
           {d.base && <p>Based on <strong>{d.base.split(/[\\/]/).pop()}</strong></p>}
           {summary && !d.ready && !d.folder && <section className="creator-section-stack" aria-label="Conversation summary"><section className="creator-purpose"><h3>Purpose so far</h3><p>{summary.intent || "Still to be discussed"}</p></section>
@@ -265,14 +293,14 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     </header>
     <main className="creator-native-body">
       <section className="creator-conversation" data-chat-appearance="dark" aria-label="Claude Code conversation">
-        {mismatch && !discard ? <div className="creator-state"><p>{sourceMismatch ? "Another skill conversation is saved for an assistant. Open it from where it started, or start over to replace the draft." : "A previous conversation has been saved. Continue it or start over with this selection."}</p>
-          {!sourceMismatch && <button className="btn-primary" disabled={busy} onClick={() => { setResume(true); setReference(""); }}>Continue previous conversation</button>}</div> : null}
+        {mismatch && !discard ? <div className="creator-state"><p>{sourceMismatch ? "Another skill conversation is saved for an assistant. Open it from where it started, or start over to replace the draft." : workspaceMismatch ? "The saved conversation has been replaced in another tab. Continue the newer conversation or return later." : "A previous conversation has been saved. Continue it or start over with this selection."}</p>
+          {!sourceMismatch && <button className="btn-primary" disabled={busy} onClick={() => { setResume(true); setReference(""); setReplacementPending(false); if (workspaceMismatch) { setChatId(undefined); setBoundWorkspace(undefined); setRunning(false); setActivity(null); setInsert(undefined); wasRunning.current = false; } }}>Continue previous conversation</button>}</div> : null}
         {discard && d && <div className="creator-state"><p>Clear this conversation and draft? Saved skills stay available.</p><div className="org-actions"><button className="btn-outline" disabled={busy} onClick={() => setDiscard(false)}>Cancel</button><button className="btn-outline btn-outline--danger" disabled={busy} onClick={() => change.mutate({ action: "discard", revision: d.revision })}>Clear conversation</button></div></div>}
-        {error && <div className="creator-state" role="alert"><p>{failure(error, change.error === error && change.variables?.action === "import")}</p>{error instanceof ApiError && error.code === "folder_not_trusted" && typeof error.payload.directory === "string" && <p className="creator-learning-list">{error.payload.directory.replace(/[\\/][^\\/]+$/, "")}</p>}<div className="org-actions">{repairStep && chatId && !mismatch && !discard && <button type="button" className="btn-outline" disabled={busy || unsent.includes(stepRepairRequest)} onClick={() => {
+        {error && <div className="creator-state" role="alert"><p>{failure(error, change.error === error && change.variables?.action === "import", !!effectiveSource?.learnings.length)}</p>{error instanceof ApiError && error.code === "folder_not_trusted" && typeof error.payload.directory === "string" && <p className="creator-learning-list">{error.payload.directory.replace(/[\\/][^\\/]+$/, "")}</p>}<div className="org-actions">{repairStep && chatId && !mismatch && !discard && <button type="button" className="btn-outline" disabled={busy || unsent.includes(stepRepairRequest)} onClick={() => {
           setOverview(false);
           setInsert(previous => ({ key: (previous?.key ?? 0) + 1, text: stepRepairRequest }));
-        }}>Ask Claude to fix it</button>}<button className="btn-outline" disabled={repairStep ? !canReview : busy} onClick={repairStep ? review : retry}>{repairStep ? "Review again" : "Check again"}</button></div></div>}
-        {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={conversationPrompt} creatorInputDisabled={change.isPending || reviewing || !!d?.folder} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorRecovery={recovery} creatorInsert={insert} onCreatorInserted={() => setInsert(undefined)} creatorReconciledText={reconciled?.scope === unsentScope ? reconciled.text : undefined} onCreatorRetry={retry} onCreatorSent={onSent} onCreatorSubmitted={(text, clientId) => storeCreatorUnsent(unsentScope, text, d?.revision, true, clientId, d?.workspace?.id)} onUnsupported={retry} emptyHint={opening} />}
+        }}>Ask Claude to fix it</button>}<button className="btn-outline" disabled={repairStep ? !canReview : busy} onClick={repairStep ? review : () => void retry()}>{repairStep ? "Review again" : "Check again"}</button>{!repairStep && !chatId && <button className="btn-outline" type="button" disabled={busy} onClick={back}>Return later</button>}</div></div>}
+        {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={conversationPrompt} creatorInputDisabled={change.isPending || reviewing || !!d?.folder} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorRecovery={recovery} creatorInsert={insert} onCreatorInserted={() => setInsert(undefined)} creatorReconciledText={reconciled?.scope === unsentScope ? reconciled.text : undefined} onCreatorRetry={() => void retry(true)} onCreatorSent={onSent} onCreatorSubmitted={(text, clientId) => storeCreatorUnsent(unsentScope, text, d?.revision, true, clientId, d?.workspace?.id)} onUnsupported={() => void retry(true)} emptyHint={opening} />}
         {!chatId && !mismatch && !discard && !error && (d?.folder ? <p role="status" className="creator-state">Skill saved.</p> : <CenteredChatLoading text="Connecting to your skill conversation…" />)}
       </section>
       {!compact && <aside className="creator-actions creator-overview lw-form-surface lw-task-form" aria-label="Skill overview">
