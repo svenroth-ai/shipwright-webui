@@ -300,9 +300,9 @@ for (const [width, height, touch] of sizes) {
         rev: 1, enabled: true, recipients: [], people: [],
       } }));
       await page.route("**/api/org/leads/planner/skill-overview", route => route.fulfill({ json: {
-        skill: "studio", baseline: "present", capabilitiesExcerpt: false,
-        intent: { purpose: "Track decisions for the studio team.", source: "written", confirmed: true,
-          capabilities: [{ id: "CAP-1", text: "Capture confirmed project decisions." }], scenarios: [], nonGoals: [] },
+        skill: activated ? plan.name : "studio", baseline: "present", capabilitiesExcerpt: false,
+        intent: { purpose: activated ? plan.intent : "Track decisions for the studio team.", source: "written", confirmed: true,
+          capabilities: activated ? plan.capabilities.map((text,i) => ({id:"CAP-"+(i+1),text})) : [{ id: "CAP-1", text: "Capture confirmed project decisions." }], scenarios: [], nonGoals: [] },
       } }));
       let reconciliations = 0;
       await page.route("**/api/org/leads/planner/learnings/reconcile", route => {
@@ -326,7 +326,7 @@ for (const [width, height, touch] of sizes) {
       const draft = () => step === 0 ? { revision:0,messages:[],ready:false,costUsd:null } : {
         revision:Math.min(step,3),messages:[],workspace,source,...(improving ? {base:"studio",before:previous,preview:plan.instructions} : {}),
         summary:{intent:plan.intent,capabilities:plan.capabilities,openQuestions:[]},...(step>=2 ? {plan:{...plan,steps:checks}, steps:checks, audit:"Only use confirmed decisions.", coverage:[{lines:[1],capability:1,treatment:plan.instructions,unresolved:false,incorporated:true}]} : {}),
-        ready:step===2,costUsd:null,...(step>=3 ? {folder:"C:/Skills/ux-designer"} : {}),
+        ready:step===2,costUsd:null,...(step>=3 ? {folder:"C:/Skills/weekly-brief"} : {}),
       };
       await creatorSocket(page, () => messages.slice(0, turn * 2), message => { submitted.push({ action:"chat",message }); turn++; });
       await page.route("**/api/org/skill-creator/chat", route => { if (!step) step=1;return route.fulfill({json:{id:"creator-test",draft:draft()}}); });
@@ -335,7 +335,13 @@ for (const [width, height, touch] of sizes) {
         const request = route.request().postDataJSON();
         if (request.action === "inspect") return route.fulfill({json:{problems:[]}});
         if (request.action !== "read") { submitted.push(request); step++; }
-        if (request.action === "activate") activated = true;
+        if (request.action === "activate") {
+          const updated = JSON.parse(readFileSync(file,"utf8"));
+          updated.assistants.planner.skill = plan.name;
+          updated.assistants.planner.rev++;
+          writeFileSync(file,JSON.stringify(updated));
+          activated = true;
+        }
         await route.fulfill({json:{...draft(),...(request.action === "activate" ? {archivedLines:[1]} : {})}});
       });
       await page.goto("/org/assistants/planner");
@@ -428,6 +434,8 @@ for (const [width, height, touch] of sizes) {
       await confirm.getByRole("button", { name: "Use skill" }).click();
       await expect(chat).toHaveCount(0);
       await expect(page.getByText("New skill in use for the next session.")).toBeVisible();
+      await expect(page.getByTestId("assistant-skill-overview").getByText(plan.intent,{exact:true})).toBeVisible();
+      await expect(learningSection.getByRole("button",{name:"Resume skill conversation"})).toHaveCount(0);
       expect(submitted.at(-1)).toEqual({ action: "activate", revision: 3, assistantRevision: 1 });
       await expect.poll(() => reconciliations).toBeGreaterThan(0);
       await expect(page.getByText("Checking confirmed learnings…")).toHaveCount(0);
