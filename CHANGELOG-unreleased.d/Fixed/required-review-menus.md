@@ -1,0 +1,1 @@
+- Required reviews use the same menu controls as the board for touch, trackpad and keyboard input. Selecting the same filter keeps your entries.
