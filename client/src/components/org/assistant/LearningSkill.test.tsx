@@ -346,6 +346,49 @@ it("activates a fresh improvement whose selected name resolves to an absolute fo
 });
 
 // @covers FR-01.84
+it("offers a safe editable repair request for a checked automatic step without sending it", async () => {
+  const workspace = { id:"01234567-2222-4333-8444-555555555555", directory:"/local/workspace", draft:"draft.json" as const };
+  const current = { ...empty, revision:1, workspace, source:ready.source };
+  const sent: string[] = [];
+  let imports = 0;
+  mockCreatorSocket(frame => { sent.push(frame.text); });
+  vi.stubGlobal("fetch", vi.fn(async (url:string, init?:RequestInit) => {
+    const request = JSON.parse(String(init?.body ?? "{}"));
+    if (url.endsWith("/chat")) return Response.json({id:"creator-test",draft:current});
+    if (url.endsWith("/summary")) return Response.json({summary:null,revision:current.revision});
+    if (!url.endsWith("/skill-creator")) return Response.json({rev:7,name:"Studio planner",status:"active"});
+    if (request.action === "inspect") return Response.json({problems:[]});
+    if (request.action === "import") {
+      if (++imports === 1) return Response.json({error:"validation",reason:"creator-step-invalid",detail:"unsafe-raw-message"},{status:422});
+      return Response.json({...current,revision:2,ready:true,plan,audit:"Reviewed"});
+    }
+    return Response.json(current);
+  }));
+  const {cache,unmount}=mount();
+  await openCreator();
+  const field=await screen.findByLabelText("Message Claude");
+  const review=await screen.findByRole("button",{name:"Review draft"});
+  await waitFor(()=>expect(review).toBeEnabled());
+  fireEvent.click(review);
+  const fix=await screen.findByRole("button",{name:"Ask Claude to fix it"});
+  expect(screen.getByText(/automatic check could not be validated/)).toBeVisible();
+  expect(screen.queryByText("unsafe-raw-message")).toBeNull();
+  fireEvent.change(field,{target:{value:"Keep the original examples."}});
+  fireEvent.click(fix);
+  await waitFor(()=>expect(field).toHaveValue("Keep the original examples.\n\nPlease correct the skill’s automatic check. Its code must be a pure JavaScript arrow function (input, config) => string, and every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review."));
+  expect(fix).toBeDisabled();
+  expect(sent).toEqual([]);
+  fireEvent.click(screen.getByRole("button",{name:"Send"}));
+  await waitFor(()=>expect(screen.queryByText(/automatic check could not be validated/)).toBeNull());
+  expect(sent).toHaveLength(1);
+  await waitFor(()=>expect(review).toBeEnabled());
+  fireEvent.click(review);
+  expect(await screen.findByRole("button",{name:"Save skill"})).toBeEnabled();
+  expect(imports).toBe(2);
+  unmount();cache.clear();
+});
+
+// @covers FR-01.84
 it.each([true,false])("reconciles a left-before-ack native submission only with its own client id (accepted=%s)", async accepted => {
   const workspace = { id:"01234567-2222-4333-8444-555555555555",directory:"/local/workspace",draft:"draft.json" as const };
   const source = ready.source;

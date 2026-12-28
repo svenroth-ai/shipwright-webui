@@ -48,7 +48,8 @@ for (const [width, height, touch] of sizes) {
       const summary = {intent:plan.intent,capabilities:plan.capabilities,openQuestions:["Which forms should the skill review?"]};
       const messages = [{ role: "user", text: firstMessage }, { role: "assistant", text: "We can research accessible mobile forms." },
         { role: "user", text: "Research accessible mobile forms." }, { role: "assistant", text: question },
-        { role: "user", text: "Start with mobile sign-up forms. Prepare the draft." }, { role: "assistant", text: "The skill draft is ready for review." }];
+        { role: "user", text: "Start with mobile sign-up forms. Prepare the draft." }, { role: "assistant", text: "The skill draft is ready for review." },
+        { role: "user", text: "Please correct the skill’s automatic check. Its code must be a pure JavaScript arrow function (input, config) => string, and every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review." }, { role: "assistant", text: "The automatic check is corrected." }];
       const draft = () => ({ revision, messages: [], ...(revision ? {workspace} : {}), ...(turns ? {summary} : {}),
         ...(reviewed || saved ? {plan, audit, research} : {}), ...(saved ? {folder:"C:/Skills/ux-designer"} : {}),
         ready: reviewed && !saved, costUsd: null });
@@ -74,7 +75,11 @@ for (const [width, height, touch] of sizes) {
           expect(q).toEqual({action:"attach",revision,workspaceId:workspace.id,librarySkill});
           calls.push("attach"); revision++;
         }
-        if (q.action === "import") { expect(q.workspaceId).toBe(workspace.id); expect(turns).toBe(3); calls.push("import"); revision++; reviewed = true; }
+        if (q.action === "import") {
+          expect(q.workspaceId).toBe(workspace.id); calls.push("import");
+          if (turns === 3) return route.fulfill({ status:422,json:{error:"validation",reason:"creator-step-invalid"} });
+          expect(turns).toBe(4); revision++; reviewed = true;
+        }
         if (q.action === "save") { expect(q.revision).toBe(revision); calls.push("save"); revision++; saved = true; }
         await route.fulfill({json:draft()});
       });
@@ -226,6 +231,18 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByText("Which forms should the skill review?",{exact:true})).toBeVisible();
       await shot("discussion-overview");
       await page.getByRole("button",{name:"Review draft",exact:true}).click();
+      await expect(page.getByRole("alert").filter({hasText:"The skill’s automatic check could not be validated"})).toBeVisible();
+      if(width<1024) await expect(page.getByTestId("creator-overview-sheet")).toHaveCount(0);
+      await shot("automatic-check-error");
+      await page.getByRole("button",{name:"Ask Claude to fix it"}).click();
+      await expect(page.getByLabel("Message Claude")).toHaveValue(messages[6]!.text);
+      await expect(page.getByRole("button",{name:"Ask Claude to fix it"})).toBeDisabled();
+      expect(turns).toBe(3);
+      await shot("automatic-check-repair");
+      await send.click();
+      await expect(page.getByText("The automatic check is corrected.",{exact:true})).toBeVisible();
+      await openOverview();
+      await page.getByRole("button",{name:"Review draft",exact:true}).click();
       if(width<1024) await page.getByTestId("creator-overview-sheet").getByRole("button",{name:"Close"}).click();
       if (width < 1024) {
         await expect(page.getByRole("button", { name: /Skill overview Ready for review/ })).toBeVisible();
@@ -241,10 +258,10 @@ for (const [width, height, touch] of sizes) {
       await page.locator(".creator-overview-row > summary").filter({hasText:"Prompt review"}).click();
       await expect(page.getByText(audit)).toBeVisible();
       await shot("audit");
-      expect(calls).toEqual(["attach", "chat", "chat", "chat", "import"]);
+      expect(calls).toEqual(["attach", "chat", "chat", "chat", "import", "chat", "import"]);
       await save.click();
       await expect(page.getByTestId("assistant-wizard-check-result")).toBeVisible();
-      expect(calls).toEqual(["attach", "chat", "chat", "chat", "import", "save"]);
+      expect(calls).toEqual(["attach", "chat", "chat", "chat", "import", "chat", "import", "save"]);
     });
     test("starts with confirmed learnings, saves separately, then explicitly activates on the same assistant", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });

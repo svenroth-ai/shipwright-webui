@@ -16,10 +16,17 @@ import { ReferenceAmendment } from "./ReferenceAmendment";
 import "./creator-chat.css";
 import "./assistant-wizard.css";
 
+const stepRepairRequest = "Please correct the skill’s automatic check. Its code must be a pure JavaScript arrow function (input, config) => string, and every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review.";
+
+function invalidStep(error: unknown) {
+  return error instanceof ApiError && error.payload.reason === "creator-step-invalid";
+}
+
 function failure(error: unknown, reviewing = false) {
   const reason = error instanceof ApiError ? error.payload.reason : undefined;
   if (reason === "creator-name-conflict") return "This skill name is already in use. Ask Claude to choose another name and prepare an updated draft.";
   if (reviewing) {
+    if (invalidStep(error)) return "The skill’s automatic check could not be validated. Ask Claude to fix it, then review the updated draft.";
     if (reason === "creator-draft-missing") return "Claude hasn’t prepared a draft yet. Ask Claude to prepare it in the conversation, then review again.";
     if (reason === "creator-draft-invalid" || reason === "creator-draft-coverage") return "The draft is incomplete or invalid. Ask Claude to revise the draft and account for all selected learnings, then review again.";
     if (reason === "creator-audit-failed") return "The draft check could not finish. Keep discussing the draft or try the review again.";
@@ -59,6 +66,9 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const queryKey = ["skill-creator", learning?.source.assistantId];
   const read = useQuery({ queryKey, queryFn: () => skillDraft({ action: "read" }), retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const change = useMutation({ mutationFn: (request: DraftRequest) => skillDraft(request), retry: false,
+    onError: (error, request) => {
+      if (request.action === "import" && invalidStep(error)) setOverview(false);
+    },
     onMutate: request => request.action === "discard" && d ? creatorDraftScope(d.base, d.source) : undefined,
     onSuccess: (data, request, discardedScope) => {
       setDiscard(false);
@@ -178,6 +188,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     change.mutate({ action: "attach", revision: latestRevision, workspaceId: d.workspace.id, reference: reference.trim() });
   };
   const error = change.error ?? open.error ?? read.error;
+  const repairStep = change.variables?.action === "import" && invalidStep(change.error);
   const count = d?.source?.learnings.length ?? learning?.source.learnings.length ?? 0;
   const selectedRefs = d?.source?.learnings ?? learning?.source.learnings ?? [];
   const sourceMatches = (line: number) => selectedRefs.some(ref => ref.line === line && learning?.source.learnings.some(current => current.line === ref.line && current.hash === ref.hash));
@@ -257,7 +268,10 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
         {mismatch && !discard ? <div className="creator-state"><p>{sourceMismatch ? "Another skill conversation is saved for an assistant. Open it from where it started, or start over to replace the draft." : "A previous conversation has been saved. Continue it or start over with this selection."}</p>
           {!sourceMismatch && <button className="btn-primary" disabled={busy} onClick={() => { setResume(true); setReference(""); }}>Continue previous conversation</button>}</div> : null}
         {discard && d && <div className="creator-state"><p>Clear this conversation and draft? Saved skills stay available.</p><div className="org-actions"><button className="btn-outline" disabled={busy} onClick={() => setDiscard(false)}>Cancel</button><button className="btn-outline btn-outline--danger" disabled={busy} onClick={() => change.mutate({ action: "discard", revision: d.revision })}>Clear conversation</button></div></div>}
-        {error && <div className="creator-state" role="alert"><p>{failure(error, change.error === error && change.variables?.action === "import")}</p>{error instanceof ApiError && error.code === "folder_not_trusted" && typeof error.payload.directory === "string" && <p className="creator-learning-list">{error.payload.directory.replace(/[\\/][^\\/]+$/, "")}</p>}<button className="btn-outline" disabled={busy} onClick={retry}>Check again</button></div>}
+        {error && <div className="creator-state" role="alert"><p>{failure(error, change.error === error && change.variables?.action === "import")}</p>{error instanceof ApiError && error.code === "folder_not_trusted" && typeof error.payload.directory === "string" && <p className="creator-learning-list">{error.payload.directory.replace(/[\\/][^\\/]+$/, "")}</p>}<div className="org-actions">{repairStep && chatId && !mismatch && !discard && <button type="button" className="btn-outline" disabled={busy || unsent.includes(stepRepairRequest)} onClick={() => {
+          setOverview(false);
+          setInsert(previous => ({ key: (previous?.key ?? 0) + 1, text: stepRepairRequest }));
+        }}>Ask Claude to fix it</button>}<button className="btn-outline" disabled={busy} onClick={retry}>Check again</button></div></div>}
         {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={conversationPrompt} creatorInputDisabled={change.isPending || reviewing || !!d?.folder} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorRecovery={recovery} creatorInsert={insert} onCreatorInserted={() => setInsert(undefined)} creatorReconciledText={reconciled?.scope === unsentScope ? reconciled.text : undefined} onCreatorRetry={retry} onCreatorSent={onSent} onCreatorSubmitted={(text, clientId) => storeCreatorUnsent(unsentScope, text, d?.revision, true, clientId, d?.workspace?.id)} onUnsupported={retry} emptyHint={opening} />}
         {!chatId && !mismatch && !discard && !error && (d?.folder ? <p role="status" className="creator-state">Skill saved.</p> : <CenteredChatLoading text="Connecting to your skill conversation…" />)}
       </section>
