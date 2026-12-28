@@ -123,7 +123,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
                 const result = await invoke(request, true);
                 const draft = result.kind === "ok" ? projected(result.reply.creator) : null;
                 if (!draft || draft.ready || draft.workspace?.id !== active.workspace.id)
-                  return new ChatRefusal("invalid_frame", "The reviewed draft changed. Check the saved draft before continuing.");
+                  return new ChatRefusal("invalid_frame", "The reviewed skill changed. Check the saved conversation and choose Prepare skill again before saving.");
                 update(draft);
               }
               return await rt.manager.handle(taskId, frame, session, reply);

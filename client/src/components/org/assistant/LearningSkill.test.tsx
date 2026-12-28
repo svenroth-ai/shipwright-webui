@@ -429,7 +429,7 @@ it("activates a fresh improvement whose selected name resolves to an absolute fo
   fireEvent.change(field,{target:{value:"Prepare an improved draft."}});
   await waitFor(()=>expect(screen.getByRole("button",{name:"Send"})).toBeEnabled());
   fireEvent.click(screen.getByRole("button",{name:"Send"}));
-  let review=await screen.findByRole("button",{name:"Review draft"});
+  let review=await screen.findByRole("button",{name:"Prepare skill"});
   await waitFor(()=>expect(review).toBeEnabled());fireEvent.click(review);
   const save=await screen.findByRole("button",{name:"Save skill"});fireEvent.click(save);
   expect(await screen.findByText(/This skill name is already in use/)).toBeVisible();
@@ -437,7 +437,7 @@ it("activates a fresh improvement whose selected name resolves to an absolute fo
   await waitFor(()=>expect(screen.getByRole("button",{name:"Send"})).toBeEnabled());
   fireEvent.click(screen.getByRole("button",{name:"Send"}));
   await waitFor(()=>expect(screen.queryByText(/This skill name is already in use/)).toBeNull());
-  review=await screen.findByRole("button",{name:"Review draft"});
+  review=await screen.findByRole("button",{name:"Prepare skill"});
   await waitFor(()=>expect(review).toBeEnabled());fireEvent.click(review);
   fireEvent.click(await screen.findByRole("button",{name:"Save skill"}));
   expect(screen.queryByText(/A previous conversation/)).toBeNull();
@@ -470,7 +470,7 @@ it("offers a safe editable repair request for a checked automatic step without s
   const {cache,unmount}=mount();
   await openCreator();
   const field=await screen.findByLabelText("Message Claude");
-  const review=await screen.findByRole("button",{name:"Review draft"});
+  const review=await screen.findByRole("button",{name:"Prepare skill"});
   await waitFor(()=>expect(review).toBeEnabled());
   fireEvent.click(review);
   const fix=await screen.findByRole("button",{name:"Ask Claude to fix it"});
