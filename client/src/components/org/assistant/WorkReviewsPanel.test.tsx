@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantPageView } from "../../../lib/assistantApi";
@@ -172,6 +172,95 @@ describe("assistant work and reviews", () => {
     expect(screen.getByText("Check · Inspect")).toBeVisible();
     expect(screen.getByRole("button", { name: "Save process" })).toBeDisabled();
   });
+  it("keeps nested work, reviews, historical approval and partial history independently visible", () => {
+    const assignment = {
+      id: "a",
+      owner: "planner",
+      assignee: "writer",
+      brief: "Draft card",
+      status: "returned" as const,
+      at,
+      messages: 4,
+      corrections: 1,
+      attempts: 0,
+      outputId: "v2",
+      taskId: "task-1",
+      next: "you",
+      itemId: "assignment-item",
+    };
+    const child = {
+      ...assignment,
+      id: "b",
+      parent: "a",
+      assignee: "designer",
+      owner: "writer",
+      status: "closed" as const,
+      progress: "Layout complete",
+      itemId: undefined,
+    };
+    const approved = {
+      ...work.outputs[1],
+      id: "other",
+      groupId: "other",
+      integrity: "reference" as const,
+      output: {
+        ...work.outputs[1].output,
+        name: "Venue note",
+        status: "approved" as const,
+        approvedBy: "you",
+        reason: "Checked",
+      },
+      reviews: [
+        {
+          id: "review",
+          reviewer: "designer",
+          required: true,
+          brief: "Inspect layout",
+          status: "passed" as const,
+          feedback: "Readable at both sizes",
+          at,
+        },
+      ],
+      next: undefined,
+    };
+    open({
+      ...work,
+      truncated: true,
+      assignments: [assignment, child],
+      outputs: [...work.outputs, approved],
+    });
+    expect(screen.getByText("Showing part of the work history.")).toBeVisible();
+    expect(screen.getByText("Reference approved")).toBeVisible();
+    expect(screen.getByText("Layout complete")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Review assignment in Inbox" })).toBeVisible();
+    expect(screen.getAllByRole("link", { name: "Open task" }).length).toBe(2);
+    fireEvent.click(screen.getByText("Feedback"));
+    expect(screen.getByText("Readable at both sizes")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Choose work"), { target: { value: "card" } });
+    expect(screen.getByText("Version 2 · File matches this version")).toBeVisible();
+  });
+
+  it("validates conditional filters and saves a plan after editing an intermediate step", async () => {
+    vi.mocked(saveWorkPlan).mockResolvedValue(undefined);
+    open({ ...work, workPlan: [first, second, final] });
+    fireEvent.click(screen.getByRole("radio", { name: "Process" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit process" }));
+    fireEvent.click(screen.getByText("Check · Inspect"));
+    const when = screen.getByLabelText("When");
+    fireEvent.change(when, { target: { value: "extensions" } });
+    fireEvent.change(screen.getByLabelText("Values (comma-separated)"), { target: { value: ".svg, pdf" } });
+    expect(screen.getByRole("button", { name: "Save process" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Save process" }));
+    await waitFor(() =>
+      expect(saveWorkPlan).toHaveBeenCalledWith("planner", 7, [
+        first,
+        { ...second, scope: "extensions", values: ["svg", "pdf"] },
+        final,
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save process" })).toBeNull());
+  });
+
   it("shows the planned next action before an output and opens the existing work activity", () => {
     open({ ...work, outputs: [], runs: [], assignments: [] });
     expect(screen.getByText("Ready for work")).toBeVisible();

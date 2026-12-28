@@ -4,7 +4,7 @@ import { registerWorkReviewsRoutes } from "../org-work-reviews.js";
 import type { LeadwrightCliOutcome, runLeadwrightOperatorCli } from "../../core/leadwright-cli-client.js";
 import { createOperatorRouteGuard } from "../../lib/operator-route-guard.js";
 import { resolveTrustedOrigins } from "../../lib/resolveTrustedOrigins.js";
-import { AT, BROWSER, leadsRoot, post, write } from "./org-approvals.fixtures.js";
+import { AT, BROWSER, leadsRoot, post, write, ASSISTANTS } from "./org-approvals.fixtures.js";
 
 const workUrl = "/api/org/leads/planner/work";
 const output = {
@@ -58,6 +58,68 @@ describe("operator work and review routes", () => {
       ["work", "show", "planner"],
       expect.objectContaining({ requiredWorkReviewsVersion: 1 }),
     );
+  });
+
+  it("rejects a work projection whose assistant revision changes during the CLI call", async () => {
+    const { app, run } = fixture();
+    run.mockImplementationOnce(async () => {
+      write({ assistants: { ...ASSISTANTS, planner: { ...ASSISTANTS.planner, rev: 2 } } });
+      return ok("work show", { work: { assignments: [], outputs: [output], truncated: false } });
+    });
+    expect((await post(app, workUrl)).status).toBe(412);
+  });
+
+  it("reads pinned shared references with a stable revision and strips private fields", async () => {
+    const { app, run } = fixture();
+    const pin = { name: "guide", sha256: "a".repeat(64) };
+    const catalogue = {
+      available: [{ ...pin, hostPath: "private" }],
+      assigned: [{ ...pin, status: "changed", hostPath: "private" }],
+      truncated: false,
+      processOutline: ["Review the draft"],
+    };
+    run.mockResolvedValueOnce(ok("skill shared", { shared: catalogue }));
+    const list = await post(app, "/api/org/skill-references");
+    expect(list.status).toBe(200);
+    expect(JSON.stringify(await list.json())).not.toContain("private");
+    run.mockResolvedValueOnce(ok("skill shared", { shared: catalogue }));
+    const page = await post(app, "/api/org/leads/planner/skill-references");
+    expect(page.status).toBe(200);
+    expect(await page.json()).toMatchObject({ rev: 1, assigned: [{ ...pin, status: "changed" }] });
+    run.mockImplementationOnce(async () => {
+      write({ assistants: { ...ASSISTANTS, planner: { ...ASSISTANTS.planner, rev: 2 } } });
+      return ok("skill shared", { shared: catalogue });
+    });
+    expect((await post(app, "/api/org/leads/planner/skill-references")).status).toBe(412);
+  });
+
+  it("reads plan-capable projections while retaining independent required reviews", async () => {
+    const { app, run } = fixture();
+    run.mockResolvedValueOnce(
+      ok("work show", {
+        work: {
+          assignments: [],
+          outputs: [output],
+          truncated: false,
+          capabilities: [
+            {
+              assistant: "you",
+              skill: "operator",
+              capabilities: [{ id: "operator-decision", name: "Final decision" }],
+            },
+          ],
+          runs: [],
+        },
+      }),
+    );
+    const res = await post(app, workUrl);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      workPlan: [],
+      reviewRules: [],
+      capabilities: expect.any(Array),
+      runs: [],
+    });
   });
 
   it("validates scoped writes before invoking CLI and pins the editor revision", async () => {

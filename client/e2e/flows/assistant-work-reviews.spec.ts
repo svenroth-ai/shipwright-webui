@@ -45,6 +45,7 @@ const work: WorkSnapshot = {
       assignee: "designer",
       parent: "a1",
       brief: "Review the version’s visual hierarchy.",
+      taskId: "8d3f0c2a-1b4e-4c5d-9e8f-0a1b2c3d4e5f",
       status: "closed",
       at,
       messages: 6,
@@ -348,7 +349,10 @@ for (const [width, height, touch] of [
                 purpose: "Prepare trustworthy event materials.",
                 source: "written",
                 confirmed: true,
-                capabilities: ["Coordinate content and review"],
+                capabilities: [
+                  { id: "CAP-1", text: "Coordinate content and review" },
+                  { id: "CAP-2", text: "Check the complete event brief before final review" },
+                ],
                 scenarios: [],
                 nonGoals: [],
               },
@@ -377,6 +381,10 @@ for (const [width, height, touch] of [
       await expect(panel.getByText("Needs attention", { exact: true })).toBeVisible();
       expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await page.screenshot({ path: info.outputPath("work-current.png"), animations: "disabled" });
+      await expect(panel.getByText("Requested by Content Creator")).toBeVisible();
+      await panel.getByRole("heading", { name: "Assignments" }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath("work-parallel.png"), animations: "disabled" });
+      await panel.getByRole("heading", { name: "Work & reviews" }).scrollIntoViewIfNeeded();
       await panel.getByLabel("View version").selectOption("v1");
       await expect(panel.getByText("Changes requested", { exact: true })).toBeVisible();
       await expect(panel.getByRole("link", { name: "Review in Inbox" })).toHaveCount(0);
@@ -472,6 +480,7 @@ for (const [width, height, touch] of [
       mode = "planned";
       await page.reload();
       await expect(panel.getByText("Ready for work")).toBeVisible();
+      await expect(page.getByText("Coordinate content and review")).toBeVisible();
       await page.screenshot({
         path: info.outputPath("work-planned-not-started.png"),
         animations: "disabled",

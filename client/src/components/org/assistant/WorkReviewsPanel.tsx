@@ -13,6 +13,8 @@ const blockText: Record<string, string> = {
   "required-review": "A required review is still pending.",
   changes: "A required reviewer requested changes.",
   "rules-changed": "A required review must be repeated for this version.",
+  "plan-changed":
+    "The planned process changed. The assistant needs a current run and review for this version.",
   unavailable: "The submitted file could not be checked.",
   unchecked: "Open the submitted version to check its content.",
   legacy: "This older submission has no verified content version.",
@@ -220,8 +222,8 @@ export function WorkReviewsPanel({
               <>
                 <strong>
                   {nameOf(
-                    work.runs?.findLast((run) => run.next)?.next ??
-                      work.assignments.findLast((assignment) => assignment.next)?.next ??
+                    [...(work.runs ?? [])].reverse().find((run) => run.next)?.next ??
+                      [...work.assignments].reverse().find((assignment) => assignment.next)?.next ??
                       view.id,
                   )}
                 </strong>

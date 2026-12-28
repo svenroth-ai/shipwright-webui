@@ -98,6 +98,11 @@ export function ProcessRuns({
         )}
       </div>
       <p>{run.brief}</p>
+      {run.status === "blocked" && (
+        <p role="status" className="work-muted">
+          Work needs attention. Review the blocked steps, permissions and current submitted version.
+        </p>
+      )}
       {run.next && <p className="work-muted">Next: {nameOf(run.next)}</p>}
       <ol className="work-plan-rows">
         {run.steps.map((step, index) => (

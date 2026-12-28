@@ -65,6 +65,93 @@ describe("work/review browser wire contract", () => {
     expect(view?.outputs[0]?.output).not.toHaveProperty("ref");
     expect(view?.outputs[0]?.output.version).toEqual(output.output.version);
   });
+  it("projects actual nested assignment, review, capability and version-bound process evidence", () => {
+    const at = "2026-12-28T14:00:00Z";
+    const step = { assistant: "writer", capability: "CAP-1", role: "create", scope: "all", values: [] };
+    const assignment = {
+      id: "a",
+      owner: "planner",
+      assignee: "writer",
+      brief: "Draft",
+      status: "returned",
+      at,
+      parent: "missing",
+      progress: "Ready",
+      outputId: "out",
+      taskId: "task",
+      itemId: "item",
+      next: "you",
+      messages: 2,
+      corrections: 1,
+      attempts: 0,
+    };
+    const review = {
+      id: "r",
+      reviewer: "designer",
+      required: true,
+      brief: "Review",
+      status: "passed",
+      feedback: "Looks good",
+      at,
+      requestedAt: at,
+    };
+    const output = {
+      id: "out",
+      groupId: "out",
+      versionNumber: 2,
+      supersedes: "previous",
+      integrity: "current",
+      reviews: [review],
+      blocked: [],
+      itemId: "item",
+      next: "you",
+      decidedBy: "you",
+      decidedAt: at,
+      output: {
+        assistant: "planner",
+        name: "Report",
+        status: "approved",
+        at,
+        reason: "OK",
+        approvedBy: "you",
+        resultType: "report",
+        version: { kind: "file", sha256: "b".repeat(64), bytes: 4 },
+      },
+    };
+    const run = {
+      id: "run",
+      owner: "planner",
+      brief: "Report",
+      at,
+      status: "closed",
+      outputId: "out",
+      next: "you",
+      steps: [
+        { ...step, status: "done", at, assignmentId: "a", outputId: "out", reviewId: "r", itemId: "item" },
+      ],
+    };
+    const work = {
+      assignments: [assignment],
+      outputs: [output],
+      runs: [run],
+      capabilities: [
+        { assistant: "writer", skill: "writer", capabilities: [{ id: "CAP-1", name: "Draft" }] },
+      ],
+      truncated: false,
+    };
+    expect(workView(work)).toEqual(work);
+    expect(
+      workView({ ...work, runs: [{ ...run, steps: [{ ...run.steps[0], status: "unknown" }] }] }),
+    ).toBeNull();
+    expect(
+      workView({
+        ...work,
+        capabilities: [
+          { assistant: "writer", skill: "writer", capabilities: [{ id: "../escape", name: "Draft" }] },
+        ],
+      }),
+    ).toBeNull();
+  });
   it("requires exact shared reference hashes and no duplicate names", () => {
     const item = { name: "guide", sha256: "a".repeat(64) };
     const available = {

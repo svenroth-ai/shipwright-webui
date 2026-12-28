@@ -122,7 +122,8 @@ export async function operatorCall<T>(
     // A conflict's `current` (the record as it is now) and a validation's `problems` are Leadwright's raw state and
     // may name host paths; the buttons need neither (they re-read the list), so they stay on the server (WU 14D).
     const { current: _current, problems: _problems, ...body } = http.body;
-    const reason = outcome.kind === "refused" && outcome.reply.error?.reason === "output-version-changed" ? "output-version-changed" : undefined;
+    const rawReason = outcome.kind === "refused" ? outcome.reply.error?.reason : undefined;
+    const reason = rawReason === "output-version-changed" || rawReason === "output-review-required" ? rawReason : undefined;
     return c.json({...body,...(reason ? {reason} : {})}, http.status);
   }
   const value = pick(outcome.reply);

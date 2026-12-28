@@ -36,7 +36,8 @@ interface PlaceStepProps {
 
 export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, sources, setSources, watcher }: PlaceStepProps) {
   const daemon = useDaemonStatus();
-  const shared=useQuery({queryKey:sharedSkillKey(),queryFn:()=>fetchSharedSkills(),enabled:!watcher,retry:false});
+  const [sharedOpen, setSharedOpen] = useState(false);
+  const shared=useQuery({queryKey:sharedSkillKey(),queryFn:()=>fetchSharedSkills(),enabled:!watcher && sharedOpen,retry:false});
   const [startRequested, setStartRequested] = useState(false);
   const status = daemon.isError ? undefined : daemon.data;
   const stopped = status?.status === "stopped";
@@ -153,8 +154,13 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
         <h2 className="font-semibold">Observation access</h2>
         <ObservationSourceFields value={sources} set={setSources} />
       </section>
-      {shared.data&&<details className="org-fieldset"><summary>Shared skills (optional)</summary><SharedSkillPicker snapshot={shared.data} selected={answers.sharedSkills??[]} onChange={value=>set({sharedSkills:value})} ownSkill={answers.checkedSkill} busy={create.isPending} /></details>}
-      {shared.isError&&<p role="status" className="org-muted">Shared skill references could not be loaded. <button type="button" className="btn-outline btn-row-level" onClick={()=>void shared.refetch()}>Check again</button></p>}
+      {!watcher&&<details className="org-fieldset" onToggle={event=>setSharedOpen(event.currentTarget.open)}>
+        <summary>Shared skills (optional){answers.sharedSkills?.length ? ` · ${answers.sharedSkills.length} selected` : ""}</summary>
+        {sharedOpen&&shared.isPending&&<p role="status" className="org-muted">Loading shared skills…</p>}
+        {shared.data&&<SharedSkillPicker snapshot={shared.data} selected={answers.sharedSkills??[]} onChange={value=>set({sharedSkills:value})} ownSkill={answers.checkedSkill} busy={create.isPending} />}
+        {shared.data===null&&<p className="org-muted">Shared skills are unavailable on this Leadwright version.</p>}
+        {shared.isError&&<p role="status" className="org-muted">Shared skill references could not be loaded. <button type="button" className="btn-outline btn-row-level" onClick={()=>void shared.refetch()}>Check again</button></p>}
+      </details>}
       {schedule}
       {error}
     </WizardStep>

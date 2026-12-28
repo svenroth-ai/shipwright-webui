@@ -179,4 +179,67 @@ describe.skipIf(!cli || !existsSync(cli))("real Leadwright versioned work routes
     ).toBe(412);
     expect(await read()).toMatchObject({ workPlan });
   }, 120_000);
+  // @covers FR-01.87
+  it("uses real shared skill fingerprints, reports drift, and requires an explicit new reference", async () => {
+    base = mkdtempSync(path.join(tmpdir(), "shared-skills-real-"));
+    const root = path.join(base, "leads");
+    const skills = path.join(base, "skills");
+    const provider = path.join(skills, "team", "brief");
+    mkdirSync(provider, { recursive: true });
+    const source = path.join(provider, "SKILL.md");
+    writeFileSync(source, "Ask for the brief.");
+    writeLeadwrightState(
+      root,
+      leadwrightStateDoc({
+        planner: makeAssistant("planner", { name: "Planner", stage: "proposes", approver: "you" }),
+      }),
+    );
+    const cfg = path.join(root, "daemon-config.json");
+    writeFileSync(
+      cfg,
+      JSON.stringify({
+        leadsRoot: root,
+        skillRoots: [skills],
+        localOnly: true,
+        syncRoots: [],
+        webuiBaseUrl: "http://127.0.0.1:9",
+        secretsDir: path.join(base, "secrets"),
+      }),
+    );
+    execFileSync(process.execPath, [cli!, "secrets", "init", "--config", cfg], {
+      env: { ...process.env, LEADWRIGHT_LEADS_ROOT: root, LEADWRIGHT_DAEMON_CONFIG: cfg },
+      windowsHide: true,
+    });
+    const app = new Hono();
+    registerWorkReviewsRoutes(app, {
+      leadsRoot: root,
+      honoHost: "127.0.0.1",
+      leadwrightCheckoutRoot: checkout,
+      operatorGuard: createOperatorRouteGuard({ policy: resolveTrustedOrigins({}), audit: () => {} }),
+    });
+    const url = "/api/org/leads/planner/skill-references";
+    const read = async () => {
+      const res = await post(app, url);
+      expect(res.status, await res.clone().text()).toBe(200);
+      return res.json() as Promise<{
+        rev: number;
+        available: { name: string; sha256: string }[];
+        assigned: unknown[];
+      }>;
+    };
+    const before = await read();
+    const pin = before.available.find((row) => row.name === "team/brief")!;
+    expect(pin?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    const saved = await post(app, url + "/save", { rev: before.rev, sharedSkills: [pin] });
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    expect(await read()).toMatchObject({ assigned: [{ ...pin, status: "current" }] });
+    writeFileSync(source, "Read the brief now.");
+    const drift = await read();
+    expect(drift.assigned).toEqual([{ ...pin, status: "changed" }]);
+    const current = drift.available.find((row) => row.name === "team/brief")!;
+    expect(current.sha256).not.toBe(pin.sha256);
+    const update = await post(app, url + "/save", { rev: drift.rev, sharedSkills: [current] });
+    expect(update.status, await update.clone().text()).toBe(200);
+    expect(await read()).toMatchObject({ assigned: [{ ...current, status: "current" }] });
+  }, 120_000);
 });

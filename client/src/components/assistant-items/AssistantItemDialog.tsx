@@ -71,8 +71,8 @@ export function AssistantItemDialog({ item, onClose, profile = false }: { profil
             {item.messageText}
           </blockquote>
         )}
-        <WatcherItemLines item={item} tone="light" approvalBlocked={verification.approvalBlocked} testIdBase={`inbox-assistant-item-detail-${key}`} place="sheet" />
-        <ConsentLine item={item} tone="light" approvalBlocked={verification.approvalBlocked} testIdBase={`inbox-assistant-item-detail-${key}`} />
+        <WatcherItemLines item={item} tone="light" testIdBase={`inbox-assistant-item-detail-${key}`} place="sheet" />
+        <ConsentLine item={item} tone="light" testIdBase={`inbox-assistant-item-detail-${key}`} />
         {showsReason(item) && item.watcher == null && (
           <p className="detail-text whitespace-pre-wrap" data-testid={`inbox-assistant-item-reason-${key}`}>
             {item.reason}
