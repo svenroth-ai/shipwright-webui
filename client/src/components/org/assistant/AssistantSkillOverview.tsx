@@ -76,7 +76,7 @@ export function AssistantSkillOverview({ id, skill, readOnly = false }: { id: st
   });
   const view = overview.isSuccess && !overview.isFetching && overview.data?.skill === skill ? overview.data : undefined;
   const canCheck = view?.baseline === "present" || view?.baseline === "unknown" || olderBackend(overview.error);
-  return <div className="org-form assistant-skill-overview" data-testid="assistant-skill-overview" data-has-overview={view !== undefined}>
+  return <div className="org-form assistant-skill-overview assistant-skill-capability-panel" data-testid="assistant-skill-overview" data-has-overview={view !== undefined}>
     {(overview.isPending || overview.isFetching) && <p role="status" className="org-meta">Loading the skill overview…</p>}
     {overview.isError && <div className="org-actions">
       <p role="status" className="org-meta" data-testid="assistant-skill-overview-error">{overviewError(overview.error)}</p>

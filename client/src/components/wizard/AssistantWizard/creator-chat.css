@@ -2,7 +2,7 @@
 .creator-surface { position: fixed; inset: 0; height: 100dvh; z-index: 50; background: var(--card); color: var(--ink); }
 html[data-kbd-open] .creator-surface { top: var(--app-top, 0px); bottom: auto; height: var(--app-vh, 100dvh); }
 .creator-native { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--card); }
-.creator-native, .creator-overview-sheet, .assistant-skill-overview { --creator-paper: #f2f0ee; --creator-white: #fff; --creator-rule: #d9d5d1; --creator-text: #1c1917; --creator-muted: #57534e; }
+.creator-native, .creator-overview-sheet, .assistant-skill-capability-panel { --creator-paper: #f2f0ee; --creator-white: #fff; --creator-rule: #d9d5d1; --creator-text: #1c1917; --creator-muted: #57534e; }
 .creator-head { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 24px 8px 12px; border-bottom: 1px solid var(--creator-rule); flex-shrink: 0; background: var(--creator-paper); color: var(--creator-text); }
 .creator-head h2 { flex: 1; min-width: 0; font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
 .creator-head .btn-icon { min-width: 44px; min-height: 44px; display: grid; place-items: center; color: var(--creator-text); background: transparent; border: 0; border-radius: 8px; }
@@ -108,4 +108,4 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
 
 .creator-capability-static { display:grid; grid-template-columns:18px minmax(0,1fr); align-items:center; gap:10px; min-height:46px; padding:9px 14px; color:var(--creator-text); font-weight:500; }
 .creator-capability-static > svg { color:var(--creator-muted); }
-.assistant-skill-overview .creator-overview-group > h3 { font-weight:600; }
+.assistant-skill-capability-panel .creator-overview-group > h3 { font-weight:600; }
