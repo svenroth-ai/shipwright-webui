@@ -33,8 +33,8 @@ describe("tablet density stylesheet", () => {
   });
 
   // @covers FR-01.86
-  it("gives the chat's message field the mouse font size", () => {
-    expect(rule(".chat-input")).toMatch(/font-size: 14px !important/);
+  it("keeps the chat message field at the touch-safe font size", () => {
+    expect(rule(".chat-input")).toMatch(/font-size: 16px !important/);
   });
 
   // @covers FR-01.86

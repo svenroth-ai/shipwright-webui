@@ -268,26 +268,3 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 @media (max-width: 1023px) {
   .on-photo .mission-panel > .mc-chat-place { width: 100%; min-width: 0; flex: 1; }
 }
-
-/* Shared microphone controls retain the same chat toolbar spacing and touch targets. */
-.dictation-control { display:flex; align-items:center; gap:4px; flex-wrap:wrap; max-width:100%; }
-.dictation-elapsed, .dictation-control [role="status"], .dictation-error { font-size:12px; color:var(--chat-ink, var(--ink)); }
-.dictation-error { max-width:18rem; overflow-wrap:anywhere; }
-
-.dictation-meter { width:28px; height:4px; background:var(--line); border-radius:4px; overflow:hidden; }
-.dictation-meter > span { display:block; height:100%; background:currentColor; }
-
-.dictation-settings-fields { border:0; padding:0; margin:0; min-width:0; }
-.dictation-correction { display:flex; flex-wrap:wrap; align-items:end; gap:8px; }
-.dictation-correction label { flex:1 1 140px; min-width:0; }
-.dictation-correction input { display:block; width:100%; min-width:0; }
-
-.dictation-settings-fields label:not(.sw-switch-row) { display:flex; flex-direction:column; gap:4px; font-size:14px; font-weight:500; }
-.dictation-settings-fields :is(select,textarea,input:not([type="checkbox"])) { font:inherit; font-size:16px; padding:8px; color:var(--color-text); background:var(--color-surface); border:1px solid var(--field-line); border-radius:var(--radius-input,6px); }
-
-.chat-bar:has(.dictation-control:not([data-state="idle"])), .chat-bar:has(.dictation-error) { flex-wrap:wrap; }
-.chat-bar:has(.dictation-control:not([data-state="idle"])) .chat-actions-end,
-.chat-bar:has(.dictation-error) .chat-actions-end { flex-wrap:wrap; max-width:100%; justify-content:flex-end; }
-@media (pointer: coarse) {
-  .dictation-control .chat-icon-btn, .dictation-control .chat-notice-btn { min-width:44px; min-height:44px; }
-}
