@@ -70,7 +70,7 @@ describe("AssistantLearned — Edit a line (WU 14C)", () => {
     expect(await screen.findByText("better words")).toBeVisible();
     const original = screen.getByText("- 2026-11-02: better words → task-2");
     expect(original).not.toBeVisible();
-    fireEvent.click(screen.getAllByText("Original learning line")[1]);
+    fireEvent.click(screen.getAllByText("Source details")[1]);
     expect(original).toBeVisible();
     expect(screen.getByTestId("assistant-line-done").textContent).toBe("Saved line 2.");
     expect(screen.queryByTestId("assistant-learned-edit-input-2")).toBeNull();
@@ -142,7 +142,7 @@ describe("AssistantLearned — Edit a line (WU 14C)", () => {
     list.mockResolvedValue(view([line(1, { text: "- no date here", valid: false }), line(2)]));
     renderLearned();
     await screen.findByTestId("assistant-learned-line-1");
-    expect(screen.getByTestId("assistant-learned-unread-1").textContent).toBe("not read");
+    expect(screen.getByTestId("assistant-learned-unread-1").textContent).toBe("Not read");
     expect(screen.getByTestId("assistant-learned-line-1").getAttribute("data-valid")).toBe("false");
     expect(screen.queryByTestId("assistant-learned-edit-1")).toBeNull();
     expect(screen.getByTestId("assistant-learned-remove-1")).toBeTruthy();
@@ -247,4 +247,38 @@ describe("the words of a line and the error texts", () => {
     expect(screen.queryByTestId("assistant-learned-edit-1")).toBeNull();
     expect(screen.queryByTestId("assistant-learned-remove-1")).toBeNull();
   });
+});
+
+
+// @covers FR-01.71
+it("keeps incorporated learning history visible and returns it to the active list after a restore", async () => {
+  list.mockResolvedValue(view([line(1,{folded:true,archivedBy:"reviewer-v2"}),line(2)]));
+  const {qc}=renderLearned();
+  await screen.findByTestId("assistant-learned-line-2");
+  expect(screen.queryByTestId("assistant-learned-line-1")).toBeNull();
+  fireEvent.click(screen.getByText("Archive (1)"));
+  expect(screen.getByText("thing 1")).toBeVisible();
+  expect(screen.getByText("Already in your active skill.")).toBeVisible();
+  list.mockResolvedValue(view([line(1),line(2)]));
+  await qc.invalidateQueries({queryKey:learningKeys.all("planner")});
+  await screen.findByTestId("assistant-learned-line-1");
+  expect(screen.queryByTestId("assistant-learned-archive")).toBeNull();
+});
+
+// @covers FR-01.71
+it("keeps the archive collapsed, hides empty review actions, and retains the original evidence", async () => {
+  const archived = line(1, {folded:true, archivedBy:"reviewer-v2"});
+  list.mockResolvedValue(view([archived]));
+  renderLearned();
+  const archive = await screen.findByTestId("assistant-learned-archive");
+  expect(archive).not.toHaveAttribute("open");
+  expect(screen.queryByTestId("assistant-learned-list")).toBeNull();
+  expect(screen.queryByTestId("assistant-fold")).toBeNull();
+  expect(screen.getByTestId("assistant-learned-current-empty")).toBeVisible();
+  expect(screen.getByText("thing 1")).not.toBeVisible();
+  fireEvent.click(screen.getByText("Archive (1)"));
+  expect(screen.getByText("thing 1")).toBeVisible();
+  expect(screen.getByText(archived.text)).not.toBeVisible();
+  fireEvent.click(screen.getByText("Source details"));
+  expect(screen.getByText(archived.text)).toBeVisible();
 });

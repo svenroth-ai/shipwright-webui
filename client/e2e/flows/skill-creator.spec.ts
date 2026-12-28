@@ -49,7 +49,7 @@ for (const [width, height, touch] of sizes) {
       const messages = [{ role: "user", text: firstMessage }, { role: "assistant", text: "We can research accessible mobile forms." },
         { role: "user", text: "Research accessible mobile forms." }, { role: "assistant", text: question },
         { role: "user", text: "Start with mobile sign-up forms. Prepare the draft." }, { role: "assistant", text: "The skill draft is ready for review." },
-        { role: "user", text: "Please correct the skill’s automatic check. Its code must be a pure JavaScript arrow function (input, config) => string, and every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review." }, { role: "assistant", text: "The automatic check is corrected." }];
+        { role: "user", text: "Please correct the skill’s automatic checks. Give each step a unique name, use at most eight including retained steps, and use one pure JavaScript arrow function (input, config) => string per step. Every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review." }, { role: "assistant", text: "The automatic check is corrected." }];
       const draft = () => ({ revision, messages: [], ...(revision ? {workspace} : {}), ...(turns ? {summary} : {}),
         ...(reviewed || saved ? {plan, audit, research} : {}), ...(saved ? {folder:"C:/Skills/ux-designer"} : {}),
         ready: reviewed && !saved, costUsd: null });
@@ -231,7 +231,7 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByText("Which forms should the skill review?",{exact:true})).toBeVisible();
       await shot("discussion-overview");
       await page.getByRole("button",{name:"Prepare skill",exact:true}).click();
-      await expect(page.getByRole("alert").filter({hasText:"The skill’s automatic check could not be validated"})).toBeVisible();
+      await expect(page.getByRole("alert").filter({hasText:"The skill’s automatic checks could not be validated"})).toBeVisible();
       if(width<1024) await expect(page.getByTestId("creator-overview-sheet")).toHaveCount(0);
       await shot("automatic-check-error");
       await page.getByRole("button",{name:"Ask Claude to fix it"}).click();
@@ -268,6 +268,13 @@ for (const [width, height, touch] of sizes) {
       const plan = { name: "weekly-brief", intent: "Turn project decisions into a weekly brief.",
         capabilities: ["Put the decision before the action list", "Show the owner of each agreed action"], scenarios: ["When a decision has no owner, indicate that it is unassigned."],
         instructions: "Use confirmed decisions only.", boundaries: ["Never publish the brief."] };
+      const checks = [
+        {name:"decision-first",config:{},transform:{code:"(input, config) => input.trim()",tests:[{input:" A ",expected:"A"},{input:" B ",expected:"B"}]}},
+        {name:"owner-label",config:{},transform:{code:"(input, config) => input.toUpperCase()",tests:[{input:"a",expected:"A"},{input:"b",expected:"B"}]}},
+      ];
+      let activated = false;
+      let allArchived = false;
+      const longLearning = "When the report contains several unrelated decisions, give each decision a clear heading, explain the consequence in ordinary language and preserve the original agreement so the reader can review it independently.";
       const lesson = "Put the decision before the action list.";
       const ref = { line: 1, hash: "1".repeat(16) };
       const source = { assistantId: "planner", learnings: [ref] };
@@ -293,15 +300,21 @@ for (const [width, height, touch] of sizes) {
         rev: 1, enabled: true, recipients: [], people: [],
       } }));
       await page.route("**/api/org/leads/planner/skill-overview", route => route.fulfill({ json: {
-        skill: "studio", baseline: "present", capabilitiesExcerpt: false,
-        intent: { purpose: "Track decisions for the studio team.", source: "written", confirmed: true,
-          capabilities: [{ id: "CAP-1", text: "Capture confirmed project decisions." }], scenarios: [], nonGoals: [] },
+        skill: activated ? plan.name : "studio", baseline: "present", capabilitiesExcerpt: false,
+        intent: { purpose: activated ? plan.intent : "Track decisions for the studio team.", source: "written", confirmed: true,
+          capabilities: activated ? plan.capabilities.map((text,i) => ({id:"CAP-"+(i+1),text})) : [{ id: "CAP-1", text: "Capture confirmed project decisions." }], scenarios: [], nonGoals: [] },
       } }));
+      let reconciliations = 0;
+      await page.route("**/api/org/leads/planner/learnings/reconcile", route => {
+        reconciliations++;
+        return route.fulfill({ json: { promoted: 0, pending: 0, tooLong: 0 } });
+      });
+      await page.route("**/api/org/leads/planner/messages", route => route.fulfill({ json: { messages: [], total: 0 } }));
       await page.route("**/api/org/leads/planner/learnings/list", route => route.fulfill({ json: {
         lines: [
-          { ...ref, valid: true, folded: true, text: "- 2026-12-15 [importance=3 source=operator scope=lead]: " + lesson + " → decision_log.md ADR-0001 (learning.decision-first)" },
-          { line: 2, hash: "2".repeat(16), valid: true, folded: true, text: "- 2026-12-15: Unconfirmed preference → beat 5" },
-          { line: 3, hash: "3".repeat(16), valid: true, folded: true, text: "- 2026-12-15 [importance=3 source=operator scope=lead]: Assign an owner to each action. → decision_log.md D1234567890ABCDEF1234567890ABCDEF (learning.assign-owner)" },
+          { ...ref, valid: true, folded: true, ...(activated ? {archivedBy:"weekly-brief"} : {}), text: "- 2026-12-15 [importance=3 source=operator scope=lead]: " + lesson + " → decision_log.md ADR-0001 (learning.decision-first)" },
+          ...(allArchived ? [] : [{ line: 2, hash: "2".repeat(16), valid: true, folded: true, text: "- 2026-12-15: Unconfirmed preference → beat 5" }]),
+          { line: 3, hash: "3".repeat(16), valid: true, folded: true, ...(allArchived ? {archivedBy:"weekly-brief"} : {}), text: "- 2026-12-15 [importance=3 source=operator scope=lead]: " + (allArchived ? longLearning : "Assign an owner to each action.") + " → decision_log.md D1234567890ABCDEF1234567890ABCDEF (learning.assign-owner)" },
         ], unfolded: 0, listHash: "0".repeat(64), remind: false,
       } }));
       const improving = width === 390 || width === 1440;
@@ -312,8 +325,8 @@ for (const [width, height, touch] of sizes) {
       const messages = [{ role: "user", text: "Draft a weekly brief." }, { role: "assistant", text: "The draft is ready for review." }];
       const draft = () => step === 0 ? { revision:0,messages:[],ready:false,costUsd:null } : {
         revision:Math.min(step,3),messages:[],workspace,source,...(improving ? {base:"studio",before:previous,preview:plan.instructions} : {}),
-        summary:{intent:plan.intent,capabilities:plan.capabilities,openQuestions:[]},...(step>=2 ? {plan,audit:"Only use confirmed decisions."} : {}),
-        ready:step===2,costUsd:null,...(step>=3 ? {folder:"C:/Skills/ux-designer"} : {}),
+        summary:{intent:plan.intent,capabilities:plan.capabilities,openQuestions:[]},...(step>=2 ? {plan:{...plan,steps:checks}, steps:checks, audit:"Only use confirmed decisions.", coverage:[{lines:[1],capability:1,treatment:plan.instructions,unresolved:false,incorporated:true}]} : {}),
+        ready:step===2,costUsd:null,...(step>=3 ? {folder:"C:/Skills/weekly-brief"} : {}),
       };
       await creatorSocket(page, () => messages.slice(0, turn * 2), message => { submitted.push({ action:"chat",message }); turn++; });
       await page.route("**/api/org/skill-creator/chat", route => { if (!step) step=1;return route.fulfill({json:{id:"creator-test",draft:draft()}}); });
@@ -322,7 +335,14 @@ for (const [width, height, touch] of sizes) {
         const request = route.request().postDataJSON();
         if (request.action === "inspect") return route.fulfill({json:{problems:[]}});
         if (request.action !== "read") { submitted.push(request); step++; }
-        await route.fulfill({json:draft()});
+        if (request.action === "activate") {
+          const updated = JSON.parse(readFileSync(file,"utf8"));
+          updated.assistants.planner.skill = plan.name;
+          updated.assistants.planner.rev++;
+          writeFileSync(file,JSON.stringify(updated));
+          activated = true;
+        }
+        await route.fulfill({json:{...draft(),...(request.action === "activate" ? {archivedLines:[1]} : {})}});
       });
       await page.goto("/org/assistants/planner");
       const status = page.getByTestId("assistant-observation-sources");
@@ -338,6 +358,16 @@ for (const [width, height, touch] of sizes) {
       await status.getByRole("button", { name: "Refresh sources" }).click();
       await expect(status.getByText("Last scheduled session started")).toBeVisible();
 
+      const learningSection = page.getByTestId("assistant-learned");
+      await expect(learningSection.getByTestId("assistant-learned-line-1")).toBeVisible();
+      await expect(learningSection.getByTestId("assistant-learned-archive")).toHaveCount(0);
+      await expect(learningSection.getByTestId("assistant-fold")).toHaveCount(0);
+      const reviewed = learningSection.getByTestId("assistant-learned-folded-3");
+      await expect(reviewed).toHaveText("Reviewed");
+      await expect(reviewed).toHaveCSS("border-top-width", "0px");
+      await expect(reviewed).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await learningSection.scrollIntoViewIfNeeded();
+      await page.screenshot({path:info.outputPath("current-learnings.png"), animations:"disabled"});
       await page.getByRole("button", { name: "Create a skill from learnings" }).click();
       const dialog = page.getByTestId("learning-skill");
       const choice = dialog.getByRole("checkbox", { name: lesson });
@@ -368,6 +398,13 @@ for (const [width, height, touch] of sizes) {
       await expect(save).toBeVisible();
       await save.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("audited-skill.png"), animations: "disabled" });
+      for (const name of ["decision-first","owner-label"]) {
+        const check = page.locator(".creator-overview-row").filter({has:page.getByText("Automated step: "+name,{exact:true})});
+        await check.locator(":scope > summary").click();
+        await expect(check.getByText(/Expected:/).first()).toBeVisible();
+      }
+      await page.getByText("Automated step: owner-label",{exact:true}).scrollIntoViewIfNeeded();
+      await page.screenshot({path:info.outputPath("multiple-steps.png"),animations:"disabled"});
       if (improving) {
         await page.locator(".creator-overview-row > summary").filter({hasText:"Capability changes"}).click();
         const compare = page.getByRole("region", { name:"Capability changes" });
@@ -387,17 +424,46 @@ for (const [width, height, touch] of sizes) {
       await chat.getByRole("button", { name: "Continue previous conversation" }).click();
       await showOverview();
       await save.click();
-      await page.getByRole("button", { name: "Check and use this skill" }).click();
+      await page.getByRole("button", { name: "Use skill" }).click();
       const confirm = page.getByTestId("learning-skill-confirm");
       await expect(confirm).toBeVisible();
       await page.screenshot({ path: info.outputPath("confirm-skill.png"), animations: "disabled" });
       await confirm.getByRole("button", { name: "Cancel" }).click();
       expect(submitted).toEqual([{ action: "chat", message: "Draft a weekly brief." }, { action: "import", revision: 1, workspaceId: workspace.id }, { action: "save", revision: 2 }]);
-      await page.getByRole("button", { name: "Check and use this skill" }).click();
+      await page.getByRole("button", { name: "Use skill" }).click();
       await confirm.getByRole("button", { name: "Use skill" }).click();
       await expect(chat).toHaveCount(0);
       await expect(page.getByText("New skill in use for the next session.")).toBeVisible();
+      await expect(page.getByTestId("assistant-skill-overview").getByText(plan.intent,{exact:true})).toBeVisible();
+      await expect(learningSection.getByRole("button",{name:"Resume skill conversation"})).toHaveCount(0);
       expect(submitted.at(-1)).toEqual({ action: "activate", revision: 3, assistantRevision: 1 });
+      await expect.poll(() => reconciliations).toBeGreaterThan(0);
+      await expect(page.getByText("Checking confirmed learnings…")).toHaveCount(0);
+      await expect(page.getByText("Some confirmed learnings could not be recovered.")).toHaveCount(0);
+      await expect(page.getByRole("button", {name:"Retry recovery"})).toHaveCount(0);
+      await expect(page.getByTestId("assistant-learned-archive")).toBeVisible();
+      await expect(page.getByTestId("assistant-fold")).toHaveCount(0);
+      await expect(page.getByTestId("assistant-learned-archive")).not.toHaveAttribute("open", "");
+      await learningSection.evaluate(element => element.scrollIntoView({block:"center"}));
+      await page.screenshot({path:info.outputPath("archive-collapsed.png"),animations:"disabled"});
+      await page.getByTestId("assistant-learned-archive").locator(":scope > summary").click();
+      await expect(page.getByTestId("assistant-learned-archive").getByText(lesson,{exact:true})).toBeVisible();
+      await expect(page.getByTestId("assistant-learned-line-3")).toBeVisible();
+      await learningSection.evaluate(element => element.scrollIntoView({block:"center"}));
+      await page.screenshot({path:info.outputPath("archived-learnings.png"),animations:"disabled"});
+      allArchived = true;
+      await page.reload();
+      const archive = page.getByTestId("assistant-learned-archive");
+      await expect(archive.getByText("Archive (2)",{exact:true})).toBeVisible();
+      await expect(page.getByTestId("assistant-learned-list")).toHaveCount(0);
+      await expect(page.getByTestId("assistant-fold")).toHaveCount(0);
+      await archive.locator(":scope > summary").click();
+      await expect(archive.getByText(longLearning,{exact:true})).toBeVisible();
+      await learningSection.evaluate(element => element.scrollIntoView({block:"center"}));
+      await page.screenshot({path:info.outputPath("all-archived.png"),animations:"disabled"});
+      await archive.locator(".assistant-source > summary").last().click();
+      await expect(archive.getByText(new RegExp("^\\- 2026-12-15.*When the report contains"))).toBeVisible();
+
     });
   });
 }

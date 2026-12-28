@@ -24,6 +24,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../../../lib/externalApi";
@@ -44,7 +45,7 @@ import { SkillEvolutionButton } from "./SkillEvolution";
 import { LearningImprovement } from "./SkillImprovement";
 import { LearningSkillButton } from "./LearningSkill";
 import { reconcileLearnings } from "../../../lib/learningsApi";
-import { AssistantLearnedLine, learningLineWords } from "./AssistantLearnedLine";
+import { AssistantLearnedLine, LearningSource, learningLineWords } from "./AssistantLearnedLine";
 import { Sheet, SheetNote } from "./assistantBits";
 
 /** Plain words for a refused review marker, edit or removal; the CLI's own text stays on the server. */
@@ -174,6 +175,8 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
   const canFold = data !== undefined && data.unfolded > 0 && idle;
   const caption = data === undefined ? undefined : data.unfolded === 0 ? "all reviewed" : `${data.unfolded} awaiting review`;
   const changing = change.isPending ? change.variables?.line.line : undefined;
+  const activeLines = data?.lines.filter(line => !line.archivedBy) ?? [];
+  const archivedLines = data?.lines.filter(line => line.archivedBy) ?? [];
 
   return (
     <Sheet title="What it learned" caption={caption} testId="assistant-learned">
@@ -186,14 +189,14 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
             {skill && !bundledObserver && <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={[]} disabled={!idle} onActivated={() => setDone("Skill updated.")} />}</>
       ) : (
         <>
-          <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={data.lines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
+          <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={activeLines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
           {skill && data.lines.some((line) => line.valid && !line.folded) && <div className="org-row org-meta">
             Claude assesses visible learnings within this assistant’s budget and reuses saved assessments. You can still review
             learnings yourself. Marking a learning reviewed does not approve code.
           </div>}
-          <ul className={"org-rows m-0 list-none overflow-y-auto p-0 " + (skill ? "max-h-[min(32rem,65dvh)]" : "max-h-[320px]")}
+          {!!activeLines.length && <ul className={"org-rows m-0 list-none overflow-y-auto p-0 " + (skill ? "max-h-[min(32rem,65dvh)]" : "max-h-[320px]")}
             data-testid="assistant-learned-list">
-            {data.lines.map((line) => (
+            {activeLines.map((line) => (
               <AssistantLearnedLine
                 key={`${line.line}-${line.hash}`}
                 line={line}
@@ -208,10 +211,11 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
                 onRemove={(l) => change.mutate({ verb: "remove", line: l })}
               />
             ))}
-          </ul>
+          </ul>}
+          {!activeLines.length && <SheetNote testId="assistant-learned-current-empty">No current learnings awaiting use.</SheetNote>}
         </>
       )}
-      <div className="org-row org-meta assistant-learning-actions">
+      {(fold.isPending || (data?.unfolded ?? 0) > 0) && <div className="org-row org-meta assistant-learning-actions">
         <button
           type="button"
           className={bundledObserver ? "btn-outline btn-row-level" : "btn-primary"}
@@ -222,8 +226,8 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
         >
           {fold.isPending ? "Marking as reviewed…" : "Mark as reviewed"}
         </button>
-        <span>{skill ? "This records your review and leaves the skill as it is. To change guidance, use the separate skill editor and its skill check. Put deterministic rules in code." : "This records your review. You can create a skill from confirmed learnings when you are ready."}</span>
-      </div>
+        <span>{skill ? "Records your review without changing the skill or approving code." : "Records your review. You can create a skill from confirmed learnings later."}</span>
+      </div>}
       {recovery.isPending && <p role="status" className="org-row org-meta">Checking confirmed learnings…</p>}
       {(recovery.isError || (recovery.data?.pending ?? 0) > 0) && <div className="org-row org-form" role="status">
         <p>{(recovery.data?.tooLong ?? 0) > 0
@@ -249,6 +253,22 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
           {change.isError ? foldErrorText(change.error, change.variables?.verb ?? "save") : lineDone}
         </p>
       )}
+      {!!archivedLines.length && <details className="assistant-learning-archive" data-testid="assistant-learned-archive">
+        <summary>
+          <div className="min-w-0">
+            <strong>Archive ({archivedLines.length})</strong>
+            <p className="org-meta">Already in your active skill.</p>
+          </div>
+          <ChevronRight size={18} aria-hidden="true" />
+        </summary>
+        <ul className="org-rows m-0 list-none p-0">
+          {archivedLines.map(line => <li className="assistant-archive-line" key={`${line.line}-${line.hash}`}>
+            <p>{learningLineWords(line.text) ?? line.text}</p>
+            <LearningSource line={line} />
+          </li>)}
+        </ul>
+        <p className="assistant-archive-note org-meta">Restoring an earlier skill can make these learnings available again.</p>
+      </details>}
     </Sheet>
   );
 }

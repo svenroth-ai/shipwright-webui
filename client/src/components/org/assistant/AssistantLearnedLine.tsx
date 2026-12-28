@@ -16,7 +16,7 @@
  * operator typed; a conflict replaces the line with the current one.
  */
 
-import { Pencil } from "lucide-react";
+import { ChevronRight, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { LearningLineView } from "../../../lib/learningsApi";
@@ -32,10 +32,26 @@ export function learningLineWords(text: string): string | null {
 }
 
 export function isConfirmedPersonalLearning(line: LearningLineView): boolean {
-  const fields = line.valid ? LINE_WORDS_RE.exec(line.text)?.groups : undefined;
+  const fields = line.valid && !line.archivedBy ? LINE_WORDS_RE.exec(line.text)?.groups : undefined;
   const tags = fields?.tags?.slice(1, -1).split(/ +/) ?? [];
   return tags.includes("source=operator") && tags.includes("scope=lead") &&
     /^decision_log\.md (?:ADR-\d+|D[0-9A-F]{32}) \(learning\.[a-z0-9-]+\)$/.test(fields?.pointer ?? "");
+}
+
+export function LearningSource({ line }: { line: LearningLineView }) {
+  const parsed = LINE_WORDS_RE.exec(line.text)?.groups;
+  const tags = parsed?.tags?.slice(1, -1).split(/ +/) ?? [];
+  const descriptions = [
+    tags.includes("source=operator") ? "Confirmed by you" : undefined,
+    tags.includes("pinned") ? "Pinned" : undefined,
+    tags.find(tag => /^importance=[1-5]$/.test(tag))?.replace("importance=", "Priority ")?.concat("/5"),
+    tags.includes("scope=all") ? "All assistants" : undefined,
+  ].filter(Boolean);
+  return <details className="assistant-source">
+    <summary><ChevronRight size={14} aria-hidden="true" /> Source details</summary>
+    {parsed && <p className="org-meta"><time dateTime={parsed.date}>{parsed.date}</time>{descriptions.length > 0 && <> · {descriptions.join(" · ")}</>}</p>}
+    <p className="mt-2 whitespace-pre-wrap font-mono text-[12px] [overflow-wrap:anywhere]">{line.text}</p>
+  </details>;
 }
 
 export interface LearnedLineProps {
@@ -54,13 +70,6 @@ export interface LearnedLineProps {
 export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove, savedNonce, improvement }: LearnedLineProps) {
   const parsed = line.valid ? LINE_WORDS_RE.exec(line.text)?.groups : undefined;
   const words = parsed?.words ?? null;
-  const tags = parsed?.tags?.slice(1, -1).split(/ +/) ?? [];
-  const descriptions = [
-    tags.includes("source=operator") ? "Confirmed by you" : undefined,
-    tags.includes("pinned") ? "Pinned" : undefined,
-    tags.find(tag => /^importance=[1-5]$/.test(tag))?.replace("importance=", "Priority ")?.concat("/5"),
-    tags.includes("scope=all") ? "All assistants" : undefined,
-  ].filter(Boolean);
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
   const [draft, setDraft] = useState(words ?? "");
   useEffect(() => {
@@ -102,51 +111,40 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
         </div>
       ) : (
         <div className="assistant-learning-row">
-          {parsed ? (
-            <div className="min-w-0 [overflow-wrap:anywhere]">
-              <p className="org-meta"><time dateTime={parsed.date}>{parsed.date}</time>{descriptions.length > 0 && <> · {descriptions.join(" · ")}</>}</p>
-              <p>{parsed.words}</p>
-            </div>
-          ) : <span className="[overflow-wrap:anywhere]">{shown}</span>}
-          {line.folded && (
-            <span className="ax-state is-idle" data-testid={`assistant-learned-folded-${n}`}>
-              reviewed
-            </span>
-          )}
-          {!line.valid && (
-            <span className="ax-state is-idle" data-testid={`assistant-learned-unread-${n}`}>
-              not read
-            </span>
-          )}
-          {mode === "remove" ? (
-            <span className="lw-form-surface inline-flex flex-wrap items-center gap-2 rounded-lg p-2 text-[12px]" role="group" aria-label={`Remove line ${n}`}>
-              <span>Remove this line?</span>
-              <button type="button" className={btn} disabled={disabled} onClick={() => { onRemove(line); setMode("view"); }} data-testid={`assistant-learned-remove-confirm-${n}`}>
-                Remove
-              </button>
-              <button type="button" className={btn} onClick={() => setMode("view")} data-testid={`assistant-learned-remove-cancel-${n}`}>
-                Keep
-              </button>
-            </span>
-          ) : (
-            <span className="org-actions">
-              {words !== null && (
-                <button type="button" className={btn} disabled={disabled} onClick={() => { setDraft(words); setMode("edit"); }} data-testid={`assistant-learned-edit-${n}`}>
-                  <Pencil size={14} aria-hidden="true" /> Edit
+          <div className="assistant-learning-copy min-w-0 [overflow-wrap:anywhere]">
+            <p className="org-meta">
+              {parsed && <><time dateTime={parsed.date}>{parsed.date}</time> · </>}
+              {!line.valid ? <span data-testid={`assistant-learned-unread-${n}`}>Not read</span> : line.folded
+                ? <span data-testid={`assistant-learned-folded-${n}`}>Reviewed</span> : <span>Awaiting review</span>}
+            </p>
+            <p>{parsed ? parsed.words : shown}</p>
+          </div>
+          <div className="assistant-learning-controls">
+            {parsed && <LearningSource line={line} />}
+            {mode === "remove" ? (
+              <span className="lw-form-surface inline-flex flex-wrap items-center gap-2 rounded-lg p-2 text-[12px]" role="group" aria-label={`Remove line ${n}`}>
+                <span>Remove this line?</span>
+                <button type="button" className={btn} disabled={disabled} onClick={() => { onRemove(line); setMode("view"); }} data-testid={`assistant-learned-remove-confirm-${n}`}>
+                  Remove
                 </button>
-              )}
-              <button type="button" className={btn} disabled={disabled} aria-busy={pending || undefined} onClick={() => setMode("remove")} data-testid={`assistant-learned-remove-${n}`}>
-                {pending ? "Working…" : "Remove"}
-              </button>
-            </span>
-          )}
+                <button type="button" className={btn} onClick={() => setMode("view")} data-testid={`assistant-learned-remove-cancel-${n}`}>
+                  Keep
+                </button>
+              </span>
+            ) : (
+              <span className="org-actions">
+                {words !== null && (
+                  <button type="button" className={btn} disabled={disabled} onClick={() => { setDraft(words); setMode("edit"); }} data-testid={`assistant-learned-edit-${n}`}>
+                    <Pencil size={14} aria-hidden="true" /> Edit
+                  </button>
+                )}
+                <button type="button" className={btn} disabled={disabled} aria-busy={pending || undefined} onClick={() => setMode("remove")} data-testid={`assistant-learned-remove-${n}`}>
+                  {pending ? "Working…" : "Remove"}
+                </button>
+              </span>
+            )}
+          </div>
           {mode === "view" && improvement}
-          {parsed && (
-            <details className="assistant-source">
-              <summary>Original learning line</summary>
-              <p className="mt-2 whitespace-pre-wrap font-mono text-[12px] [overflow-wrap:anywhere]">{line.text}</p>
-            </details>
-          )}
         </div>
       )}
     </li>

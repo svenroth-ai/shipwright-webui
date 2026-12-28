@@ -55,7 +55,7 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
     await expect(page).toHaveURL(/\/org\/assistants\/planner$/);
     await expect(page.getByTestId("assistant-learned-list-error")).toContainText("not configured");
     await expect(page.getByText("short hooks win")).toBeVisible();
-    await expect(page.getByTestId("assistant-fold")).toBeDisabled();
+    await expect(page.getByTestId("assistant-fold")).toHaveCount(0);
   });
 
   for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180, 820, true], [1440, 900, false]] as const) {
@@ -86,7 +86,7 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
         await expect(learned.getByText("3 awaiting review")).toBeVisible();
         const fold = page.getByTestId("assistant-fold");
         await expect(fold).toHaveText("Mark as reviewed");
-        await expect(learned.getByText(/Put deterministic rules in code/)).toBeVisible();
+        await expect(learned.getByText(/Records your review without changing the skill or approving code/)).toBeVisible();
         if (touch) expect((await fold.boundingBox())?.height).toBeGreaterThanOrEqual(44);
         await learned.screenshot({ path: info.outputPath("awaiting-review.png"), animations: "disabled" });
         await fold.click();
@@ -94,6 +94,7 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
         await expect(fold).toHaveAttribute("aria-busy", "true");
         release();
         await expect(learned.getByText("all reviewed")).toBeVisible();
+        await expect(fold).toHaveCount(0);
         await expect(page.getByTestId("assistant-learned-folded-3")).toBeVisible();
         await expect(page.getByTestId("assistant-fold-done")).toContainText("Marked 3 lines as reviewed");
         await expect(learned.getByText("short hooks win", { exact: true })).toBeVisible();

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { assistantKeys, type AssistantPageView } from "../../../lib/assistantApi";
+import { learningKeys } from "../../../lib/learningsApi";
 import { previousVersion } from "../../../lib/skillCreatorApi";
 
 export function PreviousSkill({ view }: { view: AssistantPageView }) {
@@ -8,8 +9,12 @@ export function PreviousSkill({ view }: { view: AssistantPageView }) {
     mutationFn: (restore: boolean) => previousVersion(view.id, view.skill, view.rev, restore),
     retry: false,
     onSuccess: async (_, restored) => {
-      if (restored) await Promise.all([assistantKeys.page, assistantKeys.skill, assistantKeys.overview].map(key =>
-        cache.invalidateQueries({ queryKey: key(view.id) })));
+      if (restored) await Promise.all([
+        ...[assistantKeys.page, assistantKeys.skill, assistantKeys.overview, learningKeys.all].map(key =>
+          cache.invalidateQueries({ queryKey: key(view.id) })),
+        cache.invalidateQueries({ queryKey: learningKeys.reminders }),
+        cache.invalidateQueries({ queryKey: ["skill-creator-resume"] }),
+      ]);
     },
   });
   return <details>

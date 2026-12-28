@@ -22,6 +22,8 @@ export interface LearningLineView {
   folded: boolean;
   /** false: Leadwright does not read the line as a learnings line. */
   valid: boolean;
+  /** Exact learning incorporated into this assistant's active skill version. */
+  archivedBy?: string;
 }
 
 export interface LearningListView {

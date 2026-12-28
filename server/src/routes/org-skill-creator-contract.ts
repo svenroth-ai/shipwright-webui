@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { isAbsolute, win32 } from "node:path";
 import { creatorWorkspace } from "../chat/creator-workspace.js";
 import { creatorLibrarySelection, creatorPendingAction, creatorSummary } from "../core/creator-conversation-contract.js";
@@ -89,11 +90,22 @@ export function parse(raw: unknown) {
   return { action, revision, message, ...(researchTopic ? { researchTopic } : {}), ...(reference ? { reference } : {}), ...(base === undefined ? {} : { base }), ...(learning === undefined ? {} : { source: learning }) } as const;
 }
 
-function stepValid(s: unknown) {
-  if (!record(s) || !text(s.name) || !record(s.config) || !record(s.transform)) return false;
+const plainStepText = (value: string) => !value.includes("\0") && Buffer.from(value,"utf8").toString("utf8") === value;
+
+function stepValid(s: unknown): s is { name: string; config: Record<string, unknown>; transform: Record<string, unknown> } {
+  if (!record(s) || Object.keys(s).length !== 3 || !text(s.name) || !/^[a-z][a-z0-9-]{0,39}$/.test(s.name) || !record(s.config) || !record(s.transform) || Object.keys(s.transform).length !== 2) return false;
   const { code, tests } = s.transform;
-  return text(code) && Array.isArray(tests) && tests.length >= 2 &&
-    tests.every(t => record(t) && text(t.input) && text(t.expected));
+  return text(code) && code.length > 0 && code.length <= 4096 && code.includes("=>") && plainStepText(code) &&
+    Object.entries(s.config).every(([key, value]) => /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(key) &&
+      (typeof value === "boolean" || typeof value === "number" && Number.isFinite(value) || typeof value === "string" && value.length <= 500)) &&
+    JSON.stringify(s.config).length <= 8192 &&
+    Array.isArray(tests) && tests.length >= 2 && tests.length <= 6 &&
+    tests.every(t => record(t) && Object.keys(t).length === 2 && text(t.input) && t.input.length <= 1024 && plainStepText(t.input) && text(t.expected) && t.expected.length <= 1024 && plainStepText(t.expected)) &&
+    new Set(tests.map(t => t.input)).size === tests.length;
+}
+function stepsValid(raw: unknown, minimum = 0) {
+  return Array.isArray(raw) && raw.length >= minimum && raw.length <= 8 && raw.every(stepValid) &&
+    new Set(raw.map(step => step.name)).size === raw.length;
 }
 
 export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>>) {
@@ -149,7 +161,14 @@ export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>
       (costUsd !== null && (typeof costUsd !== "number" || !Number.isFinite(costUsd) || costUsd < 0))) return null;
   if (plan !== undefined && (!record(plan) || !text(plan.name) || !text(plan.intent) ||
       !list(plan.capabilities) || (plan.capabilities as unknown[]).length > 32 || !list(plan.scenarios) || (plan.scenarios as unknown[]).length > 32 || !list(plan.boundaries) ||
-      !text(plan.instructions) || (plan.processOutline !== undefined && (!Array.isArray(plan.processOutline) || plan.processOutline.length > 12 || !plan.processOutline.every(step=>text(step)&&step.trim().length>0&&step.length<=160))) || (plan.step !== undefined && !stepValid(plan.step)))) return null;
+      !text(plan.instructions) || (plan.processOutline !== undefined && (!Array.isArray(plan.processOutline) || plan.processOutline.length > 12 || !plan.processOutline.every(step=>text(step)&&step.trim().length>0&&step.length<=160))) || (plan.step !== undefined && !stepValid(plan.step)) ||
+      (plan.steps !== undefined && (!stepsValid(plan.steps, 1) || plan.step !== undefined)))) return null;
+  const steps = raw.steps;
+  if (steps !== undefined && (!record(plan) || !stepsValid(steps))) return null;
+  if (Array.isArray(steps) && record(plan)) {
+    const proposed = Array.isArray(plan.steps) ? plan.steps : plan.step !== undefined ? [plan.step] : [];
+    if (proposed.some(step => !steps.some(effective => isDeepStrictEqual(effective, step)))) return null;
+  }
   if ((audit !== undefined && (!text(audit) || !audit.trim() || audit.length > 16000)) || (ready && (!plan || !audit)) || (request.action === "save" && !folder) ||
       (folder !== undefined && (!plan || !text(folder) || !(isAbsolute(folder) || win32.isAbsolute(folder))))) return null;
   const batches = raw.batches;
@@ -164,7 +183,7 @@ export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>
   const coverage = raw.coverage;
   if (coverage !== undefined && (!Array.isArray(coverage) || coverage.length > 4096 ||
       coverage.some(row => !record(row) || !Array.isArray(row.lines) || !row.lines.every(rev) || !rev(row.capability) ||
-        !text(row.treatment) || typeof row.unresolved !== "boolean"))) return null;
+        !text(row.treatment) || typeof row.unresolved !== "boolean" || (row.incorporated !== undefined && typeof row.incorporated !== "boolean")))) return null;
   if (ready && source && (source.learnings.length > 1 || (Array.isArray(batches) && batches.length > 0))) {
     if (!Array.isArray(coverage) || !record(plan) || !Array.isArray(plan.capabilities) || !text(plan.instructions)) return null;
     const selected = new Set(source.learnings.map(ref => ref.line));
@@ -174,6 +193,15 @@ export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>
           row.lines.some(line => !selected.delete(line))) return null;
     }
     if (selected.size) return null;
+  }
+  const archivedLines = raw.archivedLines;
+  if (archivedLines !== undefined) {
+    if (request.action !== "activate" || !source || !Array.isArray(archivedLines) || archivedLines.length > 4096 ||
+        new Set(archivedLines).size !== archivedLines.length ||
+        archivedLines.some(line => !rev(line) || line < 1 || !source.learnings.some(ref => ref.line === line))) return null;
+    const incorporated = new Set(Array.isArray(coverage) ? coverage.flatMap(row =>
+      record(row) && row.incorporated === true && row.unresolved === false && Array.isArray(row.lines) ? row.lines : []) : []);
+    if (archivedLines.some(line => !incorporated.has(line))) return null;
   }
   const { before, preview, reference, referenceText, research } = raw;
   if ([before, preview, reference, referenceText].some(v => v !== undefined && !text(v))) return null;
@@ -189,5 +217,5 @@ export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>
   const librarySkill = raw.librarySkill === undefined ? undefined : creatorLibrarySelection(raw.librarySkill);
   if (summary === null || pendingAction === null || librarySkill === null || (ready && pendingAction) ||
       (pendingAction?.kind === "research" && pendingAction.topic !== candidate)) return null;
-  return { workspace, candidate, outcome, restartRequired, summary, pendingAction, librarySkill, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
+  return { workspace, candidate, outcome, restartRequired, summary, pendingAction, librarySkill, steps, archivedLines, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
 }

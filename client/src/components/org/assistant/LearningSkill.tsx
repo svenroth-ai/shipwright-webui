@@ -5,7 +5,7 @@ import { assistantKeys, fetchAssistantPage } from "../../../lib/assistantApi";
 import { decisionReferenceLabel } from "../../../lib/decisionDisplay";
 import { fetchOrgFileText } from "../../../lib/orgApi";
 import { ApiError } from "../../../lib/externalApi";
-import type { LearningLineView } from "../../../lib/learningsApi";
+import { learningKeys, type LearningLineView } from "../../../lib/learningsApi";
 import { skillDraft, type LearningProblem, type CreatorLearningRef, type SkillDraft } from "../../../lib/skillCreatorApi";
 import { FormDialog } from "../../common/FormDialog";
 import { CreatorChat } from "../../wizard/AssistantWizard/CreatorChat";
@@ -82,6 +82,8 @@ function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft }: {
     void cache.invalidateQueries({ queryKey: assistantKeys.page(id) });
     void cache.invalidateQueries({ queryKey: assistantKeys.overview(id) });
     void cache.invalidateQueries({ queryKey: assistantKeys.skill(id) });
+    void cache.invalidateQueries({ queryKey: learningKeys.all(id) });
+    void cache.invalidateQueries({ queryKey: learningKeys.reminders });
     onActivated();
     close();
   };

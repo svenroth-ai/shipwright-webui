@@ -98,7 +98,7 @@ describe("AssistantLearned — Mark as reviewed (WU 10)", () => {
     expect(screen.getByTestId("assistant-learned-line-1").getAttribute("data-folded")).toBe("true");
     expect(screen.getByText("all reviewed")).toBeTruthy();
     expect(screen.getByTestId("assistant-fold-done").textContent).toContain("Marked 5 lines as reviewed");
-    expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByTestId("assistant-fold")).toBeNull();
     // The reply IS the new list (WU 14C): only the file's own read and the Inbox's reminders are read again, so the
     // list is not spawned a second time after a success.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: learningKeys.all("planner"), exact: true });
@@ -118,7 +118,7 @@ describe("AssistantLearned — Mark as reviewed (WU 10)", () => {
     fireEvent.click(screen.getByTestId("assistant-fold"));
     expect((await screen.findByTestId("assistant-fold-error")).textContent).toMatch(/changed before the review could be recorded/);
     // The old hash is still on screen while the list is read again: Fold stays off until it arrives.
-    expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("assistant-fold")).toBeDisabled();
     await act(async () => fresh(view(false, 6)));
     await waitFor(() => expect(screen.getByText("6 awaiting review")).toBeTruthy());
     expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(false);
@@ -135,7 +135,7 @@ describe("AssistantLearned — Mark as reviewed (WU 10)", () => {
     fireEvent.click(screen.getByTestId("assistant-fold"));
     expect(await screen.findByTestId("assistant-learned-list-error")).toBeTruthy();
     expect(screen.queryByText("5 awaiting review")).toBeNull();
-    expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByTestId("assistant-fold")).toBeNull();
     expect(fold).toHaveBeenCalledTimes(1);
   });
 
@@ -144,7 +144,7 @@ describe("AssistantLearned — Mark as reviewed (WU 10)", () => {
     list.mockResolvedValue(view(true, 3));
     renderLearned();
     expect(await screen.findByTestId("assistant-learned-folded-3")).toBeTruthy();
-    expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByTestId("assistant-fold")).toBeNull();
   });
 
   // @covers FR-01.71
@@ -154,7 +154,7 @@ describe("AssistantLearned — Mark as reviewed (WU 10)", () => {
     renderLearned();
     expect((await screen.findByTestId("assistant-learned-list-error")).textContent).toMatch(/not configured/);
     expect(await screen.findByText("A post says what you gain.")).toBeTruthy();
-    expect((screen.getByTestId("assistant-fold") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByTestId("assistant-fold")).toBeNull();
   });
 
   // @covers FR-01.71

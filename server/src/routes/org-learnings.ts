@@ -55,10 +55,11 @@ const isCount = (value: unknown): value is number => typeof value === "number" &
 
 function pickLine(raw: unknown): LearningLineView | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { line, text, folded, valid, hash } = raw as Record<string, unknown>;
+  const { line, text, folded, valid, hash, archivedBy } = raw as Record<string, unknown>;
   if (!isCount(line) || line < 1 || typeof text !== "string" || typeof folded !== "boolean" || typeof valid !== "boolean") return null;
   if (typeof hash !== "string" || !LIST_HASH_RE.test(hash)) return null;
-  return { line, text, hash, folded, valid };
+  if (archivedBy !== undefined && (typeof archivedBy !== "string" || !/^[a-z][a-z0-9-]{0,47}$/.test(archivedBy) || !folded || !valid)) return null;
+  return { line, text, hash, folded, valid, ...(archivedBy === undefined ? {} : { archivedBy }) };
 }
 
 /**

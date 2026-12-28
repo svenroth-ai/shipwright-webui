@@ -93,7 +93,11 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       const sheet = page.getByTestId("assistant-learned");
       await expect(sheet.getByRole("button", { name: "Retry recovery" })).toHaveCount(0);
       await expect(sheet.getByText("Put the decision first.", { exact: true })).toBeVisible();
+      const sourceSummary = sheet.locator(".assistant-source > summary").first();
+      await sourceSummary.click();
       await expect(sheet.getByText(/Confirmed by you/).first()).toBeVisible();
+      expect(await overflow(page)).toEqual([]);
+      await sourceSummary.click();
       await expect(sheet.getByRole("button", { name: "Create a skill from learnings" })).toBeVisible();
       expect(await page.getByRole("button", { name: "Suggestions" }).count()).toBe(0);
       expect(await page.getByText("Advanced model task", { exact: true }).count()).toBe(0);

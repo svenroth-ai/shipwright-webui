@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AssistantPageView } from "../../../lib/assistantApi";
+import { learningKeys } from "../../../lib/learningsApi";
 import { PreviousSkill } from "./PreviousSkill";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -23,6 +24,8 @@ it("looks up the previous skill without switching and restores only on explicit 
   expect(calls).toEqual([lookup]);
   expect(invalidate).not.toHaveBeenCalled();
   fireEvent.click(approve);
-  await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(6));
+  expect(invalidate).toHaveBeenCalledWith({queryKey:learningKeys.all("planner")});
+  expect(invalidate).toHaveBeenCalledWith({queryKey:learningKeys.reminders});
   expect(calls).toEqual([lookup, { ...lookup, restore:true }]);
 });
