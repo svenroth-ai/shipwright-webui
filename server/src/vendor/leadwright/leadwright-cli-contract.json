@@ -28,6 +28,8 @@
     "state create-watcher <id> --stdin": "operator only; validates the bundled Observer and explicit sources, creates one Watches assistant with optional watcherFocus and no external write roots",
     "state create <id> --stdin": "operator only; stdin.record is the assistant without rev; one call stores it and prepares its working folder <leadsRoot>/<id>/work (workDir), a folder that is a link or lies outside the leads root refuses the create",
     "state update <id> --group reporting --if-match <rev> --stdin": "operator only; change.reports_to is a direct superior id or null for the operator; a move clears direct decision trust and returns approval to the operator; no cycles or archived superiors",
+    "state update <id> --group plan --if-match <rev> --stdin": "operator only, replace change.workPlan, [] clears",
+    "state update <id> --group reviews --if-match <rev> --stdin": "operator only; replace change.reviewRules, [] clears; each rule names a distinct reviewer, brief, scope and values",
     "state update <id> --group communication --if-match <rev> --stdin": "operator only; change.communication contains enabled and recipients; empty recipients with enabled permits only authorized direct replies",
     "state update <id> --group focus --if-match <rev> --stdin": "Operator only. Set change.watcherFocus to a single line up to 500 characters. Empty clears the priority.",
     "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog: stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots, writeRoots and writeRootExceptions; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
@@ -44,6 +46,9 @@
     "start-projects show <id>": "read; the project folders the assistant may start work in (leadwright.json startProjects)",
     "start-projects set <id> --stdin": "operator only; stdin.change.projects replaces the list (an empty list takes it away); at most 20 existing folders, stored as their real path; refused: a network or device path, the home folder or one holding it, a folder that is, holds or lies in the assistants folder, the secrets folder, the Claude settings folder or the web interface's data folder, two folders of one name, a folder that is, holds or lies in one of the assistant's write folders. An assistant with no list can start work nowhere; an acting assistant with one has no web search and no web fetch",
     "skill show <id>": "read; the SKILL.md text and its hash (SHA-256, lowercase hex, of the file's raw bytes: the --if-match of skill write), resolved inside the daemon config's skillRoots (refused over 128 KiB: error.reason skill-md-too-large)",
+    "skill shared [id] --stdin": "operator only; list read-only references and optional advisory process steps",
+    "reference read <name> <sha256>": "active task assistant only; read its assigned SKILL.md guidance at the pinned location and version",
+    "state update <id> --group shared-skills --if-match <rev> --stdin": "operator only; replace change.sharedSkills with up to eight {name,sha256} references from skill shared. [] removes all",
     "skill refine-focus --stdin": "Operator only. Send focus with text and up to three turns of question and answer. Returns question or draft and costUsd. No write. USD 0.50 estimate cap per call.",
     "skill creator --stdin": "Operator only. Send creator with action read, turn (revision, message, optional base or source on the first turn), save or discard (revision), or activate (revision, assistantRevision). Use nativeTurn with mode chat for conversation and mode build for explicit synthesis and audit. Use library for personal skill names and reference choices, librarySkill for read-only context. Only confirm a pending chat action at its exact revision. Use restart true only after restartRequired, researchTopic only to confirm the current candidate. Cancel with action cancel and the pre-turn revision. Source binds one assistant and its confirmed learning line/hash references. Activate checks the saved learning-based skill and assigns it to that same assistant. Base is a skill name or approved absolute skill folder. Use documents for names only, or grantDocument with an absolute existing Markdown target and confirm true. Reference append and restore previews use name, mode and revision. Approve the returned token separately. Explicit public research adds one USD 0.50 request. Each explicit turn uses a USD 0.50 estimate cap plus up to USD 0.50 for auditing a ready draft. A verified audit is required for save. Saving creates a separate skill under the managed Organization folder. Discard does not remove saved files.",
     "step run <name> <input>": "An active proposing or acting task can run a named pure transformation of its own skill on one quoted text argument. No tools or file access.",
@@ -68,10 +73,17 @@
     "learning edit <id> --line <n> --if-match <hash> --stdin": "operator only; stdin.text holds the line's new words, the date, tags and pointer stay; a line that changed since it was listed is a conflict carrying the current lines",
     "learning remove <id> --line <n> --if-match <hash>": "operator only; removes that line; a line that changed since it was listed is a conflict carrying the current lines",
     "learning fold <id> --if-match <listHash>": "operator only; every line not folded yet counts as folded from now on (the lines stay in the file; folding them into the skill goes through the skill check); the open learning_fold item is approved",
-    "output propose --name <output> --ref <ref> [--task <taskId>] [--status draft|proposed] [--id <draft id>]": "an assistant's own task only; stores its declared output as proposed (default) or draft; approved or rejected is denied (only the approver sets them); a proposed output gets an open output_approval item (whoever its approver is); the same assistant, output, task, ref and status asked again returns the output it already made (idempotent); --task defaults to the session's task, another must be one the assistant claimed; --id proposes an existing draft of its own",
-    "output status <id>": "read; one output (a publishing skill publishes only when status is approved)",
+    "work start <lead> --text <brief> --key <request>": "lead only, start a run and assign its creation step",
+    "work submit <run> --ref <file> [--type <slug>] [--text <check>]": "lead only, submit the checked version",
+    "work delegate <assignee> --key <request> --text <brief> [--id <parent>]": "delegate an assignment through authorised delivery",
+    "work update <assignment> <progress|failed|return|note|revise|close> --key <request> --text <text> [--ref <file>]": "advance an assignment; a return names its own file",
+    "work show <assistant> --stdin": "operator with --stdin or own assistant session; current work and reviews",
+    "work inspect <output>": "assigned reviewer or final approver only; check the exact file before deciding",
+    "work review <output> <request|pass|changes> --text <text> [--to <reviewer>]": "assistant only; optional request or assigned review",
+    "output propose --name <output> --ref <ref> [--task <taskId>] [--status draft|proposed] [--id <draft id>]": "an assistant's own task only; optional --type <slug> declares the result type for review rules; stores its declared output as proposed (default) or draft; approved or rejected is denied (only the approver sets them); a proposed output gets an open output_approval item (whoever its approver is); the same assistant, output, task, ref and status asked again returns the output it already made (idempotent); --task defaults to the session's task, another must be one the assistant claimed; --id proposes an existing draft of its own",
+    "output status <id>": "read; one output (a publishing skill must check approved status, current integrity and the exact SHA-256 of the bytes it uses)",
     "output list [--assistant <id>]": "read; every output, or one assistant's",
-    "message send --to <id> --text <text> [--about <output id>]": "an assistant's own task only, with a current directed grant and a recipient who accepts messages; stored, never typed into a session: sent (delivered) from an acts assistant, and the recipient is woken by the daemon's next tick (the wake session finds it in its wake record, any session reads it with message list --unread); proposed with an open message item from a proposes one, delivered when the operator approves the item; denied from a watches one. At most 3 delivered messages per pair and topic (the output it is about, else general; both directions count, a held one counts when delivered): a fourth is held as proposed with a message item naming the brake (braked) and loop_brake_hit in the sender's audit; the operator's approve delivers it and starts the count again. Invisible format characters (tag characters, zero width, byte order mark) are removed before it is stored; a text with nothing else is refused. The same message again while the first is unread or waiting stores nothing (repeated). --text=<text> or --stdin {\"text\"} for a text starting with --; --text-file <file> reads a plain file inside the caller's own work folder instead of --text (message reply takes it too). A delivered message adds message_delivered to the recipient's audit",
+    "message send --to <id> --text <text> [--about <output id>]": "an assistant's own task only, with a current directed grant and a recipient who accepts messages; stored, never typed into a session: sent (delivered) from an acts assistant, and the recipient is woken by the daemon's next tick (the wake session finds it in its wake record, any session reads it with message list --unread); proposed with an open message item from a proposes one, delivered when the operator approves the item; denied from a watches one. At most 30 delivered messages per pair and topic (the output it is about, else general; both directions count, a held one counts when delivered): a thirty-first is held as proposed with a message item naming the brake (braked) and loop_brake_hit in the sender's audit; the operator's approve delivers it and starts the count again. Invisible format characters (tag characters, zero width, byte order mark) are removed before it is stored; a text with nothing else is refused. The same message again while the first is unread or waiting stores nothing (repeated). --text=<text> or --stdin {\"text\"} for a text starting with --; --text-file <file> reads a plain file inside the caller's own work folder instead of --text (message reply takes it too). A delivered message adds message_delivered to the recipient's audit",
     "message reply <message id> --text <text>": "an assistant's own task only, the message's recipient; --text-file <file> instead of --text; replies in the same topic while the original conversation grant remains current; the same stage rules and brake as message send apply. One delivered reply marks the original answered; exact retries return the delivered reply without another delivery",
     "message list [--unread] [--assistant <id>]": "read; --assistant: messages it sent or received; --unread: only delivered, not yet read messages addressed to it (or to anyone); inside a session only the calling assistant's own messages (--assistant naming another is denied, a refused caller is denied), and there --unread lists the oldest ten at most, marks them read (how a task reads its messages) and says in more how many are left; outside a session listing marks nothing read",
     "inbox list": "read; the open items, oldest first",
@@ -166,6 +178,22 @@
             "const": 1
           },
           "creatorWorkspaceVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "outputVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "workReviewsVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "workPlanVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "sharedSkillsVersion": {
             "type": "number",
             "const": 1
           },
@@ -1657,6 +1685,135 @@
           },
           "command": {
             "type": "string",
+            "const": "skill shared"
+          },
+          "shared": {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "sha256": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "sha256"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "assigned": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "sha256": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "current",
+                        "changed",
+                        "unavailable",
+                        "missing",
+                        "ambiguous"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "sha256",
+                    "status"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "processOutline": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "available",
+              "assigned",
+              "truncated",
+              "processOutline"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "shared"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "reference read"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "guidance": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "name",
+          "sha256",
+          "guidance"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
             "const": "skill backup"
           },
           "id": {
@@ -3017,6 +3174,16 @@
                       "capabilities": {
                         "minItems": 1,
                         "maxItems": 32,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160,
+                          "pattern": "^[^\\r\\n]+$"
+                        }
+                      },
+                      "processOutline": {
+                        "maxItems": 12,
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -4709,12 +4876,147 @@
           },
           "command": {
             "type": "string",
-            "const": "output status"
+            "const": "work start"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "work submit"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "work delegate"
           },
           "id": {
             "type": "string"
           },
-          "output": {
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "proposed"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "item",
+          "status"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "work update"
+          },
+          "id": {
+            "type": "string"
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "proposed"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "item",
+          "status"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "work show"
+          },
+          "work": {
             "type": "object",
             "propertyNames": {
               "type": "string"
@@ -4726,8 +5028,122 @@
           "contractVersion",
           "ok",
           "command",
+          "work"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "work inspect"
+          },
+          "subject": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "subject"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "work review"
+          },
+          "id": {
+            "type": "string"
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
           "id",
-          "output"
+          "item"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "output status"
+          },
+          "id": {
+            "type": "string"
+          },
+          "output": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "usable": {
+            "type": "boolean"
+          },
+          "integrity": {
+            "type": "string",
+            "enum": [
+              "current",
+              "changed",
+              "unavailable",
+              "reference",
+              "legacy"
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "id",
+          "output",
+          "usable",
+          "integrity"
         ],
         "additionalProperties": {}
       },

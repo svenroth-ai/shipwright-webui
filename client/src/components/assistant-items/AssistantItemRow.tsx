@@ -105,6 +105,7 @@ export function AssistantItemRow({ profile = false, item, onOpen, selected = fal
               {itemSentence(item, { above: pair })}
               {showsReason(item) && item.watcher == null && <span> {item.reason?.slice(0, 300)}</span>}
             </p>}
+            {item.outputVersion && <p className="rowc-excerpt">{item.outputVersion.kind === "file" ? "File version" : "Reference only"} · {item.outputVersion.sha256.slice(0,8)}</p>}
             <WatcherItemLines item={item} tone={tone} testIdBase={`inbox-assistant-item-${key}`} question={!pair} />
             <ConsentLine item={item} tone={tone} testIdBase={`inbox-assistant-item-${key}`} />
             {item.messageText !== null && (

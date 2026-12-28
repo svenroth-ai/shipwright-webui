@@ -3,6 +3,7 @@ import { ORG_API } from "./orgApi";
 
 export type SkillPlan = {
   name: string; intent: string; capabilities: string[]; scenarios: string[]; boundaries: string[]; instructions: string;
+  processOutline?: string[];
   step?: { name: string; config: Record<string, unknown>; transform: { code: string; tests: { input: string; expected: string }[] } };
 };
 export type CreatorLearningRef = { line: number; hash: string };

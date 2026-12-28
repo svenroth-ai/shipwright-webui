@@ -1,3 +1,4 @@
+import { OutputVersionStatus, useOutputVersion } from "./OutputVersionStatus";
 /*
  * AssistantItemDialog — the details an assistant item's row opens, in the Inbox
  * and on the assistant page (second consumer, FR-01.71)
@@ -25,6 +26,7 @@ import { capitalised, DetailFact, DetailHero } from "../common/DetailParts";
 
 export function AssistantItemDialog({ item, onClose, profile = false }: { profile?: boolean; item: AssistantItemView; onClose: () => void }) {
   const key = item.itemId;
+  const verification=useOutputVersion(item);
   const message = item.kind === "message";
   const wide = useWidthClass() !== "compact";
   const touch = useInputMode() === "touch";
@@ -44,7 +46,7 @@ export function AssistantItemDialog({ item, onClose, profile = false }: { profil
         {showsReason(item) && <p className="mt-3 text-sm">{item.reason}</p>}
       </div>
       <div className="detail-foot shrink-0 border-t border-[var(--color-border)] px-5 py-4">
-        <AssistantItemActions item={item} tone="light" testIdBase={`inbox-assistant-item-detail-actions-${key}`} declineAs={touch ? "dialog" : "popover"} />
+        <AssistantItemActions item={item} tone="light" approvalBlocked={verification.approvalBlocked} testIdBase={`inbox-assistant-item-detail-actions-${key}`} declineAs={touch ? "dialog" : "popover"} />
       </div>
     </FormDialog>;
   }
@@ -77,6 +79,7 @@ export function AssistantItemDialog({ item, onClose, profile = false }: { profil
           </p>
         )}
       </div>
+      <OutputVersionStatus item={item} verification={verification} />
       <dl className="detail-facts">
         <DetailFact label={message ? "From" : "Assistant"}>
           <Link to={`/org/assistants/${encodeURIComponent(item.assistantId)}`} state={profile ? undefined : { from: "/inbox" }} className="font-semibold text-[var(--link,#0b6355)] underline hover:text-[var(--link-hover,#084c42)]">
@@ -90,7 +93,7 @@ export function AssistantItemDialog({ item, onClose, profile = false }: { profil
         </DetailFact>
       </dl>
       <div className="detail-foot">
-        <AssistantItemActions item={item} tone="light" testIdBase={`inbox-assistant-item-detail-actions-${key}`} declineAs={touch ? "dialog" : "popover"} />
+        <AssistantItemActions item={item} tone="light" approvalBlocked={verification.approvalBlocked} testIdBase={`inbox-assistant-item-detail-actions-${key}`} declineAs={touch ? "dialog" : "popover"} />
       </div>
     </DetailFrame>
   );

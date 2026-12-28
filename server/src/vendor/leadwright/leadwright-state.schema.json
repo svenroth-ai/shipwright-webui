@@ -18,6 +18,204 @@
       "additionalProperties": false,
       "default": {}
     },
+    "runs": {
+      "type": "object",
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$": {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+            },
+            "at": {
+              "type": "string"
+            },
+            "brief": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "assistant": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+                  },
+                  "capability": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "create",
+                      "check",
+                      "advice",
+                      "final"
+                    ]
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "extensions",
+                      "types"
+                    ]
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+                    },
+                    "maxItems": 32
+                  }
+                },
+                "required": [
+                  "assistant",
+                  "capability",
+                  "role",
+                  "scope",
+                  "values"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 12,
+              "minItems": 2
+            },
+            "pin": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "assignmentId": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+            },
+            "outputId": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+            },
+            "revoked": {
+              "const": true
+            }
+          },
+          "required": [
+            "owner",
+            "key",
+            "at",
+            "brief",
+            "steps",
+            "pin"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "assignments": {
+      "type": "object",
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$": {
+          "type": "object",
+          "properties": {
+            "revoked": {
+              "const": true
+            },
+            "owner": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "assignee": {
+              "type": "string",
+              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+            },
+            "parent": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "brief": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "open",
+                "working",
+                "returned",
+                "closed"
+              ]
+            },
+            "at": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            },
+            "binding": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "progress": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "outputId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "taskId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "messages": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "corrections": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "attempts": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lastFailure": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "lastProgress": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "owner",
+            "assignee",
+            "brief",
+            "status",
+            "at",
+            "updatedAt",
+            "binding",
+            "messages",
+            "corrections",
+            "attempts"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "outputs": {
       "type": "object",
       "patternProperties": {
@@ -110,6 +308,30 @@
         {
           "type": "object",
           "properties": {
+            "sharedSkills": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 180,
+                    "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(\\/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 8,
+              "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+            },
             "rev": {
               "type": "integer",
               "minimum": 1,
@@ -227,6 +449,101 @@
                 "name"
               ],
               "additionalProperties": false
+            },
+            "workPlan": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "assistant": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+                  },
+                  "capability": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "create",
+                      "check",
+                      "advice",
+                      "final"
+                    ]
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "extensions",
+                      "types"
+                    ]
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+                    },
+                    "maxItems": 32
+                  }
+                },
+                "required": [
+                  "assistant",
+                  "capability",
+                  "role",
+                  "scope",
+                  "values"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 12
+            },
+            "workPlanDigest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "reviewRules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "reviewer": {
+                    "type": "string",
+                    "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "extensions",
+                      "types"
+                    ]
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+                    },
+                    "maxItems": 32
+                  },
+                  "brief": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reviewer",
+                  "scope",
+                  "values",
+                  "brief"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 12
             },
             "approver": {
               "oneOf": [
@@ -976,6 +1293,30 @@
         {
           "type": "object",
           "properties": {
+            "sharedSkills": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 180,
+                    "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(\\/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 8,
+              "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+            },
             "rev": {
               "type": "integer",
               "minimum": 1,
@@ -1093,6 +1434,101 @@
                 "name"
               ],
               "additionalProperties": false
+            },
+            "workPlan": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "assistant": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+                  },
+                  "capability": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "create",
+                      "check",
+                      "advice",
+                      "final"
+                    ]
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "extensions",
+                      "types"
+                    ]
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+                    },
+                    "maxItems": 32
+                  }
+                },
+                "required": [
+                  "assistant",
+                  "capability",
+                  "role",
+                  "scope",
+                  "values"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 12
+            },
+            "workPlanDigest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "reviewRules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "reviewer": {
+                    "type": "string",
+                    "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "extensions",
+                      "types"
+                    ]
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+                    },
+                    "maxItems": 32
+                  },
+                  "brief": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reviewer",
+                  "scope",
+                  "values",
+                  "brief"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 12
             },
             "approver": {
               "oneOf": [
@@ -1849,6 +2285,155 @@
         {
           "type": "object",
           "properties": {
+            "resultType": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+            },
+            "reviews": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^review-[a-f0-9-]{36}$"
+                  },
+                  "reviewer": {
+                    "type": "string",
+                    "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "brief": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "passed",
+                      "changes"
+                    ]
+                  },
+                  "feedback": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "requestedAt": {
+                    "type": "string"
+                  },
+                  "binding": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "reviewer",
+                  "required",
+                  "brief",
+                  "status",
+                  "at",
+                  "requestedAt",
+                  "binding"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 24
+            },
+            "reviewPolicy": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "containsSvg": {
+              "const": true
+            },
+            "runId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "returnedId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "checkNote": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+            },
+            "wakeFile": {
+              "const": true
+            },
+            "assignmentId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "version": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "file",
+                    "reference"
+                  ]
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "kind",
+                "sha256",
+                "bytes"
+              ],
+              "additionalProperties": false
+            },
+            "supersededBy": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "supersedes": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "groupId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "versionNumber": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "decidedAt": {
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "ISO-8601 timestamp with an offset"
+            },
+            "decidedBy": {
+              "oneOf": [
+                {
+                  "const": "you"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                }
+              ]
+            },
             "rev": {
               "type": "integer",
               "minimum": 1,
@@ -1908,6 +2493,155 @@
         {
           "type": "object",
           "properties": {
+            "resultType": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+            },
+            "reviews": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^review-[a-f0-9-]{36}$"
+                  },
+                  "reviewer": {
+                    "type": "string",
+                    "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "brief": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "passed",
+                      "changes"
+                    ]
+                  },
+                  "feedback": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "requestedAt": {
+                    "type": "string"
+                  },
+                  "binding": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "reviewer",
+                  "required",
+                  "brief",
+                  "status",
+                  "at",
+                  "requestedAt",
+                  "binding"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 24
+            },
+            "reviewPolicy": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "containsSvg": {
+              "const": true
+            },
+            "runId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "returnedId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "checkNote": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+            },
+            "wakeFile": {
+              "const": true
+            },
+            "assignmentId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "version": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "file",
+                    "reference"
+                  ]
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "kind",
+                "sha256",
+                "bytes"
+              ],
+              "additionalProperties": false
+            },
+            "supersededBy": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "supersedes": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "groupId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "versionNumber": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "decidedAt": {
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "ISO-8601 timestamp with an offset"
+            },
+            "decidedBy": {
+              "oneOf": [
+                {
+                  "const": "you"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                }
+              ]
+            },
             "rev": {
               "type": "integer",
               "minimum": 1,
@@ -1975,6 +2709,155 @@
         {
           "type": "object",
           "properties": {
+            "resultType": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+            },
+            "reviews": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^review-[a-f0-9-]{36}$"
+                  },
+                  "reviewer": {
+                    "type": "string",
+                    "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "brief": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "passed",
+                      "changes"
+                    ]
+                  },
+                  "feedback": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "requestedAt": {
+                    "type": "string"
+                  },
+                  "binding": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "reviewer",
+                  "required",
+                  "brief",
+                  "status",
+                  "at",
+                  "requestedAt",
+                  "binding"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 24
+            },
+            "reviewPolicy": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "containsSvg": {
+              "const": true
+            },
+            "runId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "returnedId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "checkNote": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$"
+            },
+            "wakeFile": {
+              "const": true
+            },
+            "assignmentId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "version": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "file",
+                    "reference"
+                  ]
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "kind",
+                "sha256",
+                "bytes"
+              ],
+              "additionalProperties": false
+            },
+            "supersededBy": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "supersedes": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "groupId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "versionNumber": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "decidedAt": {
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "ISO-8601 timestamp with an offset"
+            },
+            "decidedBy": {
+              "oneOf": [
+                {
+                  "const": "you"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                }
+              ]
+            },
             "rev": {
               "type": "integer",
               "minimum": 1,
@@ -2099,6 +2982,75 @@
             "recipientEpoch"
           ],
           "additionalProperties": false
+        },
+        "work": {
+          "type": "object",
+          "properties": {
+            "revoked": {
+              "const": true
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "delegate",
+                "progress",
+                "failed",
+                "return",
+                "revise",
+                "close",
+                "note"
+              ]
+            },
+            "binding": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "fingerprint": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "parent": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "outputId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "taskId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "brake": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "id",
+            "key",
+            "action",
+            "binding",
+            "fingerprint"
+          ],
+          "additionalProperties": false
+        },
+        "reviewAction": {
+          "type": "string",
+          "enum": [
+            "request",
+            "changes",
+            "pass"
+          ]
         },
         "text": {
           "type": "string",
@@ -2918,7 +3870,7 @@
           },
           "additionalProperties": false,
           "default": {},
-          "description": "messages stored per assistant pair and topic; key '<a>|<b>|<topic>': the two assistant ids in ascending order, then the output key the messages are about, or '(general)' for messages about no output. '|' and '(' lie outside both id charsets, so a key splits one way only"
+          "description": "messages stored per assistant pair and topic; key '<a>|<b>|<topic>': the two assistant ids in ascending order, then the assignment key or output key the messages are about, or '(general)' for messages about no output. '|' and '(' lie outside both id charsets, so a key splits one way only"
         }
       },
       "additionalProperties": false

@@ -79,6 +79,7 @@ export function SkillReview({ draft }: { draft: SkillDraft }) {
       <p>Claude’s review findings. You can ask for revisions in the chat.</p><pre>{audit}</pre>
     </OverviewRow>}
     {plan && <OverviewRow icon={FileText} title="Skill instructions"><pre>{plan.instructions}</pre></OverviewRow>}
+    {!!plan?.processOutline?.length && <OverviewRow icon={ListChecks} title="Suggested work process"><p>Guidance for future work. Actual progress appears in Work &amp; reviews.</p><OverviewItems values={plan.processOutline} /></OverviewRow>}
     {plan && <OverviewRow icon={ListChecks} title="Examples and limits">
       <OverviewItems values={plan.scenarios} />
       {!!plan.boundaries.length && <><strong>Out of scope</strong><OverviewItems values={plan.boundaries} /></>}

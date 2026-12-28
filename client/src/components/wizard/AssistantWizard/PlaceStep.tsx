@@ -6,6 +6,9 @@
  * (WU B2 review carry-over). Roots and budget are shared with the assistant
  * page's Edit dialogs (`wizardFields.tsx`, WU 9B).
  */
+import { useQuery } from "@tanstack/react-query";
+import { fetchSharedSkills, sharedSkillKey } from "../../../lib/sharedSkillApi";
+import { SharedSkillPicker } from "../../org/assistant/SharedSkillPicker";
 import { useEffect, useRef, useState } from "react";
 import { wizardErrorText, writeOutcomeUnknown } from "../../../lib/assistantWizardApi";
 import { daemonStatusLabel, useDaemonStatus } from "../../org/OrgDaemonControls";
@@ -33,6 +36,8 @@ interface PlaceStepProps {
 
 export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, sources, setSources, watcher }: PlaceStepProps) {
   const daemon = useDaemonStatus();
+  const [sharedOpen, setSharedOpen] = useState(false);
+  const shared=useQuery({queryKey:sharedSkillKey(),queryFn:()=>fetchSharedSkills(),enabled:!watcher && sharedOpen,retry:false});
   const [startRequested, setStartRequested] = useState(false);
   const status = daemon.isError ? undefined : daemon.data;
   const stopped = status?.status === "stopped";
@@ -50,8 +55,9 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
     create.mutate({ id, record: { ...record, observationSources: sources, ...(watcher ? { watcherFocus: watcher.focus.trim() } : {}) }, startDaemon, ...(watcher ? { watcher: true } : {}) }, { onError: () => { submitting.current = false; } });
   };
 
-  const disabled = unknown || !check.ok || !completeObservationChoice(sources) || watcher?.validFocus === false || create.isPending || create.isSuccess;
-  const blocker = unknown ? "Check the Org page before creating another assistant." : create.isPending
+  const ownReference = answers.sharedSkills?.some(row=>row.name===answers.checkedSkill)??false;
+  const disabled = ownReference || unknown || !check.ok || !completeObservationChoice(sources) || watcher?.validFocus === false || create.isPending || create.isSuccess;
+  const blocker = ownReference ? "Remove the assistant’s own skill from its shared references." : unknown ? "Check the Org page before creating another assistant." : create.isPending
     ? "Checking access and creating the assistant. Large histories can take longer." : watcher?.validFocus === false
     ? "Use one line for the learning focus." : !completeObservationChoice(sources) ? "Choose what to learn for each selected client." : check.blocker;
   const nameField = <>
@@ -148,6 +154,13 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
         <h2 className="font-semibold">Observation access</h2>
         <ObservationSourceFields value={sources} set={setSources} />
       </section>
+      {!watcher&&<details className="org-fieldset" onToggle={event=>setSharedOpen(event.currentTarget.open)}>
+        <summary>Shared skills (optional){answers.sharedSkills?.length ? ` · ${answers.sharedSkills.length} selected` : ""}</summary>
+        {sharedOpen&&shared.isPending&&<p role="status" className="org-muted">Loading shared skills…</p>}
+        {shared.data&&<SharedSkillPicker snapshot={shared.data} selected={answers.sharedSkills??[]} onChange={value=>set({sharedSkills:value})} ownSkill={answers.checkedSkill} busy={create.isPending} />}
+        {shared.data===null&&<p className="org-muted">Shared skills are unavailable on this Leadwright version.</p>}
+        {shared.isError&&<p role="status" className="org-muted">Shared skill references could not be loaded. <button type="button" className="btn-outline btn-row-level" onClick={()=>void shared.refetch()}>Check again</button></p>}
+      </details>}
       {schedule}
       {error}
     </WizardStep>

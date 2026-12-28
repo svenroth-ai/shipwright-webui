@@ -10,6 +10,8 @@
  * A read-only overview loads with the page. The full check runs on request.
  */
 
+import { AssistantSharedSkills } from "./AssistantSharedSkills";
+import type { SharedSkillSnapshot } from "../../../lib/sharedSkillApi";
 import { PreviousSkill } from "./PreviousSkill";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -26,7 +28,7 @@ import { SkillConsolidation } from "./SkillConsolidation";
 import { SkillEvolutionButton } from "./SkillEvolution";
 import { AssistantSkillMd } from "./AssistantSkillMd";
 
-export function AssistantJob({ view }: { view: AssistantPageView }) {
+export function AssistantJob({ view, shared, sharedError, onSharedRetry }: { view: AssistantPageView; shared?: SharedSkillSnapshot; sharedError?: boolean; onSharedRetry?: () => void }) {
   const [params] = useSearchParams();
   const [skillOpen, setSkillOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -41,7 +43,7 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
         <LearningFocus key={view.id} view={view} />
         <div className="org-row assistant-skill-tools">
           <span className="org-row-main assistant-job-main">
-            {view.bundledObserver ? "Watcher skill" : "Skill"}{" "}
+            {view.bundledObserver ? "Watcher skill" : shared ? "Own skill" : "Skill"}{" "}
             <button
               type="button"
               onClick={() => setSkillOpen(true)}
@@ -56,6 +58,8 @@ export function AssistantJob({ view }: { view: AssistantPageView }) {
           {!view.bundledObserver && !isReusableSkillVersion(view.skill) && <AssistantSkillMd key={view.id} assistantId={view.id} skill={view.skill} />}
           {!view.bundledObserver && <PreviousSkill key={JSON.stringify([view.id,view.skill,view.rev])} view={view} />}
         </div>
+        {shared && <AssistantSharedSkills view={view} snapshot={shared} />}
+        {sharedError && <p className="org-row org-muted" role="alert">Shared skills could not be checked. <button type="button" className="btn-outline btn-row-level" onClick={onSharedRetry}>Try again</button></p>}
         {!view.bundledObserver && <SkillImprovements key={view.skill} id={view.id} initiallyOpen={params.get("skill") === "improve"}
           changes={<SkillEvolutionButton id={view.id} skill={view.skill} />}
           consolidate={<SkillConsolidation id={view.id} skill={view.skill} />}

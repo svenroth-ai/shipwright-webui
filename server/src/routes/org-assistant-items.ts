@@ -101,6 +101,7 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
       at: item.at,
       reason: item.reason ?? null,
       outputName: output?.name ?? null,
+      ...(output?.version ? { outputVersion: output.version } : {}),
       sessionTaskId: item.sessionTaskId ?? null,
       messageText: null,
       messageToName: null,

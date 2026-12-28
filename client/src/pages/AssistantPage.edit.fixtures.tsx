@@ -59,6 +59,12 @@ export function stubFetch(routes: Record<string, Reply | (() => Reply | Promise<
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined, headers: (init?.headers ?? {}) as Record<string, string> });
+      if (method === "POST" && url === "/api/org/leads/planner/work" && !routes[`POST ${url}`]) {
+        return {ok:false,status:503,json:async()=>({error:"work_reviews_unavailable"})};
+      }
+      if (method === "POST" && url === "/api/org/leads/planner/skill-references" && !routes[`POST ${url}`]) {
+        return {ok:false,status:503,json:async()=>({error:"shared_skills_unavailable"})};
+      }
       const key = Object.keys(routes)
         .filter((k) => `${method} ${url}`.startsWith(k))
         .sort((a, b) => b.length - a.length)[0];
@@ -73,7 +79,9 @@ export function stubFetch(routes: Record<string, Reply | (() => Reply | Promise<
 
 /** Only the writes: the page's other sections read through fetch too. */
 export function posts(calls: Calls): Calls {
-  return calls.filter((c) => c.method === "POST" && !(c.url === "/api/org/skill-creator" && (c.body as { action?: string } | undefined)?.action === "read"));
+  return calls.filter((c) => c.method === "POST" &&
+    !(c.url === "/api/org/skill-creator" && (c.body as { action?: string } | undefined)?.action === "read") &&
+    c.url !== "/api/org/leads/planner/work" && c.url !== "/api/org/leads/planner/skill-references");
 }
 
 export function setup(pageView = view(), underControl = false) {

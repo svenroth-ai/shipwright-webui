@@ -261,6 +261,8 @@ export function mayHaveRun(err: unknown): boolean {
 export function decisionErrorText(err: unknown): string {
   if (outcomeUnknown(err)) return "Leadwright may have done it anyway. Once the list has been read again, an item that is still here can be tried again.";
   if (err instanceof ApiError) {
+    if (err.payload.reason === "output-review-required") return "This decision needs all required reviews for the current version. Check Work & reviews on the assistant page.";
+    if (err.payload.reason === "output-version-changed") return "The submitted file changed or could not be checked. This version was not approved. Ask the assistant to submit the current file again.";
     const said = typeof err.payload.message === "string" && err.payload.message !== "" ? err.payload.message : null;
     switch (err.code) {
       case "conflict":

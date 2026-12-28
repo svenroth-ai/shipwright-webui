@@ -26,6 +26,7 @@ import { useForgetDecisionFailuresOnLeave } from "../components/assistant-items/
 import { PageHead } from "../components/common/PageHead";
 import { DetailProvider } from "../components/common/detailSelection";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
+import { AssistantWorkReviews } from "../components/org/assistant/AssistantWorkReviews";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
 import { AssistantObservationStatus } from "../components/org/assistant/AssistantObservationStatus";
 import { AssistantCommunication } from "../components/org/AssistantCommunication";
@@ -37,6 +38,7 @@ import { AssistantFinished } from "../components/org/assistant/AssistantFinished
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useDetailPanel } from "../hooks/useDetailPanel";
+import { fetchSharedSkills, sharedSkillKey } from "../lib/sharedSkillApi";
 import { ApiError } from "../lib/externalApi";
 import { assistantKeys, fetchAssistantPage, type AssistantPageView } from "../lib/assistantApi";
 
@@ -47,7 +49,8 @@ function names(list: { name: string }[]): string {
 
 function subline(view: AssistantPageView): string {
   const reports = `Reports to ${view.reportsTo?.name ?? "you"}`;
-  return view.manages.length > 0 ? `${reports} · steers ${names(view.manages)}` : reports;
+  const team = names(view.manages);
+  return view.manages.length > 0 ? `${reports} · steers ${view.manages.length > 2 || team.length > 65 ? `${view.manages.length} assistants` : team}` : reports;
 }
 
 function Note({ children, error = false, testId }: { children: ReactNode; error?: boolean; testId: string }) {
@@ -59,17 +62,19 @@ function Note({ children, error = false, testId }: { children: ReactNode; error?
 }
 
 function AssistantBody({ view }: { view: AssistantPageView }) {
+  const shared = useQuery({queryKey:sharedSkillKey(view.id),queryFn:()=>fetchSharedSkills(view.id),retry:false});
   // Preserve the activation receipt when a watcher becomes a specialist and this section moves.
   const learnings = <AssistantLearned key="learnings" id={view.id} bundledObserver={view.bundledObserver} skill={view.bundledObserver ? undefined : view.skill} />;
   return (
     <>
+      <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} />
       <div className="assistant-columns">
         <div className="assistant-grid">
           <div className="assistant-col">
-            <AssistantJob view={view} />
+            <AssistantJob view={view} shared={shared.data??undefined} sharedError={shared.isError} onSharedRetry={()=>void shared.refetch()} />
             <AssistantWaiting id={view.id} />
             {view.bundledObserver && learnings}
-            <AssistantDoingNow id={view.id} />
+            <div id="assistant-doing-now-section" tabIndex={-1}><AssistantDoingNow id={view.id} /></div>
             {!view.bundledObserver && learnings}
             <AssistantFinished view={view} />
           </div>

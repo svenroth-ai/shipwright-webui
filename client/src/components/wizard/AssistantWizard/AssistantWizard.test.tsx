@@ -241,6 +241,34 @@ describe("AssistantWizard — step 4 and Finish", () => {
     expect(sent.record).toMatchObject({ stage: "proposes", approver: "you", wake: { event: { type: "output_approved", from: "content-planner" } }, skill: "content-publisher" });
   });
 
+  // @covers FR-01.87
+  it("loads shared skill references only on request and creates with the explicitly selected digest", async () => {
+    const pin={name:"team/brief",sha256:"b".repeat(64)};
+    const calls=stubFetch({
+      "GET /api/org/org-chart":{status:200,body:CHART},
+      "GET /api/org/assistants/skill-check":{status:200,body:CHECK},
+      "GET /api/org/assistants/wake-options":{status:200,body:{options:[]}},
+      "POST /api/org/skill-references":{status:200,body:{available:[pin],assigned:[],truncated:false,processOutline:[]}},
+      "POST /api/org/assistants":{status:200,body:{id:"content-publisher",name:"Content publisher",stage:"proposes",status:"active"}},
+    });
+    renderWizard();
+    await walkToCheck();next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-output"),{target:{value:"content plan"}});
+    next();
+    fireEvent.change(screen.getByTestId("assistant-wizard-name"),{target:{value:"Content publisher"}});
+    expect(calls.some(call=>call.url==="/api/org/skill-references")).toBe(false);
+    const details=screen.getByText("Shared skills (optional)").closest("details")!;
+    details.open=true;
+    fireEvent(details,new Event("toggle"));
+    fireEvent.change(await screen.findByLabelText("Add shared skill"),{target:{value:pin.name}});
+    fireEvent.click(screen.getByRole("button",{name:"Add reference"}));
+    expect(screen.getByText("team/brief",{exact:true})).toBeVisible();
+    next();
+    await screen.findByTestId("assistant-wizard-created");
+    const create=calls.find(call=>call.url==="/api/org/assistants"&&call.init?.method==="POST");
+    expect(JSON.parse(String(create?.init?.body)).record.sharedSkills).toEqual([pin]);
+  });
+
   // @covers FR-01.73
   it("a refusal says nothing was written; only a network failure says the server could not be reached", async () => {
     let fail: "refuse" | "network" = "refuse";
