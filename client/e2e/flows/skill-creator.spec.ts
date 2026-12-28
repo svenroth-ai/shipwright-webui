@@ -302,6 +302,12 @@ for (const [width, height, touch] of sizes) {
         intent: { purpose: "Track decisions for the studio team.", source: "written", confirmed: true,
           capabilities: [{ id: "CAP-1", text: "Capture confirmed project decisions." }], scenarios: [], nonGoals: [] },
       } }));
+      let reconciliations = 0;
+      await page.route("**/api/org/leads/planner/learnings/reconcile", route => {
+        reconciliations++;
+        return route.fulfill({ json: { promoted: 0, pending: 0, tooLong: 0 } });
+      });
+      await page.route("**/api/org/leads/planner/messages", route => route.fulfill({ json: { messages: [], total: 0 } }));
       await page.route("**/api/org/leads/planner/learnings/list", route => route.fulfill({ json: {
         lines: [
           { ...ref, valid: true, folded: true, ...(activated ? {archivedBy:"weekly-brief"} : {}), text: "- 2026-12-15 [importance=3 source=operator scope=lead]: " + lesson + " → decision_log.md ADR-0001 (learning.decision-first)" },
@@ -411,6 +417,10 @@ for (const [width, height, touch] of sizes) {
       await expect(chat).toHaveCount(0);
       await expect(page.getByText("New skill in use for the next session.")).toBeVisible();
       expect(submitted.at(-1)).toEqual({ action: "activate", revision: 3, assistantRevision: 1 });
+      await expect.poll(() => reconciliations).toBeGreaterThan(0);
+      await expect(page.getByText("Checking confirmed learnings…")).toHaveCount(0);
+      await expect(page.getByText("Some confirmed learnings could not be recovered.")).toHaveCount(0);
+      await expect(page.getByRole("button", {name:"Retry recovery"})).toHaveCount(0);
       await expect(page.getByTestId("assistant-learned-archive")).toBeVisible();
       await page.getByText("Incorporated into the active skill (1)").click();
       await expect(page.getByTestId("assistant-learned-archive").getByText(lesson,{exact:true})).toBeVisible();
