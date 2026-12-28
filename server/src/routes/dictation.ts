@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
-import { readFile, writeFile, lstat, mkdir, rename, unlink } from "node:fs/promises";
+import { open, writeFile, lstat, mkdir, rename, unlink } from "node:fs/promises";
+import { constants } from "node:fs";
 import { join } from "node:path";
 import { defaults, finishText, revision, settingsOf, type DictationSettings, type SpeechProvider } from "../core/dictation.js";
 import { localProvider } from "../core/dictation-local.js";
@@ -54,15 +55,38 @@ export function createDictationRoutes(directory:string, providers:Record<"local"
   const path=join(directory,"dictation.json");
   let busy=false;
   async function load() {
-    const info=await lstat(path).catch((err:NodeJS.ErrnoException)=>{
-      if(err.code!=="ENOENT") throw err;
+    // Open first, validate the descriptor and its current name, then read only the bounded snapshot.
+    const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)).catch(async (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      const named = await lstat(path).catch((missing: NodeJS.ErrnoException) => {
+        if (missing.code !== "ENOENT") throw missing;
+        return null;
+      });
+      if (named) throw new Error("Invalid preferences");
       return null;
     });
-    if(!info) return defaults;
-    if(!info.isFile() || info.nlink!==1 || info.size>settingsLimit) throw new Error("Invalid preferences");
-    const settings=settingsOf(JSON.parse(await readFile(path,"utf8")));
-    if(!settings) throw new Error("Invalid preferences");
-    return settings;
+    if (!handle) return defaults;
+    try {
+      const opened = await handle.stat();
+      if (!opened.isFile() || opened.nlink !== 1 || opened.size > settingsLimit) throw new Error("Invalid preferences");
+      const named = await lstat(path);
+      if (!named.isFile() || named.isSymbolicLink() || named.nlink !== 1 ||
+          named.dev !== opened.dev || named.ino !== opened.ino || named.size !== opened.size) throw new Error("Invalid preferences");
+      const bytes = Buffer.alloc(opened.size);
+      let offset = 0;
+      while (offset < bytes.length) {
+        const { bytesRead } = await handle.read(bytes, offset, bytes.length - offset, offset);
+        if (!bytesRead) throw new Error("Invalid preferences");
+        offset += bytesRead;
+      }
+      const after = await handle.stat();
+      if (after.size !== opened.size || after.mtimeMs !== opened.mtimeMs || after.nlink !== 1) throw new Error("Invalid preferences");
+      const settings = settingsOf(JSON.parse(bytes.toString("utf8")));
+      if (!settings) throw new Error("Invalid preferences");
+      return settings;
+    } finally {
+      await handle.close();
+    }
   }
   async function view(settings:DictationSettings) {
     if (!settings.enabled) return {data:{settings,ready:false,issue:null,revision:revision(settings)}};

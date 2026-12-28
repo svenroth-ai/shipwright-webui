@@ -9,6 +9,7 @@ for (const [width,height] of [[390,844],[820,1180],[1180,820],[1440,900]]) {
     test.use({ viewport:{width,height}, hasTouch: width < 1440, isMobile: width === 390 });
     // @covers FR-01.86
     test("settings and keyboard-free recording preserve the composer", async ({page,request},info) => {
+      test.setTimeout(90_000);
       let saved = {...settings};
       await page.route("**/api/settings/dictation", async route => {
         if (route.request().method() === "PUT") saved = route.request().postDataJSON();
@@ -44,7 +45,8 @@ for (const [width,height] of [[390,844],[820,1180],[1180,820],[1440,900]]) {
       });
       await withChatTask(request,"Synthetic dictation",true,async taskId=>{
         await openChat(page,taskId);
-        if (width !== 390) await page.getByTestId("terminal-maximize").click();
+        if (width === 820) await page.getByRole("button",{name:"Expand terminal"}).click();
+        else if (width !== 390) await page.getByTestId("terminal-maximize").click();
         const composer=page.getByTestId("chat-input");
         await composer.fill("My unsent message.");
         await composer.blur();

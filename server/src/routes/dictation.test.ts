@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile, link, symlink, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Hono } from "hono";
@@ -72,6 +72,24 @@ describe("dictation",()=>{
     expect((await post()).status).toBe(422);
     expect(openai.transcribe).not.toHaveBeenCalled();
     await writeFile(join(dir,"dictation.json"),"invalid");
+    expect((await app.request(prefs)).status).toBe(503);
+  });
+  it("refuses linked preferences and oversized files before provider access", async () => {
+    const {app,dir,local}=await fixture();
+    const file=join(dir,"dictation.json");
+    const original=join(dir,"original.json");
+    await writeFile(original,JSON.stringify(enabled));
+    await link(original,file);
+    expect((await app.request(prefs)).status).toBe(503);
+    await unlink(file);
+    await writeFile(file,Buffer.alloc(256*1024+1));
+    expect((await app.request(prefs)).status).toBe(503);
+    await unlink(file);
+    try { await symlink(original,file,"file"); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error; return; }
+    expect((await app.request(prefs)).status).toBe(503);
+    expect(local.issue).not.toHaveBeenCalled();
+    await unlink(original);
     expect((await app.request(prefs)).status).toBe(503);
   });
   it("applies literal dictionary entries once and preserves umlauts and words",()=>{
