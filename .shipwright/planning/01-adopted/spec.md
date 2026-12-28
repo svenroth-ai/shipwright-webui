@@ -1960,7 +1960,8 @@ write surface; gated, path-guarded, and concurrency-safe.
   what the assistant learned, when the operator clicks Mark as reviewed, the
   button shows that Leadwright is working. Leadwright records the review for the
   lines the operator saw. The lines stay in the list and the skill stays unchanged.
-  The operator edits skill guidance separately through the checked skill editor.
+  Once nothing awaits review, the review action is hidden. The operator edits
+  skill guidance separately through the checked skill editor.
 - (V) **(iterate-2026-12-02-6-approval-route)** Given an assistant's output waits for the operator's approval, when the
   operator approves it, then Leadwright is asked once with the operator's
   secret, and the output reads approved; when Leadwright refuses, the operator
@@ -2254,7 +2255,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) Given an existing watcher with confirmed personal learnings, when the operator starts a skill from selected learnings, then the existing guided creator uses that assistant's focus and selected evidence. The normal chat uses the operator's Claude session and Leadwright applies its review budget. The operator can save a separate audited skill and explicitly check and activate it on that same assistant without changing its stage, grants or learning history.
 
 - (E) Given a prepared skill contains up to eight independently validated steps including preserved steps, when the skill overview is opened, then each named step has its own examples and optional code disclosure; invalid, duplicated or excessive steps cannot appear as a successfully prepared skill.
-- (E) Given confirmed personal learnings mapped to a reviewed skill, when the explicit Use skill succeeds, then only the exact incorporated lines move into the active skill history with their original evidence, and current or changed lines remain selectable; preparing, saving, refusal, and cancellation do not archive them. Restoring a previous skill refreshes eligibility from the authoritative learning list.
+- (E) Given confirmed personal learnings mapped to a reviewed skill, when the explicit Use skill succeeds, then only the exact incorporated lines move into the collapsed Archive with their original evidence accessible in Source details, and current or changed lines remain selectable; preparing, saving, refusal, and cancellation do not archive them. Restoring a previous skill refreshes eligibility from the authoritative learning list.
 
 ### FR-01.85 Observe work and contact other assistants
 - (E) Given a wide assistant profile, when reviewing a pending message, then a centred dialog shows the sender, recipient and assignment without moving the profile columns. The main column groups work and decisions, the other groups settings and permissions. Phones retain a single column and a bottom sheet.

@@ -220,8 +220,10 @@ Command Center restart. Use **Start Leadwright** or **Stop Leadwright** in Org.
 Stopping pauses automatic work for every assistant in the organisation. Use
 **Check again** when the status cannot be confirmed.
 
-**Mark as reviewed** records that you reviewed existing learning lines. Edit
-skill guidance through the checked skill editor. **Record review request** in
+**Mark as reviewed** appears while learnings await review and records that
+you reviewed them. Current learning rows show their date and review status;
+open **Source details** for the original record, confirmation and priority.
+Edit skill guidance through the checked skill editor. **Record review request** in
 the Inbox logs a plugin review request. You can inspect its observation evidence
 in the same Inbox entry. Implementing a plugin change needs separate approval.
 
@@ -537,8 +539,9 @@ including retained steps from an existing skill. Open a step to inspect its
 examples and code. Leadwright checks the complete set before it can be used.
 
 After **Use skill** succeeds, confirmed personal learnings incorporated into
-that exact skill version appear under **Incorporated into the active skill**.
-The original decision and source records remain available. Unselected,
+that exact skill version appear under **Archive** at the end of **What it
+learned**. The archive is closed by default. Open an entry’s **Source details**
+for its original decision and source record. Unselected,
 unresolved or changed learnings stay available for future review. Preparing
 or saving a skill alone does not archive learnings. Restoring a previous
 version restores eligibility for learnings no longer incorporated.
