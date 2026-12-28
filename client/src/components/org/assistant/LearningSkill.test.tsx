@@ -162,6 +162,20 @@ it("opens the improvement conversation for an existing assistant without learnin
 });
 
 // @covers FR-01.84
+it("does not describe a conflict on skill-only improvement as a learning approval problem", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/chat")
+    ? Response.json({error:"conflict"}, {status:412}) : url.endsWith("/skill-creator")
+      ? Response.json(empty) : Response.json({rev:8,skill:"briefs",name:"Studio planner",status:"active"})));
+  const cache = new QueryClient();
+  const {unmount} = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[]} disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", {name:"Improve current skill"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Continue"}));
+  expect(await screen.findByText("The saved draft changed. Check it before continuing.")).toBeVisible();
+  expect(screen.getByRole("button", {name:"Return later"})).toBeVisible();
+  unmount();cache.clear();
+});
+
+// @covers FR-01.84
 it("never offers to improve the bundled observer without sources", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json(empty)));
   const cache = new QueryClient();
