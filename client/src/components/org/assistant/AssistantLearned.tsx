@@ -174,6 +174,8 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
   const canFold = data !== undefined && data.unfolded > 0 && idle;
   const caption = data === undefined ? undefined : data.unfolded === 0 ? "all reviewed" : `${data.unfolded} awaiting review`;
   const changing = change.isPending ? change.variables?.line.line : undefined;
+  const activeLines = data?.lines.filter(line => !line.archivedBy) ?? [];
+  const archivedLines = data?.lines.filter(line => line.archivedBy) ?? [];
 
   return (
     <Sheet title="What it learned" caption={caption} testId="assistant-learned">
@@ -186,14 +188,14 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
             {skill && !bundledObserver && <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={[]} disabled={!idle} onActivated={() => setDone("Skill updated.")} />}</>
       ) : (
         <>
-          <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={data.lines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
+          <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={activeLines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
           {skill && data.lines.some((line) => line.valid && !line.folded) && <div className="org-row org-meta">
             Claude assesses visible learnings within this assistant’s budget and reuses saved assessments. You can still review
             learnings yourself. Marking a learning reviewed does not approve code.
           </div>}
           <ul className={"org-rows m-0 list-none overflow-y-auto p-0 " + (skill ? "max-h-[min(32rem,65dvh)]" : "max-h-[320px]")}
             data-testid="assistant-learned-list">
-            {data.lines.map((line) => (
+            {activeLines.map((line) => (
               <AssistantLearnedLine
                 key={`${line.line}-${line.hash}`}
                 line={line}
@@ -209,6 +211,18 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
               />
             ))}
           </ul>
+          {!activeLines.length && <SheetNote testId="assistant-learned-current-empty">No current learnings awaiting use.</SheetNote>}
+          {!!archivedLines.length && <details className="org-row min-w-0" data-testid="assistant-learned-archive">
+            <summary className="cursor-pointer">Incorporated into the active skill ({archivedLines.length})</summary>
+            <p className="org-meta">These confirmed learnings remain in the decision history. Restoring an earlier skill can make them available for a new improvement.</p>
+            <ul className="list-disc ps-5">
+              {archivedLines.map(line => <li key={line.line + "-" + line.hash}>
+                <span>{learningLineWords(line.text) ?? line.text}</span>
+                <small className="block org-meta">Skill: {line.archivedBy}</small>
+                <details><summary>Original learning line</summary><p className="break-words">{line.text}</p></details>
+              </li>)}
+            </ul>
+          </details>}
         </>
       )}
       <div className="org-row org-meta assistant-learning-actions">

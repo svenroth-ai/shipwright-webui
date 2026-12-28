@@ -27,6 +27,20 @@ export function OverviewGroup({ title, count, children }: { title: string; count
   </section>;
 }
 
+/** The same capability rows in the creator and in an installed skill's overview. */
+export function CapabilityRows({ rows, title = "Capabilities" }: {
+  rows: { id: string; title: string; detail?: string; children?: ReactNode }[];
+  title?: string;
+}) {
+  return <OverviewGroup title={title} count={rows.length}>
+    {rows.map(row => row.children === undefined
+      ? <div className="creator-overview-row creator-capability-static" key={row.id}>
+          <Layers size={17} aria-hidden="true" /><span className="creator-row-title">{row.title}</span>
+        </div>
+      : <OverviewRow key={row.id} icon={Layers} title={row.title} detail={row.detail}>{row.children}</OverviewRow>)}
+  </OverviewGroup>;
+}
+
 export function OverviewPhase({ phase, ready }: { phase: string; ready: boolean }) {
   return <span className="creator-phase" role="status">{ready && <CircleCheck size={15} aria-hidden="true" />}{phase}</span>;
 }
@@ -45,7 +59,8 @@ function CapabilityChanges({ before, capabilities }: { before: string; capabilit
 function mappedLines(draft: SkillDraft, capability?: number): number[] {
   const selected = new Set(draft.source?.learnings.map(row => row.line) ?? []);
   const plan = draft.plan;
-  return [...new Set(draft.coverage?.filter(row => !row.unresolved && row.capability > 0 && row.capability <= (plan?.capabilities.length ?? 0) &&
+  const explicit = draft.coverage?.some(row => row.incorporated !== undefined);
+  return [...new Set(draft.coverage?.filter(row => (!explicit || row.incorporated === true) && !row.unresolved && row.capability > 0 && row.capability <= (plan?.capabilities.length ?? 0) &&
     (capability === undefined || row.capability === capability) && !!row.treatment && plan?.instructions.includes(row.treatment))
     .flatMap(row => row.lines).filter(line => selected.has(line)) ?? [])];
 }
@@ -57,17 +72,16 @@ export function SkillCapabilities({ draft, sources }: {
   if (!plan) return null;
   return <section className="creator-section-stack" aria-label="Skill preview">
     <section className="creator-purpose"><h3>Purpose</h3><p>{plan.intent}</p></section>
-    <OverviewGroup title="Capabilities" count={plan.capabilities.length}>
-      {plan.capabilities.map((capability, i) => {
-        const rows = coverage?.filter(row => row.capability === i + 1) ?? [];
-        const lines = mappedLines(draft, i + 1);
-        const detail = lines.length ? lines.length + (lines.length === 1 ? " learning" : " learnings") : undefined;
-        return <OverviewRow key={i} icon={Layers} title={capability} detail={detail}>
-          {rows.length ? <>{rows.map((row, j) => <div key={j}><p>{row.unresolved && <strong>Unresolved: </strong>}{row.treatment}</p>{row.unresolved && sources(row.lines)}</div>)}
-            {!!lines.length && <><strong>From {detail}</strong>{sources(lines)}</>}</> : <p>No individual learning mapping in this draft.</p>}
-        </OverviewRow>;
-      })}
-    </OverviewGroup>
+    <CapabilityRows rows={plan.capabilities.map((capability, i) => {
+      const rows = coverage?.filter(row => row.capability === i + 1) ?? [];
+      const lines = mappedLines(draft, i + 1);
+      const detail = lines.length ? lines.length + (lines.length === 1 ? " learning" : " learnings") : undefined;
+      return {
+        id: String(i), title: capability, detail,
+        children: rows.length ? <>{rows.map((row, j) => <div key={j}><p>{row.unresolved && <strong>Unresolved: </strong>}{row.incorporated === false && <strong>Not incorporated: </strong>}{row.treatment}</p>{(row.unresolved || row.incorporated === false) && sources(row.lines)}</div>)}
+          {!!lines.length && <><strong>From {detail}</strong>{sources(lines)}</>}</> : <p>No individual learning mapping in this draft.</p>,
+      };
+    })} />
   </section>;
 }
 
@@ -87,10 +101,10 @@ export function SkillReview({ draft }: { draft: SkillDraft }) {
     {before && plan && <OverviewRow icon={Layers} title="Capability changes"><CapabilityChanges before={before} capabilities={plan.capabilities} /></OverviewRow>}
     {before && <OverviewRow icon={FileText} title="Before · current instructions"><pre>{before}</pre></OverviewRow>}
     {preview && <OverviewRow icon={FileText} title="After · proposed instructions"><pre>{preview}</pre></OverviewRow>}
-    {plan?.step && <OverviewRow icon={ListChecks} title={"Automated step · " + plan.step.name}>
-      {plan.step.transform.tests.map((test, i) => <pre key={i}>{test.input} → {test.expected}</pre>)}
-      <details><summary>View code</summary><pre>{JSON.stringify(plan.step.config, null, 2)}{"\n"}{plan.step.transform.code}</pre></details>
-    </OverviewRow>}
+    {(draft.steps ?? plan?.steps ?? (plan?.step ? [plan.step] : [])).map(step => <OverviewRow key={step.name} icon={ListChecks} title={"Automated step: " + step.name} detail={step.transform.tests.length + " examples"}>
+      {step.transform.tests.map((test, i) => <div key={i}><strong>Example {i + 1}</strong><pre>{test.input}{"\n"}Expected: {test.expected}</pre></div>)}
+      <details><summary>View code</summary><pre>{JSON.stringify(step.config, null, 2)}{"\n"}{step.transform.code}</pre></details>
+    </OverviewRow>)}
     {!!dependencies?.length && <OverviewRow icon={FileText} title="Preserved files"><OverviewItems values={dependencies} /></OverviewRow>}
     {reference && <OverviewRow icon={Paperclip} title={"Reference · " + reference}><pre>{referenceText}</pre></OverviewRow>}
   </OverviewGroup>;
@@ -98,7 +112,9 @@ export function SkillReview({ draft }: { draft: SkillDraft }) {
 
 export function SkillSources({ draft, count, children }: { draft: SkillDraft; count: number; children: ReactNode }) {
   const mapped = mappedLines(draft).length;
-  const detail = draft.ready && !!draft.audit && mapped === count ? mapped + " of " + count + " used" :
+  const explicitCoverage = draft.coverage?.some(row => row.incorporated !== undefined);
+  const detail = explicitCoverage && !!draft.audit ? mapped + " of " + count + " incorporated" :
+    draft.ready && !!draft.audit && mapped === count ? mapped + " of " + count + " used" :
     mapped ? mapped + " of " + count + " mapped" : count + " selected";
   if (!count && !draft.research) return null;
   return <OverviewGroup title="Learnings and research">

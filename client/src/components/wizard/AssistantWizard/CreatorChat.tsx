@@ -16,7 +16,7 @@ import { ReferenceAmendment } from "./ReferenceAmendment";
 import "./creator-chat.css";
 import "./assistant-wizard.css";
 
-const stepRepairRequest = "Please correct the skill’s automatic check. Its code must be a pure JavaScript arrow function (input, config) => string, and every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review.";
+const stepRepairRequest = "Please correct the skill’s automatic checks. Give each step a unique name, use at most eight including retained steps, and use one pure JavaScript arrow function (input, config) => string per step. Every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review.";
 
 function invalidStep(error: unknown) {
   return error instanceof ApiError && error.payload.reason === "creator-step-invalid";
@@ -27,7 +27,7 @@ function failure(error: unknown, reviewing = false, learningScoped = false) {
   if (reason === "creator-evidence-unavailable") return "Some original learning sources could not be checked right now. Your selection and saved conversation are kept. Check again when Leadwright and the source are available, or come back later.";
   if (reason === "creator-name-conflict") return "This skill name is already in use. Ask Claude to choose another name and prepare an updated draft.";
   if (reviewing) {
-    if (invalidStep(error)) return "The skill’s automatic check could not be validated. Ask Claude to fix it, then choose Prepare skill again.";
+    if (invalidStep(error)) return "The skill’s automatic checks could not be validated. Ask Claude to fix the checks, then choose Prepare skill again.";
     if (reason === "creator-draft-missing") return "Claude hasn’t prepared a draft yet. Ask Claude to prepare it in the conversation, then choose Prepare skill again.";
     if (reason === "creator-draft-invalid" || reason === "creator-draft-coverage") return "The draft is incomplete or invalid. Ask Claude to revise the draft and account for all selected learnings, then choose Prepare skill again.";
     if (reason === "creator-audit-failed") return "The draft check could not finish. Keep discussing the draft or choose Prepare skill again.";
@@ -281,7 +281,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
           {!d.ready && !d.folder && <div className="ac-save"><button type="button" className="btn-primary" disabled={!canReview} onClick={review}>Prepare skill</button><p>Ask Claude to draft the skill in the conversation, then choose Prepare skill here to check it before your review.</p></div>}
           {d.ready && d.audit && d.plan && !d.folder && <div className="ac-save">
             <button type="button" className="btn-primary" disabled={busy || staleRevision || !!error || discard || !!unsent.trim()} onClick={() => change.mutate({ action: "save", revision: d.revision })}>{d.outcome ? "Save previous reviewed version" : learning ? "Save skill" : "Save and check skill"}</button><p>{learning ? "Your current skill stays active until you switch." : "Review the prepared skill, then save it to continue to the skill check."}</p></div>}
-          {d.folder && d.plan && (learning ? <button type="button" className="btn-primary" disabled={busy || !!error} onClick={() => setActivate(true)}>{restoring ? "Restore previous skill" : "Check and use this skill"}</button> : <button type="button" className="btn-primary" disabled={busy || !!error} onClick={() => useSkill?.(d.folder!, d.plan!.intent)}>Continue to skill check</button>)}
+          {d.folder && d.plan && (learning ? <button type="button" className="btn-primary" disabled={busy || !!error} onClick={() => setActivate(true)}>{restoring ? "Restore previous skill" : "Use skill"}</button> : <button type="button" className="btn-primary" disabled={busy || !!error} onClick={() => useSkill?.(d.folder!, d.plan!.intent)}>Continue to skill check</button>)}
         </footer>}
   </>;
 
@@ -311,7 +311,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
       <button type="button" className="creator-overview-toggle" aria-haspopup="dialog" aria-expanded={overview} onClick={() => setOverview(true)}><PanelRight size={17} aria-hidden="true" /><strong>Skill overview</strong><span className="creator-toggle-phase" aria-live="polite">{phase}</span><ChevronUp size={17} aria-hidden="true" /></button>
       <Sheet open={overview} onOpenChange={open => { if (open || !writing) setOverview(open); }} title="Skill overview" headerAccessory={status} bottom pinned initialDetent="full" contentClassName="creator-overview-sheet creator-actions lw-form-surface lw-task-form" testId="creator-overview-sheet">{overviewBody}</Sheet>
     </>}
-    {learning && d && !sourceMismatch && <ConfirmDialog leadwright tone="primary" open={activate} title={restoring ? `Restore the previous skill for ${learning.assistantName}?` : `Use this skill for ${learning.assistantName}?`} testId="learning-skill-confirm" text={restoring ? "Switch back to the verified original for new sessions. The newer skill stays saved." : "The new skill takes effect in new sessions. The assistant keeps its stage, access and learnings."} keepLabel="Cancel" confirmLabel={restoring ? "Restore skill" : "Use skill"} onKeep={() => setActivate(false)} onConfirm={() => { setActivate(false); change.mutate({ action: restoring ? "restore" : "activate", revision: d.revision, assistantRevision: learning.assistantRevision }); }} />}
+    {learning && d && !sourceMismatch && <ConfirmDialog leadwright tone="primary" open={activate} title={restoring ? `Restore the previous skill for ${learning.assistantName}?` : `Use this skill for ${learning.assistantName}?`} testId="learning-skill-confirm" text={restoring ? "Switch back to the verified original for new sessions. The newer skill stays saved." : "The new skill takes effect in new sessions. The assistant keeps its stage and access. Confirmed learnings incorporated into this version move to its learning history; other learnings stay available."} keepLabel="Cancel" confirmLabel={restoring ? "Restore skill" : "Use skill"} onKeep={() => setActivate(false)} onConfirm={() => { setActivate(false); change.mutate({ action: restoring ? "restore" : "activate", revision: d.revision, assistantRevision: learning.assistantRevision }); }} />}
   </div>;
   return <Dialog.Root open onOpenChange={open => { if (!open && !writing && !changingPublishedState && !activate) back(); }}><Dialog.Portal><Dialog.Content className="creator-surface" aria-describedby={undefined} onPointerDownOutside={e => e.preventDefault()}>{body}</Dialog.Content></Dialog.Portal></Dialog.Root>;
 }

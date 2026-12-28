@@ -1,10 +1,12 @@
 import { decodeApiError } from "./externalApi";
 import { ORG_API } from "./orgApi";
 
+export type CreatorStep = { name: string; config: Record<string, unknown>; transform: { code: string; tests: { input: string; expected: string }[] } };
 export type SkillPlan = {
   name: string; intent: string; capabilities: string[]; scenarios: string[]; boundaries: string[]; instructions: string;
   processOutline?: string[];
-  step?: { name: string; config: Record<string, unknown>; transform: { code: string; tests: { input: string; expected: string }[] } };
+  step?: CreatorStep;
+  steps?: CreatorStep[];
 };
 export type CreatorLearningRef = { line: number; hash: string };
 export type CreatorLearningSource = { assistantId: string; learnings: CreatorLearningRef[] };
@@ -18,7 +20,9 @@ export type SkillDraft = {
   dependencies?: string[]; before?: string; preview?: string; reference?: string; referenceText?: string;
   candidate?: string; restartRequired?: boolean; outcome?:"failed" | "declined" | "clarifying";
   research?: { sources: { title: string; url: string; finding: string }[] };
-  coverage?: { lines: number[]; capability: number; treatment: string; unresolved: boolean }[];
+  coverage?: { lines: number[]; capability: number; treatment: string; unresolved: boolean; incorporated?: boolean }[];
+  steps?: CreatorStep[];
+  archivedLines?: number[];
   batches?: { themes: { capability: string; guidance: string; lines: number[] }[]; exceptions: string }[];
   revision: number; messages: { role: "user" | "assistant"; text: string }[];
   running?: boolean; base?: string; source?: CreatorLearningSource; plan?: SkillPlan; ready: boolean; folder?: string; audit?: string; costUsd: number | null;

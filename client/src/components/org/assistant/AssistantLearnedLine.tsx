@@ -32,7 +32,7 @@ export function learningLineWords(text: string): string | null {
 }
 
 export function isConfirmedPersonalLearning(line: LearningLineView): boolean {
-  const fields = line.valid ? LINE_WORDS_RE.exec(line.text)?.groups : undefined;
+  const fields = line.valid && !line.archivedBy ? LINE_WORDS_RE.exec(line.text)?.groups : undefined;
   const tags = fields?.tags?.slice(1, -1).split(/ +/) ?? [];
   return tags.includes("source=operator") && tags.includes("scope=lead") &&
     /^decision_log\.md (?:ADR-\d+|D[0-9A-F]{32}) \(learning\.[a-z0-9-]+\)$/.test(fields?.pointer ?? "");

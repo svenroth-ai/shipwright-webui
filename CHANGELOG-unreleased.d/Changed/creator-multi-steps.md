@@ -1,0 +1,1 @@
+Skill creation and improvement can show multiple independently checked automatic steps, keep incorporated learning history tied to the active skill version, and use the same capability row presentation on the assistant page.

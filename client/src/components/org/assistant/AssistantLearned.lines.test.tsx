@@ -248,3 +248,19 @@ describe("the words of a line and the error texts", () => {
     expect(screen.queryByTestId("assistant-learned-remove-1")).toBeNull();
   });
 });
+
+
+// @covers FR-01.71
+it("keeps incorporated learning history visible and returns it to the active list after a restore", async () => {
+  list.mockResolvedValue(view([line(1,{folded:true,archivedBy:"reviewer-v2"}),line(2)]));
+  const {qc}=renderLearned();
+  await screen.findByTestId("assistant-learned-line-2");
+  expect(screen.queryByTestId("assistant-learned-line-1")).toBeNull();
+  fireEvent.click(screen.getByText("Incorporated into the active skill (1)"));
+  expect(screen.getByText("thing 1")).toBeVisible();
+  expect(screen.getByText("Skill: reviewer-v2")).toBeVisible();
+  list.mockResolvedValue(view([line(1),line(2)]));
+  await qc.invalidateQueries({queryKey:learningKeys.all("planner")});
+  await screen.findByTestId("assistant-learned-line-1");
+  expect(screen.queryByTestId("assistant-learned-archive")).toBeNull();
+});

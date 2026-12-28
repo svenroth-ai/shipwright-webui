@@ -522,7 +522,7 @@ after clearing chat. Changed versions require another review.
 
 Compare the original and proposed SKILL.md. Saving publishes a separate version
 with its intent and capabilities. The original is retained as the backup.
-**Check and use this skill** explicitly switches this assistant for future
+**Use skill** explicitly switches this assistant for future
 sessions. Use **Its job > Previous skill version** even after clearing the conversation.
 Restore checks the original files and assistant revision. Markdown references,
 config.json and verified local step files carry forward. Unsupported dependencies
@@ -531,6 +531,17 @@ assistants, permissions and stages do not change.
 
 See [Claude Code skills](https://code.claude.com/docs/en/skills) and the
 [CLI tool restrictions](https://code.claude.com/docs/en/cli-reference).
+
+The skill overview shows up to eight independently validated automated steps,
+including retained steps from an existing skill. Open a step to inspect its
+examples and code. Leadwright checks the complete set before it can be used.
+
+After **Use skill** succeeds, confirmed personal learnings incorporated into
+that exact skill version appear under **Incorporated into the active skill**.
+The original decision and source records remain available. Unselected,
+unresolved or changed learnings stay available for future review. Preparing
+or saving a skill alone does not archive learnings. Restoring a previous
+version restores eligibility for learnings no longer incorporated.
 
 ## Follow work and reviews
 

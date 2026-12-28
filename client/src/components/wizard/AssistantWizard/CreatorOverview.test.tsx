@@ -63,3 +63,29 @@ it("does not manufacture capabilities, evidence or review information for an emp
   const {container}=render(<><SkillSources draft={empty} count={0}>No evidence.</SkillSources><SkillCapabilities draft={empty} sources={sources} /><SkillReview draft={empty} /></>);
   expect(container).toBeEmptyDOMElement();
 });
+
+
+// @covers FR-01.84
+it("shows all separately checked steps including retained ones, and preserves a legacy singular step", () => {
+  const step = (name: string) => ({name,config:{limit:2},transform:{code:"(input, config) => input.slice(0, config.limit)",tests:[{input:"abcd",expected:"ab"},{input:"xyz",expected:"xy"}]}});
+  const retained = step("retained-check");
+  const fresh = step("new-check");
+  const {rerender} = render(<SkillReview draft={{...draft,plan:{...plan,steps:[fresh]},steps:[retained,fresh]}} />);
+  expect(screen.getByText("Automated step: retained-check")).toBeVisible();
+  expect(screen.getByText("Automated step: new-check")).toBeVisible();
+  fireEvent.click(screen.getByText("Automated step: retained-check"));
+  const retainedRow = screen.getByText("Automated step: retained-check").closest("details")!;
+  expect(within(retainedRow).getByText(/Expected: ab/)).toBeVisible();
+  expect(within(retainedRow).getByText("View code")).toBeVisible();
+  rerender(<SkillReview draft={{...draft,plan:{...plan,step:fresh}}} />);
+  expect(screen.queryByText("Automated step: retained-check")).toBeNull();
+  expect(screen.getByText("Automated step: new-check")).toBeVisible();
+});
+
+it("does not count deliberately unincorporated learning coverage as used",()=>{
+  const confirmed={...draft,coverage:[{capability:1,lines:[1,2],treatment:"Retain visible labels.",unresolved:false,incorporated:true},{capability:2,lines:[3],treatment:"Make focus clear.",unresolved:false,incorporated:false}]};
+  render(<><SkillCapabilities draft={confirmed} sources={sources}/><SkillSources draft={confirmed} count={3}>Evidence</SkillSources></>);
+  expect(screen.getByText("2 of 3 incorporated")).toBeVisible();
+  fireEvent.click(screen.getByText("Check navigation"));
+  expect(screen.getByText("Not incorporated:")).toBeVisible();
+});

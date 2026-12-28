@@ -49,7 +49,7 @@ for (const [width, height, touch] of sizes) {
       const messages = [{ role: "user", text: firstMessage }, { role: "assistant", text: "We can research accessible mobile forms." },
         { role: "user", text: "Research accessible mobile forms." }, { role: "assistant", text: question },
         { role: "user", text: "Start with mobile sign-up forms. Prepare the draft." }, { role: "assistant", text: "The skill draft is ready for review." },
-        { role: "user", text: "Please correct the skill’s automatic check. Its code must be a pure JavaScript arrow function (input, config) => string, and every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review." }, { role: "assistant", text: "The automatic check is corrected." }];
+        { role: "user", text: "Please correct the skill’s automatic checks. Give each step a unique name, use at most eight including retained steps, and use one pure JavaScript arrow function (input, config) => string per step. Every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review." }, { role: "assistant", text: "The automatic check is corrected." }];
       const draft = () => ({ revision, messages: [], ...(revision ? {workspace} : {}), ...(turns ? {summary} : {}),
         ...(reviewed || saved ? {plan, audit, research} : {}), ...(saved ? {folder:"C:/Skills/ux-designer"} : {}),
         ready: reviewed && !saved, costUsd: null });
@@ -231,7 +231,7 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByText("Which forms should the skill review?",{exact:true})).toBeVisible();
       await shot("discussion-overview");
       await page.getByRole("button",{name:"Prepare skill",exact:true}).click();
-      await expect(page.getByRole("alert").filter({hasText:"The skill’s automatic check could not be validated"})).toBeVisible();
+      await expect(page.getByRole("alert").filter({hasText:"The skill’s automatic checks could not be validated"})).toBeVisible();
       if(width<1024) await expect(page.getByTestId("creator-overview-sheet")).toHaveCount(0);
       await shot("automatic-check-error");
       await page.getByRole("button",{name:"Ask Claude to fix it"}).click();
@@ -268,6 +268,11 @@ for (const [width, height, touch] of sizes) {
       const plan = { name: "weekly-brief", intent: "Turn project decisions into a weekly brief.",
         capabilities: ["Put the decision before the action list", "Show the owner of each agreed action"], scenarios: ["When a decision has no owner, indicate that it is unassigned."],
         instructions: "Use confirmed decisions only.", boundaries: ["Never publish the brief."] };
+      const checks = [
+        {name:"decision-first",config:{},transform:{code:"(input, config) => input.trim()",tests:[{input:" A ",expected:"A"},{input:" B ",expected:"B"}]}},
+        {name:"owner-label",config:{},transform:{code:"(input, config) => input.toUpperCase()",tests:[{input:"a",expected:"A"},{input:"b",expected:"B"}]}},
+      ];
+      let activated = false;
       const lesson = "Put the decision before the action list.";
       const ref = { line: 1, hash: "1".repeat(16) };
       const source = { assistantId: "planner", learnings: [ref] };
@@ -299,7 +304,7 @@ for (const [width, height, touch] of sizes) {
       } }));
       await page.route("**/api/org/leads/planner/learnings/list", route => route.fulfill({ json: {
         lines: [
-          { ...ref, valid: true, folded: true, text: "- 2026-12-15 [importance=3 source=operator scope=lead]: " + lesson + " → decision_log.md ADR-0001 (learning.decision-first)" },
+          { ...ref, valid: true, folded: true, ...(activated ? {archivedBy:"weekly-brief"} : {}), text: "- 2026-12-15 [importance=3 source=operator scope=lead]: " + lesson + " → decision_log.md ADR-0001 (learning.decision-first)" },
           { line: 2, hash: "2".repeat(16), valid: true, folded: true, text: "- 2026-12-15: Unconfirmed preference → beat 5" },
           { line: 3, hash: "3".repeat(16), valid: true, folded: true, text: "- 2026-12-15 [importance=3 source=operator scope=lead]: Assign an owner to each action. → decision_log.md D1234567890ABCDEF1234567890ABCDEF (learning.assign-owner)" },
         ], unfolded: 0, listHash: "0".repeat(64), remind: false,
@@ -312,7 +317,7 @@ for (const [width, height, touch] of sizes) {
       const messages = [{ role: "user", text: "Draft a weekly brief." }, { role: "assistant", text: "The draft is ready for review." }];
       const draft = () => step === 0 ? { revision:0,messages:[],ready:false,costUsd:null } : {
         revision:Math.min(step,3),messages:[],workspace,source,...(improving ? {base:"studio",before:previous,preview:plan.instructions} : {}),
-        summary:{intent:plan.intent,capabilities:plan.capabilities,openQuestions:[]},...(step>=2 ? {plan,audit:"Only use confirmed decisions."} : {}),
+        summary:{intent:plan.intent,capabilities:plan.capabilities,openQuestions:[]},...(step>=2 ? {plan:{...plan,steps:checks}, steps:checks, audit:"Only use confirmed decisions.", coverage:[{lines:[1],capability:1,treatment:plan.instructions,unresolved:false,incorporated:true}]} : {}),
         ready:step===2,costUsd:null,...(step>=3 ? {folder:"C:/Skills/ux-designer"} : {}),
       };
       await creatorSocket(page, () => messages.slice(0, turn * 2), message => { submitted.push({ action:"chat",message }); turn++; });
@@ -322,7 +327,8 @@ for (const [width, height, touch] of sizes) {
         const request = route.request().postDataJSON();
         if (request.action === "inspect") return route.fulfill({json:{problems:[]}});
         if (request.action !== "read") { submitted.push(request); step++; }
-        await route.fulfill({json:draft()});
+        if (request.action === "activate") activated = true;
+        await route.fulfill({json:{...draft(),...(request.action === "activate" ? {archivedLines:[1]} : {})}});
       });
       await page.goto("/org/assistants/planner");
       const status = page.getByTestId("assistant-observation-sources");
@@ -368,6 +374,13 @@ for (const [width, height, touch] of sizes) {
       await expect(save).toBeVisible();
       await save.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("audited-skill.png"), animations: "disabled" });
+      for (const name of ["decision-first","owner-label"]) {
+        const check = page.locator(".creator-overview-row").filter({has:page.getByText("Automated step: "+name,{exact:true})});
+        await check.locator(":scope > summary").click();
+        await expect(check.getByText(/Expected:/).first()).toBeVisible();
+      }
+      await page.getByText("Automated step: owner-label",{exact:true}).scrollIntoViewIfNeeded();
+      await page.screenshot({path:info.outputPath("multiple-steps.png"),animations:"disabled"});
       if (improving) {
         await page.locator(".creator-overview-row > summary").filter({hasText:"Capability changes"}).click();
         const compare = page.getByRole("region", { name:"Capability changes" });
@@ -387,17 +400,23 @@ for (const [width, height, touch] of sizes) {
       await chat.getByRole("button", { name: "Continue previous conversation" }).click();
       await showOverview();
       await save.click();
-      await page.getByRole("button", { name: "Check and use this skill" }).click();
+      await page.getByRole("button", { name: "Use skill" }).click();
       const confirm = page.getByTestId("learning-skill-confirm");
       await expect(confirm).toBeVisible();
       await page.screenshot({ path: info.outputPath("confirm-skill.png"), animations: "disabled" });
       await confirm.getByRole("button", { name: "Cancel" }).click();
       expect(submitted).toEqual([{ action: "chat", message: "Draft a weekly brief." }, { action: "import", revision: 1, workspaceId: workspace.id }, { action: "save", revision: 2 }]);
-      await page.getByRole("button", { name: "Check and use this skill" }).click();
+      await page.getByRole("button", { name: "Use skill" }).click();
       await confirm.getByRole("button", { name: "Use skill" }).click();
       await expect(chat).toHaveCount(0);
       await expect(page.getByText("New skill in use for the next session.")).toBeVisible();
       expect(submitted.at(-1)).toEqual({ action: "activate", revision: 3, assistantRevision: 1 });
+      await expect(page.getByTestId("assistant-learned-archive")).toBeVisible();
+      await page.getByText("Incorporated into the active skill (1)").click();
+      await expect(page.getByTestId("assistant-learned-archive").getByText(lesson,{exact:true})).toBeVisible();
+      await expect(page.getByTestId("assistant-learned-line-3")).toBeVisible();
+      await page.getByTestId("assistant-learned-archive").scrollIntoViewIfNeeded();
+      await page.screenshot({path:info.outputPath("archived-learnings.png"),animations:"disabled"});
     });
   });
 }

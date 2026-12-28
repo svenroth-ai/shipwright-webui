@@ -3,6 +3,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { assistantKeys, fetchAssistantControl, fetchAssistantSkillOverview, type AssistantSkillOverviewView } from "../../../lib/assistantApi";
 import { ApiError } from "../../../lib/externalApi";
+import { CapabilityRows } from "../../wizard/AssistantWizard/CreatorOverview";
+import "../../wizard/AssistantWizard/creator-chat.css";
 import { intentSourceLabel } from "../../wizard/AssistantWizard/IntentPanel";
 import { LegacySkillTask } from "./AssistantControlFix";
 
@@ -31,10 +33,8 @@ function SkillDescription({ view }: { view: AssistantSkillOverviewView }) {
   return <div className="grid gap-2 min-w-0 max-w-[65ch] [overflow-wrap:anywhere]">
     {intent.purpose ? <p className="assistant-skill-purpose">{intent.purpose}</p> : <p className="org-meta">No purpose described yet.</p>}
     <p className="org-meta">{intentSourceLabel(intent)}</p>
-    {intent.capabilities.length > 0 && <div>
-      <h3 className="font-medium">{view.capabilitiesExcerpt ? "Selected capabilities" : "Capabilities"}</h3>
-      <ul className="list-disc ps-5">{intent.capabilities.map(({ id, text }) => <li key={id}>{text}</li>)}</ul>
-    </div>}
+    {intent.capabilities.length > 0 && <CapabilityRows title={view.capabilitiesExcerpt ? "Selected capabilities" : "Capabilities"}
+      rows={intent.capabilities.map(({ id, text }) => ({ id, title: text }))} />}
     {(intent.scenarios.length > 0 || intent.nonGoals.length > 0) && <details>
       <summary className={button + " cursor-pointer"}>{intent.scenarios.length === 0 ? "Limits" : intent.nonGoals.length === 0 ? "Examples" : "Examples and limits"}</summary>
       {intent.scenarios.length > 0 && <div className="mt-2">
