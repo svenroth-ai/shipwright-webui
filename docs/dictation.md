@@ -21,7 +21,11 @@ Provide a local CTranslate2 Whisper model directory, including tokenizer.json, u
 
 For CUDA, follow the [GPU requirements](https://github.com/SYSTRAN/faster-whisper#gpu). Ensure CUDA 12 cuBLAS and cuDNN 9 libraries are visible on the server process PATH on Windows or LD_LIBRARY_PATH on Linux. The tested Windows setup used nvidia-cublas-cu12 12.9.2.10 and nvidia-cudnn-cu12 9.29.0.40. The enabled settings check decodes synthetic audio, loads the speech detector and runs Whisper inference. Results are cached for up to 90 seconds. A failed recording invalidates the cache. Check installed models, GPU memory and library paths if the microphone is hidden.
 
-Verbatim uses the transcript. Clean removes common filler words and spaces locally. Translation, professional editing and custom instructions require [llama-cpp-python](https://llama-cpp-python.readthedocs.io/en/latest/) in the same environment and the configured editor. No local mode calls OpenAI. Review translations and names before sending.
+Verbatim uses the transcript. Clean removes common filler words and spaces locally. Translation, professional editing and custom instructions require [llama-cpp-python](https://llama-cpp-python.readthedocs.io/en/latest/) in the same environment and the configured editor. For an optional prebuilt CPU wheel on supported platforms, use the same Python environment:
+
+    python -m pip install --only-binary=llama-cpp-python llama-cpp-python==0.3.38 --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+
+No local mode calls OpenAI. Review translations and names before sending.
 
 ## OpenAI
 

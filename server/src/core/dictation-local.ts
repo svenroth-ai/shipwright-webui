@@ -39,8 +39,8 @@ def run():
         get_speech_timestamps(samples)
     elif np.max(np.abs(samples)) < 0.001:
         return ""
-    segments,_=model.transcribe(samples,language=cfg["language"],initial_prompt=cfg["terms"],
-                                beam_size=1,vad_filter=not cfg["probe"])
+    segments,_=model.transcribe(samples,language=cfg["language"],initial_prompt=cfg["terms"] or None,
+                                beam_size=5,vad_filter=not cfg["probe"])
     text="".join(s.text for s in segments).strip()
     if not cfg["probe"] and not text: return ""
     if cfg["editor"]:
