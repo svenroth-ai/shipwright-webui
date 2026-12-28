@@ -174,3 +174,26 @@ it("keeps an unavailable reviewer visible, disallows duplicates and saves the re
     reviewRules[0], { ...reviewRules[1], reviewer: "analyst" },
   ]);
 });
+
+// @covers FR-01.87
+it("opens on a completed press and lets Escape dismiss the menu before the draft", async () => {
+  const close = vi.fn();
+  mount(<ReviewRulesEditor view={view} snapshot={snapshot} people={{ writer }} close={close} />);
+  const field = screen.getByRole("button", { name: "Reviewer" });
+  const down = () => fireEvent.pointerDown(field, { pointerType: "mouse", button: 0, ctrlKey: false });
+  down();
+  expect(screen.queryByRole("menu")).toBeNull();
+  fireEvent.click(field);
+  expect(await screen.findByRole("menuitemradio", { name: "Writer" })).toBeChecked();
+  down();
+  expect(screen.getByRole("menu")).toBeVisible();
+  fireEvent.click(field);
+  expect(screen.queryByRole("menu")).toBeNull();
+  fireEvent.click(field);
+  fireEvent.keyDown(await screen.findByRole("menu"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.keyDown(field, { key: "Escape" });
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(saveReviewRules).not.toHaveBeenCalled();
+});
