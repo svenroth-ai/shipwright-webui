@@ -59,7 +59,7 @@ export function createComplianceRouter(deps: ComplianceRouterDeps): Hono {
 
   const swGrade = async (projectPath: string): Promise<ComplianceReadResult> => {
     try {
-      return parseSwGrade(await (deps.swDocuments ?? getSharedSwDocuments()).read(projectPath, SW_GRADE_ARGS));
+      return parseSwGrade(await (deps.swDocuments ?? getSharedSwDocuments()).read(projectPath, SW_GRADE_ARGS, true));
     } catch (err) {
       return { status: "invalid", reason: (err as Error).message };
     }

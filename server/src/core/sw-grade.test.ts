@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseSwGrade, SW_GRADE_ARGS } from "./sw-grade.js";
-import { parseCatalogue, swDocsBundle } from "./sw-documents.js";
+import { createSwDocuments, parseCatalogue, swDocsBundle } from "./sw-documents.js";
 import { createComplianceRouter } from "../external/compliance/routes.js";
 import { createRunsRouter } from "../external/runs/routes.js";
 
@@ -42,7 +42,7 @@ describe("2.0 grade", () => {
     const app = createComplianceRouter({ getProjectById: () => sw, readCompliance, swDocuments: { read } });
     const body = await (await app.request("/api/external/projects/p/compliance")).json();
     expect(body).toMatchObject({ status: "ok", grade: "B" });
-    expect(read).toHaveBeenCalledWith("/p", SW_GRADE_ARGS);
+    expect(read).toHaveBeenCalledWith("/p", SW_GRADE_ARGS, true);
     expect(readCompliance).not.toHaveBeenCalled();
   });
 
@@ -53,6 +53,21 @@ describe("2.0 grade", () => {
     expect(await (await app.request("/api/external/projects/p/grade-trend")).json()).toMatchObject({ gradeTrend: [] });
     expect(await (await app.request("/api/external/projects/p/runs/x")).json()).toMatchObject({ run: null });
     expect(readRunData).not.toHaveBeenCalled();
+  });
+});
+
+// @covers FR-01.59
+describe("a polled 2.0 read", () => {
+  it("keeps its failure for a minute instead of starting a process per poll", async () => {
+    let time = 0;
+    const spawn = vi.fn(async () => ({ code: 2, stdout: '{"step": "stop", "reason": "no"}', stderr: "" }));
+    const documents = createSwDocuments({ spawn: spawn as never, hasEntry: () => true, now: () => time });
+    await expect(documents.read("/p", SW_GRADE_ARGS, true)).rejects.toThrow("no");
+    await expect(documents.read("/p", SW_GRADE_ARGS, true)).rejects.toThrow("no");
+    expect(spawn).toHaveBeenCalledTimes(1);
+    time += 61_000;
+    await expect(documents.read("/p", SW_GRADE_ARGS, true)).rejects.toThrow("no");
+    expect(spawn).toHaveBeenCalledTimes(2);
   });
 });
 

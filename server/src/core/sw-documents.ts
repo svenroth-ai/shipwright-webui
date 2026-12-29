@@ -99,8 +99,8 @@ export interface SwDocuments {
   bundle(projectPath: string): Promise<ShipsLogDocsBundle>;
   /** Null when the catalogue has no such ID. */
   text(projectPath: string, id: string): Promise<string | null>;
-  /** The output of a reading `sw` command, shared and kept for a minute. */
-  read(projectPath: string, args: readonly string[]): Promise<string>;
+  /** The output of a reading `sw` command, shared and kept for a minute; `keepFailure`: a failure too. */
+  read(projectPath: string, args: readonly string[], keepFailure?: boolean): Promise<string>;
 }
 
 export function createSwDocuments(
@@ -117,7 +117,7 @@ export function createSwDocuments(
   // `until` is set when the run has finished, so a slow one is never started twice.
   const cache = new Map<string, { until: number; result: Promise<string> }>();
 
-  function run(cwd: string, args: readonly string[]): Promise<string> {
+  function run(cwd: string, args: readonly string[], keepFailure = false): Promise<string> {
     if (!hasEntry(cwd)) return Promise.reject(new Error(SW_MISSING_REASON));
     const key = [cwd, ...args].join("\n");
     const hit = cache.get(key);
@@ -128,7 +128,8 @@ export function createSwDocuments(
     cache.set(key, entry);
     result.then(
       () => (entry.until = now() + SW_STATUS_TTL_MS),
-      () => cache.delete(key),
+      // A polled read keeps its failure, or each poll would start another process.
+      () => (keepFailure ? (entry.until = now() + SW_STATUS_TTL_MS) : cache.delete(key)),
     );
     return result;
   }

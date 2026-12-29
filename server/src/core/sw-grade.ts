@@ -56,7 +56,7 @@ export function parseSwGrade(stdout: string): ComplianceReadResult {
         key: d.id,
         label: d.name,
         value: str(d.reason),
-        pct: typeof d.score === "number" ? Math.round(d.score * 100) : null,
+        pct: typeof d.score === "number" ? Math.floor(d.score * 100) : null,
         doc: "",
       })),
     },

@@ -130,7 +130,7 @@ export function ProjectLogCard({
         <span className="grow" />
         {project.synthesized ? null : hasGrade ? (
           <ComplianceGradeBadge projectId={project.id} />
-        ) : complianceSettled && !standaloneView ? (
+        ) : complianceSettled && !standaloneView && project.settings?.shipwrightVersion !== "2.0" ? (
           <button
             type="button"
             className="lc-gradeit"
@@ -152,6 +152,7 @@ export function ProjectLogCard({
       </div>
 
       <ProjectLogCardBody
+        sw={project.settings?.shipwrightVersion === "2.0"}
         projectId={project.id}
         model={model}
         runsError={runsError && !project.synthesized}

@@ -63,6 +63,17 @@ test.describe("1.0 services by Shipwright version", () => {
     await page.screenshot({ path: "../.shipwright/runtime/triage-2.png" });
   });
 
+  // @covers FR-01.59
+  test("offers no 1.0 grade tool for a 2.0 project in the gallery and says why it is ungraded", async ({ page, request }) => {
+    writeStatus([]);
+    await request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    await page.goto("/projects");
+    await expect(page.getByTestId(`projects-card-${projectId}-empty`)).toHaveText("No runs yet.");
+    await expect(page.getByTestId(`projects-gradeit-${projectId}`)).toHaveCount(0);
+    await page.goto(`/projects/${projectId}/log`);
+    await expect(page.getByTestId("captains-drawer")).toContainText("could not measure");
+  });
+
   // @covers FR-01.30
   test("lists the findings of a 2.0 project, read only", async ({ page, request }) => {
     writeStatus([
@@ -167,6 +178,7 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByTestId("shipslog-promptbox-plan")).toBeDisabled();
     await page.getByTestId("shipslog-promptbox-input").press("Enter");
     await expect(page.getByTestId("shipslog-plan-card")).toHaveCount(0);
+    await expect(page.getByTestId("shipslog-logbook-empty")).toHaveText("No runs yet.");
     await page.screenshot({ path: "../.shipwright/runtime/log-2.png" });
     await page.getByText("Invented capability").click();
     await expect(page.getByTestId("smart-viewer-modal").getByRole("heading", { name: "Invented document text" })).toBeVisible();
