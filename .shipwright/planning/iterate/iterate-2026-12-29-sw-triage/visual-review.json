@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-29-sw-triage",
+    "revision": "19e4eaee6806f489ce05c44b6e566a1d5437a186598e914dc62c19b08a5d9941",
+    "screens": [
+      {
+        "id": "triage-2",
+        "route": "/triage",
+        "state": "findings of a 2.0 project",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "c99a00990b8c3f29d5399847b8b85654a50c7b094b2bff3690fc17cd3951b20d",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "096942c7166aef2eede3d37837968164d9c33a9281ce2792a79f910c07c1fc10",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "detail-2",
+        "route": "/triage",
+        "state": "detail of a 2.0 finding",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "ae1c6f7dd8c3b448f7e3f51529554ea7cb37227916e66667bbddf30993db0a4d",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "59c9d82681a3cddb211d8663cdd47a4639e8ac1981b0b8d50895675d1540beb2",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "27a820b4795839f15f4167ed4f93ea7b50efdf2bb3a2eef140b1eed5753b79b7",
+    "verdict": "approve",
+    "scope": "List and detail of a 2.0 project cover the main visible diff: finding and unreadable rows, no severity, read-only notice, disabled actions. No designs exist. Not pictured, judged from code only: parked row (only its count and hint show), the disabled row pencil and phone More entries, and open Metadata, where Complexity reads 'unset' as in 1.0, not blank. Fix now stays enabled by recorded decision. No blocking defect seen.",
+    "screens": {
+      "triage-2": {
+        "desktop": {
+          "layout": "Header, count pills, legend and one project lane with two rows; titles left, id, copy and age right. The empty severity leaves no broken placeholder. No clipping or horizontal overflow. Row text is legible; the parked hint is small pale text directly on the photo and weak in contrast (optional).",
+          "usability": "Rows open the detail by title; the unreadable record is named plainly. 2 Open and 1 Parked match the rows and the hint. Row actions appear only on hover or focus, so their disabled look is not visible in this shot."
+        },
+        "phone": {
+          "layout": "Single column fits 390 px; the longer title wraps to two lines and the id, copy and age stay on one line. No severity word or number is shown. The pill strip is cut at the right edge as a scrolling strip; the page itself shows no horizontal overflow. Text is legible.",
+          "usability": "Each row has a visible three-dot button, and the bottom navigation marks Triage with count 2. The source line reads 'record' or 'local'. The Parked pill is off screen to the right, but the hint below the lane still names the parked item."
+        }
+      },
+      "detail-2": {
+        "desktop": {
+          "layout": "The panel sits beside the list with the selected row marked. Source, title, id, age, Detail, Metadata, notice and action bar follow in clear order. No severity or kind chip is drawn. Nothing is clipped or overflows, and the text is legible.",
+          "usability": "Edit, Dismiss, Snooze and Promote are visibly greyed; Fix now is the one accent button, reachable in the footer. The notice gives the read-only reason. Optional: 'Triage actions are unavailable' sits above an active Fix now, and the Reason field looks editable though Dismiss and Snooze are disabled."
+        },
+        "phone": {
+          "layout": "Full-height sheet with close button; the title and notice wrap cleanly within 390 px. Detail, Metadata, notice and Reason stack without clipping or horizontal overflow. Text is legible and the footer is fully visible.",
+          "usability": "Fix now and More share the bottom bar at full touch size and are reachable. The read-only notice is visible before them. The disabled Promote, Snooze, Dismiss and Edit sit inside More, which is not opened here; the code disables them through the same write flag as desktop."
+        }
+      }
+    }
+  }
+}
