@@ -1,0 +1,93 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-29-sw-triage",
+    "date": "2026-12-29",
+    "unit": {
+      "status": "passed",
+      "passed": 16401,
+      "skipped": 61,
+      "total": 16462
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 1,
+      "skipped": 0,
+      "total": 1
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Findings map to open, parked and claimed rows without severity or kind",
+          "disposition": "tested",
+          "evidence": "sw-triage.test.ts PASSED"
+        },
+        {
+          "behavior": "Unreadable and malformed records are shown as such",
+          "disposition": "tested",
+          "evidence": "sw-triage.test.ts PASSED"
+        },
+        {
+          "behavior": "A missing or failed status read is said in one row",
+          "disposition": "tested",
+          "evidence": "sw-triage.test.ts PASSED"
+        },
+        {
+          "behavior": "2.0 list and counts come from the shared reader",
+          "disposition": "tested",
+          "evidence": "sw-triage.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+        },
+        {
+          "behavior": "Writes are refused and the actions are disabled",
+          "disposition": "tested",
+          "evidence": "sw-services.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+        },
+        {
+          "behavior": "Empty severity and priority draw nothing, offer no filter, sort last and group under Unset",
+          "disposition": "tested",
+          "evidence": "swSeverity.test.tsx PASSED"
+        },
+        {
+          "behavior": "A finding without severity cannot be edited from its row",
+          "disposition": "tested",
+          "evidence": "swSeverity.test.tsx PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 7,
+        "tested": 7,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services",
+      "exit_code": 0,
+      "tests_run": 1,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-triage\\.shipwright\\runs\\iterate-2026-12-29-sw-triage\\surface_verification.log",
+      "timestamp": "2026-12-29T18:00:55.513Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-29-sw-triage",
+    "commit": "66dabbc60d5b40b11853d5f6c0ddb947d03cdbd9",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
