@@ -130,7 +130,7 @@ test.describe("1.0 services by Shipwright version", () => {
     writeFileSync(path.join(repo, "sw.py"), [
       "import sys",
       `if "--documents" in sys.argv: print(${JSON.stringify(JSON.stringify(catalogue))})`,
-      'elif sys.argv[1] == "show": print("# Invented document text")',
+      'elif sys.argv[1] == "show": print("# Invented document text\\n\\nSee [the readme](README.md).")',
       `else: print(${JSON.stringify(JSON.stringify({ schema_version: 1, changes: [] }))})`,
       "",
     ].join("\n"));
@@ -152,6 +152,12 @@ test.describe("1.0 services by Shipwright version", () => {
     await page.getByText("Invented capability").click();
     await expect(page.getByTestId("smart-viewer-modal").getByRole("heading", { name: "Invented document text" })).toBeVisible();
     await expect(page.getByTestId("smart-viewer-modal").getByRole("button", { name: /edit/i })).toHaveCount(0);
+    // A relative link stays in the document: no project file is read, nothing becomes editable.
+    writeFileSync(path.join(repo, "README.md"), "# A project file\n");
+    await page.getByTestId("smart-viewer-modal").getByRole("link", { name: "the readme" }).click();
+    await expect(page.getByTestId("smart-viewer-modal").getByRole("heading", { name: "Invented document text" })).toBeVisible();
+    await expect(page.getByTestId("smart-viewer-modal").getByRole("button", { name: /edit/i })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/log$/);
     await page.screenshot({ path: "../.shipwright/runtime/log-2-document.png" });
   });
 });

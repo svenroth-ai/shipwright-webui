@@ -173,8 +173,11 @@ interface TextProps {
 function TextFileViewer({ projectId, nav, kind, ext, popOut, sessionTaskId, line, focusKey }: TextProps) {
   // An outside file has no project root: no edit. Relative links resolve against its absolute path and go through the
   // session-file route, which stays the sole authority (an unevidenced sibling shows the "not part of this session" state).
-  // A Shipwright 2.0 document is read from `sw`, not from a file: nothing to edit either.
-  const scopedProjectId = sessionTaskId || nav.effectivePath.startsWith("sw-document:") ? undefined : projectId;
+  // A Shipwright 2.0 document is read from `sw`, not from a file: nothing to edit, and no
+  // relative link to follow, which would leave `sw` for a file of the project.
+  const swDocument = nav.effectivePath.startsWith("sw-document:");
+  const scopedProjectId = sessionTaskId || swDocument ? undefined : projectId;
+  const followLink = swDocument ? () => {} : nav.navigateToDoc;
   const [popoutOpen, setPopoutOpen] = useState(false);
   // Bumped after a successful in-app markdown edit so the preview re-fetches.
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -253,7 +256,7 @@ function TextFileViewer({ projectId, nav, kind, ext, popOut, sessionTaskId, line
         </div>
       );
     }
-    if (kind === "markdown") return <MarkdownRenderer text={state.text} onDocLinkClick={nav.navigateToDoc} scrollToFragment={nav.fragment} onPopOut={popOut ? () => setPopoutOpen(true) : undefined} projectId={scopedProjectId} sessionTaskId={sessionTaskId} path={nav.effectivePath} onSaved={() => setReloadNonce((n) => n + 1)} />;
+    if (kind === "markdown") return <MarkdownRenderer text={state.text} onDocLinkClick={followLink} scrollToFragment={nav.fragment} onPopOut={popOut ? () => setPopoutOpen(true) : undefined} projectId={scopedProjectId} sessionTaskId={sessionTaskId} path={nav.effectivePath} onSaved={() => setReloadNonce((n) => n + 1)} />;
     if (kind === "code") return <CodeRenderer text={state.text} extension={ext} line={line} focusKey={focusKey} />;
     if (kind === "html") return <HtmlRenderer text={state.text} projectId={scopedProjectId} sessionTaskId={sessionTaskId} path={nav.effectivePath} onPopOut={popOut ? () => setPopoutOpen(true) : undefined} />;
     if (kind === "mermaid") return <MermaidRenderer text={state.text} />;
