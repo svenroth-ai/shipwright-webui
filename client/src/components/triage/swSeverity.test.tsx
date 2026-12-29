@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -7,10 +8,22 @@ import { groupEntries } from "../../lib/triageGrouping";
 import type { TriageItem } from "../../lib/triageApi";
 import { SeverityBadge } from "./TriageBadgeUI";
 import { SeverityNumber } from "./TriageSeverityNumber";
+import { TriageQuickEdit } from "./TriageQuickEdit";
 
 const none = "" as TriageItem["severity"];
 
 describe("a finding without a severity", () => {
+  // @covers FR-01.30
+  it("cannot be edited", () => {
+    const item = { id: "F-1", severity: none, suggestedPriority: "" } as unknown as TriageItem;
+    const { getByRole } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TriageQuickEdit projectId="p" item={item} iconOnly />
+      </QueryClientProvider>,
+    );
+    expect(getByRole("button")).toBeDisabled();
+  });
+
   // @covers FR-01.30
   it("draws no severity element and offers no filter option", () => {
     const { container } = render(

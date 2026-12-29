@@ -57,6 +57,7 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByTestId("triage-card-promote-F-101")).toBeDisabled();
     await expect(page.getByTestId("triage-card-dismiss-F-101")).toBeDisabled();
     await expect(page.getByTestId("triage-snooze-menu-F-101")).toBeDisabled();
+    await expect(page.getByTestId("triage-quick-edit-trigger-F-101")).toBeDisabled();
     await expect(page.locator('[data-testid^="triage-severity-"]:not([data-testid="triage-severity-legend"])')).toHaveCount(0);
     const rows = (await (await request.get(`/api/triage/${projectId}`)).json()) as { items: Record<string, unknown>[] };
     expect(rows.items.find((i) => i.id === "F-101")).toMatchObject({ severity: "", kind: "", suggestedDomain: "" });
