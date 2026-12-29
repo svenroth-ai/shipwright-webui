@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-29-sw-log",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "not_run",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": null,
+          "category": "unfaithful",
+          "file": "client/src/components/external/SmartViewer.tsx",
+          "line": null,
+          "finding": "a relative link left the 2.0 document and offered Edit; fixed — spec: plan.md goal: read only",
+          "suggestion": "plan.md goal: read only",
+          "source": "spec-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-29T19:49:32.053289+00:00",
+      "disposition": "closed by reason_code stage-1-rejected",
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"f9d59b59fcca218b608847a86b765215e8ab9b48\", \"spec_citations\": [{\"spec_ref\": \"plan.md goal: read only\", \"divergence\": \"a relative link left the 2.0 document and offered Edit; fixed\", \"diff_location\": \"client/src/components/external/SmartViewer.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-log\"}",
+      "model_tier": "opus",
+      "reason_code": "stage-1-rejected",
+      "verdict": "reject",
+      "reviewed_commit": "f9d59b59fcca218b608847a86b765215e8ab9b48",
+      "payload_sha256": "b8fb8e5fab48fd45f4144a97ae9a498c878cca8a5550640cf871c0b1b5680b61",
+      "payload_reviewed_commit": "f9d59b59fcca218b608847a86b765215e8ab9b48",
+      "rejection_reply": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"f9d59b59fcca218b608847a86b765215e8ab9b48\", \"spec_citations\": [{\"spec_ref\": \"plan.md goal: read only\", \"divergence\": \"a relative link left the 2.0 document and offered Edit; fixed\", \"diff_location\": \"client/src/components/external/SmartViewer.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-log\"}"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    }
+  }
+}

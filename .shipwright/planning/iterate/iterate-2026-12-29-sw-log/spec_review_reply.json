@@ -1,0 +1,1 @@
+{"stage": "spec-compliance", "verdict": "REJECT", "reviewed_commit": "f9d59b59fcca218b608847a86b765215e8ab9b48", "spec_citations": [{"spec_ref": "plan.md goal: read only", "divergence": "a relative link left the 2.0 document and offered Edit; fixed", "diff_location": "client/src/components/external/SmartViewer.tsx", "kind": "unfaithful"}], "section": "iterate-2026-12-29-sw-log"}

@@ -1,0 +1,18 @@
+{
+ "section": "iterate-2026-12-29-sw-log",
+ "reviewed_commit": "ec3f402fda3955880a959733abc1df86275074b8",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/external/SmartViewer.tsx",
+   "finding": "relative links left the 2.0 document; fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/external/SmartViewer.tsx",
+   "finding": "relative images show broken; accepted, sw serves no images"
+  }
+ ]
+}
