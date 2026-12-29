@@ -174,7 +174,7 @@ function TextFileViewer({ projectId, nav, kind, ext, popOut, sessionTaskId, line
   // An outside file has no project root: no edit. Relative links resolve against its absolute path and go through the
   // session-file route, which stays the sole authority (an unevidenced sibling shows the "not part of this session" state).
   // A Shipwright 2.0 document is read from `sw`, not from a file: nothing to edit either.
-  const scopedProjectId = sessionTaskId || nav.effectivePath.startsWith("sw-documents/") ? undefined : projectId;
+  const scopedProjectId = sessionTaskId || nav.effectivePath.startsWith("sw-document:") ? undefined : projectId;
   const [popoutOpen, setPopoutOpen] = useState(false);
   // Bumped after a successful in-app markdown edit so the preview re-fetches.
   const [reloadNonce, setReloadNonce] = useState(0);

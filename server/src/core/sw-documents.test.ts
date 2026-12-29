@@ -30,8 +30,8 @@ describe("2.0 documents", () => {
     const bundle = swDocsBundle(parseCatalogue(CATALOGUE));
     expect(bundle.requirements.map((r) => r.label)).toEqual(["CAP-01"]);
     expect(bundle.iterateSpecs.map((r) => r.label)).toEqual(["newer", "older", "broken"]);
-    expect(bundle.agentDocs.map((r) => r.path)).toEqual(["sw-documents/decisions.txt", "sw-documents/guide.md"]);
-    expect(bundle.compliance.map((r) => r.path)).toEqual(["sw-documents/matrix.md"]);
+    expect(bundle.agentDocs.map((r) => r.path)).toEqual(["sw-document:decisions.txt", "sw-document:guide.md"]);
+    expect(bundle.compliance.map((r) => r.path)).toEqual(["sw-document:matrix.md"]);
   });
 
   it("maps a row path back to its ID and no other path", () => {
@@ -48,6 +48,22 @@ describe("2.0 documents", () => {
       ["sw", "show", "--documents"],
       ["sw", "show", "--document=change:newer"],
     ]);
+  });
+
+  it("never starts a slow run twice, and reads anew a minute after it finished", async () => {
+    let time = 0;
+    let finish: (v: unknown) => void = () => {};
+    const spawn = vi.fn(() => new Promise((r) => (finish = r)));
+    const documents = createSwDocuments({ spawn: spawn as never, hasEntry: () => true, now: () => time });
+    const first = documents.bundle("/p");
+    time = 300_000;
+    const second = documents.bundle("/p");
+    expect(spawn).toHaveBeenCalledTimes(1);
+    finish(ok(CATALOGUE));
+    await Promise.all([first, second]);
+    time += 61_000;
+    void documents.bundle("/p");
+    expect(spawn).toHaveBeenCalledTimes(2);
   });
 
   it("says why a stop happened and tries again the next time", async () => {
@@ -73,11 +89,11 @@ describe("2.0 documents", () => {
     };
     const list = createShipsLogDocsRouter(deps);
     const file = createFileRouter(deps);
-    const url = "/api/external/projects/p/file?path=sw-documents/change:newer.md";
+    const url = "/api/external/projects/p/file?path=sw-document:change:newer.md";
     const body = (await (await list.request("/api/external/projects/p/shipslog-docs")).json()) as { requirements: unknown[] };
     expect(body.requirements).toHaveLength(1);
     expect(await (await file.request(url)).text()).toBe("# Text");
-    expect((await file.request("/api/external/projects/p/file?path=sw-documents/made-up.md")).status).toBe(404);
+    expect((await file.request("/api/external/projects/p/file?path=sw-document:made-up.md")).status).toBe(404);
     version.value = "1.0";
     expect((await file.request(url)).status).toBe(404);
   });

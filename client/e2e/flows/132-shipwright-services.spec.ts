@@ -134,11 +134,20 @@ test.describe("1.0 services by Shipwright version", () => {
       `else: print(${JSON.stringify(JSON.stringify({ schema_version: 1, changes: [] }))})`,
       "",
     ].join("\n"));
-    await request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    mkdirSync(path.join(repo, ".shipwright", "compliance"), { recursive: true });
+    writeFileSync(path.join(repo, ".shipwright", "compliance", "sbom.md"), "# Old inventory\n");
     await page.goto(`/projects/${projectId}/log`);
+    await expect(page.getByText("SBOM")).toBeVisible();
+
+    await request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    await page.reload();
     await expect(page.getByText("Invented capability")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Decisions in force")).toBeVisible();
     await expect(page.getByText("Traceability matrix")).toBeVisible();
+    await expect(page.getByText("SBOM")).toHaveCount(0);
+    await page.getByTestId("shipslog-specs-tab-iterate").click();
+    await expect(page.getByText("an-invented-change")).toBeVisible();
+    await page.getByTestId("shipslog-specs-tab-requirements").click();
     await page.screenshot({ path: "../.shipwright/runtime/log-2.png" });
     await page.getByText("Invented capability").click();
     await expect(page.getByTestId("smart-viewer-modal").getByRole("heading", { name: "Invented document text" })).toBeVisible();

@@ -11,8 +11,8 @@ import { SW_MISSING_REASON } from "./sw-board.js";
 import { hasSwEntry } from "./shipwright-version.js";
 import { runSw, SW_STATUS_TTL_MS } from "./sw-status-reader.js";
 
-/** A 2.0 document's row path: this prefix, the catalogue ID and a text extension. */
-export const SW_DOC_PREFIX = "sw-documents/";
+/** A 2.0 document's row path: this prefix, the catalogue ID and a text extension; no file name on Windows holds a colon. */
+export const SW_DOC_PREFIX = "sw-document:";
 const SW_DOC_TIMEOUT_MS = 60_000;
 /** Plain line output, which a Markdown renderer would run together. */
 const PLAIN_TEXT_IDS = new Set(["audit", "event-log", "decisions", "decisions-all"]);
@@ -93,17 +93,22 @@ export function createSwDocuments(
   const now = opts.now ?? Date.now;
   const hasEntry = opts.hasEntry ?? hasSwEntry;
   // Keyed by project and argument; concurrent and repeated requests share one run.
-  const cache = new Map<string, { at: number; result: Promise<string> }>();
+  // `until` is set when the run has finished, so a slow one is never started twice.
+  const cache = new Map<string, { until: number; result: Promise<string> }>();
 
   function run(cwd: string, arg: string): Promise<string> {
     if (!hasEntry(cwd)) return Promise.reject(new Error(SW_MISSING_REASON));
     const key = `${cwd}\n${arg}`;
     const hit = cache.get(key);
-    if (hit && now() - hit.at < SW_STATUS_TTL_MS) return hit.result;
-    for (const [k, v] of cache) if (now() - v.at >= SW_STATUS_TTL_MS) cache.delete(k);
+    if (hit && now() < hit.until) return hit.result;
+    for (const [k, v] of cache) if (now() >= v.until) cache.delete(k);
     const result = runSw(cwd, ["-m", "sw", "show", arg], "document command", spawn, SW_DOC_TIMEOUT_MS);
-    cache.set(key, { at: now(), result });
-    result.catch(() => cache.delete(key));
+    const entry = { until: Infinity, result };
+    cache.set(key, entry);
+    result.then(
+      () => (entry.until = now() + SW_STATUS_TTL_MS),
+      () => cache.delete(key),
+    );
     return result;
   }
 
