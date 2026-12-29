@@ -27,6 +27,9 @@ export type ProjectStatus = "active" | "archived" | "error";
  */
 export type ProjectMode = "pipeline" | "iterate" | "standalone";
 
+/** Which Shipwright a project uses: 1.0 is the plugin set, 2.0 the `sw` command line. */
+export type ShipwrightVersion = "1.0" | "2.0";
+
 export interface ProjectSettings {
   phaseToStatusMapping?: Record<string, KanbanStatus>;
   claudePluginDirs?: string[];
@@ -34,6 +37,8 @@ export interface ProjectSettings {
   envVars?: Record<string, string>;
   /** Iterate 14.8.2 — custom project color for the Kanban strip. */
   color?: string;
+  /** Absent means "1.0". */
+  shipwrightVersion?: ShipwrightVersion;
 }
 
 export interface Project {

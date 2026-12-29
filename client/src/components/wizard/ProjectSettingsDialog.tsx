@@ -10,7 +10,7 @@
  * orphan an existing JSONL in ~/.claude/projects; user can unregister
  * + re-register via the wizard).
  *
- * Submit = PATCH /api/projects/:id { name, settings: { color } }.
+ * Submit = PATCH /api/projects/:id { name, shared, settings: { color, shipwrightVersion? } }.
  * Server deep-merges settings (see project-manager.ts update()).
  *
  * On error: inline red banner with role="alert"; dialog stays open
@@ -21,6 +21,7 @@
  *   project-settings-name       — name input
  *   project-settings-path       — path (read-only) display
  *   project-settings-color-<v>  — swatches (delegated to ProjectColorPicker)
+ *   project-settings-version*   — Shipwright 1.0 / 2.0 choice (ShipwrightVersionField)
  *   project-settings-save       — submit button
  *   project-settings-cancel     — cancel button
  *   project-settings-error      — inline error banner (role="alert")
@@ -32,10 +33,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiFetch, apiPost } from '../../lib/api';
 import { useUpdateProject } from '../../hooks/useUpdateProject';
 import { ProjectColorPicker } from './ProjectColorPicker';
+import { ShipwrightVersionField } from './ShipwrightVersionField';
 import { ActionsConfigRow } from '../settings/ActionsConfigRow';
 import { FormDialog } from '../common/FormDialog';
 import '../../styles/project-dialogs.css';
-import type { Project } from '../../types';
+import type { Project, ShipwrightVersion } from '../../types';
 
 interface ProjectSettingsDialogProps {
   project: Project | null;
@@ -51,11 +53,15 @@ export function ProjectSettingsDialog({
   const [name, setName] = useState('');
   const [color, setColor] = useState<string | null>(null);
   const [shared, setShared] = useState(false);
+  const [version, setVersion] = useState<ShipwrightVersion>('1.0');
   const [moveMsg, setMoveMsg] = useState<string | null>(null);
   const dataStatus = useQuery({
     queryKey: ['project-data-status', project?.id],
-    queryFn: () => apiFetch<{ legacyPresent: boolean }>(`/projects/${project?.id}/data-status`),
+    queryFn: () =>
+      apiFetch<{ legacyPresent: boolean; swEntryPresent?: boolean }>(`/projects/${project?.id}/data-status`),
     enabled: open && !!project && !project.synthesized,
+    // The folder can gain sw.py while the app is open: check again on every open.
+    staleTime: 0,
   });
   const migrate = useMutation({
     mutationFn: () => apiPost<{ moved: string[]; conflicts: string[] }>(`/projects/${project?.id}/migrate-data`, {}),
@@ -72,6 +78,7 @@ export function ProjectSettingsDialog({
       setName(project.name);
       setColor(project.settings?.color ?? null);
       setShared(project.shared === true);
+      setVersion(project.settings?.shipwrightVersion ?? '1.0');
       setMoveMsg(null);
       updateProject.reset();
     }
@@ -90,9 +97,12 @@ export function ProjectSettingsDialog({
         patch: {
           name: name.trim(),
           shared,
-          // Explicit null → clear custom color (Auto). Settings payload
-          // is merged server-side so this only touches `color`.
-          settings: { color: color ?? undefined },
+          // The server merges settings, so only the keys sent here change.
+          // The version is sent only when changed, so a 1.0 project's record stays as it was.
+          settings: {
+            color: color ?? undefined,
+            ...(version !== (project.settings?.shipwrightVersion ?? '1.0') && { shipwrightVersion: version }),
+          },
         },
       });
       onOpenChange(false);
@@ -121,7 +131,7 @@ export function ProjectSettingsDialog({
       header={
         <div className="ps-head">
           <Dialog.Title className="ps-title">Project Settings</Dialog.Title>
-          <Dialog.Description className="sr-only">Edit project name and color</Dialog.Description>
+          <Dialog.Description className="sr-only">Edit project name, color and Shipwright version</Dialog.Description>
           <Dialog.Close asChild>
             <button type="button" className="ps-close" aria-label="Close">
               <X size={18} />
@@ -168,6 +178,10 @@ export function ProjectSettingsDialog({
 
           {/* Color picker */}
           <ProjectColorPicker value={color} onChange={setColor} testidPrefix="project-settings-color" />
+
+          {!project.synthesized && (
+            <ShipwrightVersionField value={version} onChange={setVersion} swEntryPresent={dataStatus.data?.swEntryPresent} />
+          )}
 
           {/* Where the webui keeps its own files (iterate-2026-10-30-central-data-default). */}
           {!project.synthesized && (

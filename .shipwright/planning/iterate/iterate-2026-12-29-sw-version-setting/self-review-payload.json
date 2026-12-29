@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Setting, 1.0 default and missing-sw.py sentence; no iterate 2 behaviour."},
+{"name":"Error Handling","verdict":"pass","note":"Unknown version is a 400; an unreadable folder counts as no sw.py."},
+{"name":"Security Basics","verdict":"pass","note":"Only a stat of a fixed file name under the registered path."},
+{"name":"Test Quality","verdict":"pass","note":"Unit, route and browser tests assert outcomes; absence checks tied to the response after review."},
+{"name":"Performance Basics","verdict":"pass","note":"One stat per dialog open."},
+{"name":"Naming & Structure","verdict":"pass","note":"New small modules; the size-ratcheted project manager is untouched."},
+{"name":"Affected Boundaries","verdict":"pass","note":"projects.json settings field: written by PATCH, read back through the route test."},
+{"name":"Test Hygiene Probe","verdict":"n/a","note":"Advisory at small; no skip or focus markers added."}
+]}

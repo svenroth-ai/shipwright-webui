@@ -16,6 +16,7 @@ import { normalizeFsPath } from "../core/normalize-fs-path.js";
 import { projectDataDir } from "../core/project-data-dir.js";
 import { dataStatus, migrateProjectData } from "../core/project-data-migrate.js";
 import { clearActionsCacheForRecord } from "../core/project-actions-loader.js";
+import { hasSwEntry, hasValidVersionSetting } from "../core/shipwright-version.js";
 
 export interface ProjectRouteDeps {
   existsSync: (path: string) => boolean;
@@ -89,6 +90,9 @@ export function createProjectRoutes(
     // of the repo unless the user opts in with `shared`. The project folder
     // itself is still created when missing (create() 400s otherwise).
     body.shared = body.shared === true;
+    if (!hasValidVersionSetting(body.settings)) {
+      throw new AppError('settings.shipwrightVersion must be "1.0" or "2.0"', 400);
+    }
     delete body.standalone; // retired 2026-10-29 flag
     if (fsDeps && !fsDeps.existsSync(body.path)) {
       fsDeps.mkdirSync(body.path, { recursive: true });
@@ -126,16 +130,20 @@ export function createProjectRoutes(
       throw new AppError("shared must be a boolean", 400);
     }
     delete body.standalone; // retired flag: never persist it again
+    if (!hasValidVersionSetting(body.settings)) {
+      throw new AppError('settings.shipwrightVersion must be "1.0" or "2.0"', 400);
+    }
     const updated = projectManager.update(c.req.param("id"), body);
     if (!updated) throw new AppError("Project not found", 404);
     return c.json({ data: updated });
   });
 
-  // Where the webui keeps this project's own files + whether legacy in-repo files remain.
+  // Where the webui keeps this project's own files, whether legacy in-repo files remain,
+  // and whether the folder holds the Shipwright 2.0 entry script.
   app.get("/api/projects/:id/data-status", (c) => {
     const project = projectManager.getById(c.req.param("id"));
     if (!project) throw new AppError("Project not found", 404);
-    return c.json({ data: dataStatus(project) });
+    return c.json({ data: { ...dataStatus(project), swEntryPresent: hasSwEntry(project.path) } });
   });
 
   // "Move to user folder": legacy <repo>/.shipwright-webui/ to the central dir (copy, verify, delete).
