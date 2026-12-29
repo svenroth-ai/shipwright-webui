@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-29-sw-new-change",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:22:12.295814+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:22:14.509234+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "fixNowIntent.ts",
+          "line": null,
+          "finding": "security Fix now still opened New task",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "useUpdateProject.ts",
+          "line": null,
+          "finding": "menu stale after switching version",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "ScopedIteratePromptbox.tsx",
+          "line": null,
+          "finding": "old name in Ship's Log",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "CreateMenuSplitButton.tsx",
+          "line": null,
+          "finding": "primary could be disabled action",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "useCreateActionParam.ts",
+          "line": null,
+          "finding": "deep link bypassed marks",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-29T16:22:13.409705+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "6825985e89bfcb9bcbf32df2a71983b160b65768",
+      "payload_sha256": "df50088b9aa7628f984d810e42890249b02490dabdecdd0cf0264c8d2ac189a5",
+      "payload_reviewed_commit": "6825985e89bfcb9bcbf32df2a71983b160b65768"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:22:15.765829+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/131-shipwright-new-change.spec.ts",
+          "line": 37,
+          "finding": "The test checks the pipeline item's `aria-disabled` attribute but never verifies that selecting it cannot open the creation dialog. An implementation that marks the item as disabled while leaving its selection handler functional could pass.",
+          "suggestion": "Attempt pointer and keyboard activation and verify that neither opens the pipeline dialog.  ### Finding 2",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/131-shipwright-new-change.spec.ts",
+          "line": 30,
+          "finding": "The browser test omits two acceptance criteria: plain sessions remain available in 2.0, and pipeline creation remains enabled in 1.0. The server unit test cannot detect regressions in how these actions are presented.",
+          "suggestion": "Assert plain-session availability for both versions and pipeline selectability for 1.0.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-29T16:22:13.954515+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] ### Finding 1\n\n- **Category:** test\n- **Severity:** medium\n- **File:line:** `client/e2e/flows/131-shipwright-new-change.spec.ts:37`\n- **Finding:** The test checks the pipeline item's `aria-disabled` attribute but never verifies that selecting it cannot open the creation dialog. An implementation that marks the item as disabled while leaving its selection handler functional could pass.\n- **Suggestion:** Attempt pointer and keyboard activation and verify that neither opens the pipeline dialog.\n\n### Finding 2\n\n- **Category:** test\n- **Severity:** low\n- **File:line:** `client/e2e/flows/131-shipwright-new-change.spec.ts:30`\n- **Finding:** The browser test omits two acceptance criteria: plain sessions remain available in 2.0, and pipeline creation remains enabled in 1.0. The server unit test cannot detect regressions in how these actions are presented.\n- **Suggestion:** Assert plain-session availability for both versions and pipeline selectability for 1.0.\n\n### Overall assessment\n\n**Ship-as-is.** The implementation appears consistent with the specification. The findings concern incomplete test coverage, and no concrete correctness or security defect is evident in the supplied diff.\n\nSHIPWRIGHT_VERDICT: approve",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "approve"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:22:12.804980+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d8b2bd8ebaa657fd3b64a9b162858cc99033b13e",
+      "payload_sha256": "caddbcc78b1250e9935b179525d846eb22f9d23fa9decee6804c93e73faed9de",
+      "payload_reviewed_commit": "d8b2bd8ebaa657fd3b64a9b162858cc99033b13e"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:22:14.940254+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:22:15.320273+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

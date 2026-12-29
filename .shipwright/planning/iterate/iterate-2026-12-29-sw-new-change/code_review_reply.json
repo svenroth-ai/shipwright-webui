@@ -1,0 +1,36 @@
+{
+ "section": "iterate-2026-12-29-sw-new-change",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "fixNowIntent.ts",
+   "finding": "security Fix now still opened New task"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "useUpdateProject.ts",
+   "finding": "menu stale after switching version"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "ScopedIteratePromptbox.tsx",
+   "finding": "old name in Ship's Log"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "CreateMenuSplitButton.tsx",
+   "finding": "primary could be disabled action"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "useCreateActionParam.ts",
+   "finding": "deep link bypassed marks"
+  }
+ ],
+ "reviewed_commit": "6825985e89bfcb9bcbf32df2a71983b160b65768"
+}
