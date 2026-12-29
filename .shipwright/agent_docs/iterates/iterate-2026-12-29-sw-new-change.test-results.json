@@ -1,0 +1,83 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-29-sw-new-change",
+    "date": "2026-12-29",
+    "unit": {
+      "status": "passed",
+      "passed": 16375,
+      "skipped": 61,
+      "total": 16436
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 3,
+      "skipped": 0,
+      "total": 3
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "2.0 projects get New change, no New task and a disabled New pipeline; 1.0 actions are unchanged",
+          "disposition": "tested",
+          "evidence": "sw-actions.test.ts and external/actions tests PASSED"
+        },
+        {
+          "behavior": "Every create menu follows the marks, at desktop, phone and narrow width",
+          "disposition": "tested",
+          "evidence": "131-shipwright-new-change.spec.ts PASSED"
+        },
+        {
+          "behavior": "Fix now opens New change where New task is not offered",
+          "disposition": "tested",
+          "evidence": "createOffer.test.ts PASSED"
+        },
+        {
+          "behavior": "Switching the version refreshes the menu",
+          "disposition": "tested",
+          "evidence": "131-shipwright-new-change.spec.ts PASSED"
+        },
+        {
+          "behavior": "The dialog and the Ship's Log box read New change",
+          "disposition": "tested",
+          "evidence": "131-shipwright-new-change.spec.ts PASSED; createOffer.test.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 5,
+        "tested": 5,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- 131-shipwright-new-change 129-shipwright-version",
+      "exit_code": 0,
+      "tests_run": 3,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-new-change\\.shipwright\\runs\\iterate-2026-12-29-sw-new-change\\surface_verification.log",
+      "timestamp": "2026-12-29T16:28:39.017Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-29-sw-new-change",
+    "commit": "6df525a4014db4e2def71ecf87c3d641781ffaf1",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
