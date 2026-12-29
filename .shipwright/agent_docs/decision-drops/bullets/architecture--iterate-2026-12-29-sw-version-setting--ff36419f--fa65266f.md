@@ -1,0 +1,1 @@
+- **iterate-2026-12-29-sw-version-setting** (2026-12-29): Data-flow — Projects carry ProjectSettings.shipwrightVersion (absent = 1.0); data-status also reports whether the folder holds sw.py (core/shipwright-version.ts). → decision_log (ADR via Run-ID: iterate-2026-12-29-sw-version-setting)

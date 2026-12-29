@@ -1,4 +1,4 @@
-export type { Project, ProjectStatus, ProjectSettings } from "./project.js";
+export type { Project, ProjectStatus, ProjectSettings, ShipwrightVersion } from "./project.js";
 export type { Task, TaskStatus, KanbanStatus, PhaseToStatusMapping } from "./task.js";
 export type { ShipwrightEvent, EventType } from "./event.js";
 export type { InboxItem, InboxItemPart, InboxStatus } from "./inbox.js";

@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-29-sw-version-setting",
+  "date": "2026-12-29",
+  "section": "Iterate - feature: Shipwright version per project",
+  "title": "A project says whether it uses Shipwright 1.0 or 2.0",
+  "context": "Shipwright 2.0 is a separate command line, so the Command Center has to know per project which one applies.",
+  "decision": "ProjectSettings.shipwrightVersion holds 1.0 or 2.0; absent means 1.0 and the field is written only when the operator changes it.",
+  "consequences": "Existing projects are untouched. A 2.0 project without sw.py is told so in Project Settings.",
+  "rationale": "An explicit per-project choice was the owner's decision of 29 December 2026.",
+  "rejected": "Detecting the version from the folder contents: a folder holding both would be ambiguous.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

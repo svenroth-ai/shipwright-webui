@@ -83,6 +83,61 @@ describe('ProjectSettingsDialog', () => {
     expect(screen.queryByTestId('project-settings-actions')).toBeNull();
   });
 
+  // @covers FR-01.03/AC06
+  it('shows Shipwright 1.0 for a project without the field and does not send it on save', async () => {
+    let body: unknown;
+    server.use(
+      http.patch('/api/projects/:id', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ data: TEST_PROJECT });
+      }),
+      http.get('/api/projects/:id/data-status', () =>
+        HttpResponse.json({ data: { legacyPresent: false, swEntryPresent: false } }),
+      ),
+    );
+    renderDialog();
+    expect(screen.getByTestId('project-settings-version-1')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByTestId('project-settings-version-missing')).toBeNull();
+    await userEvent.click(screen.getByTestId('project-settings-save'));
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body).toStrictEqual({ name: 'Test Project', shared: false, settings: { color: '#B8A590' } });
+  });
+
+  // @covers FR-01.03/AC07
+  it('saves a changed version and says when the folder has no sw.py', async () => {
+    let body: unknown;
+    server.use(
+      http.patch('/api/projects/:id', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ data: TEST_PROJECT });
+      }),
+      http.get('/api/projects/:id/data-status', () =>
+        HttpResponse.json({ data: { legacyPresent: false, swEntryPresent: false } }),
+      ),
+    );
+    renderDialog();
+    await userEvent.click(screen.getByTestId('project-settings-version-2'));
+    expect(await screen.findByTestId('project-settings-version-missing')).toHaveTextContent('there is no sw.py');
+    await userEvent.click(screen.getByTestId('project-settings-save'));
+    await waitFor(() =>
+      expect(body).toMatchObject({ settings: { shipwrightVersion: '2.0' } }),
+    );
+  });
+
+  // @covers FR-01.03/AC05
+  it('shows a saved 2.0 without a warning when the folder has sw.py', async () => {
+    server.use(
+      http.get('/api/projects/:id/data-status', () =>
+        // legacyPresent renders the Move button, which proves the response has arrived.
+        HttpResponse.json({ data: { legacyPresent: true, swEntryPresent: true } }),
+      ),
+    );
+    renderDialog({ ...TEST_PROJECT, settings: { shipwrightVersion: '2.0' } });
+    expect(screen.getByTestId('project-settings-version-2')).toHaveAttribute('aria-checked', 'true');
+    expect(await screen.findByTestId('project-settings-migrate')).toBeInTheDocument();
+    expect(screen.queryByTestId('project-settings-version-missing')).toBeNull();
+  });
+
   // @covers FR-01.27
   it('shows error banner on PATCH failure and keeps dialog open', async () => {
     server.use(

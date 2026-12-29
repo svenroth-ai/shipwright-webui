@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-29-sw-version-setting",
+    "revision": "84dcff4590e647b4ce0fa1a93c5d593168558d5a468f0efc82f5581140fbfe28",
+    "screens": [
+      {
+        "id": "settings-default",
+        "route": "/projects",
+        "state": "project settings, no version saved",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "204743e9e4966d64c7f81287702d563399a0f815deabe4b7718098d4443090e3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "c6aadcd2bdf3939f10bfb7e3e0da61053bcdf24951a7d7124c2f2e35407a302d",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "settings-2-missing",
+        "route": "/projects",
+        "state": "2.0 selected, folder without sw.py",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "17f0baaabe844207a60b7321ea42978f480a5a1372f7e0384c3919aafd407739",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "a694d4cfcb780fa2d93497fb90ca17a5a0cfc9e352414236ea58d3aaeefd3a87",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "17449d4228d2ea6068d130d1e69fbd2fbd49754e04e657b8966d6d6b5d95189d",
+    "verdict": "approve",
+    "scope": "The only visible change is the version field in Project Settings. Both new renderings are captured at 1440 and 390 (image hashes equal to the first capture): default 1.0 without a warning, and 2.0 with the missing sw.py warning. A 2.0 project that has sw.py combines these two visuals (2.0 segment, no warning) and was judged from code, not from an image. The brief and FR-01.03 name no design, so none was compared.",
+    "screens": {
+      "settings-default": {
+        "desktop": {
+          "layout": "The centred dialog shows all sections. The version field sits between Color and the data switch, with label and full-width control aligned to the other fields. No clipping or horizontal overflow; the long path is shortened with an ellipsis.",
+          "usability": "Shipwright 1.0 is clearly selected by a white raised segment and darker text; 2.0 stays readable. No warning is shown. Save is prominent and fully visible in the footer at the bottom right, next to Cancel."
+        },
+        "phone": {
+          "layout": "Bottom sheet at 390 px without horizontal overflow. The two version segments share the width evenly and their labels fit on one line. The actions configuration box continues below the fixed footer, as expected for a scrolling body.",
+          "usability": "The version choice is visible without scrolling, legible, and has large touch areas. Shipwright 1.0 is clearly selected. Cancel and Save stay visible in the fixed footer at full button height."
+        }
+      },
+      "settings-2-missing": {
+        "desktop": {
+          "layout": "The dialog grows to fit the warning and stays inside the viewport. The warning box sits directly under the version control at the same width and wraps to two lines. Nothing overlaps, is clipped or overflows horizontally.",
+          "usability": "Shipwright 2.0 is clearly selected. The red text on light pink is legible and says in plain words that the folder has no sw.py and what to do. Optional: it uses the error style although saving is still allowed. Save remains visible and enabled."
+        },
+        "phone": {
+          "layout": "The warning wraps to three lines inside its box at full field width, with no clipping or horizontal overflow. The sections below move down and continue behind the fixed footer in the scrolling body.",
+          "usability": "The selected 2.0 segment and the whole warning are visible together without scrolling, so cause and message are clearly linked. The text is legible, sw.py included. Cancel and Save remain visible and reachable in the fixed footer."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-29-sw-version-setting",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T13:16:06.651064+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T13:16:08.512677+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/wizard/ProjectSettingsDialog.test.tsx",
+          "line": 136,
+          "finding": "The 'no warning when the folder has sw.py' test does not depend on the data-status response, so the absence check can run while swEntryPresent is still undefined. The E2E has the same weakness.",
+          "suggestion": "Tie both absence checks to the response.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/wizard/ProjectSettingsDialog.tsx",
+          "line": 63,
+          "finding": "The late staleTime: 0 change has no test; the E2E reloads the page and would pass without it.",
+          "suggestion": "Drop the page.reload() and reopen the dialog directly.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/components/wizard/ProjectSettingsDialog.tsx",
+          "line": 99,
+          "finding": "Comments and the dialog description no longer match the code (payload comment, header PATCH shape and testids, screen-reader description).",
+          "suggestion": "Reword them to include the version.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-29T13:16:17.233350+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "0e676310266f424263d1952d5b9752a9469c38c0",
+      "reviewer_notes": "Verdict: no blocking defect found in the production code. Static review only. shipwrightVersionOf has no production caller yet; accepted because the next change reuses the module.",
+      "payload_sha256": "97bb4ea7c9c76417ee8bda29968443bf5506a52da425c230b8996bdc9a8099c0",
+      "payload_reviewed_commit": "0e676310266f424263d1952d5b9752a9469c38c0"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T13:16:07.953029+00:00",
+      "disposition": "no migration, concurrency or irreversible operation in the diff",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T13:16:08.512677+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T13:16:16.636014+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "0e676310266f424263d1952d5b9752a9469c38c0",
+      "payload_sha256": "0a9f1ba5e15949cb4749d867d20a28e9edf75a84ac0e51206ca063b96bfaf4fe",
+      "payload_reviewed_commit": "0e676310266f424263d1952d5b9752a9469c38c0"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T13:16:08.512677+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T13:16:08.512677+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "close-missing",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
