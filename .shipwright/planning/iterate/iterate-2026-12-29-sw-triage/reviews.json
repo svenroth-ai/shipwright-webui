@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-29-sw-triage",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T17:49:37.128833+00:00",
+      "disposition": null,
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T17:49:39.280708+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T17:49:39.699825+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "not_run",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": null,
+          "category": "unfaithful",
+          "file": "client/src/components/triage/TriageQuickEdit.tsx",
+          "line": null,
+          "finding": "the row edit pencil stayed enabled and its form showed a severity; fixed — spec: FR-01.30",
+          "suggestion": "FR-01.30",
+          "source": "spec-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-29T17:53:51.294846+00:00",
+      "disposition": "closed by reason_code stage-1-rejected",
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"0460cde2221a87957262f3128014e3a9e889cad7\", \"spec_citations\": [{\"spec_ref\": \"FR-01.30\", \"divergence\": \"the row edit pencil stayed enabled and its form showed a severity; fixed\", \"diff_location\": \"client/src/components/triage/TriageQuickEdit.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-triage\"}",
+      "model_tier": "opus",
+      "reason_code": "stage-1-rejected",
+      "verdict": "reject",
+      "reviewed_commit": "0460cde2221a87957262f3128014e3a9e889cad7",
+      "payload_sha256": "4262c20eefd1563054eead5c662315cecf5963987f86dce5e555354c5844a21b",
+      "payload_reviewed_commit": "0460cde2221a87957262f3128014e3a9e889cad7",
+      "rejection_reply": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"0460cde2221a87957262f3128014e3a9e889cad7\", \"spec_citations\": [{\"spec_ref\": \"FR-01.30\", \"divergence\": \"the row edit pencil stayed enabled and its form showed a severity; fixed\", \"diff_location\": \"client/src/components/triage/TriageQuickEdit.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-triage\"}"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T17:49:40.117712+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T17:49:40.557745+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

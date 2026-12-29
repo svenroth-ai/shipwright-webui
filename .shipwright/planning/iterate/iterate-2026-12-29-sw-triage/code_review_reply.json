@@ -1,0 +1,30 @@
+{
+ "section": "iterate-2026-12-29-sw-triage",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "server/src/core/sw-triage.ts",
+   "finding": "a due park stayed parked; fixed"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/lib/triageFilterSort.ts",
+   "finding": "an empty priority sorted as P0; fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/lib/triageGrouping.ts",
+   "finding": "nameless group for an empty value; fixed"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/core/sw-triage.ts",
+   "finding": "unreadable records looked new on each read; fixed"
+  }
+ ],
+ "reviewed_commit": "0460cde2221a87957262f3128014e3a9e889cad7"
+}
