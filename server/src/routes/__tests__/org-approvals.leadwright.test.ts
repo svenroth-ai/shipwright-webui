@@ -109,3 +109,27 @@ describe.skipIf(!live)("approval routes against the real Leadwright CLI (set SHI
     expect((await off.json()).trusted).toBe(false);
   }, 90_000);
 });
+
+// @covers FR-01.71
+it.skipIf(!live)("acknowledges only a daily notice against a compatible real CLI, refusing an older CLI safely", async () => {
+  const app = setUp();
+  const file = path.join(root, "leadwright.json");
+  const doc = JSON.parse(readFileSync(file, "utf8"));
+  const at = new Date();
+  const day = `${at.getFullYear()}-${String(at.getMonth()+1).padStart(2,"0")}-${String(at.getDate()).padStart(2,"0")}`;
+  doc.items.notice = { rev: 1, kind: "brake", assistant: "planner", ref: `wake-day:${day}`, notice: true, at: at.toISOString(), state: "open", reason: `planner reached 100 wakes today (${day}); automatic starts pause until local midnight; eligible work stays pending` };
+  doc.runtime = { answersPerSession: {}, answersPerTurnRef: {}, consumedEvents: {}, requests: {}, roundsPerPairTopic: {}, skillCheckTasks: {}, ...doc.runtime, wakesPerDay: { planner: { day, count: 100 } } };
+  writeFileSync(file, JSON.stringify(doc));
+  const response = await post(app, "/api/org/items/notice/approve", { rev: 1 });
+  const after = JSON.parse(readFileSync(file, "utf8"));
+  if (process.env.SHIPWRIGHT_DAILY_NOTICE_EXPECT_OLD === "1") {
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(after).toEqual(doc);
+  } else {
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ kind: "brake", state: "approved", outputStatus: null });
+    expect(after.items.notice).toMatchObject({ state: "approved", reason: doc.items.notice.reason });
+    expect(after.runtime).toEqual(doc.runtime);
+    expect(after.outputs).toEqual(doc.outputs);
+  }
+}, 90_000);
