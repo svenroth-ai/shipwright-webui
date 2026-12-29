@@ -1,54 +1,5 @@
 {
  "section": "iterate-2026-12-30-sw-fresh",
  "reviewed_commit": "f3098f1dc34437ffa3486fed1982edca63b29374",
- "review": [
-  {
-   "severity": "medium",
-   "category": "security",
-   "file": "server/src/core/sw-status-reader.ts",
-   "finding": "queued read could run after a project left 2.0; fixed with forget()"
-  },
-  {
-   "severity": "medium",
-   "category": "performance",
-   "file": "server/src/core/sw-status-reader.ts",
-   "finding": "inbox polling would refresh at the short pause; fixed, board reads only"
-  },
-  {
-   "severity": "medium",
-   "category": "correctness",
-   "file": "server/src/routes/projects.ts",
-   "finding": "priming wiring untested; route test added"
-  },
-  {
-   "severity": "low",
-   "category": "correctness",
-   "file": "server/src/core/sw-status-reader.ts",
-   "finding": "prime lost on a queued entry; fixed"
-  },
-  {
-   "severity": "low",
-   "category": "correctness",
-   "file": "server/src/core/sw-status-reader.ts",
-   "finding": "a throwing predicate could stall the queue; fixed"
-  },
-  {
-   "severity": "low",
-   "category": "correctness",
-   "file": "server/src/core/sw-status-reader.test.ts",
-   "finding": "queue cases untested; added"
-  },
-  {
-   "severity": "high",
-   "category": "correctness",
-   "file": "server/src/routes/projects.ts",
-   "finding": "minimal route fakes without getById; fixed"
-  },
-  {
-   "severity": "low",
-   "category": "correctness",
-   "file": "server/src/core/sw-prime.test.ts",
-   "finding": "moved project untested; added"
-  }
- ]
+ "review": []
 }
