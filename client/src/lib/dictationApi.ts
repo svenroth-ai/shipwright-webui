@@ -53,19 +53,19 @@ export async function saveDictation(settings: DictationSettings): Promise<Dictat
   return view;
 }
 export const canRecordDictation = () => typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia && window.isSecureContext;
-export function useDictationAvailability(active: boolean): DictationView | null {
-  const view = useSyncExternalStore(subscribe, () => current, () => null);
-  useEffect(() => {
-    if (!active) return;
-    const refresh = () => { if (canRecordDictation()) void refreshDictation().catch(() => undefined); };
-    refresh();
+let activeViews = 0;
+let removeAvailabilityEvents: (() => void) | undefined;
+
+function subscribeAvailability() {
+  const refresh = () => { if (canRecordDictation()) void refreshDictation().catch(() => undefined); };
+  if (++activeViews === 1) {
     const visible = () => { if (document.visibilityState === "visible") refresh(); };
     let intentTimer: ReturnType<typeof setTimeout> | undefined;
     const checkIntent = () => {
-      if (current?.settings.enabled && current.ready || !canRecordDictation()) return;
+      if ((current?.settings.enabled && current.ready) || !canRecordDictation()) return;
       const remaining = 2000 - (Date.now() - lastIntentCheck);
       if (remaining > 0) {
-        intentTimer ??= setTimeout(() => { intentTimer = undefined; if (Date.now() - lastIntentCheck >= 2000) checkIntent(); }, remaining);
+        intentTimer ??= setTimeout(() => { intentTimer = undefined; checkIntent(); }, remaining);
         return;
       }
       lastIntentCheck = Date.now();
@@ -87,20 +87,29 @@ export function useDictationAvailability(active: boolean): DictationView | null 
     window.addEventListener("focus", refresh);
     window.addEventListener("pageshow", refresh);
     document.addEventListener("visibilitychange", visible);
-    document.addEventListener("pointerover", intent);
-    document.addEventListener("pointerdown", intent);
-    document.addEventListener("focusin", intent);
-    document.addEventListener("input", intent);
-    return () => {
+    const intentEvents = ["pointerover", "pointerdown", "focusin", "input"];
+    for (const type of intentEvents) document.addEventListener(type, intent);
+    removeAvailabilityEvents = () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pageshow", refresh);
       document.removeEventListener("visibilitychange", visible);
-      document.removeEventListener("pointerover", intent);
-      document.removeEventListener("pointerdown", intent);
-      document.removeEventListener("focusin", intent);
-      document.removeEventListener("input", intent);
+      for (const type of intentEvents) document.removeEventListener(type, intent);
       clearTimeout(intentTimer);
     };
+  }
+  refresh();
+  return () => {
+    if (--activeViews === 0) {
+      removeAvailabilityEvents?.();
+      removeAvailabilityEvents = undefined;
+    }
+  };
+}
+
+export function useDictationAvailability(active: boolean): DictationView | null {
+  const view = useSyncExternalStore(subscribe, () => current, () => null);
+  useEffect(() => {
+    if (active) return subscribeAvailability();
   }, [active]);
   return view;
 }

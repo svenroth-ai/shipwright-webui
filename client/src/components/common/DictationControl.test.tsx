@@ -221,3 +221,23 @@ it("does not swallow a keyboard intent within the readiness cooldown", async () 
     await waitFor(()=>expect(screen.getByRole("button",{name:"Dictate message"})).toBeVisible(),{timeout:6000});
   } finally { clock.mockRestore(); }
 });
+
+// @covers FR-01.86
+it("does not poll while a user continuously types with dictation disabled", async () => {
+  let now=Date.now()+30_000;
+  const clock=vi.spyOn(Date,"now").mockImplementation(()=>now);
+  try {
+    settings.settings.enabled=false;
+    harness();
+    await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(1));
+    await waitFor(()=>expect(screen.queryByRole("button",{name:"Dictate message"})).toBeNull());
+    const field=screen.getByRole("textbox");
+    fireEvent.input(field,{target:{value:"first"}});
+    await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(2));
+    for(let i=0;i<20;i++) {
+      now+=500;
+      fireEvent.input(field,{target:{value:"continuous text "+i}});
+    }
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally {clock.mockRestore();}
+});

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import { say, withChatTask } from "../helpers/chat-task";
-import { openChat, withBoard } from "../helpers/tablet-density";
+import { say } from "../helpers/chat-task";
+import { openChat, withBoard, withTaskFiles } from "../helpers/tablet-density";
 
 const settings = { enabled:true, provider:"local", model:"turbo", inputLanguage:"de", outputLanguage:"de-CH",
   mode:"verbatim", instructions:"", terms:["Shipwright"], corrections:[{from:"ship right",to:"Shipwright"}] };
@@ -52,7 +52,7 @@ for (const [width,height] of [[390,844],[820,1180],[1024,768],[1180,820],[1440,9
       await page.getByRole("button",{name:"+ Add correction"}).scrollIntoViewIfNeeded();
       await page.screenshot({path:info.outputPath("dictation-dictionary.png")});
       await simulateRecording(page);
-      await withChatTask(request,"Synthetic dictation",true,async taskId=>{
+      await withTaskFiles(page,request,"Synthetic dictation",async taskId=>{
         await openChat(page,taskId);
         const composer=page.getByTestId("chat-input");
         await expect(page.getByRole("button",{name:"Dictate message"})).toBeVisible();
