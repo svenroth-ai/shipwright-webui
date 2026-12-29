@@ -1,0 +1,30 @@
+{
+ "reviewed_commit": "a32959a6bc19327fa65904e1bca6d70290c7bcb3",
+ "section": "iterate-2026-12-29-sw-board",
+ "review": [
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/components/external/TaskBoardColumns.tsx",
+   "finding": "Doc comment separated from DraggableCard"
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "server/src/external/tasks/list-get.ts",
+   "finding": "Comment named the wrong query parameter"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/external/TaskList.tsx",
+   "finding": "Done read-only rows were not muted"
+  },
+  {
+   "severity": "low",
+   "category": "architecture",
+   "file": "server/src/external/launch/campaign-branch.ts",
+   "finding": "2.0 rule duplicated instead of isSwProject"
+  }
+ ]
+}

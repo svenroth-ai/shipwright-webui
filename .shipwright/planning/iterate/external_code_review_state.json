@@ -1,21 +1,25 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-24T13:03:00.705360+00:00",
-  "provider": "openrouter",
-  "findings_count": 9,
+  "timestamp": "2026-12-29T14:23:36.508903+00:00",
+  "provider": "codex",
+  "findings_count": 4,
   "self_review_fallback_ran": false,
-  "reason": null,
+  "reason": "only some provider legs could be itemized \u2014 the count (4) may understate what was found",
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {
-    "openai": "revise",
-    "glm": "approve"
+    "glm": "unavailable",
+    "openai": "revise"
   },
   "contradiction": {
     "detected": false,
-    "comparable": true,
-    "requires_resolution": false,
-    "reason": "verdicts agree within one step: glm=approve, openai=revise"
+    "comparable": false,
+    "requires_resolution": true,
+    "reason": "only one reviewer answered \u2014 glm did not (glm=unavailable, openai=revise)"
   },
-  "contradiction_resolution": null
+  "contradiction_resolution": null,
+  "partial": true,
+  "missing_legs": [
+    "glm"
+  ]
 }

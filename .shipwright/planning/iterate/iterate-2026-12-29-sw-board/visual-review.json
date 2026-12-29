@@ -1,0 +1,100 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-29-sw-board",
+    "revision": "4fac50f8f0dbf2f4938e3592564f25d4e49f2a8cbeb41d60b9f7d986fe6b1efc",
+    "screens": [
+      {
+        "id": "board-2",
+        "route": "/",
+        "state": "2.0 cards, an unavailable change and a project without sw.py",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "231c9cbc7d89b2813ecc08a4ea8bb820ff0f085ae6a59ad52bfba54ddfdbdf2c",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "f79ba5025e683c729b8ab899dcf91a051d8c1c0c641ad8c7ae6446464a724329",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "list-2",
+        "route": "/",
+        "state": "list view (desktop toggle, phone filter sheet)",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "8d8caa6e3db64f13713c17e3bd0fd53ae596dece621e1adc39e8795046f227b8",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "29cdc6212ecfdca36850d6abe4e0a6d06960305603db757f5b9ea2fdbb9eb92d",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "campaign-2",
+        "route": "/",
+        "state": "opened 2.0 campaign",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "da669a3a240c25ee871acd8a908c11468141f155a4c06041bd197fdff236dca7",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "3d6a7f9fddf39ed305c70e9b08122eb22e9b82e6bd9f42a4fd236ff4acbd86b4",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "f37046877b8e4ed53834d78ad6e95e1d770129e666ee7cf82caded482843e609",
+    "verdict": "approve",
+    "scope": "The client diff changes board card, desktop and phone list rows, and the campaign card. All three are captured at both widths with populated data: delivered, working, waiting, blocked, unavailable change, missing sw.py, opened campaign. The phone Done tab and the loading and fetch-failed notices are not shown; they reuse the same card. No design is declared, so none was compared.",
+    "screens": {
+      "board-2": {
+        "desktop": {
+          "layout": "Campaign strip above three columns (0, 5, 1). Titles lead, with project and state pills below. Both long reasons fit in two lines. No clipping, overlap or horizontal overflow.",
+          "usability": "Waiting, Blocked, In progress and Done are legible and distinct. No menu, launch button or link on the 2.0 cards. The missing sw.py reason is readable in full. The page's primary action, New, stays visible top right."
+        },
+        "phone": {
+          "layout": "Single column with tabs and filter; cards fit 390 px without horizontal overflow. The two long titles clamp at two lines with an ellipsis, as the owner's design rule allows. The last card ends at the bottom navigation.",
+          "usability": "States are legible and cards show no actions. The clamp hides only the end of each reason; the full text is in the card tooltip, which touch does not reach, but the phone list shows both in full. The add button is visible top right."
+        }
+      },
+      "list-2": {
+        "desktop": {
+          "layout": "Title, State, Phase, Commit and Updated columns align. Both reasons fit on one line. Idle plus Blocked or Waiting stack in the State cell, making those rows taller. No clipping or overflow.",
+          "usability": "Rows are readable and show no menu or launch control. Missing phase, commit and date values appear as dashes. The List toggle is marked active and New stays visible top right."
+        },
+        "phone": {
+          "layout": "Rows are grouped as In progress 5 and Done 1. Long titles wrap to two lines and show in full. Project name and state pills fit on one line. No horizontal overflow.",
+          "usability": "All six entries, including shipped with its date, are visible without scrolling. Rows show no menu or action button. Filter and add button are visible and reachable."
+        }
+      },
+      "campaign-2": {
+        "desktop": {
+          "layout": "The opened campaign shows name, Active, 1 of 2 and two member rows, with the board pushed below. The last In progress card is cut at the column's lower edge because the strip takes height; its title stays readable.",
+          "usability": "Member states Done and Ready, after a, are clear. No start or launch button is shown; the play symbol is only the row's status icon. The existing hide and close controls remain, and New is visible top right."
+        },
+        "phone": {
+          "layout": "The opened campaign fits the width; both member rows stay on one line without truncation. Tabs and filter follow below. No horizontal overflow or clipping.",
+          "usability": "Member states are legible and no start or launch action is offered. Hide and close controls are visible. The Backlog tab is selected and correctly says Nothing here yet; the In progress 5 tab and the add button are reachable."
+        }
+      }
+    }
+  }
+}

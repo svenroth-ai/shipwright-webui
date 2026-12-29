@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-29-sw-board",
+  "date": "2026-12-29",
+  "section": "Iterate - feature: Shipwright 2.0 board",
+  "title": "A 2.0 project is shown from its status command, view only",
+  "context": "Shipwright 2.0 keeps no files the board reads; its status command is the contract.",
+  "decision": "The server runs the status command and maps it onto the existing cards and campaign lane, read only. The board asks for these cards separately.",
+  "consequences": "A project set to 2.0 runs its own sw.py on the server. 1.0 projects run nothing.",
+  "rationale": "The owner wants a 2.0 project to look like a 1.0 project.",
+  "rejected": "Reading 2.0 files directly; a second board; adding the cards to the plain task list.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

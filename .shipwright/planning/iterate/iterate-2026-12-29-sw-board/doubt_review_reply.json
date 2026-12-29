@@ -1,0 +1,35 @@
+{
+ "reviewed_commit": "a32959a6bc19327fa65904e1bca6d70290c7bcb3",
+ "stage": "doubt",
+ "gating": "advisory-must-address",
+ "doubts": [
+  {
+   "severity": "medium",
+   "lens": "boundary-contract",
+   "claim_under_doubt": "stop with open decisions means the owner is needed",
+   "disproof_attempt": "a round-limit stop with unconfirmed criteria shows Waiting",
+   "what_would_resolve_it": "use confirmation"
+  },
+  {
+   "severity": "low",
+   "lens": "boundary-contract",
+   "claim_under_doubt": "merge only adds cards",
+   "disproof_attempt": "older server returns stored tasks",
+   "what_would_resolve_it": "filter"
+  },
+  {
+   "severity": "low",
+   "lens": "hidden-coupling",
+   "claim_under_doubt": "a failed read always says why",
+   "disproof_attempt": "card request error dropped",
+   "what_would_resolve_it": "surface it"
+  },
+  {
+   "severity": "low",
+   "lens": "concurrency",
+   "claim_under_doubt": "a hung project does not affect others",
+   "disproof_attempt": "serial queue",
+   "what_would_resolve_it": "acceptance"
+  }
+ ]
+}
