@@ -1,0 +1,24 @@
+{
+ "section": "iterate-2026-12-29-sw-services",
+ "reviewed_commit": "e35bf00662a73a8fbc01592fdd441712897c6d31",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "server/src/external/assistant-work/route.ts",
+   "finding": "a replayed start could still promote a 1.0 triage card; fixed in the following commit with a test"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": ".shipwright/planning/01-adopted/spec.md",
+   "finding": "the reminder command still opens the triage log; kept as a stated limit"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/external/sw-services.test.ts",
+   "finding": "some branches had no test; observer and assistant-work tests added"
+  }
+ ]
+}
