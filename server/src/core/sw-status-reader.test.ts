@@ -71,7 +71,7 @@ describe("status reader cache", () => {
   });
 
   // @covers FR-01.01
-  it("reads projects one after another", async () => {
+  it("reads projects one after another and waits longer after a slow read", async () => {
     let time = 0;
     let release: (v: string) => void = () => {};
     const run = vi.fn((_cwd: string) => new Promise<string>((resolve) => (release = resolve)));
@@ -84,6 +84,12 @@ describe("status reader cache", () => {
     release(OK);
     await flush();
     expect(run.mock.calls.map((c) => c[0])).toEqual(["/a", "/b"]);
+    release(OK);
+    await flush();
+    time = 1999; // /a took a second, so it pauses a second, not only the 10 ms floor
+    reader.read("/a", true);
+    await flush();
+    expect(run).toHaveBeenCalledTimes(2);
   });
 
   // @covers FR-01.01
