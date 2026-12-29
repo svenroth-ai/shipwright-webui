@@ -155,7 +155,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
   app.route("/", createTranscriptRouter({ store, watcher, ptyManager }));
   app.route("/", createSessionInfoRouter({ store, watcher, getProjectById }));
   // Inbox shares the derive cache + negative cache via ./inbox/_cache.ts.
-  app.route("/", createInboxRouter({ store, watcher, ptyManager, codexWatcher, assistantNotices: args.assistantStart?.inboxNotices }));
+  app.route("/", createInboxRouter({ store, watcher, ptyManager, codexWatcher, assistantNotices: args.assistantStart?.inboxNotices, getProjectById }));
   // CLAUDE.md rule 12 — run-config is a READ-ONLY observer; no mutation.
   app.route(
     "/",

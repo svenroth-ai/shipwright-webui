@@ -29,6 +29,7 @@ import {
 } from "../../core/run-config-reader.js";
 import { deriveReadyToLaunchTasks } from "../../types/run-config-v2.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
+import { isSwProject } from "../../core/sw-board.js";
 
 export interface RunConfigRouterDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
@@ -51,7 +52,8 @@ export function createRunConfigRouter(deps: RunConfigRouterDeps): Hono {
       return c.json({ error: "project_path_unavailable", projectId }, 400);
     }
 
-    const result = await runConfigReader(project.path);
+    // The run config is a 1.0 file; a 2.0 project answers as one without it.
+    const result = isSwProject(project) ? { status: "missing" as const } : await runConfigReader(project.path);
     if (result.status === "ok") {
       return c.json({
         status: "ok",

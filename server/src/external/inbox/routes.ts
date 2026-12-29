@@ -40,6 +40,7 @@ import {
   LEAD_QUESTION_DISMISS_PREFIX,
 } from "./_lead.js";
 import { appendPhaseGates } from "./_phase-gate.js";
+import { shipwrightVersionOf } from "../../core/shipwright-version.js";
 import { appendCodexObserverNotices, appendCodexTerminalSignals } from "./_codex.js";
 import type { CodexTaskObserver } from "../../core/codex-task-observer.js";
 import type { AggregatedEntry } from "./_types.js";
@@ -59,6 +60,7 @@ export interface InboxRouterDeps {
   codexWatcher?: Pick<CodexTaskObserver, "snapshot">;
   /** WU 4A2 — `assistant_session` rows (assistant-start/liveness-route.ts); presence-gated there. */
   assistantNotices?: () => AggregatedEntry[];
+  getProjectById?: (id: string) => { settings?: { shipwrightVersion?: "1.0" | "2.0" } } | undefined;
 }
 
 export function createInboxRouter(deps: InboxRouterDeps): Hono {
@@ -74,7 +76,13 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
     appendLeadQuestions(entries, { store });
     if (codexWatcher) appendCodexObserverNotices(entries, { store, codexWatcher });
     appendCodexTerminalSignals(entries, { store, ptyManager });
-    await appendPhaseGates(entries, { store });
+    await appendPhaseGates(entries, {
+      store,
+      skipProject: (id) => {
+        const settings = deps.getProjectById?.(id)?.settings;
+        return shipwrightVersionOf(settings) === "2.0";
+      },
+    });
     // FR-01.82: a work session's waiting row only when nothing above lists the task already.
     const listed = new Set(entries.map((e) => e.taskId));
     if (assistantNotices) entries.push(...assistantNotices().filter((n) => !(n.kind === "assistant_session" && n.noticeKind === "waiting" && listed.has(n.taskId))));
