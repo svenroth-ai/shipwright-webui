@@ -1,0 +1,7 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "Both earlier divergences closed. Known exception: the reminder command still opens the triage log; rows are dropped.",
+ "reviewed_commit": "d0921461a965435a0f2279b168da07c9a82527eb"
+}

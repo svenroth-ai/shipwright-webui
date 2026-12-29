@@ -46,6 +46,7 @@ import {
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
 import type { LaunchBranchResult } from "./_helpers.js";
+import { isSwProject } from "../../core/sw-board.js";
 
 /** A master shadow is "attached" when it is LAUNCHED and NOT terminal — i.e. one
  *  of the four in-progress states. This is defined by STATE alone (NOT
@@ -151,7 +152,7 @@ export async function applyMasterRunBranch(args: {
       status: 400,
     };
   }
-  const cfg = await runConfigReader(project.path);
+  const cfg = isSwProject(project) ? { status: "missing" as const } : await runConfigReader(project.path);
   if (cfg.status !== "ok") {
     // missing / v1_legacy / invalid — nothing to launch a master for.
     return {

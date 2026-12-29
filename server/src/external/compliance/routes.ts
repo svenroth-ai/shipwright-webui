@@ -36,6 +36,7 @@ import {
   type IntentReportReadResult,
 } from "../../core/intent-report-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
+import { isSwProject } from "../../core/sw-board.js";
 
 export interface ComplianceRouterDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
@@ -61,7 +62,7 @@ export function createComplianceRouter(deps: ComplianceRouterDeps): Hono {
       return c.json({ error: "project_path_unavailable", projectId }, 400);
     }
 
-    const result = await reader(project.path);
+    const result = isSwProject(project) ? { status: "missing" as const } : await reader(project.path);
     if (result.status === "ok") {
       return c.json({ status: "ok", ...result.data });
     }
@@ -76,7 +77,7 @@ export function createComplianceRouter(deps: ComplianceRouterDeps): Hono {
     const project = getProjectById?.(projectId);
     if (!project) return c.json({ error: "project_not_found", projectId }, 404);
     if (!project.path) return c.json({ error: "project_path_unavailable", projectId }, 400);
-    return c.json(await intentReader(project.path));
+    return c.json(isSwProject(project) ? { status: "not_applicable" as const } : await intentReader(project.path));
   });
 
   return app;

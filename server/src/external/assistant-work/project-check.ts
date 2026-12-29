@@ -17,11 +17,13 @@ import { isWithin } from "../../core/campaign-paths.js";
 import type { WorkSnapshot } from "../../core/leadwright-work-state.js";
 import type { FolderTrust } from "../assistant-start/folder-trust.js";
 import type { WorkErrorCode } from "./errors.js";
+import { shipwrightVersionOf } from "../../core/shipwright-version.js";
 
 export interface WorkProject {
   id: string;
   path: string;
   synthesized?: boolean;
+  settings?: { shipwrightVersion?: "1.0" | "2.0" };
 }
 
 export interface ProjectCheckDeps {
@@ -51,6 +53,11 @@ function real(folder: string): string {
       at = parent;
     }
   }
+}
+
+/** True when a registered project at this folder is set to Shipwright 2.0. */
+export function isSwFolder(projects: WorkProject[], folder: string): boolean {
+  return projects.some((p) => real(p.path) === real(folder) && shipwrightVersionOf(p.settings) === "2.0");
 }
 
 const overlaps = (a: string, b: string): boolean => isWithin(a, b) || isWithin(b, a);

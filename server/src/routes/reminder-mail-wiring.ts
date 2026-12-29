@@ -8,6 +8,7 @@ import type { Hono } from "hono";
 
 import { getConfig } from "../config.js";
 import { runReminderDue } from "../core/reminder-cli-runner.js";
+import { withoutSwTriage } from "./reminder-sw-filter.js";
 import { ReminderMailService } from "../core/reminder-mail/service.js";
 import { loadSettings } from "../core/reminder-mail/settings.js";
 import { startReminderMailTimer, type MailTimer } from "../core/reminder-mail/timer.js";
@@ -18,8 +19,8 @@ import { createReminderRoutes, type ReminderRoutesDeps } from "./reminders.js";
 export function mountReminders(app: Hono, projects: ReminderRoutesDeps["projects"]): MailTimer {
   const dir = getConfig().registryDir;
   const log = (line: Record<string, unknown>): void => console.warn(JSON.stringify(line));
-  const service = new ReminderMailService({ dir, listProjects: () => projects.getAll(), readDue: (p) => runReminderDue(p), makeTransport: nodemailerTransport, log });
-  app.route("/", createReminderRoutes({ projects }));
+  const service = new ReminderMailService({ dir, listProjects: () => projects.getAll(), readDue: withoutSwTriage(projects, (p) => runReminderDue(p)), makeTransport: nodemailerTransport, log });
+  app.route("/", createReminderRoutes({ projects, runReminderDue: withoutSwTriage(projects, (path) => runReminderDue(path)) }));
   app.route("/", createReminderMailRoutes({ dir, service }));
   // First check 20 s after start: a boot that dies early (port already taken) must not claim a mail it never sends.
   const timer = startReminderMailTimer({ run: () => service.runCheck(), getSchedule: () => loadSettings(dir), log, initialDelayMs: 20_000 });

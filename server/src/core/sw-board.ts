@@ -31,6 +31,14 @@ export function isSwProject(project: SwProject): boolean {
   return shipwrightVersionOf(project.settings) === "2.0";
 }
 
+/** What the Codex completion check may look at: nothing for a 2.0 project, its oracle reads 1.0 files. */
+export function completionCheckProject(
+  project: (SwProject & { synthesized?: boolean }) | undefined,
+): { path: string } | undefined {
+  if (!project || project.synthesized || isSwProject(project)) return undefined;
+  return { path: project.path };
+}
+
 /** The snapshot of a 2.0 project; without `sw.py` nothing is run. */
 export function readSwSnapshot(
   project: SwProject,

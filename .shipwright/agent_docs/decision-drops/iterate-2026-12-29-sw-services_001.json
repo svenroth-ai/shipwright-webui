@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-29-sw-services",
+  "date": "2026-12-29",
+  "section": "Iterate - change: background services of 2.0 projects",
+  "title": "1.0 services do not run for a 2.0 project",
+  "context": "Shipwright 2.0 keeps its state elsewhere; 1.0 files left in a switched project are stale.",
+  "decision": "Each 1.0 reader route and write path checks the project version and answers with its existing empty state or a refusal.",
+  "consequences": "1.0 projects unchanged. The shared reminder command still opens the triage log; its triage rows are dropped.",
+  "rationale": "Owner decision of 29 December 2026.",
+  "rejected": "Deleting or converting the old files: a project may be switched back to 1.0.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

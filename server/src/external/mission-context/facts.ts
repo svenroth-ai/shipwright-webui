@@ -18,6 +18,7 @@ import type { RunConfigPresence } from "../../core/mission-context/scenario.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { ResolveRequest } from "../../core/mission-context/resolver.js";
+import { isSwProject } from "../../core/sw-board.js";
 
 /**
  * Parse `campaign: <slug>` from an orchestrator task title.
@@ -57,6 +58,7 @@ export interface ScenarioFacts {
   hasCampaignRecord: boolean;
   /** S3 — the native pipeline fact (scenario 3). */
   pipeline: ResolveRequest["pipeline"];
+  runFilesOff: boolean;
   /** S3 — the native campaign fact (scenario 5). */
   campaign: ResolveRequest["campaign"];
 }
@@ -98,7 +100,9 @@ export async function getScenarioFacts(
   // catalog above holds by degrading every failure to `actions = null`.
   let runConfig: RunConfigReadResult;
   try {
-    runConfig = await deps.readRunConfig(project.path);
+    runConfig = isSwProject(project)
+      ? { status: "invalid", reason: "shipwright_2_project" }
+      : await deps.readRunConfig(project.path);
   } catch {
     runConfig = { status: "invalid", reason: "read_failed" };
   }
@@ -106,7 +110,7 @@ export async function getScenarioFacts(
 
   const campaignSlug = parseCampaignSlug(task.title);
   let hasCampaignRecord = false;
-  if (campaignSlug) {
+  if (campaignSlug && !isSwProject(project)) {
     try {
       // A TITLE is not evidence — a real record must back it (§4 precedence 4).
       const dir = resolveCampaignsDir({ path: project.path, synthesized: project.synthesized });
@@ -121,6 +125,8 @@ export async function getScenarioFacts(
   }
 
   return {
+    // A 2.0 project has no 1.0 run files to resolve a task against.
+    runFilesOff: isSwProject(project),
     actions,
     runConfigStatus,
     campaignSlug,

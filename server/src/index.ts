@@ -64,6 +64,7 @@ import { createTerminalAppearanceRoutes } from "./routes/terminal-appearance.js"
 import { createTriageRoutes } from "./routes/triage.js";
 import { mountReminders } from "./routes/reminder-mail-wiring.js";
 import { createCampaignsRoutes } from "./routes/campaigns.js";
+import { completionCheckProject } from "./core/sw-board.js";
 import { resolveCampaignsDir } from "./core/campaign-paths.js";
 import { readCampaigns } from "./core/campaign-store.js";
 import { createTriageLock } from "./core/triage-lock.js";
@@ -566,9 +567,7 @@ if (isMainModule) {
         store: sdkSessionsStore,
         ptyManager,
         getProjectById: (id) => {
-          const p = projectManager.getById(id);
-          if (!p || p.synthesized) return undefined;
-          return { path: p.path };
+          return completionCheckProject(projectManager.getById(id));
         },
         runOracle: runCodexOracle,
         isAutonomousCampaign: ownsAutonomousCampaign,
@@ -651,11 +650,11 @@ if (isMainModule) {
             projectManager
               .getAll()
               .filter((p) => !p.synthesized)
-              .map((p) => ({ id: p.id, path: p.path, synthesized: p.synthesized })),
+              .map((p) => ({ id: p.id, path: p.path, synthesized: p.synthesized, settings: p.settings })),
           getProjectById: (id) => {
             const p = projectManager.getById(id);
             if (!p || p.synthesized) return undefined;
-            return { id: p.id, path: p.path, synthesized: p.synthesized };
+            return { id: p.id, path: p.path, synthesized: p.synthesized, settings: p.settings };
           },
           // FR-01.33 — injected campaign-ref reader so the triage route can
           // annotate items with the campaign that expands them WITHOUT

@@ -59,6 +59,8 @@ export async function appendPhaseGates(
   args: {
     store: SdkSessionsStore;
     readRunConfig?: (projectPath: string) => Promise<RunConfigReadResult>;
+    /** Projects whose phase state is not read (Shipwright 2.0). */
+    skipProject?: (projectId: string) => boolean;
   },
 ): Promise<void> {
   const { store } = args;
@@ -70,6 +72,7 @@ export async function appendPhaseGates(
   for (const task of store.list()) {
     if (task.state === "done" || task.state === "launch_failed") continue;
     if (!task.phaseTaskId || !task.cwd) continue;
+    if (args.skipProject?.(task.projectId)) continue;
     if (answered.has(task.taskId)) continue;
     const key = dirKey(task.cwd);
     const loop = readLoopState(task.cwd);

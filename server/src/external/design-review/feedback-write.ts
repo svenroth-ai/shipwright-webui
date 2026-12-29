@@ -46,6 +46,7 @@ import {
 } from "../../core/design-feedback.js";
 import { MARKDOWN_WRITE_MAX_BYTES, fileFingerprint } from "../file/_helpers.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
+import { isSwProject } from "../../core/sw-board.js";
 
 export interface DesignFeedbackWriteDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
@@ -113,6 +114,8 @@ export function registerDesignFeedbackWrite(
     if (!looksLikeDesignFeedback(body)) {
       return c.json({ error: "not_design_feedback" }, 400);
     }
+
+    if (isSwProject(project)) return c.json({ error: "shipwright_2_project" }, 409);
 
     // The designs dir must already exist (the design phase created it). Realpath
     // it so a symlinked `.shipwright`/`designs` cannot redirect the write.

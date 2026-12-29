@@ -29,6 +29,7 @@ import {
 } from "../core/triage-enrich.js";
 import { readAllItems, findItemById, filterTriage } from "../core/triage-store.js";
 import { isBoardVisible, readBoardItems } from "../core/triage-board-read.js";
+import { isSwProject, triageApp } from "./triage-sw-gate.js";
 import {
   parsePromoteBody,
   parseDismissSnoozeBody,
@@ -82,6 +83,7 @@ export interface TriageProjectMeta {
   id: string;
   path: string;
   synthesized?: boolean;
+  settings?: { shipwrightVersion?: "1.0" | "2.0" };
 }
 
 export interface TriageRoutesDeps {
@@ -125,7 +127,7 @@ export interface TriageRoutesDeps {
 }
 
 export function createTriageRoutes(deps: TriageRoutesDeps): Hono {
-  const app = new Hono();
+  const app = triageApp(deps.getProjectById);
   const writeTriage = deps.runTriageCli ?? runTriageCli;
   const writeAvailability = deps.triageWriteAvailability ?? triageWriteAvailability;
   const availabilityTtlMs = deps.triageWriteAvailabilityTtlMs ?? TRIAGE_WRITE_AVAILABILITY_TTL_MS;
@@ -170,7 +172,7 @@ export function createTriageRoutes(deps: TriageRoutesDeps): Hono {
   // otherwise Hono matches "counts" as projectId="counts" → 404.
   // ----------------------------------------------------------------------
   app.get("/api/triage/counts", async (c) => {
-    const projects = deps.getAllProjects().filter((p) => !p.synthesized);
+    const projects = deps.getAllProjects().filter((p) => !p.synthesized && !isSwProject(p));
     const settled = await Promise.allSettled(
       projects.map(async (p) => {
         const pathRes = resolveTriagePath({

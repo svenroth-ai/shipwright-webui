@@ -111,6 +111,24 @@ describe("Codex task observation", () => {
     expect(observer.snapshot()).toEqual([expect.objectContaining({ kind: "launch_confirmation_failed" })]);
   });
 
+  // @covers FR-01.01
+  it("drops an earlier delivery failure once there is no project to check", async () => {
+    let checkable = true;
+    const { clock, store, ptyManager, runOracle } = setup();
+    const observer = new CodexTaskObserver({
+      store, ptyManager, runOracle, now: () => clock.now,
+      getProjectById: () => (checkable ? { path: "/project" } : undefined),
+    });
+    clock.now = 15 * 60 * 1000;
+    runOracle.mockResolvedValue(oracle("delivery_pending", "error"));
+    await observer.tick();
+    expect(observer.snapshot()).toHaveLength(1);
+    checkable = false;
+    await observer.tick();
+    expect(observer.snapshot()).toEqual([]);
+    expect(runOracle).toHaveBeenCalledOnce();
+  });
+
   it("keeps an unresolved delivery failure when the transcript becomes idle", async () => {
     const { observer, clock, task, runOracle, store } = setup();
     clock.now = 15 * 60 * 1000;

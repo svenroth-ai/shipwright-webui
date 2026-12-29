@@ -20,6 +20,7 @@ import { readWorkSnapshot } from "../../core/leadwright-work-state.js";
 import type { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { findByIdempotencyKey } from "../../core/task-idempotency.js";
 import type { runTriageCli } from "../../core/triage-cli-runner.js";
+import { isSwFolder } from "./project-check.js";
 import type { PtyManager } from "../../terminal/pty-manager.js";
 import { isClaudeProgram } from "../../terminal/shell-kind.js";
 import { launchBudgetOf } from "../assistant-start/model-proof.js";
@@ -109,6 +110,10 @@ export function createWorkRouter(deps: WorkRouteDeps): Hono {
       : "project work cannot verify this assistant’s capped launch model");
     const project = checkProject(body.project, body.assistant, read.snapshot, deps);
     if (!project.ok) return no(project.error, project.detail);
+    // Triage cards and campaign records are 1.0 files.
+    const sw = isSwFolder(deps.projects(), project.folder);
+    if (sw && body.campaign !== undefined) return no("campaign_unavailable", "a Shipwright 2.0 project has no 1.0 campaigns");
+    if (sw && body.triageId !== undefined) return no("triage_unavailable", "a Shipwright 2.0 project has no 1.0 triage cards");
     if (body.triageId !== undefined) {
       const problem = cardProblem(project.folder, body.triageId, approval.inInbox, deps.store.list().filter((t) => t.taskId !== ownTask));
       if (problem !== null) return no("triage_unavailable", problem);
@@ -145,6 +150,7 @@ export function createWorkRouter(deps: WorkRouteDeps): Hono {
 
   /** Best effort: the card's task link already stops a second pickup, and a replay tries again. */
   const promote = async (p: Promotion): Promise<void> => {
+    if (isSwFolder(deps.projects(), p.projectRoot)) return; // switched to 2.0 since: no 1.0 triage write
     try {
       const result = await deps.promote({ projectRoot: p.projectRoot, operation: "promote", itemId: p.triageId, args: [`--task-ref=EXT:${p.taskId}`, `--reason=Work session started for assistant ${p.assistant}`] });
       if (result.kind !== "ok" && result.kind !== "precondition") console.warn(`[assistant-work] triage card ${p.triageId} not promoted (${result.kind})`);

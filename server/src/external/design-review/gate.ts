@@ -22,6 +22,7 @@ import {
 } from "../../core/run-loop-state-reader.js";
 import type { RunConfigReadResult } from "../../core/run-config-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
+import { isSwProject } from "../../core/sw-board.js";
 
 export interface DesignGateDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
@@ -46,6 +47,7 @@ export function registerDesignGate(app: Hono, deps: DesignGateDeps): void {
       return c.json({ error: "project_path_unavailable", projectId }, 400);
     }
 
+    if (isSwProject(project)) return c.json(INACTIVE_DESIGN_GATE);
     const cfgResult = await readRunConfig(project.path);
     const config = cfgResult.status === "ok" ? cfgResult.config : null;
     const loopState = readLoopState(project.path);
