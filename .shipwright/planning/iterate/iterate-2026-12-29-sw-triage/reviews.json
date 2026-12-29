@@ -29,15 +29,57 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/sw-triage.ts",
+          "line": null,
+          "finding": "a due park stayed parked; fixed",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/lib/triageFilterSort.ts",
+          "line": null,
+          "finding": "an empty priority sorted as P0; fixed",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/lib/triageGrouping.ts",
+          "line": null,
+          "finding": "nameless group for an empty value; fixed",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/sw-triage.ts",
+          "line": null,
+          "finding": "unreadable records looked new on each read; fixed",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-29T17:53:54.920754+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "0460cde2221a87957262f3128014e3a9e889cad7",
+      "payload_sha256": "59d38ff7f78a26f6ab294df9c2a71df18edb11c9f3c87ed0c6f0f0feac13b5e4",
+      "payload_reviewed_commit": "0460cde2221a87957262f3128014e3a9e889cad7"
     },
     "doubt": {
       "review_type": "doubt",
@@ -54,44 +96,89 @@
     },
     "external_code": {
       "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/core/sw-triage.ts",
+          "line": 44,
+          "finding": "Record validation checks only the file marker, ID and title. A malformed finding with a missing or invalid state passes validation and appears as an ordinary open finding. This fails the requirement to identify unreadable records.",
+          "suggestion": "Validate required fields and supported states against the status export schema. Map malformed records to the unreadable-record representation.  ### 2. Incomplete acceptance test coverage",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/132-shipwright-services.spec.ts",
+          "line": 54,
+          "finding": "The browser test verifies that promote and dismiss are disabled, but omits park and edit. It also omits parked findings and does not verify that kind, domain and complexity remain empty. Several explicit acceptance criteria could regress without failing the tests.",
+          "suggestion": "Add a deferred finding to the browser fixture and assert its displayed status, all four disabled actions and all four empty classification fields.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-29T17:53:55.447480+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] ### 1. Incomplete validation of unreadable findings\n\n- **Category:** spec\n- **Severity:** medium\n- **File:line:** `server/src/core/sw-triage.ts:44`\n- **Finding:** Record validation checks only the file marker, ID and title. A malformed finding with a missing or invalid state passes validation and appears as an ordinary open finding. This fails the requirement to identify unreadable records.\n- **Suggestion:** Validate required fields and supported states against the status export schema. Map malformed records to the unreadable-record representation.\n\n### 2. Incomplete acceptance test coverage\n\n- **Category:** test\n- **Severity:** medium\n- **File:line:** `client/e2e/flows/132-shipwright-services.spec.ts:54`\n- **Finding:** The browser test verifies that promote and dismiss are disabled, but omits park and edit. It also omits parked findings and does not verify that kind, domain and complexity remain empty. Several explicit acceptance criteria could regress without failing the tests.\n- **Suggestion:** Add a deferred finding to the browser fixture and assert its displayed status, all four disabled actions and all four empty classification fields.\n\n### Overall assessment\n\n**Ship-with-fixes.** The implementation follows the requested read-only integration, including server-side write protection, but record validation and acceptance test coverage need improvement.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
     },
     "spec": {
       "review_type": "spec",
-      "status": "not_run",
-      "findings_count": 1,
-      "findings": [
-        {
-          "severity": null,
-          "category": "unfaithful",
-          "file": "client/src/components/triage/TriageQuickEdit.tsx",
-          "line": null,
-          "finding": "the row edit pencil stayed enabled and its form showed a severity; fixed — spec: FR-01.30",
-          "suggestion": "FR-01.30",
-          "source": "spec-reviewer"
-        }
-      ],
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
       "provider": null,
-      "completed_at": "2026-12-29T17:53:51.294846+00:00",
-      "disposition": "closed by reason_code stage-1-rejected",
+      "completed_at": "2026-12-29T17:53:54.276072+00:00",
+      "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
-      "raw_excerpt": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"0460cde2221a87957262f3128014e3a9e889cad7\", \"spec_citations\": [{\"spec_ref\": \"FR-01.30\", \"divergence\": \"the row edit pencil stayed enabled and its form showed a severity; fixed\", \"diff_location\": \"client/src/components/triage/TriageQuickEdit.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-triage\"}",
+      "raw_excerpt": null,
       "model_tier": "opus",
-      "reason_code": "stage-1-rejected",
-      "verdict": "reject",
-      "reviewed_commit": "0460cde2221a87957262f3128014e3a9e889cad7",
-      "payload_sha256": "4262c20eefd1563054eead5c662315cecf5963987f86dce5e555354c5844a21b",
-      "payload_reviewed_commit": "0460cde2221a87957262f3128014e3a9e889cad7",
-      "rejection_reply": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"0460cde2221a87957262f3128014e3a9e889cad7\", \"spec_citations\": [{\"spec_ref\": \"FR-01.30\", \"divergence\": \"the row edit pencil stayed enabled and its form showed a severity; fixed\", \"diff_location\": \"client/src/components/triage/TriageQuickEdit.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-triage\"}"
+      "verdict": "pass",
+      "reviewed_commit": "9c2677520cc1f6d5f61a5ada4273e94c743fc16f",
+      "payload_sha256": "087c68845417fee846ef6755aa3c9336b9693d0c4cf408ccf4b3f436a00ae0c6",
+      "payload_reviewed_commit": "9c2677520cc1f6d5f61a5ada4273e94c743fc16f",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "client/src/components/triage/TriageQuickEdit.tsx",
+              "line": null,
+              "finding": "the row edit pencil stayed enabled and its form showed a severity; fixed — spec: FR-01.30",
+              "suggestion": "FR-01.30",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-29T17:53:51.294846+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"0460cde2221a87957262f3128014e3a9e889cad7\", \"spec_citations\": [{\"spec_ref\": \"FR-01.30\", \"divergence\": \"the row edit pencil stayed enabled and its form showed a severity; fixed\", \"diff_location\": \"client/src/components/triage/TriageQuickEdit.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-triage\"}",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "0460cde2221a87957262f3128014e3a9e889cad7",
+          "payload_sha256": "4262c20eefd1563054eead5c662315cecf5963987f86dce5e555354c5844a21b",
+          "payload_reviewed_commit": "0460cde2221a87957262f3128014e3a9e889cad7",
+          "rejection_reply": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"0460cde2221a87957262f3128014e3a9e889cad7\", \"spec_citations\": [{\"spec_ref\": \"FR-01.30\", \"divergence\": \"the row edit pencil stayed enabled and its form showed a severity; fixed\", \"diff_location\": \"client/src/components/triage/TriageQuickEdit.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-triage\"}"
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
