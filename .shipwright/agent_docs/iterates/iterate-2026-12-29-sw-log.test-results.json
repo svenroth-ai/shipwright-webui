@@ -1,0 +1,88 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-29-sw-log",
+    "date": "2026-12-29",
+    "unit": {
+      "status": "passed",
+      "passed": 16415,
+      "skipped": 61,
+      "total": 16476
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 4,
+      "skipped": 0,
+      "total": 4
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "The catalogue fills the four existing lists",
+          "disposition": "tested",
+          "evidence": "sw-documents.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+        },
+        {
+          "behavior": "Only a catalogue ID is read",
+          "disposition": "tested",
+          "evidence": "sw-documents.test.ts PASSED"
+        },
+        {
+          "behavior": "One run is shared and a slow one is not started twice",
+          "disposition": "tested",
+          "evidence": "sw-documents.test.ts PASSED"
+        },
+        {
+          "behavior": "Nothing runs without sw.py; a stop gives its reason",
+          "disposition": "tested",
+          "evidence": "sw-documents.test.ts PASSED"
+        },
+        {
+          "behavior": "A document opens read only and follows no relative link",
+          "disposition": "tested",
+          "evidence": "132-shipwright-services.spec.ts PASSED"
+        },
+        {
+          "behavior": "A 1.0 project is unchanged",
+          "disposition": "tested",
+          "evidence": "sw-documents.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 6,
+        "tested": 6,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services",
+      "exit_code": 0,
+      "tests_run": 4,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-log\\.shipwright\\runs\\iterate-2026-12-29-sw-log\\surface_verification.log",
+      "timestamp": "2026-12-29T19:56:00.297Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-29-sw-log",
+    "commit": "76021f88d01f090b186ff8901e5bcbd8807e4bd3",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
