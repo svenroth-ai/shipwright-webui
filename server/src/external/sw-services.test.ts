@@ -17,6 +17,7 @@ import { createRunConfigRouter } from "./run-config/routes.js";
 import { createInboxRouter } from "./inbox/routes.js";
 import { getScenarioFacts } from "./mission-context/facts.js";
 import { resolveMissionContext } from "../core/mission-context/resolver.js";
+import { applyMasterRunBranch } from "./launch/master-run-branch.js";
 import { completionCheckProject } from "../core/sw-board.js";
 import { withoutSwTriage } from "../routes/reminder-sw-filter.js";
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
@@ -190,5 +191,22 @@ describe("legacy readers follow the project version", () => {
     expect(JSON.stringify(on.context)).not.toEqual(JSON.stringify(off.context));
     expect(JSON.stringify(on.context)).toContain("could not be verified");
     expect(JSON.stringify(off.context)).not.toContain("could not be verified");
+  });
+
+  // @covers FR-01.01
+  it("builds no master run for a 2.0 project and does not read its run config", async () => {
+    const reader = vi.fn(async () => ({ status: "missing" as const }));
+    const launch = (version: "1.0" | "2.0") =>
+      applyMasterRunBranch({
+        task: { projectId: "p", sessionUuid: "u", cwd: dir, pluginDirs: [] } as unknown as ExternalTask,
+        parsed: { masterRun: true } as never,
+        effectivelyFreshStart: true,
+        getProjectById: () => project(version),
+        runConfigReader: reader,
+      });
+    expect(await launch("2.0")).toMatchObject({ error: { error: "master_launch_no_run_config" } });
+    expect(reader).not.toHaveBeenCalled();
+    await launch("1.0");
+    expect(reader).toHaveBeenCalledTimes(1);
   });
 });

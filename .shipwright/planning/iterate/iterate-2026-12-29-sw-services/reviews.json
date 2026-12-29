@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-29-sw-services",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:57:33.654050+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:57:35.940795+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:57:37.440165+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "server/src/external/sw-services.test.ts",
+          "line": 76,
+          "finding": "The triage test exercises the middleware against a dummy handler. It does not verify the production triage router or whether aggregate endpoints such as `/api/triage/counts` exclude 2.0 projects. The test would pass if production wiring were missing.",
+          "suggestion": "Test `createTriageRoutes` with mixed-version projects and assert that legacy readers and writers are never invoked for 2.0 projects.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "server/src/index.ts",
+          "line": 568,
+          "finding": "The Codex completion-check exclusion has no regression test, despite being an explicit acceptance criterion. Removing the version check would leave every new test passing.",
+          "suggestion": "Add a completion-check test covering both versions and verify that the completion oracle is never invoked for 2.0 tasks.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/external/sw-services.test.ts",
+          "line": 52,
+          "finding": "The design-gate test claims to cover a paused loop on disk but never creates one. An implementation that incorrectly reads legacy phase state could still pass.",
+          "suggestion": "Populate the paused-loop fixture and assert that the loop-state reader is never invoked.  Overall assessment — ship-with-fixes. The version guards appear consistent with the specification in the supplied diff. However, several explicit acceptance criteria lack regression coverage that establishes legacy file access and completion checks are actually prevented.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-29T16:57:35.494326+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] - **Category:** test\n- **Severity:** medium\n- **File:** `server/src/external/sw-services.test.ts:76`\n- **Finding:** The triage test exercises the middleware against a dummy handler. It does not verify the production triage router or whether aggregate endpoints such as `/api/triage/counts` exclude 2.0 projects. The test would pass if production wiring were missing.\n- **Suggestion:** Test `createTriageRoutes` with mixed-version projects and assert that legacy readers and writers are never invoked for 2.0 projects.\n\n- **Category:** test\n- **Severity:** medium\n- **File:** `server/src/index.ts:568`\n- **Finding:** The Codex completion-check exclusion has no regression test, despite being an explicit acceptance criterion. Removing the version check would leave every new test passing.\n- **Suggestion:** Add a completion-check test covering both versions and verify that the completion oracle is never invoked for 2.0 tasks.\n\n- **Category:** test\n- **Severity:** low\n- **File:** `server/src/external/sw-services.test.ts:52`\n- **Finding:** The design-gate test claims to cover a paused loop on disk but never creates one. An implementation that incorrectly reads legacy phase state could still pass.\n- **Suggestion:** Populate the paused-loop fixture and assert that the loop-state reader is never invoked.\n\n**Overall assessment — ship-with-fixes.** The version guards appear consistent with the specification in the supplied diff. However, several explicit acceptance criteria lack regression coverage that establishes legacy file access and completion checks are actually prevented.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:57:34.345906+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "d0921461a965435a0f2279b168da07c9a82527eb",
+      "payload_sha256": "d4caeb2cecd31ee06a1ce499cdaf0cbab380efc68d26b0898a08b836e71f9ecb",
+      "payload_reviewed_commit": "d0921461a965435a0f2279b168da07c9a82527eb"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:57:36.437029+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T16:57:36.907385+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
