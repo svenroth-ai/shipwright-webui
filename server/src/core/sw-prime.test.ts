@@ -5,9 +5,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Hono } from "hono";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { primeAllSwStatus } from "./sw-prime.js";
+import { ProjectManager } from "./project-manager.js";
+import { createProjectRoutes } from "../routes/projects.js";
 import type { SwProject } from "./sw-board.js";
 
 const dir = mkdtempSync(path.join(tmpdir(), "sw-prime-"));
@@ -24,11 +27,46 @@ describe("priming the Shipwright 2.0 status", () => {
     ];
     const primed: Array<[string, () => boolean]> = [];
     const projects = { getAll: () => list, getById: (id: string) => list.find((p) => p.id === id) };
-    primeAllSwStatus(projects, { prime: (p, wanted) => primed.push([p, wanted]) });
+    primeAllSwStatus(projects, { prime: (p, wanted) => primed.push([p, wanted]), forget: () => {} });
     expect(primed.map(([p]) => p)).toEqual([dir]);
     const [, wanted] = primed[0];
     expect(wanted()).toBe(true);
     list[2] = { id: "new", path: dir, settings: { shipwrightVersion: "1.0" } };
     expect(wanted()).toBe(false);
+  });
+});
+
+describe("project routes and the first status read", () => {
+  // @covers FR-01.01
+  it("primes when a project is saved as 2.0 and forgets it when it leaves 2.0 or is removed", async () => {
+    const manager = new ProjectManager(path.join(dir, "projects.json"), {
+      readFile: async () => "[]",
+      writeFile: async () => {},
+      existsSync: () => true,
+      mkdirSync: () => {},
+      readdirSync: () => [],
+    });
+    const calls: string[] = [];
+    const app = new Hono().route(
+      "/",
+      createProjectRoutes(manager, undefined, undefined, {
+        prime: () => calls.push("prime"),
+        forget: () => calls.push("forget"),
+      }),
+    );
+    const send = (url: string, method: string, body?: unknown) =>
+      app.request(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const settings = (shipwrightVersion: string) => ({ settings: { shipwrightVersion } });
+    const created = await send("/api/projects", "POST", { name: "P", path: dir, profile: "custom", ...settings("2.0") });
+    const url = `/api/projects/${((await created.json()) as { data: { id: string } }).data.id}`;
+    expect(calls.splice(0)).toEqual(["prime"]);
+    await send(url, "PATCH", { name: "Renamed" });
+    expect(calls.splice(0)).toEqual([]);
+    await send(url, "PATCH", settings("1.0"));
+    expect(calls.splice(0)).toEqual(["forget"]);
+    await send(url, "PATCH", settings("2.0"));
+    expect(calls.splice(0)).toEqual(["prime"]);
+    await send(url, "DELETE");
+    expect(calls.splice(0)).toEqual(["forget"]);
   });
 });
