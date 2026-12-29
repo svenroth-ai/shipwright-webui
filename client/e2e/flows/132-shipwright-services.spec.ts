@@ -119,7 +119,7 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByTestId(`inbox-open-task-swq:${projectId}:change:invented-change`)).toHaveCount(0);
     await page.screenshot({ path: "../.shipwright/runtime/inbox-2-detail.png" });
   });
-  // @covers FR-01.60
+  // @covers FR-01.59
   test("lists and opens the documents of a 2.0 project in the Ship's Log", async ({ page, request }) => {
     const catalogue = { schema_version: 1, unavailable: [], documents: [
       { id: "capability:CAP-01", group: "requirements", label: "Invented capability", date: "2026-12-01" },

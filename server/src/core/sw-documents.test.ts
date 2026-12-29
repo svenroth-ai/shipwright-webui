@@ -1,6 +1,3 @@
-/**
- * @covers FR-01.60
- */
 import { describe, expect, it, vi } from "vitest";
 import { createSwDocuments, parseCatalogue, swDocId, swDocPath, swDocsBundle } from "./sw-documents.js";
 import { createShipsLogDocsRouter } from "../external/shipslog-docs/routes.js";
@@ -25,6 +22,7 @@ function setup(spawn = vi.fn(async (_c: string, args: string[]) => ok(args[3] ==
   return { spawn, documents: createSwDocuments({ spawn: spawn as never, hasEntry: () => true }) };
 }
 
+// @covers FR-01.59
 describe("2.0 documents", () => {
   it("puts the catalogue into the panel's four lists, changes newest first", () => {
     const bundle = swDocsBundle(parseCatalogue(CATALOGUE));
