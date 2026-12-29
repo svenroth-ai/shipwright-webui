@@ -16,6 +16,7 @@ import { appendPhaseGates } from "./inbox/_phase-gate.js";
 import { createRunConfigRouter } from "./run-config/routes.js";
 import { createInboxRouter } from "./inbox/routes.js";
 import { getScenarioFacts } from "./mission-context/facts.js";
+import { resolveMissionContext } from "../core/mission-context/resolver.js";
 import { completionCheckProject } from "../core/sw-board.js";
 import { withoutSwTriage } from "../routes/reminder-sw-filter.js";
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
@@ -167,5 +168,27 @@ describe("legacy readers follow the project version", () => {
       withoutSwTriage({ getAll: () => [project(version)] }, read as never)(dir);
     expect(await run("2.0")).toMatchObject({ view: { items: [{ kind: "reminder" }], triageError: null } });
     expect(await run("1.0")).toMatchObject({ view: { triageError: "x" } });
+  });
+
+  // @covers FR-01.01
+  it("resolves no iterate for a 2.0 project, although a stored association names one", async () => {
+    const req = {
+      taskId: "t", sessionUuid: "u", projectId: "p", projectRoot: dir, transcript: "",
+      actions: null, runConfigStatus: "invalid" as const, campaignSlug: null, hasCampaignRecord: false,
+      pipeline: null, campaign: null, phaseTaskId: null, taskRunId: null,
+      association: { runId: "iterate-2026-01-01-x", source: "iterate_active_pointer" as const },
+    };
+    // A live pointer that does not validate: read, it says so; with the files off it is not opened.
+    mkdirSync(path.join(dir, ".shipwright", "iterate_active"), { recursive: true });
+    const uuid = "11111111-2222-4333-8444-555555555555";
+    writeFileSync(path.join(dir, ".shipwright", "iterate_active", `${uuid}.json`), "not json");
+    req.sessionUuid = uuid;
+    const off = await resolveMissionContext({ ...req, runFilesOff: true } as never);
+    expect(off.context.scenario).not.toBe("iterate");
+    expect(off.associateRunId).toBeNull();
+    const on = await resolveMissionContext(req as never);
+    expect(JSON.stringify(on.context)).not.toEqual(JSON.stringify(off.context));
+    expect(JSON.stringify(on.context)).toContain("could not be verified");
+    expect(JSON.stringify(off.context)).not.toContain("could not be verified");
   });
 });

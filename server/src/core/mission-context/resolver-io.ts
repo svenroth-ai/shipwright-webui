@@ -16,6 +16,8 @@ import type { GitRunner } from "./worktree-roots.js";
 import type { MissionContext, MissionContextAssociation } from "./types.js";
 
 export interface ResolveRequest {
+  /** A Shipwright 2.0 project: no iterate pointer, run record or compliance file is looked for. */
+  runFilesOff?: boolean;
   taskId: string;
   sessionUuid: string;
   projectId: string;

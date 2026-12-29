@@ -58,6 +58,7 @@ export interface ScenarioFacts {
   hasCampaignRecord: boolean;
   /** S3 — the native pipeline fact (scenario 3). */
   pipeline: ResolveRequest["pipeline"];
+  runFilesOff: boolean;
   /** S3 — the native campaign fact (scenario 5). */
   campaign: ResolveRequest["campaign"];
 }
@@ -124,6 +125,8 @@ export async function getScenarioFacts(
   }
 
   return {
+    // A 2.0 project has no 1.0 run files to resolve a task against.
+    runFilesOff: isSwProject(project),
     actions,
     runConfigStatus,
     campaignSlug,

@@ -41,12 +41,13 @@ export type {
  * side-effect-free (making the "one write" auditable in exactly one place).
  */
 export async function resolveMissionContext(
-  req: ResolveRequest,
+  input: ResolveRequest,
   deps: ResolveDeps = {},
 ): Promise<ResolveResult> {
+  // With the run files off nothing can name a run, so no iterate is resolved.
+  const req: ResolveRequest = input.runFilesOff ? { ...input, transcript: "", association: null, phaseTaskId: null, taskRunId: null } : input;
   const { projectRoot, sessionUuid } = req;
-
-  const pointer = readIteratePointer(projectRoot, sessionUuid);
+  const pointer = req.runFilesOff ? ({ status: "absent" } as const) : readIteratePointer(projectRoot, sessionUuid);
   // The recovery thunk is LAZY (rule 5 / rule 2b only; pinned by recovery-schedule.test.ts).
   // Merged-but-unpulled runs are corroborated from origin/main (only when nothing else identified the session).
   const refCorroborated = pointer || req.association ? null
