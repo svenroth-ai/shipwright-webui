@@ -2,7 +2,7 @@
  * The first status read of a 2.0 project starts before its board is opened.
  * Invented projects only.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Hono } from "hono";
@@ -50,8 +50,8 @@ describe("project routes and the first status read", () => {
     const app = new Hono().route(
       "/",
       createProjectRoutes(manager, undefined, undefined, {
-        prime: () => calls.push("prime"),
-        forget: () => calls.push("forget"),
+        prime: (p) => calls.push(`prime ${path.basename(p)}`),
+        forget: (p) => calls.push(`forget ${path.basename(p)}`),
       }),
     );
     const send = (url: string, method: string, body?: unknown) =>
@@ -59,14 +59,19 @@ describe("project routes and the first status read", () => {
     const settings = (shipwrightVersion: string) => ({ settings: { shipwrightVersion } });
     const created = await send("/api/projects", "POST", { name: "P", path: dir, profile: "custom", ...settings("2.0") });
     const url = `/api/projects/${((await created.json()) as { data: { id: string } }).data.id}`;
-    expect(calls.splice(0)).toEqual(["prime"]);
+    expect(calls.splice(0)).toEqual([`prime ${path.basename(dir)}`]);
     await send(url, "PATCH", { name: "Renamed" });
     expect(calls.splice(0)).toEqual([]);
     await send(url, "PATCH", settings("1.0"));
-    expect(calls.splice(0)).toEqual(["forget"]);
+    expect(calls.splice(0)).toEqual([`forget ${path.basename(dir)}`]);
     await send(url, "PATCH", settings("2.0"));
-    expect(calls.splice(0)).toEqual(["prime"]);
+    expect(calls.splice(0)).toEqual([`prime ${path.basename(dir)}`]);
+    const moved = path.join(dir, "moved");
+    mkdirSync(moved);
+    writeFileSync(path.join(moved, "sw.py"), "");
+    await send(url, "PATCH", { path: moved });
+    expect(calls.splice(0)).toEqual([`forget ${path.basename(dir)}`, "prime moved"]);
     await send(url, "DELETE");
-    expect(calls.splice(0)).toEqual(["forget"]);
+    expect(calls.splice(0)).toEqual(["forget moved"]);
   });
 });

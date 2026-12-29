@@ -138,8 +138,7 @@ export function createProjectRoutes(
     if (!hasValidVersionSetting(body.settings)) {
       throw new AppError('settings.shipwrightVersion must be "1.0" or "2.0"', 400);
     }
-    const before = projectManager.getById(c.req.param("id"));
-    // Copied first: update() may change the stored record in place.
+    const before = projectManager.getById?.(c.req.param("id"));
     const beforeSw = before && isSwProject(before) ? before.path : null;
     const updated = projectManager.update(c.req.param("id"), body);
     if (!updated) throw new AppError("Project not found", 404);
@@ -174,7 +173,7 @@ export function createProjectRoutes(
     const id = c.req.param("id");
     // Throws AppError(404) when the id is unknown — the cascade below is
     // skipped in that case (the throw short-circuits to the error handler).
-    const removed = projectManager.getById(id);
+    const removed = projectManager.getById?.(id);
     projectManager.delete(id);
     if (removed && isSwProject(removed)) swPrimer.forget(removed.path);
     // iterate-2026-07-06-project-delete-cascades-tasks — cascade-remove the
