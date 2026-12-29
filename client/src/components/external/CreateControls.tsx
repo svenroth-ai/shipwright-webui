@@ -30,6 +30,7 @@ import { ProjectPlainPicker } from "./ProjectPlainPicker";
 import type { ActionDefinition } from "../../lib/externalApi";
 import { useStandaloneView } from "../../lib/standaloneView";
 import type { Project } from "../../types";
+import { offeredActions } from "../../lib/createOffer";
 
 export interface CreateControlsProps {
   /** Active filter — null = "All Projects" (cascade), else single-project (flat). */
@@ -71,7 +72,7 @@ export function CreateControls({
   // Standalone view: a project with nothing but plain Claude has no "New" menu
   // to offer — hide the (otherwise disabled) button instead of showing it empty.
   const standalone = useStandaloneView();
-  const menuActions = actionsList.filter((a) => a.id !== "new-plain");
+  const menuActions = offeredActions(actionsList).filter((a) => a.id !== "new-plain");
   const showMenu = !standalone || actionsLoading || menuActions.length > 0;
   // Phone: ONE "+" that opens the Create sheet with every way to start.
   const compact = useWidthClass() === "compact";

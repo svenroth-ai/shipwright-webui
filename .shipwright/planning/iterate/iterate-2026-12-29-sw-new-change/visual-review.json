@@ -1,0 +1,128 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-29-sw-new-change",
+    "revision": "a452522f0b04b58161e64c6500e6c5f0b74638c923fcbec8d27d4f8b8814aba0",
+    "screens": [
+      {
+        "id": "menu-2",
+        "route": "/",
+        "state": "create menu of a 2.0 project",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "da2414d081d0b56090d94bb3582e5d84549c138c762ad8d831b00e818723ee55",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "c87361c4a6f3680e900f4d07236b3d20653eb95239d2b440724d686549b2e1a9",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "dialog-2",
+        "route": "/",
+        "state": "New change dialog",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "8d1b775aafba79ec0fd24430981b3fa7c0e310630a9e283a677fb6165315b1b4",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "b223836b1c190520b4fb3d8c1677eb512813de4410d66d696cc366d3a4f7f51c",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "menu-all",
+        "route": "/",
+        "state": "All Projects create menu opened on the 2.0 project",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "e4936b1c5862957cfaa853b870ab3c2d33a9abd72dd00533703d2d77d2a99e9a",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "c57b83198039adaad20f5d6a5b154e8c0f31db7111a69763821e3cb70a2b54e1",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "log-2",
+        "route": "/projects/demo/log",
+        "state": "Ship's Log plan box of a 2.0 project",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "12b04f13155de92419ddb722c9c318b0ab8427d62dd70507543c7b1a9d28bbca",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "5a962b63b59f211bc6635a03bed6bd1eed7c27214b9e2227e114f2bbfce82f8f",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "7821acbdbd6219056ab785d804ecef16de0d6a8ab22054aa2fbab42cfde0f1d1",
+    "verdict": "approve",
+    "scope": "All four declared screens at both widths; supplements show the desktop submenu and the 700px menu with New pipeline greyed out. 1.0 has no image; browser spec 131 asserts its items.",
+    "screens": {
+      "menu-2": {
+        "desktop": {
+          "layout": "Menu sits under the split button, in view, no clipping.",
+          "usability": "New change on button and item, New task absent, New pipeline greyed, plain session icon present."
+        },
+        "phone": {
+          "layout": "Full-width Create sheet, no overflow.",
+          "usability": "New change reachable, New pipeline greyed, New task absent, Plain Claude at the top."
+        }
+      },
+      "dialog-2": {
+        "desktop": {
+          "layout": "Centred dialog headed New Change, fields aligned; body scrolls under a fixed footer.",
+          "usability": "Launch and Save to Backlog visible; Launch muted while the title is empty."
+        },
+        "phone": {
+          "layout": "Sheet headed New Change fits 390px.",
+          "usability": "Buttons large and pinned; close visible."
+        }
+      },
+      "menu-all": {
+        "desktop": {
+          "layout": "First level with the project row, unclipped; submenu shown in the supplement.",
+          "usability": "Submenu offers New change, greys New pipeline, omits New task."
+        },
+        "phone": {
+          "layout": "Drill-down sheet with back row and two entries.",
+          "usability": "New change first; New pipeline greyed; New task absent."
+        }
+      },
+      "log-2": {
+        "desktop": {
+          "layout": "Centred plan box headed New change - scoped plan, no overflow.",
+          "usability": "Start change is the clear primary action; body text and page heading still say iterate."
+        },
+        "phone": {
+          "layout": "Bottom sheet, all rows visible.",
+          "usability": "Start change and Cancel pinned; word iterate remains in body text and heading."
+        }
+      }
+    }
+  }
+}

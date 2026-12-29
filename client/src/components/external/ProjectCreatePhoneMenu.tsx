@@ -199,7 +199,8 @@ export function ProjectCreatePhoneMenu({
                         key={a.id}
                         data-testid={`create-menu-cascade-action-${picked.id}-${a.id}`}
                         onSelect={() => handoff.later(() => onSelect(a, picked.id))}
-                        className="flex cursor-pointer flex-col rounded-[6px] px-2.5 py-2 text-[13px] text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)]"
+                        disabled={a.disabled}
+                        className="data-[disabled]:cursor-default data-[disabled]:opacity-50 flex cursor-pointer flex-col rounded-[6px] px-2.5 py-2 text-[13px] text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)]"
                       >
                         <span className="font-medium leading-tight">{a.label}</span>
                         {a.description && (

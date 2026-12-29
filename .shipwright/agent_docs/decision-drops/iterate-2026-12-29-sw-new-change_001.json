@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-29-sw-new-change",
+  "date": "2026-12-29",
+  "section": "Iterate - change: create menu of 2.0 projects",
+  "title": "A 2.0 project offers New change",
+  "context": "Shipwright 2.0 has changes, not iterates or phases.",
+  "decision": "The server marks the actions of a 2.0 project: New iterate is relabelled New change, New task is not offered, New pipeline is disabled.",
+  "consequences": "All create surfaces follow the marks; 1.0 unchanged.",
+  "rationale": "Owner decision of 29 December 2026.",
+  "rejected": "Removing the actions from the response: tasks created earlier need their definitions.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

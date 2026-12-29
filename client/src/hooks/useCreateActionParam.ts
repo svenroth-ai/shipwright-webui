@@ -10,6 +10,7 @@
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { ActionDefinition } from "../lib/externalApi";
+import { offeredActions } from "../lib/createOffer";
 
 export function useCreateActionParam(
   actions: ActionDefinition[],
@@ -22,7 +23,7 @@ export function useCreateActionParam(
     if (consumedRef.current) return;
     const id = searchParams.get("create");
     if (!id) return;
-    const action = actions.find((a) => a.id === id);
+    const action = offeredActions(actions).find((a) => a.id === id && !a.disabled);
     // Wait until the catalog has loaded; only consume on a real match. An
     // unknown id is silently dropped (honest empty result — no fabricated
     // action, AC9).

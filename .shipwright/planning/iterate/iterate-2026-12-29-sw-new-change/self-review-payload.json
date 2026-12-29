@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec compliance",
+   "verdict": "pass",
+   "note": "criterion implemented on every surface"
+  },
+  {
+   "name": "Error handling",
+   "verdict": "pass",
+   "note": "unchanged paths"
+  },
+  {
+   "name": "Security basics",
+   "verdict": "pass",
+   "note": "no new input or command"
+  },
+  {
+   "name": "Test quality",
+   "verdict": "pass",
+   "note": "unit, component and browser tests"
+  },
+  {
+   "name": "Performance basics",
+   "verdict": "pass",
+   "note": "one pass over a short list"
+  },
+  {
+   "name": "Naming and structure",
+   "verdict": "pass",
+   "note": "one server module, one client helper"
+  },
+  {
+   "name": "Affected boundaries",
+   "verdict": "pass",
+   "note": "actions response gains two optional fields"
+  },
+  {
+   "name": "Unfinished work",
+   "verdict": "pass",
+   "note": "none"
+  }
+ ]
+}
