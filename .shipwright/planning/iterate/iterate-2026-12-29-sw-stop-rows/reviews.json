@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-29-sw-stop-rows",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T21:23:39.625769+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T21:23:42.043226+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/pages/inbox/inboxRowModel.ts",
+          "line": null,
+          "finding": "new mapping had no unit test; added",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/sw-inbox.ts",
+          "line": null,
+          "finding": "resume sentence read as automatic; reworded",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/sw-inbox.ts",
+          "line": null,
+          "finding": "malformed cards degraded silently; fixed",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "readability",
+          "file": "client/src/lib/inboxItemTypes.ts",
+          "line": null,
+          "finding": "stale doc comment; fixed",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-29T21:23:40.931396+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "369266f1bca253d6ed201f5d2f5332f5ffd43bd4",
+      "payload_sha256": "62d1c5a3e0cc19867f190a8b85537d62da9d8d3a9d52b4ee9d1cc090e5852a29",
+      "payload_reviewed_commit": "369266f1bca253d6ed201f5d2f5332f5ffd43bd4"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T21:23:42.592924+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "codex",
+      "completed_at": "2026-12-29T21:23:41.510956+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] The diff satisfies the acceptance criterion. It creates read-only rows for exported stop questions, displays the reason and decision requirements, and integrates them into the existing Inbox details.\n\nThe unit tests verify decision-based, resume-based, and unavailable stop questions. The end-to-end test verifies detail rendering and the absence of the task-opening control.\n\nNo concrete correctness, security, or regression defects identified in the supplied diff.\n\n**Overall assessment:** Ship-as-is. The implementation and test coverage align with the requested behavior.\n\nSHIPWRIGHT_VERDICT: approve",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "approve"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T21:23:40.270977+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "369266f1bca253d6ed201f5d2f5332f5ffd43bd4",
+      "payload_sha256": "24eb20258d06d5d32b148fccb6e389503666115a29e4f05bd033fe998c06e4ca",
+      "payload_reviewed_commit": "369266f1bca253d6ed201f5d2f5332f5ffd43bd4"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T21:23:43.103000+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T21:23:43.584305+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

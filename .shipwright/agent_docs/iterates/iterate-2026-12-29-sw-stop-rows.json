@@ -1,0 +1,56 @@
+{
+  "run_id": "iterate-2026-12-29-sw-stop-rows",
+  "date": "2026-12-29T21:32:06.444583Z",
+  "event_at": "2026-12-29T21:31:46.286002+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/sw-stop-rows",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-29-sw-stop-rows",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Every stopped change with a question appears as a read-only row",
+        "disposition": "tested",
+        "evidence": "sw-inbox.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+      },
+      {
+        "behavior": "The row says why it stopped and whether a decision answers it",
+        "disposition": "tested",
+        "evidence": "sw-inbox.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+      },
+      {
+        "behavior": "Only a stop that needs a decision counts as awaiting reply",
+        "disposition": "tested",
+        "evidence": "inboxRowModel.test.ts PASSED"
+      },
+      {
+        "behavior": "A malformed stop stays visible",
+        "disposition": "tested",
+        "evidence": "sw-inbox.test.ts PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 4,
+      "tested": 4,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services",
+    "exit_code": 0,
+    "tests_run": 5,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-stop-rows\\.shipwright\\runs\\iterate-2026-12-29-sw-stop-rows\\surface_verification.log",
+    "timestamp": "2026-12-29T21:31:44.037Z",
+    "attempts": 1
+  }
+}

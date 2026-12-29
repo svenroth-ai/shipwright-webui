@@ -1,0 +1,100 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-29-sw-stop-rows",
+    "revision": "dbbb6313ee2ef5cdf86dc39f35919fcfaf438fe8a74c9bcf890eb02795096ef6",
+    "screens": [
+      {
+        "id": "inbox-stops",
+        "route": "/inbox",
+        "state": "Inbox of a 2.0 project with stopped changes",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1a8e117f8c05f46508fbdaaf8363ce2ea77c9cdcb8f89bfcff489d9077a11b45",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "062dfc05559c9569b9c773dae3132b8a4d34281f22729a8b60506d237accddf5",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "inbox-stop-decision",
+        "route": "/inbox",
+        "state": "details of a stop that needs a decision",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "cc0cfe7fe7bee85975de4adf9f6c077a2ee8434d9cc3f978145e03e3f19a19b8",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "c7ca8ce441c4f5be87bdf3576b36dac69fb038ac34e8de5db5613a671c3940a2",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "inbox-stop-resume",
+        "route": "/inbox",
+        "state": "details of a repeatedly failed step",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "0279d0fa392d7425db80aeaecb30927a6599c80722dd503f50ea2d09e0840864",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "d025917d1a04a1ede875285b86141cefc24e515a7b0c294b040007af8d52187f",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "48ec5ecb92756fd74d64dc8d5d9737d70d3783c1d4a8cbad70d6b16637a6fdfd",
+    "verdict": "approve",
+    "scope": "The diff adds stop rows to the Inbox of a 2.0 project. The list and both main detail states (decision, resume) are shown at both widths; no design is declared. Not seen: the phone NOTICE row (failing-step) is below the fold, but it uses the same row layout as the visible needs-an-answer row and its phone detail was opened from it. The 'Cannot be answered' and 'not reported' texts are not captured; they only change a paragraph in the same dialog.",
+    "screens": {
+      "inbox-stops": {
+        "desktop": {
+          "layout": "Both stop rows sit in the Demo Repo group with badge, title and reference chip aligned like the neighbouring rows. The long reason wraps to two lines without clipping; no horizontal overflow.",
+          "usability": "DECISION and NOTICE badges separate a stop that needs a decision from one that does not. Text is legible on the dark rows. No answer control is shown, as intended for read only; New reminder stays visible at top right."
+        },
+        "phone": {
+          "layout": "The needs-an-answer row stacks badge, title and reference chip within 390px, with no horizontal overflow. The long reason is cut to two lines with an ellipsis. The failing-step row is below the fold and was not seen in this shot.",
+          "usability": "Title, badge and chip are legible, and the full reason is available in the details. The row menu and the add button are visible. The assistants group was collapsed for this shot; when expanded, the stop rows need scrolling."
+        }
+      },
+      "inbox-stop-decision": {
+        "desktop": {
+          "layout": "The detail panel sits beside the list and the selected row is highlighted. The long title wraps fully; project and reference are aligned in the table. No clipping or overflow in the panel.",
+          "usability": "The panel gives the reason, says a decision is needed and lists FR-01 and FR-02. No answer control is offered, as intended; close is visible at top right. The reason appears as both title and body text, which is repetitive but not blocking."
+        },
+        "phone": {
+          "layout": "The sheet fills the width; the seven-line title, body and stacked project and reference fields all fit without clipping or horizontal overflow.",
+          "usability": "Text is legible and all content is visible without scrolling. The close button is visible at top right. No answer control is shown, as intended."
+        }
+      },
+      "inbox-stop-resume": {
+        "desktop": {
+          "layout": "The Notice panel sits beside the list with the failing-step row highlighted. Title, explanation and field table fit without clipping or overflow.",
+          "usability": "The text says that no decision is needed and that the change must be resumed. The neutral notice badge matches this. Close is visible; no resume control is offered, consistent with read only."
+        },
+        "phone": {
+          "layout": "The sheet shows the two-line title, explanation and stacked fields within 390px, with no clipping or horizontal overflow.",
+          "usability": "The reason and the way to continue are legible without scrolling. The close button is visible at top right. No action is offered, as intended."
+        }
+      }
+    }
+  }
+}

@@ -138,3 +138,23 @@ describe("countByFilter / filterGroups", () => {
     expect(filterGroups(groups, "all")).toHaveLength(2);
   });
 });
+
+describe("stopped changes of Shipwright 2.0 projects", () => {
+  const sw = (stop?: "product" | "decision" | "other") =>
+    ({ kind: "sw_question", taskId: "t", sessionUuid: "t", taskTitle: "c", projectId: "p", refId: "c",
+      title: "Why", text: "Why", stop }) as InboxItem;
+
+  // @covers FR-01.04
+  it("files a stop under awaiting only when a decision answers it", () => {
+    const seen = (["product", "decision", "other", undefined] as const).map((stop) => {
+      const m = inboxRowModel(sw(stop));
+      return [m.filter, m.chip.label, m.textLabel];
+    });
+    expect(seen).toEqual([
+      ["awaiting", "decision", "Product decision"],
+      ["awaiting", "decision", "Decision"],
+      ["notices", "notice", "Stopped"],
+      ["awaiting", "decision", "Product decision"],
+    ]);
+  });
+});

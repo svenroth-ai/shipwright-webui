@@ -122,7 +122,9 @@ test.describe("1.0 services by Shipwright version", () => {
     const card = { question: "Is this the invented wording?", answer: "Yes.", proposal: "Invented proposal.", unavailable: null };
     writeStatus(
       [{ id: "F-201", state: "open", title: "Invented plain finding", needs_decision: false, due: false }],
-      [{ id: "invented-change", intent: "x", next_step: "stop", confirmation: card }],
+      [{ id: "invented-change", intent: "x", next_step: "stop", confirmation: card },
+        { id: "invented-stop", intent: "x", next_step: "stop", question: { question: "The invented test step failed three times in a row, and the loop stopped so that someone can look at the reason before it runs again.",
+          answer_kind: "resume", decision: null, unavailable: null } }],
     );
     await page.request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
     await page.goto("/inbox");
@@ -134,6 +136,11 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByText("Invented proposal.")).toBeVisible();
     await expect(page.getByTestId(`inbox-open-task-swq:${projectId}:change:invented-change`)).toHaveCount(0);
     await page.screenshot({ path: "../.shipwright/runtime/inbox-2-detail.png" });
+    await page.keyboard.press("Escape");
+    await page.getByTestId(`inbox-row-title-swq:${projectId}:stop:invented-stop`).click();
+    await expect(page.getByText("A step failed repeatedly. No decision is needed; resume the change to continue.")).toBeVisible();
+    await expect(page.getByTestId(`inbox-open-task-swq:${projectId}:stop:invented-stop`)).toHaveCount(0);
+    await page.screenshot({ path: "../.shipwright/runtime/inbox-2-stop.png" });
   });
   // @covers FR-01.59
   test("lists and opens the documents of a 2.0 project in the Ship's Log", async ({ page, request }) => {
