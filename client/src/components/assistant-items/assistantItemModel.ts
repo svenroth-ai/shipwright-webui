@@ -39,7 +39,7 @@ export const answerUnverified = (item: AssistantItemView): boolean => {
 };
 /** FR-01.82: a proposal to start a work session. Its `messageText` already carries the whole text, so `reason` is not shown again. */
 export const isWorkProposal = (item: AssistantItemView): boolean => item.work === "startable" || item.work === "mismatch";
-export const showsReason = (item: AssistantItemView): boolean => item.reason !== null && !isWorkProposal(item);
+export const showsReason = (item: AssistantItemView): boolean => item.reason !== null && !isWorkProposal(item) && !item.dailyWakeBrake;
 export const canApprove = (item: AssistantItemView): boolean => APPROVE_KINDS.has(item.kind) && !messageUnreadable(item) && !answerUnverified(item) && item.work !== "mismatch";
 export const canDecline = (item: AssistantItemView): boolean => APPROVE_KINDS.has(item.kind);
 export const canDiscuss = (item: AssistantItemView): boolean => item.sessionTaskId !== null;
@@ -98,6 +98,7 @@ export function approveLabel(item: AssistantItemView): string {
 
 /** Why a verb is off for this item, in one sentence; null when every verb is on. */
 export function unavailableNote(item: AssistantItemView): string | null {
+  if (item.dailyWakeBrake) return "Eligible work resumes after midnight on the host. Dismissing this notice keeps the daily limit in place.";
   const parts: string[] = [];
   const watcher = watcherNote(item);
   if (watcher !== null) parts.push(watcher);
@@ -125,6 +126,7 @@ export function watcherNote(item: AssistantItemView): string | null {
 
 /** The pill on the row and in the sheet (the purple "an assistant produced this" pill). */
 export function itemChip(item: AssistantItemView): string {
+  if (item.dailyWakeBrake) return "daily limit reached";
   if (decidedInSession(item)) return "approved in the session";
   switch (watcherSituation(item)) {
     case "gone":
@@ -157,6 +159,7 @@ export function itemChip(item: AssistantItemView): string {
 
 /** The row's title: what the item is about. */
 export function itemTitle(item: AssistantItemView): string {
+  if (item.dailyWakeBrake) return "Daily automatic-start limit reached";
   const answer = item.watcher?.proposedAnswer;
   switch (watcherSituation(item)) {
     case "gone":
@@ -196,6 +199,7 @@ export function itemTitle(item: AssistantItemView): string {
  * watcher's item right under the row of the question it answers (WU 12 rework), so it says "the question above".
  */
 export function itemSentence(item: AssistantItemView, { above = false }: { above?: boolean } = {}): string {
+  if (item.dailyWakeBrake) return "has reached its daily limit for automatic starts. Pending work is kept.";
   const what = item.outputName ?? "an output";
   if (decidedInSession(item)) return "had a proposal you approved in the session; it is being carried out.";
   switch (watcherSituation(item)) {

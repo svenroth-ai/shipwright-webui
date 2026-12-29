@@ -16,6 +16,7 @@
  * `unread` says so (the assistant page must not say "nothing waits"; the Inbox
  * has its own offline banner and ignores it).
  */
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { ApiError } from "../../lib/externalApi";
@@ -34,11 +35,21 @@ export function useAssistantItems(): { items: AssistantItemView[]; error: unknow
     refetchOnWindowFocus: false,
     refetchInterval: (q) => (q.state.error instanceof ApiError && QUIET.has(q.state.error.code) ? false : POLL_MS),
   });
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const next = query.data?.items.reduce((earliest, item) => {
+      const expiry = Date.parse(item.dailyWakeBrake?.resumesAt ?? "");
+      return expiry > Date.now() ? Math.min(earliest, expiry) : earliest;
+    }, Infinity) ?? Infinity;
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()));
+    return () => clearTimeout(timer);
+  }, [query.data, now]);
   const refused = query.error instanceof ApiError;
   const answered = query.error instanceof ApiError && !QUIET.has(query.error.code);
   return {
     // A server refusal drops the items React Query kept from the last good read; offline keeps them.
-    items: refused ? [] : (query.data?.items ?? []),
+    items: refused ? [] : (query.data?.items ?? []).filter(item => !item.dailyWakeBrake || Date.parse(item.dailyWakeBrake.resumesAt) > Math.max(now, Date.now())),
     isPending: query.isPending,
     error: answered ? query.error : null,
     unread: query.isError && !refused && query.data === undefined,

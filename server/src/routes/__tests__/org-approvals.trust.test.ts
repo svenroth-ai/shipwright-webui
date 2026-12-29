@@ -122,6 +122,23 @@ describe("GET /api/org/assistant-items — what waits for the operator", () => {
   });
 
   // @covers FR-01.71
+  it("omits expired daily wake notices while keeping active and unrelated brakes", async () => {
+    const old = new Date(); old.setDate(old.getDate() - 1);
+    const today = new Date();
+    const daily = (at: Date, limit: number) => {
+      const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+      return item({ kind: "brake", ref: undefined, assistant: "planner", at: at.toISOString(), reason: `planner reached ${limit} wakes today (${day}); automatic starts pause until local midnight; eligible work stays pending` });
+    };
+    write({ items: { old: daily(old, 50), active: daily(today, 100), other: item({ kind: "brake", ref: undefined, at: old.toISOString(), reason: "3 rounds" }) } });
+    const res = await items().request("/api/org/assistant-items");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.items.map((i: { itemId: string }) => i.itemId)).toEqual(["other", "active"]);
+    expect(Date.parse(body.items[1].dailyWakeBrake.resumesAt)).toBeGreaterThan(today.getTime());
+    expect(body.items[0].dailyWakeBrake).toBeUndefined();
+  });
+
+  // @covers FR-01.71
   it("no state file is 404 leadwright_absent (no Leadwright surface), a damaged items subtree is 502, never an empty list", async () => {
     const hono = items();
     const absent = await hono.request("/api/org/assistant-items");

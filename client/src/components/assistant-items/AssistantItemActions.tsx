@@ -118,6 +118,13 @@ function ItemActions({ item, tone, testIdBase, decision: d, declineAs = "popover
 
   if (!hasActions(item)) return null; // the question was answered in the terminal: nothing to approve, decline or discuss
 
+  if (item.dailyWakeBrake) return (
+    <div className="ax-actions-wrap" data-testid={testIdBase} onClick={stop} onKeyDown={stopActivation}>
+      <button type="button" className={look.secondary} disabled={d.pending || d.held} aria-describedby={noteId} onClick={() => d.decline("Dismissed daily wake notice", item.rev)}>{d.pending ? "Dismissing…" : "Dismiss"}</button>
+      {externalNoteId === undefined && <ItemDecisionNotes item={item} decision={d} tone={tone} testIdBase={testIdBase} noteId={noteId} hideError={false} />}
+    </div>
+  );
+
   const declineButton = (
     <button
       type="button"

@@ -20,6 +20,7 @@
  * session (`decidedBy: operator-turn:<turn>`, state approved or executing) with the turn text he said Go in.
  */
 
+import { dailyWakeBrake } from "./org-daily-wake-brake.js";
 import { communicationContacts } from "./communication-contacts.js";
 import type { Context, Hono } from "hono";
 
@@ -78,6 +79,7 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
   const assistants = read.state.assistants ?? {};
   const outputs = read.state.outputsInvalid === undefined ? (read.state.outputs ?? {}) : {};
   const items: AssistantItemView[] = [];
+  const now = Date.now();
   const messageRefs = new Map<string, string>(); // item id -> message key
   const watcherItems = new Map<string, WatcherItem>(); // WU 12
   const proposals = new Map<string, WorkProposal>(); // FR-01.82
@@ -85,6 +87,8 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
     if (item.kind === "learning_fold") continue;
     const inSession = isDecidedInSession(item);
     if (item.state !== "open" && !inSession) continue;
+    const dailyBrake = dailyWakeBrake(item);
+    if (dailyBrake && Date.parse(dailyBrake.resumesAt) <= now) continue;
     const output = (item.kind === "output_approval" || item.kind === "assistant_approval" || item.kind === "assistant_rejection") && item.ref !== undefined && Object.hasOwn(outputs, item.ref) ? outputs[item.ref] : undefined;
     if (item.kind === "message" && item.ref !== undefined) messageRefs.set(itemId, item.ref);
     if (item.kind === "task_proposal" && item.answerSha256 !== undefined) proposals.set(itemId, { requestId: item.ref, answerSha256: item.answerSha256, reason: item.reason });
@@ -100,6 +104,7 @@ export async function assistantItems(c: Context, deps: AssistantItemsDeps): Prom
       assistantName: Object.hasOwn(assistants, item.assistant) ? assistants[item.assistant].name : item.assistant,
       at: item.at,
       reason: item.reason ?? null,
+      ...(dailyBrake ? { dailyWakeBrake: dailyBrake } : {}),
       outputName: output?.name ?? null,
       ...(output?.version ? { outputVersion: output.version } : {}),
       sessionTaskId: item.sessionTaskId ?? null,
