@@ -8,7 +8,7 @@ const MAX_WAIT = 200_000;
 let recordingOwner: symbol | undefined;
 const FORMATS = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/wav"];
 
-export function DictationControl({ active = true, onText, onStart, label = "message", editableTranscript = false, onPendingChange }: { active?: boolean; onText: (text: string) => void; onStart?: () => void; label?: string; editableTranscript?: boolean; onPendingChange?: (pending: boolean) => void }) {
+export function DictationControl({ active = true, onText, onStart, label = "message", editableTranscript = false, onPendingChange, canStart }: { active?: boolean; onText: (text: string) => void; onStart?: () => void; label?: string; editableTranscript?: boolean; onPendingChange?: (pending: boolean) => void; canStart?: () => boolean }) {
   const view = useDictationAvailability(active);
   const [state, setStateValue] = useState<"idle" | "requesting" | "recording" | "processing" | "failed">("idle");
   const pendingCallback = useRef(onPendingChange);
@@ -99,7 +99,7 @@ export function DictationControl({ active = true, onText, onStart, label = "mess
   }
 
   async function start() {
-    if (!view?.settings.enabled || !view.ready) return;
+    if (!active || !view?.settings.enabled || !view.ready || canStart?.() === false) return;
     if (recordingOwner) { setError("Finish the other recording first."); return; }
     recordingOwner = owner.current;
     const revision = view.revision;

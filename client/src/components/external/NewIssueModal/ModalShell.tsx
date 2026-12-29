@@ -52,6 +52,7 @@ export function ModalShell({
   action,
   palette,
   canSubmit,
+  submitting,
   error,
   onSubmit,
   children,
@@ -59,13 +60,19 @@ export function ModalShell({
   const widthClass = modeWidthClass(mode);
   const pendingFields = useRef(new Set<symbol>());
   const [dictationPending, setDictationPending] = useState(false);
+  const submitInFlight = useRef(false);
+  const [submitPending, setSubmitPending] = useState(false);
   const updatePending = useCallback((field: symbol, pending: boolean) => {
     if (pending) pendingFields.current.add(field); else pendingFields.current.delete(field);
     setDictationPending(pendingFields.current.size > 0);
   }, []);
-  const submit = (event: FormEvent, action: SubmitAction) => {
-    if (pendingFields.current.size || !canSubmit) { event.preventDefault(); return; }
-    void onSubmit(event, action);
+  const canStart = () => !submitting && !submitInFlight.current;
+  const submit = async (event: FormEvent, action: SubmitAction) => {
+    if (pendingFields.current.size || !canSubmit || !canStart()) { event.preventDefault(); return; }
+    submitInFlight.current = true;
+    setSubmitPending(true);
+    try { await onSubmit(event, action); }
+    finally { submitInFlight.current = false; setSubmitPending(false); }
   };
   return (
     <FormDialog
@@ -120,7 +127,7 @@ export function ModalShell({
       }
     >
       <form
-        onSubmit={(e) => submit(e, "launch")}
+        onSubmit={(e) => void submit(e, "launch")}
         data-testid="new-issue-modal-form"
         className="flex min-h-0 flex-1 flex-col"
       >
@@ -160,7 +167,7 @@ export function ModalShell({
             data-testid="new-issue-modal-body"
             className="max-h-full gap-4"
           >
-            <TaskDictationPending.Provider value={updatePending}>{children}</TaskDictationPending.Provider>
+            <TaskDictationPending.Provider value={{update:updatePending,submitting:submitting || submitPending,canStart}}>{children}</TaskDictationPending.Provider>
 
             {/* Helper-box — neutral in every mode (design check C2); the mode colour stays on the header icon. */}
             <div className="new-issue-note" data-testid="new-issue-note">
@@ -204,8 +211,8 @@ export function ModalShell({
           <button
             type="button"
             data-testid="new-issue-save-btn"
-            onClick={(e) => submit(e, "save")}
-            disabled={!canSubmit || dictationPending}
+            onClick={(e) => void submit(e, "save")}
+            disabled={!canSubmit || dictationPending || submitPending}
             className="sw-btn inline-flex items-center gap-1.5 rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-4 py-1.5 pointer-coarse:min-h-[44px] text-[13px] font-medium text-[var(--ink,#1c1917)] hover:bg-[var(--surface-form-sunken-strong,#d9d3cc)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Bookmark
@@ -218,7 +225,7 @@ export function ModalShell({
           <button
             type="submit"
             data-testid="new-issue-launch-btn"
-            disabled={!canSubmit || dictationPending}
+            disabled={!canSubmit || dictationPending || submitPending}
             className="sw-btn inline-flex items-center gap-1.5 rounded-[var(--radius-button,8px)] bg-[var(--color-primary,#6b5e56)] px-4 py-1.5 pointer-coarse:min-h-[44px] text-[13px] font-semibold text-white hover:bg-[var(--color-primary-hover,#5a4f48)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Launch

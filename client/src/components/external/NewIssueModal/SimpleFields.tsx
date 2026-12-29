@@ -72,7 +72,7 @@ export function TitleFieldFragment({
   setTitle: Dispatch<SetStateAction<string>>;
   showAutoHint?: boolean;
 }) {
-  const onPendingChange = useTaskDictationPending();
+  const recording = useTaskDictationPending();
   const dictation = useDictationInsertion<HTMLInputElement>(title, setTitle, 200, true);
   return (
     <FieldLabel
@@ -93,7 +93,7 @@ export function TitleFieldFragment({
           autoFocus
           required
         />
-        <DictationControl editableTranscript onPendingChange={onPendingChange} label="title" onStart={dictation.remember} onText={dictation.insert} />
+        <DictationControl editableTranscript {...recording} label="title" onStart={dictation.remember} onText={dictation.insert} />
       </div>
     </FieldLabel>
   );
@@ -119,7 +119,7 @@ export function DescriptionFieldFragment({
   runtime?: RuntimeValue;
 }) {
   const runtimeLabel = runtime === "codex" ? "Codex" : "Claude";
-  const onPendingChange = useTaskDictationPending();
+  const recording = useTaskDictationPending();
   const dictation = useDictationInsertion<HTMLTextAreaElement>(description, setDescription, DESCRIPTION_MAX_LENGTH);
   return (
     <FieldLabel
@@ -137,7 +137,7 @@ export function DescriptionFieldFragment({
           maxLength={DESCRIPTION_MAX_LENGTH}
           className="min-h-[108px] w-full resize-y rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-3 py-2 text-[13px] pointer-coarse:text-[16px] outline-none focus:border-[var(--color-primary,#6b5e56)]"
         />
-        <DictationControl editableTranscript onPendingChange={onPendingChange} label="description" onStart={dictation.remember} onText={dictation.insert} />
+        <DictationControl editableTranscript {...recording} label="description" onStart={dictation.remember} onText={dictation.insert} />
       </div>
     </FieldLabel>
   );
