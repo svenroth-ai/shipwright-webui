@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-29-sw-inbox",
+  "date": "2026-12-29",
+  "section": "Iterate - change: Inbox of 2.0 projects",
+  "title": "The Inbox lists the open product decisions of a 2.0 project, read only",
+  "context": "A 2.0 project names confirmations and findings that need a decision in its status export.",
+  "decision": "The existing question row and details show them; nothing can be answered here yet, and 2.0 triage rows start nothing.",
+  "consequences": "1.0 projects unchanged.",
+  "rationale": "Owner decision of 29 December 2026.",
+  "rejected": "A confirm button before server-side sw decide is designed.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}
