@@ -2986,6 +2986,37 @@
         "work": {
           "type": "object",
           "properties": {
+            "origin": {
+              "type": "object",
+              "properties": {
+                "conversationId": {
+                  "type": "string"
+                },
+                "requestId": {
+                  "type": "string"
+                },
+                "participants": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                  },
+                  "maxItems": 64
+                },
+                "contextId": {
+                  "type": "string"
+                },
+                "contextRevision": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "conversationId",
+                "requestId"
+              ],
+              "additionalProperties": false
+            },
             "revoked": {
               "const": true
             },
