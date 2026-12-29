@@ -52,8 +52,8 @@ describe("Shipwright 2.0 product decisions in the Inbox", () => {
 
   // @covers FR-01.04
   it("says so when the status cannot be read", () => {
-    expect(swProjectQuestions("p", { status: null, error: "boom" })).toMatchObject([{ failed: true, text: "boom" }]);
-    expect(swProjectQuestions("p", { status: null, error: null })).toEqual([]);
+    expect(swProjectQuestions("p", { status: null, error: "boom" })).toMatchObject([{ notice: "error", text: "boom" }]);
+    expect(swProjectQuestions("p", { status: null, error: null })).toMatchObject([{ notice: "loading" }]);
   });
 
   // @covers FR-01.04

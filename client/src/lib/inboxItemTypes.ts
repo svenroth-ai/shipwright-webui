@@ -124,8 +124,8 @@ export interface SwQuestionInboxItem extends InboxItemBase {
   refId: string;
   title: string;
   text: string;
-  /** The status could not be read: a notice, not a question. */
-  failed?: true;
+  /** A notice about the status read, not a question: it failed, or has not finished. */
+  notice?: "error" | "loading";
 }
 
 export type InboxItem =

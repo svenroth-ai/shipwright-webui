@@ -62,7 +62,6 @@ export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = 
       onOpen={onOpen}
       menuLabel={`Actions for ${model.title}`}
       actions={actions}
-      noMenu={actions.length === 0}
       leading={actions.filter((a) => a.id !== "dismiss").slice(0, 1).map((a) => a.id)}
       zone={
         task && model.answeredInTerminal ? (

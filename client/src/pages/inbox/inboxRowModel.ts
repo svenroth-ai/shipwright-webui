@@ -93,13 +93,18 @@ export function inboxRowModel(item: InboxItem): InboxRowModel {
       return textRow(item.promptText, "mono");
     case "sw_question":
       return {
-        filter: item.failed ? "notices" : "awaiting",
-        chip: item.failed ? { label: "error", tone: "error" } : { label: "decision", tone: "awaiting" },
+        filter: item.notice ? "notices" : "awaiting",
+        chip:
+          item.notice === "error"
+            ? { label: "error", tone: "error" }
+            : item.notice
+              ? { label: "notice", tone: "notice" }
+              : { label: "decision", tone: "awaiting" },
         title: item.title,
-        textLabel: item.failed ? "Status" : "Product decision",
+        textLabel: item.notice ? "Status" : "Product decision",
         refId: item.refId,
         text: item.text,
-        format: item.failed ? "plain" : "markdown",
+        format: item.notice ? "plain" : "markdown",
         asks: [],
         answeredInTerminal: false,
       };

@@ -17,8 +17,8 @@ export interface SwInboxEntry {
   refId: string;
   title: string;
   text: string;
-  /** The status could not be read: a notice, not a question. */
-  failed?: true;
+  /** A notice about the status read, not a question: it failed, or has not finished. */
+  notice?: "error" | "loading";
 }
 
 const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
@@ -35,7 +35,10 @@ export function swProjectQuestions(projectId: string, snapshot: SwSnapshot): SwI
   const out: SwInboxEntry[] = [];
   if (snapshot.error) {
     const title = "Shipwright 2.0 status cannot be read";
-    out.push({ ...entry(projectId, "status", "status", title, snapshot.error), failed: true });
+    out.push({ ...entry(projectId, "status", "status", title, snapshot.error), notice: "error" });
+  } else if (!snapshot.status) {
+    const title = "Reading the Shipwright 2.0 status…";
+    out.push({ ...entry(projectId, "status", "status", title, title), notice: "loading" });
   }
   for (const change of snapshot.status?.changes ?? []) {
     const card = obj((change as { confirmation?: unknown }).confirmation);

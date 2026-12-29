@@ -95,6 +95,10 @@ test.describe("1.0 services by Shipwright version", () => {
     const promote = await request.post(`/api/triage/${projectId}/promote`, { data: {} });
     expect(promote.status()).toBe(409);
     await page.screenshot({ path: "../.shipwright/runtime/triage-2-findings.png" });
+    await page.getByTestId("triage-item-unreadable:F-102.json-title").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByTestId("triage-fix-now")).toHaveCount(0);
+    await expect(page.getByTestId("triage-action-reason")).toHaveCount(0);
   });
 
   // @covers FR-01.04
