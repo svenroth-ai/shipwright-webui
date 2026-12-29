@@ -27,6 +27,9 @@ test.describe("1.0 services by Shipwright version", () => {
         { id: "F-101", state: "open", title: "Invented 2.0 finding", location: "app.py", source: "local",
           owner: null, needs_decision: true, rule: "R-1", first_seen: "2026-12-01T00:00:00+00:00",
           return_date: null, due: false },
+        { id: "F-103", state: "deferred", title: "Invented parked finding", location: "b.py", source: "local",
+          owner: null, needs_decision: false, rule: null, first_seen: "2026-12-02T00:00:00+00:00",
+          return_date: "2099-01-31", due: false },
         { file: "F-102.json", unavailable: "The record is not JSON." },
       ],
     };
@@ -53,8 +56,15 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByText("Left over from 1.0")).toHaveCount(0);
     await expect(page.getByTestId("triage-card-promote-F-101")).toBeDisabled();
     await expect(page.getByTestId("triage-card-dismiss-F-101")).toBeDisabled();
-    await expect(page.getByTestId("triage-severity-undefined")).toHaveCount(0);
+    await expect(page.getByTestId("triage-snooze-menu-F-101")).toBeDisabled();
+    await expect(page.locator('[data-testid^="triage-severity-"]:not([data-testid="triage-severity-legend"])')).toHaveCount(0);
+    const rows = (await (await request.get(`/api/triage/${projectId}`)).json()) as { items: Record<string, unknown>[] };
+    expect(rows.items.find((i) => i.id === "F-101")).toMatchObject({ severity: "", kind: "", suggestedDomain: "" });
+    expect(rows.items.find((i) => i.id === "F-103")).toMatchObject({ status: "snoozed", revisitAt: "2099-01-31" });
 
+    for (const action of ["dismiss", "snooze", "amend"]) {
+      expect((await request.post(`/api/triage/${projectId}/${action}`, { data: {} })).status(), action).toBe(409);
+    }
     const promote = await request.post(`/api/triage/${projectId}/promote`, { data: {} });
     expect(promote.status()).toBe(409);
     const compliance = await request.get(`/api/external/projects/${projectId}/compliance`);

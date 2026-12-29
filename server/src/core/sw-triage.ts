@@ -38,11 +38,14 @@ function row({ ts = new Date().toISOString(), revisitAt = null, revisitDue = fal
   };
 }
 
+const STATES = ["open", "deferred", "in_work"];
+
 function finding(value: unknown, index: number, evaluated: string | null): TriageItem {
   const f = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
   const file = text(f.file);
+  const day = evaluated ? `${evaluated}T00:00:00Z` : undefined;
   const id = text(f.id);
-  if (file || !id || !text(f.title)) {
+  if (file || !id || !text(f.title) || !STATES.includes(f.state as string)) {
     const name = file ?? id ?? `entry ${index + 1}`;
     return row({
       id: `unreadable:${name}`,
@@ -50,9 +53,12 @@ function finding(value: unknown, index: number, evaluated: string | null): Triag
       detail: text(f.unavailable) ?? "The record is not in the expected shape.",
       source: "record",
       status: "triage",
+      ts: day,
     });
   }
-  const parked = f.state === "deferred";
+  // A due park is back in the open list, as for 1.0 (core/triage-defer.ts).
+  const due = f.state === "deferred" && f.due === true;
+  const parked = f.state === "deferred" && !due;
   const owner = text(f.owner);
   const lines = [
     text(f.location) && `Location: ${text(f.location)}`,
@@ -60,7 +66,7 @@ function finding(value: unknown, index: number, evaluated: string | null): Triag
     f.needs_decision === true && "Needs a decision.",
     f.state === "in_work" && (owner ? `In work: ${owner}` : "In work."),
   ];
-  const seen = text(f.first_seen) ?? (evaluated ? `${evaluated}T00:00:00Z` : undefined);
+  const seen = text(f.first_seen) ?? day;
   return row({
     id,
     title: text(f.title) as string,
@@ -68,8 +74,8 @@ function finding(value: unknown, index: number, evaluated: string | null): Triag
     source: text(f.source) ?? "unknown",
     status: parked ? "snoozed" : "triage",
     ts: seen,
-    revisitAt: parked ? text(f.return_date) : null,
-    revisitDue: parked && f.due === true,
+    revisitAt: parked || due ? text(f.return_date) : null,
+    revisitDue: due,
   });
 }
 

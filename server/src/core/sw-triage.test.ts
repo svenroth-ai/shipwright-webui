@@ -29,27 +29,32 @@ describe("Shipwright 2.0 findings in Triage", () => {
       snapshot([
         entry({ needs_decision: true }),
         entry({ id: "F-2", state: "deferred", return_date: "2026-12-29", due: true }),
+        entry({ id: "F-4", state: "deferred", return_date: "2027-01-31" }),
         entry({ id: "F-3", state: "in_work", owner: "some-change", first_seen: undefined }),
       ]),
     );
     expect(rows.map((r) => [r.id, r.status, r.severity, r.kind])).toEqual([
       ["F-1", "triage", "", ""],
-      ["F-2", "snoozed", "", ""],
+      ["F-2", "triage", "", ""],
+      ["F-4", "snoozed", "", ""],
       ["F-3", "triage", "", ""],
     ]);
     expect(rows[0].detail).toBe("Location: a.py\nRule: R-1\nNeeds a decision.");
     expect(rows[1]).toMatchObject({ revisitAt: "2026-12-29", revisitDue: true });
-    expect(rows[2].detail).toContain("In work: some-change");
-    expect(rows[2].originalTs).toBe("2026-12-29T00:00:00Z");
+    expect(rows[2]).toMatchObject({ revisitAt: "2027-01-31", revisitDue: false });
+    expect(rows[3].detail).toContain("In work: some-change");
+    expect(rows[3].originalTs).toBe("2026-12-29T00:00:00Z");
   });
 
   // @covers FR-01.30
   it("shows an unreadable record as such", () => {
-    const rows = swTriageList(snapshot([{ file: "F-9.json", unavailable: "not JSON" }, 7]));
+    const rows = swTriageList(snapshot([{ file: "F-9.json", unavailable: "not JSON" }, 7, entry({ state: "closed" })]));
     expect(rows.map((r) => [r.title, r.detail])).toEqual([
       ["Unreadable record: F-9.json", "not JSON"],
       ["Unreadable record: entry 2", "The record is not in the expected shape."],
+      ["Unreadable record: F-1", "The record is not in the expected shape."],
     ]);
+    expect(rows[0].originalTs).toBe("2026-12-29T00:00:00Z");
   });
 
   // @covers FR-01.30

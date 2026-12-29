@@ -156,19 +156,22 @@ const PILL_TRIGGER =
 /** `iconOnly` = the pencil as a square button (the Triage rows put it beside the action buttons). */
 export function TriageQuickEdit({ projectId, item, iconOnly = false }: Props & { iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
+  // Shipwright 2.0 findings have no priority or domain to show.
+  const current = item.suggestedPriority ? `${item.suggestedPriority} · ${item.suggestedDomain}` : "";
+  const bare = iconOnly || !current;
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button
           type="button"
-          aria-label={`Edit title and severity (currently ${item.suggestedPriority} · ${item.suggestedDomain})`}
+          aria-label={current ? `Edit title and severity (currently ${current})` : "Edit title and severity"}
           title="Edit title and severity"
           onClick={(e) => e.stopPropagation()}
           data-testid={`triage-quick-edit-trigger-${item.id}`}
-          className={iconOnly ? ICON_TRIGGER : PILL_TRIGGER}
+          className={bare ? ICON_TRIGGER : PILL_TRIGGER}
         >
-          <Pencil size={iconOnly ? 14 : 11} className="shrink-0" />
-          {!iconOnly && <span className="truncate">{item.suggestedPriority} · {item.suggestedDomain}</span>}
+          <Pencil size={bare ? 14 : 11} className="shrink-0" />
+          {!bare && <span className="truncate">{current}</span>}
         </button>
       </Popover.Trigger>
       <Popover.Portal>

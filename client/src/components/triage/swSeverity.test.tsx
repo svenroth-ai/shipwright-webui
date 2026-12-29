@@ -2,6 +2,8 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { computeFacets } from "../../lib/triageFacets";
+import { sortEntries } from "../../lib/triageFilterSort";
+import { groupEntries } from "../../lib/triageGrouping";
 import type { TriageItem } from "../../lib/triageApi";
 import { SeverityBadge } from "./TriageBadgeUI";
 import { SeverityNumber } from "./TriageSeverityNumber";
@@ -23,5 +25,18 @@ describe("a finding without a severity", () => {
     expect(Object.keys(facets.severities)).toEqual([]);
     expect(Object.keys(facets.priorities)).toEqual([]);
     expect(Object.keys(facets.domains)).toEqual([]);
+  });
+
+  // @covers FR-01.30
+  it("sorts after P3 and groups under Unset", () => {
+    const entry = (id: string, suggestedPriority: string) => ({
+      projectId: "p",
+      item: { id, severity: none, suggestedPriority, title: id, ts: "2026-12-01T00:00:00Z", source: "local" } as unknown as TriageItem,
+    });
+    const all = [entry("none", ""), entry("p3", "P3")];
+    const sorted = sortEntries(all, { primary: { key: "priority", direction: "desc" }, secondary: { key: "modified", direction: "desc" } });
+    expect(sorted.map((e) => e.item.id)).toEqual(["p3", "none"]);
+    expect(groupEntries([all[0]], "priority", [], (v) => v)[0].label).toBe("Unset");
+    expect(groupEntries([all[0]], "severity", [], (v) => v)[0].label).toBe("Unset");
   });
 });
