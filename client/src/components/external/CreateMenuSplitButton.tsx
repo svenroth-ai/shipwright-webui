@@ -141,7 +141,8 @@ export function CreateMenuSplitButton({
                   key={a.id}
                   data-testid={`create-menu-item-${a.id}`}
                   onSelect={() => handoff.later(() => onSelect(a))}
-                  className="group flex cursor-pointer items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)]"
+                  disabled={a.disabled}
+                  className="data-[disabled]:cursor-default data-[disabled]:opacity-50 group flex cursor-pointer items-start gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)]"
                 >
                   <span
                     aria-hidden="true"

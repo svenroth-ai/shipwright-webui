@@ -31,6 +31,7 @@ import { UNASSIGNED_PROJECT_ID } from "../../lib/projectIds";
 import { OPEN_PALETTE_EVENT } from "../../lib/paletteBus";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutsSheet } from "./ShortcutsSheet";
+import { offeredActions } from "../../lib/createOffer";
 
 const RECENT_KEY = "webui.command.recent";
 const RECENT_CAP = 12;
@@ -83,7 +84,7 @@ export function CommandCenter() {
         projects: realProjects.map((p) => ({ id: p.id, name: p.name })),
         openProject: (projectId) =>
           openProjectLog(projectId, { setActiveProjectId, navigate }),
-        actions: (actionsQuery.data?.actions ?? []).map((a) => ({
+        actions: offeredActions(actionsQuery.data?.actions ?? []).filter((a) => !a.disabled).map((a) => ({
           id: a.id,
           label: a.label,
           description: a.description,

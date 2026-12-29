@@ -77,7 +77,7 @@ export function modeHeading(
   action: ActionDefinition | null,
 ): string {
   if (mode === "new-pipeline") return "New Pipeline";
-  if (mode === "new-iterate") return "New Iterate";
+  if (mode === "new-iterate") return action?.label === "New change" ? "New Change" : "New Iterate";
   if (mode === "new-plain") return "Plain Claude";
   if (mode === "generic") return action?.runtime_default ? action.label : action ? `New ${action.label}` : "New Action";
   return "New Task";

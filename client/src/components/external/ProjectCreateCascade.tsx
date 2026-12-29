@@ -39,6 +39,7 @@ import {
 import type { ActionDefinition } from "../../lib/externalApi";
 import type { Project } from "../../types";
 import { menuLayer } from "../../lib/menuLayer";
+import { offeredActions } from "../../lib/createOffer";
 
 export const SURFACE_CLS =
   "z-50 rounded-[var(--radius-button)] border border-[var(--color-border)] " +
@@ -87,7 +88,7 @@ export function ProjectActionsLoader({
     );
   }
 
-  const actions = (data?.actions ?? []).filter(filter ?? (() => true));
+  const actions = offeredActions(data?.actions ?? []).filter(filter ?? (() => true));
   if (actions.length === 0) {
     if (hideWhenEmpty) return null;
     return (
@@ -230,7 +231,8 @@ export function ProjectCreateMenu({
                               key={a.id}
                               data-testid={`create-menu-cascade-action-${p.id}-${a.id}`}
                               onSelect={() => handoff.later(() => onSelect(a, p.id))}
-                              className="flex cursor-pointer flex-col rounded-[6px] px-2.5 py-2 text-[13px] text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)]"
+                              disabled={a.disabled}
+                              className="data-[disabled]:cursor-default data-[disabled]:opacity-50 flex cursor-pointer flex-col rounded-[6px] px-2.5 py-2 text-[13px] text-[var(--color-text)] outline-none focus:bg-[var(--color-muted-bg)] hover:bg-[var(--color-muted-bg)]"
                             >
                               <span className="font-medium leading-tight">
                                 {a.label}

@@ -18,6 +18,8 @@ import type { ResolvedPreviewProfile } from "../../core/custom-profile-loader.js
 import type { PreviewProfile } from "../../core/preview-session-manager.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import { dryRunTemplate } from "./_helpers.js";
+import { swActions } from "../../core/sw-actions.js";
+import { isSwProject } from "../../core/sw-board.js";
 
 export function registerActionsGet(
   app: Hono,
@@ -119,7 +121,7 @@ export function registerActionsGet(
     }
 
     return c.json({
-      actions: actions.actions,
+      actions: isSwProject(project) ? swActions(actions.actions) : actions.actions,
       phases: actions.phases,
       defaults: actions.defaults,
       preview: {

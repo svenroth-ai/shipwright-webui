@@ -79,6 +79,7 @@ function ActionEntry({ action, testId, onClick }: { action: ActionDefinition; te
       lead={<Tile bg={v.bg} fg={v.fg}><Icon size={16} /></Tile>}
       label={action.label}
       sub={v.subtitle || action.description}
+      disabled={action.disabled}
       onClick={onClick}
     />
   );
