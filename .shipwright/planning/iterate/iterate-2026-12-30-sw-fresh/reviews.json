@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-30-sw-fresh",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T23:39:30.363786+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T23:39:33.104348+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T23:39:33.961603+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "server/src/index.ts:924`, `server/src/routes/projects.ts",
+          "line": 140,
+          "finding": "Priming runs asynchronously without waiting for the initial status read to complete. A user opening the board immediately after startup or saving a 2.0 project can still receive an empty snapshot. With multiple projects, serialized status reads further increase this window.",
+          "suggestion": "Coordinate initial board availability with completion of the first status read.  ### 2. Priming can bypass the mandatory refresh pause",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/core/sw-status-reader.ts",
+          "line": 232,
+          "finding": "prime()` unconditionally resets `readAfter` to zero. Saving an existing 2.0 project with its version explicitly included can trigger another status read immediately after the previous one finishes, violating the required minimum pause.",
+          "suggestion": "Preserve the cooldown for previously read projects and distinguish initial priming from subsequent refresh requests.  ### 3. Priming requests can be lost behind queued reads",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/core/sw-status-reader.ts",
+          "line": 233,
+          "finding": "prime()` returns when `current.running` is true, which includes queued reads. If an ordinary queued read subsequently expires because nobody has polled for 30 seconds, the priming request is lost entirely.",
+          "suggestion": "Attach the priming predicate to an existing queued entry so it remains eligible for execution.  ### 4. Tests miss the first-open acceptance criterion",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "server/src/core/sw-status-reader.test.ts",
+          "line": 131,
+          "finding": "The priming test checks the cached snapshot only after manually completing the background reads. It does not exercise startup or project saving followed immediately by opening the board, so the first finding would pass undetected.",
+          "suggestion": "Add integration coverage for both priming entry points and regression tests for repeated saves during cooldown and priming an already queued read.  Overall assessment: ship-with-fixes. The normal refresh interval is implemented correctly, but first-open readiness and priming lifecycle defects leave the acceptance criterion partially satisfied.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-29T23:39:32.510740+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] ### 1. Priming does not guarantee a populated board on first open\n\n- **Category:** spec\n- **Severity:** high\n- **File:** `server/src/index.ts:924`, `server/src/routes/projects.ts:140`\n- **Finding:** Priming runs asynchronously without waiting for the initial status read to complete. A user opening the board immediately after startup or saving a 2.0 project can still receive an empty snapshot. With multiple projects, serialized status reads further increase this window.\n- **Suggestion:** Coordinate initial board availability with completion of the first status read.\n\n### 2. Priming can bypass the mandatory refresh pause\n\n- **Category:** bug\n- **Severity:** medium\n- **File:** `server/src/core/sw-status-reader.ts:232`\n- **Finding:** `prime()` unconditionally resets `readAfter` to zero. Saving an existing 2.0 project with its version explicitly included can trigger another status read immediately after the previous one finishes, violating the required minimum pause.\n- **Suggestion:** Preserve the cooldown for previously read projects and distinguish initial priming from subsequent refresh requests.\n\n### 3. Priming requests can be lost behind queued reads\n\n- **Category:** bug\n- **Severity:** medium\n- **File:** `server/src/core/sw-status-reader.ts:233`\n- **Finding:** `prime()` returns when `current.running` is true, which includes queued reads. If an ordinary queued read subsequently expires because nobody has polled for 30 seconds, the priming request is lost entirely.\n- **Suggestion:** Attach the priming predicate to an existing queued entry so it remains eligible for execution.\n\n### 4. Tests miss the first-open acceptance criterion\n\n- **Category:** test\n- **Severity:** medium\n- **File:** `server/src/core/sw-status-reader.test.ts:131`\n- **Finding:** The priming test checks the cached snapshot only after manually completing the background reads. It does not exercise startup or project saving followed immediately by opening the board, so the first finding wou […truncated]",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T23:39:31.104243+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "f3098f1dc34437ffa3486fed1982edca63b29374",
+      "payload_sha256": "9c530056fde156b1892424253696edee99505dee5659b7528ef5fca9205240f1",
+      "payload_reviewed_commit": "f3098f1dc34437ffa3486fed1982edca63b29374"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T23:39:34.481656+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T23:39:35.072925+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
