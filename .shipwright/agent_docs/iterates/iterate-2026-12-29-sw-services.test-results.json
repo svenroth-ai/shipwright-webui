@@ -1,0 +1,93 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-29-sw-services",
+    "date": "2026-12-29",
+    "unit": {
+      "status": "passed",
+      "passed": 16393,
+      "skipped": 61,
+      "total": 16454
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 2,
+      "skipped": 0,
+      "total": 2
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Run config, compliance, intent report and design gate answer empty for 2.0; 1.0 reads as before",
+          "disposition": "tested",
+          "evidence": "sw-services.test.ts PASSED"
+        },
+        {
+          "behavior": "Inbox phase gates and Mission run files are skipped for 2.0",
+          "disposition": "tested",
+          "evidence": "sw-services.test.ts PASSED"
+        },
+        {
+          "behavior": "Triage lists nothing, counts skip 2.0 projects and writes are refused",
+          "disposition": "tested",
+          "evidence": "sw-services.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+        },
+        {
+          "behavior": "Codex completion check does not run for 2.0 and an old finding is dropped",
+          "disposition": "tested",
+          "evidence": "sw-services.test.ts PASSED; codex-task-observer.test.ts PASSED"
+        },
+        {
+          "behavior": "Work starts take no 1.0 triage card and a replay writes none",
+          "disposition": "tested",
+          "evidence": "route-targets.test.ts PASSED"
+        },
+        {
+          "behavior": "Parked triage rows of 2.0 are dropped from reminders",
+          "disposition": "tested",
+          "evidence": "sw-services.test.ts PASSED"
+        },
+        {
+          "behavior": "A master run is not built for 2.0",
+          "disposition": "tested",
+          "evidence": "sw-services.test.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 7,
+        "tested": 7,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services 129-shipwright-version",
+      "exit_code": 0,
+      "tests_run": 2,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-services\\.shipwright\\runs\\iterate-2026-12-29-sw-services\\surface_verification.log",
+      "timestamp": "2026-12-29T17:07:17.104Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-29-sw-services",
+    "commit": "0e9bbbfca5fc95a34cebc9ce2e56d6c1559b6826",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
