@@ -1,0 +1,78 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-29-sw-stop-rows",
+    "date": "2026-12-29",
+    "unit": {
+      "status": "passed",
+      "passed": 16425,
+      "skipped": 61,
+      "total": 16486
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 5,
+      "skipped": 0,
+      "total": 5
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "Every stopped change with a question appears as a read-only row",
+          "disposition": "tested",
+          "evidence": "sw-inbox.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+        },
+        {
+          "behavior": "The row says why it stopped and whether a decision answers it",
+          "disposition": "tested",
+          "evidence": "sw-inbox.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+        },
+        {
+          "behavior": "Only a stop that needs a decision counts as awaiting reply",
+          "disposition": "tested",
+          "evidence": "inboxRowModel.test.ts PASSED"
+        },
+        {
+          "behavior": "A malformed stop stays visible",
+          "disposition": "tested",
+          "evidence": "sw-inbox.test.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 4,
+        "tested": 4,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services",
+      "exit_code": 0,
+      "tests_run": 5,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-stop-rows\\.shipwright\\runs\\iterate-2026-12-29-sw-stop-rows\\surface_verification.log",
+      "timestamp": "2026-12-29T21:31:44.037Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-29-sw-stop-rows",
+    "commit": "614928147ffbfc926d17885cd6cf8890a4a742d0",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
