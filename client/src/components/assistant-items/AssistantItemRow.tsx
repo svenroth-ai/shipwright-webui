@@ -49,7 +49,7 @@ export function AssistantItemRow({ profile = false, item, onOpen, selected = fal
   const rejection = item.kind === "assistant_rejection";
   const action = useConfirmItemAction(item, decision, `inbox-assistant-item-reject-${key}`);
   const actions: RowAction[] = item.dailyWakeBrake
-    ? [{ id: "dismiss", label: "Dismiss", icon: <X size={18} />, disabled: blocked, onSelect: () => decision.decline("Dismissed daily wake notice", item.rev) }]
+    ? [{ id: "dismiss", label: "Dismiss", icon: <X size={18} />, disabled: blocked, onSelect: () => decision.approve(item.rev) }]
     : hasActions(item)
     ? [
         { id: "approve", label: approveLabel(item), icon: rejection ? <X size={18} /> : <Check size={18} />, tone: "strong", danger: rejection, disabled: blocked || !canApprove(item), onSelect: action.act },

@@ -164,17 +164,17 @@ for (const width of [390, 1440]) {
       const day = `${at.getFullYear()}-${String(at.getMonth()+1).padStart(2,"0")}-${String(at.getDate()).padStart(2,"0")}`;
       return { rev: 1, kind: "brake", assistant: "planner", at: at.toISOString(), state: "open", reason: `planner reached 100 wakes today (${day}); automatic starts pause until local midnight; eligible work stays pending` };
     };
-    doc.items = { active: daily(today), expired: daily(yesterday) };
+    doc.items = { active: { ...daily(today), ref: `wake-day:${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`, notice: true }, expired: daily(yesterday) };
     mkdirSync(LEADS_ROOT, { recursive: true });
     const file = path.join(LEADS_ROOT, LEADWRIGHT_STATE_FILE);
     writeFileSync(file, JSON.stringify(doc));
     try {
       await page.setViewportSize({ width, height: 860 });
-      await page.route("**/api/org/items/active/decline", async route => {
-        expect(route.request().postDataJSON()).toEqual({ rev: 1, reason: "Dismissed daily wake notice" });
-        doc.items.active.state = "declined";
+      await page.route("**/api/org/items/active/approve", async route => {
+        expect(route.request().postDataJSON()).toEqual({ rev: 1 });
+        doc.items.active.state = "approved";
         writeFileSync(file, JSON.stringify(doc));
-        await route.fulfill({ json: { id: "active", kind: "brake", state: "declined", result: null, outputStatus: null } });
+        await route.fulfill({ json: { id: "active", kind: "brake", state: "approved", result: null, outputStatus: null } });
       });
       await page.goto("/inbox");
       await expect(page.getByTestId("inbox-assistant-item-active")).toBeVisible();
@@ -183,11 +183,11 @@ for (const width of [390, 1440]) {
       await page.screenshot({ path: testInfo.outputPath("daily-wake-notice.png") });
       if (width < 600) {
         await page.getByTestId("inbox-row-active-more").click();
-        await page.screenshot({ path: testInfo.outputPath("daily-wake-dismiss.png") });
+        await page.screenshot({ path: testInfo.outputPath("daily-wake-dismiss.png"), animations: "disabled" });
         await page.getByTestId("inbox-row-active-menu-dismiss").click();
       } else {
         await page.getByTestId("inbox-assistant-item-active").hover();
-        await page.screenshot({ path: testInfo.outputPath("daily-wake-dismiss.png") });
+        await page.screenshot({ path: testInfo.outputPath("daily-wake-dismiss.png"), animations: "disabled" });
         await page.getByRole("button", {name:"Dismiss",exact:true}).click();
       }
       await expect(page.getByTestId("inbox-assistant-item-active")).toHaveCount(0);
