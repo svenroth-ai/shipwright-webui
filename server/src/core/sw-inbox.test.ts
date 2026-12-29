@@ -71,4 +71,34 @@ describe("Shipwright 2.0 product decisions in the Inbox", () => {
     expect(rows.every((r) => r.projectId === "sw")).toBe(true);
     expect([rows.length, reads]).toEqual([4, 1]);
   });
+  // @covers FR-01.04
+  it("lists every stopped change with its reason, whether or not a decision answers it", () => {
+    const stopped = (id: string, question: unknown) => ({ id, intent: "x", next_step: "stop", question });
+    const rows = swProjectQuestions("p", {
+      error: null,
+      status: {
+        schema_version: 1,
+        changes: [
+          stopped("limit", { question: "Three rejections.", answer_kind: "decision", unavailable: null,
+            decision: { id: "limit-answer", type: "engineering", affected: ["FR-1", "FR-2"] } }),
+          stopped("product", { question: "Which wording?", answer_kind: "decision", unavailable: null,
+            decision: { id: "product-answer", type: "product", affected: [] } }),
+          stopped("failed", { question: "The test step failed three times.", answer_kind: "resume",
+            decision: null, unavailable: null }),
+          stopped("blocked", { question: "Blocked.", answer_kind: "unavailable", decision: null,
+            unavailable: "Resolve the blocker first." }),
+          stopped("running", null),
+        ] as never,
+      },
+    });
+    expect(rows.map((r) => [r.refId, r.stop, r.title])).toEqual([
+      ["limit", "decision", "Three rejections."],
+      ["product", "product", "Which wording?"],
+      ["failed", "other", "The test step failed three times."],
+      ["blocked", "other", "Blocked."],
+    ]);
+    expect(rows[0].text).toBe("**Stopped:** Three rejections.\n\nIt needs a decision to continue.\n\nAffected: FR-1, FR-2");
+    expect(rows[2].text).toContain("It resumes without a decision.");
+    expect(rows[3].text).toContain("**Cannot be answered:** Resolve the blocker first.");
+  });
 });

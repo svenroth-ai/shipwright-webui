@@ -126,6 +126,8 @@ export interface SwQuestionInboxItem extends InboxItemBase {
   text: string;
   /** A notice about the status read, not a question: it failed, or has not finished. */
   notice?: "error" | "loading";
+  /** A stopped change: whether a decision answers it, and of which type. */
+  stop?: "product" | "decision" | "other";
 }
 
 export type InboxItem =
