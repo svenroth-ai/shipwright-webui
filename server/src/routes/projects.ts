@@ -17,6 +17,7 @@ import { projectDataDir } from "../core/project-data-dir.js";
 import { dataStatus, migrateProjectData } from "../core/project-data-migrate.js";
 import { clearActionsCacheForRecord } from "../core/project-actions-loader.js";
 import { hasSwEntry, hasValidVersionSetting } from "../core/shipwright-version.js";
+import { primeSwStatus } from "../core/sw-prime.js";
 
 export interface ProjectRouteDeps {
   existsSync: (path: string) => boolean;
@@ -98,6 +99,7 @@ export function createProjectRoutes(
       fsDeps.mkdirSync(body.path, { recursive: true });
     }
     const project = projectManager.create(body);
+    primeSwStatus(projectManager, project);
     if (fsDeps) {
       // Convenience file only: the project is already stored, so a failure here
       // must not turn the request into a 500 (a retry would duplicate it).
@@ -135,6 +137,8 @@ export function createProjectRoutes(
     }
     const updated = projectManager.update(c.req.param("id"), body);
     if (!updated) throw new AppError("Project not found", 404);
+    // Only a change of version or folder asks for an early read; a new name or colour does not.
+    if (body.settings?.shipwrightVersion === "2.0" || typeof body.path === "string") primeSwStatus(projectManager, updated);
     return c.json({ data: updated });
   });
 

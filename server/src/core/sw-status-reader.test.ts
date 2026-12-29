@@ -52,7 +52,7 @@ describe("status reader cache", () => {
   it("never waits, reads once at a time and keeps the last result when a later read fails", async () => {
     let time = 1000;
     const run = vi.fn().mockResolvedValueOnce(OK).mockRejectedValue(new Error("boom"));
-    const reader = createSwStatusReader({ run, now: () => time, ttlMs: 500 });
+    const reader = createSwStatusReader({ run, now: () => time, pauseMs: 500 });
     expect(reader.read("/p")).toEqual({ status: null, error: null });
     reader.read("/p");
     await flush();
@@ -71,11 +71,11 @@ describe("status reader cache", () => {
   });
 
   // @covers FR-01.01
-  it("reads projects one after another and waits longer after a slow read", async () => {
+  it("reads projects one after another", async () => {
     let time = 0;
     let release: (v: string) => void = () => {};
     const run = vi.fn((_cwd: string) => new Promise<string>((resolve) => (release = resolve)));
-    const reader = createSwStatusReader({ run, now: () => time, ttlMs: 10 });
+    const reader = createSwStatusReader({ run, now: () => time, pauseMs: 10 });
     reader.read("/a");
     reader.read("/b");
     await flush();
@@ -84,10 +84,6 @@ describe("status reader cache", () => {
     release(OK);
     await flush();
     expect(run.mock.calls.map((c) => c[0])).toEqual(["/a", "/b"]);
-    time = 3999;
-    reader.read("/a");
-    await flush();
-    expect(run).toHaveBeenCalledTimes(2);
   });
 
   // @covers FR-01.01
@@ -106,5 +102,48 @@ describe("status reader cache", () => {
     reader.read("/b");
     await flush();
     expect(run.mock.calls.map((x) => x[0])).toEqual(["/a", "/b"]);
+  });
+});
+
+describe("status reader pause and priming", () => {
+  // @covers FR-01.01
+  it("pauses 10 seconds after a quick read and as long as a slow one", async () => {
+    for (const [took, pause] of [[2_000, 10_000], [19_000, 19_000]]) {
+      let time = 100_000;
+      const run = vi.fn(async () => {
+        time += took;
+        return OK;
+      });
+      const reader = createSwStatusReader({ run, now: () => time });
+      reader.read("/p");
+      await flush();
+      time += pause - 1;
+      reader.read("/p");
+      await flush();
+      expect(run).toHaveBeenCalledTimes(1);
+      time += 1;
+      reader.read("/p");
+      await flush();
+      expect(run).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  // @covers FR-01.01
+  it("reads a primed project without a reader, after any wait, unless it is no longer wanted", async () => {
+    let time = 0;
+    let release: (v: string) => void = () => {};
+    const run = vi.fn((_cwd: string) => new Promise<string>((resolve) => (release = resolve)));
+    const reader = createSwStatusReader({ run, now: () => time });
+    reader.prime("/a", () => true);
+    reader.prime("/b", () => true);
+    reader.prime("/gone", () => false);
+    await flush();
+    time += 120_000;
+    release(OK);
+    await flush();
+    release(OK);
+    await flush();
+    expect(run.mock.calls.map((c) => c[0])).toEqual(["/a", "/b"]);
+    expect(reader.read("/a").status?.schema_version).toBe(1);
   });
 });

@@ -4,7 +4,7 @@
  * the files of Shipwright 2.0 itself; board, and later Inbox and Triage, take
  * what they need from this snapshot.
  *
- * The command takes tens of seconds on a large project, and the board polls
+ * The command takes many seconds on a large project, and the board polls
  * every few seconds, so `read()` never waits: it answers from the last result
  * and starts at most one refresh per project in the background.
  *
@@ -19,7 +19,9 @@ export const SW_STATUS_ARGS: readonly string[] = ["-m", "sw", "status", "--json"
 export const SW_STATUS_TIMEOUT_MS = 180_000;
 /** A queued read nobody asked about for this long is dropped, e.g. after a switch back to 1.0. */
 export const SW_STATUS_WANTED_MS = 30_000;
-/** Shortest pause after a finished read before the next one starts. */
+/** Shortest pause after a finished read; a slower read is followed by a pause as long as itself. */
+export const SW_STATUS_PAUSE_MS = 10_000;
+/** How long the other `sw` readers (core/sw-documents.ts) keep a result. */
 export const SW_STATUS_TTL_MS = 60_000;
 const MAX_OUTPUT_CHARS = 32 * 1024 * 1024;
 const MAX_REASON = 300;
@@ -168,55 +170,80 @@ export interface SwStatusReader {
   read(projectPath: string): SwSnapshot;
 }
 
+export interface SwStatusPrimer {
+  /**
+   * Starts a read before anyone asks, e.g. at server start. It waits its turn
+   * however long that takes, as long as `wanted` still says so.
+   */
+  prime(projectPath: string, wanted: () => boolean): void;
+}
+
 /**
  * Reads run one after another across projects. The pause before the next read of
  * a project grows with how long the last one took.
  */
 export function createSwStatusReader(
-  opts: { run?: SwRun; now?: () => number; ttlMs?: number } = {},
-): SwStatusReader {
+  opts: { run?: SwRun; now?: () => number; pauseMs?: number } = {},
+): SwStatusReader & SwStatusPrimer {
   const run = opts.run ?? ((cwd: string) => runSwStatus(cwd));
   const now = opts.now ?? Date.now;
-  const ttlMs = opts.ttlMs ?? SW_STATUS_TTL_MS;
-  const entries = new Map<string, SwSnapshot & { running: boolean; readAfter: number; askedAt: number }>();
+  const pauseMs = opts.pauseMs ?? SW_STATUS_PAUSE_MS;
+  type Entry = SwSnapshot & { running: boolean; readAfter: number; askedAt: number; wanted?: () => boolean };
+  const entries = new Map<string, Entry>();
   let queue: Promise<unknown> = Promise.resolve();
+
+  const entryFor = (projectPath: string): Entry => {
+    let entry = entries.get(projectPath);
+    if (!entry) {
+      entry = { status: null, error: null, running: false, readAfter: 0, askedAt: 0 };
+      entries.set(projectPath, entry);
+    }
+    return entry;
+  };
+  const schedule = (projectPath: string, current: Entry): void => {
+    if (current.running || now() < current.readAfter) return;
+    current.running = true;
+    queue = queue.then(async () => {
+      const started = now();
+      const wanted = current.wanted;
+      current.wanted = undefined;
+      // A primed read asks `wanted` alone; any other one needs a recent reader.
+      if (!(wanted ? wanted() : started - current.askedAt <= SW_STATUS_WANTED_MS)) {
+        current.running = false;
+        return;
+      }
+      try {
+        current.status = parseSwStatus(await run(projectPath));
+        current.error = null;
+      } catch (err) {
+        current.error = (err instanceof Error ? err.message : String(err)).slice(0, MAX_REASON);
+      }
+      current.running = false;
+      current.readAfter = now() + Math.max(pauseMs, now() - started);
+    });
+  };
 
   return {
     read(projectPath) {
-      let entry = entries.get(projectPath);
-      if (!entry) {
-        entry = { status: null, error: null, running: false, readAfter: 0, askedAt: 0 };
-        entries.set(projectPath, entry);
-      }
-      const current = entry;
+      const current = entryFor(projectPath);
       current.askedAt = now();
-      if (!current.running && now() >= current.readAfter) {
-        current.running = true;
-        queue = queue.then(async () => {
-          const started = now();
-          if (started - current.askedAt > SW_STATUS_WANTED_MS) {
-            current.running = false;
-            return;
-          }
-          try {
-            current.status = parseSwStatus(await run(projectPath));
-            current.error = null;
-          } catch (err) {
-            current.error = (err instanceof Error ? err.message : String(err)).slice(0, MAX_REASON);
-          }
-          current.running = false;
-          current.readAfter = now() + Math.max(ttlMs, 3 * (now() - started));
-        });
-      }
+      schedule(projectPath, current);
       return { status: current.status, error: current.error };
+    },
+    prime(projectPath, wanted) {
+      const current = entryFor(projectPath);
+      current.readAfter = 0;
+      if (current.running) return;
+      current.wanted = wanted;
+      schedule(projectPath, current);
     },
   };
 }
 
-let shared: SwStatusReader | null = null;
+let shared: (SwStatusReader & SwStatusPrimer) | null = null;
 
 /** One cache for every endpoint of this server. */
-export function getSharedSwStatusReader(): SwStatusReader {
+export function getSharedSwStatusReader(): SwStatusReader & SwStatusPrimer {
   shared ??= createSwStatusReader();
   return shared;
 }
