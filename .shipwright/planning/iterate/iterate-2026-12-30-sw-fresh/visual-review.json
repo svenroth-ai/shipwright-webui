@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-30-sw-fresh",
+    "revision": "ca93f33535fccee6ba099e6129e86c3e56aacde3a58912b6054654bd3ee03747",
+    "screens": [
+      {
+        "id": "board",
+        "route": "/",
+        "state": "Task Board with the cards of a 2.0 project",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "bf4526c653a9043f0f7ac6e79c3bfedb02fd385916476678b7f7b47abe79f2c3",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "4c161475c1fac71841785201604cfe633c9311efdffcf06fab83e0b5caa97146",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "triage",
+        "route": "/triage",
+        "state": "Triage, whose project filter now fetches no board cards",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "0dd224b0531fc3fcb2b1eaebd4c1aca57cd233f1556fe186068e7077e6dfb54e",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "0f9e23f13640cf8808e8fa689977146f07f9e1369a2c9c81d46c56c30b01de15",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "db8a41b5b0cc1d8dadcb2d273bd342ed440113f8bb3e9d849e23bd831d26a7fd",
+    "verdict": "approve",
+    "scope": "The visible client effect is the new wanted flag in useWithSwCards. Its only users are TaskBoardPage and ProjectFilterDropdown, which renders on the Board (counts on) and Triage (counts off). Both are captured populated at both widths with 0 console errors. The rest is server read timing with no markup change. The open filter menu is not captured; per code, Triage already hid its row counts. No designs are declared, so none were compared.",
+    "screens": {
+      "board": {
+        "desktop": {
+          "layout": "Toolbar, campaign row and three columns are clearly ordered at 1440. The 2.0 cards fill In progress (5) and Done (1), matching the filter's 6 tasks. The long title wraps to two lines; no clipping or horizontal overflow.",
+          "usability": "Card titles and status chips are legible on white cards. The primary New button is visible and prominent at top right, with search and terminal beside it. The empty Backlog column says none."
+        },
+        "phone": {
+          "layout": "Single column at 390 with the In progress tab selected. Counts 0, 5 and 1 match desktop. The longest card title is cut with an ellipsis after two lines; no horizontal overflow, and the last card clears the bottom bar.",
+          "usability": "Text and chips are legible. The primary plus button is at top right and in view, with the filter beside the tabs and the bottom navigation fully reachable."
+        }
+      },
+      "triage": {
+        "desktop": {
+          "layout": "Header, status chips, severity legend and the Demo Repo group with 2 items are well ordered; the counts agree with the header and sidebar badge. The filter reads All projects with no task count. No clipping or overflow. The two rows' age labels end at slightly different right edges, which is minor.",
+          "usability": "Item titles, ids and ages are legible on the dark panel. Project filter, grouping, sort and search are visible at the top. The parked-items hint is faint over the photo but readable, and is not touched by this change."
+        },
+        "phone": {
+          "layout": "Items stack in one group card at 390 with wrapped titles. The status chip row fades at the right edge as a scrollable strip; the page itself shows no horizontal overflow.",
+          "usability": "Titles, ids and the parked hint are legible. The All projects selector, search and filter buttons are visible in the top bar, the second item shows its action menu, and the bottom navigation is reachable."
+        }
+      }
+    }
+  }
+}
