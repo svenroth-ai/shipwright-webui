@@ -35,8 +35,11 @@ export function LogEntryList({
   projectId,
   intentReport,
   onOpenIntent,
+  sw,
 }: {
   projectId: string;
+  /** A Shipwright 2.0 project: nothing to grade or adopt. */
+  sw?: boolean;
   /** The project's intent report, when it has one (intent pyramid U9a): entries then show the CAPs and SCNs they touched. */
   intentReport?: IntentReport | null;
   /** Opens the intent view; the labels link to it. */
@@ -97,7 +100,7 @@ export function LogEntryList({
       <div className="sheet-body">
         {!hasRuns ? (
           <div className="sl-empty" data-testid="shipslog-logbook-empty">
-            No runs yet. Grade or adopt it to open the logbook.
+            {sw ? "No runs yet." : "No runs yet. Grade or adopt it to open the logbook."}
           </div>
         ) : (
           runs.map((run, i) => {

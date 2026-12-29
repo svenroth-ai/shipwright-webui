@@ -16,7 +16,12 @@ test.describe("1.0 services by Shipwright version", () => {
   /** A stand-in sw.py that prints a status export with these findings. */
   const writeStatus = (openFindings: unknown[], changes: unknown[] = []) => {
     const status = { schema_version: 1, changes, findings_evaluated_on: "2026-12-29", open_findings: openFindings };
-    writeFileSync(path.join(repo, "sw.py"), `print(${JSON.stringify(JSON.stringify(status))})\n`);
+    writeFileSync(path.join(repo, "sw.py"), [
+      "import sys",
+      `if sys.argv[1] == "grade": print('{"gradeable": false}')`,
+      `else: print(${JSON.stringify(JSON.stringify(status))})`,
+      "",
+    ].join("\n"));
   };
 
   test.beforeEach(async ({ request }) => {
@@ -56,6 +61,17 @@ test.describe("1.0 services by Shipwright version", () => {
     const compliance = await request.get(`/api/external/projects/${projectId}/compliance`);
     expect(await compliance.json()).toEqual({ status: "missing" });
     await page.screenshot({ path: "../.shipwright/runtime/triage-2.png" });
+  });
+
+  // @covers FR-01.59
+  test("offers no 1.0 grade tool for a 2.0 project in the gallery and says why it is ungraded", async ({ page, request }) => {
+    writeStatus([]);
+    await request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    await page.goto("/projects");
+    await expect(page.getByTestId(`projects-card-${projectId}-empty`)).toHaveText("No runs yet.");
+    await expect(page.getByTestId(`projects-gradeit-${projectId}`)).toHaveCount(0);
+    await page.goto(`/projects/${projectId}/log`);
+    await expect(page.getByTestId("captains-drawer")).toContainText("could not measure");
   });
 
   // @covers FR-01.30
@@ -121,15 +137,21 @@ test.describe("1.0 services by Shipwright version", () => {
   });
   // @covers FR-01.59
   test("lists and opens the documents of a 2.0 project in the Ship's Log", async ({ page, request }) => {
-    const catalogue = { schema_version: 1, unavailable: [], documents: [
+    const catalogue = { schema_version: 1, unavailable: [{ id: "capability:CAP-02", reason: "x" }], documents: [
       { id: "capability:CAP-01", group: "requirements", label: "Invented capability", date: "2026-12-01" },
       { id: "change:an-invented-change", group: "changes", label: "an-invented-change", date: "2026-12-02" },
       { id: "decisions", group: "decisions", label: "Decisions in force", date: "2026-12-02" },
       { id: "matrix", group: "compliance", label: "Traceability matrix", date: "2026-12-02" },
     ] };
+    const grade = { gradeable: true, grade: "B", score: 85, verdict: "Controlled, minor gaps.", reasons: [],
+      dimensions: [{ id: "test_health", name: "Test health", score: 1, reason: "3 of 3 tests passed." },
+        { id: "security", name: "Security", score: null, reason: "Not measured." }] };
     writeFileSync(path.join(repo, "sw.py"), [
       "import sys",
       `if "--documents" in sys.argv: print(${JSON.stringify(JSON.stringify(catalogue))})`,
+      `elif sys.argv[1] == "grade": print(${JSON.stringify(JSON.stringify(grade))})`,
+      `elif "--document=capability:CAP-02" in sys.argv:`,
+      `    print('{"step": "stop", "reason": "Invented reason for the gap"}'); sys.exit(2)`,
       'elif sys.argv[1] == "show": print("# Invented document text\\n\\nSee [the readme](README.md).")',
       `else: print(${JSON.stringify(JSON.stringify({ schema_version: 1, changes: [] }))})`,
       "",
@@ -148,10 +170,20 @@ test.describe("1.0 services by Shipwright version", () => {
     await page.getByTestId("shipslog-specs-tab-iterate").click();
     await expect(page.getByText("an-invented-change")).toBeVisible();
     await page.getByTestId("shipslog-specs-tab-requirements").click();
+    await expect(page.getByTestId("captains-drawer")).toHaveAttribute("data-graded", "true");
+    await expect(page.getByTestId("captains-drawer-eyebrow")).toContainText("why B · 85/100");
+    await expect(page.getByTestId("captains-drawer-sub-security")).toContainText("Unknown");
+    await expect(page.getByTestId("captains-drawer-sub-security").locator("i")).toHaveAttribute("style", /width: 0/);
+    await page.getByTestId("shipslog-promptbox-input").fill("An invented change");
+    await expect(page.getByTestId("shipslog-promptbox-plan")).toBeDisabled();
+    await page.getByTestId("shipslog-promptbox-input").press("Enter");
+    await expect(page.getByTestId("shipslog-plan-card")).toHaveCount(0);
+    await expect(page.getByTestId("shipslog-logbook-empty")).toHaveText("No runs yet.");
     await page.screenshot({ path: "../.shipwright/runtime/log-2.png" });
     await page.getByText("Invented capability").click();
     await expect(page.getByTestId("smart-viewer-modal").getByRole("heading", { name: "Invented document text" })).toBeVisible();
     await expect(page.getByTestId("smart-viewer-modal").getByRole("button", { name: /edit/i })).toHaveCount(0);
+    await expect(page.getByTestId("smart-viewer-modal-path")).toHaveText("Invented capability");
     // A relative link stays in the document: no project file is read, nothing becomes editable.
     writeFileSync(path.join(repo, "README.md"), "# A project file\n");
     await page.getByTestId("smart-viewer-modal").getByRole("link", { name: "the readme" }).click();
@@ -159,5 +191,8 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByTestId("smart-viewer-modal").getByRole("button", { name: /edit/i })).toHaveCount(0);
     await expect(page).toHaveURL(/\/log$/);
     await page.screenshot({ path: "../.shipwright/runtime/log-2-document.png" });
+    await page.getByTestId("smart-viewer-modal-close").click();
+    await page.getByText("CAP-02", { exact: true }).click();
+    await expect(page.getByTestId("smart-viewer-error")).toContainText("Invented reason for the gap");
   });
 });

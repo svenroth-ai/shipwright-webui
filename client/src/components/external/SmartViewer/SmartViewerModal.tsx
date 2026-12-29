@@ -26,9 +26,11 @@ interface Props {
   path: string;
   /** Outside-project file (V6): `path` is absolute, served by the session-file route. */
   sessionTaskId?: string;
+  /** Shown in the header instead of the path, for a document that has no file. */
+  title?: string;
 }
 
-export function SmartViewerModal({ open, onOpenChange, projectId, path, sessionTaskId }: Props) {
+export function SmartViewerModal({ open, onOpenChange, projectId, path, sessionTaskId, title }: Props) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -49,9 +51,9 @@ export function SmartViewerModal({ open, onOpenChange, projectId, path, sessionT
             <Dialog.Title
               className="min-w-0 flex-1 truncate font-mono text-[12px] text-[var(--color-text,#1a1a1a)]"
               data-testid="smart-viewer-modal-path"
-              title={path}
+              title={title ?? path}
             >
-              {path}
+              {title ?? path}
             </Dialog.Title>
             <Dialog.Close asChild>
               <button

@@ -81,10 +81,12 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
 
   const iterateAction = actions?.actions.find((a) => a.id === "new-iterate");
   const change = iterateAction?.label === "New change";
+  // Planning from here would start a 1.0 iterate (no 1.0 action on a 2.0 project).
+  const sw = project.settings?.shipwrightVersion === "2.0";
   const heading = change ? "New change · scoped plan" : "New iterate · scoped plan";
 
   function openPlan() {
-    if (brief.trim().length === 0) return;
+    if (sw || brief.trim().length === 0) return;
     // Back on the card of the pending brief: its answer counts again.
     if (sending.current) left.current = brief.trim() !== sentBrief.current;
     setError(null);
@@ -177,7 +179,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
         <button
           type="button"
           data-testid="shipslog-promptbox-plan"
-          disabled={brief.trim().length === 0}
+          disabled={sw || brief.trim().length === 0}
           onClick={openPlan}
           className="btn-primary sl-plan-btn"
         >

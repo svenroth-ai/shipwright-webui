@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-29-sw-grade",
+  "date": "2026-12-29",
+  "section": "Iterate - change: grade panel of 2.0 projects",
+  "title": "The grade of a 2.0 project comes from sw grade, and nothing 1.0 is offered beside it",
+  "context": "A 2.0 project has no 1.0 dashboard or run log.",
+  "decision": "The existing panel shows sw grade; run history is empty, planning and the grade tool are off.",
+  "consequences": "1.0 projects unchanged.",
+  "rationale": "Owner rule of 29 December 2026: no mix of 1.0 actions on 2.0 projects.",
+  "rejected": "Keeping 1.0 run history beside the 2.0 grade.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

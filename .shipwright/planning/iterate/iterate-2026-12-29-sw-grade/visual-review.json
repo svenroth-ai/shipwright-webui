@@ -1,0 +1,100 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-29-sw-grade",
+    "revision": "930a9de80ecf7b9df413457d021f2239be62ea36e6695959e38be5829157aa2e",
+    "screens": [
+      {
+        "id": "log-grade",
+        "route": "/projects/demo/log",
+        "state": "Ship's Log of a graded 2.0 project, details open",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "b03e0c6bea82b6fec530529495720dd551571eaa5db59c32b995957e84d87174",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "bf54c71d4f391697314898ed1d42d0d18a3f690318620a02bdf2631a0a1de3b7",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "log-planned",
+        "route": "/projects/demo/log",
+        "state": "a change typed, planning stays disabled",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "4f8d787fc2d262d9d4064b062558a3d66c6cdda109f067f92e45e529e1d56b10",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "60c40d090e8d498bd7e533474c5d6a299c3c5a045cc73231a94c6d66f7113fcd",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "log-document",
+        "route": "/projects/demo/log",
+        "state": "a 2.0 document open",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "bc8a846b41e58f122d856ee15d4ca8706f1222e9793a6ded77a2cee4d073282c",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "85c79b1a6c8b94818b5c51e77fd05d524264b985e7e85ebed213465b6e11c028",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "0a2658e2ec59e9d28241bdc5b274a8f0a2a9a686e26bb379f8e02ad77a0e0938",
+    "verdict": "approve",
+    "scope": "Covers grade panel, planning blocked with text typed, CAP-02 still listed, and a document named by its label. The opened unavailable document is NOT in this bundle: I judged it from log-2-unavailable.png (1280 px) and log-2-unavailable-phone.png, which the digest does not bind. Both show the CAP-02 title and the reason. Accepted because the capture gate refuses any console error (iterate_visual_evidence.py:46); the 502 cause is the author's statement.",
+    "screens": {
+      "log-grade": {
+        "desktop": {
+          "layout": "Grade ring, verdict and two dimension columns align in the existing panel; document lists sit at right. No clipping or horizontal overflow. CAP-02 is listed with a dash for its date.",
+          "usability": "B, 85/100 and the reasons are legible. Security shows an empty track, Unknown and Not measured, so no value is implied. Why a B? and Full control record are visible. Optional: the pale grey Unknown is faint, but Not measured below repeats it. Logbook shows No runs yet."
+        },
+        "phone": {
+          "layout": "Panel stacks in one column within 390 px: ring, bars, full-width toggle, dimensions, record button. No horizontal overflow; the logbook continues below the fold above the bottom bar.",
+          "usability": "Grade, score and reasons are readable; the toggle and Full control record are easy to reach. The Security track is empty with Not measured. The pale Unknown is faint here too, with the same readable text below it."
+        }
+      },
+      "log-planned": {
+        "desktop": {
+          "layout": "Collapsed grade panel, prompt box and logbook stack cleanly beside the document lists. No clipping or overflow, and no new visual element.",
+          "usability": "With Add a rate limit typed, Plan it keeps the faded disabled look, which proves the 2.0 block rather than the empty-prompt state. No text says why it is disabled; this follows the stated design rule. The header New button stays active; it is outside this criterion."
+        },
+        "phone": {
+          "layout": "Prompt text and full-width Plan it button stack inside the card; logbook and Specs follow in order. No horizontal overflow; the heading wraps to two lines cleanly.",
+          "usability": "The typed text is fully legible and Plan it is visible in the faded disabled look. The document lists are reached by scrolling; the Specs tabs are already in view."
+        }
+      },
+      "log-document": {
+        "desktop": {
+          "layout": "The existing viewer opens centred over the dimmed page; header, headings and list are well spaced. No clipping or overflow.",
+          "usability": "The header reads Invented capability, the row label, not an internal path. Text is legible, the close button is visible at top right, and no edit action is offered, as fits a read-only document."
+        },
+        "phone": {
+          "layout": "The viewer fits within 390 px with even margins; the paragraph wraps and nothing is cut off or scrolls sideways.",
+          "usability": "The row label is fully readable in the header and the close button is visible at top right. Body text is legible and no edit action is shown."
+        }
+      }
+    }
+  }
+}

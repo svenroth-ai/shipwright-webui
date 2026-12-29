@@ -176,6 +176,13 @@ export function ShipsLogDocumentsPanel({
           }}
           projectId={projectId}
           path={openPath}
+          title={
+            openPath.startsWith("sw-document:")
+              ? [bundle?.requirements, bundle?.iterateSpecs, bundle?.agentDocs, bundle?.compliance]
+                  .flatMap((rows) => rows ?? [])
+                  .find((row) => row.path === openPath)?.label
+              : undefined
+          }
         />
       )}
     </div>

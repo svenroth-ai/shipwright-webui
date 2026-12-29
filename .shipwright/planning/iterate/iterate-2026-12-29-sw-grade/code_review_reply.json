@@ -1,0 +1,42 @@
+{
+ "section": "iterate-2026-12-29-sw-grade",
+ "reviewed_commit": "f87b677cbf3318551367eb41f21b9997ed5c2025",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/external/ProjectLogCard.tsx",
+   "finding": "1.0 grade button and advice on 2.0 projects; fixed"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/shipslog/CaptainsDrawer.tsx",
+   "finding": "missing grade not explained for 2.0; fixed"
+  },
+  {
+   "severity": "low",
+   "category": "performance",
+   "file": "server/src/core/sw-documents.ts",
+   "finding": "failed grade run restarted per poll; fixed"
+  },
+  {
+   "severity": "low",
+   "category": "performance",
+   "file": "server/src/external/compliance/routes.ts",
+   "finding": "one grade process per 2.0 project in the gallery; accepted"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/shipslog/CaptainsDrawer.tsx",
+   "finding": "a failed HTTP request reads as still loading; accepted"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/core/sw-grade.ts",
+   "finding": "float noise can floor a percentage one point low; accepted"
+  }
+ ]
+}

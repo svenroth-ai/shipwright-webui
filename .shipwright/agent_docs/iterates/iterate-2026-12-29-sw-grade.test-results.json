@@ -1,0 +1,88 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-29-sw-grade",
+    "date": "2026-12-29",
+    "unit": {
+      "status": "passed",
+      "passed": 16422,
+      "skipped": 61,
+      "total": 16483
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 5,
+      "skipped": 0,
+      "total": 5
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "The panel shows the sw grade, unmeasured parts without a bar",
+          "disposition": "tested",
+          "evidence": "sw-grade.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+        },
+        {
+          "behavior": "Run history is empty for a 2.0 project",
+          "disposition": "tested",
+          "evidence": "sw-grade.test.ts PASSED"
+        },
+        {
+          "behavior": "Planning and the grade tool are off on 2.0",
+          "disposition": "tested",
+          "evidence": "132-shipwright-services.spec.ts PASSED"
+        },
+        {
+          "behavior": "An unavailable document stays listed and says why",
+          "disposition": "tested",
+          "evidence": "sw-grade.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+        },
+        {
+          "behavior": "The viewer header shows the row label",
+          "disposition": "tested",
+          "evidence": "132-shipwright-services.spec.ts PASSED"
+        },
+        {
+          "behavior": "A polled failure is kept a minute",
+          "disposition": "tested",
+          "evidence": "sw-grade.test.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 6,
+        "tested": 6,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services",
+      "exit_code": 0,
+      "tests_run": 5,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-grade\\.shipwright\\runs\\iterate-2026-12-29-sw-grade\\surface_verification.log",
+      "timestamp": "2026-12-29T20:46:51.762Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-29-sw-grade",
+    "commit": "77ca17f48202b421cab110b74ce25e3379645775",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}

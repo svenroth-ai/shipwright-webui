@@ -160,13 +160,13 @@ export default function ShipsLogPage() {
                   recognising this as a registered scroll owner (code-reviewer
                   LOW, this iterate). */}
               <div className="sl-main flex-1 overflow-y-auto min-h-0">
-                <CaptainsDrawer projectId={project.id} />
+                <CaptainsDrawer projectId={project.id} sw={project.settings?.shipwrightVersion === "2.0"} />
                 <div className="sl-next">
                   <div className="sl-lead">Start the next change — a new iterate on this project</div>
                   <ScopedIteratePromptbox key={project.id} project={project} />
                 </div>
                 <GraduationCard projectId={project.id} date={baselineDate} />
-                <LogEntryList projectId={project.id} intentReport={intentReport} onOpenIntent={() => setIntentOpen(true)} />
+                <LogEntryList sw={project.settings?.shipwrightVersion === "2.0"} projectId={project.id} intentReport={intentReport} onOpenIntent={() => setIntentOpen(true)} />
               </div>
               <ShipsLogDocumentsPanel projectId={project.id} query={query} onOpenIntent={() => setIntentOpen(true)} />
               {intentOpen ? <IntentReportDialog projectId={project.id} open onOpenChange={setIntentOpen} /> : null}

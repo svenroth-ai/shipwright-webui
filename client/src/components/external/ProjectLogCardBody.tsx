@@ -17,12 +17,15 @@ import { ProjectRunSparkline } from "./ProjectRunSparkline";
 import { useStandaloneView } from "../../lib/standaloneView";
 
 export function ProjectLogCardBody({
+  sw,
   projectId,
   model,
   runsError,
   runsKnown,
   taskCount,
 }: {
+  /** A Shipwright 2.0 project: nothing to grade or adopt. */
+  sw?: boolean;
   projectId: string;
   model: ProjectLogModel;
   runsError: boolean;
@@ -67,7 +70,7 @@ export function ProjectLogCardBody({
     }
     return (
       <div className="lc-empty" data-testid={`projects-card-${projectId}-empty`}>
-        {standalone ? "No runs yet." : "No runs yet. Grade or adopt it to open the logbook."}
+        {standalone || sw ? "No runs yet." : "No runs yet. Grade or adopt it to open the logbook."}
       </div>
     );
   }

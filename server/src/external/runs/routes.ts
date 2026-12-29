@@ -29,6 +29,7 @@ import {
   readRunData,
   type RunDataBundle,
 } from "../../core/run-data-join.js";
+import { isSwProject } from "../../core/sw-board.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 
 export interface RunsRouterDeps {
@@ -53,7 +54,7 @@ export function createRunsRouter(deps: RunsRouterDeps): Hono {
       readRunData(projectRoot, opts));
 
   /** Resolve the project or return the matching error Response. */
-  const resolve = (c: Context): { path: string } | Response => {
+  const resolve = (c: Context): { path: string; sw: boolean } | Response => {
     const projectId = c.req.param("projectId") ?? "";
     const project = getProjectById?.(projectId);
     if (!project) {
@@ -62,13 +63,17 @@ export function createRunsRouter(deps: RunsRouterDeps): Hono {
     if (!project.path) {
       return c.json({ error: "project_path_unavailable", projectId }, 400);
     }
-    return { path: project.path };
+    return { path: project.path, sw: isSwProject(project) };
   };
+
+  // A 2.0 project has no 1.0 run log; one left in the folder is stale.
+  const read = (r: { path: string; sw: boolean }, opts?: { runId?: string }): RunDataBundle =>
+    r.sw ? { runs: [], runCount: 0, gradeTrend: [], pipelinePhaseDurations: [], skippedLines: 0 } : reader(r.path, opts);
 
   app.get("/api/external/projects/:projectId/runs", (c) => {
     const r = resolve(c);
     if (r instanceof Response) return r;
-    const bundle = reader(r.path);
+    const bundle = read(r);
     return c.json({ status: "ok", ...bundle });
   });
 
@@ -76,7 +81,7 @@ export function createRunsRouter(deps: RunsRouterDeps): Hono {
     const r = resolve(c);
     if (r instanceof Response) return r;
     const runId = c.req.param("runId");
-    const bundle = reader(r.path, { runId });
+    const bundle = read(r, { runId });
     const run = bundle.runs.length > 0 ? bundle.runs[0] : null;
     return c.json({ status: "ok", run });
   });
@@ -84,7 +89,7 @@ export function createRunsRouter(deps: RunsRouterDeps): Hono {
   app.get("/api/external/projects/:projectId/grade-trend", (c) => {
     const r = resolve(c);
     if (r instanceof Response) return r;
-    const bundle = reader(r.path);
+    const bundle = read(r);
     return c.json({ status: "ok", gradeTrend: bundle.gradeTrend });
   });
 

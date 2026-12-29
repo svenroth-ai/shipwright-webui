@@ -27,7 +27,8 @@ function article(grade: string): string {
   return /^[AEF]/i.test(grade) ? "an" : "a";
 }
 
-export function CaptainsDrawer({ projectId }: { projectId: string }) {
+/** `sw`: a Shipwright 2.0 project, whose grade comes from `sw grade` and needs no dashboard. */
+export function CaptainsDrawer({ projectId, sw }: { projectId: string; sw?: boolean }) {
   const { data } = useProjectCompliance(projectId);
   // Which project the details are open for: switching project closes them.
   const [openFor, setOpenFor] = useState<string | null>(null);
@@ -42,8 +43,13 @@ export function CaptainsDrawer({ projectId }: { projectId: string }) {
       <div className="sheet sl-drawer" data-testid="captains-drawer" data-graded="false">
         <div className="sl-eyebrow">The captain&rsquo;s drawer</div>
         <p className="sl-drawer-none">
-          Not graded yet — the control grade appears once this project has a
-          compliance dashboard.
+          {!sw
+            ? "Not graded yet — the control grade appears once this project has a compliance dashboard."
+            : !data
+              ? "Reading the grade…"
+              : data.status === "invalid"
+                ? `The grade could not be read: ${data.reason}`
+                : "Not graded yet — Shipwright 2.0 could not measure any part of the grade."}
         </p>
       </div>
     );

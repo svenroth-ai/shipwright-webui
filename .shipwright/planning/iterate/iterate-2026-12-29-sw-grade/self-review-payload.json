@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec compliance",
+   "verdict": "pass",
+   "note": "the criterion is met"
+  },
+  {
+   "name": "Error handling",
+   "verdict": "pass",
+   "note": "a failed grade says why in the panel"
+  },
+  {
+   "name": "Security basics",
+   "verdict": "pass",
+   "note": "read only, fixed arguments"
+  },
+  {
+   "name": "Test quality",
+   "verdict": "pass",
+   "note": "unit, route and browser tests"
+  },
+  {
+   "name": "Performance basics",
+   "verdict": "pass",
+   "note": "one shared run per project; a polled failure is kept a minute"
+  },
+  {
+   "name": "Naming and structure",
+   "verdict": "pass",
+   "note": "one module, existing panel"
+  },
+  {
+   "name": "Affected boundaries",
+   "verdict": "pass",
+   "note": "compliance and runs routes follow the project version"
+  },
+  {
+   "name": "Unfinished work",
+   "verdict": "pass",
+   "note": "a failed request reads as still loading; accepted low"
+  }
+ ]
+}

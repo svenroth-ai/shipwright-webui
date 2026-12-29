@@ -5,6 +5,8 @@
  * Owns: GET /api/external/projects/:projectId/compliance
  *       GET /api/external/projects/:projectId/intent-report  (intent pyramid U9a)
  *
+ * For a Shipwright 2.0 project the grade comes from `sw grade` (core/sw-grade.ts).
+ *
  * WebUI never writes the dashboard (CLAUDE.md rule 12 spirit — the
  * shipwright-compliance plugin owns every mutation). No POST/PATCH/PUT/DELETE
  * handler exists; Hono 404s undeclared method-on-known-path.
@@ -37,11 +39,14 @@ import {
 } from "../../core/intent-report-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import { isSwProject } from "../../core/sw-board.js";
+import { getSharedSwDocuments, type SwDocuments } from "../../core/sw-documents.js";
+import { parseSwGrade, SW_GRADE_ARGS } from "../../core/sw-grade.js";
 
 export interface ComplianceRouterDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
   readCompliance?: (projectPath: string) => Promise<ComplianceReadResult>;
   readIntentReport?: (projectPath: string) => Promise<IntentReportReadResult>;
+  swDocuments?: Pick<SwDocuments, "read">;
 }
 
 export function createComplianceRouter(deps: ComplianceRouterDeps): Hono {
@@ -51,6 +56,14 @@ export function createComplianceRouter(deps: ComplianceRouterDeps): Hono {
     deps.readCompliance ?? ((p: string) => defaultReadCompliance(p));
   const intentReader =
     deps.readIntentReport ?? ((p: string) => defaultReadIntentReport(p));
+
+  const swGrade = async (projectPath: string): Promise<ComplianceReadResult> => {
+    try {
+      return parseSwGrade(await (deps.swDocuments ?? getSharedSwDocuments()).read(projectPath, SW_GRADE_ARGS, true));
+    } catch (err) {
+      return { status: "invalid", reason: (err as Error).message };
+    }
+  };
 
   app.get("/api/external/projects/:projectId/compliance", async (c) => {
     const projectId = c.req.param("projectId");
@@ -62,7 +75,7 @@ export function createComplianceRouter(deps: ComplianceRouterDeps): Hono {
       return c.json({ error: "project_path_unavailable", projectId }, 400);
     }
 
-    const result = isSwProject(project) ? { status: "missing" as const } : await reader(project.path);
+    const result = await (isSwProject(project) ? swGrade(project.path) : reader(project.path));
     if (result.status === "ok") {
       return c.json({ status: "ok", ...result.data });
     }
