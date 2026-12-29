@@ -84,7 +84,7 @@ export function ProjectFilterDropdown({
   const navigate = useNavigate();
   const { data: projects = [] } = useProjects();
   const { data: stored, isLoading: tasksLoading } = useExternalTasks();
-  const tasks = useWithSwCards(stored);
+  const tasks = useWithSwCards(stored, showCounts);
   const shared = useProjectFilter();
   const controlled = onChange !== undefined;
   const activeProjectId = controlled ? (value ?? null) : shared.activeProjectId;

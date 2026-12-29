@@ -12,11 +12,14 @@ import { useProjects } from "./useProjects";
 
 const NONE: ExternalTask[] = [];
 
-/** The stored tasks followed by the cards of the 2.0 projects. */
-export function useWithSwCards(stored: ExternalTask[] | undefined): ExternalTask[] {
+/**
+ * The stored tasks followed by the cards of the 2.0 projects. `wanted` is false
+ * where no card is shown or counted: asking makes the server read more often.
+ */
+export function useWithSwCards(stored: ExternalTask[] | undefined, wanted = true): ExternalTask[] {
   const { data: projects } = useProjects();
   const swIds = (projects ?? []).filter((p) => p.settings?.shipwrightVersion === "2.0").map((p) => p.id).join("\n");
-  const enabled = swIds !== "";
+  const enabled = wanted && swIds !== "";
   const { data: cards = NONE, error } = useQuery({
     queryKey: ["external-tasks-sw-cards"],
     queryFn: listSwCards,
