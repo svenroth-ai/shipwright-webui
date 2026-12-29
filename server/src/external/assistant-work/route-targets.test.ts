@@ -139,6 +139,27 @@ describe("a triage fix start", () => {
     expect((await h.post(arrange(fx, { kind: "fix" }))).json.started).toBe(true);
   });
 
+  // @covers FR-01.01
+  it("writes no triage card and takes no card or campaign once the project is set to 2.0", async () => {
+    writeCard(fx.project);
+    let version: "1.0" | "2.0" = "1.0";
+    const h = await harness(fx, { projects: () => [{ id: "p0", path: fx.project, settings: { shipwrightVersion: version } }] });
+    const body = arrange(fx, { kind: "fix" });
+    expect((await h.post(body)).json.started).toBe(true);
+    version = "2.0";
+    const again = await h.post(body);
+    expect(again.json.reused).toBe(true);
+    expect(h.promote).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.01
+  it("is refused for a triage card of a 2.0 project", async () => {
+    writeCard(fx.project);
+    const h = await harness(fx, { projects: () => [{ id: "p0", path: fx.project, settings: { shipwrightVersion: "2.0" } }] });
+    expect((await h.post(arrange(fx, { kind: "fix" }))).json.error).toBe("triage_unavailable");
+    expect(h.spawn).not.toHaveBeenCalled();
+  });
+
   const cards: [string, Record<string, unknown> | null, Scenario][] = [
     ["does not exist", null, {}],
     ["was dismissed", { status: "dismissed" }, {}],
