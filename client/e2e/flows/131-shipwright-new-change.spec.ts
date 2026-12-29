@@ -43,4 +43,18 @@ test.describe("Create menu by Shipwright version", () => {
     await expect(page.getByRole("dialog")).toContainText("New Change");
     await expect(page.getByRole("dialog")).not.toContainText("New Iterate");
   });
+
+  // @covers FR-01.01
+  test("keeps New pipeline unselectable in the narrow All Projects menu", async ({ page, request }) => {
+    await request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    await page.setViewportSize({ width: 700, height: 900 });
+    await page.goto("/?view=board");
+    await page.getByTestId("create-menu-cascade-trigger").click();
+    await page.getByTestId(`create-menu-cascade-project-${projectId}`).click();
+    const item = (id: string) => page.getByTestId(`create-menu-cascade-action-${projectId}-${id}`);
+    await expect(item("new-iterate")).toContainText("New change");
+    await expect(item("new-task")).toHaveCount(0);
+    await expect(item("new-pipeline")).toHaveAttribute("aria-disabled", "true");
+    await page.screenshot({ path: "../.shipwright/runtime/narrow-menu.png" });
+  });
 });
