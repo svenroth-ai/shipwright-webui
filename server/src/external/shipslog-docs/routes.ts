@@ -2,7 +2,7 @@
  * external/shipslog-docs/routes.ts — read-only observer surface for the
  * Ship's-Log Documents panel (iterate-2026-08-31-shipslog-documents-panel).
  *
- * Owns:
+ * Owns (a 2.0 project's lists come from `sw`, core/sw-documents.ts):
  *   GET /api/external/projects/:projectId/shipslog-docs
  *     200 { status:"ok", requirements, iterateSpecs, agentDocs, compliance }
  *     404 { error:"project_not_found", projectId }
@@ -16,12 +16,15 @@
 import { Hono, type Context } from "hono";
 
 import { readShipsLogDocs, type ShipsLogDocsBundle } from "../../core/shipslog-docs-reader.js";
+import { shipwrightVersionOf } from "../../core/shipwright-version.js";
+import { getSharedSwDocuments, type SwDocuments } from "../../core/sw-documents.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 
 export interface ShipsLogDocsRouterDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
   /** Defaults to the real fs-backed reader; tests inject a stub. */
   readShipsLogDocs?: (projectRoot: string) => Promise<ShipsLogDocsBundle>;
+  swDocuments?: SwDocuments;
 }
 
 export function createShipsLogDocsRouter(deps: ShipsLogDocsRouterDeps): Hono {
@@ -29,7 +32,7 @@ export function createShipsLogDocsRouter(deps: ShipsLogDocsRouterDeps): Hono {
   const { getProjectById } = deps;
   const reader = deps.readShipsLogDocs ?? readShipsLogDocs;
 
-  const resolve = (c: Context): { path: string } | Response => {
+  const resolve = (c: Context): { path: string; sw: boolean } | Response => {
     const projectId = c.req.param("projectId") ?? "";
     const project = getProjectById?.(projectId);
     if (!project) {
@@ -38,14 +41,19 @@ export function createShipsLogDocsRouter(deps: ShipsLogDocsRouterDeps): Hono {
     if (!project.path) {
       return c.json({ error: "project_path_unavailable", projectId }, 400);
     }
-    return { path: project.path };
+    return { path: project.path, sw: shipwrightVersionOf(project.settings) === "2.0" };
   };
 
   app.get("/api/external/projects/:projectId/shipslog-docs", async (c) => {
     const r = resolve(c);
     if (r instanceof Response) return r;
-    const bundle = await reader(r.path);
-    return c.json({ status: "ok", ...bundle });
+    if (!r.sw) return c.json({ status: "ok", ...(await reader(r.path)) });
+    try {
+      const bundle = await (deps.swDocuments ?? getSharedSwDocuments()).bundle(r.path);
+      return c.json({ status: "ok", ...bundle });
+    } catch (err) {
+      return c.json({ error: "sw_documents_failed", detail: (err as Error).message }, 502);
+    }
   });
 
   return app;
