@@ -70,13 +70,35 @@ export interface SwSnapshot {
 export type SwRun = (cwd: string) => Promise<string>;
 
 /** Runs the status command; rejects with a plain sentence. A timeout ends the whole process tree. */
-export async function runSwStatus(
+export function runSwStatus(
   cwd: string,
   spawn: CliChildSpawnFn = defaultCliChildSpawn,
   timeoutMs = SW_STATUS_TIMEOUT_MS,
 ): Promise<string> {
+  return runSw(cwd, SW_STATUS_ARGS, "status command", spawn, timeoutMs);
+}
+
+/** The reason of a `sw` stop, `{"step":"stop","reason":...}`; otherwise the last line of the output. */
+function failure(output: string): string | undefined {
+  const last = output.trim().split("\n").pop()?.trim();
+  try {
+    const reason = (JSON.parse(last ?? "") as { reason?: unknown }).reason;
+    return typeof reason === "string" ? reason : last;
+  } catch {
+    return last;
+  }
+}
+
+/** Runs one reading `sw` command in the project folder; `what` names it in the error sentence. */
+export async function runSw(
+  cwd: string,
+  args: readonly string[],
+  what: string,
+  spawn: CliChildSpawnFn,
+  timeoutMs: number,
+): Promise<string> {
   const python = process.platform === "win32" ? "python" : "python3";
-  const result = await spawn(python, [...SW_STATUS_ARGS], {
+  const result = await spawn(python, [...args], {
     cwd,
     timeoutMs,
     maxChars: MAX_OUTPUT_CHARS,
@@ -91,12 +113,11 @@ export async function runSwStatus(
     },
   });
   if (result.spawnError === "timeout") {
-    throw new Error(`The status command did not finish within ${timeoutMs / 1000} seconds.`);
+    throw new Error(`The ${what} did not finish within ${timeoutMs / 1000} seconds.`);
   }
   if (result.spawnError === "ENOENT") throw new Error(`Python was not found (${python}).`);
   if (result.spawnError || result.code !== 0) {
-    const last = (result.stderr || result.stdout).trim().split("\n").pop()?.trim();
-    throw new Error(last || "The status command failed.");
+    throw new Error(failure(result.stderr || result.stdout) || `The ${what} failed.`);
   }
   return result.stdout;
 }

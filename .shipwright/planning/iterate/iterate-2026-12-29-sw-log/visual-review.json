@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-29-sw-log",
+    "revision": "9226e13d99ff6fab68ce25ef173ca5c966ca6709d7abf934514f3d06b05fd8fb",
+    "screens": [
+      {
+        "id": "log-2",
+        "route": "/projects/demo/log",
+        "state": "Ship's Log documents of a 2.0 project",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "a7aff43dc87472a734a1696f398d94f0f583c2dea9b3cecddf9ebfceedba9457",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "4ddfeebd4344a730033aacb28abec77c8ff16cd9fb243a462d0548c77236bceb",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "log-2-document",
+        "route": "/projects/demo/log",
+        "state": "a 2.0 document open",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "f9937ff1d7850e42ada4322745c7bb779586df900d2dd445e132f5245fd632e7",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "b31f0cec68b9629135c2bde9024d6d769a125be91aa45fbdd3e172e8b292be6e",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "110c06aa634aef699632e43b33d06965cf9ea83bebca9d179d601386968b5fc8",
+    "verdict": "approve",
+    "scope": "The list and open-document states of FR-01.59 are shown at both widths; no designs exist. Not pictured: the Iterate tab with changes, and on phone the Agent docs and Compliance rows below the fold. Accepted because they use the same ShipsLogDocList rows seen here, and e2e flow 132 asserts the change row (its run was not checked). The unchanged 1.0 panel was not captured either. Reviewed from images, source and spec; no diff was supplied.",
+    "screens": {
+      "log-2": {
+        "desktop": {
+          "layout": "Specs, Agent docs and Compliance cards sit in the right column beside the logbook. Date, title and chevron align in every row. No clipping, overlap or horizontal overflow; no new visual element seen.",
+          "usability": "Requirements/Iterate tabs and all four document rows are legible and visible without scrolling; chevrons mark rows as openable. New and Open board stay visible in the header. Plan it is dimmed while its input is empty."
+        },
+        "phone": {
+          "layout": "Single column: drawer, next change, logbook, Specs, then Agent docs. Cards fit 390 px without horizontal overflow. Only the change input's placeholder is cut at the field edge. Agent docs rows and Compliance are below the captured fold.",
+          "usability": "The Specs tabs and the Invented capability row are legible and visible above the bottom navigation. The Agent docs heading at the fold signals more content. Reaching the lower rows by scrolling is not shown in the image."
+        }
+      },
+      "log-2-document": {
+        "desktop": {
+          "layout": "The existing viewer opens centred over a dimmed page. Heading, paragraph, section and list are rendered clearly, with no clipping or overflow.",
+          "usability": "Text is legible, close is visible top right, and no edit control appears, as required. Optional: the title shows the internal key sw-document:capability:CAP-01.md instead of the row label. The viewer always prints the path, so this is not blocking, but no such file exists."
+        },
+        "phone": {
+          "layout": "The viewer fits within 390 px with even margins. Body text wraps cleanly and nothing overflows horizontally. The header title is cut with an ellipsis before the close button.",
+          "usability": "Body is legible, close is visible and no edit control appears. Optional: the truncated title reads sw-document:capability:CAP-..., so the internal prefix uses the space and the document number is lost. The document's own heading still identifies it, so this is not blocking."
+        }
+      }
+    }
+  }
+}

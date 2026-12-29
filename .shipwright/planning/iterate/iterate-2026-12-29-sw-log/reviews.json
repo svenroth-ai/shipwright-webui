@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-29-sw-log",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T19:49:32.742752+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T19:49:33.937606+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/external/SmartViewer.tsx",
+          "line": null,
+          "finding": "relative links left the 2.0 document; fixed",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/external/SmartViewer.tsx",
+          "line": null,
+          "finding": "relative images show broken; accepted, sw serves no images",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-29T19:49:33.370755+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ec3f402fda3955880a959733abc1df86275074b8",
+      "payload_sha256": "2fd6c721774d717e86aae88c24a57bba1589206487d7181b874bd2e160b2e3f4",
+      "payload_reviewed_commit": "ec3f402fda3955880a959733abc1df86275074b8"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T19:49:34.203009+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "regression",
+          "file": "client/src/components/external/SmartViewer.tsx",
+          "line": 177,
+          "finding": "The edit restriction applies to every path beginning with `sw-documents/`, regardless of the project's Shipwright version. A real Markdown file under that directory in a 1.0 project loses its editing functionality, violating the unchanged-behavior criterion.",
+          "suggestion": "Apply the restriction only to catalogue-backed documents in 2.0 projects.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/core/sw-documents.ts",
+          "line": 102,
+          "finding": "Cache entries expire based on when execution starts. A slow command can remain in flight after its cache entry expires, allowing duplicate subprocesses. If the original command subsequently fails, its rejection handler deletes the newer command's cache entry.",
+          "suggestion": "Retain pending entries until execution settles, calculate expiration from completion, and delete failed entries only if they still reference the failing promise.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/132-shipwright-services.spec.ts",
+          "line": 123,
+          "finding": "The acceptance test never asserts that the changes list appears, stale 1.0 documents are excluded, or the 1.0 panel remains unchanged. An implementation violating these explicit acceptance criteria could pass.",
+          "suggestion": "Add assertions covering all three behaviors, including switching the fixture back to 1.0 and verifying its original document list.  Overall assessment: ship-with-fixes. The catalogue-backed listing and read-only viewer approach satisfy the central requirement, but the regression, cache race, and acceptance-test gaps should be addressed before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-29T19:49:33.659299+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] - **Category: regression**\n- **Severity: medium**\n- **File: client/src/components/external/SmartViewer.tsx:177**\n- **Finding:** The edit restriction applies to every path beginning with `sw-documents/`, regardless of the project's Shipwright version. A real Markdown file under that directory in a 1.0 project loses its editing functionality, violating the unchanged-behavior criterion.\n- **Suggestion:** Apply the restriction only to catalogue-backed documents in 2.0 projects.\n\n- **Category: bug**\n- **Severity: medium**\n- **File: server/src/core/sw-documents.ts:102**\n- **Finding:** Cache entries expire based on when execution starts. A slow command can remain in flight after its cache entry expires, allowing duplicate subprocesses. If the original command subsequently fails, its rejection handler deletes the newer command's cache entry.\n- **Suggestion:** Retain pending entries until execution settles, calculate expiration from completion, and delete failed entries only if they still reference the failing promise.\n\n- **Category: test**\n- **Severity: medium**\n- **File: client/e2e/flows/132-shipwright-services.spec.ts:123**\n- **Finding:** The acceptance test never asserts that the changes list appears, stale 1.0 documents are excluded, or the 1.0 panel remains unchanged. An implementation violating these explicit acceptance criteria could pass.\n- **Suggestion:** Add assertions covering all three behaviors, including switching the fixture back to 1.0 and verifying its original document list.\n\n**Overall assessment: ship-with-fixes.** The catalogue-backed listing and read-only viewer approach satisfy the central requirement, but the regression, cache race, and acceptance-test gaps should be addressed before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T19:49:33.062434+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ec3f402fda3955880a959733abc1df86275074b8",
+      "payload_sha256": "2da629777cda8095781685e64fb2b551e2e9b8ce613830e95aa46bddf30f2f37",
+      "payload_reviewed_commit": "ec3f402fda3955880a959733abc1df86275074b8",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "client/src/components/external/SmartViewer.tsx",
+              "line": null,
+              "finding": "a relative link left the 2.0 document and offered Edit; fixed — spec: plan.md goal: read only",
+              "suggestion": "plan.md goal: read only",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-29T19:49:32.053289+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"f9d59b59fcca218b608847a86b765215e8ab9b48\", \"spec_citations\": [{\"spec_ref\": \"plan.md goal: read only\", \"divergence\": \"a relative link left the 2.0 document and offered Edit; fixed\", \"diff_location\": \"client/src/components/external/SmartViewer.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-log\"}",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "f9d59b59fcca218b608847a86b765215e8ab9b48",
+          "payload_sha256": "b8fb8e5fab48fd45f4144a97ae9a498c878cca8a5550640cf871c0b1b5680b61",
+          "payload_reviewed_commit": "f9d59b59fcca218b608847a86b765215e8ab9b48",
+          "rejection_reply": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"f9d59b59fcca218b608847a86b765215e8ab9b48\", \"spec_citations\": [{\"spec_ref\": \"plan.md goal: read only\", \"divergence\": \"a relative link left the 2.0 document and offered Edit; fixed\", \"diff_location\": \"client/src/components/external/SmartViewer.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-log\"}"
+        }
+      ]
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T19:49:34.455903+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T19:49:34.700020+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

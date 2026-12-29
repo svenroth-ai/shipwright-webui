@@ -24,6 +24,8 @@ import { stat } from "node:fs/promises";
 import { extname, basename } from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
+import { shipwrightVersionOf } from "../../core/shipwright-version.js";
+import { getSharedSwDocuments, swDocId, type SwDocuments } from "../../core/sw-documents.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import {
   FILE_MAX_BYTES,
@@ -35,6 +37,7 @@ import { registerMarkdownWrite } from "./write.js";
 
 export interface FileRouterDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
+  swDocuments?: SwDocuments;
 }
 
 export function createFileRouter(deps: FileRouterDeps): Hono {
@@ -54,6 +57,21 @@ export function createFileRouter(deps: FileRouterDeps): Hono {
     const relpath = c.req.query("path");
     if (!relpath || relpath.length === 0) {
       return c.json({ error: "path_required" }, 400);
+    }
+    // A 2.0 project's Ship's Log rows name a catalogue ID, not a file (FR-01.60).
+    const documentId = shipwrightVersionOf(project.settings) === "2.0" ? swDocId(relpath) : null;
+    if (documentId !== null) {
+      let text: string | null;
+      try {
+        text = await (deps.swDocuments ?? getSharedSwDocuments()).text(project.path, documentId);
+      } catch (err) {
+        return c.json({ error: (err as Error).message }, 502);
+      }
+      if (text === null) return c.json({ error: "not_found", path: relpath }, 404);
+      c.header("Content-Type", "text/plain; charset=utf-8");
+      c.header("X-Content-Type-Options", "nosniff");
+      c.header("Cache-Control", "no-store");
+      return c.body(text);
     }
     const guard = pathGuard(project.path, relpath);
     if (!guard.ok) {

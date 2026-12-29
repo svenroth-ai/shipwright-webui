@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec compliance",
+   "verdict": "pass",
+   "note": "the criterion is met"
+  },
+  {
+   "name": "Error handling",
+   "verdict": "pass",
+   "note": "a stop is passed on as its reason; a failed read is tried again"
+  },
+  {
+   "name": "Security basics",
+   "verdict": "pass",
+   "note": "only a catalogue ID reaches the command, no shell, read only"
+  },
+  {
+   "name": "Test quality",
+   "verdict": "pass",
+   "note": "unit, route and browser tests"
+  },
+  {
+   "name": "Performance basics",
+   "verdict": "pass",
+   "note": "one cached run per project and document"
+  },
+  {
+   "name": "Naming and structure",
+   "verdict": "pass",
+   "note": "one module, existing rows and viewer"
+  },
+  {
+   "name": "Affected boundaries",
+   "verdict": "pass",
+   "note": "status reader shares the command runner; 1.0 paths unchanged"
+  },
+  {
+   "name": "Unfinished work",
+   "verdict": "pass",
+   "note": "relative links in 2.0 documents do nothing; images are not served"
+  }
+ ]
+}

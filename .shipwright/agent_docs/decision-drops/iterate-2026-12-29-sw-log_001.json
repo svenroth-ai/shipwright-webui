@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-29-sw-log",
+  "date": "2026-12-29",
+  "section": "Iterate - change: Ship's Log documents of 2.0 projects",
+  "title": "The Documents panel of a 2.0 project reads the sw document catalogue",
+  "context": "1.0 documents left in a 2.0 project are stale.",
+  "decision": "The same tabs and viewer show the catalogue; a row names a catalogue ID, read through sw show.",
+  "consequences": "Read only; 1.0 unchanged.",
+  "rationale": "Owner decision of 29 December 2026.",
+  "rejected": "Reading 2.0 files directly; a new document view.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

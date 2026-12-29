@@ -119,4 +119,45 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByTestId(`inbox-open-task-swq:${projectId}:change:invented-change`)).toHaveCount(0);
     await page.screenshot({ path: "../.shipwright/runtime/inbox-2-detail.png" });
   });
+  // @covers FR-01.59
+  test("lists and opens the documents of a 2.0 project in the Ship's Log", async ({ page, request }) => {
+    const catalogue = { schema_version: 1, unavailable: [], documents: [
+      { id: "capability:CAP-01", group: "requirements", label: "Invented capability", date: "2026-12-01" },
+      { id: "change:an-invented-change", group: "changes", label: "an-invented-change", date: "2026-12-02" },
+      { id: "decisions", group: "decisions", label: "Decisions in force", date: "2026-12-02" },
+      { id: "matrix", group: "compliance", label: "Traceability matrix", date: "2026-12-02" },
+    ] };
+    writeFileSync(path.join(repo, "sw.py"), [
+      "import sys",
+      `if "--documents" in sys.argv: print(${JSON.stringify(JSON.stringify(catalogue))})`,
+      'elif sys.argv[1] == "show": print("# Invented document text\\n\\nSee [the readme](README.md).")',
+      `else: print(${JSON.stringify(JSON.stringify({ schema_version: 1, changes: [] }))})`,
+      "",
+    ].join("\n"));
+    mkdirSync(path.join(repo, ".shipwright", "compliance"), { recursive: true });
+    writeFileSync(path.join(repo, ".shipwright", "compliance", "sbom.md"), "# Old inventory\n");
+    await page.goto(`/projects/${projectId}/log`);
+    await expect(page.getByText("SBOM")).toBeVisible();
+
+    await request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    await page.reload();
+    await expect(page.getByText("Invented capability")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Decisions in force")).toBeVisible();
+    await expect(page.getByText("Traceability matrix")).toBeVisible();
+    await expect(page.getByText("SBOM")).toHaveCount(0);
+    await page.getByTestId("shipslog-specs-tab-iterate").click();
+    await expect(page.getByText("an-invented-change")).toBeVisible();
+    await page.getByTestId("shipslog-specs-tab-requirements").click();
+    await page.screenshot({ path: "../.shipwright/runtime/log-2.png" });
+    await page.getByText("Invented capability").click();
+    await expect(page.getByTestId("smart-viewer-modal").getByRole("heading", { name: "Invented document text" })).toBeVisible();
+    await expect(page.getByTestId("smart-viewer-modal").getByRole("button", { name: /edit/i })).toHaveCount(0);
+    // A relative link stays in the document: no project file is read, nothing becomes editable.
+    writeFileSync(path.join(repo, "README.md"), "# A project file\n");
+    await page.getByTestId("smart-viewer-modal").getByRole("link", { name: "the readme" }).click();
+    await expect(page.getByTestId("smart-viewer-modal").getByRole("heading", { name: "Invented document text" })).toBeVisible();
+    await expect(page.getByTestId("smart-viewer-modal").getByRole("button", { name: /edit/i })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/log$/);
+    await page.screenshot({ path: "../.shipwright/runtime/log-2-document.png" });
+  });
 });
