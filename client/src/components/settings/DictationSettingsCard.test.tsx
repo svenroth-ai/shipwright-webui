@@ -21,3 +21,13 @@ it("preserves unsaved settings on a readiness check and saves a correction expli
  await screen.findByText("Saved.");
  expect(get.mock.calls.find(([,opts])=>opts?.method==="PUT")?.[1]?.body).toContain('"from":"ship right","to":"Shipwright"');
 });
+
+// @covers FR-01.86
+it("distinguishes a ready provider from unavailable browser microphone capture",async()=>{
+  vi.stubGlobal("isSecureContext",false);
+  vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({data:{settings:{...form,enabled:true},ready:true,issue:null,revision:"r2"}}))));
+  render(<DictationSettingsCard active/>);
+  await screen.findByText("Saved settings: provider ready, microphone unavailable in this browser.");
+  expect(screen.getByText("Microphone recording requires HTTPS or a localhost connection.")).toBeVisible();
+  expect(screen.queryByText("Saved settings: ready to dictate.")).toBeNull();
+});

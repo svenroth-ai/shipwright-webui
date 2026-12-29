@@ -20,6 +20,8 @@ export interface DictationView {
 const endpoint = "/api/settings/dictation";
 let current: DictationView | null = null;
 let pending: Promise<DictationView> | undefined;
+let lastIntentCheck = Number.NEGATIVE_INFINITY;
+let lastInputAt = Number.NEGATIVE_INFINITY;
 const listeners = new Set<() => void>();
 function publish(view: DictationView | null) {
   current = view;
@@ -51,14 +53,63 @@ export async function saveDictation(settings: DictationSettings): Promise<Dictat
   return view;
 }
 export const canRecordDictation = () => typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia && window.isSecureContext;
+let activeViews = 0;
+let removeAvailabilityEvents: (() => void) | undefined;
+
+function subscribeAvailability() {
+  const refresh = () => { if (canRecordDictation()) void refreshDictation().catch(() => undefined); };
+  if (++activeViews === 1) {
+    const visible = () => { if (document.visibilityState === "visible") refresh(); };
+    let intentTimer: ReturnType<typeof setTimeout> | undefined;
+    const checkIntent = () => {
+      if ((current?.settings.enabled && current.ready) || !canRecordDictation()) return;
+      const remaining = 2000 - (Date.now() - lastIntentCheck);
+      if (remaining > 0) {
+        intentTimer ??= setTimeout(() => { intentTimer = undefined; checkIntent(); }, remaining);
+        return;
+      }
+      lastIntentCheck = Date.now();
+      refresh();
+    };
+    const intent = (event: Event) => {
+      // A different device may enable dictation while this chat remains open.
+      // Only an unavailable control needs an on-interaction readiness check.
+      if (current?.settings.enabled && current.ready) return;
+      if (!(event.target instanceof Element) || !event.target.closest(".chat-composer, .task-dictation-field")) return;
+      if (event.type === "input") {
+        const now = Date.now();
+        const newBurst = now - lastInputAt >= 2000;
+        lastInputAt = now;
+        if (!newBurst) return;
+      }
+      checkIntent();
+    };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", visible);
+    const intentEvents = ["pointerover", "pointerdown", "focusin", "input"];
+    for (const type of intentEvents) document.addEventListener(type, intent);
+    removeAvailabilityEvents = () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", visible);
+      for (const type of intentEvents) document.removeEventListener(type, intent);
+      clearTimeout(intentTimer);
+    };
+  }
+  refresh();
+  return () => {
+    if (--activeViews === 0) {
+      removeAvailabilityEvents?.();
+      removeAvailabilityEvents = undefined;
+    }
+  };
+}
+
 export function useDictationAvailability(active: boolean): DictationView | null {
   const view = useSyncExternalStore(subscribe, () => current, () => null);
   useEffect(() => {
-    if (!active || !canRecordDictation()) return;
-    const refresh = () => { void refreshDictation().catch(() => undefined); };
-    refresh();
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    if (active) return subscribeAvailability();
   }, [active]);
   return view;
 }

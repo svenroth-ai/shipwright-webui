@@ -10,6 +10,8 @@
  */
 
 import type { Dispatch, SetStateAction } from "react";
+import { useDictationInsertion } from "../../common/useDictationInsertion";
+import { DictationControl } from "../../common/DictationControl";
 
 import { AutonomyToggle, type AutonomyValue } from "../AutonomyToggle";
 import { RuntimeToggle, type RuntimeAvailability, type RuntimeValue } from "../RuntimeToggle";
@@ -18,6 +20,7 @@ import type { Project } from "../../../types";
 
 import { WrappedSelect } from "../../common/WrappedSelect";
 import { FieldLabel } from "./FieldLabel";
+import { useTaskDictationPending } from "./TaskDictationPending";
 
 export function ProjectFieldFragment({
   scopedProject,
@@ -69,22 +72,29 @@ export function TitleFieldFragment({
   setTitle: Dispatch<SetStateAction<string>>;
   showAutoHint?: boolean;
 }) {
+  const recording = useTaskDictationPending();
+  const dictation = useDictationInsertion<HTMLInputElement>(title, setTitle, 200, true);
   return (
     <FieldLabel
       label="Title"
       required
       hint={showAutoHint ? "auto-detects phase" : undefined}
     >
-      <input
-        type="text"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        data-testid="new-issue-title-input"
-        placeholder="e.g. Fix login redirect bug"
-        className="w-full rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-3 py-2 text-[13px] pointer-coarse:text-[16px] outline-none focus:border-[var(--color-primary,#6b5e56)]"
-        autoFocus
-        required
-      />
+      <div className="task-dictation-field">
+        <input
+          ref={dictation.field}
+          aria-label="Title"
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          data-testid="new-issue-title-input"
+          placeholder="e.g. Fix login redirect bug"
+          className="w-full rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-3 py-2 text-[13px] pointer-coarse:text-[16px] outline-none focus:border-[var(--color-primary,#6b5e56)]"
+          autoFocus
+          required
+        />
+        <DictationControl editableTranscript {...recording} label="title" onStart={dictation.remember} onText={dictation.insert} />
+      </div>
     </FieldLabel>
   );
 }
@@ -109,19 +119,26 @@ export function DescriptionFieldFragment({
   runtime?: RuntimeValue;
 }) {
   const runtimeLabel = runtime === "codex" ? "Codex" : "Claude";
+  const recording = useTaskDictationPending();
+  const dictation = useDictationInsertion<HTMLTextAreaElement>(description, setDescription, DESCRIPTION_MAX_LENGTH);
   return (
     <FieldLabel
       label="Description"
       hint={`optional — becomes the first prompt ${runtimeLabel} sees · ${description.length}/${DESCRIPTION_MAX_LENGTH}`}
     >
-      <textarea
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        data-testid="new-issue-description-input"
-        placeholder="What needs to be done? Link files, paste errors, reference FRs…"
-        maxLength={DESCRIPTION_MAX_LENGTH}
-        className="min-h-[108px] w-full resize-y rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-3 py-2 text-[13px] pointer-coarse:text-[16px] outline-none focus:border-[var(--color-primary,#6b5e56)]"
-      />
+      <div className="task-dictation-field">
+        <textarea
+          ref={dictation.field}
+          aria-label="Description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          data-testid="new-issue-description-input"
+          placeholder="What needs to be done? Link files, paste errors, reference FRs…"
+          maxLength={DESCRIPTION_MAX_LENGTH}
+          className="min-h-[108px] w-full resize-y rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-3 py-2 text-[13px] pointer-coarse:text-[16px] outline-none focus:border-[var(--color-primary,#6b5e56)]"
+        />
+        <DictationControl editableTranscript {...recording} label="description" onStart={dictation.remember} onText={dictation.insert} />
+      </div>
     </FieldLabel>
   );
 }

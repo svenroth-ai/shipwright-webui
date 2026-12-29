@@ -80,8 +80,8 @@ export function DictationSettingsCard({ active }: { active: boolean }) {
         <button type="button" className="btn-outline self-start" disabled={form.corrections.length >= 100} onClick={() => field("corrections", [...form.corrections, {from:"",to:""}])}>+ Add correction</button>
       </div>
       <div className="settings-surface"><div className="flex flex-col gap-3">
-      {view?.settings.enabled && <p role="status">{view.ready ? "Saved settings: ready to dictate." : view.issue ?? "Dictation is unavailable."}</p>}
-      {!canRecordDictation() && <p role="status">This browser does not currently offer secure microphone recording. Use HTTPS or the local address and a supported browser.</p>}
+      {view?.settings.enabled && <p role="status">{view.ready ? (canRecordDictation() ? "Saved settings: ready to dictate." : "Saved settings: provider ready, microphone unavailable in this browser.") : view.issue ?? "Dictation is unavailable."}</p>}
+      {!canRecordDictation() && <p role="status">{!window.isSecureContext ? "Microphone recording requires HTTPS or a localhost connection." : "This browser does not currently support microphone recording. Try a supported browser."}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn-primary" disabled={busy} onClick={() => { void save(); }}>Save settings</button>
         <button type="button" className="btn-outline" disabled={busy} onClick={() => { void load(); }}>Check again</button>

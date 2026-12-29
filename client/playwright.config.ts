@@ -91,6 +91,8 @@ export default defineConfig({
     serviceWorkers: 'block',
   },
   projects: [
+    // Browser coverage for shared dictation; the test itself supplies synthetic media.
+    { name: 'dictation-webkit', use: { ...devices['Desktop Safari'], permissions: [] }, testMatch: /dictation\.spec\.ts$/ },
     // Desktop project runs every spec EXCEPT the phone spec (which needs a
     // coarse/touch device — see plan-review C1, iterate phone-responsive-view),
     // the schema-isolated pair, the visual suite, and the quarantine list.
