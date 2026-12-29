@@ -33,6 +33,7 @@ const STATUS_CLASSES: Record<TriageStatus, string> = {
 
 /** `spelled` = "High severity", for the details where no column header says what it is. */
 export function SeverityBadge({ severity, spelled = false }: { severity: TriageSeverity; spelled?: boolean }) {
+  if (!severity) return null; // no severity (Shipwright 2.0 findings)
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold capitalize border ${SEVERITY_CLASSES[severity]}`}

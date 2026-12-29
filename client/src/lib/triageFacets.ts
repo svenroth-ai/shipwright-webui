@@ -16,7 +16,7 @@ export interface Facets {
 }
 
 function bump(rec: Record<string, number>, key: string): void {
-  rec[key] = (rec[key] ?? 0) + 1;
+  if (key) rec[key] = (rec[key] ?? 0) + 1; // an unknown value offers no filter option
 }
 
 export function computeFacets(entries: readonly TriageEntry[]): Facets {

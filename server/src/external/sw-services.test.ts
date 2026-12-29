@@ -92,13 +92,17 @@ describe("legacy readers follow the project version", () => {
   // @covers FR-01.30
   it("lists no triage rows and refuses triage writes for a 2.0 project", async () => {
     const versions: Record<string, "1.0" | "2.0"> = { old: "1.0", sw: "2.0" };
-    const app = triageApp((id) => (versions[id] ? { settings: { shipwrightVersion: versions[id] } } : undefined));
+    const meta = (id: string) =>
+      versions[id] ? { id, path: dir, settings: { shipwrightVersion: versions[id] } } : undefined;
+    const app = triageApp({ getProjectById: meta, getAllProjects: () => [] });
     app.all("/api/triage/*", (c) => c.json({ legacy: true }));
     const body = async (url: string, method = "GET") => {
       const res = await app.request(url, { method });
       return [res.status, await res.json()];
     };
-    expect(await body("/api/triage/sw")).toEqual([200, { items: [] }]);
+    const [status, list] = await body("/api/triage/sw");
+    expect(status).toBe(200);
+    expect(list).toMatchObject({ origin: { write: { available: false } } });
     for (const action of ["promote", "dismiss", "snooze", "amend"]) {
       expect((await body(`/api/triage/sw/${action}`, "POST"))[0]).toBe(409);
     }

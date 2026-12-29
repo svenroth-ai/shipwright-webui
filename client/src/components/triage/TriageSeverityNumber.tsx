@@ -42,6 +42,7 @@ export function SeverityNumber({
   small?: boolean;
 }) {
   const rank = SEVERITY_RANK[severity];
+  if (rank === undefined) return null; // no severity (Shipwright 2.0 findings)
   return (
     <span
       role="img"

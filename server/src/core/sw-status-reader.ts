@@ -53,6 +53,10 @@ export interface SwCampaign {
 export interface SwStatus {
   schema_version: number;
   changes: SwChange[];
+  /** Open triage findings and unreadable records; checked entry by entry (core/sw-triage.ts). */
+  open_findings?: unknown[];
+  /** The day `due` was computed. */
+  findings_evaluated_on?: string;
   campaigns?: SwCampaign[];
 }
 
