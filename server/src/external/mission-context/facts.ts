@@ -99,7 +99,9 @@ export async function getScenarioFacts(
   // catalog above holds by degrading every failure to `actions = null`.
   let runConfig: RunConfigReadResult;
   try {
-    runConfig = isSwProject(project) ? { status: "missing" } : await deps.readRunConfig(project.path);
+    runConfig = isSwProject(project)
+      ? { status: "invalid", reason: "shipwright_2_project" }
+      : await deps.readRunConfig(project.path);
   } catch {
     runConfig = { status: "invalid", reason: "read_failed" };
   }

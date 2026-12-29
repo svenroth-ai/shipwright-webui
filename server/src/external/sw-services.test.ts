@@ -14,6 +14,11 @@ import { createComplianceRouter } from "./compliance/routes.js";
 import { registerDesignGate } from "./design-review/gate.js";
 import { appendPhaseGates } from "./inbox/_phase-gate.js";
 import { createRunConfigRouter } from "./run-config/routes.js";
+import { createInboxRouter } from "./inbox/routes.js";
+import { getScenarioFacts } from "./mission-context/facts.js";
+import { completionCheckProject } from "../core/sw-board.js";
+import { withoutSwTriage } from "../routes/reminder-sw-filter.js";
+import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import type { AggregatedEntry } from "./inbox/_types.js";
 
 let dir: string;
@@ -53,6 +58,10 @@ describe("legacy readers follow the project version", () => {
   it("reports no design gate for a 2.0 project, even with a paused loop on disk", async () => {
     const reader = vi.fn(async () => ({ status: "missing" as const }));
     const app = new Hono();
+    writeFileSync(
+      path.join(dir, ".shipwright", "run_loop_state.json"),
+      JSON.stringify({ status: "paused_human_gate", currentPhaseTaskId: "ptk" }),
+    );
     registerDesignGate(app, { getProjectById: () => project("2.0"), readRunConfig: reader });
     const res = await app.request("/api/external/projects/p/design-gate");
     expect(await res.json()).toMatchObject({ active: false });
@@ -94,5 +103,69 @@ describe("legacy readers follow the project version", () => {
     expect(await body("/api/triage/old")).toEqual([200, { legacy: true }]);
     expect(await body("/api/triage/old/promote", "POST")).toEqual([200, { legacy: true }]);
     expect(await body("/api/triage/counts")).toEqual([200, { legacy: true }]);
+  });
+
+  // @covers FR-01.01
+  it("runs no Codex completion check for a 2.0 project", () => {
+    expect(completionCheckProject(project("2.0"))).toBeUndefined();
+    expect(completionCheckProject(project("1.0"))).toEqual({ path: dir });
+    expect(completionCheckProject({ ...project(), synthesized: true })).toBeUndefined();
+    expect(completionCheckProject(undefined)).toBeUndefined();
+  });
+
+  // @covers FR-01.01
+  it("says the intent report does not apply, without reading it", async () => {
+    const reader = vi.fn();
+    const app = createComplianceRouter({ getProjectById: () => project("2.0"), readIntentReport: reader });
+    const res = await app.request("/api/external/projects/p/intent-report");
+    expect(await res.json()).toEqual({ status: "not_applicable" });
+    expect(reader).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.01
+  it("keeps the Mission tab facts of a 2.0 project without reading its run config", async () => {
+    const reader = vi.fn(async () => ({ status: "missing" as const }));
+    const facts = await getScenarioFacts(project("2.0"), { title: "campaign: x" } as ExternalTask, {
+      readRunConfig: reader,
+    });
+    expect(facts.runConfigStatus).not.toBe("missing");
+    expect(facts.hasCampaignRecord).toBe(false);
+    expect(reader).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.04
+  it("passes the project version from the inbox route to the phase gate", async () => {
+    writeFileSync(
+      path.join(dir, ".shipwright", "run_loop_state.json"),
+      JSON.stringify({ status: "paused_human_gate", currentPhaseTaskId: "ptk" }),
+    );
+    const task = {
+      taskId: "t", projectId: "p", cwd: dir, state: "idle", phaseTaskId: "ptk", title: "T", sessionUuid: "u",
+      inbox: { pendingToolUseIds: [], dismissedToolUseIds: [] },
+    };
+    const gates = async (version: "1.0" | "2.0") => {
+      const app = createInboxRouter({
+        store: { list: () => [task], persist: async () => {} } as unknown as SdkSessionsStore,
+        watcher: { findByUuid: async () => null } as never,
+        ptyManager: { get: () => undefined, peekTerminalText: () => null } as never,
+        getProjectById: () => project(version),
+      });
+      const body = (await (await app.request("/api/external/inbox")).json()) as { items: { kind: string }[] };
+      return body.items.filter((i) => i.kind === "phase_gate").length;
+    };
+    expect(await gates("1.0")).toBe(1);
+    expect(await gates("2.0")).toBe(0);
+  });
+
+  // @covers FR-01.30
+  it("reports no parked triage rows of a 2.0 project, but keeps its reminders", async () => {
+    const read = vi.fn(async () => ({
+      kind: "ok" as const,
+      view: { items: [{ kind: "triage" }, { kind: "reminder" }], triageError: "x" },
+    }));
+    const run = (version: "1.0" | "2.0") =>
+      withoutSwTriage({ getAll: () => [project(version)] }, read as never)(dir);
+    expect(await run("2.0")).toMatchObject({ view: { items: [{ kind: "reminder" }], triageError: null } });
+    expect(await run("1.0")).toMatchObject({ view: { triageError: "x" } });
   });
 });

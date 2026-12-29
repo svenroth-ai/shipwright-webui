@@ -30,6 +30,7 @@ import type { RunConfigReadResult } from "../../core/run-config-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
 import type { LaunchBranchResult } from "./_helpers.js";
+import { isSwProject } from "../../core/sw-board.js";
 
 export async function applyPhaseTaskBranch(args: {
   task: ExternalTask;
@@ -92,7 +93,7 @@ export async function applyPhaseTaskBranch(args: {
       status: 400,
     };
   }
-  const cfgRead = await runConfigReader(project.path);
+  const cfgRead = isSwProject(project) ? { status: "missing" as const } : await runConfigReader(project.path);
   if (cfgRead.status !== "ok") {
     return {
       error: {

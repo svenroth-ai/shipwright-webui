@@ -77,7 +77,7 @@ export function createComplianceRouter(deps: ComplianceRouterDeps): Hono {
     const project = getProjectById?.(projectId);
     if (!project) return c.json({ error: "project_not_found", projectId }, 404);
     if (!project.path) return c.json({ error: "project_path_unavailable", projectId }, 400);
-    return c.json(await intentReader(project.path));
+    return c.json(isSwProject(project) ? { status: "not_applicable" as const } : await intentReader(project.path));
   });
 
   return app;

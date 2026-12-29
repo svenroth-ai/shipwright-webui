@@ -22,6 +22,7 @@ export interface WorkProject {
   id: string;
   path: string;
   synthesized?: boolean;
+  settings?: { shipwrightVersion?: "1.0" | "2.0" };
 }
 
 export interface ProjectCheckDeps {

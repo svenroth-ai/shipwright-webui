@@ -132,7 +132,12 @@ export class CodexTaskObserver {
       // Terminal output alone does not confirm that the session started.
       return;
     }
-    if (silenceMs < COMPLETION_CHECK_QUIET_MS || !project) return;
+    if (!project) {
+      // No project to check (a 2.0 project has no 1.0 check): an earlier finding no longer holds.
+      if (this.notices.get(taskId)?.kind === "delivery_error") this.notices.delete(taskId);
+      return;
+    }
+    if (silenceMs < COMPLETION_CHECK_QUIET_MS) return;
 
     const outcome = await this.deps.runOracle({
       projectRoot: project.path, phase: phase ?? "", session: sessionUuid, since: launchedAt,

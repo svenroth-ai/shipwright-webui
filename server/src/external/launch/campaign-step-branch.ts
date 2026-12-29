@@ -36,6 +36,7 @@ import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import { isValidCampaignSlug } from "./campaign-branch.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
 import type { LaunchBranchResult } from "./_helpers.js";
+import { isSwProject } from "../../core/sw-board.js";
 
 /**
  * Campaign step id = a Sub-Iterates table ID cell (e.g. `B0`, `C1`). Same
@@ -79,6 +80,9 @@ export async function applyCampaignStepBranch(args: {
   const project = getProjectById?.(task.projectId);
   if (!project) {
     return { error: { error: "campaign_not_found", detail: "project not resolvable" }, status: 400 };
+  }
+  if (isSwProject(project)) {
+    return { error: { error: "campaign_not_found", detail: "Shipwright 2.0 project: nothing is launched for it" }, status: 400 };
   }
   const resolved = resolveCampaignsDir({
     path: project.path,

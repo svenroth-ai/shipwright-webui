@@ -17,6 +17,7 @@ import {
 import { loadProjectRegistry, atomicWriteRegistry } from "./project-registry-io.js";
 import { hasConfig, isPointerStub, isSymlinkedConfig, resolveConfigPath } from "./shipwright-config-path.js";
 import { noteIncompleteMigration } from "./shipwright-config-diagnostic.js";
+import { isSwProject } from "./sw-board.js";
 
 /**
  * Section 02 (iterate 3) — reserved projectId for the synthesized
@@ -119,15 +120,14 @@ export class ProjectManager {
    * route handlers) so every consumer — REST, SSE broadcasts, etc. —
    * sees consistent mode values without each one re-deriving.
    *
-   * Iterate 14.1 — also injects `hasPreview` derived from the profile's
-   * dev_server.command entry. Same pattern as mode: server-derived so
-   * clients never re-derive it.
+   * Iterate 14.1 — also injects `hasPreview` from the profile the 1.0 run config names
+   * (never for a 2.0 project). Server-derived like mode; clients never re-derive it.
    */
   private withMode(project: Project): Project {
     return {
       ...project,
       mode: getProjectMode(project.path),
-      hasPreview: this.hasPreviewCapability(project.path),
+      hasPreview: !isSwProject(project) && this.hasPreviewCapability(project.path),
       adopted: this.isAdopted(project.path),
     };
   }

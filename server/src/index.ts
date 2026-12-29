@@ -64,7 +64,7 @@ import { createTerminalAppearanceRoutes } from "./routes/terminal-appearance.js"
 import { createTriageRoutes } from "./routes/triage.js";
 import { mountReminders } from "./routes/reminder-mail-wiring.js";
 import { createCampaignsRoutes } from "./routes/campaigns.js";
-import { isSwProject } from "./core/sw-board.js";
+import { completionCheckProject } from "./core/sw-board.js";
 import { resolveCampaignsDir } from "./core/campaign-paths.js";
 import { readCampaigns } from "./core/campaign-store.js";
 import { createTriageLock } from "./core/triage-lock.js";
@@ -567,9 +567,7 @@ if (isMainModule) {
         store: sdkSessionsStore,
         ptyManager,
         getProjectById: (id) => {
-          const p = projectManager.getById(id);
-          if (!p || p.synthesized || isSwProject(p)) return undefined; // 2.0: no 1.0 completion check
-          return { path: p.path };
+          return completionCheckProject(projectManager.getById(id));
         },
         runOracle: runCodexOracle,
         isAutonomousCampaign: ownsAutonomousCampaign,
@@ -651,8 +649,8 @@ if (isMainModule) {
           getAllProjects: () =>
             projectManager
               .getAll()
-              .filter((p) => !p.synthesized && !isSwProject(p))
-              .map((p) => ({ id: p.id, path: p.path, synthesized: p.synthesized })),
+              .filter((p) => !p.synthesized)
+              .map((p) => ({ id: p.id, path: p.path, synthesized: p.synthesized, settings: p.settings })),
           getProjectById: (id) => {
             const p = projectManager.getById(id);
             if (!p || p.synthesized) return undefined;

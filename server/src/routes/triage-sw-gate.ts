@@ -4,7 +4,9 @@
  */
 import { Hono, type Context, type Next } from "hono";
 
-import { isSwProject, type SwProject } from "../core/sw-board.js";
+import { isSwProject as isSw, type SwProject } from "../core/sw-board.js";
+
+export const isSwProject = (project: Pick<SwProject, "settings">) => isSw(project as SwProject);
 
 type Lookup = (id: string) => Pick<SwProject, "settings"> | undefined;
 
@@ -14,7 +16,7 @@ export function triageApp(getProjectById: Lookup): Hono {
   const gate = async (c: Context, next: Next) => {
     const projectId = c.req.param("projectId") ?? "";
     const project = getProjectById(projectId);
-    if (!project || !isSwProject(project as SwProject)) return next();
+    if (!project || !isSwProject(project)) return next();
     if (c.req.method === "GET") return c.json({ items: [] });
     return c.json({ error: "shipwright_2_project", projectId }, 409);
   };

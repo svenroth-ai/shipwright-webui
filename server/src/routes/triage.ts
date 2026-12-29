@@ -29,7 +29,7 @@ import {
 } from "../core/triage-enrich.js";
 import { readAllItems, findItemById, filterTriage } from "../core/triage-store.js";
 import { isBoardVisible, readBoardItems } from "../core/triage-board-read.js";
-import { triageApp } from "./triage-sw-gate.js";
+import { isSwProject, triageApp } from "./triage-sw-gate.js";
 import {
   parsePromoteBody,
   parseDismissSnoozeBody,
@@ -172,7 +172,7 @@ export function createTriageRoutes(deps: TriageRoutesDeps): Hono {
   // otherwise Hono matches "counts" as projectId="counts" → 404.
   // ----------------------------------------------------------------------
   app.get("/api/triage/counts", async (c) => {
-    const projects = deps.getAllProjects().filter((p) => !p.synthesized);
+    const projects = deps.getAllProjects().filter((p) => !p.synthesized && !isSwProject(p));
     const settled = await Promise.allSettled(
       projects.map(async (p) => {
         const pathRes = resolveTriagePath({
