@@ -14,8 +14,8 @@ test.describe("1.0 services by Shipwright version", () => {
   let projectId = "";
 
   /** A stand-in sw.py that prints a status export with these findings. */
-  const writeStatus = (openFindings: unknown[]) => {
-    const status = { schema_version: 1, changes: [], findings_evaluated_on: "2026-12-29", open_findings: openFindings };
+  const writeStatus = (openFindings: unknown[], changes: unknown[] = []) => {
+    const status = { schema_version: 1, changes, findings_evaluated_on: "2026-12-29", open_findings: openFindings };
     writeFileSync(path.join(repo, "sw.py"), `print(${JSON.stringify(JSON.stringify(status))})\n`);
   };
 
@@ -78,7 +78,9 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByText("Invented 2.0 finding").first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Unreadable record: F-102.json").first()).toBeVisible();
     await expect(page.getByText("Left over from 1.0")).toHaveCount(0);
+    await expect(page.getByTestId("triage-card-fix-now-F-101")).toBeDisabled();
     await expect(page.getByTestId("triage-card-promote-F-101")).toBeDisabled();
+    await expect(page.locator('[data-testid^="triage-card-"][data-testid*="unreadable:"]')).toHaveCount(0);
     await expect(page.getByTestId("triage-card-dismiss-F-101")).toBeDisabled();
     await expect(page.getByTestId("triage-snooze-menu-F-101")).toBeDisabled();
     await expect(page.getByTestId("triage-quick-edit-trigger-F-101")).toBeDisabled();
@@ -93,5 +95,28 @@ test.describe("1.0 services by Shipwright version", () => {
     const promote = await request.post(`/api/triage/${projectId}/promote`, { data: {} });
     expect(promote.status()).toBe(409);
     await page.screenshot({ path: "../.shipwright/runtime/triage-2-findings.png" });
+    await page.getByTestId("triage-item-unreadable:F-102.json-title").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByTestId("triage-fix-now")).toHaveCount(0);
+    await expect(page.getByTestId("triage-action-reason")).toHaveCount(0);
+  });
+
+  // @covers FR-01.04
+  test("lists the open product decisions of a 2.0 project in the Inbox", async ({ page }) => {
+    const card = { question: "Is this the invented wording?", answer: "Yes.", proposal: "Invented proposal.", unavailable: null };
+    writeStatus(
+      [{ id: "F-201", state: "open", title: "Invented plain finding", needs_decision: false, due: false }],
+      [{ id: "invented-change", intent: "x", next_step: "stop", confirmation: card }],
+    );
+    await page.request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    await page.goto("/inbox");
+    const row = page.getByTestId(`inbox-card-swq:${projectId}:change:invented-change`);
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Invented plain finding")).toHaveCount(0);
+    await page.screenshot({ path: "../.shipwright/runtime/inbox-2.png" });
+    await page.getByTestId(`inbox-row-title-swq:${projectId}:change:invented-change`).click();
+    await expect(page.getByText("Invented proposal.")).toBeVisible();
+    await expect(page.getByTestId(`inbox-open-task-swq:${projectId}:change:invented-change`)).toHaveCount(0);
+    await page.screenshot({ path: "../.shipwright/runtime/inbox-2-detail.png" });
   });
 });

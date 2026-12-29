@@ -1,0 +1,18 @@
+{
+ "section": "iterate-2026-12-29-sw-inbox",
+ "reviewed_commit": "a0639a472bb51c05321de8d59c850e61a54aeb56",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "server/src/core/sw-inbox.ts",
+   "finding": "empty Inbox while the first status read runs; fixed with a notice"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/triage/TriageDetailModal.tsx",
+   "finding": "Reason field on notice rows; fixed"
+  }
+ ]
+}

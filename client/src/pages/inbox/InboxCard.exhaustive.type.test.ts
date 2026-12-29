@@ -37,7 +37,8 @@ describe("InboxItem exhaustiveness guard stays load-bearing", () => {
 
   // @covers FR-01.04
   it("today's nine real kinds are exactly what InboxItem is (no silent tenth)", () => {
-    type RealKinds = InboxItem["kind"];
+    // The kinds with a task behind them; the Shipwright 2.0 question has none (below).
+    type RealKinds = Exclude<InboxItem["kind"], "sw_question">;
     expectTypeOf<RealKinds>().toEqualTypeOf<
       | "ask_tool"
       | "text_question"
@@ -49,5 +50,10 @@ describe("InboxItem exhaustiveness guard stays load-bearing", () => {
       | "codex_error"
       | "assistant_session"
     >();
+  });
+
+  // @covers FR-01.04
+  it("a Shipwright 2.0 question is the only kind without a task", () => {
+    expectTypeOf<Extract<InboxItem, { projectId: string }>["kind"]>().toEqualTypeOf<"sw_question">();
   });
 });

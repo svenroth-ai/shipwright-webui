@@ -24,6 +24,8 @@ interface Props {
   writeDisabled: boolean;
   writeDisabledReason: string;
   onFixNow: () => void;
+  /** A Shipwright 2.0 row (`TriageItem.sw`). */
+  sw?: "finding" | "notice";
   onDismiss: () => void;
   onPromote: () => void;
   onEdit: () => void;
@@ -42,6 +44,7 @@ export function TriageDetailActions({
   writeDisabled,
   writeDisabledReason,
   onFixNow,
+  sw,
   onDismiss,
   onPromote,
   onEdit,
@@ -57,7 +60,7 @@ export function TriageDetailActions({
     <button
       type="button"
       onClick={onFixNow}
-      disabled={fixNowLoading}
+      disabled={fixNowLoading || sw !== undefined}
       className={fixNowSecondary ? DLG_SECONDARY : DLG_PRIMARY}
       data-testid="triage-fix-now"
     >
@@ -65,6 +68,8 @@ export function TriageDetailActions({
       Fix now
     </button>
   );
+
+  if (sw === "notice") return null;
 
   if (phone) {
     const entry = (label: string, icon: React.ReactNode, testId: string, disabled: boolean, run: () => void, danger?: boolean) => (

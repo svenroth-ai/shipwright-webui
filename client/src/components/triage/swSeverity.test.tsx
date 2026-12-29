@@ -9,10 +9,29 @@ import type { TriageItem } from "../../lib/triageApi";
 import { SeverityBadge } from "./TriageBadgeUI";
 import { SeverityNumber } from "./TriageSeverityNumber";
 import { TriageQuickEdit } from "./TriageQuickEdit";
+import { TriageDetailActions } from "./TriageDetailActions";
 
 const none = "" as TriageItem["severity"];
 
 describe("a finding without a severity", () => {
+  // @covers FR-01.30
+  it("starts nothing from its details, and a notice row has no action", () => {
+    const actions = (sw: "finding" | "notice") =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <TriageDetailActions
+            projectId="p" itemId="F-1" reason="" fixNowSecondary={false} fixNowLoading={false} dismissing={false}
+            writeDisabled writeDisabledReason="read only" sw={sw}
+            onFixNow={() => {}} onDismiss={() => {}} onPromote={() => {}} onEdit={() => {}} onSnoozed={() => {}}
+          />
+        </QueryClientProvider>,
+      );
+    const finding = actions("finding");
+    expect(finding.getByTestId("triage-fix-now")).toBeDisabled();
+    finding.unmount();
+    expect(actions("notice").container).toBeEmptyDOMElement();
+  });
+
   // @covers FR-01.30
   it("cannot be edited", () => {
     const item = { id: "F-1", severity: none, suggestedPriority: "" } as unknown as TriageItem;

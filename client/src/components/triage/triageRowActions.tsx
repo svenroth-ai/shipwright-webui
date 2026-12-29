@@ -36,7 +36,7 @@ export function triageRowActions({ projectId, item, task, a, writing, openAction
       ? { label: "Go to board", icon: <LayoutGrid size={18} />, onSelect: a.goToBoard }
       : a.showCampaignCta
         ? { label: "Start campaign", icon: <Flag size={18} />, disabled: a.startingCampaign || a.writeDisabled, onSelect: () => void a.startCampaign() }
-        : { label: "Fix now", icon: <RotateCcw size={18} />, disabled: a.fixNowLoading, onSelect: a.fixNow };
+        : { label: "Fix now", icon: <RotateCcw size={18} />, disabled: a.fixNowLoading || item.sw !== undefined, onSelect: a.fixNow };
 
   const actions: RowAction[] = [{ id: "primary", tone: "strong", ...primary }];
   if (!task) {

@@ -1,0 +1,128 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-29-sw-inbox",
+    "revision": "f949e0e6e60a92923d0af101c2e03e8d1765de0ea1144392a580dfb66ee6fa99",
+    "screens": [
+      {
+        "id": "inbox-2",
+        "route": "/inbox",
+        "state": "open product decisions of a 2.0 project",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "d72411a82a57a68f934369bba623df3eb02ff434a83b53aefee7def3a6a1ae93",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "32d0727cefac3700849548d6c7357dd8f4c49b24fe9dc7c504a0ea195dd3b3b0",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "inbox-2-detail",
+        "route": "/inbox",
+        "state": "detail of a confirmation",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "b7eed3ba9774e5a14e6ef8d3ca301c56a99f823aa40cc6ef0b7fb303419f21ab",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "bd35d50aa811f95c3c5cf23341bbbc0bb7b587283289c23ecbd2b5e41c727798",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "triage-2-detail",
+        "route": "/triage",
+        "state": "detail of a 2.0 finding with Fix now disabled",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "4e02de88a6fec91e1a2a168af38ad02f6ef3c2d11f2f2329909a98e1adb4f8a6",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "4236cfda469c0f823aab5c58d11bce86b4bc4a80c0e8418b748373294079a8e5",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "triage-2-unreadable",
+        "route": "/triage",
+        "state": "detail of an unreadable record, no action",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "880f446483748da16f10213c7615e8b2c4dc7e01cf42e455d6001d8c10ae39eb",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "9483d767c4b526435b7824a6b42eac295be4b7cd77c6c46cf14a68184ecaefb4",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "2d8e11f6b6d4c92cfbdb6343fd7a5e30cc1464c798dba8ccd6e780305e40eb8d",
+    "verdict": "approve",
+    "scope": "Eight shots cover both criteria at 1440 and 390: the Inbox list with a confirmation and a finding, the confirmation detail, a 2.0 finding with Fix now disabled, and an unreadable record without actions. Both earlier gaps are closed. Not captured: the status row; the client code gives rows marked 'notice' no actions, the path the unreadable row shows. Also not captured: the finding's Inbox detail and the phone More sheet. No designs exist to compare.",
+    "screens": {
+      "inbox-2": {
+        "desktop": {
+          "layout": "Demo Repo group with two DECISION rows sits at the top; badge, question and reference chip align. No clipping or horizontal overflow.",
+          "usability": "Questions are legible and prominent. The rows show no answer or launch button, which fits read only. New reminder stays visible top right."
+        },
+        "phone": {
+          "layout": "Demo Repo group is in view with both rows; titles wrap to two lines within the card, chips sit below. No horizontal overflow; the second card ends at the bottom navigation.",
+          "usability": "Both questions are legible and the row menu is visible. 'Your assistants' was collapsed for this shot; when expanded, the decisions sit below the fold and need scrolling."
+        }
+      },
+      "inbox-2-detail": {
+        "desktop": {
+          "layout": "Existing side panel beside the list: title, question, proposed answer, two sections, then project and reference. The selected row is highlighted. No clipping.",
+          "usability": "Text is legible with a clear order. No action is offered, as read only requires; the close button is visible top right."
+        },
+        "phone": {
+          "layout": "Full-width sheet; title and text wrap cleanly, and project and reference are stacked. All content fits without horizontal overflow.",
+          "usability": "Question and proposed answer are readable at the top. Close is visible and reachable; no action is offered."
+        }
+      },
+      "triage-2-detail": {
+        "desktop": {
+          "layout": "Finding panel with detail, metadata, notice and a footer action bar, all inside the panel. No clipping or overflow.",
+          "usability": "Fix now, Edit, Dismiss, Snooze and Promote all look disabled, and the notice gives the reason. Optional: the reason field still looks editable although it has no use here."
+        },
+        "phone": {
+          "layout": "Sheet with wrapped title, detail, notice and a fixed two-button footer. Nothing is clipped or overflows.",
+          "usability": "Fix now looks disabled and the notice explains why. More looks active because it opens the action sheet; that sheet was not captured."
+        }
+      },
+      "triage-2-unreadable": {
+        "desktop": {
+          "layout": "Panel shows title, record id, detail, metadata and notice, with no action footer. The selected row is highlighted. No clipping.",
+          "usability": "The cause 'The record is not JSON.' is legible, no action or reason field is offered, and close is visible."
+        },
+        "phone": {
+          "layout": "Title, id chip and found time fit the width, and the notice wraps to two lines. No overflow and no footer.",
+          "usability": "Cause and read-only notice are legible; no action is offered and close is reachable."
+        }
+      }
+    }
+  }
+}

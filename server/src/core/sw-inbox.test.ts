@@ -1,0 +1,74 @@
+/*
+ * The open product decisions of a Shipwright 2.0 status export as Inbox
+ * entries. Invented changes and findings only.
+ */
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { swInboxEntries, swProjectQuestions } from "./sw-inbox.js";
+import type { SwSnapshot } from "./sw-status-reader.js";
+
+const change = (id: string, confirmation: unknown) => ({ id, intent: "x", next_step: "stop", confirmation });
+const finding = (id: string, over: Record<string, unknown>) => ({
+  id, state: "open", title: `Finding ${id}`, location: "a.py", rule: "R-1", needs_decision: false, due: false,
+  return_date: null, ...over,
+});
+
+const snapshot: SwSnapshot = {
+  error: null,
+  status: {
+    schema_version: 1,
+    changes: [
+      change("one", { question: "Is this right?", answer: "Yes.", proposal: "# Change: one", unavailable: null }),
+      change("two", { question: null, answer: null, proposal: "# Change: two", unavailable: "no decision" }),
+      change("three", null),
+    ] as never,
+    open_findings: [
+      finding("F-1", { needs_decision: true }),
+      finding("F-2", { state: "deferred", due: true, return_date: "2026-12-29" }),
+      finding("F-3", {}),
+      { file: "F-4.json", unavailable: "not JSON" },
+    ],
+  },
+};
+
+describe("Shipwright 2.0 product decisions in the Inbox", () => {
+  // @covers FR-01.04
+  it("lists confirmations and the findings that need a decision or are due, nothing else", () => {
+    const rows = swProjectQuestions("p", snapshot);
+    expect(rows.map((r) => [r.refId, r.title])).toEqual([
+      ["one", "Is this right?"],
+      ["two", "two: confirmation needed"],
+      ["F-1", "Finding F-1"],
+      ["F-2", "Finding F-2"],
+    ]);
+    expect(rows[0].text).toBe("**Question:** Is this right?\n\n**Proposed answer:** Yes.\n\n# Change: one");
+    expect(rows[1].text).toContain("**Cannot be confirmed:** no decision");
+    expect(rows[3].text).toContain("Due since 2026-12-29.");
+    expect(new Set(rows.map((r) => r.sessionUuid)).size).toBe(4);
+  });
+
+  // @covers FR-01.04
+  it("says so when the status cannot be read", () => {
+    expect(swProjectQuestions("p", { status: null, error: "boom" })).toMatchObject([{ notice: "error", text: "boom" }]);
+    expect(swProjectQuestions("p", { status: null, error: null })).toMatchObject([{ notice: "loading" }]);
+  });
+
+  // @covers FR-01.04
+  it("reads 2.0 projects only", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "sw-inbox-"));
+    writeFileSync(path.join(dir, "sw.py"), "");
+    const projects: Record<string, object> = {
+      old: { id: "old", path: dir, settings: {} },
+      sw: { id: "sw", path: dir, settings: { shipwrightVersion: "2.0" } },
+    };
+    let reads = 0;
+    const deps = { getKnownProjectIds: () => Object.keys(projects), getProjectById: (id: string) => projects[id] };
+    const rows = swInboxEntries(deps, { read: () => (reads++, snapshot) });
+    rmSync(dir, { recursive: true, force: true });
+    expect(rows.every((r) => r.projectId === "sw")).toBe(true);
+    expect([rows.length, reads]).toEqual([4, 1]);
+  });
+});

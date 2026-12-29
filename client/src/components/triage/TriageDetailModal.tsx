@@ -218,17 +218,19 @@ export function TriageDetailModal({
                 Triage actions are unavailable: {writeDisabledReason}
               </div>
             )}
-            <label className="block">
-              <span className="text-xs font-medium text-[var(--color-text)]">Reason (optional, applies to Dismiss / Snooze)</span>
-              <input
-                type="text"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className={`mt-1 ${DLG_FIELD}`}
-                placeholder="out of scope this sprint"
-                data-testid="triage-action-reason"
-              />
-            </label>
+            {displayItem.sw !== "notice" && (
+              <label className="block">
+                <span className="text-xs font-medium text-[var(--color-text)]">Reason (optional, applies to Dismiss / Snooze)</span>
+                <input
+                  type="text"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  className={`mt-1 ${DLG_FIELD}`}
+                  placeholder="out of scope this sprint"
+                  data-testid="triage-action-reason"
+                />
+              </label>
+            )}
             {error && (
               <div className="mt-3 p-2 text-xs text-err bg-err-tint border border-[var(--err-line)] rounded" role="alert" data-testid="triage-action-error">
                 {error}
@@ -250,6 +252,7 @@ export function TriageDetailModal({
             writeDisabled={writeDisabled}
             writeDisabledReason={writeDisabledReason}
             onFixNow={onFixNowClick}
+            sw={displayItem.sw}
             onDismiss={onDismiss}
             onPromote={() => setPromoteOpen(true)}
             onEdit={() => setEditMode(true)}

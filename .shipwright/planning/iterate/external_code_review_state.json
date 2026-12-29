@@ -1,21 +1,21 @@
 {
   "status": "completed",
-  "timestamp": "2026-12-29T17:53:55.571081+00:00",
+  "timestamp": "2026-12-29T19:03:58.353106+00:00",
   "provider": "codex",
-  "findings_count": 2,
+  "findings_count": 0,
   "self_review_fallback_ran": false,
-  "reason": "only some provider legs could be itemized \u2014 the count (2) may understate what was found",
+  "reason": "findings could not be itemized from the reviewer's prose \u2014 the count (0) is NOT a clean-review result",
   "review_mode": "code",
   "marker_schema": 4,
   "verdicts": {
     "glm": "unavailable",
-    "openai": "revise"
+    "openai": "approve"
   },
   "contradiction": {
     "detected": false,
     "comparable": false,
     "requires_resolution": true,
-    "reason": "only one reviewer answered \u2014 glm did not (glm=unavailable, openai=revise)"
+    "reason": "only one reviewer answered \u2014 glm did not (glm=unavailable, openai=approve)"
   },
   "contradiction_resolution": null,
   "partial": true,

@@ -90,10 +90,10 @@ export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = 
         <>
           <TriageIdCopy
             id={sessionUuid}
-            display={sessionUuid.slice(0, 8)}
+            display={model.refId ?? sessionUuid.slice(0, 8)}
             testIdBase={`inbox-row-${itemKey}`}
-            title={`Session ${sessionUuid}`}
-            label="Copy session id"
+            title={model.refId ?? `Session ${sessionUuid}`}
+            label={model.refId ? "Copy id" : "Copy session id"}
           />
           {timeAgo && (
             <span className="rowc-age" data-testid={`inbox-row-age-${itemKey}`}>

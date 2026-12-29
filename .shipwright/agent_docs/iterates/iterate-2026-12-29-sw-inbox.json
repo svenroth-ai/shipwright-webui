@@ -1,0 +1,66 @@
+{
+  "run_id": "iterate-2026-12-29-sw-inbox",
+  "date": "2026-12-29T19:11:42.826074Z",
+  "event_at": "2026-12-29T19:11:14.962526+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/sw-inbox",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-29-sw-inbox",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "Confirmations and findings needing a decision or due become Inbox rows, others do not",
+        "disposition": "tested",
+        "evidence": "sw-inbox.test.ts PASSED; 132-shipwright-services.spec.ts PASSED"
+      },
+      {
+        "behavior": "A failed or unfinished status read is a notice row",
+        "disposition": "tested",
+        "evidence": "sw-inbox.test.ts PASSED"
+      },
+      {
+        "behavior": "Only 2.0 projects are read",
+        "disposition": "tested",
+        "evidence": "sw-inbox.test.ts PASSED"
+      },
+      {
+        "behavior": "The detail shows question, answer and proposal and offers no action",
+        "disposition": "tested",
+        "evidence": "132-shipwright-services.spec.ts PASSED"
+      },
+      {
+        "behavior": "Fix now is disabled on 2.0 rows; notice rows have no action",
+        "disposition": "tested",
+        "evidence": "swSeverity.test.tsx PASSED; 132-shipwright-services.spec.ts PASSED"
+      },
+      {
+        "behavior": "The new inbox kind is handled exhaustively",
+        "disposition": "tested",
+        "evidence": "InboxCard.exhaustive.type.test.ts PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 6,
+      "tested": 6,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services",
+    "exit_code": 0,
+    "tests_run": 3,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-inbox\\.shipwright\\runs\\iterate-2026-12-29-sw-inbox\\surface_verification.log",
+    "timestamp": "2026-12-29T19:11:11.640Z",
+    "attempts": 1
+  }
+}

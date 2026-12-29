@@ -40,6 +40,8 @@ import {
   LEAD_QUESTION_DISMISS_PREFIX,
 } from "./_lead.js";
 import { appendPhaseGates } from "./_phase-gate.js";
+import { swInboxEntries } from "../../core/sw-inbox.js";
+import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
 import { shipwrightVersionOf } from "../../core/shipwright-version.js";
 import { appendCodexObserverNotices, appendCodexTerminalSignals } from "./_codex.js";
 import type { CodexTaskObserver } from "../../core/codex-task-observer.js";
@@ -61,6 +63,9 @@ export interface InboxRouterDeps {
   /** WU 4A2 — `assistant_session` rows (assistant-start/liveness-route.ts); presence-gated there. */
   assistantNotices?: () => AggregatedEntry[];
   getProjectById?: (id: string) => { settings?: { shipwrightVersion?: "1.0" | "2.0" } } | undefined;
+  /** With getProjectById: the 2.0 projects whose open product decisions are listed. */
+  getKnownProjectIds?: () => Iterable<string>;
+  swReader?: SwStatusReader; // test seam; default: the shared 2.0 status reader
 }
 
 export function createInboxRouter(deps: InboxRouterDeps): Hono {
@@ -87,7 +92,7 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
     const listed = new Set(entries.map((e) => e.taskId));
     if (assistantNotices) entries.push(...assistantNotices().filter((n) => !(n.kind === "assistant_session" && n.noticeKind === "waiting" && listed.has(n.taskId))));
     if (storeDirty) await store.persist();
-    return c.json({ items: entries });
+    return c.json({ items: [...entries, ...swInboxEntries(deps, deps.swReader ?? getSharedSwStatusReader())] });
   });
 
   app.post("/api/external/inbox/:toolUseId/dismiss", async (c) => {
