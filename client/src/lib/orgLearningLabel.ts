@@ -16,7 +16,8 @@ export const LEARNING_KEY_PREFIX = "learning.";
 export const DEFAULT_LEARNING_IMPORTANCE = 3;
 
 export interface LearningLabel {
-  scope: "lead" | "all";
+  scope: "lead" | "all" | "context";
+  context?: {contextId: string; revision: number};
   importance: number;
   pinned: boolean;
   replaces: string | undefined;
@@ -53,7 +54,8 @@ export function parseLearningLabel(line: string): ParsedLearningLine {
   if (m === null) return { ok: false, problem: "the line starts with 'Learning (' but the label is not closed by '):' followed by the rule" };
   const parts = m[1].split(",").map((p) => p.trim().toLowerCase().replace(/\s+/g, " "));
   const reach = parts.shift();
-  if (reach !== "this lead" && reach !== "all leads") return { ok: false, problem: "the label must start with 'this lead' or 'all leads'" };
+  const target = /^context ([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})@([1-9][0-9]{0,14})$/.exec(reach ?? "");
+  if (reach !== "this lead" && reach !== "all leads" && !target) return { ok: false, problem: "the label must start with 'this lead' or 'all leads'" };
   const label: LearningLabel = { scope: reach === "all leads" ? "all" : "lead", importance: DEFAULT_LEARNING_IMPORTANCE, pinned: false, replaces: undefined, rule: m[2].trim() };
   const seen = new Set<string>();
   for (const part of parts) {
@@ -65,6 +67,11 @@ export function parseLearningLabel(line: string): ParsedLearningLine {
     else if (part === "pinned") label.pinned = true;
     else if ((v = /^replaces (\S+)$/.exec(part)) && isLearningKey(v[1]) && keyFormOk(v[1])) label.replaces = v[1];
     else return { ok: false, problem: "the label holds a part other than 'importance 1' to 'importance 5', 'pinned' or 'replaces learning.<key>'" };
+  }
+  if (target) {
+    if (label.replaces) return {ok:false,problem:"A context learning cannot replace a personal or shared rule."};
+    label.scope = "context";
+    label.context = {contextId:target[1],revision:Number(target[2])};
   }
   return { ok: true, labelled: true, label };
 }

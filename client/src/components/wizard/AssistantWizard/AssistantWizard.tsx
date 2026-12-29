@@ -6,8 +6,10 @@
  * through Leadwright's CLI (`state create`) and writes no charter.
  */
 import { useReducer, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
+import { readCreatorSetup,type AssistantCreatorSetup } from "../../../lib/skillCreatorApi";
+import { useQuery } from "@tanstack/react-query";
 import { useOrgChart } from "../../../hooks/useOrgChart";
 import { daemonStatusLabel, useDaemonStatus } from "../../org/OrgDaemonControls";
 import { NO_OBSERVATION } from "../../org/ObservationSourceFields";
@@ -23,8 +25,10 @@ import { INITIAL_STATE, assistantWizardReducer, deriveRows } from "./assistantWi
 import { useCreateAssistant } from "./useAssistantWizardQueries";
 import "./assistant-wizard.css";
 
-export function AssistantWizard({ firstAssistant = false, onWatcherMode }: { firstAssistant?: boolean; onWatcherMode?: (watcher: boolean) => void }) {
-  const [state, dispatch] = useReducer(assistantWizardReducer, INITIAL_STATE);
+export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId, resumeLegacy = false }: { firstAssistant?: boolean; onWatcherMode?: (watcher: boolean) => void; draftId?:string;resumeLegacy?:boolean }) {
+  const [state, dispatch] = useReducer(assistantWizardReducer, draftId || resumeLegacy ? {...INITIAL_STATE,step:1} : INITIAL_STATE);
+  const navigate=useNavigate();
+  const setup=useQuery({queryKey:["assistant-creator-setup",draftId],queryFn:()=>readCreatorSetup(draftId!),enabled:!!draftId,retry:false});
   const [sources, setSources] = useState(NO_OBSERVATION);
   const chart = useOrgChart();
   // With leadwright.json absent (first assistant) the chart read is a 404: no assistants yet.
@@ -33,7 +37,15 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode }: { fir
   const daemon = useDaemonStatus(create.isSuccess);
   const a = state.answers;
   const [watcher, setWatcher] = useState(false);
-  const [creator, setCreator] = useState<{ base?: string } | null>(null);
+  const [creator, setCreator] = useState<{ base?: string } | null>(draftId||resumeLegacy?{}:null);
+
+  function applySetup(value:AssistantCreatorSetup) {
+    // The ordinary wizard still validates the selected skill, stage, roots and budget.
+    if(value.name) dispatch({t:"setName",name:value.name});
+    dispatch({t:"set",patch:{...(value.purpose?{purpose:value.purpose}:{}),...(value.outputName?{outputName:value.outputName}:{})}});
+    if(value.mode==="watcher") {setWatcher(true);onWatcherMode?.(true);return;}
+    setCreator(null);
+  }
 
   if (create.isSuccess) {
     const running = !daemon.isError && (daemon.data ?? create.data.daemon)?.status === "running";
@@ -84,9 +96,10 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode }: { fir
       }} />;
       break;
     case 1:
-      body = creator ? <CreatorChat base={creator.base}
-        back={() => { if (creator.base) setCreator(null); else dispatch({ t: "back" }); }}
+      body = creator ? <CreatorChat base={creator.base} draftId={draftId} assistantSetup={!!draftId} onContinueSetup={applySetup}
+        back={() => { if(draftId) navigate("/chat"); else if (creator.base) setCreator(null); else dispatch({ t: "back" }); }}
         useSkill={(folder, intent) => {
+          if(setup.data?.setup) applySetup(setup.data.setup);
           dispatch({ t: "pickSkill", choice: { kind: "folder", folder } });
           dispatch({ t: "set", patch: { purpose: intent } });
           dispatch({ t: "next" });

@@ -13,12 +13,14 @@
 
 import { Navigate } from "react-router-dom";
 
+import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useProjects } from "../hooks/useProjects";
 import { useExternalTasks } from "../hooks/useExternalTasks";
 import { UNASSIGNED_PROJECT_ID } from "../lib/projectIds";
 import TaskBoardPage from "./TaskBoardPage";
 
 export default function RootRoute() {
+  const organisation = useOrgChartPresence();
   const { data: projects } = useProjects();
   const { data: tasks } = useExternalTasks();
 
@@ -39,6 +41,7 @@ export default function RootRoute() {
   // SceneBackdrop resolve the lighthouse plate for "/first-contact" rather than
   // the board's deck-golden backdrop.
   const isFreshInstall =
+    organisation === "absent" &&
     projects !== undefined &&
     realProjects.length === 0 &&
     tasks !== undefined &&

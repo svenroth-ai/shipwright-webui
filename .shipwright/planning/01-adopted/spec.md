@@ -136,6 +136,8 @@ Functional Requirements are **capability-level** and grouped by feature area (th
 
 | FR-01.87 | PLT | CAP-07 | Versioned work and reviews | Must | Show immutable output versions, assigned work and required reviews. Let the operator configure review rules, an optional ordered process and pinned shared skill references. Existing approval authority stays in Leadwright. | interview | unit, integration, e2e |
 
+| FR-01.88 | PLT | CAP-07 | Direct assistant conversations | Must | Reuse the Claude chat with durable scoped conversations, explicit work assignments, shared decisions, versioned result viewing, separate creator drafts and explicit learning destinations. | interview | unit, integration, e2e |
+
 ## Scenario paths
 
 The requirements each key scenario of `intent.md` passes through. The scenario
@@ -152,7 +154,7 @@ text lives in `intent.md`; only the path is kept here.
 | SCN-07 | FR-01.59 |
 | SCN-08 | FR-01.33 |
 | SCN-09 | FR-01.45 |
-| SCN-10 | FR-01.73, FR-01.83, FR-01.84, FR-01.85, FR-01.87 |
+| SCN-10 | FR-01.73, FR-01.83, FR-01.84, FR-01.85, FR-01.87, FR-01.88 |
 | SCN-11 | FR-01.71, FR-01.81 |
 | SCN-12 | FR-01.78, FR-01.10, FR-01.28 |
 | SCN-13 | FR-01.71, FR-01.79 |
@@ -2462,6 +2464,15 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) Given actual process runs, when the operator switches between the planned process and current work, then only recorded completed steps show completion marks.
 - (E) Given a pinned shared skill changes on disk, when its reference is viewed, then the operator sees the changed status and must explicitly select the new fingerprint before saving.
 - (E) Given an older daemon or an unavailable work read, when the assistant page is opened, then the existing assistant information and actions remain usable and a temporary work failure has a retry action.
+
+### FR-01.88 Direct assistant conversations
+
+- (E) Given Leadwright is configured, when the operator opens Chat or an assistant's chat control, then the assistant's available conversations can be chosen or resumed without creating a board task from discussion.
+- (E) Given a saved conversation and an authorized context, when the operator sends a message and reconnects, then the current turn is admitted once, prior dialogue remains available and changed guidance requires explicit refresh.
+- (E) Given an authorized recipient, when the operator confirms the exact assignment brief, then the existing work and approval flow provides the result in the originating conversation and one corresponding Board entry.
+- (E) Given an approved linked output, when the operator opens its preview, then only the current verified file version appears and a changed or unavailable version is refused.
+- (E) Given a learning proposal, when the operator changes its wording or destination and confirms, then the final scope and evidence remain bound to that decision.
+- (E) Given no assistants or an existing creator draft, when the operator enters Assistant Creator, then the conversation and setup draft can be resumed or a separate draft selected, with explicit creation through the existing wizard.
 
 ## Quality Requirements
 

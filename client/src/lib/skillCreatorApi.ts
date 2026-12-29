@@ -12,7 +12,8 @@ export type CreatorLearningRef = { line: number; hash: string };
 export type CreatorLearningSource = { assistantId: string; learnings: CreatorLearningRef[] };
 export type CreatorLibrarySkill = { name: string; references: string[] };
 export type CreatorPendingAction = { kind: "research"; topic: string; revision: number } | { kind: "build"; revision: number };
-export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[] };
+export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[]; setup?: AssistantCreatorSetup };
+export interface AssistantCreatorSetup {title?:string;name?:string;id?:string;purpose?:string;context?:string;permissions?:string;observation?:string;outputName?:string;approver?:string;reportsTo?:string;skill?:string;stage?:"watches"|"proposes"|"acts";mode?:"assistant"|"watcher"|"skill"|"improve"|"learnings";contextId?:string;contextRevision?:number;wizard?:Record<string,unknown> }
 export type SkillDraft = {
   workspace?: { id: string; directory: string; draft: "draft.json" };
   reviewing?: boolean;
@@ -27,13 +28,14 @@ export type SkillDraft = {
   revision: number; messages: { role: "user" | "assistant"; text: string }[];
   running?: boolean; base?: string; source?: CreatorLearningSource; plan?: SkillPlan; ready: boolean; folder?: string; audit?: string; costUsd: number | null;
 };
-export type DraftRequest = { action: "read" } | { action: "discard" | "save"; revision: number } |
+type DraftAction = { action: "read" } | { action: "discard" | "save"; revision: number } |
   { action: "turn"; revision: number; message: string; researchTopic?: string; reference?: string; base?: string; source?: CreatorLearningSource } |
   { action: "activate" | "restore"; revision: number; assistantRevision: number } |
   { action: "import"; revision: number; workspaceId: string } |
   { action: "attach"; revision: number; workspaceId: string; reference: string } |
   { action: "attach"; revision: number; workspaceId: string; librarySkill: CreatorLibrarySkill };
 
+export type DraftRequest = DraftAction & {draftId?:string};
 export type LearningProblem = { line: number; reason: string };
 export function skillDraft(request: DraftRequest): Promise<SkillDraft>;
 export function skillDraft(request: { action: "inspect"; source: CreatorLearningSource }): Promise<{ problems: LearningProblem[] }>;
@@ -84,7 +86,7 @@ export async function creatorActivity(revision:number) {
     grouping:"Grouping learnings", chatting:"Talking with Claude" } as Record<string,string>)[activity] ?? null;
 }
 
-export async function openCreatorChat(request: { revision: number; base?: string; source?: CreatorLearningSource; resume?: true }): Promise<{ id: string; draft?: SkillDraft }> {
+export async function openCreatorChat(request: { revision: number; base?: string; source?: CreatorLearningSource; resume?: true; draftId?:string; assistantSetup?:true }): Promise<{ id: string; draft?: SkillDraft }> {
   const response = await fetch(ORG_API + "/skill-creator/chat", {
     method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
   });
@@ -112,3 +114,13 @@ export async function creatorWorkspaceSummary(id: string): Promise<{ summary: Cr
       !Array.isArray(value.summary.capabilities) || !Array.isArray(value.summary.openQuestions)))) throw new Error("Skill overview unavailable");
   return value;
 }
+
+export interface AssistantCreatorDraft {draftId:string|null;revision:number;setupRevision:number;title:string;workspaceId?:string}
+async function setupRequest<T>(request:object):Promise<T> {
+  const response=await fetch(ORG_API+"/skill-creator",{method:"POST",cache:"no-store",headers:{"content-type":"application/json"},body:JSON.stringify(request)});
+  if(!response.ok) throw await decodeApiError(response);
+  return await response.json();
+}
+export const listCreatorDrafts = ()=>setupRequest<{drafts:AssistantCreatorDraft[]}>({action:"listDrafts"});
+export const readCreatorSetup = (draftId:string)=>setupRequest<{draftId:string;setupRevision:number;setup:AssistantCreatorSetup|null}>({action:"setupRead",draftId});
+export const saveCreatorSetup = (draftId:string,setupRevision:number,setup:AssistantCreatorSetup)=>setupRequest<{draftId:string;setupRevision:number;setup:AssistantCreatorSetup}>({action:"setupSave",draftId,setupRevision,setup});

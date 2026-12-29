@@ -39,19 +39,19 @@ export const creatorTaskId = (workspace: CreatorWorkspace) => "creator-" + works
 
 /** One active operator workspace, no persisted Board task and no ability to attach by an arbitrary path. */
 export class CreatorWorkspaceTasks {
-  private current?: CreatorWorkspace;
+  private readonly current = new Map<string, CreatorWorkspace>();
 
   constructor(private readonly leadsRoot: string) {}
 
   bind(workspace: CreatorWorkspace): ExternalTask | undefined {
     if (!authoringDirectory(this.leadsRoot, workspace)) return;
-    if (this.current && this.current.id !== workspace.id) return;
-    this.current = workspace;
+    if (!this.current.has(workspace.id) && this.current.size >= 64) return;
+    this.current.set(workspace.id, workspace);
     return this.get(creatorTaskId(workspace));
   }
 
   get(id: string): ExternalTask | undefined {
-    const workspace = this.current;
+    const workspace = this.current.get(id.startsWith("creator-") ? id.slice(8) : "");
     if (!workspace || id !== creatorTaskId(workspace)) return;
     const cwd = authoringDirectory(this.leadsRoot, workspace);
     if (!cwd) return;
@@ -63,7 +63,7 @@ export class CreatorWorkspaceTasks {
   }
 
   forget(id: string): void {
-    if (this.current && creatorTaskId(this.current) === id) this.current = undefined;
+    if (id.startsWith("creator-")) this.current.delete(id.slice(8));
   }
 }
 

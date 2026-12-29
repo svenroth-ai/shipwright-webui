@@ -12,6 +12,7 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 
+vi.mock("../hooks/useOrgChartPresence",()=>({useOrgChartPresence:vi.fn()}));
 vi.mock("../hooks/useProjects", () => ({ useProjects: vi.fn() }));
 vi.mock("../hooks/useExternalTasks", () => ({ useExternalTasks: vi.fn() }));
 vi.mock("./TaskBoardPage", () => ({
@@ -19,6 +20,7 @@ vi.mock("./TaskBoardPage", () => ({
 }));
 
 import RootRoute from "./RootRoute";
+import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useProjects } from "../hooks/useProjects";
 import { useExternalTasks } from "../hooks/useExternalTasks";
 import { UNASSIGNED_PROJECT_ID } from "../lib/projectIds";
@@ -48,11 +50,19 @@ function renderRoot() {
 
 afterEach(() => cleanup());
 beforeEach(() => {
+  vi.mocked(useOrgChartPresence).mockReturnValue("absent");
   mockUseProjects.mockReset();
   mockUseTasks.mockReset();
 });
 
 describe("RootRoute — board vs First Contact at /", () => {
+  it("preserves the Board for projectless organisation assignments",()=>{
+    vi.mocked(useOrgChartPresence).mockReturnValue("present");
+    mockUseProjects.mockReturnValue(projectsState([]));
+    mockUseTasks.mockReturnValue(tasksState([]));
+    renderRoot();
+    expect(screen.getByTestId("board-stub")).toBeInTheDocument();
+  });
   // @covers FR-01.51 — the genuine fresh install: nothing registered, no tasks.
   it("empty registry AND no tasks → First Contact", () => {
     mockUseProjects.mockReturnValue(projectsState([]));

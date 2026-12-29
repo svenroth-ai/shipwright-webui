@@ -1,0 +1,59 @@
+import { expect,test } from "@playwright/test";
+import { mkdirSync,writeFileSync } from "node:fs";
+import path from "node:path";
+import { guardedLeadsRoot,removeLeadsPath } from "../helpers/leads-home-guard";
+import { LEADWRIGHT_STATE_FILE,leadwrightStateJson } from "../helpers/leadwright-state";
+
+const root=guardedLeadsRoot();
+const id="114560b1-32ab-4281-a921-123456789abc";
+const at="2026-12-28T08:00:00Z";
+const contextId="214560b1-32ab-4281-a921-123456789abc";
+const sizes=[[390,844],[820,1180],[1440,900]] as const;
+for(const [width,height] of sizes){
+ test.describe("Assistant conversation at "+width,{tag:["@FR-01.86","@FR-01.87","@FR-01.88"]},()=>{
+  test.use({viewport:{width,height}});
+  test.beforeEach(()=>{
+   removeLeadsPath(root);
+   mkdirSync(path.join(root,"designer"),{recursive:true});
+   mkdirSync(path.join(root,"writer"),{recursive:true});
+   writeFileSync(path.join(root,LEADWRIGHT_STATE_FILE),leadwrightStateJson({designer:{name:"UX Designer",stage:"proposes"},writer:{name:"Content Creator",stage:"proposes"}}));
+  });
+  test.afterEach(()=>removeLeadsPath(root));
+  test("shows shared chat, context, approved result and read-only Board assignment",async({page},testInfo)=>{
+   const conversation={conversationId:id,assistantId:"designer",contextId,contextRevision:1,revision:2,title:"Design the learning experience",archived:false,updatedAt:at,status:"idle"};
+   const context={contextId,revision:1,name:"Studio masterclass",brief:"A synthetic product for first-time learners.",assistantIds:["designer","writer"],references:[]};
+   const work={conversationId:id,requestId:"314560b1-32ab-4281-a921-123456789abc",id:"synthetic-work",owner:"designer",assignee:"writer",brief:"Prepare the corrected masterclass page",status:"closed",at,updatedAt:at,approvedOutputId:"synthetic-approved"};
+   const history=[{turnId:"414560b1-32ab-4281-a921-123456789abc",text:"How should a new learner find the next step?",at,status:"completed",reply:"Keep the primary action prominent. Show a concise description and 90-minute duration."}];
+   await page.route("**/api/org/assistant-chats",async route=>{
+    const body=route.request().postDataJSON();
+    if(body.action==="list")return route.fulfill({json:{conversations:[conversation],contexts:[context]}});
+    if(body.action==="board")return route.fulfill({json:{work:[work]}});
+    if(body.action==="preview")return route.fulfill({json:{outputId:work.approvedOutputId,name:"Masterclass landing page",format:"markdown",sha256:"a".repeat(64),text:"# Masterclass\n\nDuration: **90 minutes**.\n\nLearn at your own pace."}});
+    return route.fulfill({json:{conversation,context,contextHistory:[context],stale:false,turns:history,work:[work],targets:["writer"]}});
+   });
+   await page.route("**/api/org/skill-creator",route=>route.fulfill({json:{drafts:[]}}));
+   await page.routeWebSocket("**/api/org/assistant-chats/*/ws*",socket=>{
+    socket.send(JSON.stringify({type:"snapshot",seq:1,meta:{taskId:id,status:"idle",model:null,mode:null,sessionId:null,unknownLines:0},items:[{kind:"user",id:"user",text:history[0].text,ts:Date.parse(at)},{kind:"assistant_text",id:"answer",text:history[0].reply,done:true}]}));
+    socket.onMessage(message=>{if(JSON.parse(String(message)).type==="ping")socket.send(JSON.stringify({type:"pong"}));});
+   });
+   await page.goto("/chat");
+   await expect(page.getByRole("heading",{name:"Chats"})).toBeVisible();
+   await expect(page.getByRole("button",{name:/Design the learning experience/})).toBeVisible();
+   await page.screenshot({path:testInfo.outputPath("chats.png"),fullPage:true});
+   await page.getByRole("button",{name:/Design the learning experience/}).click();
+   await expect(page.getByTestId("chat-pane")).toBeVisible();
+   await expect(page.getByText(/Keep the primary action prominent/)).toBeVisible();
+   await expect(page.getByText("Context: Studio masterclass")).toBeVisible();
+   await page.screenshot({path:testInfo.outputPath("chat.png"),fullPage:true});
+   await page.getByRole("button",{name:"Open conversation details"}).click();
+   await page.getByRole("button",{name:"View approved result"}).click();
+   await expect(page.getByTestId("document-markdown")).toContainText("90 minutes");
+   await page.screenshot({path:testInfo.outputPath("viewer.png"),fullPage:true});
+   await page.goto("/");
+   if(width<640)await page.getByRole("radio",{name:/Done/}).click();
+   await expect(page.getByTestId("assistant-assignment-card-synthetic-work")).toBeVisible();
+   await expect(page.getByTestId("assistant-assignment-card-synthetic-work").getByRole("button")).toHaveCount(0);
+   await page.screenshot({path:testInfo.outputPath("board.png"),fullPage:true});
+  });
+ });
+}

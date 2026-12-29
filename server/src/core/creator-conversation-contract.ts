@@ -1,5 +1,5 @@
 export type CreatorLibrarySelection = { name: string; references: string[] };
-export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[] };
+export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[]; setup?: Record<string,string> };
 export type CreatorPendingAction = { kind: "research"; topic: string; revision: number } | { kind: "build"; revision: number };
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const bounded = (value: unknown, cap: number): value is string => typeof value === "string" && value.length <= cap;
@@ -11,8 +11,20 @@ export function creatorLibrarySelection(value: unknown): CreatorLibrarySelection
   return { name: value.name, references: value.references };
 }
 export function creatorSummary(value: unknown): CreatorSummary | null {
-  if (!record(value) || Object.keys(value).length !== 3 || !bounded(value.intent, 320) || !strings(value.capabilities, 32, 160) || !strings(value.openQuestions, 6, 240)) return null;
-  return { intent: value.intent, capabilities: value.capabilities, openQuestions: value.openQuestions };
+  if (!record(value) || Object.keys(value).some(key=>!["intent","capabilities","openQuestions","setup"].includes(key)) || !bounded(value.intent, 320) || !strings(value.capabilities, 32, 160) || !strings(value.openQuestions, 6, 240)) return null;
+  let setup:Record<string,string>|undefined;
+  if(value.setup!==undefined){
+    if(!record(value.setup)) return null;
+    const allowed=["name","purpose","context","permissions","observation","outputName","approver","reportsTo","skill","stage","mode"];
+    setup={};
+    for(const [key,item] of Object.entries(value.setup)){
+      if(!allowed.includes(key)||!bounded(item,6000)) return null;
+      if(key==="stage"&&!["watches","proposes","acts"].includes(item)) return null;
+      if(key==="mode"&&!["assistant","watcher","skill","improve","learnings"].includes(item)) return null;
+      setup[key]=item;
+    }
+  }
+  return { intent: value.intent, capabilities: value.capabilities, openQuestions: value.openQuestions, ...(setup?{setup}:{}) };
 }
 export function creatorPendingAction(value: unknown, revision: number): CreatorPendingAction | null {
   if (!record(value) || value.revision !== revision) return null;

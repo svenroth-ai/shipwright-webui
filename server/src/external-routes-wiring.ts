@@ -32,6 +32,7 @@ import { registerAssistantEditRoutes } from "./routes/org-assistant-edit.js";
 import { registerOrgPrincipalRoute } from "./routes/org-principal.js";
 import { registerSkillWriteRoute } from "./routes/org-skill-write.js";
 import { registerWorkReviewsRoutes } from "./routes/org-work-reviews.js";
+import { registerAssistantChatRoutes } from "./routes/org-assistant-chats.js";
 import { registerSkillCreatorRoute } from "./routes/org-skill-creator.js";
 import { registerSkillEvolutionRoute } from "./routes/org-skill-evolution.js";
 import { registerSkillImprovementRoute } from "./routes/org-skill-improvement.js";
@@ -215,6 +216,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
   registerSkillImprovementRoute(start.router, learningDeps);
   registerSkillEvolutionRoute(start.router, learningDeps);
   registerSkillCreatorRoute(start.router, learningDeps, deps.upgradeWebSocket);
+  registerAssistantChatRoutes(start.router, learningDeps, deps.upgradeWebSocket);
   registerWorkReviewsRoutes(start.router, learningDeps);
   return start;
 }

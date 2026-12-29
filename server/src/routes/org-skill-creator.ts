@@ -14,55 +14,70 @@ import { runLeadwrightOperatorCli } from "../core/leadwright-cli-client.js";
 import { hostAllowlist } from "../external/org/_helpers.js";
 import type { SkillWriteRouteDeps } from "./org-skill-write.js";
 import { orgWriteGuard } from "./org-write-guard.js";
+import { creatorSetupRequest, creatorSetupReply } from "./org-creator-setup-contract.js";
+import { UUID } from "./org-assistant-chat-contract.js";
 import { parse, record, rev, sameSelection, view, type CreatorState } from "./org-skill-creator-contract.js";
 
 export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, upgradeWebSocket?: UpgradeWebSocket<WebSocket, { onError: (err: unknown) => void }>) {
   const guard = every(hostAllowlist(deps.honoHost), deps.operatorGuard, orgWriteGuard,
     bodyLimit({ maxSize: 256 * 1024, onError: c => c.json({ error: "body_too_large" }, 413) }));
   const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
-  let busy = false;
-  let reviewing = false;
-  let sending = false;
+
   const args = ["skill", "creator"];
-  const invoke = (creator: object, requireWorkspace = false, timeoutMs = 60_000) =>
+  const invoke = (creator: object, requireWorkspace = false, timeoutMs = 60_000, draftId?: string) =>
     run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, requiredCommandUsage: "skill creator --stdin",
-      ...(requireWorkspace ? { requiredCreatorWorkspaceVersion: 1 } : {}), timeoutMs, input: { creator } });
+      ...(requireWorkspace ? { requiredCreatorWorkspaceVersion: 1 } : {}), ...(draftId ? {requiredCreatorDraftsVersion:1} : {}), timeoutMs, input: { creator:{...creator,...(draftId ? {draftId} : {})} } });
   type Draft = CreatorState & { ready: boolean; workspace?: NonNullable<ReturnType<typeof creatorWorkspace>> };
   const projected = (raw: unknown): Draft | null => {
     const value = view(raw, { action: "read" });
     return value && "messages" in value ? value as Draft : null;
   };
-  let active: Draft | undefined;
-  const openId = () => active?.workspace ? creatorTaskId(active.workspace) : undefined;
-  const running = () => {
+  interface Slot { draftId?:string; busy:boolean; reviewing:boolean; sending:boolean; active?:Draft }
+  const slots = new Map<string,Slot>();
+  function slotFor(id?:string):Slot | undefined {
+    const key = id ?? "legacy";
+    const previous = slots.get(key);
+    if (previous) return previous;
+    if (slots.size >= 64) return undefined;
+    const slot:Slot = {draftId:id,busy:false,reviewing:false,sending:false};
+    slots.set(key,slot);
+    return slot;
+  }
+  const openId = (slot:Slot) => slot.active?.workspace ? creatorTaskId(slot.active.workspace) : undefined;
+  const slotForTask = (id:string) => [...slots.values()].find(slot=>openId(slot)===id);
+  const running = (slot:Slot) => {
     const rt = creatorChatRuntime();
-    const id = openId();
-    return !!rt && !!id && answerOpenOf(rt.manager, id);
+    const id = openId(slot);
+    return !!rt && !!id && answerOpenOf(rt.manager,id);
   };
-  const update = (draft: Draft) => { active = draft; };
   if (upgradeWebSocket) {
     app.post("/api/org/skill-creator/chat", guard, async c => {
       const rt = creatorChatRuntime();
       if (!rt || !await chatOriginAllows(c)) return c.json({ error: "skill_creator_unavailable" }, 503);
       const raw: unknown = await c.req.json().catch(() => null);
-      if (!record(raw) || !rev(raw.revision) || Object.keys(raw).some(k => !["revision", "base", "source", "resume", "reference", "librarySkill"].includes(k)) ||
+      if (!record(raw) || !rev(raw.revision) || Object.keys(raw).some(k => !["revision", "base", "source", "resume", "reference", "librarySkill", "draftId", "assistantSetup"].includes(k)) ||
           (raw.resume !== undefined && raw.resume !== true)) return c.json({ error: "invalid_creator" }, 400);
-      const { resume, ...selection } = raw;
+      const { resume, draftId, assistantSetup, ...selection } = raw;
+      if (draftId !== undefined && (typeof draftId !== "string" || !UUID.test(draftId))) return c.json({error:"invalid_creator"},400);
+      if (assistantSetup !== undefined && (assistantSetup !== true || !draftId)) return c.json({error:"invalid_creator"},400);
+      const slot = slotFor(draftId);
+      if (!slot) return c.json({error:"creator_busy"},429);
+      const invokeDraft = (request:object, workspace=true) => invoke(request,workspace,60_000,slot.draftId);
       const request = parse({ action: "workspace", ...selection });
       if (!request || request.action !== "workspace") return c.json({ error: "invalid_creator" }, 400);
-      if (busy) {
-        const id = openId();
+      if (slot.busy) {
+        const id = openId(slot);
         // Reattaching to the same bound session while a send or review is in progress starts nothing.
-        if ((reviewing || sending) && id && active?.workspace && active.revision === request.revision &&
-            active.source?.assistantId === request.source?.assistantId &&
-            (resume || sameSelection(active, { base: request.base, source: request.source })) &&
+        if ((slot.reviewing || slot.sending) && id && slot.active?.workspace && slot.active.revision === request.revision &&
+            slot.active.source?.assistantId === request.source?.assistantId &&
+            (resume || sameSelection(slot.active, { base: request.base, source: request.source })) &&
             !upgradeRefusal(rt.deps, id))
-          return c.json({ id, draft: { ...active, reviewing } }, 200, { "Cache-Control": "no-store" });
+          return c.json({ id, draft: { ...slot.active, reviewing:slot.reviewing } }, 200, { "Cache-Control": "no-store" });
         return c.json({ error: "creator_busy" }, 429);
       }
-      busy = true;
+      slot.busy = true;
       try {
-        const outcome = await invoke({ action: "read" }, true);
+        const outcome = await invokeDraft({ action: "read" }, true);
         let draft = outcome.kind === "ok" ? projected(outcome.reply.creator) : null;
         if (!draft) return c.json({ error: "skill_creator_unavailable" }, 503);
         if (draft.revision !== request.revision) return c.json({ error: "creator_changed" }, 409);
@@ -72,7 +87,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
           return c.json({ error: "creator_changed" }, 409);
         if (draft.folder) return c.json({ error: "creator_changed" }, 409);
         const preparedRequest = exists ? { action: "workspace" as const, revision: request.revision } : request;
-        const prepared = await invoke(preparedRequest, true);
+        const prepared = await invokeDraft({...preparedRequest,...(assistantSetup && !exists ? {assistantSetup:true} : {})}, true);
         const result = answerCliOutcome(c, prepared, args, reply => view(reply.creator, preparedRequest), { checkId: false, write: true, tag: "org-skill-creator", privateInput: true });
         if (!result.ok) return result.response;
         const verified = projected(result.value);
@@ -80,54 +95,55 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
         draft = verified;
         if (!draft?.workspace) return c.json({ error: "skill_creator_unavailable" }, 503);
         const id = creatorTaskId(draft.workspace);
-        const previous = openId();
+        const previous = openId(slot);
         if (previous && previous !== id) {
           rt.manager.endTask(previous, "task_closed");
           if (rt.manager.isLive(previous)) return c.json({ error: "creator_busy" }, 429);
           rt.tasks.forget(previous);
         }
         if (!rt.tasks.bind(draft.workspace)) return c.json({ error: "creator_workspace_unavailable" }, 409);
-        update(draft);
+        slot.active = draft;
         const refusal = upgradeRefusal(rt.deps, id);
         if (refusal) return c.json({ error: refusal.code, detail: refusal.message, directory: draft.workspace.directory }, 403);
         return c.json({ id, draft }, 200, { "Cache-Control": "no-store" });
-      } finally { busy = false; }
+      } finally { slot.busy = false; }
     });
     app.get("/api/org/skill-creator/chat/:id/ws", hostAllowlist(deps.honoHost), deps.operatorGuard,
       async (c, next) => {
         const rt = creatorChatRuntime();
-        if (!rt || !await chatOriginAllows(c) || openId() !== c.req.param("id") || upgradeRefusal(rt.deps, c.req.param("id")))
+        if (!rt || !await chatOriginAllows(c) || !slotForTask(c.req.param("id")) || upgradeRefusal(rt.deps, c.req.param("id")))
           return c.json({ error: "task_not_found" }, 404);
         await next();
       }, upgradeWebSocket(c => {
         const rt = creatorChatRuntime();
         const id = c.req.param("id") ?? "";
-        if (!rt || id !== openId() || upgradeRefusal(rt.deps, id)) throw new Error("creator_workspace_unavailable");
+        const slot = slotForTask(id);
+        if (!rt || !slot || upgradeRefusal(rt.deps, id)) throw new Error("creator_workspace_unavailable");
         return chatWsEvents({
           attachWhenReady: rt.manager.attachWhenReady.bind(rt.manager),
           async handle(taskId, frame, session, reply) {
-            if (taskId !== openId()) return new ChatRefusal("task_not_found");
+            if (taskId !== openId(slot)) return new ChatRefusal("task_not_found");
             const refusal = upgradeRefusal(rt.deps, taskId);
             if (refusal) {
               rt.manager.endTask(taskId, "task_closed");
               return refusal;
             }
             if (frame.type !== "send") return rt.manager.handle(taskId, frame, session, reply);
-            if (busy) return new ChatRefusal("invalid_frame", "A skill review is in progress.");
-            if (!active?.workspace || active.folder) return new ChatRefusal("invalid_frame", "This skill has already been saved.");
-            busy = true;
-            sending = true;
+            if (slot.busy) return new ChatRefusal("invalid_frame", "A skill review is in progress.");
+            if (!slot.active?.workspace || slot.active.folder) return new ChatRefusal("invalid_frame", "This skill has already been saved.");
+            slot.busy = true;
+            slot.sending = true;
             try {
-              if (active.ready) {
-                const request = { action: "invalidate", revision: active.revision, workspaceId: active.workspace.id };
-                const result = await invoke(request, true);
+              if (slot.active.ready) {
+                const request = { action: "invalidate", revision: slot.active.revision, workspaceId: slot.active.workspace.id };
+                const result = await invoke(request, true, 60_000, slot.draftId);
                 const draft = result.kind === "ok" ? projected(result.reply.creator) : null;
-                if (!draft || draft.ready || draft.workspace?.id !== active.workspace.id)
+                if (!draft || draft.ready || draft.workspace?.id !== slot.active.workspace.id)
                   return new ChatRefusal("invalid_frame", "The reviewed skill changed. Check the saved conversation and choose Prepare skill again before saving.");
-                update(draft);
+                slot.active = draft;
               }
               return await rt.manager.handle(taskId, frame, session, reply);
-            } finally { busy = false; sending = false; }
+            } finally { slot.busy = false; slot.sending = false; }
           },
         }, id);
       }));
@@ -135,20 +151,33 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
       const rt = creatorChatRuntime();
       const id = c.req.param("id");
       const task = rt?.tasks.get(id);
-      if (!task || id !== openId() || !rt || upgradeRefusal(rt.deps, id) || !await chatOriginAllows(c)) return c.json({ error: "task_not_found" }, 404);
-      return c.json({ summary: creatorSummary(creatorSummaryFile(task.cwd)) ?? null, revision: active?.revision, reviewing }, 200, { "Cache-Control": "no-store" });
+      const slot = slotForTask(id);
+      if (!task || !slot || !rt || upgradeRefusal(rt.deps, id) || !await chatOriginAllows(c)) return c.json({ error: "task_not_found" }, 404);
+      return c.json({ summary: creatorSummary(creatorSummaryFile(task.cwd)) ?? null, revision: slot?.active?.revision, reviewing:slot?.reviewing ?? false }, 200, { "Cache-Control": "no-store" });
     });
   }
   app.post("/api/org/skill-creator", guard, async c => {
-    const request = parse(await c.req.json().catch(() => null));
+    const raw: unknown = await c.req.json().catch(()=>null);
+    if (!record(raw)) return c.json({error:"invalid_creator"},400);
+    const {draftId,...selection} = raw;
+    if (draftId!==undefined && (typeof draftId!=="string" || !UUID.test(draftId))) return c.json({error:"invalid_creator"},400);
+    const setup = creatorSetupRequest(selection,draftId);
+    if (setup) {
+      const outcome = await run(deps.leadwrightCheckoutRoot,args,{leadsRoot:deps.leadsRoot,requiredCommandUsage:"skill creator --stdin",requiredCreatorDraftsVersion:1,input:{creator:setup}});
+      const response = answerCliOutcome(c,outcome,args,reply=>creatorSetupReply(reply.creator,setup),{checkId:false,privateInput:true,write:setup.action==="setupSave",tag:"org-creator-setup"});
+      return response.ok ? c.json(response.value,200,{"Cache-Control":"no-store"}) : response.response;
+    }
+    const slot = slotFor(draftId);
+    if (!slot) return c.json({error:"creator_busy"},429);
+    const request = parse(selection);
     if (!request || request.action === "workspace" || request.action === "invalidate" || request.action === "turn") return c.json({ error: "invalid_creator" }, 400);
     const readOnly = ["read", "inspect", "library", "documents", "activity"].includes(request.action);
-    if (!readOnly && (busy || running())) return c.json({ error: "creator_busy" }, 429);
-    if (!readOnly) { busy = true; reviewing = request.action === "import"; }
+    if (!readOnly && (slot.busy || running(slot))) return c.json({ error: "creator_busy" }, 429);
+    if (!readOnly) { slot.busy = true; slot.reviewing = request.action === "import"; }
     try {
       const rt = creatorChatRuntime();
-      const id = openId();
-      if ((request.action === "import" || request.action === "attach") && (!id || !active?.workspace || active.workspace.id !== request.workspaceId || !rt?.tasks.get(id)))
+      const id = openId(slot);
+      if ((request.action === "import" || request.action === "attach") && (!id || !slot.active?.workspace || slot.active.workspace.id !== request.workspaceId || !rt?.tasks.get(id)))
         return c.json({ error: "creator_changed" }, 409);
       if (request.action === "discard" && id && rt) {
         rt.manager.endTask(id, "task_closed");
@@ -157,19 +186,19 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
         if (rt.manager.isLive(id)) return c.json({ error: "creator_busy" }, 429);
       }
       const outcome = await invoke(request, request.action === "import" || request.action === "attach", request.action === "import" ? 405_000 :
-        request.action === "reference" ? 150_000 : ["activate", "restore", "previous"].includes(request.action) ? 255_000 : 60_000);
+        request.action === "reference" ? 150_000 : ["activate", "restore", "previous"].includes(request.action) ? 255_000 : 60_000, slot.draftId);
       if (outcome.kind === "transport_failed" && outcome.code === "command_unsupported") return c.json({ error: "skill_creator_unavailable" }, 503);
       const result = answerCliOutcome(c, outcome, args, reply => view(reply.creator, request),
         { checkId: false, write: !readOnly, tag: "org-skill-creator", privateInput: true });
       if (!result.ok) return result.response;
       if (request.action === "discard") {
         if (id) rt?.tasks.forget(id);
-        active = undefined;
-      } else if (request.action !== "read" || !busy) {
+        slot.active = undefined;
+      } else if (request.action !== "read" || !slot.busy) {
         const draft = projected(result.value);
-        if (draft?.workspace && draft.workspace.id === active?.workspace?.id) update(draft);
+        if (draft?.workspace && draft.workspace.id === slot.active?.workspace?.id) slot.active = draft;
       }
       return c.json(result.value, 200, { "Cache-Control": "no-store" });
-    } finally { if (!readOnly) { busy = false; reviewing = false; } }
+    } finally { if (!readOnly) { slot.busy = false; slot.reviewing = false; } }
   });
 }

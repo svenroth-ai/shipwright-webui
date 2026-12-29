@@ -18,6 +18,7 @@ const SettingsPage = lazyPage(() => import('./pages/SettingsPage'));
 const DiagnosticsPage = lazyPage(() => import('./pages/DiagnosticsPage'));
 const OrgPage = lazyPage(() => import('./pages/OrgPage'));
 const LeadInventoryPage = lazyPage(() => import('./pages/LeadInventoryPage'));
+const AssistantChatPage = lazyPage(() => import('./pages/AssistantChatPage'));
 const AssistantPage = lazyPage(() => import('./pages/AssistantPage'));
 const MorePage = lazyPage(() => import('./pages/MorePage'));
 const PreviewPage = lazyPage(() => import('./pages/PreviewPage'));
@@ -82,6 +83,8 @@ export const router = createBrowserRouter([
       // assistant-sessions WU 14B — one assistant's page, reached from its
       // lead card on the Org page (no `handle.nav`, same reason as above).
       { path: 'org/assistants/:assistantId', element: <AssistantPage /> },
+      { path: 'chat', element: <AssistantChatPage />, handle: { nav: { label: 'Chat', order: 1.3 } } },
+      { path: 'chat/:conversationId', element: <AssistantChatPage /> },
       { path: 'settings', element: <SettingsPage />, handle: { nav: { label: 'Settings', order: 4 } } },
       // FR-01.38 — one Settings card on its own page (phone); wider screens show them all.
       { path: 'settings/:section', element: <SettingsPage /> },

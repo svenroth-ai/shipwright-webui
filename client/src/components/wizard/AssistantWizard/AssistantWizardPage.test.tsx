@@ -16,6 +16,7 @@ let presence: OrgChartPresence = "present";
 let availability: { isPending: boolean; isSuccess?: boolean; isError?: boolean; data?: { availability: string; reason: string | null } } = { isPending: true };
 const enabledCalls: boolean[] = [];
 
+vi.mock("./CreatorDraftChooser", () => ({CreatorDraftChooser:()=>null}));
 vi.mock("./AssistantWizard", () => ({
   AssistantWizard: ({ firstAssistant }: { firstAssistant?: boolean }) => <div data-testid="mock-assistant-wizard" data-first={String(!!firstAssistant)} />,
 }));

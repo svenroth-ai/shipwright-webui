@@ -4,6 +4,7 @@
  * The draft is cleared only when the matching `user` item arrives. A send pressed while the chat is not ready
  * waits (useArmedSend.ts) and goes out once, with what the field then holds.
  */
+import { assistantChatId } from "../../lib/assistantChatApi";
 import { useEffect, useRef, useState } from "react";
 
 import { CHAT_INBOUND_FRAME_BYTES, type ChatClientFrame } from "../../types/chatWire";
@@ -47,12 +48,13 @@ interface Args {
   onTaskViewStale?: () => void;
   afterTerminal?: boolean;
   creator?: boolean;
+  managed?: boolean;
   onCreatorSent?: () => void;
   onCreatorSubmitted?: (text: string, clientId: string) => void;
   creatorRecovery?: { text: string; clientId: string };
 }
 
-export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, onCreatorSent, onCreatorSubmitted, creatorRecovery }: Args) {
+export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, managed, onCreatorSent, onCreatorSubmitted, creatorRecovery }: Args) {
   const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
   // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).
   const [unconfirmed, setUnconfirmed] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(() =>
@@ -184,13 +186,13 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
   const send = (): void => {
     if (pending || closedTask || holdUnconfirmed || armed.intent.current || sock.connection === "refused" || !hasContent()) return;
     if (!sendable) { // the page is reconnecting: the press is kept, the text stays in the field (S-b)
-      if (creator) { setProblem({ text: "Wait for the skill chat to reconnect before sending." }); return; }
+      if (creator) { setProblem({ text: "Wait for the conversation to reconnect before sending." }); return; }
       wait(newClientId());
       return;
     }
-    const clientId = unchanged && unconfirmed ? unconfirmed.clientId : newClientId();
+    const clientId = unchanged && unconfirmed ? unconfirmed.clientId : managed ? assistantChatId() : newClientId();
     if (!transmit(clientId)) {
-      if (creator) setProblem({ text: "Not sent. Wait for the skill chat to reconnect." });
+      if (creator) setProblem({ text: "Not sent. Wait for the conversation to reconnect." });
       else wait(clientId);
     } // the page looked ready, the socket was not
   };

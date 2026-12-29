@@ -36,6 +36,7 @@ import { realSpawn } from "./chat-process.js";
 import { planReconnect } from "./chat-restart-reconnect.js";
 import { sessionHeldProbe } from "./chat-session-holder.js";
 import { installChatRuntime } from "./chat-registry.js";
+import { AssistantConversationRuntime, installAssistantConversations } from "./assistant-conversation.js";
 import { CreatorWorkspaceTasks, installCreatorChatRuntime } from "./creator-workspace.js";
 import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
@@ -98,7 +99,10 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     maxProcesses: chatMaxProcesses(env), // SHIPWRIGHT_CHAT_MAX_PROCESSES
   };
   const creatorTasks = new CreatorWorkspaceTasks(w.config.leadsRoot);
+  let manager: ChatManager;
+  const conversations = new AssistantConversationRuntime({leadsRoot:w.config.leadsRoot, leadwrightCheckoutRoot:w.config.leadwrightCheckoutRoot, holder:deps.sessionHeld, isLive:key => manager.isLive(key), attached:key => (manager.sessionOf(key)?.listenerCount ?? 0)>0});
   const managerDeps: ChatDeps = {
+    assistantConversations: conversations,
     ...deps,
     getTask: (id) => creatorTasks.get(id) ?? deps.getTask(id),
     refreshTask: (id) => Promise.resolve(creatorTasks.get(id) ?? deps.refreshTask?.(id)),
@@ -106,7 +110,8 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     isCreatorTask: (id) => creatorTasks.get(id) !== undefined,
     pastesDir: task => creatorTasks.get(task.taskId) ? { dir: path.join(task.cwd, PASTES_DIR), central: false } : deps.pastesDir(task),
   };
-  const manager = new ChatManager(managerDeps);
+  manager = new ChatManager(managerDeps);
+  installAssistantConversations({conversations,manager});
   installCreatorChatRuntime({ manager, tasks: creatorTasks, deps: managerDeps });
   remoteStore = manager.remote;
   const record = new ChatLiveRecord(liveRecordFile(w.config.registryDir, w.config.port));

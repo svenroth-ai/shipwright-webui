@@ -10,6 +10,7 @@ import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
 import { ApiError } from "../../../lib/externalApi";
 import { creatorWorkspaceSummary, openCreatorChat, skillDraft, type DraftRequest, type CreatorLearningSource, type CreatorLibrarySkill } from "../../../lib/skillCreatorApi";
 import { OverviewRow, OverviewPhase, SkillCapabilities, SkillReview, SkillSources } from "./CreatorOverview";
+import { CreatorSetupSummary } from "./CreatorSetupSummary";
 import { CreatorLibraryPicker } from "./CreatorLibraryPicker";
 import { readCreatorUnsent, storeCreatorUnsent, pendingCreatorAttachment, markCreatorAttachment, creatorDraftScope } from "./creatorDraftStorage";
 import { ReferenceAmendment } from "./ReferenceAmendment";
@@ -46,10 +47,10 @@ function failure(error: unknown, reviewing = false, learningScoped = false) {
   return "We couldn’t confirm the latest draft. Check again before resending.";
 }
 
-type Props = { base?: string; back: () => void; useSkill?: (folder: string, intent: string) => void; onBusy?: (busy: boolean) => void;
+type Props = { draftId?:string; assistantSetup?:boolean; onSetupSuggestion?: (setup:import("../../../lib/skillCreatorApi").AssistantCreatorSetup)=>void; onContinueSetup?: (setup:import("../../../lib/skillCreatorApi").AssistantCreatorSetup)=>void; base?: string; back: () => void; useSkill?: (folder: string, intent: string) => void; onBusy?: (busy: boolean) => void;
   learning?: { source: CreatorLearningSource; assistantName: string; activeSkill?: string; hasLearningFocus?: boolean; labels?: Record<number,string>; evidence?: Record<number,string>; assistantRevision: number; exclude?: (lines: number[]) => void; activated: () => void } };
 
-export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
+export function CreatorChat({ draftId, assistantSetup, onSetupSuggestion, onContinueSetup, base, back, useSkill, learning, onBusy }: Props) {
   const [writing, setWriting] = useState(false);
   const [running, setRunning] = useState(false);
   const [activity, setActivity] = useState<string | null>(null);
@@ -67,13 +68,15 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const [reference, setReference] = useState("");
   const [attachmentDismissed, setAttachmentDismissed] = useState<string>();
   const queryClient = useQueryClient();
-  const queryKey = ["skill-creator", learning?.source.assistantId];
-  const read = useQuery({ queryKey, queryFn: () => skillDraft({ action: "read" }), retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
-  const change = useMutation({ mutationFn: (request: DraftRequest) => skillDraft(request), retry: false,
+  const queryKey = ["skill-creator", learning?.source.assistantId, draftId];
+  const scopedDraft = (request:DraftRequest) => skillDraft({...request,...(draftId?{draftId}:{})});
+  const scopeFor = (base?:string,source?:CreatorLearningSource) => (draftId ? draftId + ":" : "") + creatorDraftScope(base,source);
+  const read = useQuery({ queryKey, queryFn: () => scopedDraft({ action: "read" }), retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
+  const change = useMutation({ mutationFn: scopedDraft, retry: false,
     onError: (error, request) => {
       if (request.action === "import" && invalidStep(error)) setOverview(false);
     },
-    onMutate: request => request.action === "discard" && d ? creatorDraftScope(d.base, d.source) : undefined,
+    onMutate: request => request.action === "discard" && d ? scopeFor(d.base, d.source) : undefined,
     onSuccess: (data, request, discardedScope) => {
       setDiscard(false);
       if (request.action === "discard") {
@@ -97,11 +100,11 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
       queryClient.setQueryData(queryKey, data);
     },
   });
-  const open = useMutation({ mutationFn: openCreatorChat, retry: false, onSuccess: ({ id, draft }) => {
+  const open = useMutation({ mutationFn: (request:Parameters<typeof openCreatorChat>[0]) => openCreatorChat({...request,...(draftId?{draftId}:{}),...(assistantSetup&&draftId?{assistantSetup:true}:{})}), retry: false, onSuccess: ({ id, draft }) => {
     if (draft) {
       if (draft.workspace && !d?.workspace && !resume) {
-        const selectedScope = creatorDraftScope(base, learning?.source);
-        const resolvedScope = creatorDraftScope(draft.base, draft.source);
+        const selectedScope = scopeFor(base, learning?.source);
+        const resolvedScope = scopeFor(draft.base, draft.source);
         const stored = readCreatorUnsent(selectedScope);
         if (selectedScope !== resolvedScope && stored.text && !readCreatorUnsent(resolvedScope).text) {
           storeCreatorUnsent(resolvedScope, stored.text, stored.revision, stored.submitted, stored.clientId, stored.workspaceId);
@@ -115,12 +118,14 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   } });
   const live = useQuery({ queryKey: ["creator-workspace-summary", chatId], queryFn: () => creatorWorkspaceSummary(chatId!),
     enabled: !!chatId && !!read.data?.workspace, retry: false, refetchInterval: running ? 2000 : 5000 });
+  const suggestion = live.data?.summary?.setup;
+  useEffect(()=>{if(suggestion) onSetupSuggestion?.(suggestion);},[suggestion,onSetupSuggestion]);
   const d = read.data;
   const hasDraft = !!(d?.workspace || d?.messages.length || d?.running || d?.folder || d?.base || d?.source);
   const boundCurrent = !!d?.workspace && d.workspace.id === boundWorkspace;
   const effectiveBase = (resume || chatId || boundCurrent) && hasDraft ? d?.base : base;
   const effectiveSource = (resume || chatId || boundCurrent) && hasDraft ? d?.source : learning?.source;
-  const unsentScope = creatorDraftScope(effectiveBase, effectiveSource);
+  const unsentScope = scopeFor(effectiveBase, effectiveSource);
   const storedUnsent = readCreatorUnsent(unsentScope);
   const unsent = composer?.scope === unsentScope ? composer.text : storedUnsent.text;
   const recovery = storedUnsent.submitted && storedUnsent.clientId && !!d?.workspace && d.workspace.id === storedUnsent.workspaceId
@@ -213,7 +218,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
   const changingPublishedState = change.isPending && change.variables?.action !== "import";
   const title = learning?.assistantName ?? (effectiveBase ? "Improve skill" : "Create skill");
   const learningInputs = [count ? `${count} selected learning${count === 1 ? "" : "s"}` : "", learning?.hasLearningFocus ? "learning focus" : ""].filter(Boolean).join(" and ");
-  const opening = (learningInputs ? `I’ll use your ${learningInputs}. ` : "") + (effectiveBase ? "What would you like to change? The original stays intact." : "What should this skill help you do? You can ask about public research, too.") + " When Claude has drafted the skill, open Skill overview and choose Prepare skill.";
+  const opening = assistantSetup ? "What would you like your assistant to help you with? Discuss its role, the work context and what it should be allowed to do." : (learningInputs ? `I’ll use your ${learningInputs}. ` : "") + (effectiveBase ? "What would you like to change? The original stays intact." : "What should this skill help you do? You can ask about public research, too.") + " When Claude has drafted the skill, open Skill overview and choose Prepare skill.";
   const retry = async (reconnect = false) => {
     if (retrying.current) return;
     retrying.current = true;
@@ -224,7 +229,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
     if (refreshed.isSuccess) {
       change.reset();
       open.reset();
-      const scopeChanged = d && refreshed.data && creatorDraftScope(d.base, d.source) !== creatorDraftScope(refreshed.data.base, refreshed.data.source);
+      const scopeChanged = d && refreshed.data && scopeFor(d.base, d.source) !== scopeFor(refreshed.data.base, refreshed.data.source);
       const workspaceChanged = !!d?.workspace && !!refreshed.data?.workspace && d.workspace.id !== refreshed.data.workspace.id;
       if (workspaceChanged) setReplacementPending(true);
       if (scopeChanged || workspaceChanged) {
@@ -252,6 +257,7 @@ export function CreatorChat({ base, back, useSkill, learning, onBusy }: Props) {
         <div className="creator-overview-content">
         {!busy && (d?.outcome === "failed") && <button className="btn-outline" type="button" onClick={() => void retry()}>Check saved draft</button>}
         {!mismatch && d && <>
+          {assistantSetup && draftId && <CreatorSetupSummary draftId={draftId} suggestion={summary?.setup} onContinue={onContinueSetup}/>}
           {d.base && <p>Based on <strong>{d.base.split(/[\\/]/).pop()}</strong></p>}
           {summary && !d.ready && !d.folder && <section className="creator-section-stack" aria-label="Conversation summary"><section className="creator-purpose"><h3>Purpose so far</h3><p>{summary.intent || "Still to be discussed"}</p></section>
             {!!summary.capabilities.length && <section><h3>Capabilities being discussed</h3><ul>{summary.capabilities.map((item, i) => <li key={i}>{item}</li>)}</ul></section>}

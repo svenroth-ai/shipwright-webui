@@ -47,7 +47,7 @@ export function MainLayout() {
   useInputModality();
   const location = useLocation();
   // A task is a pushed screen on a phone: it has its own back arrow and needs the height.
-  const showTabBar = isPhone && !location.pathname.startsWith('/tasks/');
+  const showTabBar = isPhone && !location.pathname.startsWith('/tasks/') && !location.pathname.startsWith('/chat/');
   // A21 (FR-01.65): density applies app-wide (data-density) — the list
   // surfaces opt in via `.density-surface`. ONE global j/k list-nav (scoped to
   // the content region, fence-guarded) drives whichever list surface is

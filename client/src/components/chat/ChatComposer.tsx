@@ -29,6 +29,7 @@ export const START_CANCEL_AFTER_MS = 10_000;
 interface Props {
   draft: ChatDraft;
   creator?: boolean;
+  conversation?: { assistantName: string; model?: string };
   dictationScope?: string;
   dictationActive?: boolean;
   meta: ChatMeta | null;
@@ -49,7 +50,7 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatComposer({ draft, creator = false, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
+export function ChatComposer({ draft, creator = false, conversation, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
   const files = useRef<HTMLInputElement | null>(null);
   const status = meta?.status ?? "idle";
   const running = status === "running";
@@ -67,7 +68,7 @@ export function ChatComposer({ draft, creator = false, dictationScope, dictation
   const showStop = running || starting;
 
   const listId = `${useId()}-cmds`;
-  const slash = useSlashSuggest(draft.text, commands);
+  const slash = useSlashSuggest(draft.text, conversation ? [] : commands);
   const pick = (command:ChatCommand) => {
     draft.setText(pickedText(command));
     files.current?.closest(".chat-box")?.querySelector("textarea")?.focus();
@@ -80,13 +81,13 @@ export function ChatComposer({ draft, creator = false, dictationScope, dictation
   };
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>): void => {
     const images = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
-    if (images.length === 0) return;
+    if (images.length === 0 || conversation) return;
     e.preventDefault();
     draft.addFiles(images);
   };
 
   return <ConversationComposer text={draft.text} setText={draft.setText} canSend={canSend} sending={sending}
-    focusKey={focusKey} dictationScope={dictationScope} dictationActive={dictationActive} onSend={onSend} onPaste={onPaste} fieldId={creator ? "creator-composer" : undefined}
+    focusKey={focusKey} dictationScope={dictationScope} dictationActive={dictationActive} onSend={onSend} onPaste={onPaste} placeholder={conversation ? `Message ${conversation.assistantName}` : undefined} maxLength={conversation ? 32000 : undefined} fieldId={creator ? "creator-composer" : undefined}
     menu={slash.open ? { controls:listId, active:optionId(listId,slash.active), handle } : undefined}
     before={<>
       {draft.imageError && <ChatNotice level="warn" onDismiss={draft.dismissImageError} testId="chat-image-error">{draft.imageError}</ChatNotice>}
@@ -104,7 +105,7 @@ export function ChatComposer({ draft, creator = false, dictationScope, dictation
           </div>
         )}
     </>}
-    actions={<>
+    actions={conversation ? <span className="chat-pill" aria-label="Assistant model">{conversation.model || meta?.model || "Assistant model"}</span> : <>
           <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
           <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={16} aria-hidden="true" /></button>
           <ChatChips meta={meta} disabled={!ready || running || starting} onModel={onModel} onMode={onMode} />
