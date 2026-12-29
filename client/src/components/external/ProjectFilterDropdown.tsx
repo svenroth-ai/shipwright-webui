@@ -40,6 +40,7 @@ import { Check, ChevronDown, Plus } from "lucide-react";
 
 import { useProjects } from "../../hooks/useProjects";
 import { useProjectFilter } from "../../hooks/useProjectFilter";
+import { useWithSwCards } from "../../hooks/useSwCards";
 import { useExternalTasks } from "../../hooks/useExternalTasks";
 import { UNASSIGNED_PROJECT_ID } from "../../lib/projectIds";
 import { getProjectColor } from "../../lib/projectColor";
@@ -82,7 +83,8 @@ export function ProjectFilterDropdown({
 }: ProjectFilterDropdownProps) {
   const navigate = useNavigate();
   const { data: projects = [] } = useProjects();
-  const { data: tasks = [], isLoading: tasksLoading } = useExternalTasks();
+  const { data: stored, isLoading: tasksLoading } = useExternalTasks();
+  const tasks = useWithSwCards(stored);
   const shared = useProjectFilter();
   const controlled = onChange !== undefined;
   const activeProjectId = controlled ? (value ?? null) : shared.activeProjectId;

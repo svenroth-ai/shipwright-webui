@@ -12,6 +12,7 @@ import { taskLastModifiedMs } from "../../lib/taskSort";
 import { groupByColumn } from "./boardGrouping";
 import { orderPhoneList, type PhoneListSort } from "./phoneListSort";
 import { iconClass, StatePill, stateIcon } from "./taskCardState";
+import { isReadOnlyTask } from "../../lib/swBoard";
 import { useTaskActions } from "./useTaskActions";
 import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
 import { TaskStateBadge } from "./TaskStateBadge";
@@ -27,16 +28,21 @@ function ago(ms: number): string {
 function PhoneListRow({ task, project }: { task: ExternalTask; project: string }) {
   const navigate = useNavigate();
   const { menu, primary, dialogs } = useTaskActions(task);
+  const readOnly = isReadOnlyTask(task);
+  // A read-only row holds no control that opens nothing.
+  const OpenArea = readOnly ? "span" : "button";
   const Icon = stateIcon(task.state);
   const stamp = taskLastModifiedMs(task);
-  const open = () => navigate(`/tasks/${task.taskId}`);
+  const open = () => {
+    if (!readOnly) navigate(`/tasks/${task.taskId}`);
+  };
 
   return (
     <li>
       {/* The row takes a tap and the list keys; the one button inside it that opens
           the task sits beside Launch and the menu, never around them. */}
       <div
-        tabIndex={-1}
+        tabIndex={readOnly ? undefined : -1}
         className="phone-list-row"
         onClick={open}
         onKeyDown={(ev) => {
@@ -47,9 +53,9 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
         }}
         data-testid={`task-list-row-${task.taskId}`}
         data-task-state={task.state}
-        data-nav-item
+        data-nav-item={readOnly ? undefined : true}
       >
-        <button type="button" className="phone-list-open no-touch-halo" data-testid={`task-list-open-${task.taskId}`}>
+        <OpenArea type={readOnly ? undefined : "button"} className="phone-list-open no-touch-halo" data-testid={`task-list-open-${task.taskId}`}>
           <Icon className={iconClass(task.state)} size={20} aria-hidden="true" />
           <span className="phone-list-main">
             <span className="phone-list-title" data-testid={`task-list-title-${task.taskId}`}>{task.title}</span>
@@ -63,8 +69,8 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
               {stamp ? <span>{ago(stamp)}</span> : null}
             </span>
           </span>
-        </button>
-        {primary && (
+        </OpenArea>
+        {primary && !readOnly && (
           <span
             className="task-card-actions"
             data-testid={`task-list-launch-${task.taskId}`}
@@ -74,7 +80,7 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
             {primary}
           </span>
         )}
-        <span className="phone-list-menu" onClick={(ev) => ev.stopPropagation()}>{menu}</span>
+        {!readOnly && <span className="phone-list-menu" onClick={(ev) => ev.stopPropagation()}>{menu}</span>}
       </div>
       {dialogs}
     </li>

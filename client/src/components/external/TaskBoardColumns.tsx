@@ -38,6 +38,7 @@ import type { BoardColumn } from "../../lib/boardColumnApi";
 import { groupByColumn } from "./boardGrouping";
 import { useDoneGuard } from "./useDoneGuard";
 import { TaskCard } from "./TaskCard";
+import { isReadOnlyTask } from "../../lib/swBoard";
 
 import { COLUMN_META, COLUMN_STYLES, type ColumnMeta } from "./boardColumnStyles";
 import { useTabletBoardPaging } from "../../hooks/useWidthClass";
@@ -71,6 +72,11 @@ function ownDomOnly(
 /** A TaskCard wrapped in a dnd-kit draggable. The 8 px activation distance
  *  (sensor-level) means a tap/click still reaches the card's navigate +
  *  ⋯-menu handlers. */
+/** A read-only card (Shipwright 2.0) has no column of the user's to move it to. */
+function BoardCard({ task, column }: { task: ExternalTask; column: BoardColumn }) {
+  return isReadOnlyTask(task) ? <TaskCard task={task} /> : <DraggableCard task={task} column={column} />;
+}
+
 function DraggableCard({ task, column }: { task: ExternalTask; column: BoardColumn }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: task.taskId,
@@ -157,7 +163,7 @@ function DroppableColumn({ meta, items }: DroppableColumnProps) {
           <div className="py-1 text-[12px]" style={{ color: s.header }} data-testid="board-column-empty">none</div>
         )}
         {items.map((t) => (
-          <DraggableCard key={t.taskId} task={t} column={meta.col} />
+          <BoardCard key={t.taskId} task={t} column={meta.col} />
         ))}
       </div>
     </div>

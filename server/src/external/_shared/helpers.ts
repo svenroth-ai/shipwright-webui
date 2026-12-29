@@ -61,7 +61,7 @@ export interface ExternalRouteProjectView {
   synthesized?: boolean;
   /** Stored flag — see core/project-data-dir.ts. */
   shared?: boolean;
-  settings?: { color?: string };
+  settings?: { color?: string; shipwrightVersion?: "1.0" | "2.0" };
 }
 
 // ---------------------------------------------------------------------------

@@ -74,7 +74,7 @@ export function CampaignLaneCard({
   const { readiness, useNext, unchecked, fallbackNotice, banner } = useCampaignLaunchState(
     campaign,
     project?.id,
-    !isDraft && !campaign.derivedFromEvents,
+    !isDraft && !campaign.derivedFromEvents && !campaign.readOnly,
   );
   const nextRow = campaign.steps.some((s) => s.id === campaign.nextPending?.id);
 
@@ -169,7 +169,7 @@ export function CampaignLaneCard({
           on its step's row; only a step missing from the list (or none left)
           keeps the button down here. */}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        {isDraft ? (
+        {campaign.readOnly ? null : isDraft ? (
           <CampaignStartButton campaign={campaign} project={project} />
         ) : (
           <>

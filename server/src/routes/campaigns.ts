@@ -42,6 +42,8 @@ import {
   releaseQuietly,
 } from "../core/campaign-route-helpers.js";
 import { applyLoopOverlay } from "../core/campaign-loop-overlay.js";
+import { isSwProject, readSwSnapshot, swCampaigns, type SwProject } from "../core/sw-board.js";
+import { getSharedSwStatusReader, type SwStatusReader } from "../core/sw-status-reader.js";
 import { createCampaignReadinessRoutes } from "./campaigns-readiness.js";
 import {
   getDefaultDismissedStore,
@@ -52,6 +54,7 @@ export interface CampaignProjectMeta {
   id: string;
   path: string;
   synthesized?: boolean;
+  settings?: SwProject["settings"];
 }
 
 export interface CampaignRoutesDeps {
@@ -70,6 +73,7 @@ export interface CampaignRoutesDeps {
    * tests with a temp-file-backed store or an ELOCKED-throwing fake.
    */
   dismissedStore?: DismissedCampaignsApi;
+  swReader?: SwStatusReader;
 }
 
 /** Current lifecycle status, read with the same precedence as pickLifecycle. */
@@ -95,11 +99,29 @@ export function createCampaignsRoutes(deps: CampaignRoutesDeps): Hono {
   const dismissedStore: DismissedCampaignsApi =
     deps.dismissedStore ?? getDefaultDismissedStore();
 
+  function annotateDismissed(projectId: string, campaigns: Campaign[]): Campaign[] {
+    const dismissedSlugs = dismissedStore.listDismissed(projectId);
+    for (const camp of campaigns) {
+      camp.dismissed = dismissedSlugs.has(camp.slug);
+    }
+    return campaigns;
+  }
+
   app.get("/api/campaigns/:projectId", (c) => {
     const projectId = c.req.param("projectId");
     const project = deps.getProjectById(projectId);
     if (!project || project.synthesized) {
       return c.json({ error: "project_not_found", projectId }, 404);
+    }
+    // A 2.0 project's campaigns come from its status export, never from files.
+    if (isSwProject(project)) {
+      let campaigns: Campaign[] = [];
+      try {
+        campaigns = swCampaigns(readSwSnapshot(project, deps.swReader ?? getSharedSwStatusReader()));
+      } catch (err) {
+        console.warn(JSON.stringify({ level: "warn", message: "2.0 campaigns not shown", projectId, error: String(err).slice(0, 200) }));
+      }
+      return c.json({ campaigns: annotateDismissed(projectId, campaigns) });
     }
     const pathRes = resolveCampaignsDir({
       path: project.path,
@@ -162,11 +184,7 @@ export function createCampaignsRoutes(deps: CampaignRoutesDeps): Hono {
     // reversible "show dismissed / restore" UX works off one GET. Lock-free
     // tolerant read; applies uniformly to dir-sourced and derivedFromEvents
     // campaigns. Optional field → deploy-skew safe (older client ignores it).
-    const dismissedSlugs = dismissedStore.listDismissed(projectId);
-    for (const camp of campaigns) {
-      camp.dismissed = dismissedSlugs.has(camp.slug);
-    }
-    return c.json({ campaigns });
+    return c.json({ campaigns: annotateDismissed(projectId, campaigns) });
   });
 
   // POST /api/campaigns/:projectId/:slug/start — draft → active.
@@ -177,6 +195,8 @@ export function createCampaignsRoutes(deps: CampaignRoutesDeps): Hono {
     if (!project || project.synthesized) {
       return c.json({ error: "project_not_found", projectId }, 404);
     }
+    // A 2.0 project may still hold 1.0 campaign folders; nothing writes to them.
+    if (isSwProject(project)) return c.json({ error: "shipwright_2_project", projectId }, 409);
     const pathRes = resolveCampaignsDir({
       path: project.path,
       synthesized: project.synthesized,

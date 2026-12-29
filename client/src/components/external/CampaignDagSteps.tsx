@@ -139,7 +139,7 @@ export function CampaignDagSteps({
                 after <span className="font-mono">{deps.join(", ")}</span>
               </span>
             )}
-            {(launchHere || kind === "ready" || live) && (
+            {!campaign.readOnly && (launchHere || kind === "ready" || live) && (
               <span className="ml-auto flex flex-col items-end">
                 {launchHere ? (
                   <CampaignStepLaunchButton campaign={campaign} project={project} compact notice={nextLaunch.notice} />

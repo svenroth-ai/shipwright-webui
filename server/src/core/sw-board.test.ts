@@ -1,0 +1,74 @@
+import { describe, expect, it, vi } from "vitest";
+import { readSwSnapshot, SW_MISSING_REASON, swCampaigns, swCardsFor, swTaskCards } from "./sw-board.js";
+import { STATUS } from "./sw-status.fixtures.js";
+
+const project = { id: "p1", path: "/p", settings: { shipwrightVersion: "2.0" as const } };
+const cards = () => swTaskCards(project, { status: STATUS, error: null });
+const card = (name: string) => cards().find((c) => c.taskId === `sw:p1:${name}`)!;
+
+describe("2.0 changes as task cards", () => {
+  // @covers FR-01.01
+  it("shows the next step with the card's existing status", () => {
+    const shown = (name: string) => [card(name).state, card(name).taskStateId ?? null];
+    expect(shown("shipped")).toEqual(["done", null]);
+    expect(shown("building-the-test-view")).toEqual(["active", null]);
+    expect(shown("needs-an-answer")).toEqual(["idle", "waiting"]);
+    expect(shown("needs-consent")).toEqual(["idle", "waiting"]);
+    expect(shown("blocked-by-a-check")).toEqual(["idle", "blocked"]);
+    expect(shown("has-findings")).toEqual(["idle", "blocked"]);
+  });
+
+  // @covers FR-01.01
+  it("is read-only, namespaced and carries the delivered revision", () => {
+    expect(cards().every((c) => c.readOnly && c.taskId.startsWith("sw:p1:"))).toBe(true);
+    expect(card("shipped")).toMatchObject({ sessionUuid: "abc1234def", createdAt: "2026-12-20T10:00:00+01:00" });
+    expect(card("blocked-by-a-check").readOnlyNote).toBe("Review rejected three times");
+  });
+
+  // @covers FR-01.01
+  it("says why an unavailable change, an unreadable plan or a failed read", () => {
+    expect(card("broken-record").title).toBe("broken-record - The branch holds no change record");
+    expect(card(":campaign:bad-plan").title).toBe("Campaign bad-plan.json: Invalid schema version");
+    const failed = swTaskCards(project, { status: null, error: "boom" });
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({ title: "Shipwright 2.0 status could not be read: boom", taskStateId: "blocked" });
+    const stale = swTaskCards(project, { status: STATUS, error: "boom" });
+    expect(stale).toHaveLength(cards().length + 1);
+  });
+
+  // @covers FR-01.01
+  it("says that the first read is running instead of staying empty", () => {
+    const loading = swTaskCards(project, { status: null, error: null });
+    expect(loading.map((c) => c.title)).toEqual(["Reading the Shipwright 2.0 status…"]);
+  });
+
+  // @covers FR-01.01
+  it("runs nothing without sw.py and nothing for a 1.0 project", () => {
+    const reader = { read: vi.fn(() => ({ status: STATUS, error: null })) };
+    const missing = readSwSnapshot(project, reader, () => false);
+    expect(swTaskCards(project, missing).map((c) => c.title)).toEqual([SW_MISSING_REASON]);
+    expect(swCardsFor([{ id: "old", path: "/o" }, { id: "one", path: "/o", settings: { shipwrightVersion: "1.0" } }], reader)).toEqual([]);
+    expect(reader.read).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.01
+  it("keeps one broken project from failing the others", () => {
+    const broken = { id: "p2", path: "", settings: project.settings };
+    const reader = { read: () => { throw new Error("nope"); } };
+    const out = swCardsFor([broken, broken], reader);
+    expect(out).toHaveLength(2);
+    expect(out[0].title).toContain("Shipwright 2.0");
+  });
+});
+
+describe("2.0 campaigns", () => {
+  // @covers FR-01.33
+  it("maps members onto the existing step states and leaves unreadable plans to the cards", () => {
+    const [campaign, ...rest] = swCampaigns({ status: STATUS, error: null });
+    expect(rest).toEqual([]);
+    expect(campaign).toMatchObject({ slug: "first-campaign", readOnly: true, status: "active", done: 1, total: 5 });
+    expect(campaign.steps.map((s) => s.status)).toEqual(["complete", "pending", "pending", "in_progress", "escalated"]);
+    expect(campaign.nextPending?.id).toBe("b");
+    expect(swCampaigns({ status: null, error: "boom" })).toEqual([]);
+  });
+});

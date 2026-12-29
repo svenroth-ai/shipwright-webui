@@ -70,6 +70,7 @@ export function createTasksRouter(deps: TasksRouterDeps): Hono {
     store: deps.store,
     watcher: deps.watcher,
     ptyManager: deps.ptyManager,
+    listProjects: () => [...(deps.getKnownProjectIds?.() ?? [])].flatMap((id) => deps.getProjectById?.(id) ?? []),
   });
   registerTasksPatch(app, {
     store: deps.store,

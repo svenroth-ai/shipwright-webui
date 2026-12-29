@@ -14,6 +14,8 @@ import type { Hono } from "hono";
 
 import { SessionWatcher } from "../../core/session-watcher.js";
 import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
+import { swCardsFor, type SwProject } from "../../core/sw-board.js";
+import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
 import {
   withLiveJsonlMtime,
   withLiveSession,
@@ -25,6 +27,9 @@ export function registerTasksListGet(
     store: SdkSessionsStore;
     watcher: SessionWatcher;
     ptyManager: { get(taskId: string): unknown };
+    /** Projects whose 2.0 changes `?changes=1` adds; none when omitted. */
+    listProjects?: () => SwProject[];
+    swReader?: SwStatusReader;
   },
 ): void {
   const { store, watcher, ptyManager } = deps;
@@ -34,6 +39,12 @@ export function registerTasksListGet(
     // (unknown id → empty list, not 400) because an orphaned URL from a
     // deleted project is a benign state, not a user error.
     const filter = c.req.query("projectId");
+    // 2.0 changes are read-only cards, not stored tasks: only the board asks
+    // for them (`?changes=only`), so every other consumer is unaffected.
+    if (c.req.query("changes") === "only") {
+      const projects = (deps.listProjects?.() ?? []).filter((p) => !filter || p.id === filter);
+      return c.json({ tasks: swCardsFor(projects, deps.swReader ?? getSharedSwStatusReader()) });
+    }
     // iterate-2026-08-16-v1-lead-fields-tag-filter — optional exact-match
     // ?tag=<value> filter (leadwright triage-v1-v4a.md FR-04.09: a cheap
     // lookup over the interface instead of scanning every session's JSONL).

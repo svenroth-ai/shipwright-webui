@@ -11,10 +11,12 @@
 import { Layers } from "lucide-react";
 
 import type { ExternalTask } from "../../lib/externalApi";
+import { isReadOnlyTask } from "../../lib/swBoard";
 import { resolveTaskPhase } from "../../lib/phaseStyle";
 
 export function TaskCardPhaseBadge({ task, testId, empty = null }: { task: ExternalTask; testId?: string; empty?: React.ReactNode }) {
-  const resolved = resolveTaskPhase(task);
+  // A 2.0 change card has no phase; its name must not be read as one.
+  const resolved = isReadOnlyTask(task) ? null : resolveTaskPhase(task);
   if (!resolved) return empty;
   return (
     <span

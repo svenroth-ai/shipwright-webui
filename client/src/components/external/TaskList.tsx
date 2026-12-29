@@ -55,6 +55,7 @@ import {
 import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
 import { TaskStateBadge } from "./TaskStateBadge";
 import { LaunchOrOpenTerminal } from "./LaunchOrOpenTerminal";
+import { isReadOnlyTask, readOnlyNote } from "../../lib/swBoard";
 import { taskPrimaryAction, useTaskShownAsChat } from "./useTaskActions";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { useDoneGuard } from "./useDoneGuard";
@@ -267,20 +268,25 @@ function TaskListRow({ task }: { task: ExternalTask }) {
     }
   };
 
-  const go = () => navigate(`/tasks/${task.taskId}`);
+  // A read-only row (Shipwright 2.0) has no task page, menu or buttons.
+  const readOnly = isReadOnlyTask(task);
+  const go = () => {
+    if (!readOnly) navigate(`/tasks/${task.taskId}`);
+  };
 
   return (
     <>
       <tr
         onClick={go}
         className={
-          "cursor-pointer border-t border-[var(--color-border)] " +
+          (readOnly ? "" : "cursor-pointer ") + "border-t border-[var(--color-border)] " +
           "transition-colors hover:bg-[var(--color-muted-bg)] " +
           "has-[:focus-visible]:bg-[var(--color-muted-bg)]"
         }
         data-testid={`task-list-row-${task.taskId}`}
         data-task-state={task.state}
         data-density-row
+        title={readOnlyNote(task)}
       >
         <td
           className="w-full max-w-0 px-4 py-3"
@@ -289,25 +295,31 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           <div className="flex min-w-0 items-center gap-2">
             <Icon className={"shrink-0 " + iconClass(task.state)} size={14} />
             {/* the title IS the row's one Tab stop (FR-01.38); the row click stays for mouse and touch */}
-            <Link
-              to={`/tasks/${task.taskId}`}
-              onClick={(ev) => ev.stopPropagation()}
-              data-nav-item
-              data-testid={`task-list-link-${task.taskId}`}
-              className="task-list-link min-w-0 rounded-sm no-touch-halo"
-            >
-              <span
-                className={
-                  "sw-list-title block truncate font-medium " +
-                  (isDone
-                    ? "text-[var(--color-muted)]"
-                    : "text-[var(--color-text)]")
-                }
-                data-testid={`task-list-title-${task.taskId}`}
-              >
+            {readOnly ? (
+              <span className="sw-list-title block truncate font-medium text-[var(--color-text)]" data-testid={`task-list-title-${task.taskId}`}>
                 {task.title}
               </span>
-            </Link>
+            ) : (
+              <Link
+                to={`/tasks/${task.taskId}`}
+                onClick={(ev) => ev.stopPropagation()}
+                data-nav-item
+                data-testid={`task-list-link-${task.taskId}`}
+                className="task-list-link min-w-0 rounded-sm no-touch-halo"
+              >
+                <span
+                  className={
+                    "sw-list-title block truncate font-medium " +
+                    (isDone
+                      ? "text-[var(--color-muted)]"
+                      : "text-[var(--color-text)]")
+                  }
+                  data-testid={`task-list-title-${task.taskId}`}
+                >
+                  {task.title}
+                </span>
+              </Link>
+            )}
           </div>
         </td>
         <td
@@ -333,7 +345,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           className="hidden whitespace-nowrap px-4 py-3 font-mono text-[12px] text-[var(--color-muted)] md:table-cell"
           data-testid={`task-list-cell-${task.taskId}-commit`}
         >
-          {isDraft ? "—" : commitMarker}
+          {isDraft || !commitMarker ? "—" : commitMarker}
         </td>
         <td
           className="whitespace-nowrap px-4 py-3 text-[12px] text-[var(--color-muted)]"
@@ -349,52 +361,56 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           onKeyDown={(ev) => ev.stopPropagation()}
         >
           <div className="flex shrink-0 items-center justify-end gap-1">
-            {(isDraft || isInProgress) && (
-              <span
-                className="task-card-actions"
-                data-testid={`task-list-launch-${task.taskId}`}
-                data-nav-action="l"
-              >
-                {/* the card's own button; a session still starting keeps its Launch */}
-                {primary ?? <LaunchOrOpenTerminal task={task} variant="solid" size="xs" />}
-              </span>
+            {!readOnly && (
+              <>
+                {(isDraft || isInProgress) && (
+                  <span
+                    className="task-card-actions"
+                    data-testid={`task-list-launch-${task.taskId}`}
+                    data-nav-action="l"
+                  >
+                    {/* the card's own button; a session still starting keeps its Launch */}
+                    {primary ?? <LaunchOrOpenTerminal task={task} variant="solid" size="xs" />}
+                  </span>
+                )}
+                <DropdownMenu.Root modal={false}>
+                  <DropdownMenu.Trigger asChild>
+                    <button
+                      type="button"
+                      onClick={(ev) => ev.stopPropagation()}
+                      className="rounded p-1 text-[var(--color-muted)] hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)]"
+                      aria-label="Task actions"
+                      data-testid={`task-list-menu-${task.taskId}`}
+                    >
+                      <MoreHorizontal size={14} />
+                    </button>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal container={menuLayer()}>
+                    <DropdownMenu.Content
+                      align="end"
+                      sideOffset={4}
+                      className="z-50 min-w-[160px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
+                    >
+                      <DropdownMenu.Item
+                        onSelect={() => done.close(task)}
+                        disabled={task.state === "done"}
+                        className="cursor-pointer rounded px-2 py-1 text-[var(--color-text)] outline-none data-[highlighted]:bg-[var(--color-muted-bg)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40"
+                        data-testid={`task-list-close-${task.taskId}`}
+                      >
+                        Close (mark done)
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        onSelect={onDeleteClick}
+                        className="cursor-pointer rounded px-2 py-1 text-[var(--color-error)] outline-none data-[highlighted]:bg-[var(--color-error-bg)]"
+                        data-testid={`task-list-delete-${task.taskId}`}
+                      >
+                        Delete (remove from board)
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
+              </>
             )}
-            <DropdownMenu.Root modal={false}>
-              <DropdownMenu.Trigger asChild>
-                <button
-                  type="button"
-                  onClick={(ev) => ev.stopPropagation()}
-                  className="rounded p-1 text-[var(--color-muted)] hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)]"
-                  aria-label="Task actions"
-                  data-testid={`task-list-menu-${task.taskId}`}
-                >
-                  <MoreHorizontal size={14} />
-                </button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal container={menuLayer()}>
-                <DropdownMenu.Content
-                  align="end"
-                  sideOffset={4}
-                  className="z-50 min-w-[160px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
-                >
-                  <DropdownMenu.Item
-                    onSelect={() => done.close(task)}
-                    disabled={task.state === "done"}
-                    className="cursor-pointer rounded px-2 py-1 text-[var(--color-text)] outline-none data-[highlighted]:bg-[var(--color-muted-bg)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40"
-                    data-testid={`task-list-close-${task.taskId}`}
-                  >
-                    Close (mark done)
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    onSelect={onDeleteClick}
-                    className="cursor-pointer rounded px-2 py-1 text-[var(--color-error)] outline-none data-[highlighted]:bg-[var(--color-error-bg)]"
-                    data-testid={`task-list-delete-${task.taskId}`}
-                  >
-                    Delete (remove from board)
-                  </DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
           </div>
         </td>
       </tr>

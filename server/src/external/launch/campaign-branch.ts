@@ -69,6 +69,9 @@ export function applyCampaignBranch(args: {
   if (!project) {
     return { error: { error: "campaign_not_found", detail: "project not resolvable" }, status: 400 };
   }
+  if (project.settings?.shipwrightVersion === "2.0") {
+    return { error: { error: "campaign_not_found", detail: "Shipwright 2.0 project: nothing is launched for it" }, status: 400 };
+  }
   const resolved = resolveCampaignsDir({
     path: project.path,
     synthesized: project.synthesized,
