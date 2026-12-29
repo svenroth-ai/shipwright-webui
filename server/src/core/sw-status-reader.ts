@@ -17,6 +17,8 @@ import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js
 export const SW_STATUS_SCHEMA_VERSION = 1;
 export const SW_STATUS_ARGS: readonly string[] = ["-m", "sw", "status", "--json"];
 export const SW_STATUS_TIMEOUT_MS = 180_000;
+/** A queued read nobody asked about for this long is dropped, e.g. after a switch back to 1.0. */
+export const SW_STATUS_WANTED_MS = 30_000;
 /** Shortest pause after a finished read before the next one starts. */
 export const SW_STATUS_TTL_MS = 60_000;
 const MAX_OUTPUT_CHARS = 32 * 1024 * 1024;
@@ -96,9 +98,20 @@ export async function runSwStatus(
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const listOrAbsent = (v: unknown): boolean => v === null || v === undefined || Array.isArray(v);
-const isChange = (v: unknown): boolean => isObject(v) && typeof v.id === "string" && listOrAbsent(v.open_decisions);
-const isMember = (v: unknown): boolean => isObject(v) && typeof v.id === "string" && Array.isArray(v.depends_on);
+// The board renders these fields, so a wrong type is refused here and not in the browser.
+const text = (v: unknown): boolean => v === null || v === undefined || typeof v === "string";
+const texts = (...values: unknown[]): boolean => values.every(text);
+const stringList = (v: unknown): boolean => Array.isArray(v) && v.every((x) => typeof x === "string");
+const isDelivery = (v: unknown): boolean =>
+  v === null || v === undefined || (isObject(v) && texts(v.status, v.date, v.revision));
+const isChange = (v: unknown): boolean =>
+  isObject(v) &&
+  typeof v.id === "string" &&
+  texts(v.intent, v.next_step, v.reason, v.stop, v.unavailable) &&
+  (v.open_decisions === null || v.open_decisions === undefined || Array.isArray(v.open_decisions)) &&
+  isDelivery(v.delivery);
+const isMember = (v: unknown): boolean =>
+  isObject(v) && typeof v.id === "string" && typeof v.intent === "string" && stringList(v.depends_on);
 const isCampaign = (v: unknown): boolean =>
   isObject(v) && typeof v.id === "string" && Array.isArray(v.changes) && v.changes.every(isMember);
 
@@ -140,21 +153,26 @@ export function createSwStatusReader(
   const run = opts.run ?? ((cwd: string) => runSwStatus(cwd));
   const now = opts.now ?? Date.now;
   const ttlMs = opts.ttlMs ?? SW_STATUS_TTL_MS;
-  const entries = new Map<string, SwSnapshot & { running: boolean; readAfter: number }>();
+  const entries = new Map<string, SwSnapshot & { running: boolean; readAfter: number; askedAt: number }>();
   let queue: Promise<unknown> = Promise.resolve();
 
   return {
     read(projectPath) {
       let entry = entries.get(projectPath);
       if (!entry) {
-        entry = { status: null, error: null, running: false, readAfter: 0 };
+        entry = { status: null, error: null, running: false, readAfter: 0, askedAt: 0 };
         entries.set(projectPath, entry);
       }
       const current = entry;
+      current.askedAt = now();
       if (!current.running && now() >= current.readAfter) {
         current.running = true;
         queue = queue.then(async () => {
           const started = now();
+          if (started - current.askedAt > SW_STATUS_WANTED_MS) {
+            current.running = false;
+            return;
+          }
           try {
             current.status = parseSwStatus(await run(projectPath));
             current.error = null;

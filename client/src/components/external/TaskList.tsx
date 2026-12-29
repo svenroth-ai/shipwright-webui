@@ -274,6 +274,20 @@ function TaskListRow({ task }: { task: ExternalTask }) {
     if (!readOnly) navigate(`/tasks/${task.taskId}`);
   };
 
+  const title = (
+    <span
+      className={
+        "sw-list-title block truncate font-medium " +
+        (isDone
+          ? "text-[var(--color-muted)]"
+          : "text-[var(--color-text)]")
+      }
+      data-testid={`task-list-title-${task.taskId}`}
+    >
+      {task.title}
+    </span>
+  );
+
   return (
     <>
       <tr
@@ -296,9 +310,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
             <Icon className={"shrink-0 " + iconClass(task.state)} size={14} />
             {/* the title IS the row's one Tab stop (FR-01.38); the row click stays for mouse and touch */}
             {readOnly ? (
-              <span className="sw-list-title block truncate font-medium text-[var(--color-text)]" data-testid={`task-list-title-${task.taskId}`}>
-                {task.title}
-              </span>
+              title
             ) : (
               <Link
                 to={`/tasks/${task.taskId}`}
@@ -307,17 +319,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
                 data-testid={`task-list-link-${task.taskId}`}
                 className="task-list-link min-w-0 rounded-sm no-touch-halo"
               >
-                <span
-                  className={
-                    "sw-list-title block truncate font-medium " +
-                    (isDone
-                      ? "text-[var(--color-muted)]"
-                      : "text-[var(--color-text)]")
-                  }
-                  data-testid={`task-list-title-${task.taskId}`}
-                >
-                  {task.title}
-                </span>
+                {title}
               </Link>
             )}
           </div>

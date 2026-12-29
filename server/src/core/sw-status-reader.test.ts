@@ -36,6 +36,8 @@ describe("status command", () => {
     for (const bad of [
       { changes: [null] },
       { changes: [{ id: 1 }] },
+      { changes: [{ id: "a", delivery: { status: "delivered", revision: 5 } }] },
+      { changes: [{ id: "a", reason: {} }] },
       { changes: [], campaigns: [{ id: "x" }] },
       { changes: [], campaigns: [{ id: "x", changes: [{ id: "m" }] }] },
       { changes: {} },
@@ -86,5 +88,23 @@ describe("status reader cache", () => {
     reader.read("/a");
     await flush();
     expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  // @covers FR-01.01
+  it("drops a queued read that nobody asks about any more", async () => {
+    let time = 0;
+    let release: (v: string) => void = () => {};
+    const run = vi.fn((_cwd: string) => new Promise<string>((resolve) => (release = resolve)));
+    const reader = createSwStatusReader({ run, now: () => time });
+    reader.read("/a");
+    reader.read("/b");
+    await flush();
+    time = 31_000;
+    release(OK);
+    await flush();
+    expect(run).toHaveBeenCalledTimes(1);
+    reader.read("/b");
+    await flush();
+    expect(run.mock.calls.map((x) => x[0])).toEqual(["/a", "/b"]);
   });
 });

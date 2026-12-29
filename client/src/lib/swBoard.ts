@@ -19,5 +19,25 @@ export function readOnlyNote(task: ExternalTask): string | undefined {
 
 export async function listSwCards(): Promise<ExternalTask[]> {
   const json = await httpJson<{ tasks: ExternalTask[] }>(`${EXTERNAL_API}/tasks?changes=only`);
-  return json.tasks;
+  // An older server ignores the parameter and returns every stored task.
+  return json.tasks.filter(isReadOnlyTask);
+}
+
+/** The card for a 2.0 project whose cards could not be fetched at all. */
+export function swFetchFailedCard(projectId: string, reason: string): ExternalTask {
+  const title = `Shipwright 2.0 status could not be read: ${reason}`;
+  return {
+    taskId: `sw:${projectId}::fetch`,
+    sessionUuid: "",
+    cwd: "",
+    pluginDirs: [],
+    projectId,
+    title,
+    state: "idle",
+    taskStateId: "blocked",
+    createdAt: "",
+    inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 },
+    readOnly: true,
+    readOnlyNote: title,
+  } as ExternalTask;
 }

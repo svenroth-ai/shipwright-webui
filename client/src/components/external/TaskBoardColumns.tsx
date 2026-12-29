@@ -69,14 +69,14 @@ function ownDomOnly(
   return out as NonNullable<typeof listeners>;
 }
 
-/** A TaskCard wrapped in a dnd-kit draggable. The 8 px activation distance
- *  (sensor-level) means a tap/click still reaches the card's navigate +
- *  ⋯-menu handlers. */
 /** A read-only card (Shipwright 2.0) has no column of the user's to move it to. */
 function BoardCard({ task, column }: { task: ExternalTask; column: BoardColumn }) {
   return isReadOnlyTask(task) ? <TaskCard task={task} /> : <DraggableCard task={task} column={column} />;
 }
 
+/** A TaskCard wrapped in a dnd-kit draggable. The 8 px activation distance
+ *  (sensor-level) means a tap/click still reaches the card's navigate +
+ *  ⋯-menu handlers. */
 function DraggableCard({ task, column }: { task: ExternalTask; column: BoardColumn }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: task.taskId,

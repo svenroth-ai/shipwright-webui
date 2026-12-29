@@ -118,4 +118,14 @@ describe("board task list", () => {
     const two = hook("2.0");
     await waitFor(() => expect(two.result.current.map((t) => t.taskId)).toEqual(["stored", ID]));
   });
+
+  // @covers FR-01.01
+  it("says on a card when the cards cannot be fetched", async () => {
+    vi.spyOn(swBoard, "listSwCards").mockRejectedValue(new Error("HTTP 500"));
+    vi.spyOn(api, "apiFetch").mockRejectedValue(new Error("offline"));
+    const { result } = hook("2.0");
+    await waitFor(() =>
+      expect(result.current.map((t) => t.title)).toContain("Shipwright 2.0 status could not be read: HTTP 500"),
+    );
+  });
 });

@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import type { ExternalTask } from "../lib/externalApi";
-import { listSwCards } from "../lib/swBoard";
+import { listSwCards, swFetchFailedCard } from "../lib/swBoard";
 import { useProjects } from "./useProjects";
 
 const NONE: ExternalTask[] = [];
@@ -15,8 +15,9 @@ const NONE: ExternalTask[] = [];
 /** The stored tasks followed by the cards of the 2.0 projects. */
 export function useWithSwCards(stored: ExternalTask[] | undefined): ExternalTask[] {
   const { data: projects } = useProjects();
-  const enabled = projects?.some((p) => p.settings?.shipwrightVersion === "2.0") ?? false;
-  const { data: cards = NONE } = useQuery({
+  const swIds = (projects ?? []).filter((p) => p.settings?.shipwrightVersion === "2.0").map((p) => p.id).join("\n");
+  const enabled = swIds !== "";
+  const { data: cards = NONE, error } = useQuery({
     queryKey: ["external-tasks-sw-cards"],
     queryFn: listSwCards,
     enabled,
@@ -25,6 +26,8 @@ export function useWithSwCards(stored: ExternalTask[] | undefined): ExternalTask
   });
   return useMemo(() => {
     const tasks = stored ?? NONE;
-    return enabled && cards.length > 0 ? [...tasks, ...cards] : tasks;
-  }, [stored, cards, enabled]);
+    if (!enabled) return tasks;
+    const failed = error ? swIds.split("\n").map((id) => swFetchFailedCard(id, error.message)) : NONE;
+    return cards.length + failed.length > 0 ? [...tasks, ...failed, ...cards] : tasks;
+  }, [stored, cards, error, enabled, swIds]);
 }

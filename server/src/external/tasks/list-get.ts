@@ -27,7 +27,7 @@ export function registerTasksListGet(
     store: SdkSessionsStore;
     watcher: SessionWatcher;
     ptyManager: { get(taskId: string): unknown };
-    /** Projects whose 2.0 changes `?changes=1` adds; none when omitted. */
+    /** Projects whose 2.0 changes `?changes=only` answers; none when omitted. */
     listProjects?: () => SwProject[];
     swReader?: SwStatusReader;
   },

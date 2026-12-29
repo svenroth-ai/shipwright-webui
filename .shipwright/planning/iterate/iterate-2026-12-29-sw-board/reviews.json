@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-29-sw-board",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T14:16:44.252468+00:00",
+      "disposition": "closed by reason_code independent-review-follows",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "independent-review-follows"
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "completed",
+      "findings_count": 8,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "The initial background refresh can take 47 seconds or longer. With no cached snapshot, the board could display an empty project without indicating that changes are being loaded.",
+          "suggestion": "Define explicit loading, successful and failed snapshot states. Ensure the board's existing polling mechanism retrieves the result when the refresh completes.",
+          "source": "external-review"
+        },
+        {
+          "severity": "high",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Client-side `readOnly` restrictions alone do not prevent existing task or campaign mutation endpoints from accepting synthetic identifiers.",
+          "suggestion": "Verify that server-side mutation and launch endpoints reject Shipwright 2.0 entities, including requests made directly to the API.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "security |",
+          "file": null,
+          "line": null,
+          "finding": "Running `python -m sw` in a project directory executes Python code resolved from that environment. Fixed arguments and `execFile` prevent shell injection but do not address project-local code execution.",
+          "suggestion": "Apply the application's existing project trust and execution authorization rules. Use the configured Python interpreter if one exists.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "Checking `schema_version` alone does not protect the mapper against malformed or incomplete snapshots.",
+          "suggestion": "Validate the response fields consumed by the mapper and handle invalid JSON, unsupported schemas, timeouts and unavailable changes through the specified card error display.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "Cached snapshots and running refreshes may survive project removal, directory changes or a switch back to Shipwright 1.0. Concurrent requests across multiple projects could also create many long-running subprocesses.",
+          "suggestion": "Invalidate snapshots on project configuration changes, discard obsolete refresh results and bound subprocess concurrency across projects.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "dependency |",
+          "file": null,
+          "line": null,
+          "finding": "Synthetic task and campaign identifiers must remain stable across refreshes and avoid collisions with existing entities.",
+          "suggestion": "Derive deterministic, namespaced identifiers from the project and Shipwright entity identifiers. Verify existing board grouping, filtering and rendering behavior.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "edge-case |",
+          "file": null,
+          "line": null,
+          "finding": "The plan does not specify whether a failed refresh preserves the last successful snapshot or replaces it with an error.",
+          "suggestion": "Preserve the last successful data while exposing the refresh failure through the existing card presentation. Provide an error card when no successful snapshot exists.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "risk |",
+          "file": null,
+          "line": null,
+          "finding": "A successful browser test using a stub package could miss incompatibilities with the real Shipwright status response.",
+          "suggestion": "Include a captured real schema-version-1 response in the mapping tests and explicitly verify that Shipwright 1.0 projects trigger zero subprocess executions.  Overall assessment: The snapshot-based approach is sound, appropriately scoped and avoids unnecessary persistence. Address the asynchronous loading lifecycle, server-side action restrictions and cache invalidation before implementation.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-29T14:16:43.798892+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] 1. **Category:** edge-case | **Severity:** high\n   - **Finding:** The initial background refresh can take 47 seconds or longer. With no cached snapshot, the board could display an empty project without indicating that changes are being loaded.\n   - **Suggestion:** Define explicit loading, successful and failed snapshot states. Ensure the board's existing polling mechanism retrieves the result when the refresh completes.\n\n2. **Category:** risk | **Severity:** high\n   - **Finding:** Client-side `readOnly` restrictions alone do not prevent existing task or campaign mutation endpoints from accepting synthetic identifiers.\n   - **Suggestion:** Verify that server-side mutation and launch endpoints reject Shipwright 2.0 entities, including requests made directly to the API.\n\n3. **Category:** security | **Severity:** medium\n   - **Finding:** Running `python -m sw` in a project directory executes Python code resolved from that environment. Fixed arguments and `execFile` prevent shell injection but do not address project-local code execution.\n   - **Suggestion:** Apply the application's existing project trust and execution authorization rules. Use the configured Python interpreter if one exists.\n\n4. **Category:** edge-case | **Severity:** medium\n   - **Finding:** Checking `schema_version` alone does not protect the mapper against malformed or incomplete snapshots.\n   - **Suggestion:** Validate the response fields consumed by the mapper and handle invalid JSON, unsupported schemas, timeouts and unavailable changes through the specified card error display.\n\n5. **Category:** risk | **Severity:** medium\n   - **Finding:** Cached snapshots and running refreshes may survive project removal, directory changes or a switch back to Shipwright 1.0. Concurrent requests across multiple projects could also create many long-running subprocesses.\n   - **Suggestion:** Invalidate snapshots on project configuration changes, discard obsolete refresh results and bound subprocess concu […truncated]",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "code": {
+      "review_type": "code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "pending",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": null,
+      "disposition": null,
+      "recorded_by": null,
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T14:17:42.259286+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "a32959a6bc19327fa65904e1bca6d70290c7bcb3",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "server/src/core/sw-board.ts:73",
+          "reason": "status mapping and read-only surfaces",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "server/src/core/sw-board.ts:109",
+          "reason": "each failure produces a card with the reason",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/routes/campaigns.ts:117",
+          "reason": "members shown, start and launch suppressed",
+          "weakens": false
+        },
+        {
+          "ac": "item-4",
+          "verdict": "matches",
+          "diff_location": "server/src/core/sw-board.ts:168",
+          "reason": "only an explicit 2.0 reaches the reader",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "5ed1bab521faa28b5f3359db509a397880c4b16b22ed3eac4a5cba0ba50c8b36",
+      "payload_reviewed_commit": "a32959a6bc19327fa65904e1bca6d70290c7bcb3"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T14:16:43.330879+00:00",
+      "disposition": "findings addressed; see iterate spec plan review dispositions",
+      "recorded_by": "opus-plan-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T14:16:42.913205+00:00",
+      "disposition": "build as proposed; trigger, first-read state, cleanup and server-side refusal addressed",
+      "recorded_by": "architecture-internal-reviewer",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "model_tier": "opus"
+    }
+  }
+}
