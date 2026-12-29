@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec compliance",
+   "verdict": "pass",
+   "note": "the criterion is met"
+  },
+  {
+   "name": "Error handling",
+   "verdict": "pass",
+   "note": "a malformed stop stays visible and says it"
+  },
+  {
+   "name": "Security basics",
+   "verdict": "pass",
+   "note": "read only, export values type-checked"
+  },
+  {
+   "name": "Test quality",
+   "verdict": "pass",
+   "note": "server, client and browser tests"
+  },
+  {
+   "name": "Performance basics",
+   "verdict": "pass",
+   "note": "uses the existing shared status read"
+  },
+  {
+   "name": "Naming and structure",
+   "verdict": "pass",
+   "note": "one builder, existing row and dialog"
+  },
+  {
+   "name": "Affected boundaries",
+   "verdict": "pass",
+   "note": "Inbox filter and counts follow the row model"
+  },
+  {
+   "name": "Unfinished work",
+   "verdict": "pass",
+   "note": "answering is a later iterate"
+  }
+ ]
+}

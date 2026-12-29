@@ -1,0 +1,30 @@
+{
+ "section": "iterate-2026-12-29-sw-stop-rows",
+ "reviewed_commit": "369266f1bca253d6ed201f5d2f5332f5ffd43bd4",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/pages/inbox/inboxRowModel.ts",
+   "finding": "new mapping had no unit test; added"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/core/sw-inbox.ts",
+   "finding": "resume sentence read as automatic; reworded"
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/core/sw-inbox.ts",
+   "finding": "malformed cards degraded silently; fixed"
+  },
+  {
+   "severity": "low",
+   "category": "readability",
+   "file": "client/src/lib/inboxItemTypes.ts",
+   "finding": "stale doc comment; fixed"
+  }
+ ]
+}
