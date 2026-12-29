@@ -13,6 +13,7 @@
 
 import type { ActionDefinition, ResolvedProjectActions } from "../../lib/externalApi";
 import type { TriageItem, TriagePriority } from "../../lib/triageApi";
+import "../../lib/createOffer";
 
 /**
  * iterate-2026-05-21 — source-only discriminator. Empirically validated
@@ -71,7 +72,9 @@ export function buildFixNowIntent(
     };
   }
   const isSecurity = isSecuritySource(item);
-  const targetActionId = isSecurity ? "new-task" : "new-iterate";
+  // A project that does not offer New task takes the security fix as a change.
+  const asTask = isSecurity && catalog.actions.find((a) => a.id === "new-task")?.offered !== false;
+  const targetActionId = asTask ? "new-task" : "new-iterate";
   const action = catalog.actions.find((a) => a.id === targetActionId);
   if (!action) {
     return {
@@ -86,7 +89,7 @@ export function buildFixNowIntent(
       projectId,
       initialTitle: `Fix for ${item.title}`,
       initialDescription: item.detail,
-      initialPhaseId: isSecurity ? "security" : undefined,
+      initialPhaseId: asTask ? "security" : undefined,
       initialPriority: item.suggestedPriority,
       initialDomain: item.suggestedDomain,
       triageItemId: item.id,

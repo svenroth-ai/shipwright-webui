@@ -88,7 +88,7 @@ export function CreateMenuSplitButton({
       <button
         type="button"
         onClick={() => primary && onSelect(primary)}
-        disabled={disabled}
+        disabled={disabled || primary?.disabled}
         data-testid="create-menu-primary"
         aria-label={primaryLabel}
         className="bps-main"

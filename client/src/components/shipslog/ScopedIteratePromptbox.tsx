@@ -80,6 +80,8 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
   }, []);
 
   const iterateAction = actions?.actions.find((a) => a.id === "new-iterate");
+  const change = iterateAction?.label === "New change";
+  const heading = change ? "New change · scoped plan" : "New iterate · scoped plan";
 
   function openPlan() {
     if (brief.trim().length === 0) return;
@@ -190,7 +192,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
         // closes the card while a launch is on its way (until it is overdue).
         onOpenChange={setCard}
         testId="shipslog-plan-card"
-        title="New iterate · scoped plan"
+        title={heading}
         subtitle={`\u201C${brief.trim()}\u201D`}
         ground="plain"
         fit
@@ -199,7 +201,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
           <div className="flex items-start justify-between px-6 pt-6">
             <div className="min-w-0">
               <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-                New iterate · scoped plan
+                {heading}
               </p>
               <Dialog.Title className="mt-1 text-lg font-semibold text-[var(--color-text)]">
                 &ldquo;{brief.trim()}&rdquo;
@@ -253,7 +255,7 @@ export function ScopedIteratePromptbox({ project }: { project: Project }) {
               onClick={go}
               className="btn-primary"
             >
-              <Play size={16} className="shrink-0" aria-hidden="true" /> <span>{launching ? "Starting…" : "Start iterate"}</span>
+              <Play size={16} className="shrink-0" aria-hidden="true" /> <span>{launching ? "Starting…" : change ? "Start change" : "Start iterate"}</span>
             </button>
           </div>
         </form>

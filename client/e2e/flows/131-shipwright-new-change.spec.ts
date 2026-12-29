@@ -36,6 +36,9 @@ test.describe("Create menu by Shipwright version", () => {
     await expect(page.getByTestId("create-menu-item-new-task")).toHaveCount(0);
     await expect(page.getByTestId("create-menu-item-new-pipeline")).toHaveAttribute("aria-disabled", "true");
     await expect(page.getByTestId("create-menu-item-label-new-iterate")).toHaveText("New change");
+    await page.getByTestId("create-menu-item-new-pipeline").click({ force: true });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByTestId("plain-claude-button")).toBeVisible();
     await page.getByTestId("create-menu-item-new-iterate").click();
     await expect(page.getByRole("dialog")).toContainText("New Change");
     await expect(page.getByRole("dialog")).not.toContainText("New Iterate");
