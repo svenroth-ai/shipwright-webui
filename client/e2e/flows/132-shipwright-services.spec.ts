@@ -126,7 +126,7 @@ test.describe("1.0 services by Shipwright version", () => {
   });
   // @covers FR-01.59
   test("lists and opens the documents of a 2.0 project in the Ship's Log", async ({ page, request }) => {
-    const catalogue = { schema_version: 1, unavailable: [], documents: [
+    const catalogue = { schema_version: 1, unavailable: [{ id: "capability:CAP-02", reason: "x" }], documents: [
       { id: "capability:CAP-01", group: "requirements", label: "Invented capability", date: "2026-12-01" },
       { id: "change:an-invented-change", group: "changes", label: "an-invented-change", date: "2026-12-02" },
       { id: "decisions", group: "decisions", label: "Decisions in force", date: "2026-12-02" },
@@ -139,6 +139,8 @@ test.describe("1.0 services by Shipwright version", () => {
       "import sys",
       `if "--documents" in sys.argv: print(${JSON.stringify(JSON.stringify(catalogue))})`,
       `elif sys.argv[1] == "grade": print(${JSON.stringify(JSON.stringify(grade))})`,
+      `elif "--document=capability:CAP-02" in sys.argv:`,
+      `    print('{"step": "stop", "reason": "Invented reason for the gap"}'); sys.exit(2)`,
       'elif sys.argv[1] == "show": print("# Invented document text\\n\\nSee [the readme](README.md).")',
       `else: print(${JSON.stringify(JSON.stringify({ schema_version: 1, changes: [] }))})`,
       "",
@@ -158,7 +160,9 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByText("an-invented-change")).toBeVisible();
     await page.getByTestId("shipslog-specs-tab-requirements").click();
     await expect(page.getByTestId("captains-drawer")).toHaveAttribute("data-graded", "true");
+    await expect(page.getByTestId("captains-drawer-eyebrow")).toContainText("why B · 85/100");
     await expect(page.getByTestId("captains-drawer-sub-security")).toContainText("Unknown");
+    await expect(page.getByTestId("captains-drawer-sub-security").locator("i")).toHaveAttribute("style", /width: 0/);
     await page.getByTestId("shipslog-promptbox-input").fill("An invented change");
     await expect(page.getByTestId("shipslog-promptbox-plan")).toBeDisabled();
     await page.getByTestId("shipslog-promptbox-input").press("Enter");
@@ -175,5 +179,8 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByTestId("smart-viewer-modal").getByRole("button", { name: /edit/i })).toHaveCount(0);
     await expect(page).toHaveURL(/\/log$/);
     await page.screenshot({ path: "../.shipwright/runtime/log-2-document.png" });
+    await page.getByTestId("smart-viewer-modal-close").click();
+    await page.getByText("CAP-02", { exact: true }).click();
+    await expect(page.getByTestId("smart-viewer-error")).toContainText("Invented reason for the gap");
   });
 });
