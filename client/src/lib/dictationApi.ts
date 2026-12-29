@@ -20,6 +20,8 @@ export interface DictationView {
 const endpoint = "/api/settings/dictation";
 let current: DictationView | null = null;
 let pending: Promise<DictationView> | undefined;
+let lastIntentCheck = Number.NEGATIVE_INFINITY;
+let lastInputAt = Number.NEGATIVE_INFINITY;
 const listeners = new Set<() => void>();
 function publish(view: DictationView | null) {
   current = view;
@@ -54,11 +56,51 @@ export const canRecordDictation = () => typeof MediaRecorder !== "undefined" && 
 export function useDictationAvailability(active: boolean): DictationView | null {
   const view = useSyncExternalStore(subscribe, () => current, () => null);
   useEffect(() => {
-    if (!active || !canRecordDictation()) return;
-    const refresh = () => { void refreshDictation().catch(() => undefined); };
+    if (!active) return;
+    const refresh = () => { if (canRecordDictation()) void refreshDictation().catch(() => undefined); };
     refresh();
+    const visible = () => { if (document.visibilityState === "visible") refresh(); };
+    let intentTimer: ReturnType<typeof setTimeout> | undefined;
+    const checkIntent = () => {
+      if (current?.settings.enabled && current.ready || !canRecordDictation()) return;
+      const remaining = 2000 - (Date.now() - lastIntentCheck);
+      if (remaining > 0) {
+        intentTimer ??= setTimeout(() => { intentTimer = undefined; if (Date.now() - lastIntentCheck >= 2000) checkIntent(); }, remaining);
+        return;
+      }
+      lastIntentCheck = Date.now();
+      refresh();
+    };
+    const intent = (event: Event) => {
+      // A different device may enable dictation while this chat remains open.
+      // Only an unavailable control needs an on-interaction readiness check.
+      if (current?.settings.enabled && current.ready) return;
+      if (!(event.target instanceof Element) || !event.target.closest(".chat-composer, .task-dictation-field")) return;
+      if (event.type === "input") {
+        const now = Date.now();
+        const newBurst = now - lastInputAt >= 2000;
+        lastInputAt = now;
+        if (!newBurst) return;
+      }
+      checkIntent();
+    };
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", visible);
+    document.addEventListener("pointerover", intent);
+    document.addEventListener("pointerdown", intent);
+    document.addEventListener("focusin", intent);
+    document.addEventListener("input", intent);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", visible);
+      document.removeEventListener("pointerover", intent);
+      document.removeEventListener("pointerdown", intent);
+      document.removeEventListener("focusin", intent);
+      document.removeEventListener("input", intent);
+      clearTimeout(intentTimer);
+    };
   }, [active]);
   return view;
 }

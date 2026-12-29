@@ -1,16 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Mic, Square, X } from "lucide-react";
 import { canRecordDictation, transcribeDictation, useDictationAvailability } from "../../lib/dictationApi";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_SECONDS = 120;
 const MAX_WAIT = 200_000;
+let recordingOwner: symbol | undefined;
 const FORMATS = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/wav"];
 
-export function DictationControl({ active = true, onText, onStart }: { active?: boolean; onText: (text: string) => void; onStart?: () => void }) {
+export function DictationControl({ active = true, onText, onStart, label = "message", editableTranscript = false, onPendingChange }: { active?: boolean; onText: (text: string) => void; onStart?: () => void; label?: string; editableTranscript?: boolean; onPendingChange?: (pending: boolean) => void }) {
   const view = useDictationAvailability(active);
-  const [state, setState] = useState<"idle" | "requesting" | "recording" | "processing" | "failed">("idle");
+  const [state, setStateValue] = useState<"idle" | "requesting" | "recording" | "processing" | "failed">("idle");
+  const pendingCallback = useRef(onPendingChange);
+  pendingCallback.current = onPendingChange;
+  const setState = (next: typeof state) => {
+    pendingCallback.current?.(next !== "idle");
+    setStateValue(next);
+  };
   const [error, setError] = useState("");
+  const [reviewText, setReviewText] = useState<string>();
+  const owner = useRef(Symbol("dictation"));
+  const control = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (editableTranscript && state !== "idle") control.current?.scrollIntoView({block:"nearest", inline:"nearest"});
+  }, [editableTranscript, state]);
+  const releaseOwner = () => { if (recordingOwner === owner.current) recordingOwner = undefined; };
   const [seconds, setSeconds] = useState(0);
   const [level, setLevel] = useState(0);
   const meter = useRef<{ context: AudioContext; analyser: AnalyserNode; samples: Uint8Array<ArrayBuffer> } | undefined>(undefined);
@@ -28,6 +42,7 @@ export function DictationControl({ active = true, onText, onStart }: { active?: 
     if (audio) void audio.context.close().catch(() => undefined);
   }
   function release() {
+    releaseOwner();
     releaseMeter();
     const rec = recorder.current;
     recorder.current = undefined;
@@ -42,16 +57,20 @@ export function DictationControl({ active = true, onText, onStart }: { active?: 
     clip.current = undefined;
     setState("idle");
     setError("");
+    setReviewText(undefined);
   }
-  useEffect(() => () => { attempt.current++; release(); clip.current = undefined; }, []);
+  useEffect(() => () => { attempt.current++; release(); clip.current = undefined; pendingCallback.current?.(false); }, []);
   useEffect(() => { if (!active) cancel(); }, [active]);
 
   async function transcribe() {
     const captured = clip.current;
     if (!captured) return;
+    if (recordingOwner && recordingOwner !== owner.current) { setError("Finish the other recording first."); return; }
+    recordingOwner = owner.current;
     if (captured.text === undefined && (!view?.settings.enabled || !view.ready || view.revision !== captured.revision)) {
       setError("Dictation settings changed. Discard this recording and record again.");
       setState("failed");
+      releaseOwner();
       return;
     }
     const id = ++attempt.current;
@@ -67,18 +86,22 @@ export function DictationControl({ active = true, onText, onStart }: { active?: 
       if (!text.trim()) throw new Error("No speech was recognised. Try again or discard the recording.");
       callback.current(text);
       clip.current = undefined;
+      setReviewText(undefined);
       setState("idle");
     } catch (cause) {
       if (id !== attempt.current) return;
       setError(abort.signal.aborted ? "Transcription timed out. Retry or discard the recording." : cause instanceof Error ? cause.message : "Transcription failed. Try again.");
+      if (editableTranscript && captured.text !== undefined) setReviewText(captured.text);
       setState("failed");
     } finally {
-      if (id === attempt.current) clearTimeout(timeout.current);
+      if (id === attempt.current) { clearTimeout(timeout.current); releaseOwner(); }
     }
   }
 
   async function start() {
     if (!view?.settings.enabled || !view.ready) return;
+    if (recordingOwner) { setError("Finish the other recording first."); return; }
+    recordingOwner = owner.current;
     const revision = view.revision;
     const id = ++attempt.current;
     onStart?.();
@@ -110,7 +133,7 @@ export function DictationControl({ active = true, onText, onStart }: { active?: 
         if (id !== attempt.current) return;
         recorder.current = undefined;
         const data = new Blob(chunks, { type: rec.mimeType || chunks[0]?.type });
-        if (!data.size) { setState("idle"); setError("No audio was recorded. Try again."); return; }
+        if (!data.size) { releaseOwner(); setState("idle"); setError("No audio was recorded. Try again."); return; }
         clip.current = { data, revision };
         void transcribe();
       };
@@ -127,6 +150,7 @@ export function DictationControl({ active = true, onText, onStart }: { active?: 
     } catch {
       stream?.getTracks().forEach(track => track.stop());
       if (id !== attempt.current) return;
+      releaseOwner();
       setState("idle");
       setError("Microphone unavailable. Check browser permission and try again.");
     }
@@ -153,11 +177,12 @@ export function DictationControl({ active = true, onText, onStart }: { active?: 
   }, [state]);
 
   if (!active || (!canRecordDictation() && state === "idle") || (!view?.settings.enabled && state === "idle" && !error) || (!view?.ready && state === "idle" && !error)) return null;
-  return <div className="dictation-control" data-state={state}>
-    {state === "idle" && view?.ready && view.settings.enabled && <button type="button" className="chat-icon-btn" aria-label="Dictate message" title="Dictate message" onClick={() => { void start(); }}><Mic size={17} aria-hidden="true" /></button>}
+  return <div ref={control} className="dictation-control" data-state={state}>
+    {state === "idle" && view?.ready && view.settings.enabled && <button type="button" className="chat-icon-btn" aria-label={`Dictate ${label}`} title={`Dictate ${label}`} onClick={() => { void start(); }}><Mic size={17} aria-hidden="true" /></button>}
     {state === "recording" && <><span className="dictation-meter" aria-hidden="true"><span style={{ width: `${level}%` }} /></span><span role="status" className="dictation-elapsed">Recording {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span><button type="button" className="chat-icon-btn" aria-label="Stop recording" onClick={stop}><Square size={15} aria-hidden="true" /></button></>}
     {state === "requesting" && <span role="status">Opening microphone…</span>}
     {state === "processing" && <span role="status">Transcribing…</span>}
+    {state === "failed" && editableTranscript && reviewText !== undefined && <textarea aria-label={`Edit dictated ${label}`} className="dictation-transcript" value={reviewText} onChange={event => { setReviewText(event.target.value); if (clip.current) clip.current.text = event.target.value; }} />}
     {state === "failed" && <button type="button" className="chat-notice-btn" onClick={() => { void transcribe(); }}>Retry</button>}
     {state !== "idle" && <button type="button" className="chat-icon-btn" aria-label="Discard recording" onClick={cancel}><X size={16} aria-hidden="true" /></button>}
     {error && <span role="alert" className="dictation-error">{error}</span>}

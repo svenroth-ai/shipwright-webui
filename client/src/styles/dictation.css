@@ -14,9 +14,21 @@
 .dictation-settings-fields label:not(.sw-switch-row) { display:flex; flex-direction:column; gap:4px; font-size:14px; font-weight:500; }
 .dictation-settings-fields :is(select,textarea,input:not([type="checkbox"])) { font:inherit; font-size:16px; padding:8px; color:var(--color-text); background:var(--color-surface); border:1px solid var(--field-line); border-radius:var(--radius-input,6px); }
 
-.chat-bar:has(.dictation-control:not([data-state="idle"])), .chat-bar:has(.dictation-error) { flex-wrap:wrap; }
-.chat-bar:has(.dictation-control:not([data-state="idle"])) .chat-actions-end,
-.chat-bar:has(.dictation-error) .chat-actions-end { flex-wrap:wrap; max-width:100%; justify-content:flex-end; }
+.chat-bar:has(.dictation-control) { flex-wrap:wrap; }
+.chat-bar:has(.dictation-control) .chat-actions-end { flex-wrap:wrap; max-width:100%; justify-content:flex-end; }
 @media (pointer: coarse) {
   .dictation-control .chat-icon-btn, .dictation-control .chat-notice-btn { min-width:44px; min-height:44px; }
+  :is(.chat-bar,.task-dictation-field) .dictation-control .chat-icon-btn::after { content:none; }
 }
+
+/* New-task fields keep their full width when dictation is disabled. */
+.task-dictation-field { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; min-width: 0; }
+.task-dictation-field > :is(input, textarea) { flex: 1 1 0; min-width: 0; }
+.task-dictation-field > .dictation-control { justify-content: flex-end; color: var(--color-text); }
+.task-dictation-field > .dictation-control:not([data-state="idle"]),
+.task-dictation-field > .dictation-control:has(.dictation-error) { flex: 1 1 100%; order: -1; }
+.task-dictation-field .dictation-elapsed, .task-dictation-field .dictation-control [role="status"], .task-dictation-field .dictation-error { color: var(--color-text); }
+.task-dictation-field .chat-icon-btn { color: var(--color-text); border-color: var(--color-border); }
+.task-dictation-field :is(button, textarea):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+.task-dictation-field .dictation-transcript { flex: 1 1 100%; min-height: 82px; padding: 8px; font: inherit; color: var(--color-text); border: 1px solid var(--field-line); border-radius: var(--radius-input,6px); background: var(--color-surface); }

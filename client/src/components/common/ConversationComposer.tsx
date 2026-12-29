@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ClipboardEvent, type ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
 import { DictationControl } from "./DictationControl";
+import { useDictationInsertion } from "./useDictationInsertion";
 import { useTabletScope } from "../../lib/tabletScope";
 import { useEnterSends } from "./conversationMedia";
 
@@ -15,28 +16,7 @@ export function ConversationComposer({ text, setText, canSend, sending, onSend, 
   menu?:{ controls:string; active:string; handle:(event:KeyboardEvent<HTMLTextAreaElement>) => void };
   fieldId?:string; maxLength?:number; disabled?:boolean; dictationScope?:string; dictationActive?:boolean;
 }) {
-  const area = useRef<HTMLTextAreaElement | null>(null);
-  const dictationSelection = useRef<{ text: string; end: number } | null>(null);
-  const insertedSelection = useRef<{ text: string; position: number } | null>(null);
-  const rememberSelection = () => {
-    const el = area.current;
-    if (el) dictationSelection.current = { text: el.value, end: el.selectionEnd };
-  };
-  const insertDictation = (spoken: string) => {
-    const el = area.current;
-    if (!el) return;
-    const value = el.value;
-    const saved = dictationSelection.current;
-    const start = saved?.text === value ? saved.end : value.length;
-    const end = start;
-    const before = value.slice(0, start);
-    const after = value.slice(end);
-    const inserted = (before && !/\s$/.test(before) ? " " : "") + spoken.trim() + (after && !/^\s/.test(after) ? " " : "");
-    const next = before + inserted + after;
-    if (maxLength !== undefined && next.length > maxLength) throw new Error("The message would be too long. Shorten it and retry inserting the recording.");
-    insertedSelection.current = { text: next, position: start + inserted.length };
-    setText(next);
-  };
+  const {field: area, remember: rememberSelection, insert: insertDictation} = useDictationInsertion<HTMLTextAreaElement>(text, setText, maxLength);
   const enterSends = useEnterSends();
   const tabletDensity = useTabletScope();
   useEffect(() => { if (focusKey > 0) area.current?.focus(); }, [focusKey]);
@@ -44,11 +24,6 @@ export function ConversationComposer({ text, setText, canSend, sending, onSend, 
   useLayoutEffect(() => {
     const el = area.current;
     if (!el) return;
-    if (insertedSelection.current) {
-      const selection = insertedSelection.current;
-      insertedSelection.current = null;
-      if (el.value === selection.text) el.setSelectionRange(selection.position, selection.position);
-    }
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, MAX_FIELD_PX)}px`;
   }, [text, tabletDensity]); // remeasure when the available width changes

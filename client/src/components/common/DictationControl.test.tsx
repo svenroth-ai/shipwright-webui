@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DictationControl } from "./DictationControl";
 import { ConversationComposer } from "./ConversationComposer";
+import { TitleFieldFragment, DescriptionFieldFragment } from "../external/NewIssueModal/SimpleFields";
 import { useState } from "react";
 import { type DictationView } from "../../lib/dictationApi";
 
@@ -120,4 +121,103 @@ describe("shared dictation", () => {
     expect(insert).not.toHaveBeenCalled();
     expect(fetcher.mock.calls.every(([url]) => url.includes("/settings/"))).toBe(true);
   });
+});
+
+// @covers FR-01.38
+it("dictates into each task field independently and preserves edits during recording", async () => {
+  function TaskFields() {
+    const [title,setTitle] = useState("Hello world");
+    const [description,setDescription] = useState("Existing draft");
+    return <><TitleFieldFragment title={title} setTitle={setTitle} /><DescriptionFieldFragment description={description} setDescription={setDescription} /></>;
+  }
+  render(<TaskFields />);
+  const title = screen.getByLabelText("Title") as HTMLInputElement;
+  const description = screen.getByLabelText("Description") as HTMLTextAreaElement;
+  title.setSelectionRange(5, 5);
+  fireEvent.click(await screen.findByRole("button",{name:"Dictate title"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Stop recording"}));
+  await waitFor(() => expect(title).toHaveValue("Hello new text world"));
+  expect(description).toHaveValue("Existing draft");
+  fireEvent.click(await screen.findByRole("button",{name:"Dictate description"}));
+  fireEvent.change(description,{target:{value:"Edited while recording"}});
+  fireEvent.click(await screen.findByRole("button",{name:"Stop recording"}));
+  await waitFor(() => expect(description).toHaveValue("Edited while recording new text"));
+  expect(title).toHaveValue("Hello new text world");
+});
+
+// @covers FR-01.86
+it("checks readiness again when a suspended page is shown", async () => {
+  settings.settings.enabled = false;
+  render(<DictationControl onText={vi.fn()} />);
+  await waitFor(() => expect(fetcher).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByRole("button",{name:"Dictate message"})).toBeNull());
+  settings.settings.enabled = true;
+  fireEvent(window,new Event("pageshow"));
+  await screen.findByRole("button",{name:"Dictate message"});
+});
+
+// @covers FR-01.38
+it("keeps only one recorder active and releases its lock when the dialog closes", async () => {
+  const {unmount}=render(<><DictationControl label="title" onText={vi.fn()} /><DictationControl label="description" onText={vi.fn()} /></>);
+  fireEvent.click(await screen.findByRole("button",{name:"Dictate title"}));
+  await screen.findByRole("button",{name:"Stop recording"});
+  fireEvent.click(screen.getByRole("button",{name:"Dictate description"}));
+  expect(await screen.findByText("Finish the other recording first.")).toBeVisible();
+  expect(microphone).toHaveBeenCalledTimes(1);
+  unmount();
+  expect(stopped).toHaveBeenCalled();
+  render(<DictationControl label="description" onText={vi.fn()} />);
+  fireEvent.click(await screen.findByRole("button",{name:"Dictate description"}));
+  await screen.findByRole("button",{name:"Stop recording"});
+  expect(microphone).toHaveBeenCalledTimes(2);
+});
+
+// @covers FR-01.38
+it("retains an oversized title transcript so it can be edited without uploading again", async () => {
+  const long = "word ".repeat(60);
+  fetcher.mockImplementation((url: string) => Promise.resolve(url.includes("/settings/") ? new Response(JSON.stringify({ data: settings })) : answer(long)));
+  function Title() { const [title,setTitle] = useState("Draft"); return <TitleFieldFragment title={title} setTitle={setTitle} />; }
+  render(<Title />);
+  fireEvent.click(await screen.findByRole("button",{name:"Dictate title"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Stop recording"}));
+  const recovery=await screen.findByLabelText("Edit dictated title");
+  expect(recovery).toHaveValue(long);
+  expect(screen.getByLabelText("Title")).toHaveValue("Draft");
+  fireEvent.change(recovery,{target:{value:"shortened"}});
+  fireEvent.click(screen.getByRole("button",{name:"Retry"}));
+  await waitFor(()=>expect(screen.getByLabelText("Title")).toHaveValue("Draft shortened"));
+  expect(fetcher.mock.calls.filter(([url])=>url === "/api/dictation")).toHaveLength(1);
+});
+
+// @covers FR-01.86
+it("recovers cross-device enablement from composer intent without reload or polling", async () => {
+  settings.settings.enabled = false;
+  harness();
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.queryByRole("button",{name:"Dictate message"})).toBeNull());
+  settings.settings.enabled = true;
+  const input=screen.getByRole("textbox");
+  fireEvent.pointerDown(input);
+  await screen.findByRole("button",{name:"Dictate message"});
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  fireEvent.pointerDown(input);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+// @covers FR-01.86
+it("does not swallow a keyboard intent within the readiness cooldown", async () => {
+  const clock=vi.spyOn(Date,"now").mockReturnValue(Date.now()+3000);
+  try {
+    settings.settings.enabled=false;
+    harness();
+    await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(1));
+    await waitFor(()=>expect(screen.queryByRole("button",{name:"Dictate message"})).toBeNull());
+    const input=screen.getByRole("textbox");
+    fireEvent.pointerDown(input);
+    await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(2));
+    settings.settings.enabled=true;
+    fireEvent.input(input,{target:{value:"still editing"}});
+    clock.mockReturnValue(Date.now()+2001);
+    await waitFor(()=>expect(screen.getByRole("button",{name:"Dictate message"})).toBeVisible(),{timeout:6000});
+  } finally { clock.mockRestore(); }
 });

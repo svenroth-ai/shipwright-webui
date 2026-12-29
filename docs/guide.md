@@ -1360,10 +1360,12 @@ damaged to salvage safely it is left untouched: restore it from a
 `.bak`, or just let the Claude CLI recreate it.
 
 
-### Dictation in chats
+### Dictation in chats and task forms
 
 Open **Settings > Dictation** and enable dictation. Local Whisper is the default provider and runs on the Command Center host. OpenAI cloud is optional and must be selected explicitly; it sends audio and selected language context to OpenAI and can incur charges. The host must have a working local model or cloud configuration. Settings shows the readiness status; no automatic provider fallback occurs.
 
 Choose spoken and written language, including German (Switzerland), and your editing preference. Add special terms and spoken-to-written corrections for names or technical vocabulary. Translation and advanced local editing require a compatible local editor.
 
 In an active chat, tap the microphone beside Send, speak, then tap Stop recording. The text appears in your unsent message, which you can edit and send yourself. Dictation never sends a message. Recordings are limited to two minutes. If transcription fails, you can retry or discard the temporary recording while staying in the chat. In native Codex terminal tasks, dictate into the editable preview and choose Copy before pasting where you want it.
+
+New task dialogs also provide separate microphones beside Title and Description. Dictate into the field you choose, then edit the text before saving or launching. Only one recording can run at a time. Finish or discard pending dictation before saving or launching. If a transcript exceeds the field limit, shorten the retained transcript and retry insertion without recording or uploading again. The Settings card distinguishes provider readiness from browser microphone support. HTTPS or localhost is required for browser recording. If dictation is enabled on another device, interact with the open chat field to refresh microphone availability.

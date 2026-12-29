@@ -18,7 +18,8 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { Bookmark, X } from "lucide-react";
-import type { FormEvent, ReactNode } from "react";
+import { useCallback, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { TaskDictationPending } from "./TaskDictationPending";
 
 import { ModalScrollBody } from "../../common/ModalScrollBody";
 import { FormDialog } from "../../common/FormDialog";
@@ -56,6 +57,16 @@ export function ModalShell({
   children,
 }: ModalShellProps) {
   const widthClass = modeWidthClass(mode);
+  const pendingFields = useRef(new Set<symbol>());
+  const [dictationPending, setDictationPending] = useState(false);
+  const updatePending = useCallback((field: symbol, pending: boolean) => {
+    if (pending) pendingFields.current.add(field); else pendingFields.current.delete(field);
+    setDictationPending(pendingFields.current.size > 0);
+  }, []);
+  const submit = (event: FormEvent, action: SubmitAction) => {
+    if (pendingFields.current.size || !canSubmit) { event.preventDefault(); return; }
+    void onSubmit(event, action);
+  };
   return (
     <FormDialog
       open={open}
@@ -109,7 +120,7 @@ export function ModalShell({
       }
     >
       <form
-        onSubmit={(e) => void onSubmit(e, "launch")}
+        onSubmit={(e) => submit(e, "launch")}
         data-testid="new-issue-modal-form"
         className="flex min-h-0 flex-1 flex-col"
       >
@@ -149,7 +160,7 @@ export function ModalShell({
             data-testid="new-issue-modal-body"
             className="max-h-full gap-4"
           >
-            {children}
+            <TaskDictationPending.Provider value={updatePending}>{children}</TaskDictationPending.Provider>
 
             {/* Helper-box — neutral in every mode (design check C2); the mode colour stays on the header icon. */}
             <div className="new-issue-note" data-testid="new-issue-note">
@@ -180,6 +191,7 @@ export function ModalShell({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--surface-form-divider,#c3b8ae)] bg-[var(--surface-form-sunken,#e4dfda)] px-5 py-3">
+          {dictationPending && <p role="status" className="basis-full text-[12px] text-[var(--body,#44403c)]">Finish or discard dictation before saving.</p>}
           <div
             className="flex-1 text-[12px] text-[var(--body,#44403c)]"
             data-testid="new-issue-footer-hint"
@@ -192,8 +204,8 @@ export function ModalShell({
           <button
             type="button"
             data-testid="new-issue-save-btn"
-            onClick={(e) => void onSubmit(e, "save")}
-            disabled={!canSubmit}
+            onClick={(e) => submit(e, "save")}
+            disabled={!canSubmit || dictationPending}
             className="sw-btn inline-flex items-center gap-1.5 rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--surface-form-line,#847a75)] bg-white px-4 py-1.5 pointer-coarse:min-h-[44px] text-[13px] font-medium text-[var(--ink,#1c1917)] hover:bg-[var(--surface-form-sunken-strong,#d9d3cc)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Bookmark
@@ -206,7 +218,7 @@ export function ModalShell({
           <button
             type="submit"
             data-testid="new-issue-launch-btn"
-            disabled={!canSubmit}
+            disabled={!canSubmit || dictationPending}
             className="sw-btn inline-flex items-center gap-1.5 rounded-[var(--radius-button,8px)] bg-[var(--color-primary,#6b5e56)] px-4 py-1.5 pointer-coarse:min-h-[44px] text-[13px] font-semibold text-white hover:bg-[var(--color-primary-hover,#5a4f48)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Launch
