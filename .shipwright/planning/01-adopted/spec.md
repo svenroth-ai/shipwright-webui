@@ -1632,6 +1632,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 
 ### FR-01.71 Organization overview for AI leads
 
+- (E) Given an assistant has reached its automatic-start daily limit, when the operator opens Inbox or the assistant's waiting list, then the current notice names the pause and the host-local midnight and offers Dismiss without resetting the limit. Expired daily notices, including legacy notices, are excluded from the rows and counts. Other brake notices and decisions remain unchanged.
+
 - (E) Given the operator opens Org, when the chart and roster have not both confirmed absence, then Org keeps confirmed assistant data visible and withholds first-assistant setup. If a missing chart disagrees with a populated or confirmed roster, Org rechecks the chart automatically. An unresolved load error offers retry. The first-assistant invitation requires confirmed setup and creation availability.
 
 - (E) Given any assigned skill or stage, when the operator opens Its job, then the stored learning focus remains visible and manually editable. Optional Claude questions and an editable draft show the saved line for comparison. Cancel writes nothing. Only explicit acceptance saves against the original revision.

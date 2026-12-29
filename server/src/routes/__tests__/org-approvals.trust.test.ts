@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import path from "node:path";
 import { Hono } from "hono";
+import { DAILY_NOTICE_ACK_USAGE } from "../org-daily-wake-brake.js";
 import { registerAssistantItemsRoute } from "../org-approvals.js";
 import { SECRET, contractReply, refusal } from "../../core/leadwright-cli-client.test-fixtures.js";
 import { AT, output, item, leadsRoot, write, scripted, app, post, trustReply } from "./org-approvals.fixtures.js";
@@ -122,6 +123,28 @@ describe("GET /api/org/assistant-items — what waits for the operator", () => {
   });
 
   // @covers FR-01.71
+  it("omits expired daily wake notices while keeping active and unrelated brakes", async () => {
+    const old = new Date(); old.setDate(old.getDate() - 1);
+    const today = new Date();
+    const daily = (at: Date, limit: number) => {
+      const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+      return item({ kind: "brake", ref: undefined, assistant: "planner", at: at.toISOString(), reason: limit === 20 ? `planner reached 20 wakes today (${day}); further wakes are skipped until local midnight` : `planner reached ${limit} wakes today (${day}); automatic starts pause until local midnight; eligible work stays pending` });
+    };
+    const typed = (at: Date) => {
+      const date = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+      return { ...daily(at, 100), ref: `wake-day:${date}`, notice: true };
+    };
+    write({ items: { old: daily(old, 50), older: daily(old, 20), oldTyped: typed(old), active: daily(today, 100), activeTyped: typed(today), other: item({ kind: "brake", ref: undefined, at: old.toISOString(), reason: "3 rounds" }) } });
+    const res = await items().request("/api/org/assistant-items");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.items.map((i: { itemId: string }) => i.itemId)).toEqual(["other", "active", "activeTyped"]);
+    expect(Date.parse(body.items[1].dailyWakeBrake.resumesAt)).toBeGreaterThan(today.getTime());
+    expect(body.items[2].dailyWakeBrake).toEqual(body.items[1].dailyWakeBrake);
+    expect(body.items[0].dailyWakeBrake).toBeUndefined();
+  });
+
+  // @covers FR-01.71
   it("no state file is 404 leadwright_absent (no Leadwright surface), a damaged items subtree is 502, never an empty list", async () => {
     const hono = items();
     const absent = await hono.request("/api/org/assistant-items");
@@ -134,4 +157,18 @@ describe("GET /api/org/assistant-items — what waits for the operator", () => {
     expect((await broken.json()).error).toBe("leadwright_state_invalid");
     warn.mockRestore();
   });
+});
+
+// @covers FR-01.71
+it("requires the new backend acknowledgement contract before deciding a daily notice", async () => {
+  write({ items: { notice: item({ kind: "brake", ref: "wake-day:2026-12-02", notice: true }) } });
+  const unsupported = scripted([contractReply()]);
+  const unavailable = await post(app(unsupported.runOperatorCli).hono, "/api/org/items/notice/approve", { rev: 1 });
+  expect(unavailable.status).not.toBe(200);
+  expect(unsupported.calls).toHaveLength(1);
+  const supported = scripted([{ stdout: { contractVersion: 2, ok: true, command: "contract", secretsContractVersion: 2, commands: [DAILY_NOTICE_ACK_USAGE] }, code: 0 }, { stdout: { ok: true, contractVersion: 2, command: "item approve", id: "notice", kind: "brake", item: { state: "approved" } }, code: 0 }]);
+  const res = await post(app(supported.runOperatorCli).hono, "/api/org/items/notice/approve", { rev: 1 });
+  expect(res.status).toBe(200);
+  expect(supported.calls[1].args.slice(1)).toEqual(["item", "approve", "notice", "--if-match", "1", "--stdin"]);
+  expect(await res.json()).toMatchObject({ kind: "brake", state: "approved", outputStatus: null });
 });

@@ -70,6 +70,7 @@ import type { AssistantItemView, AssistantItemsView, ItemDecisionView, OutputCon
 import { requireChartLead } from "./org-chart-lead-guard.js";
 import { refuseWithoutFetchMetadata } from "../lib/operator-route-guard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
+import { dailyWakeBrake, DAILY_NOTICE_ACK_USAGE } from "./org-daily-wake-brake.js";
 import { createExclusive, type CliLifecycle } from "./org-exclusive.js";
 
 /** An item or output key (Leadwright's record key pattern): starts alphanumeric, so it never reads as an option. */
@@ -112,9 +113,10 @@ export async function operatorCall<T>(
   pick: (reply: LeadwrightCliReply) => T | null,
   life?: CliLifecycle,
   requireVersion = false,
+  requiredCommandUsage?: string,
 ): Promise<Response> {
   const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
-  const outcome: LeadwrightCliOutcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(deps.sdkSessionsPath === undefined ? {} : { sdkSessionsPath: deps.sdkSessionsPath }), ...(life === undefined ? {} : { onClosed: life.onClosed }), ...(requireVersion ? {requiredOutputVersion:1} : {}) });
+  const outcome: LeadwrightCliOutcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, ...(deps.sdkSessionsPath === undefined ? {} : { sdkSessionsPath: deps.sdkSessionsPath }), ...(life === undefined ? {} : { onClosed: life.onClosed }), ...(requireVersion ? {requiredOutputVersion:1} : {}), ...(requiredCommandUsage ? {requiredCommandUsage} : {}) });
   life?.onSettled(outcome);
   if (outcome.kind !== "ok") {
     const http = leadwrightCliHttp(outcome);
@@ -200,8 +202,10 @@ export function registerApprovalRoutes(app: Hono, deps: ApprovalRouterDeps): voi
       const outputDecision = !!item && ["output_approval", "assistant_approval", "assistant_rejection"].includes(item.kind);
       if (outputDecision && state.state.outputsInvalid) return c.json({error:"leadwright_state_invalid"},502);
       const versioned = !!(outputDecision && item?.ref && state.state.outputs?.[item.ref]?.version);
+      const daily = item && dailyWakeBrake(item);
+      const requiredUsage = daily && verb === "approve" ? DAILY_NOTICE_ACK_USAGE : undefined;
       const args = ["item", verb, id, ...(reason.value === undefined ? [] : [`--reason=${reason.value}`]), "--if-match", String(rev.value)];
-      return exclusive(c, `item:${id}`, (life) => operatorCall(c, deps, args, pickDecision(id, verb), life,versioned));
+      return exclusive(c, `item:${id}`, (life) => operatorCall(c, deps, args, pickDecision(id, verb), life,versioned,requiredUsage));
     });
   decide("approve");
   decide("decline");

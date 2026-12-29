@@ -271,3 +271,15 @@ describe("AssistantItemActions (WU 14D, AS-19)", () => {
     expect(itemSentence(item({ kind: "output_approval", outputName: null }))).toBe("proposes an output for your approval.");
   });
 });
+
+// @covers FR-01.71
+it("dismisses an active daily wake notice without approval or discussion", async () => {
+  approve.mockResolvedValue({ id: "item-1", kind: "brake", state: "approved", result: null, outputStatus: null });
+  const view = item({ kind: "brake", sessionTaskId: null, dailyWakeBrake: { resumesAt: "2026-12-30T00:00:00Z" } });
+  renderActions(view);
+  expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Discuss" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  await waitFor(() => expect(approve).toHaveBeenCalledWith(view.itemId, view.rev));
+  expect(decline).not.toHaveBeenCalled();
+});

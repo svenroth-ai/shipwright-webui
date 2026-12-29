@@ -33,6 +33,8 @@ export interface AssistantItemView {
   assistantName: string;
   at: string;
   reason: string | null;
+  /** Daily automatic-start notice, with the host's next local midnight as an absolute instant. */
+  dailyWakeBrake?: { resumesAt: string };
   /**
    * The name of the output an output_approval or assistant_approval item is about, when the state file names it.
    * The output's own reference (`Output.ref`, which may be a host path) is deliberately not here (WU 14D): Approve on
