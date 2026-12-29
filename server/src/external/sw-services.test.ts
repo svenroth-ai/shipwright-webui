@@ -49,7 +49,7 @@ describe("legacy readers follow the project version", () => {
     const getProjectById = () => project(version);
     const app =
       route === "compliance"
-        ? createComplianceRouter({ getProjectById, readCompliance: reader })
+        ? createComplianceRouter({ getProjectById, readCompliance: reader, swDocuments: { read: async () => '{"gradeable": false}' } })
         : createRunConfigRouter({ getProjectById, readRunConfig: reader });
     const res = await app.request(`/api/external/projects/p/${route}`);
     expect(await res.json()).toEqual({ status: "missing" });

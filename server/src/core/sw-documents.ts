@@ -32,6 +32,24 @@ export function swDocId(relPath: string): string | null {
   return relPath.slice(SW_DOC_PREFIX.length).replace(/\.(md|txt)$/, "");
 }
 
+const FIXED: Record<string, [group: string, label: string]> = {
+  intent: ["requirements", "Intent"],
+  overview: ["requirements", "Product overview"],
+  guide: ["guidance", "Shared guide"],
+  decisions: ["decisions", "Decisions in force"],
+  "decisions-all": ["decisions", "All decisions"],
+  matrix: ["compliance", "Traceability matrix"],
+  "event-log": ["compliance", "Event log"],
+  audit: ["compliance", "Audit report"],
+};
+
+/** List and label of an unavailable entry; null when it names no single document. */
+function unavailableEntry(id: string): { group: string; label: string } | null {
+  if (id.startsWith("change:")) return { group: "changes", label: id.slice("change:".length) };
+  if (id.startsWith("capability:")) return { group: "requirements", label: id.slice("capability:".length) };
+  return Object.hasOwn(FIXED, id) ? { group: FIXED[id][0], label: FIXED[id][1] } : null;
+}
+
 export function parseCatalogue(stdout: string): Entry[] {
   let value: { schema_version?: unknown; documents?: unknown; unavailable?: unknown };
   try {
@@ -47,10 +65,11 @@ export function parseCatalogue(stdout: string): Entry[] {
     if (typeof d?.id !== "string" || typeof d.group !== "string" || typeof d.label !== "string") continue;
     entries.push({ id: d.id, group: d.group, label: d.label, date: typeof d.date === "string" ? d.date : null });
   }
-  // A change the command could not date or read stays listed; opening it says why.
+  // A document the command could not date or read stays listed; opening it says why.
   for (const d of Array.isArray(value.unavailable) ? (value.unavailable as Array<{ id?: unknown }>) : []) {
-    if (typeof d?.id !== "string" || !d.id.startsWith("change:") || entries.some((e) => e.id === d.id)) continue;
-    entries.push({ id: d.id, group: "changes", label: d.id.slice("change:".length), date: null });
+    if (typeof d?.id !== "string" || entries.some((e) => e.id === d.id)) continue;
+    const known = unavailableEntry(d.id);
+    if (known) entries.push({ id: d.id, date: null, ...known });
   }
   return entries;
 }
@@ -80,6 +99,8 @@ export interface SwDocuments {
   bundle(projectPath: string): Promise<ShipsLogDocsBundle>;
   /** Null when the catalogue has no such ID. */
   text(projectPath: string, id: string): Promise<string | null>;
+  /** The output of a reading `sw` command, shared and kept for a minute. */
+  read(projectPath: string, args: readonly string[]): Promise<string>;
 }
 
 export function createSwDocuments(
@@ -96,13 +117,13 @@ export function createSwDocuments(
   // `until` is set when the run has finished, so a slow one is never started twice.
   const cache = new Map<string, { until: number; result: Promise<string> }>();
 
-  function run(cwd: string, arg: string): Promise<string> {
+  function run(cwd: string, args: readonly string[]): Promise<string> {
     if (!hasEntry(cwd)) return Promise.reject(new Error(SW_MISSING_REASON));
-    const key = `${cwd}\n${arg}`;
+    const key = [cwd, ...args].join("\n");
     const hit = cache.get(key);
     if (hit && now() < hit.until) return hit.result;
     for (const [k, v] of cache) if (now() >= v.until) cache.delete(k);
-    const result = runSw(cwd, ["-m", "sw", "show", arg], "document command", spawn, SW_DOC_TIMEOUT_MS);
+    const result = runSw(cwd, ["-m", "sw", ...args], `${args[0]} command`, spawn, SW_DOC_TIMEOUT_MS);
     const entry = { until: Infinity, result };
     cache.set(key, entry);
     result.then(
@@ -112,14 +133,15 @@ export function createSwDocuments(
     return result;
   }
 
-  const catalogue = async (cwd: string): Promise<Entry[]> => parseCatalogue(await run(cwd, "--documents"));
+  const catalogue = async (cwd: string): Promise<Entry[]> => parseCatalogue(await run(cwd, ["show", "--documents"]));
 
   return {
     bundle: async (cwd) => swDocsBundle(await catalogue(cwd)),
     async text(cwd, id) {
       if (!(await catalogue(cwd)).some((e) => e.id === id)) return null;
-      return run(cwd, `--document=${id}`);
+      return run(cwd, ["show", `--document=${id}`]);
     },
+    read: run,
   };
 }
 
