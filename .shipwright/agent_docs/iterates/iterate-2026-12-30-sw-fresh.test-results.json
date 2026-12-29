@@ -1,0 +1,78 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-30-sw-fresh",
+    "date": "2026-12-29",
+    "unit": {
+      "status": "passed",
+      "passed": 16435,
+      "skipped": 62,
+      "total": 16497
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 5,
+      "skipped": 0,
+      "total": 5
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "A 2.0 status is read at server start and on saving as 2.0",
+          "disposition": "tested",
+          "evidence": "sw-prime.test.ts PASSED"
+        },
+        {
+          "behavior": "The board pause is max(10 s, last duration); other pages keep the longer one",
+          "disposition": "tested",
+          "evidence": "sw-status-reader.test.ts PASSED"
+        },
+        {
+          "behavior": "A queued read of a project that left 2.0 does not run",
+          "disposition": "tested",
+          "evidence": "sw-status-reader.test.ts PASSED; sw-prime.test.ts PASSED"
+        },
+        {
+          "behavior": "Triage asks for no 2.0 cards",
+          "disposition": "tested",
+          "evidence": "swReadOnly.test.tsx PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 4,
+        "tested": 4,
+        "untestable": 0,
+        "untested_testable": 0
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services",
+      "exit_code": 0,
+      "tests_run": 5,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-fresh\\.shipwright\\runs\\iterate-2026-12-30-sw-fresh\\surface_verification.log",
+      "timestamp": "2026-12-29T23:49:26.933Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-30-sw-fresh",
+    "commit": "003948ba2d99061ca6feca241c7180c0e97df346",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
