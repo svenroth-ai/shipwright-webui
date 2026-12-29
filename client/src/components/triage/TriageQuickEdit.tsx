@@ -149,26 +149,32 @@ export function QuickEditForm({ projectId, item, onDone, dialog = false }: Props
 }
 
 const ICON_TRIGGER =
-  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-white/[0.13] text-white transition-colors hover:bg-white/[0.24]";
+  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-white/[0.13] text-white transition-colors hover:bg-white/[0.24] disabled:cursor-not-allowed disabled:opacity-50";
 const PILL_TRIGGER =
   "inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-[var(--color-text)] hover:bg-[var(--surface-form-sunken,#e4dfda)]";
 
 /** `iconOnly` = the pencil as a square button (the Triage rows put it beside the action buttons). */
 export function TriageQuickEdit({ projectId, item, iconOnly = false }: Props & { iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
+  // Shipwright 2.0 findings have no priority or domain to show.
+  const current = item.suggestedPriority ? `${item.suggestedPriority} · ${item.suggestedDomain}` : "";
+  const bare = iconOnly || !current;
+  // Without a severity the form would show one; such a finding cannot be edited here.
+  const readOnly = !item.severity;
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button
           type="button"
-          aria-label={`Edit title and severity (currently ${item.suggestedPriority} · ${item.suggestedDomain})`}
-          title="Edit title and severity"
+          aria-label={current ? `Edit title and severity (currently ${current})` : "Edit title and severity"}
+          title={readOnly ? "This finding can only be read here." : "Edit title and severity"}
+          disabled={readOnly}
           onClick={(e) => e.stopPropagation()}
           data-testid={`triage-quick-edit-trigger-${item.id}`}
-          className={iconOnly ? ICON_TRIGGER : PILL_TRIGGER}
+          className={bare ? ICON_TRIGGER : PILL_TRIGGER}
         >
-          <Pencil size={iconOnly ? 14 : 11} className="shrink-0" />
-          {!iconOnly && <span className="truncate">{item.suggestedPriority} · {item.suggestedDomain}</span>}
+          <Pencil size={bare ? 14 : 11} className="shrink-0" />
+          {!bare && <span className="truncate">{current}</span>}
         </button>
       </Popover.Trigger>
       <Popover.Portal>

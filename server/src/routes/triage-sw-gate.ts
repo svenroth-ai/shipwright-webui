@@ -1,26 +1,61 @@
 /*
- * The legacy triage files belong to Shipwright 1.0. For a project set to 2.0
- * the list is empty and nothing is written; 1.0 projects pass straight through.
+ * A project set to Shipwright 2.0 has no 1.0 triage log: its list comes from the
+ * status export and nothing is written. 1.0 projects pass straight through.
  */
 import { Hono, type Context, type Next } from "hono";
 
-import { isSwProject as isSw, type SwProject } from "../core/sw-board.js";
+import { isSwProject as isSw, readSwSnapshot, type SwProject } from "../core/sw-board.js";
+import { getSharedSwStatusReader, type SwStatusReader } from "../core/sw-status-reader.js";
+import { SW_READ_ONLY_REASON, swFindings, swTriageList } from "../core/sw-triage.js";
 
-export const isSwProject = (project: Pick<SwProject, "settings">) => isSw(project as SwProject);
+type Meta = { id: string; path: string; synthesized?: boolean; settings?: SwProject["settings"] };
 
-type Lookup = (id: string) => Pick<SwProject, "settings"> | undefined;
+export const isSwProject = (project: { settings?: SwProject["settings"] }) => isSw(project as SwProject);
+
+export type { SwStatusReader };
+
+interface Deps {
+  getProjectById: (id: string) => Meta | undefined;
+  getAllProjects: () => Meta[];
+  swReader?: SwStatusReader;
+}
+
+const snapshot = (deps: Deps, project: Meta) =>
+  readSwSnapshot(project as unknown as SwProject, deps.swReader ?? getSharedSwStatusReader());
 
 /** The Hono app of the triage routes, with the 2.0 gate registered first. */
-export function triageApp(getProjectById: Lookup): Hono {
+export function triageApp(deps: Deps): Hono {
   const app = new Hono();
   const gate = async (c: Context, next: Next) => {
     const projectId = c.req.param("projectId") ?? "";
-    const project = getProjectById(projectId);
+    const project = deps.getProjectById(projectId);
     if (!project || !isSwProject(project)) return next();
-    if (c.req.method === "GET") return c.json({ items: [] });
-    return c.json({ error: "shipwright_2_project", projectId }, 409);
+    if (c.req.method !== "GET") return c.json({ error: "shipwright_2_project", projectId }, 409);
+    const read = snapshot(deps, project);
+    const items = swTriageList(read);
+    // The existing "writing unavailable" state disables the actions; "checking" makes the client ask again soon.
+    const write = { available: false, checking: !read.status && !read.error, reason: SW_READ_ONLY_REASON };
+    return c.json({ items, origin: { available: false, behind: null, write } });
   };
-  app.use("/api/triage/:projectId", gate);
+  app.use("/api/triage/:projectId", async (c, next) => (c.req.param("projectId") === "counts" ? next() : gate(c, next)));
   app.use("/api/triage/:projectId/*", gate);
   return app;
+}
+
+interface Counts {
+  counts: Record<string, number>;
+  total: number;
+  deferredTotal: number;
+}
+
+/** Adds the 2.0 projects to the counts of the 1.0 logs. */
+export function withSwCounts(deps: Deps, base: Counts): Counts {
+  for (const project of deps.getAllProjects().filter((p) => !p.synthesized && isSwProject(p))) {
+    const rows = swFindings(snapshot(deps, project));
+    const open = rows.filter((r) => r.status === "triage").length;
+    base.counts[project.id] = open;
+    base.total += open;
+    base.deferredTotal += rows.length - open;
+  }
+  return base;
 }

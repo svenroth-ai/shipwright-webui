@@ -29,7 +29,7 @@ import {
 } from "../core/triage-enrich.js";
 import { readAllItems, findItemById, filterTriage } from "../core/triage-store.js";
 import { isBoardVisible, readBoardItems } from "../core/triage-board-read.js";
-import { isSwProject, triageApp } from "./triage-sw-gate.js";
+import { isSwProject, triageApp, withSwCounts, type SwStatusReader } from "./triage-sw-gate.js";
 import {
   parsePromoteBody,
   parseDismissSnoozeBody,
@@ -87,6 +87,7 @@ export interface TriageProjectMeta {
 }
 
 export interface TriageRoutesDeps {
+  swReader?: SwStatusReader; // test seam; default: the shared 2.0 status reader
   /** All non-synthesized registered projects, used by /counts. */
   getAllProjects: () => TriageProjectMeta[];
   /** Per-id project lookup. Synthesized rows treated as 404 by callers. */
@@ -127,7 +128,7 @@ export interface TriageRoutesDeps {
 }
 
 export function createTriageRoutes(deps: TriageRoutesDeps): Hono {
-  const app = triageApp(deps.getProjectById);
+  const app = triageApp(deps);
   const writeTriage = deps.runTriageCli ?? runTriageCli;
   const writeAvailability = deps.triageWriteAvailability ?? triageWriteAvailability;
   const availabilityTtlMs = deps.triageWriteAvailabilityTtlMs ?? TRIAGE_WRITE_AVAILABILITY_TTL_MS;
@@ -210,7 +211,7 @@ export function createTriageRoutes(deps: TriageRoutesDeps): Hono {
         deferredTotal += r.value.deferred;
       }
     }
-    return c.json({ counts, total, deferredTotal });
+    return c.json(withSwCounts(deps, { counts, total, deferredTotal }));
   });
 
   // ----------------------------------------------------------------------

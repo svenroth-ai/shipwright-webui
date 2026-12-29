@@ -1,6 +1,8 @@
 /*
  * 132-shipwright-services.spec.ts — 1.0 files left in a project that was set to
- * Shipwright 2.0 are not shown (FR-01.01). Real browser and server.
+ * Shipwright 2.0 are not shown, and Triage lists the findings of the 2.0 status
+ * export, read only (FR-01.01, FR-01.30). Real browser, server and status
+ * command (a small stand-in sw.py with invented findings).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -10,6 +12,12 @@ import { makeTaskCwd, cleanupCwd } from "../helpers/task-fixture";
 test.describe("1.0 services by Shipwright version", () => {
   let repo = "";
   let projectId = "";
+
+  /** A stand-in sw.py that prints a status export with these findings. */
+  const writeStatus = (openFindings: unknown[]) => {
+    const status = { schema_version: 1, changes: [], findings_evaluated_on: "2026-12-29", open_findings: openFindings };
+    writeFileSync(path.join(repo, "sw.py"), `print(${JSON.stringify(JSON.stringify(status))})\n`);
+  };
 
   test.beforeEach(async ({ request }) => {
     repo = await makeTaskCwd("iterate-e2e-sw-services-");
@@ -31,6 +39,7 @@ test.describe("1.0 services by Shipwright version", () => {
 
   // @covers FR-01.01
   test("shows the old triage row for 1.0 and the empty state for 2.0", async ({ page, request }) => {
+    writeStatus([]);
     await page.goto(`/triage?projectId=${projectId}`);
     await expect(page.getByText("Left over from 1.0").first()).toBeVisible();
 
@@ -39,10 +48,50 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByRole("navigation").first()).toBeVisible();
     await expect(page.getByText("Left over from 1.0")).toHaveCount(0);
 
-    const list = await request.get(`/api/triage/${projectId}`);
-    expect(await list.json()).toEqual({ items: [] });
+    await expect
+      .poll(async () => ((await (await request.get(`/api/triage/${projectId}`)).json()) as { items: unknown[] }).items, {
+        timeout: 30_000,
+      })
+      .toEqual([]);
     const compliance = await request.get(`/api/external/projects/${projectId}/compliance`);
     expect(await compliance.json()).toEqual({ status: "missing" });
     await page.screenshot({ path: "../.shipwright/runtime/triage-2.png" });
+  });
+
+  // @covers FR-01.30
+  test("lists the findings of a 2.0 project, read only", async ({ page, request }) => {
+    writeStatus([
+
+        { id: "F-101", state: "open", title: "Invented 2.0 finding", location: "app.py", source: "local",
+          owner: null, needs_decision: true, rule: "R-1", first_seen: "2026-12-01T00:00:00+00:00",
+          return_date: null, due: false },
+        { id: "F-103", state: "deferred", title: "Invented parked finding", location: "b.py", source: "local",
+          owner: null, needs_decision: false, rule: null, first_seen: "2026-12-02T00:00:00+00:00",
+          return_date: "2099-01-31", due: false },
+        { file: "F-102.json", unavailable: "The record is not JSON." },
+    ]);
+    await page.goto(`/triage?projectId=${projectId}`);
+    await expect(page.getByText("Left over from 1.0").first()).toBeVisible();
+
+    await request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    await page.reload();
+    await expect(page.getByText("Invented 2.0 finding").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Unreadable record: F-102.json").first()).toBeVisible();
+    await expect(page.getByText("Left over from 1.0")).toHaveCount(0);
+    await expect(page.getByTestId("triage-card-promote-F-101")).toBeDisabled();
+    await expect(page.getByTestId("triage-card-dismiss-F-101")).toBeDisabled();
+    await expect(page.getByTestId("triage-snooze-menu-F-101")).toBeDisabled();
+    await expect(page.getByTestId("triage-quick-edit-trigger-F-101")).toBeDisabled();
+    await expect(page.locator('[data-testid^="triage-severity-"]:not([data-testid="triage-severity-legend"])')).toHaveCount(0);
+    const rows = (await (await request.get(`/api/triage/${projectId}`)).json()) as { items: Record<string, unknown>[] };
+    expect(rows.items.find((i) => i.id === "F-101")).toMatchObject({ severity: "", kind: "", suggestedDomain: "" });
+    expect(rows.items.find((i) => i.id === "F-103")).toMatchObject({ status: "snoozed", revisitAt: "2099-01-31" });
+
+    for (const action of ["dismiss", "snooze", "amend"]) {
+      expect((await request.post(`/api/triage/${projectId}/${action}`, { data: {} })).status(), action).toBe(409);
+    }
+    const promote = await request.post(`/api/triage/${projectId}/promote`, { data: {} });
+    expect(promote.status()).toBe(409);
+    await page.screenshot({ path: "../.shipwright/runtime/triage-2-findings.png" });
   });
 });

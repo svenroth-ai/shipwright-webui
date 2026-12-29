@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-29-sw-triage",
+  "date": "2026-12-29",
+  "section": "Iterate - change: Triage of 2.0 projects",
+  "title": "Triage lists the findings of the 2.0 status export, read only",
+  "context": "A 2.0 project keeps its findings in its own records, exported as open_findings.",
+  "decision": "The existing Triage list shows them; values the export lacks stay empty and every write is refused.",
+  "consequences": "1.0 projects unchanged. Fix now stays available on 2.0 rows; promote, park, dismiss and edit do not.",
+  "rationale": "Owner decision of 29 December 2026.",
+  "rejected": "Deriving a severity the export does not name.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

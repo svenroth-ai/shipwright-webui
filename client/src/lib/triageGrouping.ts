@@ -94,8 +94,8 @@ export function groupEntries(
           : groupBy === "source"
             ? sourceLabel(v)
             : groupBy === "severity"
-              ? cap(v)
-              : v,
+              ? cap(v || "unset")
+              : v || "Unset",
       color: project?.color,
       entries: list,
     });

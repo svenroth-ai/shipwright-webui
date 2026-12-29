@@ -220,6 +220,10 @@ function numCompare(a: number, b: number): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/** No priority (Shipwright 2.0 findings) ranks last, not as P0. */
+const priorityRank = (item: TriageItem): number =>
+  item.suggestedPriority ? Number(item.suggestedPriority.slice(1)) : 99;
+
 /**
  * Ascending compare. For severity and priority "ascending" means LEAST
  * urgent first, so "descending" (the default) puts critical / P0 on top.
@@ -229,10 +233,7 @@ function rawCompare(a: TriageItem, b: TriageItem, key: SortKey): number {
     case "severity":
       return numCompare(SEVERITY_RANK[b.severity] ?? 99, SEVERITY_RANK[a.severity] ?? 99);
     case "priority":
-      return numCompare(
-        Number(b.suggestedPriority.slice(1)),
-        Number(a.suggestedPriority.slice(1)),
-      );
+      return numCompare(priorityRank(b), priorityRank(a));
     case "name":
       return a.title.localeCompare(b.title, LOCALE_COMPARE_LOCALE, LOCALE_COMPARE_OPTIONS);
     case "modified":

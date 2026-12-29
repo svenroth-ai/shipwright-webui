@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec compliance",
+   "verdict": "pass",
+   "note": "criterion met"
+  },
+  {
+   "name": "Error handling",
+   "verdict": "pass",
+   "note": "unreadable records and read errors are shown"
+  },
+  {
+   "name": "Security basics",
+   "verdict": "pass",
+   "note": "read only, writes refused"
+  },
+  {
+   "name": "Test quality",
+   "verdict": "pass",
+   "note": "unit, route and browser tests"
+  },
+  {
+   "name": "Performance basics",
+   "verdict": "pass",
+   "note": "one shared snapshot per project"
+  },
+  {
+   "name": "Naming and structure",
+   "verdict": "pass",
+   "note": "mapping in one module"
+  },
+  {
+   "name": "Affected boundaries",
+   "verdict": "pass",
+   "note": "the triage list and counts keep their shape"
+  },
+  {
+   "name": "Unfinished work",
+   "verdict": "pass",
+   "note": "confirm and write actions come later"
+  }
+ ]
+}
