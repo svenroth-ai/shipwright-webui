@@ -115,7 +115,7 @@ export interface AssistantSessionInboxItem extends InboxItemBase {
   at: string;
 }
 
-/** An open product decision of a Shipwright 2.0 project (server `core/sw-inbox.ts`).
+/** A stopped change or open product decision of a Shipwright 2.0 project (server `core/sw-inbox.ts`).
  *  Read only: no task or session stands behind it. */
 export interface SwQuestionInboxItem extends InboxItemBase {
   kind: "sw_question";

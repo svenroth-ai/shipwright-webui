@@ -35,8 +35,7 @@ function entry(projectId: string, key: string, refId: string, title: string, bod
 
 /** The row of a stopped change. `decision` answers it with a decision; every other kind says why it waits. */
 function stopEntry(projectId: string, changeId: string, card: Record<string, unknown>): SwInboxEntry | null {
-  const question = text(card.question);
-  if (!question) return null;
+  const question = text(card.question) ?? `${changeId}: stopped`;
   const decision = obj(card.decision);
   const answered = card.answer_kind === "decision" && decision !== null;
   const affected = Array.isArray(decision?.affected) ? decision.affected.filter((a) => typeof a === "string") : [];
@@ -44,8 +43,9 @@ function stopEntry(projectId: string, changeId: string, card: Record<string, unk
     `**Stopped:** ${question}`,
     answered && "It needs a decision to continue.",
     answered && affected.length > 0 && `Affected: ${affected.join(", ")}`,
-    card.answer_kind === "resume" && "A step failed repeatedly. It resumes without a decision.",
+    card.answer_kind === "resume" && "A step failed repeatedly. No decision is needed; resume the change to continue.",
     text(card.unavailable) && `**Cannot be answered:** ${text(card.unavailable)}`,
+    !answered && card.answer_kind !== "resume" && !text(card.unavailable) && "How to answer it is not reported.",
   ]);
   const stop = !answered ? "other" : decision.type === "product" ? "product" : "decision";
   return { ...entry(projectId, `stop:${changeId}`, changeId, question, body), stop };

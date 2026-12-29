@@ -87,6 +87,7 @@ describe("Shipwright 2.0 product decisions in the Inbox", () => {
             decision: null, unavailable: null }),
           stopped("blocked", { question: "Blocked.", answer_kind: "unavailable", decision: null,
             unavailable: "Resolve the blocker first." }),
+          stopped("odd", { answer_kind: "decision", decision: null }),
           stopped("running", null),
         ] as never,
       },
@@ -96,9 +97,11 @@ describe("Shipwright 2.0 product decisions in the Inbox", () => {
       ["product", "product", "Which wording?"],
       ["failed", "other", "The test step failed three times."],
       ["blocked", "other", "Blocked."],
+      ["odd", "other", "odd: stopped"],
     ]);
     expect(rows[0].text).toBe("**Stopped:** Three rejections.\n\nIt needs a decision to continue.\n\nAffected: FR-1, FR-2");
-    expect(rows[2].text).toContain("It resumes without a decision.");
+    expect(rows[2].text).toContain("No decision is needed; resume the change to continue.");
     expect(rows[3].text).toContain("**Cannot be answered:** Resolve the blocker first.");
+    expect(rows[4].text).toContain("How to answer it is not reported.");
   });
 });
