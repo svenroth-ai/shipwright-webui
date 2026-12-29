@@ -1,0 +1,14 @@
+{
+  "review_schema": 2,
+  "success": false,
+  "reviewed": false,
+  "error": "Spec not found: .shipwright\\planning\\iterate\\iterate-2026-12-29-sw-log\\plan.md",
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-29-sw-log",
+    "at": "2026-12-29T19:43:35.762402+00:00"
+  }
+}
