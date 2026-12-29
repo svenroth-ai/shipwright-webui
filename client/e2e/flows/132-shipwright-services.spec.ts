@@ -13,6 +13,12 @@ test.describe("1.0 services by Shipwright version", () => {
   let repo = "";
   let projectId = "";
 
+  /** A stand-in sw.py that prints a status export with these findings. */
+  const writeStatus = (openFindings: unknown[]) => {
+    const status = { schema_version: 1, changes: [], findings_evaluated_on: "2026-12-29", open_findings: openFindings };
+    writeFileSync(path.join(repo, "sw.py"), `print(${JSON.stringify(JSON.stringify(status))})\n`);
+  };
+
   test.beforeEach(async ({ request }) => {
     repo = await makeTaskCwd("iterate-e2e-sw-services-");
     mkdirSync(path.join(repo, ".shipwright"), { recursive: true });
@@ -21,19 +27,6 @@ test.describe("1.0 services by Shipwright version", () => {
       source: "drift", severity: "medium", kind: "bug", title: "Left over from 1.0", detail: "old row",
     };
     writeFileSync(path.join(repo, ".shipwright", "triage.jsonl"), `${JSON.stringify(row)}\n`);
-    const status = {
-      schema_version: 1, changes: [], findings_evaluated_on: "2026-12-29",
-      open_findings: [
-        { id: "F-101", state: "open", title: "Invented 2.0 finding", location: "app.py", source: "local",
-          owner: null, needs_decision: true, rule: "R-1", first_seen: "2026-12-01T00:00:00+00:00",
-          return_date: null, due: false },
-        { id: "F-103", state: "deferred", title: "Invented parked finding", location: "b.py", source: "local",
-          owner: null, needs_decision: false, rule: null, first_seen: "2026-12-02T00:00:00+00:00",
-          return_date: "2099-01-31", due: false },
-        { file: "F-102.json", unavailable: "The record is not JSON." },
-      ],
-    };
-    writeFileSync(path.join(repo, "sw.py"), `print(${JSON.stringify(JSON.stringify(status))})\n`);
     const res = await request.post("/api/projects", { data: { name: "Services Repo", path: repo, profile: "custom" } });
     projectId = ((await res.json()) as { data: { id: string } }).data.id;
   });
@@ -45,7 +38,38 @@ test.describe("1.0 services by Shipwright version", () => {
   });
 
   // @covers FR-01.01
-  test("shows the 1.0 triage row for 1.0 and the 2.0 findings, read only, for 2.0", async ({ page, request }) => {
+  test("shows the old triage row for 1.0 and the empty state for 2.0", async ({ page, request }) => {
+    writeStatus([]);
+    await page.goto(`/triage?projectId=${projectId}`);
+    await expect(page.getByText("Left over from 1.0").first()).toBeVisible();
+
+    await request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    await page.reload();
+    await expect(page.getByRole("navigation").first()).toBeVisible();
+    await expect(page.getByText("Left over from 1.0")).toHaveCount(0);
+
+    await expect
+      .poll(async () => ((await (await request.get(`/api/triage/${projectId}`)).json()) as { items: unknown[] }).items, {
+        timeout: 30_000,
+      })
+      .toEqual([]);
+    const compliance = await request.get(`/api/external/projects/${projectId}/compliance`);
+    expect(await compliance.json()).toEqual({ status: "missing" });
+    await page.screenshot({ path: "../.shipwright/runtime/triage-2.png" });
+  });
+
+  // @covers FR-01.30
+  test("lists the findings of a 2.0 project, read only", async ({ page, request }) => {
+    writeStatus([
+
+        { id: "F-101", state: "open", title: "Invented 2.0 finding", location: "app.py", source: "local",
+          owner: null, needs_decision: true, rule: "R-1", first_seen: "2026-12-01T00:00:00+00:00",
+          return_date: null, due: false },
+        { id: "F-103", state: "deferred", title: "Invented parked finding", location: "b.py", source: "local",
+          owner: null, needs_decision: false, rule: null, first_seen: "2026-12-02T00:00:00+00:00",
+          return_date: "2099-01-31", due: false },
+        { file: "F-102.json", unavailable: "The record is not JSON." },
+    ]);
     await page.goto(`/triage?projectId=${projectId}`);
     await expect(page.getByText("Left over from 1.0").first()).toBeVisible();
 
@@ -68,8 +92,6 @@ test.describe("1.0 services by Shipwright version", () => {
     }
     const promote = await request.post(`/api/triage/${projectId}/promote`, { data: {} });
     expect(promote.status()).toBe(409);
-    const compliance = await request.get(`/api/external/projects/${projectId}/compliance`);
-    expect(await compliance.json()).toEqual({ status: "missing" });
-    await page.screenshot({ path: "../.shipwright/runtime/triage-2.png" });
+    await page.screenshot({ path: "../.shipwright/runtime/triage-2-findings.png" });
   });
 });
