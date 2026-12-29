@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { assistantChatId } from "../../../lib/assistantChatApi";
 import { listCreatorDrafts } from "../../../lib/skillCreatorApi";
 import { useState } from "react";
+import "../../../pages/assistant-chat.css";
 
 export function CreatorDraftChooser({compact=false}:{compact?:boolean}) {
   const drafts=useQuery({queryKey:["assistant-creator-drafts"],queryFn:listCreatorDrafts,retry:false});

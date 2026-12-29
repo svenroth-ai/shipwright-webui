@@ -45,6 +45,15 @@ for(const [width,height] of sizes){
    await expect(page.getByText(/Keep the primary action prominent/)).toBeVisible();
    await expect(page.getByText("Context: Studio masterclass")).toBeVisible();
    await page.screenshot({path:testInfo.outputPath("chat.png"),fullPage:true});
+   await page.getByRole("button",{name:"Assign work from conversation"}).click();
+   const assignment=page.getByRole("dialog",{name:"Assign work"});
+   await expect(assignment.getByRole("textbox",{name:"Assignment",exact:true})).toHaveValue(history[0].text);
+   await assignment.getByLabel("Assign to").selectOption("writer");
+   await assignment.getByRole("textbox",{name:"Assignment",exact:true}).fill("A precise editable assignment");
+   await expect(assignment.getByRole("button",{name:"Confirm assignment"})).toBeEnabled();
+   await page.keyboard.press("Escape");
+   await expect(assignment).not.toBeVisible();
+   await page.getByRole("button",{name:"Close details"}).click();
    await page.getByRole("button",{name:"Open conversation details"}).click();
    await page.getByRole("button",{name:"View approved result"}).click();
    await expect(page.getByTestId("document-markdown")).toContainText("90 minutes");

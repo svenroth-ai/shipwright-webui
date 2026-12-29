@@ -33,7 +33,15 @@ export function ConversationWork({read, assistants, changed,requestAssignment}: 
   const [target,setTarget] = useState("");
   const [brief,setBrief] = useState("");
   const [requestId,setRequestId] = useState(assistantChatId);
-  function openAssignment(){const recent=read.turns.at(-1); setBrief(recent?.text.length && recent.text.length<=2000?recent.text:""); setAssigning(true);}
+  function openAssignment() {
+    if (mutation.isPending) return;
+    if (!brief && !target) {
+      const recent = read.turns.filter(turn => turn.text.length > 0 && turn.text.length <= 2000).at(-1);
+      setBrief(recent?.text ?? "");
+      setRequestId(assistantChatId());
+    }
+    setAssigning(true);
+  }
   useEffect(()=>{if(requestAssignment!==undefined)openAssignment();},[requestAssignment]);
   const available = assistants.filter(assistant => read.targets.includes(assistant.id));
   const mutation = useMutation({
@@ -48,10 +56,10 @@ export function ConversationWork({read, assistants, changed,requestAssignment}: 
       <header><h3>Smart Viewer</h3><button type="button" onClick={()=>setPreviewId(undefined)}>Close result</button></header>
       {preview.isFetching?<p role="status">Verifying latest approved version…</p>:preview.isError||!read.work.some(work=>work.approvedOutputId===previewId)?<p role="alert">The approved file is unavailable or has changed. Please review its current version.</p>:preview.data?<><h4>{preview.data.name}</h4>{preview.data.format==="markdown"?<DocumentMarkdown text={preview.data.text} isolatedSnapshot/>:<pre className="whitespace-pre-wrap break-words">{preview.data.text}</pre>}</>:null}
     </section>}
-    {assigning && <FormDialog ground="leadwright" className={dialogClass} open onOpenChange={setAssigning} title="Assign work" subtitle="Choose who should do the work and confirm the exact brief." testId="assistant-chat-assign">
-      <form className="assistant-chat-new-fields" onSubmit={event=>{event.preventDefault(); mutation.mutate();}}>
-        <label>Assign to<select value={target} onChange={event=>{setTarget(event.target.value);setRequestId(assistantChatId());}}><option value="">Choose an assistant</option>{available.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-        {read.turns.length>0&&<label>Use an earlier message<select value="" onChange={event=>{const chosen=read.turns.find(turn=>turn.turnId===event.target.value);if(chosen&&chosen.text.length<=2000){setBrief(chosen.text);setRequestId(assistantChatId());}}}><option value="">Choose a message</option>{read.turns.filter(turn=>turn.text.length<=2000).slice(-10).reverse().map(turn=><option key={turn.turnId} value={turn.turnId}>{turn.text.slice(0,90)}</option>)}</select></label>}
+    {assigning && <FormDialog ground="leadwright" className={dialogClass} open onOpenChange={open => { if (!mutation.isPending) setAssigning(open); }} title="Assign work" subtitle="Choose who should do the work and confirm the exact brief." testId="assistant-chat-assign">
+      <form className="assistant-chat-new-fields" onSubmit={event=>{event.preventDefault(); if (!mutation.isPending && available.some(a => a.id === target) && brief.trim()) mutation.mutate();}}>
+        <label>Assign to<select value={target} disabled={mutation.isPending} onChange={event=>{setTarget(event.target.value);setRequestId(assistantChatId());}}><option value="">Choose an assistant</option>{available.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+        {read.turns.length>0&&<label>Use an earlier message<select value="" disabled={mutation.isPending} onChange={event=>{const chosen=read.turns.find(turn=>turn.turnId===event.target.value);if(chosen&&chosen.text.length<=2000){setBrief(chosen.text);setRequestId(assistantChatId());}}}><option value="">Choose a message</option>{read.turns.filter(turn=>turn.text.length<=2000).slice(-10).reverse().map(turn=><option key={turn.turnId} value={turn.turnId}>{turn.text.slice(0,90)}</option>)}</select></label>}
         <label>Assignment<textarea rows={5} value={brief} maxLength={2000} disabled={mutation.isPending} onChange={event=>{setBrief(event.target.value);setRequestId(assistantChatId());}}/></label>
         {mutation.isError && <p role="alert">The assignment could not be confirmed. Check your permissions or try again with the same brief.</p>}
         <button type="submit" className="btn-primary" disabled={!available.some(a=>a.id===target)||!brief.trim()||mutation.isPending}>Confirm assignment</button>

@@ -13,6 +13,7 @@ describe("getNavDestinations", () => {
     expect(dests.map((d) => d.label)).toEqual([
       "Task Board",
       "Projects",
+      "Chat",
       "Inbox",
       "Triage",
       "Org",

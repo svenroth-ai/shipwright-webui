@@ -19,10 +19,11 @@ const root = (router.routes as R[]).find((r) => r.path === '/')!;
 
 describe('router (lazy screens)', () => {
   // @covers FR-01.38
-  it('keeps the palette list and its order unchanged', () => {
+  it('keeps the palette list and its approved order', () => {
     expect(getNavDestinations().map((d) => [d.label, d.path])).toEqual([
       ['Task Board', '/'],
       ['Projects', '/projects'],
+      ['Chat', '/chat'],
       ['Inbox', '/inbox'],
       ['Triage', '/triage'],
       ['Org', '/org'],

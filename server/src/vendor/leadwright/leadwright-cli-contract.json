@@ -6149,6 +6149,46 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
+          "contextReviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "decisionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "learningDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "contextId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1200
+                }
+              },
+              "required": [
+                "decisionId",
+                "learningDigest",
+                "contextId",
+                "revision",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
           "changed": {
             "type": "boolean"
           }

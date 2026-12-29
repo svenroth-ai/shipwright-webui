@@ -3,7 +3,7 @@
 .assistant-chat-layout.has-viewer { grid-template-columns: minmax(230px, 300px) minmax(325px, 1fr) minmax(260px, 32%); }
 .assistant-chat-list, .assistant-chat-viewer { background: #f8f7f4; color: #242321; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 20px; overflow: hidden; }
 .assistant-chat-list header, .assistant-chat-viewer header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.assistant-chat-list h1 { color:#242321; font-size: 23px; margin: 0; font-weight: 650; }
+.assistant-chat-list h1 { color:#242321; font-size: 20px; margin: 0; font-weight: 650; }
 .assistant-chat-list header button { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .assistant-chat-search { display: flex; gap: 8px; align-items: center; border: 1px solid #d1cec8; border-radius: 10px; background: white; padding: 10px 12px; }
 .assistant-chat-search input { min-width: 0; flex: 1; outline-offset: 4px; background: transparent; color: inherit; }
@@ -49,7 +49,7 @@
   .assistant-chat-back { display: grid; }
   .assistant-chat-heading { padding: 10px 12px; }
   .assistant-chat-tool { width: 44px; height: 44px; }
-  .assistant-chat-heading .assistant-chat-avatar { flex-basis:30px; height:30px; font-size:11px; }
+  .assistant-chat-heading .assistant-chat-avatar { flex-basis:30px; height:30px; font-size:12px; }
   .assistant-chat-heading { gap:5px; }
   .assistant-chat-identity { gap:7px; }
   .assistant-chat-list { padding: 16px; }
