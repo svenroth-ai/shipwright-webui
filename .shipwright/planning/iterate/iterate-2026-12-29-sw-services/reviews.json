@@ -29,95 +29,48 @@
     },
     "code": {
       "review_type": "code",
-      "status": "not_run",
-      "findings_count": 8,
+      "status": "completed",
+      "findings_count": 3,
       "findings": [
         {
-          "severity": "high",
-          "category": "correctness",
-          "file": "assistant-work/route.ts",
-          "line": null,
-          "finding": "work start could read and write 1.0 triage and campaign files; fixed",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "high",
-          "category": "correctness",
-          "file": "routes/reminders.ts",
-          "line": null,
-          "finding": "parked triage rows reported; rows now dropped",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
           "severity": "medium",
           "category": "correctness",
-          "file": "compliance/routes.ts",
+          "file": "server/src/external/assistant-work/route.ts",
           "line": null,
-          "finding": "intent report ungated; fixed",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "launch/campaign-step-branch.ts",
-          "line": null,
-          "finding": "ungated; fixed",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "launch/phase-task-branch.ts",
-          "line": null,
-          "finding": "ungated; fixed",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "codex-task-observer.ts",
-          "line": null,
-          "finding": "old notice stayed; fixed",
-          "suggestion": null,
-          "source": "code-reviewer"
-        },
-        {
-          "severity": "medium",
-          "category": "correctness",
-          "file": "project-manager.ts",
-          "line": null,
-          "finding": "preview read the run config; fixed",
+          "finding": "a replayed start could still promote a 1.0 triage card; fixed in the following commit with a test",
           "suggestion": null,
           "source": "code-reviewer"
         },
         {
           "severity": "low",
           "category": "correctness",
-          "file": "design-review/feedback-write.ts",
+          "file": ".shipwright/planning/01-adopted/spec.md",
           "line": null,
-          "finding": "write accepted; refused now",
+          "finding": "the reminder command still opens the triage log; kept as a stated limit",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/sw-services.test.ts",
+          "line": null,
+          "finding": "some branches had no test; observer and assistant-work tests added",
           "suggestion": null,
           "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-29T17:11:21.376178+00:00",
-      "disposition": "closed by reason_code stage-2-rejected",
+      "completed_at": "2026-12-29T17:11:23.457198+00:00",
+      "disposition": null,
       "recorded_by": "code-reviewer",
       "parse_status": "structured",
-      "raw_excerpt": "{\n \"section\": \"iterate-2026-12-29-sw-services\",\n \"review\": [\n  {\n   \"severity\": \"high\",\n   \"category\": \"correctness\",\n   \"file\": \"assistant-work/route.ts\",\n   \"finding\": \"work start could read and write 1.0 triage and campaign files; fixed\"\n  },\n  {\n   \"severity\": \"high\",\n   \"category\": \"correctness\",\n   \"file\": \"routes/reminders.ts\",\n   \"finding\": \"parked triage rows reported; rows now dropped\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"compliance/routes.ts\",\n   \"finding\": \"intent report ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"launch/campaign-step-branch.ts\",\n   \"finding\": \"ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"launch/phase-task-branch.ts\",\n   \"finding\": \"ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"codex-task-observer.ts\",\n   \"finding\": \"old notice stayed; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"project-manager.ts\",\n   \"finding\": \"preview read the run config; fixed\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"design-review/feedback-write.ts\",\n   \"finding\": \"write accepted; refused now\"\n  }\n ],\n \"reviewed_commit\": \"dd6a8fd483d850b2b3f3d3ad32edbb7e52073acd\"\n}",
+      "raw_excerpt": null,
       "model_tier": "opus",
-      "reason_code": "stage-2-rejected",
-      "verdict": "reject",
-      "reviewed_commit": "dd6a8fd483d850b2b3f3d3ad32edbb7e52073acd",
-      "payload_sha256": "2667c83d2c1b10460aa8a0bbcea9e2b1bec99a7ca0ee23ecfaf4168c99fcb9bc",
-      "payload_reviewed_commit": "dd6a8fd483d850b2b3f3d3ad32edbb7e52073acd",
-      "rejection_reply": "{\n \"section\": \"iterate-2026-12-29-sw-services\",\n \"review\": [\n  {\n   \"severity\": \"high\",\n   \"category\": \"correctness\",\n   \"file\": \"assistant-work/route.ts\",\n   \"finding\": \"work start could read and write 1.0 triage and campaign files; fixed\"\n  },\n  {\n   \"severity\": \"high\",\n   \"category\": \"correctness\",\n   \"file\": \"routes/reminders.ts\",\n   \"finding\": \"parked triage rows reported; rows now dropped\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"compliance/routes.ts\",\n   \"finding\": \"intent report ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"launch/campaign-step-branch.ts\",\n   \"finding\": \"ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"launch/phase-task-branch.ts\",\n   \"finding\": \"ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"codex-task-observer.ts\",\n   \"finding\": \"old notice stayed; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"project-manager.ts\",\n   \"finding\": \"preview read the run config; fixed\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"design-review/feedback-write.ts\",\n   \"finding\": \"write accepted; refused now\"\n  }\n ],\n \"reviewed_commit\": \"dd6a8fd483d850b2b3f3d3ad32edbb7e52073acd\"\n}",
+      "verdict": "pass",
+      "reviewed_commit": "e35bf00662a73a8fbc01592fdd441712897c6d31",
+      "payload_sha256": "4c95458ce53a5642807264b814252b85ec1769259b1fca2fe5d31075ca917692",
+      "payload_reviewed_commit": "e35bf00662a73a8fbc01592fdd441712897c6d31",
       "superseded": [
         {
           "review_type": "code",
@@ -164,6 +117,98 @@
           "payload_sha256": "4c95458ce53a5642807264b814252b85ec1769259b1fca2fe5d31075ca917692",
           "payload_reviewed_commit": "e35bf00662a73a8fbc01592fdd441712897c6d31",
           "pass_reply": "{\n \"section\": \"iterate-2026-12-29-sw-services\",\n \"reviewed_commit\": \"e35bf00662a73a8fbc01592fdd441712897c6d31\",\n \"review\": [\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/external/assistant-work/route.ts\",\n   \"finding\": \"a replayed start could still promote a 1.0 triage card; fixed in the following commit with a test\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \".shipwright/planning/01-adopted/spec.md\",\n   \"finding\": \"the reminder command still opens the triage log; kept as a stated limit\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"server/src/external/sw-services.test.ts\",\n   \"finding\": \"some branches had no test; observer and assistant-work tests added\"\n  }\n ]\n}"
+        },
+        {
+          "review_type": "code",
+          "status": "not_run",
+          "findings_count": 8,
+          "findings": [
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "assistant-work/route.ts",
+              "line": null,
+              "finding": "work start could read and write 1.0 triage and campaign files; fixed",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "high",
+              "category": "correctness",
+              "file": "routes/reminders.ts",
+              "line": null,
+              "finding": "parked triage rows reported; rows now dropped",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "compliance/routes.ts",
+              "line": null,
+              "finding": "intent report ungated; fixed",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "launch/campaign-step-branch.ts",
+              "line": null,
+              "finding": "ungated; fixed",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "launch/phase-task-branch.ts",
+              "line": null,
+              "finding": "ungated; fixed",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "codex-task-observer.ts",
+              "line": null,
+              "finding": "old notice stayed; fixed",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "medium",
+              "category": "correctness",
+              "file": "project-manager.ts",
+              "line": null,
+              "finding": "preview read the run config; fixed",
+              "suggestion": null,
+              "source": "code-reviewer"
+            },
+            {
+              "severity": "low",
+              "category": "correctness",
+              "file": "design-review/feedback-write.ts",
+              "line": null,
+              "finding": "write accepted; refused now",
+              "suggestion": null,
+              "source": "code-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-29T17:11:21.376178+00:00",
+          "disposition": "closed by reason_code stage-2-rejected",
+          "recorded_by": "code-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\n \"section\": \"iterate-2026-12-29-sw-services\",\n \"review\": [\n  {\n   \"severity\": \"high\",\n   \"category\": \"correctness\",\n   \"file\": \"assistant-work/route.ts\",\n   \"finding\": \"work start could read and write 1.0 triage and campaign files; fixed\"\n  },\n  {\n   \"severity\": \"high\",\n   \"category\": \"correctness\",\n   \"file\": \"routes/reminders.ts\",\n   \"finding\": \"parked triage rows reported; rows now dropped\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"compliance/routes.ts\",\n   \"finding\": \"intent report ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"launch/campaign-step-branch.ts\",\n   \"finding\": \"ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"launch/phase-task-branch.ts\",\n   \"finding\": \"ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"codex-task-observer.ts\",\n   \"finding\": \"old notice stayed; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"project-manager.ts\",\n   \"finding\": \"preview read the run config; fixed\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"design-review/feedback-write.ts\",\n   \"finding\": \"write accepted; refused now\"\n  }\n ],\n \"reviewed_commit\": \"dd6a8fd483d850b2b3f3d3ad32edbb7e52073acd\"\n}",
+          "model_tier": "opus",
+          "reason_code": "stage-2-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "dd6a8fd483d850b2b3f3d3ad32edbb7e52073acd",
+          "payload_sha256": "2667c83d2c1b10460aa8a0bbcea9e2b1bec99a7ca0ee23ecfaf4168c99fcb9bc",
+          "payload_reviewed_commit": "dd6a8fd483d850b2b3f3d3ad32edbb7e52073acd",
+          "rejection_reply": "{\n \"section\": \"iterate-2026-12-29-sw-services\",\n \"review\": [\n  {\n   \"severity\": \"high\",\n   \"category\": \"correctness\",\n   \"file\": \"assistant-work/route.ts\",\n   \"finding\": \"work start could read and write 1.0 triage and campaign files; fixed\"\n  },\n  {\n   \"severity\": \"high\",\n   \"category\": \"correctness\",\n   \"file\": \"routes/reminders.ts\",\n   \"finding\": \"parked triage rows reported; rows now dropped\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"compliance/routes.ts\",\n   \"finding\": \"intent report ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"launch/campaign-step-branch.ts\",\n   \"finding\": \"ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"launch/phase-task-branch.ts\",\n   \"finding\": \"ungated; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"codex-task-observer.ts\",\n   \"finding\": \"old notice stayed; fixed\"\n  },\n  {\n   \"severity\": \"medium\",\n   \"category\": \"correctness\",\n   \"file\": \"project-manager.ts\",\n   \"finding\": \"preview read the run config; fixed\"\n  },\n  {\n   \"severity\": \"low\",\n   \"category\": \"correctness\",\n   \"file\": \"design-review/feedback-write.ts\",\n   \"finding\": \"write accepted; refused now\"\n  }\n ],\n \"reviewed_commit\": \"dd6a8fd483d850b2b3f3d3ad32edbb7e52073acd\"\n}"
         }
       ]
     },
