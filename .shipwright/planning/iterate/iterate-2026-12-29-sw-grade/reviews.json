@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-29-sw-grade",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T20:38:40.240813+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T20:38:42.534731+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/external/ProjectLogCard.tsx",
+          "line": null,
+          "finding": "1.0 grade button and advice on 2.0 projects; fixed",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/shipslog/CaptainsDrawer.tsx",
+          "line": null,
+          "finding": "missing grade not explained for 2.0; fixed",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/core/sw-documents.ts",
+          "line": null,
+          "finding": "failed grade run restarted per poll; fixed",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/external/compliance/routes.ts",
+          "line": null,
+          "finding": "one grade process per 2.0 project in the gallery; accepted",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/shipslog/CaptainsDrawer.tsx",
+          "line": null,
+          "finding": "a failed HTTP request reads as still loading; accepted",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/sw-grade.ts",
+          "line": null,
+          "finding": "float noise can floor a percentage one point low; accepted",
+          "suggestion": null,
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-29T20:38:41.362468+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "f87b677cbf3318551367eb41f21b9997ed5c2025",
+      "payload_sha256": "6412d20fd729abaf244d2503e294aa5245ba3535ed4542368565ef7a377ff528",
+      "payload_reviewed_commit": "f87b677cbf3318551367eb41f21b9997ed5c2025"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T20:38:43.042406+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/core/sw-documents.ts",
+          "line": 70,
+          "finding": "The catalogue parser retains unavailable document IDs but discards their failure reasons. Opening an unavailable document executes another command, so displaying the original explanation depends on that command independently reporting the same failure.",
+          "suggestion": "Preserve the reported reason and return it when the unavailable document is opened.  ### 2. Unavailable-document behavior is incompletely tested",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "server/src/core/sw-grade.test.ts",
+          "line": 61,
+          "finding": "The test verifies that unavailable documents remain listed but never attempts to open one. The acceptance criterion requiring an explanation when opening an unavailable document remains unverified.",
+          "suggestion": "Add a document-opening test that verifies the reported failure reason appears in the viewer.  ### 3. Grade display assertions do not verify the reported grade",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "client/e2e/flows/132-shipwright-services.spec.ts",
+          "line": 160,
+          "finding": "The end-to-end test checks that the panel is graded and displays “Unknown” for security. It would still pass if the displayed letter grade or overall score were incorrect, or if the unmeasured dimension rendered a progress bar.",
+          "suggestion": "Assert the displayed grade B, score 85, and absence of a security progress bar.  Overall assessment: Ship-with-fixes. The version-specific routing and planning guard implement the core requirements, but unavailable-document handling and end-to-end coverage need improvement.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-29T20:38:41.835711+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] ### 1. Unavailable documents lose their reported failure reason\n\n- **Category:** spec\n- **Severity:** medium\n- **File:** `server/src/core/sw-documents.ts:70`\n- **Finding:** The catalogue parser retains unavailable document IDs but discards their failure reasons. Opening an unavailable document executes another command, so displaying the original explanation depends on that command independently reporting the same failure.\n- **Suggestion:** Preserve the reported reason and return it when the unavailable document is opened.\n\n### 2. Unavailable-document behavior is incompletely tested\n\n- **Category:** test\n- **Severity:** medium\n- **File:** `server/src/core/sw-grade.test.ts:61`\n- **Finding:** The test verifies that unavailable documents remain listed but never attempts to open one. The acceptance criterion requiring an explanation when opening an unavailable document remains unverified.\n- **Suggestion:** Add a document-opening test that verifies the reported failure reason appears in the viewer.\n\n### 3. Grade display assertions do not verify the reported grade\n\n- **Category:** test\n- **Severity:** low\n- **File:** `client/e2e/flows/132-shipwright-services.spec.ts:160`\n- **Finding:** The end-to-end test checks that the panel is graded and displays “Unknown” for security. It would still pass if the displayed letter grade or overall score were incorrect, or if the unmeasured dimension rendered a progress bar.\n- **Suggestion:** Assert the displayed grade B, score 85, and absence of a security progress bar.\n\n**Overall assessment:** Ship-with-fixes. The version-specific routing and planning guard implement the core requirements, but unavailable-document handling and end-to-end coverage need improvement.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T20:38:40.780141+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "f87b677cbf3318551367eb41f21b9997ed5c2025",
+      "payload_sha256": "06344dbc0e30dff56af505af976f95fc2c08a430fd7cc6b10ea8ddf8a837202e",
+      "payload_reviewed_commit": "f87b677cbf3318551367eb41f21b9997ed5c2025"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T20:38:43.814635+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T20:38:44.332436+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

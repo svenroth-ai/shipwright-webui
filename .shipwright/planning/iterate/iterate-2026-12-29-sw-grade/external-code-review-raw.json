@@ -1,0 +1,45 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 1,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "status": "skipped",
+      "reason": "No OPENROUTER_API_KEY set"
+    },
+    "openai": {
+      "feedback": "### 1. Unavailable documents lose their reported failure reason\n\n- **Category:** spec\n- **Severity:** medium\n- **File:** `server/src/core/sw-documents.ts:70`\n- **Finding:** The catalogue parser retains unavailable document IDs but discards their failure reasons. Opening an unavailable document executes another command, so displaying the original explanation depends on that command independently reporting the same failure.\n- **Suggestion:** Preserve the reported reason and return it when the unavailable document is opened.\n\n### 2. Unavailable-document behavior is incompletely tested\n\n- **Category:** test\n- **Severity:** medium\n- **File:** `server/src/core/sw-grade.test.ts:61`\n- **Finding:** The test verifies that unavailable documents remain listed but never attempts to open one. The acceptance criterion requiring an explanation when opening an unavailable document remains unverified.\n- **Suggestion:** Add a document-opening test that verifies the reported failure reason appears in the viewer.\n\n### 3. Grade display assertions do not verify the reported grade\n\n- **Category:** test\n- **Severity:** low\n- **File:** `client/e2e/flows/132-shipwright-services.spec.ts:160`\n- **Finding:** The end-to-end test checks that the panel is graded and displays \u201cUnknown\u201d for security. It would still pass if the displayed letter grade or overall score were incorrect, or if the unmeasured dimension rendered a progress bar.\n- **Suggestion:** Assert the displayed grade B, score 85, and absence of a security progress bar.\n\n**Overall assessment:** Ship-with-fixes. The version-specific routing and planning guard implement the core requirements, but unavailable-document handling and end-to-end coverage need improvement.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [
+    "glm"
+  ],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-29-sw-grade",
+    "at": "2026-12-29T20:26:16.550510+00:00"
+  },
+  "verdicts": {
+    "glm": "unavailable",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "skipped",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": false,
+    "requires_resolution": true,
+    "reason": "only one reviewer answered \u2014 glm did not (glm=unavailable, openai=revise)"
+  }
+}
