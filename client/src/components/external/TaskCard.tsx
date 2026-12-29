@@ -55,6 +55,7 @@ import type { HTMLAttributes, Ref } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import type { ExternalTask } from "../../lib/externalApi";
+import { isReadOnlyTask, readOnlyNote } from "../../lib/swBoard";
 import { resolveLaunchFailure, watchedJsonlPath } from "../../lib/launchFailure";
 import { LaunchFailureNotice } from "./LaunchFailureNotice";
 import { StatePill, stateIcon, iconClass } from "./taskCardState";
@@ -117,7 +118,11 @@ export function TaskCard({ task, dragHandle }: Props) {
   // per mockup without inventing new data.
   const commitMarker = task.sessionUuid.slice(0, 7);
 
-  const navigateToDetail = () => navigate(`/tasks/${task.taskId}`);
+  // A read-only card (Shipwright 2.0) has no task page, menu or buttons.
+  const readOnly = isReadOnlyTask(task);
+  const navigateToDetail = () => {
+    if (!readOnly) navigate(`/tasks/${task.taskId}`);
+  };
 
   return (
     <>
@@ -129,20 +134,21 @@ export function TaskCard({ task, dragHandle }: Props) {
           if (!ev.defaultPrevented && !(ev.target as Element).closest("a[href]")) navigateToDetail(); // a modified click on the link is the browser's
         }}
         className={
-          "task-card group relative shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface)] " +
+          "task-card group relative shrink-0 overflow-hidden bg-[var(--color-surface)] " +
+          (readOnly ? "" : "cursor-pointer ") +
           // iterate 3.7g (Sven UAT): "Cards ein bisschen weiter auseinander
           // horizontal" — bump horizontal padding 17/14 → 20/18 (+3/+4) for
           // more breathing room; vertical stays 12.
           "pl-[20px] pr-[18px] py-[12px] transition " +
           "shadow-[0_1px_3px_rgba(0,0,0,0.06)] " +
-          "hover:-translate-y-[1px] hover:shadow-[0_4px_16px_rgba(0,0,0,0.12)]"
+          (readOnly ? "" : "hover:-translate-y-[1px] hover:shadow-[0_4px_16px_rgba(0,0,0,0.12)]")
         }
         style={{ borderRadius: "10px" }}
         data-testid={`task-card-${task.taskId}`}
         data-density-row
         data-task-state={task.state}
         data-project-id={task.projectId}
-        title={`UUID ${task.sessionUuid.slice(0, 8)} · cwd ${cwdBase}`}
+        title={readOnly ? readOnlyNote(task) : `UUID ${task.sessionUuid.slice(0, 8)} · cwd ${cwdBase}`}
       >
         {/* Project-color left-edge strip (iterate 3.7e-b1 / plan S1.6).
             3 px wide, full card height, deterministic color from
@@ -180,20 +186,26 @@ export function TaskCard({ task, dragHandle }: Props) {
             >
               <Icon className={`shrink-0 ${iconClass(task.state)}`} size={14} aria-hidden="true" />
               {/* the title IS the link (and keeps the .task-card-title class the layout rules key on) */}
-              <Link
-                to={`/tasks/${task.taskId}`}
-                {...dragHandle}
-                data-nav-item
-                data-testid={`task-card-link-${task.taskId}`}
-                title={task.title}
-                className="task-card-title task-card-link no-touch-halo line-clamp-2"
-              >
-                {task.title}
-              </Link>
+              {readOnly ? (
+                <span className="task-card-title line-clamp-2" data-testid={`task-card-link-${task.taskId}`}>
+                  {task.title}
+                </span>
+              ) : (
+                <Link
+                  to={`/tasks/${task.taskId}`}
+                  {...dragHandle}
+                  data-nav-item
+                  data-testid={`task-card-link-${task.taskId}`}
+                  title={task.title}
+                  className="task-card-title task-card-link no-touch-halo line-clamp-2"
+                >
+                  {task.title}
+                </Link>
+              )}
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-0.5">{menu}</div>
+          {!readOnly && <div className="flex shrink-0 items-center gap-0.5">{menu}</div>}
         </div>
 
         {/* Meta row — project pill + state pill + phase badge. Phase: prefer server task.phase
@@ -270,7 +282,7 @@ export function TaskCard({ task, dragHandle }: Props) {
               </span>
             )}
           </div>
-          {!isDone && (
+          {!isDone && !readOnly && (
             <div
               className="task-card-actions ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2"
               data-testid={`task-card-actions-${task.taskId}`}

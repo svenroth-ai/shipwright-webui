@@ -1,0 +1,197 @@
+/*
+ * sw-status-reader.ts — the ONE way the WebUI reads a Shipwright 2.0 project:
+ * `python -m sw status --json` in the project folder. The WebUI never reads
+ * the files of Shipwright 2.0 itself; board, and later Inbox and Triage, take
+ * what they need from this snapshot.
+ *
+ * The command takes tens of seconds on a large project, and the board polls
+ * every few seconds, so `read()` never waits: it answers from the last result
+ * and starts at most one refresh per project in the background.
+ *
+ * Fixed argument list, no shell, time limit. It runs code from the project
+ * folder (and `sw` may itself call git and the code host), so callers only pass projects the operator set to 2.0.
+ */
+
+import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
+
+export const SW_STATUS_SCHEMA_VERSION = 1;
+export const SW_STATUS_ARGS: readonly string[] = ["-m", "sw", "status", "--json"];
+export const SW_STATUS_TIMEOUT_MS = 180_000;
+/** A queued read nobody asked about for this long is dropped, e.g. after a switch back to 1.0. */
+export const SW_STATUS_WANTED_MS = 30_000;
+/** Shortest pause after a finished read before the next one starts. */
+export const SW_STATUS_TTL_MS = 60_000;
+const MAX_OUTPUT_CHARS = 32 * 1024 * 1024;
+const MAX_REASON = 300;
+
+export interface SwChange {
+  id: string;
+  intent: string | null;
+  next_step: string | null;
+  reason: string | null;
+  stop: string | null;
+  open_decisions: string[] | null;
+  delivery: { status: string; date: string | null; revision: string | null } | null;
+  unavailable: string | null;
+}
+
+export interface SwCampaignMember {
+  id: string;
+  intent: string;
+  depends_on: string[];
+  state: "delivered" | "under way" | "waits" | "can start now";
+  stop: string | null;
+  unavailable: string | null;
+}
+
+export interface SwCampaign {
+  id: string;
+  reason: string | null;
+  changes: SwCampaignMember[];
+}
+
+export interface SwStatus {
+  schema_version: number;
+  changes: SwChange[];
+  campaigns?: SwCampaign[];
+}
+
+export interface SwSnapshot {
+  /** Last successful result; kept when a later read fails. */
+  status: SwStatus | null;
+  /** Why the latest read failed; null when it succeeded or none finished. */
+  error: string | null;
+}
+
+export type SwRun = (cwd: string) => Promise<string>;
+
+/** Runs the status command; rejects with a plain sentence. A timeout ends the whole process tree. */
+export async function runSwStatus(
+  cwd: string,
+  spawn: CliChildSpawnFn = defaultCliChildSpawn,
+  timeoutMs = SW_STATUS_TIMEOUT_MS,
+): Promise<string> {
+  const python = process.platform === "win32" ? "python" : "python3";
+  const result = await spawn(python, [...SW_STATUS_ARGS], {
+    cwd,
+    timeoutMs,
+    maxChars: MAX_OUTPUT_CHARS,
+    env: {
+      ...process.env,
+      // Reading must leave the project alone: no __pycache__ files, no index
+      // refresh that could collide with a commit running in a worktree.
+      PYTHONDONTWRITEBYTECODE: "1",
+      PYTHONIOENCODING: "utf-8",
+      GIT_OPTIONAL_LOCKS: "0",
+      GIT_TERMINAL_PROMPT: "0",
+    },
+  });
+  if (result.spawnError === "timeout") {
+    throw new Error(`The status command did not finish within ${timeoutMs / 1000} seconds.`);
+  }
+  if (result.spawnError === "ENOENT") throw new Error(`Python was not found (${python}).`);
+  if (result.spawnError || result.code !== 0) {
+    const last = (result.stderr || result.stdout).trim().split("\n").pop()?.trim();
+    throw new Error(last || "The status command failed.");
+  }
+  return result.stdout;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+// The board renders these fields, so a wrong type is refused here and not in the browser.
+const text = (v: unknown): boolean => v === null || v === undefined || typeof v === "string";
+const texts = (...values: unknown[]): boolean => values.every(text);
+const stringList = (v: unknown): boolean => Array.isArray(v) && v.every((x) => typeof x === "string");
+const isDelivery = (v: unknown): boolean =>
+  v === null || v === undefined || (isObject(v) && texts(v.status, v.date, v.revision));
+const isChange = (v: unknown): boolean =>
+  isObject(v) &&
+  typeof v.id === "string" &&
+  texts(v.intent, v.next_step, v.reason, v.stop, v.unavailable) &&
+  (v.open_decisions === null || v.open_decisions === undefined || Array.isArray(v.open_decisions)) &&
+  isDelivery(v.delivery);
+const isMember = (v: unknown): boolean =>
+  isObject(v) && typeof v.id === "string" && typeof v.intent === "string" && stringList(v.depends_on);
+const isCampaign = (v: unknown): boolean =>
+  isObject(v) && typeof v.id === "string" && Array.isArray(v.changes) && v.changes.every(isMember);
+
+export function parseSwStatus(stdout: string): SwStatus {
+  let value: unknown;
+  try {
+    value = JSON.parse(stdout);
+  } catch {
+    throw new Error("The status command did not print JSON.");
+  }
+  const status = value as Partial<SwStatus> | null;
+  if (status?.schema_version !== SW_STATUS_SCHEMA_VERSION) {
+    throw new Error(
+      `The status export has schema version ${String(status?.schema_version)}; this WebUI reads version ${SW_STATUS_SCHEMA_VERSION}.`,
+    );
+  }
+  const campaigns: unknown = status.campaigns;
+  if (
+    !Array.isArray(status.changes) ||
+    !status.changes.every(isChange) ||
+    (campaigns !== undefined && !(Array.isArray(campaigns) && campaigns.every(isCampaign)))
+  ) {
+    throw new Error("The status export is not in the expected shape.");
+  }
+  return status as SwStatus;
+}
+
+export interface SwStatusReader {
+  read(projectPath: string): SwSnapshot;
+}
+
+/**
+ * Reads run one after another across projects. The pause before the next read of
+ * a project grows with how long the last one took.
+ */
+export function createSwStatusReader(
+  opts: { run?: SwRun; now?: () => number; ttlMs?: number } = {},
+): SwStatusReader {
+  const run = opts.run ?? ((cwd: string) => runSwStatus(cwd));
+  const now = opts.now ?? Date.now;
+  const ttlMs = opts.ttlMs ?? SW_STATUS_TTL_MS;
+  const entries = new Map<string, SwSnapshot & { running: boolean; readAfter: number; askedAt: number }>();
+  let queue: Promise<unknown> = Promise.resolve();
+
+  return {
+    read(projectPath) {
+      let entry = entries.get(projectPath);
+      if (!entry) {
+        entry = { status: null, error: null, running: false, readAfter: 0, askedAt: 0 };
+        entries.set(projectPath, entry);
+      }
+      const current = entry;
+      current.askedAt = now();
+      if (!current.running && now() >= current.readAfter) {
+        current.running = true;
+        queue = queue.then(async () => {
+          const started = now();
+          if (started - current.askedAt > SW_STATUS_WANTED_MS) {
+            current.running = false;
+            return;
+          }
+          try {
+            current.status = parseSwStatus(await run(projectPath));
+            current.error = null;
+          } catch (err) {
+            current.error = (err instanceof Error ? err.message : String(err)).slice(0, MAX_REASON);
+          }
+          current.running = false;
+          current.readAfter = now() + Math.max(ttlMs, 3 * (now() - started));
+        });
+      }
+      return { status: current.status, error: current.error };
+    },
+  };
+}
+
+let shared: SwStatusReader | null = null;
+
+/** One cache for every endpoint of this server. */
+export function getSharedSwStatusReader(): SwStatusReader {
+  shared ??= createSwStatusReader();
+  return shared;
+}

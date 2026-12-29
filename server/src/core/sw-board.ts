@@ -1,0 +1,181 @@
+/*
+ * sw-board.ts — the changes and campaigns of a Shipwright 2.0 project in the
+ * board's existing task and campaign shapes. Nothing here is stored: the cards
+ * are rebuilt from the status snapshot and are read-only (`readOnly`), because
+ * the WebUI has no session behind them and launches nothing for them.
+ *
+ * The 2.0 next step is shown with the card's existing status:
+ *   delivered                 -> session state done
+ *   the agent works           -> active
+ *   your decision is needed   -> idle, task state "waiting"
+ *   a check blocks            -> idle, task state "blocked"
+ */
+
+import type { ExternalTask } from "./sdk-sessions-store.js";
+import type { Campaign, CampaignStep, CampaignStepStatus } from "./campaign-types.js";
+import { hasSwEntry, shipwrightVersionOf } from "./shipwright-version.js";
+import type { SwCampaign, SwCampaignMember, SwChange, SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
+import type { ProjectSettings } from "../types/project.js";
+
+export const SW_MISSING_REASON = "This folder does not contain Shipwright 2.0: there is no sw.py in its root.";
+
+export interface SwProject {
+  id: string;
+  path: string;
+  settings?: Pick<ProjectSettings, "shipwrightVersion"> & { color?: string };
+}
+
+export type SwTaskCard = ExternalTask & { readOnly: true; readOnlyNote?: string };
+
+export function isSwProject(project: SwProject): boolean {
+  return shipwrightVersionOf(project.settings) === "2.0";
+}
+
+/** The snapshot of a 2.0 project; without `sw.py` nothing is run. */
+export function readSwSnapshot(
+  project: SwProject,
+  reader: SwStatusReader,
+  hasEntry: (projectPath: string) => boolean = hasSwEntry,
+): SwSnapshot {
+  if (!hasEntry(project.path)) return { status: null, error: SW_MISSING_REASON };
+  return reader.read(project.path);
+}
+
+interface CardInput {
+  key: string;
+  title: string;
+  state: ExternalTask["state"];
+  taskStateId?: string;
+  note?: string | null;
+  date?: string | null;
+  revision?: string | null;
+}
+
+function card(project: SwProject, input: CardInput): SwTaskCard {
+  return {
+    taskId: `sw:${project.id}:${input.key}`,
+    // The card's commit marker shows the first characters of this field.
+    sessionUuid: input.revision ?? "",
+    cwd: project.path,
+    pluginDirs: [],
+    projectId: project.id,
+    title: input.title,
+    state: input.state,
+    taskStateId: input.taskStateId,
+    runtime: "claude",
+    createdAt: input.date ?? "",
+    inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 },
+    readOnly: true,
+    readOnlyNote: input.note ?? undefined,
+  };
+}
+
+function changeCard(project: SwProject, change: SwChange): SwTaskCard {
+  const base = { key: change.id, title: change.id, note: change.reason ?? change.intent };
+  const delivery = change.delivery;
+  if (change.unavailable) {
+    return card(project, {
+      ...base,
+      title: `${change.id} - ${change.unavailable}`,
+      state: delivery?.status === "delivered" ? "done" : "idle",
+      taskStateId: "blocked",
+      note: change.unavailable,
+      date: delivery?.date,
+    });
+  }
+  if (delivery?.status === "delivered") {
+    return card(project, { ...base, note: change.intent, state: "done", date: delivery.date, revision: delivery.revision });
+  }
+  const stopped = change.next_step === "stop";
+  const decision = change.next_step === "clarify" || (stopped && (change.open_decisions?.length ?? 0) > 0);
+  if (decision) return card(project, { ...base, state: "idle", taskStateId: "waiting" });
+  if (stopped || change.stop || change.next_step === "fix" || !change.next_step) {
+    return card(project, { ...base, state: "idle", taskStateId: "blocked" });
+  }
+  return card(project, { ...base, state: "active" });
+}
+
+/** A card that stands for the project as a whole: still reading, or why not. */
+function noticeCard(project: SwProject, key: string, title: string, failed: boolean): SwTaskCard {
+  return card(project, {
+    key: `:${key}`,
+    title,
+    note: title,
+    state: failed ? "idle" : "active",
+    taskStateId: failed ? "blocked" : undefined,
+  });
+}
+
+export function swTaskCards(project: SwProject, snapshot: SwSnapshot): SwTaskCard[] {
+  const notices: SwTaskCard[] = [];
+  if (snapshot.error) {
+    // The missing-program sentence stands alone so the card shows it whole.
+    const reason =
+      snapshot.error === SW_MISSING_REASON ? SW_MISSING_REASON : `Shipwright 2.0 status could not be read: ${snapshot.error}`;
+    notices.push(noticeCard(project, "status", reason, true));
+  } else if (!snapshot.status) {
+    notices.push(noticeCard(project, "status", "Reading the Shipwright 2.0 status…", false));
+  }
+  const status = snapshot.status;
+  if (!status) return notices;
+  for (const campaign of status.campaigns ?? []) {
+    if (campaign.reason) notices.push(noticeCard(project, `campaign:${campaign.id}`, campaign.reason, true));
+  }
+  return [...notices, ...status.changes.map((change) => changeCard(project, change))];
+}
+
+function stepStatus(member: SwCampaignMember): CampaignStepStatus {
+  if (member.state === "delivered") return "complete";
+  if (member.unavailable) return "failed";
+  if (member.stop) return "escalated";
+  return member.state === "under way" ? "in_progress" : "pending";
+}
+
+function campaignView(campaign: SwCampaign): Campaign & { readOnly: true } {
+  const steps: CampaignStep[] = campaign.changes.map((member) => ({
+    id: member.id,
+    slug: member.id,
+    title: member.intent,
+    status: stepStatus(member),
+    statusSource: "status_json",
+    specPath: null,
+    commit: null,
+    branch: null,
+    planFirst: false,
+    dependsOn: member.depends_on,
+    delivered: member.state === "delivered",
+  }));
+  const done = steps.filter((s) => s.status === "complete").length;
+  const startable = campaign.changes.find((m) => m.state === "can start now")?.id;
+  const next = steps.find((s) => s.id === startable) ?? steps.find((s) => s.status !== "complete");
+  return {
+    slug: campaign.id,
+    intent: "",
+    branchStrategy: null,
+    expandsTriage: null,
+    status: steps.length > 0 && done === steps.length ? "complete" : "active",
+    provenance: { statusSource: "status_json", degraded: false, statusJsonState: "ok", campaignMdUnreadable: false },
+    steps,
+    done,
+    total: steps.length,
+    nextPending: next ? { id: next.id, specPath: null } : null,
+    readOnly: true,
+  };
+}
+
+/** The cards of every listed project; one unreadable project never fails the others. */
+export function swCardsFor(projects: SwProject[], reader: SwStatusReader): SwTaskCard[] {
+  return projects.filter(isSwProject).flatMap((project) => {
+    try {
+      return swTaskCards(project, readSwSnapshot(project, reader));
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      return [noticeCard(project, "status", `Shipwright 2.0 status could not be shown: ${reason}`, true)];
+    }
+  });
+}
+
+/** Campaigns with a readable plan; an unreadable one is a card (`swTaskCards`). */
+export function swCampaigns(snapshot: SwSnapshot): Array<Campaign & { readOnly: true }> {
+  return (snapshot.status?.campaigns ?? []).filter((c) => !c.reason).map(campaignView);
+}

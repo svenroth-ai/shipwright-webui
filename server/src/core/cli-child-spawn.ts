@@ -53,7 +53,7 @@ export interface CliChildSpawnResult {
 export type CliChildSpawnFn = (
   bin: string,
   args: string[],
-  options: { timeoutMs: number; env: NodeJS.ProcessEnv },
+  options: { timeoutMs: number; env: NodeJS.ProcessEnv; cwd?: string; maxChars?: number },
 ) => Promise<CliChildSpawnResult>;
 
 export interface CliChildSpawnDeps {
@@ -88,9 +88,9 @@ export function killAllTrackedCliChildren(treeKillFn: typeof realTreeKill = real
   trackedChildren.clear();
 }
 
-function appendBounded(current: string, chunk: string): string {
+function appendBounded(current: string, chunk: string, max: number): string {
   const next = current + chunk;
-  return next.length > MAX_BUFFER_CHARS ? next.slice(0, MAX_BUFFER_CHARS) : next;
+  return next.length > max ? next.slice(0, max) : next;
 }
 
 // Local PR-review preflight finding, round 2 (PR #466): the tree-kill call
@@ -116,8 +116,10 @@ export function createCliChildSpawn(deps: CliChildSpawnDeps = {}): CliChildSpawn
       let timer: ReturnType<typeof setTimeout>;
       let killGraceTimer: ReturnType<typeof setTimeout> | undefined;
 
+      const maxChars = options.maxChars ?? MAX_BUFFER_CHARS;
       const child = spawnFn(bin, args, {
         windowsHide: true,
+        cwd: options.cwd,
         env: options.env,
         stdio: ["ignore", "pipe", "pipe"],
         // See module header — spawn/kill must agree on whether a
@@ -129,10 +131,10 @@ export function createCliChildSpawn(deps: CliChildSpawnDeps = {}): CliChildSpawn
       child.stdout?.setEncoding("utf-8");
       child.stderr?.setEncoding("utf-8");
       child.stdout?.on("data", (chunk: string) => {
-        stdout = appendBounded(stdout, chunk);
+        stdout = appendBounded(stdout, chunk, maxChars);
       });
       child.stderr?.on("data", (chunk: string) => {
-        stderr = appendBounded(stderr, chunk);
+        stderr = appendBounded(stderr, chunk, maxChars);
       });
 
       const finish = (result: CliChildSpawnResult): void => {

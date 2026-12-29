@@ -60,6 +60,7 @@ import type {
   ActionDefinition,
   ExternalTask,
 } from "../lib/externalApi";
+import { useWithSwCards } from "../hooks/useSwCards";
 import { useExternalTasks } from "../hooks/useExternalTasks";
 import { useProjects } from "../hooks/useProjects";
 import { useProjectFilter } from "../hooks/useProjectFilter";
@@ -127,7 +128,8 @@ export default function TaskBoardPage() {
   // approach tried in 3.7f caused a cache-drift visual glitch when toggling
   // "All projects" from a single project (columns briefly empty while the
   // new key fetched). Single cache entry = zero drift.
-  const { data: tasks = [], isLoading, isError: tasksError, refetch: refetchTasks } = useExternalTasks();
+  const { data: stored = [], isLoading, isError: tasksError, refetch: refetchTasks } = useExternalTasks();
+  const tasks = useWithSwCards(stored);
   const { data: projects = [] } = useProjects();
   const [searchParams, setSearchParams] = useSearchParams();
 

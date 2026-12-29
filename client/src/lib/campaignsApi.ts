@@ -91,6 +91,9 @@ export interface Campaign {
    *  behind the "show dismissed" toggle. Optional for deploy-skew safety. Mirror
    *  of `server/src/core/campaign-store.ts`. */
   dismissed?: boolean;
+  /** A Shipwright 2.0 campaign: shown, but the WebUI starts and launches
+   *  nothing for it. */
+  readOnly?: boolean;
 }
 
 export async function listCampaigns(projectId: string): Promise<Campaign[]> {

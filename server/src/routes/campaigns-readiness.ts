@@ -21,6 +21,7 @@ import { getReadiness, type ReadinessDeps } from "../core/campaign-readiness.js"
 // The STRICT filesystem-safe slug rule (the route-helpers one is only a map-key
 // guard): this slug names a worktree directory.
 import { isValidCampaignSlug } from "../external/launch/campaign-branch.js";
+import { isSwProject } from "../core/sw-board.js";
 import type { CampaignProjectMeta } from "./campaigns.js";
 
 /** Longest the route holds a request; the CLI itself may take up to 90 s. */
@@ -42,6 +43,7 @@ export function createCampaignReadinessRoutes(deps: CampaignReadinessRouteDeps):
     if (!project || project.synthesized) {
       return c.json({ error: "project_not_found", projectId }, 404);
     }
+    if (isSwProject(project)) return c.json({ error: "shipwright_2_project", projectId }, 409);
     if (!isValidCampaignSlug(slug)) {
       return c.json({ error: "invalid_slug", projectId, slug }, 400);
     }

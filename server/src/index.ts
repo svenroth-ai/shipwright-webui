@@ -701,7 +701,7 @@ if (isMainModule) {
           getProjectById: (id) => {
             const p = projectManager.getById(id);
             if (!p || p.synthesized) return undefined;
-            return { id: p.id, path: p.path, synthesized: p.synthesized };
+            return { id: p.id, path: p.path, synthesized: p.synthesized, settings: p.settings };
           },
           lock: createTriageLock(),
         }),

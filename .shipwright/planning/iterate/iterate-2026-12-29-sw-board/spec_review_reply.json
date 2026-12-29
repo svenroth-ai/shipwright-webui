@@ -1,0 +1,37 @@
+{
+ "reviewed_commit": "a32959a6bc19327fa65904e1bca6d70290c7bcb3",
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "All four acceptance criteria are present, faithful and in scope; no new visual element; 1.0 projects never reach the reader.",
+ "ac_verdicts": [
+  {
+   "ac": "item-1",
+   "verdict": "matches",
+   "diff_location": "server/src/core/sw-board.ts:73",
+   "reason": "status mapping and read-only surfaces",
+   "weakens": false
+  },
+  {
+   "ac": "item-2",
+   "verdict": "matches",
+   "diff_location": "server/src/core/sw-board.ts:109",
+   "reason": "each failure produces a card with the reason",
+   "weakens": false
+  },
+  {
+   "ac": "item-3",
+   "verdict": "matches",
+   "diff_location": "server/src/routes/campaigns.ts:117",
+   "reason": "members shown, start and launch suppressed",
+   "weakens": false
+  },
+  {
+   "ac": "item-4",
+   "verdict": "matches",
+   "diff_location": "server/src/core/sw-board.ts:168",
+   "reason": "only an explicit 2.0 reaches the reader",
+   "weakens": false
+  }
+ ]
+}

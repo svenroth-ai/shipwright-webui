@@ -1,0 +1,78 @@
+{
+  "run_id": "iterate-2026-12-29-sw-board",
+  "date": "2026-12-29T15:27:30.508945Z",
+  "event_at": "2026-12-29T15:17:04.846572+00:00",
+  "type": "feature",
+  "complexity": "medium",
+  "prior_source": "history",
+  "branch": "iterate/sw-board",
+  "spec": ".shipwright/planning/iterate/2026-12-29-sw-board.md",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-29-sw-board",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_public_api"
+  ],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A change's next step maps onto the card's existing status",
+        "disposition": "tested",
+        "evidence": "sw-board.test.ts::shows the next step with the card's existing status PASSED; 130-shipwright-board.spec.ts PASSED"
+      },
+      {
+        "behavior": "A failed, unreadable, unavailable or loading status is said on a card",
+        "disposition": "tested",
+        "evidence": "sw-board.test.ts::says why an unavailable change, an unreadable plan or a failed read PASSED; swReadOnly.test.tsx::says on a card when the cards cannot be fetched PASSED"
+      },
+      {
+        "behavior": "The command runs with fixed arguments, is validated, cached and queued",
+        "disposition": "tested",
+        "evidence": "sw-status-reader.test.ts::reads projects one after another and waits longer after a slow read PASSED; ::drops a queued read that nobody asks about any more PASSED"
+      },
+      {
+        "behavior": "A 1.0 project runs no status command",
+        "disposition": "tested",
+        "evidence": "campaigns.sw.test.ts::runs nothing for a 1.0 project PASSED"
+      },
+      {
+        "behavior": "2.0 cards, rows and campaign cards offer no actions",
+        "disposition": "tested",
+        "evidence": "swReadOnly.test.tsx::offers no task page, menu or button and reads no phase from its name PASSED"
+      },
+      {
+        "behavior": "Campaign start, readiness and launch are refused for 2.0",
+        "disposition": "tested",
+        "evidence": "campaigns.sw.test.ts::starts and checks nothing for a 2.0 project PASSED; ::refuses to build a campaign launch for a 2.0 project PASSED"
+      },
+      {
+        "behavior": "2.0 campaigns appear in the existing lane",
+        "disposition": "tested",
+        "evidence": "130-shipwright-board.spec.ts PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 7,
+      "tested": 7,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "acs": 4,
+      "covered_acs": 4
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 130-shipwright-board 129-shipwright-version",
+    "exit_code": 0,
+    "tests_run": 2,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-board\\.shipwright\\runs\\iterate-2026-12-29-sw-board\\surface_verification.log",
+    "timestamp": "2026-12-29T15:27:27.949Z",
+    "attempts": 1
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "review_schema": 2,
+  "success": true,
+  "provider": "codex",
+  "degraded": false,
+  "reviews_succeeded": 1,
+  "reviews_expected": 2,
+  "reviewed": true,
+  "reviews": {
+    "glm": {
+      "status": "skipped",
+      "reason": "No OPENROUTER_API_KEY set"
+    },
+    "openai": {
+      "feedback": "### 1. Malformed status fields can crash the board\n\n- **Category:** bug\n- **Severity:** high\n- **File:line:** `server/src/core/sw-status-reader.ts:97`\n- **Finding:** Entry validation checks IDs and array structure but does not validate fields consumed by the UI. For example, a numeric `delivery.revision` passes validation and becomes `sessionUuid`, causing `TaskCard.tsx` to throw when calling `.slice()`. The per-project error guard cannot catch this client-side failure.\n- **Suggestion:** Validate every consumed field against its expected type before caching the snapshot. Add tests for malformed revisions, dates, campaign intents and dependency entries.\n\n### 2. Campaign member states lose their distinction\n\n- **Category:** spec\n- **Severity:** medium\n- **File:line:** `server/src/core/sw-board.ts:127`\n- **Finding:** Both `\"waits\"` and `\"can start now\"` become `\"pending\"`. Only the first startable member is represented through `nextPending`. Consequently, campaigns with multiple independently startable members cannot accurately communicate each member's state.\n- **Suggestion:** Preserve readiness for every member using the existing campaign readiness presentation. Test a campaign containing multiple startable members and a dependency-blocked member.\n\n### 3. Queued commands can execute after project opt-out\n\n- **Category:** spec\n- **Severity:** medium\n- **File:line:** `server/src/core/sw-status-reader.ts:157`\n- **Finding:** The reader checks project eligibility before queuing a command. If an operator switches a queued project back to 1.0 or removes it while another project's command is running, the queued command still executes. This violates the 1.0 no-command guarantee and the explicit opt-in execution boundary.\n- **Suggestion:** Recheck project eligibility immediately before starting each queued command. Test changing the project version while its read is queued.\n\n### 4. Failed card requests can silently leave the board empty\n\n- **Category:** spec\n- **Severity:** medium\n- **File:line:** `client/src/hooks/useSwCards.ts:19`\n- **Finding:** The hook consumes query data but ignores its error state. If the changes endpoint fails before returning its first snapshot, the board shows no change cards or failure explanation, contrary to AC2.\n- **Suggestion:** Surface failed card requests through the existing error presentation and test a rejected `listSwCards` request.\n\n### Overall assessment\n\n**Ship-with-fixes.** The core architecture, status mapping and read-only controls substantially satisfy the specification. Validation, campaign readiness accuracy and queued execution eligibility require correction before shipping.\n\nSHIPWRIGHT_VERDICT: revise",
+      "via": "codex",
+      "status": "success"
+    }
+  },
+  "missing_legs": [
+    "glm"
+  ],
+  "driver": "claude",
+  "driver_requested": "claude",
+  "codextender_active": false,
+  "mode": "code",
+  "capture": {
+    "run_id": "iterate-2026-12-29-sw-board",
+    "at": "2026-12-29T14:17:42.652693+00:00"
+  },
+  "verdicts": {
+    "glm": "unavailable",
+    "openai": "revise"
+  },
+  "statuses": {
+    "glm": "skipped",
+    "openai": "success"
+  },
+  "contradiction": {
+    "detected": false,
+    "comparable": false,
+    "requires_resolution": true,
+    "reason": "only one reviewer answered \u2014 glm did not (glm=unavailable, openai=revise)"
+  }
+}

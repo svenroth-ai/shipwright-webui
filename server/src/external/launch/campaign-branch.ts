@@ -26,6 +26,7 @@ import {
   type ExternalTask,
   type ExternalTaskState,
 } from "../../core/sdk-sessions-store.js";
+import { isSwProject } from "../../core/sw-board.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import { chatStartOfSlash } from "../../core/action-start-text.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
@@ -68,6 +69,9 @@ export function applyCampaignBranch(args: {
   const project = getProjectById?.(task.projectId);
   if (!project) {
     return { error: { error: "campaign_not_found", detail: "project not resolvable" }, status: 400 };
+  }
+  if (isSwProject(project)) {
+    return { error: { error: "campaign_not_found", detail: "Shipwright 2.0 project: nothing is launched for it" }, status: 400 };
   }
   const resolved = resolveCampaignsDir({
     path: project.path,
