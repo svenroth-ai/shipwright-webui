@@ -82,12 +82,12 @@ function TriageItemRowImpl({
       selected={selected}
       onOpen={onOpen}
       menuLabel={`Actions for ${item.title}`}
-      actions={actions}
+      actions={item.sw === "notice" ? [] : actions}
       leading={leading}
       trailing={trailing}
-      noMenu={!open}
+      noMenu={!open || item.sw === "notice"}
       zone={
-        open ? (
+        open && item.sw !== "notice" ? (
           <TriageCardActions
             projectId={projectId}
             item={item}

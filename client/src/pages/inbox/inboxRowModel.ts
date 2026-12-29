@@ -22,6 +22,8 @@ export type InboxFilter = "all" | InboxEntryFilter | ReminderFilter;
 export type InboxChipTone = "awaiting" | "notice" | "error";
 
 export interface InboxRowModel {
+  /** The id shown and copied instead of a session (Shipwright 2.0 rows). */
+  refId?: string;
   /** Filter-bar bucket this entry belongs to. */
   filter: InboxEntryFilter;
   chip: { label: string; tone: InboxChipTone };
@@ -89,6 +91,18 @@ export function inboxRowModel(item: InboxItem): InboxRowModel {
     case "phase_gate":
     case "codex_approval":
       return textRow(item.promptText, "mono");
+    case "sw_question":
+      return {
+        filter: item.failed ? "notices" : "awaiting",
+        chip: item.failed ? { label: "error", tone: "error" } : { label: "decision", tone: "awaiting" },
+        title: item.title,
+        textLabel: item.failed ? "Status" : "Product decision",
+        refId: item.refId,
+        text: item.text,
+        format: item.failed ? "plain" : "markdown",
+        asks: [],
+        answeredInTerminal: false,
+      };
     case "lead_question":
       return {
         filter: "awaiting",

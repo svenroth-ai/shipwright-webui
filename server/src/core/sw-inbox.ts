@@ -1,0 +1,87 @@
+/*
+ * The product decisions a Shipwright 2.0 project waits for, as Inbox entries:
+ * every change with a confirmation card, and the findings that need a decision
+ * or are due. Read only; all other findings appear only in Triage.
+ */
+import { isSwProject, readSwSnapshot, type SwProject } from "./sw-board.js";
+import type { SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
+
+export interface SwInboxEntry {
+  kind: "sw_question";
+  /** Unique per question; no task or session stands behind it. */
+  taskId: string;
+  sessionUuid: string;
+  taskTitle: string;
+  projectId: string;
+  /** The change or finding id. */
+  refId: string;
+  title: string;
+  text: string;
+  /** The status could not be read: a notice, not a question. */
+  failed?: true;
+}
+
+const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+const obj = (v: unknown): Record<string, unknown> | null =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+const blocks = (parts: Array<string | false | null>): string => parts.filter(Boolean).join("\n\n");
+
+function entry(projectId: string, key: string, refId: string, title: string, body: string): SwInboxEntry {
+  const id = `swq:${projectId}:${key}`;
+  return { kind: "sw_question", taskId: id, sessionUuid: id, taskTitle: refId, projectId, refId, title, text: body };
+}
+
+export function swProjectQuestions(projectId: string, snapshot: SwSnapshot): SwInboxEntry[] {
+  const out: SwInboxEntry[] = [];
+  if (snapshot.error) {
+    const title = "Shipwright 2.0 status cannot be read";
+    out.push({ ...entry(projectId, "status", "status", title, snapshot.error), failed: true });
+  }
+  for (const change of snapshot.status?.changes ?? []) {
+    const card = obj((change as { confirmation?: unknown }).confirmation);
+    if (!card) continue;
+    const question = text(card.question);
+    const answer = text(card.answer);
+    const body = blocks([
+      question && `**Question:** ${question}`,
+      answer && `**Proposed answer:** ${answer}`,
+      text(card.unavailable) && `**Cannot be confirmed:** ${text(card.unavailable)}`,
+      text(card.proposal),
+    ]);
+    out.push(entry(projectId, `change:${change.id}`, change.id, question ?? `${change.id}: confirmation needed`, body));
+  }
+  const findings = snapshot.status?.open_findings;
+  for (const value of Array.isArray(findings) ? findings : []) {
+    const f = obj(value);
+    const id = text(f?.id);
+    const title = text(f?.title);
+    if (!f || !id || !title || text(f.file) || (f.needs_decision !== true && f.due !== true)) continue;
+    const body = blocks([
+      title,
+      f.needs_decision === true && "Needs a decision.",
+      f.due === true && `Due${text(f.return_date) ? ` since ${text(f.return_date)}` : ""}.`,
+      text(f.location) && `Location: ${text(f.location)}`,
+      text(f.rule) && `Rule: ${text(f.rule)}`,
+    ]);
+    out.push(entry(projectId, `finding:${id}`, id, title, body));
+  }
+  return out;
+}
+
+interface Deps {
+  getKnownProjectIds?: () => Iterable<string>;
+  getProjectById?: (id: string) => object | undefined;
+}
+
+/** The questions of every 2.0 project; one unreadable project never fails the others. */
+export function swInboxEntries(deps: Deps, reader: SwStatusReader): SwInboxEntry[] {
+  return [...(deps.getKnownProjectIds?.() ?? [])].flatMap((id) => {
+    const project = deps.getProjectById?.(id) as SwProject | undefined;
+    if (!project || !isSwProject(project)) return [];
+    try {
+      return swProjectQuestions(id, readSwSnapshot(project, reader));
+    } catch {
+      return [];
+    }
+  });
+}

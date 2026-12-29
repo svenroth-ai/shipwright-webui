@@ -250,6 +250,7 @@ export function TriageDetailModal({
             writeDisabled={writeDisabled}
             writeDisabledReason={writeDisabledReason}
             onFixNow={onFixNowClick}
+            sw={displayItem.sw}
             onDismiss={onDismiss}
             onPromote={() => setPromoteOpen(true)}
             onEdit={() => setEditMode(true)}

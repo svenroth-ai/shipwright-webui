@@ -72,11 +72,11 @@ export function useInboxData(): InboxData {
     const map = new Map<string, ProjectGroup>();
     for (const sg of sessionGroups) {
       const task = tasksById.get(sg.taskId);
+      // A 2.0 question names its project itself: there is no task behind it.
+      const sw = sg.items[0].kind === "sw_question" ? sg.items[0].projectId : undefined;
       const projectId =
-        task && task.projectId !== UNASSIGNED_PROJECT_ID
-          ? task.projectId
-          : UNASSIGNED_PROJECT_ID;
-      const projectName = resolveProjectName(task, projectsById);
+        sw ?? (task && task.projectId !== UNASSIGNED_PROJECT_ID ? task.projectId : UNASSIGNED_PROJECT_ID);
+      const projectName = sw ? (projectsById.get(sw)?.name ?? "Unassigned") : resolveProjectName(task, projectsById);
       const project =
         projectId === UNASSIGNED_PROJECT_ID
           ? undefined

@@ -1,0 +1,6 @@
+Goal: The Inbox lists the open product decisions of 2.0 projects, read only; 2.0 triage rows start nothing.
+Reason: 2.0 keeps decisions in its status export; launches from 2.0 rows would run the 1.0 loop.
+Reference: iterate-2026-12-29-sw-inbox
+AC item: {"confirmed": false, "decided_by": "code", "files": ["server/src/core/sw-inbox.ts"], "kind": "add", "new_text": "Given a project set to Shipwright 2.0, when the Inbox is shown, then every change with a confirmation card and every finding that needs a decision or is due appears as a read-only product decision with the existing question row and details, and no other finding does.", "owner_fr": "FR-01.04"}
+AC item: {"confirmed": false, "decided_by": "code", "files": ["client/src/components/triage/TriageCardActions.tsx"], "kind": "add", "new_text": "Given a Shipwright 2.0 row in Triage, when its actions are offered, then Fix now is disabled like the other actions, and the status and unreadable rows offer no action.", "owner_fr": "FR-01.30"}
+AC decisions: [{"ac": "FR-01.04.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}, {"ac": "FR-01.30.new", "mode": "auto", "answer": "auto", "kind": "add", "answered_via": "none", "decided_by": "code", "confirmed": false}]

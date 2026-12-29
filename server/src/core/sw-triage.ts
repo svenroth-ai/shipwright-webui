@@ -11,11 +11,12 @@ export const SW_READ_ONLY_REASON = "Shipwright 2.0 findings can only be read her
 const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
 type Row = Pick<TriageItem, "id" | "title" | "detail" | "source" | "status"> &
-  Partial<Pick<TriageItem, "ts" | "revisitAt" | "revisitDue">>;
+  Partial<Pick<TriageItem, "ts" | "revisitAt" | "revisitDue" | "sw">>;
 
-function row({ ts = new Date().toISOString(), revisitAt = null, revisitDue = false, ...rest }: Row): TriageItem {
+function row({ ts = new Date().toISOString(), revisitAt = null, revisitDue = false, sw = "finding", ...rest }: Row): TriageItem {
   return {
     ...rest,
+    sw,
     ts,
     originalTs: ts,
     severity: "" as TriageItem["severity"],
@@ -52,6 +53,7 @@ function finding(value: unknown, index: number, evaluated: string | null): Triag
       title: `Unreadable record: ${name}`,
       detail: text(f.unavailable) ?? "The record is not in the expected shape.",
       source: "record",
+      sw: "notice",
       status: "triage",
       ts: day,
     });
@@ -90,7 +92,7 @@ export function swFindings(snapshot: SwSnapshot): TriageItem[] {
 /** The list: the findings, plus one row that says why they are missing or stale. */
 export function swTriageList(snapshot: SwSnapshot): TriageItem[] {
   const notice = (title: string, detail: string) =>
-    row({ id: "sw:status", title, detail, source: "status", status: "triage" });
+    row({ id: "sw:status", title, detail, source: "status", status: "triage", sw: "notice" });
   const rows = swFindings(snapshot);
   if (snapshot.error) return [notice("Shipwright 2.0 status cannot be read", snapshot.error), ...rows];
   if (!snapshot.status) return [notice("Reading the Shipwright 2.0 status…", ""), ...rows];

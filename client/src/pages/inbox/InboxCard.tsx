@@ -27,6 +27,8 @@ export function inboxItemKey(item: InboxItem): string {
       return item.questionId;
     case "phase_gate":
       return `pg-${item.taskId}`;
+    case "sw_question":
+      return item.taskId;
     case "lead_question":
       return `lq-${item.taskId}`;
     case "codex_watcher":
@@ -73,7 +75,7 @@ export function InboxCard({
       <InboxRow
         itemKey={itemKey}
         rowId={inboxRowId(item.sessionUuid, itemKey)}
-        sessionUuid={item.sessionUuid}
+        sessionUuid={model.refId ?? item.sessionUuid}
         model={model}
         task={task}
         selected={open}

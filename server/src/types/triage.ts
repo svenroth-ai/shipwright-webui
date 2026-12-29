@@ -24,6 +24,8 @@ export type TriagePriority = "P0" | "P1" | "P2" | "P3";
 
 /** Resolved item shape (one entry per triage id, last-status-wins by file order). */
 export interface TriageItem {
+  /** A Shipwright 2.0 row: nothing can be launched from it; a "notice" row has no action at all. */
+  sw?: "finding" | "notice";
   id: string;
   ts: string;
   originalTs: string;

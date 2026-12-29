@@ -89,12 +89,14 @@ export function InboxDetailDialog({ open, onOpenChange, item, itemKey, model, ta
 
       <dl className="detail-facts">
         {projectName && <DetailFact label="Project">{projectName}</DetailFact>}
-        <DetailFact label="Task" testId={`inbox-task-context-pill-${itemKey}`}>
+        <DetailFact label={model.refId ? "Reference" : "Task"} testId={`inbox-task-context-pill-${itemKey}`}>
           {contextLine}
         </DetailFact>
-        <DetailFact label="Session">
-          <code title={`Session ${item.sessionUuid}`}>{item.sessionUuid.slice(0, 8)}</code>
-        </DetailFact>
+        {!model.refId && (
+          <DetailFact label="Session">
+            <code title={`Session ${item.sessionUuid}`}>{item.sessionUuid.slice(0, 8)}</code>
+          </DetailFact>
+        )}
         {received && (
           <DetailFact label="Received">
             <time dateTime={received} title={new Date(received).toLocaleString()}>
