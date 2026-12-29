@@ -1,24 +1,54 @@
 {
  "section": "iterate-2026-12-29-sw-services",
- "reviewed_commit": "e35bf00662a73a8fbc01592fdd441712897c6d31",
  "review": [
+  {
+   "severity": "high",
+   "category": "correctness",
+   "file": "assistant-work/route.ts",
+   "finding": "work start could read and write 1.0 triage and campaign files; fixed"
+  },
+  {
+   "severity": "high",
+   "category": "correctness",
+   "file": "routes/reminders.ts",
+   "finding": "parked triage rows reported; rows now dropped"
+  },
   {
    "severity": "medium",
    "category": "correctness",
-   "file": "server/src/external/assistant-work/route.ts",
-   "finding": "a replayed start could still promote a 1.0 triage card; fixed in the following commit with a test"
+   "file": "compliance/routes.ts",
+   "finding": "intent report ungated; fixed"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "launch/campaign-step-branch.ts",
+   "finding": "ungated; fixed"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "launch/phase-task-branch.ts",
+   "finding": "ungated; fixed"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "codex-task-observer.ts",
+   "finding": "old notice stayed; fixed"
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "project-manager.ts",
+   "finding": "preview read the run config; fixed"
   },
   {
    "severity": "low",
    "category": "correctness",
-   "file": ".shipwright/planning/01-adopted/spec.md",
-   "finding": "the reminder command still opens the triage log; kept as a stated limit"
-  },
-  {
-   "severity": "low",
-   "category": "correctness",
-   "file": "server/src/external/sw-services.test.ts",
-   "finding": "some branches had no test; observer and assistant-work tests added"
+   "file": "design-review/feedback-write.ts",
+   "finding": "write accepted; refused now"
   }
- ]
+ ],
+ "reviewed_commit": "dd6a8fd483d850b2b3f3d3ad32edbb7e52073acd"
 }
