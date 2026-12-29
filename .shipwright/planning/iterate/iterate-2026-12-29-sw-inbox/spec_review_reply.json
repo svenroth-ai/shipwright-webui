@@ -1,1 +1,1 @@
-{"stage": "spec-compliance", "verdict": "REJECT", "reviewed_commit": "0c77e1272465f716f92f69e9cd0907a4da3b7ae5", "spec_citations": [{"spec_ref": "spec.md Inbox row menu", "divergence": "the row menu was removed from rows without actions; fixed", "diff_location": "client/src/pages/inbox/InboxRow.tsx", "kind": "unfaithful"}], "section": "iterate-2026-12-29-sw-inbox"}
+{"stage":"spec-compliance","verdict":"PASS","section":"iterate-2026-12-29-sw-inbox","reviewed_commit":"a0639a472bb51c05321de8d59c850e61a54aeb56","spec_citations":[]}

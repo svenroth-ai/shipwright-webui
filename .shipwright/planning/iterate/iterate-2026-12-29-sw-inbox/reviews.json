@@ -4,116 +4,170 @@
   "reviews": {
     "self": {
       "review_type": "self",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-29T19:03:57.421768+00:00",
       "disposition": null,
-      "recorded_by": null,
+      "recorded_by": "self-review",
       "parse_status": null,
       "raw_excerpt": null
     },
     "plan": {
       "review_type": "plan",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-29T19:03:58.634874+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
-    },
-    "doubt": {
-      "review_type": "doubt",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
-    },
-    "external_code": {
-      "review_type": "external_code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
-      "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
-    },
-    "spec": {
-      "review_type": "spec",
-      "status": "not_run",
-      "findings_count": 1,
+      "status": "completed",
+      "findings_count": 2,
       "findings": [
         {
-          "severity": null,
-          "category": "unfaithful",
-          "file": "client/src/pages/inbox/InboxRow.tsx",
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/sw-inbox.ts",
           "line": null,
-          "finding": "the row menu was removed from rows without actions; fixed — spec: spec.md Inbox row menu",
-          "suggestion": "spec.md Inbox row menu",
-          "source": "spec-reviewer"
+          "finding": "empty Inbox while the first status read runs; fixed with a notice",
+          "suggestion": null,
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/triage/TriageDetailModal.tsx",
+          "line": null,
+          "finding": "Reason field on notice rows; fixed",
+          "suggestion": null,
+          "source": "code-reviewer"
         }
       ],
       "provider": null,
-      "completed_at": "2026-12-29T19:03:56.685862+00:00",
-      "disposition": "closed by reason_code stage-1-rejected",
+      "completed_at": "2026-12-29T19:03:58.054828+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "a0639a472bb51c05321de8d59c850e61a54aeb56",
+      "payload_sha256": "716bba5aa37099f5417038f5005da7d50732b5f69898c469dfcc683daff10660",
+      "payload_reviewed_commit": "a0639a472bb51c05321de8d59c850e61a54aeb56"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T19:03:58.916098+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": "codex",
+      "completed_at": "2026-12-29T19:03:58.343012+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "unstructured",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] No concrete defects found in the supplied diff.\n\nBoth acceptance criteria are implemented. The server tests verify confirmation cards, findings requiring decisions, due findings, and exclusion of unrelated findings. The client tests verify read-only Inbox details, disabled Fix now actions, and action suppression for notice rows.\n\n**Overall assessment: ship-as-is.** The implementation matches the specification, and the supplied tests contain meaningful behavioral assertions.\n\nSHIPWRIGHT_VERDICT: approve",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "approve"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-29T19:03:57.728523+00:00",
+      "disposition": null,
       "recorded_by": "spec-reviewer",
       "parse_status": "structured",
-      "raw_excerpt": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"0c77e1272465f716f92f69e9cd0907a4da3b7ae5\", \"spec_citations\": [{\"spec_ref\": \"spec.md Inbox row menu\", \"divergence\": \"the row menu was removed from rows without actions; fixed\", \"diff_location\": \"client/src/pages/inbox/InboxRow.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-inbox\"}",
+      "raw_excerpt": null,
       "model_tier": "opus",
-      "reason_code": "stage-1-rejected",
-      "verdict": "reject",
-      "reviewed_commit": "0c77e1272465f716f92f69e9cd0907a4da3b7ae5",
-      "payload_sha256": "21ba9120cd9684af5cf66f021bb96169772d34445f5753775c6f9160ba001471",
-      "payload_reviewed_commit": "0c77e1272465f716f92f69e9cd0907a4da3b7ae5",
-      "rejection_reply": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"0c77e1272465f716f92f69e9cd0907a4da3b7ae5\", \"spec_citations\": [{\"spec_ref\": \"spec.md Inbox row menu\", \"divergence\": \"the row menu was removed from rows without actions; fixed\", \"diff_location\": \"client/src/pages/inbox/InboxRow.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-inbox\"}"
+      "verdict": "pass",
+      "reviewed_commit": "a0639a472bb51c05321de8d59c850e61a54aeb56",
+      "payload_sha256": "bc1faff66bd52fb6ff0c182e601750a3535cbddcbbe470a477ba93648d427e37",
+      "payload_reviewed_commit": "a0639a472bb51c05321de8d59c850e61a54aeb56",
+      "superseded": [
+        {
+          "review_type": "spec",
+          "status": "not_run",
+          "findings_count": 1,
+          "findings": [
+            {
+              "severity": null,
+              "category": "unfaithful",
+              "file": "client/src/pages/inbox/InboxRow.tsx",
+              "line": null,
+              "finding": "the row menu was removed from rows without actions; fixed — spec: spec.md Inbox row menu",
+              "suggestion": "spec.md Inbox row menu",
+              "source": "spec-reviewer"
+            }
+          ],
+          "provider": null,
+          "completed_at": "2026-12-29T19:03:56.685862+00:00",
+          "disposition": "closed by reason_code stage-1-rejected",
+          "recorded_by": "spec-reviewer",
+          "parse_status": "structured",
+          "raw_excerpt": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"0c77e1272465f716f92f69e9cd0907a4da3b7ae5\", \"spec_citations\": [{\"spec_ref\": \"spec.md Inbox row menu\", \"divergence\": \"the row menu was removed from rows without actions; fixed\", \"diff_location\": \"client/src/pages/inbox/InboxRow.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-inbox\"}",
+          "model_tier": "opus",
+          "reason_code": "stage-1-rejected",
+          "verdict": "reject",
+          "reviewed_commit": "0c77e1272465f716f92f69e9cd0907a4da3b7ae5",
+          "payload_sha256": "21ba9120cd9684af5cf66f021bb96169772d34445f5753775c6f9160ba001471",
+          "payload_reviewed_commit": "0c77e1272465f716f92f69e9cd0907a4da3b7ae5",
+          "rejection_reply": "{\"stage\": \"spec-compliance\", \"verdict\": \"REJECT\", \"reviewed_commit\": \"0c77e1272465f716f92f69e9cd0907a4da3b7ae5\", \"spec_citations\": [{\"spec_ref\": \"spec.md Inbox row menu\", \"divergence\": \"the row menu was removed from rows without actions; fixed\", \"diff_location\": \"client/src/pages/inbox/InboxRow.tsx\", \"kind\": \"unfaithful\"}], \"section\": \"iterate-2026-12-29-sw-inbox\"}"
+        }
+      ]
     },
     "plan_internal": {
       "review_type": "plan_internal",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-29T19:03:59.187160+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     },
     "architecture_internal": {
       "review_type": "architecture_internal",
-      "status": "pending",
+      "status": "not_applicable",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
-      "disposition": null,
-      "recorded_by": null,
+      "completed_at": "2026-12-29T19:03:59.467198+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
       "parse_status": null,
-      "raw_excerpt": null
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
     }
   }
 }
