@@ -1,0 +1,82 @@
+{
+  "iterate_latest": {
+    "run_id": "iterate-2026-12-29-sw-version-setting",
+    "date": "2026-12-29",
+    "unit": {
+      "status": "passed",
+      "passed": 16339,
+      "skipped": 61,
+      "total": 16400
+    },
+    "integration": {
+      "status": "not_run"
+    },
+    "pgtap": {
+      "status": "not_run"
+    },
+    "e2e": {
+      "status": "passed",
+      "passed": 2,
+      "skipped": 0,
+      "total": 2
+    },
+    "design_fidelity": {
+      "status": "not_run"
+    },
+    "smoke": {
+      "status": "not_run"
+    },
+    "degraded": [],
+    "test_completeness": {
+      "status": "complete",
+      "behaviors": [
+        {
+          "behavior": "A project without the field shows 1.0 and saving does not send the field",
+          "disposition": "tested",
+          "evidence": "ProjectSettingsDialog.test.tsx::shows Shipwright 1.0 for a project without the field and does not send it on save PASSED; 129-shipwright-version.spec.ts PASSED"
+        },
+        {
+          "behavior": "A changed version is saved, merged with other settings and shown again",
+          "disposition": "tested",
+          "evidence": "shipwright-version.test.ts::stores the choice, keeps other settings, and refuses other values PASSED; 129-shipwright-version.spec.ts PASSED"
+        },
+        {
+          "behavior": "Other version values are refused on create and update",
+          "disposition": "tested",
+          "evidence": "shipwright-version.test.ts::refuses a new project with another value PASSED"
+        },
+        {
+          "behavior": "A 2.0 project without sw.py says so; with sw.py it does not",
+          "disposition": "tested",
+          "evidence": "ProjectSettingsDialog.test.tsx::saves a changed version and says when the folder has no sw.py PASSED; 129-shipwright-version.spec.ts PASSED"
+        }
+      ],
+      "counts": {
+        "testable": 4,
+        "tested": 4,
+        "untestable": 0,
+        "untested_testable": 0
+      },
+      "enumeration_basis": {
+        "acs": 3,
+        "covered_acs": 3
+      }
+    },
+    "surface_verification": {
+      "surface": "web",
+      "runner": "node client/e2e/isolated-stack.mjs --project=chromium 129-shipwright-version 81-project-actions",
+      "exit_code": 0,
+      "tests_run": 2,
+      "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-version-setting\\.shipwright\\runs\\iterate-2026-12-29-sw-version-setting\\surface_verification.log",
+      "timestamp": "2026-12-29T13:22:45.817Z",
+      "attempts": 1
+    }
+  },
+  "source_state": {
+    "run_id": "iterate-2026-12-29-sw-version-setting",
+    "commit": "3ca9064f1035b19868dd7efa279d8dedd39e5a62",
+    "dirty": false,
+    "base": null,
+    "release": null
+  }
+}
