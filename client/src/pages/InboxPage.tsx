@@ -29,7 +29,7 @@ import { CheckCircle2, Plus } from "lucide-react";
 import { DetailProvider } from "../components/common/detailSelection";
 import { useDetailPanel } from "../hooks/useDetailPanel";
 import { useForgetDraftsOnLeave } from "../lib/useDraft";
-import { useForgetDecisionFailuresOnLeave } from "../components/assistant-items/useItemDecision";
+import { useForgetDecisionFailuresOnLeave } from "../lib/heldDecision";
 import { useWidthClass } from "../hooks/useWidthClass";
 import { SwRefreshingLine } from "../components/common/SwRefreshingLine";
 import { InboxFilterBar } from "./inbox/InboxFilterBar";

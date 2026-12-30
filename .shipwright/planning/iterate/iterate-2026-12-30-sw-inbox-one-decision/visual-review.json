@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-30-sw-inbox-one-decision",
+    "revision": "bc1f4fbbe6c3ec20cb4a3049226b9d52d5e6b8423106ca5a6eee4b8a6d38d4e1",
+    "screens": [
+      {
+        "id": "inbox-list",
+        "route": "/inbox",
+        "state": "two confirmations and one stop",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "54d69312b2218603ca568c0cc106d9b55297e70e1089283141869d5e13eb0f6d",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "b1af0c4ca8a74d8498dfd8db55e07e89319e34c1b70933af78e743c1110dd928",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "inbox-details",
+        "route": "/inbox",
+        "state": "confirmation details open",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "3146c6c78a5aea47f9d8d96486fd4efdc6f4dc7d5955c736d06951e16ef02c1a",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "8a265b7e8af8f659d591c08f3065c625bbe6950d7ec8a65f3346af9228094b3b",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "76832e796a8efc719fc8559a21ef23169132de611099058320bb924ffa716691",
+    "verdict": "approve",
+    "scope": "Four new shots reviewed; three have the same hash as in the last approved bundle (c39312c1), the desktop list differs in hash but shows no visible difference. Hover, approving, menu, swipe and refusal were not retaken: they rest on the extra-* files in capture-vhbf8ngv, not bound by this digest. That this merge is server only is the author's statement; I did not read its diff. Held line: component tests only. No design exists.",
+    "screens": {
+      "inbox-list": {
+        "desktop": {
+          "layout": "Three rows, chip and title left, id right; no clipping or horizontal overflow. Minor: the id of the stop row (red) sits about 48 px further left than the ids of the two confirmations.",
+          "usability": "At rest no Approve shows, as the owner's rule asks. In the earlier extras it appears on hover as a high-contrast button, reads Approving... while sending, and a refusal is legible under the title. The stop row has no Approve, as planned."
+        },
+        "phone": {
+          "layout": "Titles wrap to two lines where needed, ids below, three dots right; no clipping or horizontal overflow at 390 px. Bottom navigation does not cover the rows.",
+          "usability": "The three dots are visible on every row. In the earlier extras they open a sheet with Open details, Approve and Cancel in full view, and a swipe shows a large labelled Approve."
+        }
+      },
+      "inbox-details": {
+        "desktop": {
+          "layout": "Panel beside the list, selected row marked; question, proposed answer, criterion, project and reference in clear order. No clipping or overflow; list ids move below the titles in the narrower column.",
+          "usability": "Approve is the only filled button in the panel, right-aligned below the proposal it confirms and visible without scrolling. Text is legible."
+        },
+        "phone": {
+          "layout": "Sheet with handle and close button; the heading wraps to two lines, the facts are stacked. No clipping or horizontal overflow at 390 px.",
+          "usability": "Approve is visible without scrolling, below the full proposal, about 44 px high and high in contrast. Close is reachable at the top right."
+        }
+      }
+    }
+  }
+}
