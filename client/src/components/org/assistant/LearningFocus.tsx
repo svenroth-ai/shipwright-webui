@@ -63,14 +63,14 @@ function FocusEditor({ view, close }: { view: AssistantPageView; close: () => vo
   </EditDialogFrame>;
 
   return (
-    <EditDialogFrame fit title="Learning focus" testId="learning-focus-dialog" onClose={cancel}
+    <EditDialogFrame fit fullSheet title="Learning focus" testId="learning-focus-dialog" onClose={cancel}
       footer={<SaveButtons onCancel={cancel} pending={save.isPending} onSave={accept}
         disabled={locked || invalid || value.trim() === original} label={draft === null ? "Save focus" : "Accept and save"} />}>
       <p>What patterns should this assistant learn from? This priority leaves its job and permissions unchanged.</p>
       <div className="[overflow-wrap:anywhere]"><strong>Saved focus</strong><p>{original || "No priority set"}</p></div>
       {draft !== null && text !== original && <p className="[overflow-wrap:anywhere]">Your version: {text}</p>}
       <label htmlFor="focus-line">{draft === null ? "New focus" : "Suggested focus (editable)"}</label>
-      <textarea id="focus-line" className="org-control w-full" rows={3} maxLength={500} disabled={locked}
+      <textarea id="focus-line" className="org-control w-full learning-words" rows={6} maxLength={500} disabled={locked}
         placeholder="Notice how I shorten release notes for customers."
         value={value} onChange={e => {
           if (draft !== null) setDraft(e.target.value);
@@ -88,7 +88,7 @@ function FocusEditor({ view, close }: { view: AssistantPageView; close: () => vo
           {turns.map((turn, i) => <p className="[overflow-wrap:anywhere]" key={i}>{turn.question} {turn.answer}</p>)}
           {question && <>
             <label htmlFor="focus-answer" className="[overflow-wrap:anywhere]">{question}</label>
-            <input id="focus-answer" className="org-control" maxLength={500} disabled={locked} value={answer} onChange={e => setAnswer(e.target.value)} />
+            <textarea id="focus-answer" className="org-control learning-note" rows={4} maxLength={500} disabled={locked} value={answer} onChange={e => setAnswer(e.target.value.replace(/[\r\n]+/g, " "))} />
           </>}
           <button type="button" className="btn-outline btn-row-level self-start" onClick={ask}
             disabled={locked || invalid || (!!question && !answer.trim())}>

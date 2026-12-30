@@ -17,8 +17,10 @@
  */
 
 import { ChevronRight, Pencil } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { readWidthClass } from "../../../lib/widthClass";
+import { EditDialogFrame } from "./AssistantEditDialog";
 import type { LearningLineView } from "../../../lib/learningsApi";
 
 /**
@@ -61,17 +63,23 @@ export interface LearnedLineProps {
   disabled: boolean;
   /** This line's own change is running (its buttons say so). */
   pending: boolean;
+  error?: { text?: string; message: string };
   onEdit: (line: LearningLineView, text: string) => void;
   onRemove: (line: LearningLineView) => void;
   /** Counts successful saves of THIS line: the editor closes when it changes, also when Leadwright kept the same hash. */
   savedNonce: number;
 }
 
-export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove, savedNonce, improvement }: LearnedLineProps) {
+export function AssistantLearnedLine({ line, disabled, pending, error, onEdit, onRemove, savedNonce, improvement }: LearnedLineProps) {
   const parsed = line.valid ? LINE_WORDS_RE.exec(line.text)?.groups : undefined;
   const words = parsed?.words ?? null;
-  const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
+  // Choose once per edit so rotating the phone keeps both the draft and the caret.
+  const [mode, setMode] = useState<"view" | "edit" | "sheet" | "remove">("view");
   const [draft, setDraft] = useState(words ?? "");
+  const inline = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (mode === "edit") inline.current?.scrollIntoView?.({ block: "center" });
+  }, [mode]);
   useEffect(() => {
     if (savedNonce > 0) setMode("view");
   }, [savedNonce]);
@@ -80,34 +88,48 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
   const muted = line.folded || !line.valid;
   const btn = "ax-btn2";
 
+  // Keep pasted line breaks in the draft. Leadwright stores one record per line.
+  const text = draft.split(/[\r\n\u2028\u2029]+/u).map(part => part.trim()).filter(Boolean).join(" ");
+  const editing = mode === "edit" || mode === "sheet";
+  const cancel = () => setMode("view");
+  const field = editing && <>
+    <label className="font-semibold" htmlFor={`assistant-learned-edit-${n}`}>Learning</label>
+    <p className="org-meta" id={`learning-hint-${n}`}>The date and source stay unchanged.</p>
+    <textarea
+      id={`assistant-learned-edit-${n}`}
+      aria-describedby={`learning-hint-${n}`}
+      className="org-control learning-words"
+      rows={8}
+      value={draft}
+      readOnly={pending}
+      onChange={(e) => setDraft(e.target.value)}
+      data-testid={`assistant-learned-edit-input-${n}`}
+    />
+    {mode === "sheet" && error?.text === text && <p role="alert">{error.message}</p>}
+  </>;
+  const actions = editing && <>
+    <button type="button" className="btn-outline btn-row-level" disabled={pending} onClick={cancel}
+      data-testid={`assistant-learned-cancel-${n}`}>Cancel</button>
+    <button type="button" className="btn-primary"
+      disabled={disabled || text === "" || text === words}
+      onClick={() => onEdit(line, text)}
+      data-testid={`assistant-learned-save-${n}`}>
+      {pending ? "Saving…" : "Save"}
+    </button>
+  </>;
+
   return (
     <li className={muted ? "assistant-line org-muted" : "assistant-line"} data-testid={`assistant-learned-line-${n}`} data-folded={line.folded ? "true" : "false"} data-valid={line.valid ? "true" : "false"}>
+      {mode === "sheet" && (
+        <EditDialogFrame title="Edit learning" testId="learning-editor" fit fullSheet
+          onClose={() => { if (!pending) cancel(); }} footer={actions}>
+          {field}
+        </EditDialogFrame>
+      )}
       {mode === "edit" ? (
-        <div className="lw-form-surface flex flex-col gap-2 rounded-lg p-3">
-          <label className="text-[12px] text-[var(--muted)]" htmlFor={`assistant-learned-edit-${n}`}>
-            What it learned (the date and the pointer stay)
-          </label>
-          <textarea
-            id={`assistant-learned-edit-${n}`}
-            className="min-h-[64px] w-full rounded border border-[var(--line)] bg-transparent p-1.5 text-[13px]"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            data-testid={`assistant-learned-edit-input-${n}`}
-          />
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={disabled || draft.trim() === "" || draft.trim() === words}
-              onClick={() => onEdit(line, draft.trim())}
-              data-testid={`assistant-learned-save-${n}`}
-            >
-              Save
-            </button>
-            <button type="button" className={btn} onClick={() => setMode("view")} data-testid={`assistant-learned-cancel-${n}`}>
-              Cancel
-            </button>
-          </div>
+        <div ref={inline} className="flex min-w-0 flex-col gap-2">
+          {field}
+          <div className="org-actions">{actions}</div>
         </div>
       ) : (
         <div className="assistant-learning-row">
@@ -122,7 +144,7 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
           <div className="assistant-learning-controls">
             {parsed && <LearningSource line={line} />}
             {mode === "remove" ? (
-              <span className="lw-form-surface inline-flex flex-wrap items-center gap-2 rounded-lg p-2 text-[12px]" role="group" aria-label={`Remove line ${n}`}>
+              <span className="org-actions text-sm" role="group" aria-label={`Remove line ${n}`}>
                 <span>Remove this line?</span>
                 <button type="button" className={btn} disabled={disabled} onClick={() => { onRemove(line); setMode("view"); }} data-testid={`assistant-learned-remove-confirm-${n}`}>
                   Remove
@@ -134,7 +156,7 @@ export function AssistantLearnedLine({ line, disabled, pending, onEdit, onRemove
             ) : (
               <span className="org-actions">
                 {words !== null && (
-                  <button type="button" className={btn} disabled={disabled} onClick={() => { setDraft(words); setMode("edit"); }} data-testid={`assistant-learned-edit-${n}`}>
+                  <button type="button" className={btn} disabled={disabled} onClick={() => { setDraft(words); setMode(readWidthClass() === "compact" ? "sheet" : "edit"); }} data-testid={`assistant-learned-edit-${n}`}>
                     <Pencil size={14} aria-hidden="true" /> Edit
                   </button>
                 )}
