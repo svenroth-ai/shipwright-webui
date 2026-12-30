@@ -4,7 +4,7 @@
  * question, confirmation and stop as the Inbox lists them. No session stands
  * behind it and nothing is run for it.
  */
-import { existsSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import type { ChatItem } from "../chat/chat-types.js";
@@ -32,9 +32,32 @@ interface Line {
 const capital = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1);
 /** These say how a run ended; every other line announces a step that is about to run. */
 const RESULTS = new Set(["stop", "Delivered"]);
+/** The loop handed back (guided, or a review someone else records): its last announced step did not run. */
+const HANDED_BACK = new Set([3, 4]);
 
-/** The finished steps of one run; while it still works, the announced last step is not one yet. */
-function runLines(folder: string, run: string, working: boolean): Line[] {
+function exitCode(folder: string): number | null | undefined {
+  try {
+    return (JSON.parse(readFileSync(path.join(folder, SW_RUN_EXIT), "utf-8")) as { code?: number | null }).code ?? null;
+  } catch {
+    return undefined; // still running
+  }
+}
+
+/** A guided run reports each step twice, when it starts and with its result: one line, the result. */
+function oneLinePerStep(lines: Line[]): Line[] {
+  const out: Line[] = [];
+  let announced = false;
+  for (const line of lines) {
+    const result: boolean = announced && line.step !== "wait" && out.at(-1)?.step === line.step;
+    if (result) out[out.length - 1] = line;
+    else out.push(line);
+    announced = !result;
+  }
+  return out;
+}
+
+/** The finished steps of one run. */
+function runLines(folder: string, run: string, latest: boolean, change: SwChangeDetail): Line[] {
   const lines: Line[] = [];
   let text: string;
   try {
@@ -50,11 +73,13 @@ function runLines(folder: string, run: string, working: boolean): Line[] {
     if (report.step === "wait" && last?.step === "wait" && last.reason === report.reason) continue;
     lines.push({ id: `${run}:${index}`, ...report });
   }
-  if (working && lines.length > 0 && !RESULTS.has(lines[lines.length - 1].step)) lines.pop();
-  return lines;
+  const code = exitCode(folder);
+  const unfinished = code === undefined ? latest && change.run_active !== false : HANDED_BACK.has(code ?? -1);
+  if (unfinished && lines.length > 0 && !RESULTS.has(lines[lines.length - 1].step)) lines.pop();
+  return change.mode === "guided" ? oneLinePerStep(lines) : lines;
 }
 
-function stepLines(runs: string, runActive: unknown): Line[] {
+function stepLines(runs: string, change: SwChangeDetail): Line[] {
   let names: string[];
   try {
     names = readdirSync(runs).sort().slice(-MAX_RUNS);
@@ -62,11 +87,7 @@ function stepLines(runs: string, runActive: unknown): Line[] {
     return []; // no run was started here
   }
   return names
-    .flatMap((name, i) => {
-      const folder = path.join(runs, name);
-      const working = i === names.length - 1 && runActive !== false && !existsSync(path.join(folder, SW_RUN_EXIT));
-      return runLines(folder, name, working);
-    })
+    .flatMap((name, i) => runLines(path.join(runs, name), name, i === names.length - 1, change))
     .slice(-MAX_LINES);
 }
 
@@ -76,7 +97,7 @@ export function swChatFrame(projectId: string, { change, error }: SwChangeSnapsh
     const text = `Shipwright 2.0 status could not be read: ${error}`;
     return { items: error ? [{ kind: "notice", id: "sw-unread", level: "error", text }] : [], entries: [] };
   }
-  const lines = stepLines(runs, change.run_active);
+  const lines = stepLines(runs, change);
   const items: SwChatFrame["items"] = lines.length
     ? lines.map((line) => ({ kind: "notice", id: line.id, level: "info", text: `${capital(line.step)}: ${line.reason}` }))
     : [{ kind: "notice", id: "sw-no-steps", level: "info", text: SW_NO_STEPS }];

@@ -65,6 +65,15 @@ describe("the chat frame of a 2.0 change", () => {
   });
 
   // @covers FR-01.86
+  it("shows the refusal when the question shown is no longer the current one", async () => {
+    show({ items: [line], entries: [entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } })] });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "The question changed. Read it again." }), { status: 409 })));
+    fireEvent.change(await screen.findByTestId("chat-question-other"), { target: { value: "Blue" } });
+    fireEvent.click(screen.getByTestId("chat-question-send"));
+    expect(await screen.findByText(/The question changed/)).toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
   it("waits while the change is not read yet", async () => {
     show({ items: [], entries: [] });
     await waitFor(() => expect(fetchSwChatFrame).toHaveBeenCalled());

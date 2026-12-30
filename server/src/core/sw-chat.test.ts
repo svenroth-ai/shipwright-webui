@@ -12,13 +12,13 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const report = (step: string, reason: string) => JSON.stringify({ step, reason });
 
-function runs(name: string, folders: Array<{ lines: string[]; ended?: boolean }>): string {
+function runs(name: string, folders: Array<{ lines: string[]; ended?: boolean; code?: number }>): string {
   const dir = path.join(root, name);
-  folders.forEach(({ lines, ended }, i) => {
+  folders.forEach(({ lines, ended, code = 2 }, i) => {
     const folder = path.join(dir, `2026-01-0${i + 1}T00-00-00-000Z`);
     mkdirSync(folder, { recursive: true });
     writeFileSync(path.join(folder, "output.log"), `${lines.join("\n")}\n`);
-    if (ended) writeFileSync(path.join(folder, "exit.json"), JSON.stringify({ code: 2 }));
+    if (ended) writeFileSync(path.join(folder, "exit.json"), JSON.stringify({ code }));
   });
   return dir;
 }
@@ -43,6 +43,16 @@ describe("the chat frame of a 2.0 change", () => {
     const dir = runs("working", [{ lines: [report("plan", "Write the plan"), report("implement", "Build it")] }]);
     expect(texts(dir, change({ run_active: true }))).toEqual(["Plan: Write the plan"]);
     expect(texts(dir, change({ run_active: false }))).toEqual(["Plan: Write the plan", "Implement: Build it"]);
+  });
+
+  // @covers FR-01.86
+  it("gives a guided run one line per finished step: its result, and not the step it only announced", () => {
+    const dir = runs("guided", [
+      { lines: [report("plan", "Write the plan"), report("plan", "verified"), report("implement", "Build it")], ended: true, code: 4 },
+      { lines: [report("implement", "Build it"), report("implement", "failed: red"), report("implement", "Build it")], ended: true, code: 4 },
+      { lines: [report("test", "Run them"), report("test", "passed"), report("review-approval", "Someone approves")], ended: true, code: 3 },
+    ]);
+    expect(texts(dir, change({ mode: "guided" }))).toEqual(["Plan: verified", "Implement: failed: red", "Test: passed"]);
   });
 
   // @covers FR-01.86
