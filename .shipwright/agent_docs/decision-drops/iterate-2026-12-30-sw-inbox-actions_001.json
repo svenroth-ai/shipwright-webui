@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-30-sw-inbox-actions",
+  "date": "2026-12-30",
+  "section": "FR-01.04",
+  "title": "A 2.0 question is answered from the existing Inbox details through sw",
+  "context": "Stage 4 block C: the owner accepts Shipwright 2.0 work from the WebUI; 2.0 questions were read-only in the Inbox.",
+  "decision": "Approve and the answer box in the details run python -m sw decide and resume; the answer is checked against a status read just before, and a recorded decision is not sent twice.",
+  "consequences": "A resume-only stop stays read-only (1.0 has no Resume control). Server shutdown can kill a running write. sw resume accepts no expected question.",
+  "rationale": "",
+  "rejected": "Row quick actions; reading 2.0 files in the WebUI.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

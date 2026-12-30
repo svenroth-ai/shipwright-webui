@@ -40,14 +40,15 @@ import {
   LEAD_QUESTION_DISMISS_PREFIX,
 } from "./_lead.js";
 import { appendPhaseGates } from "./_phase-gate.js";
+import { createSwAnswerRouter, type SwAnswerRouterDeps } from "./_sw-answer.js";
 import { swInboxEntries } from "../../core/sw-inbox.js";
-import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
+import { getSharedSwStatusReader } from "../../core/sw-status-reader.js";
 import { shipwrightVersionOf } from "../../core/shipwright-version.js";
 import { appendCodexObserverNotices, appendCodexTerminalSignals } from "./_codex.js";
 import type { CodexTaskObserver } from "../../core/codex-task-observer.js";
 import type { AggregatedEntry } from "./_types.js";
 
-export interface InboxRouterDeps {
+export interface InboxRouterDeps extends Pick<SwAnswerRouterDeps, "operatorGuard" | "swRunCommands"> {
   store: SdkSessionsStore;
   watcher: SessionWatcher;
   ptyManager: {
@@ -65,12 +66,14 @@ export interface InboxRouterDeps {
   getProjectById?: (id: string) => { settings?: { shipwrightVersion?: "1.0" | "2.0" } } | undefined;
   /** With getProjectById: the 2.0 projects whose open product decisions are listed. */
   getKnownProjectIds?: () => Iterable<string>;
-  swReader?: SwStatusReader; // test seam; default: the shared 2.0 status reader
+  swReader?: SwAnswerRouterDeps["swReader"]; // test seam; default: the shared 2.0 status reader
 }
 
 export function createInboxRouter(deps: InboxRouterDeps): Hono {
   const app = new Hono();
   const { store, watcher, ptyManager, codexWatcher, assistantNotices } = deps;
+
+  const swAnswers = createSwAnswerRouter(deps); // the answers of 2.0 questions
 
   app.get("/api/external/inbox", async (c) => {
     const { entries, storeDirty } = await deriveInboxFromJsonl({
@@ -92,8 +95,12 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
     const listed = new Set(entries.map((e) => e.taskId));
     if (assistantNotices) entries.push(...assistantNotices().filter((n) => !(n.kind === "assistant_session" && n.noticeKind === "waiting" && listed.has(n.taskId))));
     if (storeDirty) await store.persist();
-    return c.json({ items: [...entries, ...swInboxEntries(deps, deps.swReader ?? getSharedSwStatusReader())] });
+    const swRows = swInboxEntries(deps, deps.swReader ?? getSharedSwStatusReader());
+    swAnswers.observe(swRows);
+    return c.json({ items: [...entries, ...swRows] });
   });
+
+  app.route("/", swAnswers.app);
 
   app.post("/api/external/inbox/:toolUseId/dismiss", async (c) => {
     const toolUseId = c.req.param("toolUseId");

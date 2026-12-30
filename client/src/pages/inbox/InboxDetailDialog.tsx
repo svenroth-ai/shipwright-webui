@@ -5,7 +5,8 @@
  * to decide lives here: the question (markdown only for the kinds that always
  * rendered it, through the XSS-safe MarkdownText; picker prompts in a mono box),
  * the option chips of an AskUserQuestion, the honesty line, "Answer in the
- * terminal" and "Open task". A lead question carries its answer form.
+ * terminal" and "Open task". A lead question and a Shipwright 2.0 question carry
+ * their answer controls.
  *
  * Mounted by InboxCard as a SIBLING of the row: a portal bubbles React events up
  * the React tree, and the row's click would reopen it.
@@ -22,6 +23,7 @@ import { capitalised, DetailFact, DetailHero, type DetailIcon } from "../../comp
 import { LeadAnswerPanel } from "./InboxCard.LeadQuestion";
 import { InboxResumeButton } from "./InboxResumeButton";
 import { InboxTerminalHonesty } from "./InboxHonesty";
+import { SwActionPanel } from "./SwActionPanel";
 import type { InboxRowModel } from "./inboxRowModel";
 import type { AskDismiss } from "./useAskDismiss";
 
@@ -107,6 +109,7 @@ export function InboxDetailDialog({ open, onOpenChange, item, itemKey, model, ta
       </dl>
 
       {item.kind === "lead_question" && <LeadAnswerPanel item={item as LeadQuestionInboxItem} itemKey={itemKey} />}
+      {item.kind === "sw_question" && <SwActionPanel item={item} itemKey={itemKey} />}
 
       {task && (
         <div className="detail-foot detail-foot--stack">

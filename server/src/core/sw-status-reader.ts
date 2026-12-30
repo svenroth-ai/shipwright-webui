@@ -94,22 +94,24 @@ function failure(output: string): string | undefined {
   }
 }
 
-/** Runs one reading `sw` command in the project folder; `what` names it in the error sentence. */
+/** Runs one `sw` command in a project or worktree folder, with `input` on stdin if given; `what` names it in the error sentence. */
 export async function runSw(
   cwd: string,
   args: readonly string[],
   what: string,
   spawn: CliChildSpawnFn,
   timeoutMs: number,
+  input?: string,
 ): Promise<string> {
   const python = process.platform === "win32" ? "python" : "python3";
   const result = await spawn(python, [...args], {
     cwd,
     timeoutMs,
+    input,
     maxChars: MAX_OUTPUT_CHARS,
     env: {
       ...process.env,
-      // Reading must leave the project alone: no __pycache__ files, no index
+      // A command leaves nothing behind it did not mean to write: no __pycache__ files, no index
       // refresh that could collide with a commit running in a worktree.
       PYTHONDONTWRITEBYTECODE: "1",
       PYTHONIOENCODING: "utf-8",
@@ -174,6 +176,11 @@ export interface SwStatusReader {
   read(projectPath: string, board?: boolean): SwSnapshot;
 }
 
+export interface SwStatusRefresher {
+  /** Reads again now, whatever the pause says (e.g. after a write through `sw`); resolves when that read finished. */
+  refresh(projectPath: string): Promise<void>;
+}
+
 export interface SwStatusPrimer {
   /**
    * Starts a read before anyone asks, e.g. at server start. It waits its turn
@@ -191,7 +198,7 @@ export interface SwStatusPrimer {
  */
 export function createSwStatusReader(
   opts: { run?: SwRun; now?: () => number; pauseMs?: number } = {},
-): SwStatusReader & SwStatusPrimer {
+): SwStatusReader & SwStatusPrimer & SwStatusRefresher {
   const run = opts.run ?? ((cwd: string) => runSwStatus(cwd));
   const now = opts.now ?? Date.now;
   const pauseMs = opts.pauseMs ?? SW_STATUS_PAUSE_MS;
@@ -229,11 +236,11 @@ export function createSwStatusReader(
     const pause = board ? Math.max(pauseMs, current.took) : Math.max(SW_STATUS_TTL_MS, 3 * current.took);
     return now() >= current.finishedAt + pause;
   };
-  const schedule = (projectPath: string, current: Entry): void => {
+  const schedule = (projectPath: string, current: Entry, forced = false): Promise<unknown> => {
     current.running = true;
     queue = queue.then(async () => {
       const started = now();
-      if (!stillWanted(current, started)) {
+      if (!forced && !stillWanted(current, started)) {
         current.running = false;
         return;
       }
@@ -247,6 +254,7 @@ export function createSwStatusReader(
       current.finishedAt = now();
       current.took = current.finishedAt - started;
     });
+    return queue;
   };
 
   return {
@@ -255,6 +263,12 @@ export function createSwStatusReader(
       current.askedAt = now();
       if (!current.running && due(current, board)) schedule(projectPath, current);
       return { status: current.status, error: current.error };
+    },
+    async refresh(projectPath) {
+      const current = entryFor(projectPath);
+      current.askedAt = now();
+      // Queued behind a running read on purpose: that one may have started before the write.
+      await schedule(projectPath, current, true);
     },
     prime(projectPath, wanted) {
       const current = entryFor(projectPath);
@@ -270,10 +284,10 @@ export function createSwStatusReader(
   };
 }
 
-let shared: (SwStatusReader & SwStatusPrimer) | null = null;
+let shared: (SwStatusReader & SwStatusPrimer & SwStatusRefresher) | null = null;
 
 /** One cache for every endpoint of this server. */
-export function getSharedSwStatusReader(): SwStatusReader & SwStatusPrimer {
+export function getSharedSwStatusReader(): SwStatusReader & SwStatusPrimer & SwStatusRefresher {
   shared ??= createSwStatusReader();
   return shared;
 }

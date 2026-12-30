@@ -1,0 +1,1 @@
+{"v":1,"id":"evt-e5c93130eab94c67","ts":"2026-12-30T04:41:58.479362+00:00","type":"grade_snapshot","session":"53534099-5e4a-4153-b713-96add39d865c","grade":"A","score":97.2,"dirty":false,"lineage":"branch","branch":"iterate/sw-inbox-actions","base":"fab75f5d9aaee7c0399972d29021a200ac382e59","run":"_branch-iterate-sw-inbox-actions"}

@@ -1,0 +1,7 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "PASS for c45d6136a: FR-01.04 AC14 and AC15 hold, no divergence. Note: the record of an answered question is in memory only.",
+ "reviewed_commit": "c45d6136a300b6a3d4704ce2864728c3e2f98766"
+}

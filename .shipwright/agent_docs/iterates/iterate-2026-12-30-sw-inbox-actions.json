@@ -1,0 +1,71 @@
+{
+  "run_id": "iterate-2026-12-30-sw-inbox-actions",
+  "date": "2026-12-30T04:41:59.344799Z",
+  "event_at": "2026-12-30T04:41:58.479362+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/sw-inbox-actions",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-30-sw-inbox-actions",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A confirmation card with decision and proposal offers Approve and records exactly the shown proposal",
+        "disposition": "tested",
+        "evidence": "_sw-answer.test.ts, sw-decide.test.ts, SwActionPanel.test.tsx PASSED"
+      },
+      {
+        "behavior": "A stop a decision answers takes the written answer, decides and resumes",
+        "disposition": "tested",
+        "evidence": "sw-decide.test.ts, SwActionPanel.test.tsx PASSED; flows/132 PASSED"
+      },
+      {
+        "behavior": "Every other stop stays read-only",
+        "disposition": "tested",
+        "evidence": "sw-inbox tests PASSED"
+      },
+      {
+        "behavior": "A changed question is refused against a fresh read",
+        "disposition": "tested",
+        "evidence": "_sw-answer.test.ts PASSED"
+      },
+      {
+        "behavior": "A failed resume locks the answer and blocks a second decision",
+        "disposition": "tested",
+        "evidence": "_sw-answer.test.ts, SwActionPanel.test.tsx PASSED"
+      },
+      {
+        "behavior": "A refusal is shown in the details and not retried",
+        "disposition": "tested",
+        "evidence": "flows/132 PASSED; SwActionPanel.test.tsx PASSED"
+      },
+      {
+        "behavior": "stdin reaches the child and a forced status read is available",
+        "disposition": "tested",
+        "evidence": "cli-child-spawn.test.ts, sw-status-reader.test.ts PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 7,
+      "tested": 7,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services",
+    "exit_code": 0,
+    "tests_run": 6,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-inbox-actions\\.shipwright\\runs\\iterate-2026-12-30-sw-inbox-actions\\surface_verification.log",
+    "timestamp": "2026-12-30T04:41:44.369Z",
+    "attempts": 1
+  }
+}
