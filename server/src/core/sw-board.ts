@@ -63,6 +63,7 @@ interface CardInput {
   date?: string | null;
   revision?: string | null;
   activityMs?: number;
+  client?: unknown;
 }
 
 function card(project: SwProject, input: CardInput): SwTaskCard {
@@ -76,7 +77,7 @@ function card(project: SwProject, input: CardInput): SwTaskCard {
     title: input.title,
     state: input.state,
     taskStateId: input.taskStateId,
-    runtime: "claude",
+    runtime: input.client === "codex" ? "codex" : "claude",
     createdAt: input.date ?? "",
     ...(input.activityMs === undefined ? {} : { lastJsonlSeenMtimeMs: input.activityMs }),
     inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 },
@@ -89,6 +90,7 @@ function card(project: SwProject, input: CardInput): SwTaskCard {
 type ExportedChange = SwChange & {
   title?: unknown;
   last_activity?: unknown;
+  client?: unknown;
   run_active?: unknown;
   question?: { question?: unknown } | null;
   confirmation?: { question?: unknown; answer?: unknown } | null;
@@ -119,7 +121,7 @@ function movedMs(change: ExportedChange | undefined): number | undefined {
 
 function changeCard(project: SwProject, change: ExportedChange): SwTaskCard {
   const title = swTitle(change);
-  const base = { key: change.id, title, note: change.reason ?? change.intent, activityMs: activityMs(change) };
+  const base = { key: change.id, title, note: change.reason ?? change.intent, activityMs: activityMs(change), client: change.client };
   const delivery = change.delivery;
   if (change.unavailable) {
     return card(project, {

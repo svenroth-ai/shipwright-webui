@@ -363,4 +363,39 @@ test.describe("1.0 services by Shipwright version", () => {
     const refused = await request.post(`/api/external/tasks/sw:${projectId}:invented-change/launch`, { data: {} });
     expect(refused.status()).toBe(409);
   });
+
+  test("answers the open question of a 2.0 change in the chat frame of its task page", async ({ page, request }) => {
+    const asks = { id: "invented-answer", question: "Which invented way?", type: "engineering", affected: ["FR-01.01"] };
+    const change = { id: "invented-change", intent: "Invented intent", next_step: "stop", client: "codex",
+      question: { question: asks.question, answer_kind: "decision", decision: asks, unavailable: null } };
+    writeFileSync(path.join(repo, "sw.py"), [
+      "import json, os, sys",
+      `change = json.loads(${JSON.stringify(JSON.stringify(change))})`,
+      "if sys.argv[1] == 'decide': open('decided', 'w').write(sys.stdin.read())",
+      "elif sys.argv[1] == 'resume': pass",
+      "elif sys.argv[1] == 'status':",
+      "    if os.path.exists('decided'): change.pop('question')",
+      "    print(json.dumps(dict(change, schema_version=1) if len(sys.argv) > 3 else dict(schema_version=1, changes=[change])))",
+      "else: print(json.dumps(dict(gradeable=False)))",
+      "",
+    ].join("\n"));
+    execFileSync("git", ["init", "-q"], { cwd: repo });
+    const settings = (await (await request.get("/api/settings")).json()) as { data: { taskView?: string } };
+    await request.put("/api/settings", { data: { taskView: "chat" } });
+    try {
+      await request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+      await page.goto(`/tasks/${encodeURIComponent(`sw:${projectId}:invented-change`)}`);
+      const card = page.getByTestId("chat-question-card");
+      await expect(card).toContainText("Which invented way?", { timeout: 30_000 });
+      await expect(card).toContainText("Codex asks");
+      await expect(page.getByTestId("chat-composer")).toHaveCount(0);
+      await page.screenshot({ path: "../.shipwright/runtime/chat-2-question.png" });
+      await page.getByTestId(`inbox-sw-answer-input-swq:${projectId}:stop:invented-change`).fill("The left way.");
+      await page.getByTestId(`inbox-sw-send-swq:${projectId}:stop:invented-change`).click();
+      await expect(card).toHaveCount(0, { timeout: 30_000 });
+      expect(JSON.parse(readFileSync(path.join(repo, "decided"), "utf8"))).toEqual({ ...asks, answer: "The left way." });
+    } finally {
+      await request.put("/api/settings", { data: { taskView: settings.data.taskView ?? "terminal" } });
+    }
+  });
 });

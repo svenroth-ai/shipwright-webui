@@ -23,6 +23,8 @@ export const SW_RUN_EXIT = "exit.json";
 /** How long a new run is watched before it counts as started. */
 export const SW_RUN_SETTLE_MS = 3_000;
 export const SW_RUN_LOG_MAX_BYTES = 256 * 1024;
+/** Written beside the log once it was emptied (`sw-runner-main.mjs`). */
+export const SW_RUN_EMPTIED = "emptied";
 /** Loop exits that are not a failure to start: delivered, review pending, one step finished. */
 export const ORDERLY_EXITS = [0, 3, 4];
 

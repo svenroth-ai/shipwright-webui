@@ -60,6 +60,11 @@ export function createSwContinue(deps: SwContinueDeps) {
   const show = (projectPath: string, change: SwChangeDetail): void => {
     (deps.adder ?? getSharedSwStatusReader()).add(projectPath, change as unknown as SwChange);
   };
+  /** Nothing was written: what was just read replaces what the task page and its chat frame hold. */
+  const stands = (projectPath: string, change: SwChangeDetail): void => {
+    (deps.changes ?? getSharedSwChangeReader()).replace(projectPath, change);
+    show(projectPath, change);
+  };
   /** After a write: the task page and the board get a fresh read, else they read again. */
   const readAgain = async (projectPath: string, changeId: string): Promise<void> => {
     const changes = deps.changes ?? getSharedSwChangeReader();
@@ -86,7 +91,7 @@ export function createSwContinue(deps: SwContinueDeps) {
     const notStarted =
       shown !== undefined && standing !== shown ? SW_STOP_CHANGED : request.onlyIfReady ? swWhyNothingStarts(read) : null;
     if (notStarted) {
-      show(project.path, read);
+      stands(project.path, read);
       return { error: notStarted };
     }
     const runs = swRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, changeId);
@@ -97,7 +102,7 @@ export function createSwContinue(deps: SwContinueDeps) {
       failed = { error: swReasonOf(err), ...(err instanceof SwResumeUnknown ? { outcomeUnknown: true } : {}) };
       // Nothing was written: what was just read is what stands.
       if (err instanceof SwNotContinued) {
-        show(project.path, read);
+        stands(project.path, read);
         return failed;
       }
     }
