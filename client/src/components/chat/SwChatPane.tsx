@@ -19,7 +19,7 @@ import { ConversationSurface } from "../common/ConversationSurface";
 import { DecisionNotes } from "../common/DecisionNotes";
 import type { ChatItem } from "../../types/chatWire";
 import { inputField } from "./chatToolSummary";
-import { ChatNoDiagramsContext } from "../external/chatMarkdown";
+import { InertContentContext } from "../external/inertContent";
 import { ChatFeed } from "./ChatFeed";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { useImagePreviews } from "./chatImages";
@@ -48,7 +48,7 @@ export function SwChatPane({ taskId, active, appearance }: Props) {
       {!data ? (
         frame.isError ? <p className="chat-empty" role="alert">{frame.error.message}</p> : <CenteredChatLoading text="Loading chat…" />
       ) : (
-        <ChatNoDiagramsContext.Provider value={true}>
+        <InertContentContext.Provider value={true}>
           <ChatFeed
             items={items}
             revision={newest}
@@ -64,7 +64,7 @@ export function SwChatPane({ taskId, active, appearance }: Props) {
             onAnswer={() => undefined}
             onPlan={() => undefined}
           />
-        </ChatNoDiagramsContext.Provider>
+        </InertContentContext.Provider>
       )}
     </ConversationSurface>
   );

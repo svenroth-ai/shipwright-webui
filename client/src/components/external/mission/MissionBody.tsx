@@ -26,6 +26,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { InertForProject } from "../inertContent";
 import { FileOpenContext } from "../FileOpenContext";
 import { useMissionFileOpen } from "../../../hooks/useMissionFileOpen";
 
@@ -85,7 +86,15 @@ interface Props {
  *  whichever rail is mounted (FR-01.68 AC5). */
 const LEGACY_RAIL_KEYS = ["req", "spec", "tests", "review", "commit"] as const;
 
-export function MissionBody({ task, transcriptContent, transcriptTruncated, onOpenDocument, phoneView, onPhoneInfo, shown = true }: Props) {
+export function MissionBody(props: Props) {
+  return (
+    <InertForProject projectId={props.task.projectId}>
+      <MissionBodyScoped {...props} />
+    </InertForProject>
+  );
+}
+
+function MissionBodyScoped({ task, transcriptContent, transcriptTruncated, onOpenDocument, phoneView, onPhoneInfo, shown = true }: Props) {
   const phone = phoneView !== undefined;
   const { view: taskView } = useTaskViewContext();
   const narrow = useIsCompactViewport();

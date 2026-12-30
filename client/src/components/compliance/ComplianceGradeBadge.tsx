@@ -10,6 +10,7 @@
  * also navigate.
  */
 
+import { InertForProject } from "../external/inertContent";
 import { useRef, useState, type ReactNode } from "react";
 
 import { LazyPart, lazyNamed } from "../common/LazyPart";
@@ -77,7 +78,7 @@ export function ComplianceGradeSlot({
     <>
       {children(trigger)}
       {everOpened && (
-        <LazyPart>
+        <InertForProject projectId={projectId}><LazyPart>
           <ComplianceDetailModal
             open={openedProjectId === projectId}
             onOpenChange={(open) => setOpenedProjectId(open ? projectId : null)}
@@ -93,7 +94,7 @@ export function ComplianceGradeSlot({
             controlVerdictMarkdown={data.controlVerdictMarkdown}
             ciSecurityMarkdown={data.ciSecurityMarkdown}
           />
-        </LazyPart>
+        </LazyPart></InertForProject>
       )}
     </>
   );

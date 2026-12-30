@@ -34,7 +34,9 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeSlug from "rehype-slug";
 import rehypeHighlight from "rehype-highlight";
 
-import { MermaidRenderer } from "./MermaidRenderer";
+import { ChatImage, ChatMermaid } from "../chatMarkdown";
+import { useInertContent } from "../inertContent";
+import { MarkdownBoundary, rehypeDepthLimit } from "../MarkdownBoundary";
 import { useAutoFitTableColumns } from "./useAutoFitTableColumns";
 import { safeDecode } from "./useDocNavigation";
 
@@ -55,6 +57,8 @@ const REHYPE_PLUGINS = [
   rehypeSlug,
   [rehypeHighlight, { detect: true, ignoreMissing: true }],
 ] as const;
+// A 2.0 document: the depth limit too, after the sanitiser and before anything that walks the tree by recursion.
+const INERT_REHYPE_PLUGINS = [...REHYPE_PLUGINS.slice(0, 2), rehypeDepthLimit, ...REHYPE_PLUGINS.slice(2)];
 
 interface Props {
   text: string;
@@ -160,7 +164,7 @@ const COMPONENTS = {
   code(props: { className?: string; children?: ReactNode; node?: unknown }) {
     const { className, children, node: _node, ...rest } = props;
     if (typeof className === "string" && /\blanguage-mermaid\b/.test(className)) {
-      return <MermaidRenderer text={childrenToString(children)} />;
+      return <ChatMermaid className={className} text={childrenToString(children)} />;
     }
     return (
       <code className={className} {...rest}>
@@ -198,17 +202,22 @@ const COMPONENTS = {
 
 export function DocumentMarkdown({ text, onDocLinkClick, scrollToFragment, resolveImageSrc, isolatedSnapshot }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const inert = useInertContent();
   const components = useMemo(
     () => ({
       ...COMPONENTS,
       img(props: { src?: string; alt?: string; node?: unknown }) {
         const { src, alt, node: _node, ...rest } = props;
         if(isolatedSnapshot) return <span>{alt || "Image omitted from this preview"}</span>;
+        // The unresolved address: the viewer follows a relative link itself.
+        if (inert) return <ChatImage src={src} alt={alt || src} />;
         const resolved = src && resolveImageSrc && isInternalDocLink(src) ? resolveImageSrc(src) : null;
         return <img src={resolved ?? src} alt={alt ?? ""} loading="lazy" {...rest} />;
       },
+      // A <picture> source loads by itself; its <img> above is the link.
+      ...(inert && { source: () => null }),
     }),
-    [resolveImageSrc,isolatedSnapshot],
+    [resolveImageSrc,isolatedSnapshot,inert],
   );
   const processed = useMemo(() => frontmatterToCodeFence(text), [text]);
 
@@ -258,13 +267,15 @@ export function DocumentMarkdown({ text, onDocLinkClick, scrollToFragment, resol
       onClick={onClick}
       onAuxClick={onClick}
     >
-      <ReactMarkdown
-        remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={REHYPE_PLUGINS as never}
-        components={components}
-      >
-        {processed}
-      </ReactMarkdown>
+      <MarkdownBoundary text={text}>
+        <ReactMarkdown
+          remarkPlugins={REMARK_PLUGINS}
+          rehypePlugins={(inert ? INERT_REHYPE_PLUGINS : REHYPE_PLUGINS) as never}
+          components={components}
+        >
+          {processed}
+        </ReactMarkdown>
+      </MarkdownBoundary>
     </div>
   );
 }
