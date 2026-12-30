@@ -109,6 +109,8 @@ export interface ChatMeta {
   /** A skill chat has an authoritative persisted draft revision, independent of its streaming turn. */
   creatorRevision?: number;
   creatorNeedsRefresh?: boolean;
+  /** Evidence from this Claude process, never a permissions grant. */
+  toolAccess?: { restricted: boolean; tools?: string[]; services?: {name:string;status:"connected"|"pending"|"failed"|"needs-auth"|"disabled"|"unknown"}[]; skills?: string[]; plugins?: string[]; last?: {name:string;outcome:"requested"|"denied"|"succeeded"|"failed"}; partial?: boolean };
   status: ChatStatus;
   model: string | null;
   mode: ChatMode | null;

@@ -2,55 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, BriefcaseBusiness, Check, ChevronDown, ChevronRight, Ellipsis, MessageSquare, Plus, PanelRight, Search, SquarePen } from "lucide-react";
+import { readDraft, saveDraft, submitted, rememberSubmitted, forgetSubmitted } from "../lib/assistantChatDraft";
+import { useAssistantChatChoices } from "../hooks/useAssistantChatChoices";
 import { ChatPane } from "../components/chat/ChatPane";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useShowOrg } from "../hooks/useShowOrg";
-import { assistantChatId, assistantChatKey, archiveAssistantChat, listAssistantChats, readAssistantChat, readAssistantChatOptions, renameAssistantChat, refreshAssistantChat, recoverAssistantChat, type AssistantChatSummary, type AssistantChatContext } from "../lib/assistantChatApi";
+import { assistantChatId, assistantChatKey, archiveAssistantChat, listAssistantChats, readAssistantChat, renameAssistantChat, refreshAssistantChat, recoverAssistantChat, type AssistantChatSummary, type AssistantChatContext } from "../lib/assistantChatApi";
 import { SegmentedControl } from "../components/common/SegmentedControl";
-import { isChatMode, type AssistantOptions } from "../types/chatWire";
 import { FormDialog } from "../components/common/FormDialog";
 import { CreatorDraftChooser } from "../components/wizard/AssistantWizard/CreatorDraftChooser";
 import { ContextEditor, ConversationWork, ConversationWorkUpdates } from "./AssistantChatWork";
 import "./assistant-chat.css";
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join("");
-const draftKey = (id: string) => `assistant-chat-draft:${id}`;
-function readDraft(id: string): string {
-  try { return sessionStorage.getItem(draftKey(id)) ?? ""; } catch { return ""; }
-}
-function saveDraft(id: string, text: string) {
-  try { if (text) sessionStorage.setItem(draftKey(id), text); else sessionStorage.removeItem(draftKey(id)); } catch { /* the current editor still retains text */ }
-}
-function submittedKey(id: string) { return `assistant-chat-submitted:${id}`; }
-function submitted(id: string): {text: string; clientId: string; assistantOptions?:AssistantOptions; images?:string[]} | undefined {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(submittedKey(id)) ?? "null");
-    if (!value || typeof value.text!=="string" || typeof value.clientId!=="string") return;
-    if (value.images!==undefined && (!Array.isArray(value.images) || !value.images.length || value.images.length>10 ||
-      !value.images.every((name:unknown)=>typeof name==="string" && /^img-\d{13}-[0-9a-f]{8}\.(png|jpg|gif|webp)$/.test(name)))) {
-      // Never submit an incomplete retry under the original id.
-      return {...value,images:["Unavailable attachment"]};
-    }
-    return value;
-  } catch { return undefined; }
-}
-function rememberSubmitted(id: string, text: string, clientId: string, assistantOptions?:AssistantOptions,images?:string[]) {
-  try {
-    sessionStorage.setItem(submittedKey(id), JSON.stringify({text,clientId,assistantOptions,images}));
-    if(assistantOptions) sessionStorage.setItem(optionKey(id),JSON.stringify(assistantOptions));
-  } catch { /* keep the current input */ }
-}
-function forgetSubmitted(id: string) {
-  try { sessionStorage.removeItem(submittedKey(id)); } catch { /* current input is still available */ }
-}
-function optionKey(id:string) { return "assistant-chat-options:" + id; }
-function savedOptions(id:string):AssistantOptions | undefined {
-  try {
-    const value=JSON.parse(sessionStorage.getItem(optionKey(id)) ?? "null");
-    if(value && typeof value.model==="string" && (value.mode==="dontAsk"||isChatMode(value.mode))) return value;
-  } catch { /* defaults come from current assistant policy */ }
-  return undefined;
-}
 function chatLink(id: string, assistantId?: string, context?: AssistantChatContext) {
   const params = new URLSearchParams();
   if (assistantId) params.set("assistant", assistantId);
@@ -89,18 +53,7 @@ export default function AssistantChatPage() {
   const chat = read.data?.conversation ?? saved;
   const assistantId = chat?.assistantId ?? requestedAssistant;
   const assistant = assistants.find(([id]) => id === assistantId)?.[1];
-  const settings = useQuery({queryKey:[...assistantChatKey,"options",assistantId],queryFn:()=>readAssistantChatOptions(assistantId!),enabled:!!assistantId && !!conversationId,retry:false});
-  const [chosen,setChosen]=useState<{conversationId:string; value:AssistantOptions}>();
-  const remembered=conversationId ? (chosen?.conversationId===conversationId ? chosen.value : savedOptions(conversationId)) ?? submitted(conversationId)?.assistantOptions : undefined;
-  const policy=settings.data;
-  const rememberedAllowed=!!remembered && !!policy && policy.models.includes(remembered.model) && policy.modes.includes(remembered.mode);
-  const selection=policy ? (rememberedAllowed ? remembered! : {model:policy.defaultModel,mode:policy.defaultMode}) : undefined;
-  const staleOptions=!!remembered && !!policy && !rememberedAllowed;
-  const unavailableOptions=!!remembered && policy===null;
-  const choices=policy && selection && conversationId ? {models:policy.models,modes:policy.modes,selection,onChange:(value:AssistantOptions)=>{
-    setChosen({conversationId,value});
-    try {sessionStorage.setItem(optionKey(conversationId),JSON.stringify(value));}catch { /* selected for this view */ }
-  }} : undefined;
+  const {settings,policy,remembered,selection,staleOptions,unavailableOptions,choices}=useAssistantChatChoices(assistantId,conversationId);
 
   useEffect(() => { if (assistantId) setExpanded(assistantId); }, [assistantId]);
   const contextId = chat?.contextId ?? params.get("context") ?? undefined;

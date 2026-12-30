@@ -46,7 +46,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void {
     spawned = { mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model ?? (e.session.hasModelSelection ? null : plan.defaultModel ?? null) };
     const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, ...spawned, extraAddDirs: central ? [dir] : [] })];
     proc = new ChatProcess(deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: deps.env() }, {
-      onLine: (line) => p.onLine(e, line),
+      onLine: (line) => { if (e.proc === proc) p.onLine(e, line); },
       onOversize: (bytes) => e.session.noteUnknown("line over the size limit", `${bytes} bytes`),
       onExit: (info) => p.onExit(e, info),
       onFault: (err) => p.onFault(e, err),
@@ -55,6 +55,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void {
     throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
   }
   e.proc = proc;
+  e.session.bindTools(false, line => proc.write(line));
   p.started(e, spawned);
   p.hints.forget(e.taskId);
   try { proc.write(e.session.requestCommands()); } catch { e.session.cancelCommands(); /* a dead child shows on the first message; the list is only a convenience (E-1) */ }

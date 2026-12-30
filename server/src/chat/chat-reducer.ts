@@ -47,6 +47,9 @@ export class CliEventReducer {
   constructor(private readonly s: ChatSession) {}
 
   handle(ev: CliEvent): SessionSignal | null {
+    // A started acknowledgement can still settle delivery while the child
+    // closes. Its buffered output must not repopulate a retired inventory.
+    if (this.s.isEnded && ev.kind !== "remote_command" && !(ev.kind === "user_replay" && !ev.toolResults.length)) return null;
     switch (ev.kind) {
       case "init": return this.onInit(ev);
       case "mode_status":
@@ -84,6 +87,7 @@ export class CliEventReducer {
     }
     // The task is bound to ONE session id (architecture rule 2): a start line with another one (after /clear, say) ends the chat (E-7).
     if (this.s.boundSessionId !== null && ev.sessionId !== this.s.boundSessionId) return { fatal: "session_switched", detail: SESSION_SWITCHED_TEXT };
+    this.s.tools.init(ev);
     this.s.setConfirmed(ev.model, ev.permissionMode, ev.sessionId);
     this.s.cmds.setTerminal(ev.terminalCommands ?? []); // the start line says which commands only work in the terminal
     this.s.st.setActivity(null); // a new turn starts without the last one's text (C-5)
@@ -103,6 +107,7 @@ export class CliEventReducer {
       if (e.blockType === "tool_use") {
         const id = e.toolUseId ?? "";
         if (id === "" || this.s.getItem(id)) return;
+        this.s.tools.call(id, e.toolName ?? "");
         this.blockItem.set(key, id);
         this.toolJson.set(id, "");
         this.s.add({ kind: "tool", id, name: e.toolName ?? "", input: {}, status: "running" });
@@ -163,6 +168,7 @@ export class CliEventReducer {
     for (const b of blocks) {
       if (b.type === "tool_use") {
         const ex = this.s.getItem(b.id);
+        if (!ex || ex.kind === "tool" && ex.status === "running") this.s.tools.call(b.id, b.name);
         if (ex) this.s.patch(b.id, { input: b.input });
         else if (b.id !== "") this.s.add({ kind: "tool", id: b.id, name: b.name, input: b.input, status: "running" });
         continue;
@@ -188,6 +194,7 @@ export class CliEventReducer {
       if (!t || t.kind !== "tool") continue;
       // Read before the result patch: the budget may stub the input of a finished call. A call that had ended (turn over, chat ended) gives nothing.
       const jobs = t.status === "running" ? pictureJobsOf({ itemId: t.id, toolUseId: t.id, name: t.name, input: t.input }, r.isError, r.images) : [];
+      if (t.status === "running") this.s.tools.result(r);
       this.s.setToolResult(t.id, r.content, r.isError);
       takePictures(this.s, jobs); // the result goes out first; the pictures follow in their own patch
     }
@@ -211,6 +218,7 @@ export class CliEventReducer {
     } else if (ev.toolName === "ExitPlanMode") {
       this.s.add({ kind: "plan", id, plan: typeof ev.input.plan === "string" ? ev.input.plan.slice(0, CHAT_LIMITS.toolResultBytes) : "", input: ev.input, state: "pending", ...mark });
     } else {
+      this.s.tools.request(id, ev.toolName, ev.toolUseId);
       this.s.add({ kind: "permission", id, toolName: ev.toolName, input: ev.input, state: "pending", ...(ev.description ? { description: ev.description } : {}), ...(ev.suggestions ? { suggestions: ev.suggestions } : {}), ...mark });
     }
   }
@@ -226,6 +234,7 @@ export class CliEventReducer {
   }
 
   private onControlResponse(ev: Extract<CliEvent, { kind: "control_response" }>): void {
+    if (this.s.tools.answer(ev)) return;
     if (this.s.msgs.takeBack.answer(ev)) return; // asked first (T-8)
     const asked = this.s.cmds.take(ev.requestId); // the command list (E-1, E-2): only a valid array inside the window counts
     if (asked !== "none") {
@@ -246,6 +255,7 @@ export class CliEventReducer {
   }
 
   private onResult(ev: Extract<CliEvent, { kind: "result" }>): void {
+    this.s.tools.finish();
     const ok = !ev.isError && ev.subtype === "success";
     for (const i of this.s.items) {
       if ((i.kind === "assistant_text" || i.kind === "thinking") && !i.done) this.s.patch(i.id, { done: true });

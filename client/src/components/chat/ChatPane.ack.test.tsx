@@ -31,7 +31,7 @@ const typeAndSend = (text: string) => {
 
 beforeEach(() => { sent.length = 0; vi.clearAllMocks(); });
 
-it.each([true,false])("recovers only the unsynced choices of this empty draft after a slow reconnect, creator %s",creator=>{
+it.each([true,false])("requires explicit resolution of unconfirmed choices after a slow reconnect, creator %s",creator=>{
   const taskId=creator ? "creator-example" : "task-example";
   const key="chat:prelaunch:"+taskId;
   sessionStorage.setItem(key,JSON.stringify({model:"haiku",mode:"plan"}));
@@ -40,11 +40,91 @@ it.each([true,false])("recovers only the unsynced choices of this empty draft af
   expect(sent).toEqual([]);
   setSock({state:state([],{meta:{...meta(),mode:"auto",model:"sonnet"}})});
   ui.rerender(<ChatPane {...props} taskId={taskId} creator={creator}/>);
+  expect(sent).toEqual([]);
+  expect(screen.getByTestId("chat-choice-unconfirmed")).toBeVisible();
+  fireEvent.change(screen.getByRole("textbox",{name:"Message Claude"}),{target:{value:"Draft retained"}});
+  expect(screen.getByRole("button",{name:"Send"})).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Apply selection"}));
   expect(sent).toEqual([{type:"set_model",model:"haiku"},{type:"set_mode",mode:"plan"}]);
   setSock({state:state([],{meta:{...meta(),mode:"plan",model:"haiku"}})});
   ui.rerender(<ChatPane {...props} taskId={taskId} creator={creator}/>);
+  expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual({model:"haiku",mode:"plan"});
+  expect(sent).toHaveLength(2);
+  expect(screen.getByRole("button",{name:"Send"})).toBeEnabled();
+  // Cold server restart loses the acknowledged in-memory preference.
+  setSock({state:state([],{meta:{...meta(),mode:"default",model:"sonnet"}})});
+  ui.rerender(<ChatPane {...props} taskId={taskId} creator={creator}/>);
+  expect(screen.getByTestId("chat-choice-unconfirmed")).toBeVisible();
+  expect(sent).toHaveLength(2);
+  expect(screen.getByRole("button",{name:"Send"})).toBeDisabled();
+  // A real matching process confirms and retires the prelaunch intent.
+  setSock({state:state([],{meta:{...meta(),sessionId:"running-session",mode:"plan",model:"haiku"}})});
+  ui.rerender(<ChatPane {...props} taskId={taskId} creator={creator}/>);
   expect(sessionStorage.getItem(key)).toBeNull();
   expect(sent).toHaveLength(2);
+});
+
+it("does not replay a stale selection onto a resumed live process",()=>{
+  const taskId="task-resumed";
+  sessionStorage.setItem("chat:prelaunch:"+taskId,JSON.stringify({mode:"auto",model:"opus"}));
+  setSock({state:state([],{meta:{...meta(),sessionId:"current",mode:"default",model:"claude-sonnet-5-6"}})});
+  render(<ChatPane {...props} taskId={taskId}/>);
+  expect(sent).toEqual([]);
+  expect(screen.queryByRole("button",{name:"Apply selection"})).toBeNull();
+  expect(screen.getByTestId("chat-chip-mode")).toHaveAccessibleName("Permission mode: Ask before edits");
+  fireEvent.change(screen.getByTestId("chat-input"),{target:{value:"Draft retained"}});
+  expect(screen.getByTestId("chat-send")).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Use current"}));
+  expect(screen.getByTestId("chat-send")).toBeEnabled();
+  expect(sent).toEqual([]);
+  expect(sessionStorage.getItem("chat:prelaunch:"+taskId)).toBeNull();
+});
+
+it("does not carry a former scope's draft or tool evidence into the new chat",()=>{
+  setSock({state:state([],{meta:{...meta(),sessionId:"first",toolAccess:{restricted:false,tools:["mcp__first__sample"]}}})});
+  const ui=render(<ChatPane {...props} taskId="first"/>);
+  fireEvent.click(screen.getByText("Tools",{exact:true}));
+  expect(screen.getByText("mcp__first__sample")).toBeVisible();
+  fireEvent.change(screen.getByTestId("chat-input"),{target:{value:"Former scope draft"}});
+  setSock({state:state([],{ready:false})});
+  ui.rerender(<ChatPane {...props} taskId="second"/>);
+  expect(screen.queryByText("mcp__first__sample")).toBeNull();
+  expect(screen.getByTestId("chat-input")).toHaveValue("");
+  expect(sent).toEqual([]);
+});
+
+it("requires the operator to resolve a saved managed choice against a resumed process",()=>{
+  const selection={model:"claude-haiku-5-5",mode:"plan" as const};
+  const onChange=vi.fn();
+  const conversation={assistantId:"editor",assistantName:"Editor",choices:{
+    models:[selection.model,"claude-sonnet-5-6"],modes:["default" as const,"plan" as const],selection,onChange,
+  }};
+  setSock({state:state([],{meta:{...meta(),sessionId:"current",model:"claude-sonnet-5-6",mode:"default"}})});
+  render(<ChatPane {...props} conversation={conversation} creatorInitialDraft="Draft retained"/>);
+  expect(screen.getByTestId("chat-managed-choice-mismatch")).toHaveTextContent("Claude confirmed Sonnet 5.6");
+  expect(screen.getByRole("button",{name:"Send"})).toBeDisabled();
+  expect(sent).toEqual([]);
+  fireEvent.click(screen.getByRole("button",{name:"Use selected"}));
+  expect(screen.getByRole("button",{name:"Send"})).toBeEnabled();
+  fireEvent.click(screen.getByRole("button",{name:"Send"}));
+  expect(sent).toEqual([expect.objectContaining({type:"send",text:"Draft retained",assistantOptions:selection})]);
+});
+
+it("returns only a completed latest reply as a focus suggestion via explicit selection",()=>{
+  const onUseSuggestion=vi.fn();
+  const reply:ChatItem={kind:"assistant_text",id:"a",text:"Check plain language.",done:true};
+  const initial=[user("u","Help me refine."),reply];
+  setSock({state:state(initial,{}, "running")});
+  const ui=render(<ChatPane {...props} onUseSuggestion={onUseSuggestion}/>);
+  expect(screen.queryByRole("button",{name:"Use reply as focus"})).toBeNull();
+  setSock({state:state(initial)});
+  ui.rerender(<ChatPane {...props} onUseSuggestion={onUseSuggestion}/>);
+  expect(onUseSuggestion).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Use reply as focus"}));
+  expect(onUseSuggestion).toHaveBeenCalledWith(reply.text);
+  setSock({state:state([...initial,user("next","Refine further")])});
+  ui.rerender(<ChatPane {...props} onUseSuggestion={onUseSuggestion}/>);
+  expect(screen.queryByRole("button",{name:"Use reply as focus"})).toBeNull();
 });
 
 describe("managed retries",()=>{

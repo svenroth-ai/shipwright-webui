@@ -138,7 +138,7 @@ available.
 
 Open **Its job > Learning focus** on any assistant. Set a priority for learning from authorized work, or clear it. It stays with the assistant across changes of skill or stage and never changes its job or permissions.
 
-**Help me refine** optionally sends your line and follow-up answers to Claude Code, with an estimated limit of USD 0.50 per explicit request. Up to three answers are accepted. The operator’s Claude account covers this outside the assistant budget. Compare the draft with the saved line, edit it, then choose **Accept and save**. Cancel discards the draft. You can always edit manually without Claude. Update Leadwright if the focus command is unavailable.
+**Help me refine** opens the regular conversation with this assistant with its usual budget, available models and permission choices. Send your question, discuss the focus, and choose **Use reply as focus** when the reply is ready. Edit the proposal and save explicitly. You can return to the conversation without saving the focus. **Use guided questions** is also available: up to three answers, an estimated cap of USD 0.50 per explicit request outside the assistant budget. You can always edit manually. Update Leadwright if the focus command is unavailable.
 
 ## Save multiple observation sessions
 

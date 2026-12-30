@@ -94,10 +94,12 @@ interface EditDialogFrameProps {
   children: ReactNode;
   footer: ReactNode;
   fit?: boolean;
+  /** Keep a long-running consultation at full phone-sheet height. */
+  fullSheet?: boolean;
 }
 
 /** The dialog shell (phone: a sheet from the bottom), with focus back to the Edit button. */
-export function EditDialogFrame({ title, testId, onClose, children, footer, fit }: EditDialogFrameProps) {
+export function EditDialogFrame({ title, testId, onClose, children, footer, fit, fullSheet }: EditDialogFrameProps) {
   useReturnFocus();
   return (
     <FormDialog ground="leadwright"
@@ -106,7 +108,7 @@ export function EditDialogFrame({ title, testId, onClose, children, footer, fit 
       testId={testId}
       title={title}
       subtitle={fit ? "" : "Saved through Leadwright."}
-      fit={fit}
+      fit={fit && !fullSheet}
       sheetClassName="lw-task-form"
       className="shared-select-fields lw-task-form fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(640px,94vw,var(--safe-w))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card,12px)] bg-[var(--color-surface,#ffffff)] shadow-[var(--shadow-modal,0_20px_60px_rgba(0,0,0,0.28))]"
       header={<DialogHeader title={title} description={fit ? "" : "Saved through Leadwright."} />}
