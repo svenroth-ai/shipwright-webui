@@ -63,6 +63,53 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
       test.use({ viewport: { width, height }, hasTouch: touch, isMobile: width === 390 });
 
       // @covers FR-01.71
+      test("A long learning stays editable across a refusal and a smaller viewport", async ({ page }, info) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        removeLeadsPath(LEADS_ROOT);
+        writeState(false);
+        const list = listView(false);
+        const words = "Explain the change and include an example for the audience. ".repeat(7).trim();
+        list.lines[0].text = `- 2026-11-01: ${words} → task-1`;
+        await page.route("**/api/org/leads/planner/learnings/list", route => route.fulfill({json:list}));
+        await page.route("**/api/org/leads/planner/learnings/edit", route => {
+          expect(route.request().postDataJSON()).toEqual({ line: 1, hash: hashOf(1), text: words + " Updated." });
+          return route.fulfill({ status: 422, json: { error: "validation" } });
+        });
+        await page.goto("/org/assistants/planner?tab=learning");
+        await page.locator(".assistant-confirmed-detail > summary").click();
+        const edit = page.getByTestId("assistant-learned-edit-1");
+        const input = page.getByTestId("assistant-learned-edit-input-1");
+        const save = page.getByTestId("assistant-learned-save-1");
+        const cancel = page.getByTestId("assistant-learned-cancel-1");
+        await edit.click();
+        await expect(input).toHaveValue(words);
+        await input.focus();
+        await expect(input).toHaveAccessibleName("Learning");
+        await expect(input).toHaveCSS("font-size", "16px");
+        expect((await input.boundingBox())!.height).toBeGreaterThan(150);
+        await page.screenshot({ animations: "disabled", path: info.outputPath("learning-editor.png") });
+        await input.fill(words + "\nUpdated.");
+        if (width === 390) {
+          await page.setViewportSize({width, height:440});
+          await expect(save).toBeInViewport({ratio:1});
+          await expect(cancel).toBeInViewport({ratio:1});
+          await expect(input).toBeInViewport({ratio:1});
+          await page.screenshot({ animations: "disabled", path: info.outputPath("learning-short.png") });
+        }
+        await save.click();
+        await expect(page.getByTestId("assistant-line-error")).toContainText("did not accept");
+        await expect(input).toHaveValue(words + "\nUpdated.");
+        if (width === 390) await expect(page.getByTestId("learning-editor").getByRole("alert")).toBeInViewport();
+        await page.screenshot({ animations: "disabled", path: info.outputPath("learning-error.png") });
+        await cancel.click();
+        await expect(input).toHaveCount(0);
+        await edit.click();
+        await expect(input).toHaveValue(words);
+        await expect(page.getByTestId("learning-editor").getByRole("alert")).toHaveCount(0);
+        await cancel.click();
+      });
+
+      // @covers FR-01.71
       test("Marking reviewed changes the list and explains where skill edits belong", async ({ page }, info) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         removeLeadsPath(LEADS_ROOT);

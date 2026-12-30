@@ -63,7 +63,7 @@ describe("AssistantLearned — Edit a line (WU 14C)", () => {
     expect(input.value).toBe("thing 2");
     // Unchanged words cannot be saved.
     expect((screen.getByTestId("assistant-learned-save-2") as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(input, { target: { value: "  better words  " } });
+    fireEvent.change(input, { target: { value: "  better \r\n\n  words  " } });
     fireEvent.click(screen.getByTestId("assistant-learned-save-2"));
 
     await waitFor(() => expect(edit).toHaveBeenCalledWith("planner", { line: 2, hash: hashOf(2), text: "better words" }));

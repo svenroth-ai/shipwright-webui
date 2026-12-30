@@ -81,13 +81,13 @@ export function DecisionLineEditor({
         ref={field}
         id={id}
         value={shownValue}
-        rows={4}
+        rows={learning ? 8 : 4}
         maxLength={Math.max(0, 2000 - activePrefix.length)}
         disabled={disabled}
         aria-describedby={hintId}
         onChange={(e) => changeWords(e.target.value)}
         data-testid={`org-decisions-proposed-edit-input-${rowKey}`}
-        className="org-control"
+        className={learning ? "org-control learning-words" : "org-control"}
       />
       <p id={hintId} className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
         Write in your own words. Save draft keeps your edits until you reload or close this tab. Save and approve logs your wording.
