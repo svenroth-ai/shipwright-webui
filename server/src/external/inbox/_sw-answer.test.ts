@@ -93,6 +93,20 @@ describe("POST /api/external/inbox/sw/:projectId/:changeId", () => {
   });
 
   // @covers FR-01.04
+  it("resumes a stop that needs no decision, and reports a refusal once", async () => {
+    const failed = { question: "Test failed repeatedly", answer_kind: "resume", unavailable: null, decision: null };
+    const resumable = { schema_version: 1, changes: [{ id: "three", question: failed }] } as unknown as SwStatus;
+    const swReader = { read: () => ({ status: resumable, error: null }), refresh: async () => {} };
+    const run = vi.fn(async () => {
+      throw new Error("not stopped");
+    });
+    const { post } = app({ swReader, swRunCommands: run });
+    const res = await post("/api/external/inbox/sw/sw/three", { type: "resume", question: "Test failed repeatedly" });
+    expect([res.status, await res.json()]).toEqual([409, { error: "not stopped" }]);
+    expect(run.mock.calls).toEqual([[dir, "three", [{ args: ["-m", "sw", "resume", "three"] }]]]);
+  });
+
+  // @covers FR-01.04
   it("never records a second decision when only resume failed", async () => {
     const run = vi.fn(async () => {
       throw new SwResumeFailed("The decision is recorded, but resuming the change failed: x");
