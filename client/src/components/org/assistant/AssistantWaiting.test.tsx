@@ -68,17 +68,20 @@ describe("Waiting for you (WU 14D)", () => {
   });
 
   // @covers FR-01.71
-  it("given a content plan waits, the planner's page shows it with the same three buttons as the Inbox; another assistant's item is not here", async () => {
+  it("given a content plan waits, the planner opens the full detail before deciding; another assistant's item is not here", async () => {
     items.mockResolvedValue({ items: [item(), item({ itemId: "item-2", assistantId: "writer", assistantName: "Content writer" })] });
     approve.mockResolvedValue({ id: "item-1", kind: "output_approval", state: "approved", result: "approved", outputStatus: "approved" });
     renderWith(<AssistantWaiting id="planner" />);
     const entry = await screen.findByTestId("inbox-assistant-item-item-1");
     expect(entry.textContent).toContain("Content plan");
     expect(screen.queryByTestId("inbox-assistant-item-item-2")).toBeNull();
+    expect(within(entry).queryByTestId("inbox-assistant-item-actions-item-1-approve")).toBeNull();
+    fireEvent.click(within(entry).getByTestId("inbox-assistant-item-title-item-1"));
+    expect(approve).not.toHaveBeenCalled();
     for (const verb of ["approve", "decline", "discuss"]) {
-      expect((within(entry).getByTestId(`inbox-assistant-item-actions-item-1-${verb}`) as HTMLButtonElement).disabled).toBe(false);
+      expect((await screen.findByTestId(`inbox-assistant-item-detail-actions-item-1-${verb}`) as HTMLButtonElement).disabled).toBe(false);
     }
-    fireEvent.click(within(entry).getByTestId("inbox-assistant-item-actions-item-1-approve"));
+    fireEvent.click(screen.getByTestId("inbox-assistant-item-detail-actions-item-1-approve"));
     await waitFor(() => expect(approve).toHaveBeenCalledWith("item-1", 1));
   });
 

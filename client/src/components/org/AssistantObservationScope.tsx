@@ -14,7 +14,7 @@ export function AssistantObservationScope({ id, stage, initialOpen = false, embe
   const current = useQuery({ queryKey: ["org-observation-scope", id], queryFn: () => fetchObservationScope(id), enabled: open, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const contents = <div className={open ? "org-form lw-form-surface lw-task-form rounded-lg p-3" : "observation-scope-rows"}>
       {!open && <div className="grid">
-        <button type="button" className="assistant-summary-row" onClick={() => setPanel("access")}><ProfileRowContent icon={MessagesSquare} title="Manage observation access" description="Sessions, projects and history" /></button>
+        <button type="button" className="assistant-summary-row" aria-label="Manage observation access" onClick={() => setPanel("access")}><ProfileRowContent icon={MessagesSquare} title="Manage observation access" description="Sessions, projects and history" /></button>
         <button type="button" className="assistant-summary-row" onClick={() => setPanel("recovery")}><ProfileRowContent icon={RotateCcw} title="Recover a Codex session" /></button>
       </div>}
       {open && current.isPending && <p role="status">Reading the assistant's access…</p>}

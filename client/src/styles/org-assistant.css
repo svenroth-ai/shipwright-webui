@@ -294,3 +294,5 @@ html[data-width="compact"] .assistant-profile-section .assistant-summary-row { m
 .assistant-profile-section .assistant-learning-archive > summary > svg { color:#67605a; }
 .assistant-profile-section .assistant-learning-archive > summary strong { font-size:14px; }
 .assistant-profile-section .assistant-learning-archive > ul { margin-top:8px; }
+
+.assistant-compact-item > .assistant-row-chevron { flex:none; }

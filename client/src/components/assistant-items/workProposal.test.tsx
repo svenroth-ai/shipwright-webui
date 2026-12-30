@@ -4,7 +4,7 @@
  * available when the command does not match.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -64,6 +64,11 @@ describe("a work proposal", () => {
   it.each(surfaces)("shows its text exactly once on %s", (_name, surface) => {
     state.items = [proposal()];
     show(surface(proposal()));
+    if (_name === "the assistant page") {
+      expect(occurrences()).toBe(0);
+      expect(screen.queryByRole("button", {name:"Approve: Start session"})).toBeNull();
+      fireEvent.click(screen.getByTestId("inbox-assistant-item-title-item-1"));
+    }
     expect(occurrences()).toBe(1);
     expect(screen.getByRole("button", { name: "Approve: Start session" })).toHaveProperty("disabled", false);
   });
@@ -73,6 +78,7 @@ describe("a work proposal", () => {
     const item = proposal({ work: "mismatch", messageText: "The command of this proposal cannot be shown." });
     state.items = [item];
     show(surface(item));
+    if (_name === "the assistant page") fireEvent.click(screen.getByTestId("inbox-assistant-item-title-item-1"));
     expect(canApprove(item)).toBe(false);
     expect(screen.getByRole("button", { name: "Approve: Start session" })).toHaveProperty("disabled", true);
     expect(occurrences()).toBe(0);

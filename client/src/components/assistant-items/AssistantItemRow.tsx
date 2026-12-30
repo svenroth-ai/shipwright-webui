@@ -7,7 +7,7 @@
  */
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ClipboardCheck, CornerDownRight, MessageSquare, X } from "lucide-react";
+import { Check, ChevronRight, ClipboardCheck, CornerDownRight, MessageSquare, X } from "lucide-react";
 
 import { useDetailHost } from "../common/detailSelection";
 import { RowCard } from "../common/RowCard";
@@ -68,6 +68,11 @@ export function AssistantItemRow({ profile = false, item, onOpen, selected = fal
       ]
     : [];
 
+  // Compact profile rows never execute a decision on content that is only visible in the detail.
+  const reviewActions: RowAction[] = hasActions(item) ? [
+    {id:"review",label:"Review",icon:<ClipboardCheck size={18}/>,onSelect:onOpen},
+    {id:"review-details",label:"Details",icon:<ChevronRight size={18}/>,onSelect:onOpen},
+  ] : [];
   return (
     <>
       {action.dialog}
@@ -77,16 +82,17 @@ export function AssistantItemRow({ profile = false, item, onOpen, selected = fal
         testId={`inbox-assistant-item-${key}`}
         className={`inbox-row is-ax${profile ? " assistant-wait-row" : ""}${pair ? " ax-pair" : ""}`}
         dataAttrs={{ "data-kind": item.kind, "data-placement": placement.kind }}
-        describedBy={describedBy}
+        describedBy={profile ? undefined : describedBy}
         selected={selected}
         onOpen={onOpen}
         menuLabel={`Actions for ${itemTitle(item)}`}
-        actions={actions}
-        leading={item.dailyWakeBrake ? ["dismiss"] : ["approve"]}
-        zone={<AssistantItemActions item={item} tone={tone} testIdBase={actionsBase} decision={decision} noteId={noteId} onDeclineOpenChange={setZoneDecline} />}
+        actions={profile ? reviewActions : actions}
+        leading={profile ? ["review"] : item.dailyWakeBrake ? ["dismiss"] : ["approve"]}
+        noMenu={profile}
+        zone={profile ? <button type="button" className="ax-btn2" onClick={onOpen}>Review</button> : <AssistantItemActions item={item} tone={tone} testIdBase={actionsBase} decision={decision} noteId={noteId} onDeclineOpenChange={setZoneDecline} />}
         main={profile ? <div className="assistant-compact-item">
           <ClipboardCheck size={18} className="assistant-row-icon" aria-hidden="true" />
-          <button type="button" className="assistant-compact-item-title" onClick={onOpen} data-nav-item data-testid={`inbox-assistant-item-title-${key}`}><strong>{item.kind === "message" && item.messageToName ? `Send to ${item.messageToName}?` : itemTitle(item)}</strong><small>{itemChip(item)} · {formatRelativeTime(item.at)}</small></button>
+          <button type="button" className="assistant-compact-item-title" onClick={onOpen} data-nav-item data-testid={`inbox-assistant-item-title-${key}`}><strong>{item.kind === "message" && item.messageToName ? `Send to ${item.messageToName}?` : itemTitle(item)}</strong><small>{itemChip(item)} · {formatRelativeTime(item.at)}</small></button><ChevronRight className="assistant-row-chevron" size={16} aria-hidden="true" />
           </div> : (
           <>
             {pair && (

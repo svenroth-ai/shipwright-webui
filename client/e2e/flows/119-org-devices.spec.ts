@@ -311,6 +311,8 @@ test.describe("org on phone, tablet and desktop", () => {
     await expect(row.locator(".swipe-act")).toHaveCount(0);
     await touchSwipe(page, row, -234);
     await expect(row.locator(".swipe-act").first()).toBeVisible();
+    await row.locator(".swipe-act").first().click();
+    await expect(page.getByTestId("inbox-assistant-item-detail-actions-item-1-approve")).toBeVisible();
     expect(writes).toEqual([]);
     await context.close();
   });
