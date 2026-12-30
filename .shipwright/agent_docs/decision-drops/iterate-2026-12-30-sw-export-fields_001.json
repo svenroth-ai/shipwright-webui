@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-30-sw-export-fields",
+  "date": "2026-12-30",
+  "section": "iterate",
+  "title": "2.0 cards and task page use the exported short name, activity, run state and PR link",
+  "context": "The status export now carries title, last_activity, run_active and delivery.pull_request_url.",
+  "decision": "Use each only where 1.0 already shows that element. An unknown run state counts as running. A change no run works on shows Idle on card, task page and campaign step.",
+  "consequences": "Work done by hand without a loop shows Idle. The pull request link appears on the task page only, as in 1.0. External review findings on a board-card PR link (1.0 has none) and on a clarify change showing In progress while a run is active (unchanged behaviour) were not adopted.",
+  "rationale": "",
+  "rejected": "A PR link on the board card; inventing a new indicator",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

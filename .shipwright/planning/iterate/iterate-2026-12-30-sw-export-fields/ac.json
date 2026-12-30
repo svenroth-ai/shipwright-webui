@@ -1,0 +1,13 @@
+{
+ "items": [
+  {
+   "kind": "add",
+   "owner_fr": "FR-01.01",
+   "new_text": "Given a project set to Shipwright 2.0, when a change is shown on the board or its task page, then its short name, last activity, running state and pull request link are those Shipwright 2.0 reports, each where 1.0 shows it, and a change that no run works on does not appear as running",
+   "files": [
+    "server/src/core/sw-board.ts",
+    "server/src/core/sw-mission.ts"
+   ]
+  }
+ ]
+}

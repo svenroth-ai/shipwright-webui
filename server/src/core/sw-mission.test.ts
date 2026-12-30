@@ -56,6 +56,28 @@ describe("the Mission view of a 2.0 change", () => {
   });
 
   // @covers FR-01.66
+  it("links the pull request the export names, and only a web address", () => {
+    const url = (pull_request_url: string) => {
+      const delivered = { ...change, delivery: { status: "delivered", pull_request: "7", pull_request_url } };
+      const commit = buildSwMissionContext("invented-change", { change: delivered, error: null }, { available: false })
+        .artifacts.find((a) => a.kind === "commit");
+      return commit?.kind === "commit" && commit.detail?.type === "commit" ? commit.detail.prUrl : undefined;
+    };
+    expect(url("https://example.invalid/r/pull/7")).toBe("https://example.invalid/r/pull/7");
+    expect(url("javascript:alert(1)")).toBeNull();
+  });
+
+  // @covers FR-01.66
+  it("does not show a change as running that no loop works on", () => {
+    const open = { ...change, next_step: "build" };
+    const shown = (run_active: boolean | null) => {
+      const context = buildSwMissionContext("invented-change", { change: { ...open, run_active }, error: null }, { available: false });
+      return [context.runLive, context.record.feed.outcome];
+    };
+    expect([shown(true), shown(null), shown(false)]).toEqual([[true, "In progress"], [true, "In progress"], [false, "Idle"]]);
+  });
+
+  // @covers FR-01.66
   it("reads the stage from the next step, or for a stopped change from its last step", () => {
     expect(swStage({ ...change, next_step: "review-plan" })).toBe("Spec");
     expect(swStage(change)).toBe("Test");
