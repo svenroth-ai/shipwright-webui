@@ -16,7 +16,8 @@ import { createPortal } from "react-dom";
 import { useTaskViewContext } from "../../contexts/TaskViewContext";
 import { ChatAppearanceContext, useSharedChatAppearance } from "../../hooks/useChatAppearance";
 import type { ExternalTask } from "../../lib/externalApi";
-import { emptyChatHint } from "../../lib/taskViewMode";
+import { emptyChatHint, SW_DRAFT_HINT } from "../../lib/taskViewMode";
+import { useIsSwDraft } from "../../hooks/useSwDraft";
 import { useActiveChatPlace, useChatSlotContainer, useChatSlotPlace, useLiveChatPlace } from "./chatSlot";
 import { useTerminalNotices } from "./TerminalNotices";
 import { FocusModeToggle } from "./FocusModeToggle";
@@ -60,6 +61,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
       if (ok && fromMission) showWorkspace();
     });
   }, [switchView, showWorkspace]);
+  const swDraft = useIsSwDraft(task);
   const notice = settingChanged && (
     <div className="chat-view-notice shrink-0 border-b border-[var(--line)] bg-[var(--inset)] px-3 py-2 text-[12px] text-[var(--ink)]" role="status" data-testid="task-view-reload-notice">
       The task view setting changed. Reload the page to apply it.
@@ -71,7 +73,7 @@ export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange
       {notice}
       <div id="task-center-panel-chat" className="relative min-h-0 flex-1" data-testid="task-detail-chat">
         <Suspense fallback={<CenteredChatLoading text="Loading chat…" />}>
-          <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} livePlace={livePlace} onUnsupported={openInTerminal} onOpenInTerminal={openInTerminal} onTaskViewStale={refreshTask} afterTerminal={justLeftTerminal} emptyHint={emptyChatHint(task, nothingSent)} />
+          <ChatPane taskId={task.taskId} taskState={task.state} active={place === "mission" ? true : active} place={place} livePlace={livePlace} onUnsupported={openInTerminal} onOpenInTerminal={openInTerminal} onTaskViewStale={refreshTask} afterTerminal={justLeftTerminal} emptyHint={swDraft ? SW_DRAFT_HINT : emptyChatHint(task, nothingSent)} />
         </Suspense>
       </div>
     </div>

@@ -72,6 +72,8 @@ export interface CommandPreviewPanelProps {
   /** Debounce the text update so rapid typing doesn't re-layout every keystroke.
    *  Matches classifyPhase's 250ms cadence. */
   debounceMs?: number;
+  /** A finished command text, shown instead of the 1.0 one built from the inputs. */
+  command?: string;
 }
 
 /** Render a single param in the same shape used by `formatParameter` on the server. */
@@ -185,6 +187,7 @@ export function CommandPreviewPanel({
   pluginDirs,
   parameters,
   debounceMs = 250,
+  command,
 }: CommandPreviewPanelProps) {
   const [debouncedInputs, setDebouncedInputs] = useState({
     title,
@@ -254,7 +257,7 @@ export function CommandPreviewPanel({
         className="font-mono text-[12px] leading-[1.7] text-inset"
         style={{ whiteSpace: "nowrap" }}
       >
-        {commandText}
+        {command ?? commandText}
       </pre>
     </div>
   );

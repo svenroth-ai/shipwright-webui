@@ -1,4 +1,4 @@
-/* "New change" of a Shipwright 2.0 project: no task, no draft, no 1.0 options. */
+/* "New change" of a Shipwright 2.0 project: Launch creates no task, Save to Backlog stores a draft, no 1.0 run options. */
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -41,11 +41,9 @@ describe("New change on 2.0", () => {
       sent = body;
       return new Response(JSON.stringify({ changeId: "a-button", taskId: "sw:p1:a-button" }), { status: 201 });
     });
-    expect(screen.queryByTestId("new-issue-save-btn")).toBeNull();
-    expect(screen.queryByText("More options")).toBeNull();
     await launch();
     await waitFor(() => expect(sent).toBeTruthy());
-    expect(JSON.parse(sent)).toEqual({ title: "A button", description: "", client: "claude", mode: "guided" });
+    expect(JSON.parse(sent)).toEqual({ title: "A button", description: "", client: "claude", mode: "guided", board: {} });
     expect(calls).toEqual(["/api/external/projects/p1/sw-changes"]);
   });
 
@@ -54,6 +52,42 @@ describe("New change on 2.0", () => {
     open(() => new Response(JSON.stringify({ error: "Commit pending changes" }), { status: 409 }));
     await launch();
     expect((await screen.findByTestId("new-issue-error")).textContent).toContain("Commit pending changes");
+  });
+});
+
+describe("Save to Backlog on 2.0", () => {
+  // @covers FR-01.01
+  it("stores a draft task with mode and board fields and asks sw nothing", async () => {
+    let sent: Record<string, unknown> = {};
+    const calls: string[] = [];
+    const base = makeFetchMock({});
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === "POST") {
+        calls.push(url);
+        if (url === "/api/external/tasks") sent = JSON.parse(String(init.body));
+      }
+      return base(input as never, init as never);
+    }) as unknown as typeof fetch;
+    const action = { ...ITERATE_ACTION, modal_fields: ["title", "description", "autonomy", "domain", "priority", "complexityHint", "tags", "blockedBy"] };
+    renderModal({ action, onToast: () => {}, projectsOverride: [SW_PROJECT], scopedProjectId: "p1" } as never);
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("new-issue-title-input"), { target: { value: "A button" } });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText("More options"));
+    });
+    expect(screen.queryByTestId("new-issue-complexity-select")).toBeNull();
+    expect(screen.getByTestId("command-preview-panel")).toBeTruthy();
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("new-issue-priority-select"), { target: { value: "P1" } });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("new-issue-save-btn"));
+    });
+    await waitFor(() => expect(sent.title).toBe("A button"));
+    expect(sent).toMatchObject({ actionId: action.id, projectId: "p1", autonomy: "guided", priority: "P1" });
+    expect(calls.filter((url) => !url.endsWith("/preview"))).toEqual(["/api/external/tasks"]);
   });
 });
 

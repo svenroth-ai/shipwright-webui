@@ -5,6 +5,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("../../hooks/useSwDraft", () => ({ useIsSwDraft: () => false }));
 vi.mock("./ViewerToggle", () => ({ ViewerToggle: () => null }));
 vi.mock("./FocusModeToggle", () => ({ FocusModeToggle: () => null }));
 vi.mock("../terminal/EmbeddedTerminal", () => ({ EmbeddedTerminal: () => <div data-testid="terminal-mock" /> }));

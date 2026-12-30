@@ -15,6 +15,7 @@
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import type { Campaign, CampaignStep, CampaignStepStatus } from "./campaign-types.js";
 import { hasSwEntry, shipwrightVersionOf } from "./shipwright-version.js";
+import { getSharedSwBoardStore, type SwBoardStore } from "./sw-board-store.js";
 import type { SwCampaign, SwCampaignMember, SwChange, SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
 import type { ProjectSettings } from "../types/project.js";
 
@@ -148,7 +149,11 @@ function noticeCard(project: SwProject, key: string, title: string, failed: bool
   });
 }
 
-export function swTaskCards(project: SwProject, snapshot: SwSnapshot): SwTaskCard[] {
+export function swTaskCards(
+  project: SwProject,
+  snapshot: SwSnapshot,
+  board: Pick<SwBoardStore, "load"> = getSharedSwBoardStore(),
+): SwTaskCard[] {
   const notices: SwTaskCard[] = [];
   if (snapshot.error) {
     // The missing-program sentence stands alone so the card shows it whole.
@@ -163,7 +168,8 @@ export function swTaskCards(project: SwProject, snapshot: SwSnapshot): SwTaskCar
   for (const campaign of status.campaigns ?? []) {
     if (campaign.reason) notices.push(noticeCard(project, `campaign:${campaign.id}`, campaign.reason, true));
   }
-  const cards = [...notices, ...status.changes.map((change) => changeCard(project, change))];
+  const kept = board.load(project.path);
+  const cards = [...notices, ...status.changes.map((change) => ({ ...changeCard(project, change), ...kept[change.id] }))];
   const { readAt } = snapshot;
   return readAt ? cards.map((c) => ({ ...c, statusReadAt: readAt })) : cards;
 }

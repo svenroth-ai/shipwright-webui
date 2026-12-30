@@ -28,6 +28,7 @@ import { Play, Terminal as TerminalIcon } from "lucide-react";
 
 import type { ExternalTask } from "../../../lib/externalApi";
 import { useLaunchTask } from "../../../hooks/useLaunchTask";
+import { useStartSwDraft } from "../../../hooks/useSwDraft";
 import { describePrewarmFailure } from "../../../lib/prewarmIssue";
 import { DROPPED_LAUNCH, useLaunchCoordinator } from "../../../contexts/LaunchCoordinatorContext";
 import { useTaskViewContext } from "../../../contexts/TaskViewContext";
@@ -81,6 +82,8 @@ export function LaunchCTA({ task, onError }: LaunchCTAProps) {
     copyResetTimer.current = setTimeout(() => setCopiedLabel(null), 1800);
   }, []);
 
+  const swDraft = useStartSwDraft(task, onError);
+
   // Clear the pending label-reset timer on unmount so it can't fire a
   // setState after the component (and, in tests, the jsdom window) is gone.
   useEffect(() => {
@@ -95,6 +98,7 @@ export function LaunchCTA({ task, onError }: LaunchCTAProps) {
   // upgrade is authoritative pty creation. Decoupling means dispatch
   // fires immediately even if prewarm hangs.
   const handleLaunch = useCallback(async () => {
+    if (swDraft.isDraft) return void swDraft.start(); // sw starts it; there is no session to launch
     if (deciding) return; // neither the prewarm spawn nor the launch request
     onError(null);
     if (launchMut.isPending || coord.pendingLaunch) return;
@@ -114,13 +118,13 @@ export function LaunchCTA({ task, onError }: LaunchCTAProps) {
     } catch (err) {
       onError(launchErrorText(err));
     }
-  }, [launchMut, task.taskId, flashCopied, coord, onError, deciding, asChat, taskView]);
+  }, [launchMut, task.taskId, flashCopied, coord, onError, deciding, asChat, taskView, swDraft]);
 
   return (
     <button
       type="button"
       onClick={() => void handleLaunch()}
-      disabled={deciding || launchMut.isPending || coord.pendingLaunch !== null}
+      disabled={deciding || swDraft.starting || launchMut.isPending || coord.pendingLaunch !== null}
       className="sw-btn inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button,8px)] px-2.5 py-1 text-[12px] font-semibold text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed disabled:saturate-50 md:min-h-0 md:gap-2 md:px-4 md:py-1.5 md:text-[13px]"
       style={{ background: "var(--btn-primary-bg)" }}
       onMouseEnter={(ev) => {
@@ -134,7 +138,9 @@ export function LaunchCTA({ task, onError }: LaunchCTAProps) {
       aria-label={asChat ? "Start - begin this task in the chat" : "Launch — auto-execute in embedded terminal"}
     >
       {asChat ? <Play size={14} /> : <TerminalIcon size={14} />}
-      {launchMut.isPending
+      {swDraft.starting
+        ? "Starting…"
+        : launchMut.isPending
         ? asChat ? "Starting…" : "Preparing…"
         : asChat
         ? "Start"

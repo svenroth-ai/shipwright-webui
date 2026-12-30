@@ -59,6 +59,7 @@ import { promptAdmission, awaitModelProof, budgetReceiptPath, checkModelProof, l
 import { dispatchInitialPrompt } from "./initial-prompt.js";
 import { startCallerOf } from "./start-auth.js";
 import { PtyCreateRefusedError, PtyStrandedError } from "../../terminal/pty-create-gate.js";
+import { SW_DRAFT_REFUSAL } from "../../core/sw-draft.js";
 import { chatSessionRefusal } from "../../chat/chat-registry.js";
 import { isChatGateReason } from "../../terminal/pty-gate-compose.js";
 
@@ -90,6 +91,8 @@ export interface StartRouteDeps {
   specFs?: LaunchSpecFsDeps;
   now?: () => Date;
   modelProofWaitMs?: number;
+  /** A saved 2.0 draft (core/sw-draft.ts) starts only through `sw start`. */
+  isSwDraft?: (task: ExternalTask) => boolean;
 }
 
 export function createStartRouter(deps: StartRouteDeps): Hono {
@@ -142,6 +145,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       const task = (await deps.store.refreshRowFromDisk(taskId)) ?? deps.store.get(taskId);
       if (task === undefined) return c.json({ error: "task_not_found" }, 404);
       if (task.state === "done") return c.json({ error: "launch_invalid_state", state: task.state }, 409);
+      if (deps.isSwDraft?.(task)) return c.json({ error: "shipwright_2_project", message: SW_DRAFT_REFUSAL }, 409);
       // A wake is started only by the daemon, which owns the daily brake; the operator joins a running wake in its terminal.
       if (caller === "operator" && task.leadTaskKind === "wake") return c.json({ error: "wake_start_daemon_only" }, 409);
       const claimedBy = task.claimedBy;

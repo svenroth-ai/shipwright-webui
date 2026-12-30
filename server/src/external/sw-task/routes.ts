@@ -25,7 +25,7 @@ import { getSharedSwStatusReader, type SwStatusReader, type SwStatusRefresher } 
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { CliChildSpawnFn } from "../../core/cli-child-spawn.js";
-import { createSwStartRouter } from "../sw-start/routes.js";
+import { createSwStartRouter, type SwStartRouterDeps } from "../sw-start/routes.js";
 
 const SW_UNREAD_MS = 5 * 60_000;
 
@@ -45,6 +45,7 @@ export interface SwTaskRouterDeps {
   startRun?: SwStartRun;
   refresher?: Pick<SwStatusRefresher, "refresh">;
   hasEntry?: (projectPath: string) => boolean;
+  drafts?: SwStartRouterDeps["drafts"];
 }
 
 /** `sw:<project>:<change>`; a key starting with ":" is a notice card, not a change. */
@@ -153,6 +154,6 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
   // "New change": the one write a 2.0 project has here; it is not a task route.
   const { getProjectById, spawn, startRun, refresher, changes } = deps;
   const markUnread = (projectId: string, changeId: string) => void unread.set(`${projectId}:${changeId}`, Date.now() + SW_UNREAD_MS);
-  app.route("/", createSwStartRouter({ getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir, stops, spawn, startRun, refresher, changes, unread: markUnread }));
+  app.route("/", createSwStartRouter({ getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir, stops, spawn, startRun, refresher, changes, drafts: deps.drafts, unread: markUnread }));
   return app;
 }

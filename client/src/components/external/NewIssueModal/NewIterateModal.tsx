@@ -24,6 +24,7 @@ import {
 } from "./modelTierOverrideSchema";
 import { MoreOptionsDisclosure } from "./MoreOptionsDisclosure";
 import { paramsToPreview } from "./paramHelpers";
+import { SwCommandPreview } from "./SwCommandPreview";
 import {
   AdvancedParamsFragment,
   RequiredParamsFragment,
@@ -84,12 +85,12 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
         setAdvancedOpen={form.setAdvancedOpen}
       />
 
-      {/* Its models, parameters and command preview are those of 1.0; 2.0 reads the project's own configuration. */}
-      {form.selectedProject?.settings?.shipwrightVersion !== "2.0" && (
+      {/* 2.0: board fields and its own command; models and parameters are those of 1.0. */}
       <MoreOptionsDisclosure
         open={form.moreOptionsOpen}
         onToggle={() => form.setMoreOptionsOpen((v) => !v)}
       >
+        {!form.swChange && (
         <ModelTierOverrideFields
           fields={modelOverrideFields}
           projectId={form.selectedProject?.id}
@@ -99,6 +100,7 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
           runtime={form.runtime}
           codexIntegrationMode={form.codexIntegrationMode}
         />
+        )}
         <LeadwrightFieldsFragment
           showLeadDomain={form.showLeadDomain}
           showLeadPriority={form.showLeadPriority}
@@ -116,6 +118,7 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
           leadBlockedByRaw={form.leadBlockedByRaw}
           setLeadBlockedByRaw={form.setLeadBlockedByRaw}
         />
+        {form.swChange ? <SwCommandPreview form={form} /> : (<>
         <AdvancedParamsFragment
           requiredFields={form.requiredFields}
           advancedFields={remainingAdvancedFields}
@@ -147,8 +150,8 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
             )}
           />
         </FieldLabel>
+        </>)}
       </MoreOptionsDisclosure>
-      )}
     </>
   );
 }

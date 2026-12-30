@@ -227,6 +227,7 @@ export const CHAT_ERROR_CODES = [
   "task_view_terminal",
   "view_switching",
   "chat_view",
+  "sw_draft",
   "view_switch_needs_confirm",
   "chat_still_running",
   "terminal_still_running",
