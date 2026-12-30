@@ -90,9 +90,13 @@ export function ChatPane(props: ChatPaneProps) {
 /** The appearance of this chat: the page's one resolution when it provides it, otherwise its own (E-2, E-3). */
 function ChatPaneBody(props: ChatPaneProps) {
   const appearance = useSharedChatAppearance();
+  // A mount that changes to another scope must not retain the former
+  // socket, permission requests, tool evidence or unsent draft.
+  const sessionScope = JSON.stringify([props.taskId,props.creator===true,props.conversation?.assistantId,
+    props.conversation?.contextId,props.conversation?.contextRevision]);
   return (
     <ChatAppearanceContext.Provider value={appearance}>
-      {isSwTaskId(props.taskId) ? <SwChatPane key={props.taskId} taskId={props.taskId} active={props.active} appearance={appearance} /> : <ChatPaneInner {...props} appearance={appearance} />}
+      {isSwTaskId(props.taskId) ? <SwChatPane key={props.taskId} taskId={props.taskId} active={props.active} appearance={appearance} /> : <ChatPaneInner key={sessionScope} {...props} appearance={appearance} />}
     </ChatAppearanceContext.Provider>
   );
 }

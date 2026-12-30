@@ -80,6 +80,19 @@ it("does not replay a stale selection onto a resumed live process",()=>{
   expect(sessionStorage.getItem("chat:prelaunch:"+taskId)).toBeNull();
 });
 
+it("does not carry a former scope's draft or tool evidence into the new chat",()=>{
+  setSock({state:state([],{meta:{...meta(),sessionId:"first",toolAccess:{restricted:false,tools:["mcp__first__sample"]}}})});
+  const ui=render(<ChatPane {...props} taskId="first"/>);
+  fireEvent.click(screen.getByText("Tools",{exact:true}));
+  expect(screen.getByText("mcp__first__sample")).toBeVisible();
+  fireEvent.change(screen.getByTestId("chat-input"),{target:{value:"Former scope draft"}});
+  setSock({state:state([],{ready:false})});
+  ui.rerender(<ChatPane {...props} taskId="second"/>);
+  expect(screen.queryByText("mcp__first__sample")).toBeNull();
+  expect(screen.getByTestId("chat-input")).toHaveValue("");
+  expect(sent).toEqual([]);
+});
+
 it("requires the operator to resolve a saved managed choice against a resumed process",()=>{
   const selection={model:"claude-haiku-5-5",mode:"plan" as const};
   const onChange=vi.fn();

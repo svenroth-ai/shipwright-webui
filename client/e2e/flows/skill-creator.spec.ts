@@ -374,6 +374,7 @@ for (const [width, height, touch] of sizes) {
       await expect(reviewed).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await learningSection.scrollIntoViewIfNeeded();
       await page.screenshot({path:info.outputPath("current-learnings.png"), animations:"disabled"});
+      await learningSection.locator("details.assistant-learning-tools > summary").click();
       await page.getByRole("button", { name: "Create a skill from learnings" }).click();
       const dialog = page.getByTestId("learning-skill");
       const choice = dialog.getByRole("checkbox", { name: lesson });

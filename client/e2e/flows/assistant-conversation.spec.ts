@@ -191,6 +191,14 @@ for(const [width,height] of sizes){
     await expect(tools.getByText(/Call failed/)).toBeInViewport();
     await tools.getByRole("region",{name:"Service connections"}).scrollIntoViewIfNeeded();
     await page.screenshot({path:info.outputPath("session-tools-expanded.png")});
+    if (width <= 390) {
+      await page.setViewportSize({width,height:480});
+      await page.getByTestId("chat-input").focus();
+      await expect(page.getByTestId("chat-input")).toBeInViewport();
+      await expect(tools.getByText("Tools",{exact:true})).toBeInViewport();
+      await page.screenshot({path:info.outputPath("session-tools-short.png")});
+      await page.setViewportSize({width,height});
+    }
     expect(decisions).toEqual([]);
     reconnect=true;
     await page.reload();
@@ -246,6 +254,14 @@ for(const [width,height] of sizes){
     await expect(advice.getByTestId("chat-input")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
     await expect(advice.getByRole("button",{name:"Use reply as focus"})).toBeInViewport();
     await page.screenshot({path:info.outputPath("focus-conversation.png")});
+    if (width <= 390) {
+      await page.setViewportSize({width,height:480});
+      await advice.getByTestId("chat-input").focus();
+      await expect(advice.getByTestId("chat-input")).toBeInViewport();
+      await expect(advice.getByRole("button",{name:"Back to focus"})).toBeInViewport();
+      await page.screenshot({path:info.outputPath("focus-short.png")});
+      await page.setViewportSize({width,height});
+    }
     await advice.getByRole("button",{name:"Back to focus"}).click();
     await page.getByRole("button",{name:"Help me refine"}).click();
     await expect(advice.getByText("Notice how I shorten form labels.")).toBeVisible();
