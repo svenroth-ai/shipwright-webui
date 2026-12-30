@@ -106,6 +106,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
             description: input.description.trim(),
             client: input.runtime,
             mode: input.autonomy,
+            findingId: input.fixNowForTriageId, // "Fix now": the server keeps which change it became
           });
           void qc.invalidateQueries({ queryKey: ["external-tasks"] });
           input.onTaskCreated?.();

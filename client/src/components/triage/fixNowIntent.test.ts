@@ -184,3 +184,13 @@ describe("buildFixNowIntent", () => {
     expect(result.intent.projectId).toBe("proj-abc");
   });
 });
+
+describe("Fix now on a Shipwright 2.0 finding", () => {
+  // @covers FR-01.01
+  it("prefills title and description with location and source, and no empty priority", () => {
+    const item = { id: "0123456789abcdef0123", title: "Slow start", detail: "Location: a.py", source: "local", sw: "finding", suggestedPriority: "", suggestedDomain: "" } as unknown as TriageItem;
+    const result = buildFixNowIntent(item, catalog, "p1");
+    expect(result).toMatchObject({ kind: "ok", intent: { initialTitle: "Fix for Slow start", initialDescription: "Location: a.py\nSource: local" } });
+    if (result.kind === "ok") expect([result.intent.initialPriority, result.intent.initialDomain]).toEqual([undefined, undefined]);
+  });
+});

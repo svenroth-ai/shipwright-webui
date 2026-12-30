@@ -86,3 +86,20 @@ describe("what a 2.0 dialog asks for", () => {
     await waitFor(() => expect(sent).toBeTruthy());
   });
 });
+
+describe("Fix now in a 2.0 project", () => {
+  // @covers FR-01.01
+  it("sends the finding with the start", async () => {
+    let sent = "";
+    const base = makeFetchMock({});
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes("/sw-changes")) return base(input as never, init as never);
+      sent = String(init?.body);
+      return new Response(JSON.stringify({ error: "no" }), { status: 409 });
+    }) as unknown as typeof fetch;
+    renderModal({ action: ITERATE_ACTION, onToast: () => {}, projectsOverride: [SW_PROJECT], initialProjectId: "p1", fixNowForTriageId: "0123456789abcdef0123" } as never);
+    await launch();
+    await waitFor(() => expect(sent).toBeTruthy());
+    expect(JSON.parse(sent).findingId).toBe("0123456789abcdef0123");
+  });
+});

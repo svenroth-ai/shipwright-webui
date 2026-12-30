@@ -1,7 +1,7 @@
 /** "New change" of a Shipwright 2.0 project: the server runs `sw start` and `sw loop`. */
 export async function startSwChange(
   projectId: string,
-  change: { title: string; description: string; client: "claude" | "codex"; mode: "autonomous" | "guided" },
+  change: { title: string; description: string; client: "claude" | "codex"; mode: "autonomous" | "guided"; findingId?: string },
 ): Promise<{ changeId: string; taskId: string }> {
   const res = await fetch(`/api/external/projects/${encodeURIComponent(projectId)}/sw-changes`, {
     method: "POST",

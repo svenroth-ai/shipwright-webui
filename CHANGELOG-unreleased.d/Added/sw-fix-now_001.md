@@ -1,0 +1,1 @@
+- Shipwright 2.0: "Fix now" on a finding in Triage opens the New Change dialog with the finding filled in. The row then shows the change that took it up, until the change is delivered or the finding is closed.

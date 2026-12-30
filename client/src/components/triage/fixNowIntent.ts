@@ -88,10 +88,11 @@ export function buildFixNowIntent(
       action,
       projectId,
       initialTitle: `Fix for ${item.title}`,
-      initialDescription: item.detail,
+      // A 2.0 finding's detail names its location; its source is added here.
+      initialDescription: item.sw ? [item.detail, `Source: ${item.source}`].filter(Boolean).join("\n") : item.detail,
       initialPhaseId: asTask ? "security" : undefined,
-      initialPriority: item.suggestedPriority,
-      initialDomain: item.suggestedDomain,
+      initialPriority: item.suggestedPriority || undefined,
+      initialDomain: item.suggestedDomain || undefined,
       triageItemId: item.id,
     },
   };

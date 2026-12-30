@@ -14,6 +14,7 @@ import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
 import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { continueSwChange, SwNotContinued } from "../../core/sw-continue.js";
+import { sharedSwFindingLinks, SW_FINDING_ID_RE, type SwFindingLinks } from "../../core/sw-finding-links.js";
 import { sharedSwStopRequests, stopSwRun, SwNotStopped, type SwStopRequests } from "../../core/sw-stop.js";
 import { swRunFolder, swNewestRun } from "../../core/sw-last-run.js";
 import { parseSwStartRequest, startSwChange, swChangeId, SwRunFailed, SwStartUnknown, type SwStartDeps } from "../../core/sw-start.js";
@@ -28,6 +29,9 @@ export interface SwStartRouterDeps extends SwStartDeps {
   changes?: Pick<SwChangeReader, "expire" | "replace">;
   dataDir?: string;
   hasEntry?: (projectPath: string) => boolean;
+  links?: Pick<SwFindingLinks, "link">;
+  /** A new change that could not be read at once. */
+  unread?: (projectId: string, changeId: string) => void;
 }
 
 export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
@@ -51,7 +55,8 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     const project = deps.getProjectById?.(c.req.param("id"));
     if (!project?.path || !isSwProject(project)) return c.json({ error: "Not a Shipwright 2.0 project" }, 404);
     if (!(deps.hasEntry ?? hasSwEntry)(project.path)) return c.json({ error: SW_MISSING_REASON }, 409);
-    const request = parseSwStartRequest(await c.req.json().catch(() => null));
+    const body = (await c.req.json().catch(() => null)) as { findingId?: unknown } | null;
+    const request = parseSwStartRequest(body);
     if (!request) return c.json({ error: "Give a title, and keep title and description short." }, 400);
     const changeId = swChangeId(request.title);
     if (!changeId) return c.json({ error: "Give the change a title with letters or digits." }, 400);
@@ -70,10 +75,16 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
         failure = error;
       }
       // The change exists from here on (or may, after a cut-off start), whatever its run does.
+      // "Fix now": the finding it was started from is remembered here, not in 2.0.
+      const finding = body?.findingId;
+      if (typeof finding === "string" && SW_FINDING_ID_RE.test(finding)) {
+        (deps.links ?? sharedSwFindingLinks).link(project.id, finding, changeId);
+      }
       try {
         show(project.path, await readChange(project.path, changeId));
       } catch {
-        // The next full read shows it.
+        // The next full read shows it; until then its task page waits.
+        deps.unread?.(project.id, changeId);
       }
       if (failure) return c.json({ error: failure, changeId }, 409);
       return c.json({ changeId, taskId: `sw:${project.id}:${changeId}` }, 201);

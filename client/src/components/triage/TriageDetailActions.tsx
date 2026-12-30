@@ -60,7 +60,7 @@ export function TriageDetailActions({
     <button
       type="button"
       onClick={onFixNow}
-      disabled={fixNowLoading || sw !== undefined}
+      disabled={fixNowLoading}
       className={fixNowSecondary ? DLG_SECONDARY : DLG_PRIMARY}
       data-testid="triage-fix-now"
     >

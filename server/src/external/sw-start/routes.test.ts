@@ -234,3 +234,41 @@ describe("Stop run and Resume sent together", () => {
     expect(spawn.mock.calls.filter(([, args]) => (args as string[]).some((a) => a === "stop" || a === "resume" || a === "loop"))).toHaveLength(1);
   });
 });
+
+describe("a start from a finding, and a new change that cannot be read", () => {
+  const post = (router: ReturnType<typeof createSwStartRouter>, body: object) =>
+    router.request("/api/external/projects/p1/sw-changes", { method: "POST", body: JSON.stringify(body) });
+  const make = (readable: boolean, refused = false) => {
+    const links = { link: vi.fn() };
+    const unread = vi.fn();
+    const spawn = vi.fn<CliChildSpawnFn>(async (command, args) => {
+      if (command === "git") return answer("worktree /p/w\nbranch refs/heads/change/a-button\n");
+      if (args.includes("start")) return refused ? answer('{"step": "stop", "reason": "Commit pending changes"}', 2) : answer("");
+      return readable ? answer(JSON.stringify({ ...change, steps: [], reviews: [] })) : answer("broken", 1);
+    });
+    const router = createSwStartRouter({
+      getProjectById: () => project as never, spawn, startRun: async () => ({ error: null }), links, unread,
+      adder: { add: vi.fn() }, dataDir: "/data", hasEntry: () => true,
+    });
+    return { router, links, unread };
+  };
+  const body = { title: "A button", client: "codex", mode: "guided", findingId: "F-1" };
+
+  // @covers FR-01.01
+  it("remembers which change the finding became", async () => {
+    const { router, links, unread } = make(true);
+    expect((await post(router, body)).status).toBe(201);
+    expect(links.link).toHaveBeenCalledWith("p1", "F-1", "a-button");
+    expect(unread).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.01
+  it("remembers nothing when sw refuses, and reports a change it cannot read", async () => {
+    const refused = make(true, true);
+    expect((await post(refused.router, body)).status).toBe(409);
+    expect(refused.links.link).not.toHaveBeenCalled();
+    const blind = make(false);
+    expect((await post(blind.router, body)).status).toBe(201);
+    expect(blind.unread).toHaveBeenCalledWith("p1", "a-button");
+  });
+});

@@ -5,6 +5,7 @@
 import { Hono, type Context, type Next } from "hono";
 
 import { isSwProject as isSw, readSwSnapshot, type SwProject } from "../core/sw-board.js";
+import { sharedSwFindingLinks, type SwFindingLinks } from "../core/sw-finding-links.js";
 import { getSharedSwStatusReader, type SwStatusReader } from "../core/sw-status-reader.js";
 import { SW_READ_ONLY_REASON, swFindings, swTriageList } from "../core/sw-triage.js";
 
@@ -18,6 +19,7 @@ interface Deps {
   getProjectById: (id: string) => Meta | undefined;
   getAllProjects: () => Meta[];
   swReader?: SwStatusReader;
+  swLinks?: SwFindingLinks;
 }
 
 const snapshot = (deps: Deps, project: Meta) =>
@@ -29,9 +31,14 @@ export function triageApp(deps: Deps): Hono {
   const gate = async (c: Context, next: Next) => {
     const projectId = c.req.param("projectId") ?? "";
     const project = deps.getProjectById(projectId);
-    if (!project || !isSwProject(project)) return next();
+    const links = deps.swLinks ?? sharedSwFindingLinks;
+    if (!project || !isSwProject(project)) {
+      if (project && c.req.method === "GET") links.reconcile(projectId, false);
+      return next();
+    }
     if (c.req.method !== "GET") return c.json({ error: "shipwright_2_project", projectId }, 409);
     const read = snapshot(deps, project);
+    links.reconcile(projectId, true, read);
     const items = swTriageList(read);
     // The existing "writing unavailable" state disables the actions; "checking" makes the client ask again soon.
     const write = { available: false, checking: !read.status && !read.error, reason: SW_READ_ONLY_REASON };

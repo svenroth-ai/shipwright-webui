@@ -5,24 +5,26 @@
  * polls, the per-card callers just read the cache.
  */
 
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { listTasks, type ExternalTask } from "../lib/externalApi";
 import { buildTaskLinks } from "../lib/triageTaskLinks";
+import { useWithSwCards } from "./useSwCards";
 
 const POLL_MS = 5_000;
-const EMPTY: Map<string, ExternalTask> = new Map();
 
 export function useTriageTaskLinks(poll = false): Map<string, ExternalTask> {
-  const q = useQuery<ExternalTask[], Error, Map<string, ExternalTask>>({
+  const q = useQuery<ExternalTask[], Error>({
     queryKey: ["external-tasks", null] as const,
     queryFn: () => listTasks({ projectId: null }),
-    select: buildTaskLinks,
     refetchInterval: poll ? POLL_MS : false,
     refetchIntervalInBackground: false,
     // Card-level readers must not refetch the whole list on every mount; the
     // polling page owns freshness (a cold cache still fetches once).
     refetchOnMount: poll,
   });
-  return q.data ?? EMPTY;
+  // A 2.0 change is no stored task: the one started by "Fix now" is among the board's 2.0 cards.
+  const tasks = useWithSwCards(q.data);
+  return useMemo(() => buildTaskLinks(tasks), [tasks]);
 }

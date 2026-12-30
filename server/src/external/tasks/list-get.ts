@@ -15,6 +15,7 @@ import type { Hono } from "hono";
 import { SessionWatcher } from "../../core/session-watcher.js";
 import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { swCardsFor, type SwProject } from "../../core/sw-board.js";
+import { sharedSwFindingLinks } from "../../core/sw-finding-links.js";
 import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
 import {
   withLiveJsonlMtime,
@@ -47,7 +48,8 @@ export function registerTasksListGet(
     // for them (`?changes=only`), so every other consumer is unaffected.
     if (c.req.query("changes") === "only") {
       const projects = (deps.listProjects?.() ?? []).filter((p) => !filter || p.id === filter);
-      return sendListJson(c, { tasks: swCardsFor(projects, deps.swReader ?? getSharedSwStatusReader()) });
+      const reader = deps.swReader ?? getSharedSwStatusReader();
+      return sendListJson(c, { tasks: sharedSwFindingLinks.decorate(projects, swCardsFor(projects, reader), reader) });
     }
     // iterate-2026-08-16-v1-lead-fields-tag-filter — optional exact-match
     // ?tag=<value> filter (leadwright triage-v1-v4a.md FR-04.09: a cheap
