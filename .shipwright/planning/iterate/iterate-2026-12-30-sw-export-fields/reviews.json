@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-30-sw-export-fields",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T08:41:50.692367+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T08:41:54.138548+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T08:41:52.202552+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "77f1ee96739cb55b8c0fa04745c54a417cf23cba",
+      "reviewer_notes": "Final verdict approved, nothing open. First round found two medium issues (feed heading still In progress; campaign step still running) and one low (file header), all fixed.",
+      "payload_sha256": "9d56ab3ad8cba3f21255d46e918f36ae559d78ea5631d63abb6bbb6939a4e5f3",
+      "payload_reviewed_commit": "77f1ee96739cb55b8c0fa04745c54a417cf23cba"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T08:41:53.270432+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/core/sw-mission.ts",
+          "line": 146,
+          "finding": "The pull request URL is exposed only through the Mission commit artifact. The board card mapping never consumes `delivery.pull_request_url`, leaving the board portion of the acceptance criterion incomplete.",
+          "suggestion": "Populate the existing board PR link field from the exported URL and test both views.",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/core/sw-mission.ts",
+          "line": 192,
+          "finding": "Running-state logic differs between the board and Mission view. A change with `next_step: \"clarify\"` and `run_active: true` appears idle and waiting on the board but running in Mission.",
+          "suggestion": "Share the running-state calculation between both views and test conflicting next-step and run-state combinations.",
+          "source": "external-review"
+        },
+        {
+          "severity": "low",
+          "category": "test",
+          "file": "server/src/core/sw-mission.test.ts",
+          "line": 59,
+          "finding": "The added tests verify synthesized data objects but never exercise the status reader or rendered board and task-page fields. They would pass if the exported fields were discarded during ingestion or ignored by the UI.",
+          "suggestion": "Add integration coverage verifying the exported values reach their respective display locations.",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-30T08:41:52.722961+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] ### Findings\n\n1. **Category:** spec  \n   **Severity:** medium  \n   **File:** `server/src/core/sw-mission.ts:146`  \n   **Finding:** The pull request URL is exposed only through the Mission commit artifact. The board card mapping never consumes `delivery.pull_request_url`, leaving the board portion of the acceptance criterion incomplete.  \n   **Suggestion:** Populate the existing board PR link field from the exported URL and test both views.\n\n2. **Category:** bug  \n   **Severity:** medium  \n   **File:** `server/src/core/sw-mission.ts:192`  \n   **Finding:** Running-state logic differs between the board and Mission view. A change with `next_step: \"clarify\"` and `run_active: true` appears idle and waiting on the board but running in Mission.  \n   **Suggestion:** Share the running-state calculation between both views and test conflicting next-step and run-state combinations.\n\n3. **Category:** test  \n   **Severity:** low  \n   **File:** `server/src/core/sw-mission.test.ts:59`  \n   **Finding:** The added tests verify synthesized data objects but never exercise the status reader or rendered board and task-page fields. They would pass if the exported fields were discarded during ingestion or ignored by the UI.  \n   **Suggestion:** Add integration coverage verifying the exported values reach their respective display locations.\n\n### Overall assessment\n\n**Ship-with-fixes.** The core field mappings are reasonable, but PR link coverage and running-state consistency require attention before the acceptance criterion is fully satisfied.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T08:41:51.614550+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "77f1ee96739cb55b8c0fa04745c54a417cf23cba",
+      "payload_sha256": "bba4af7788e3bfa98556a2e75d735cdd60f12784a4e0063168d163bc3b60cae9",
+      "payload_reviewed_commit": "77f1ee96739cb55b8c0fa04745c54a417cf23cba"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T08:41:54.777425+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T08:41:55.436360+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

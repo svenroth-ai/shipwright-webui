@@ -1,0 +1,6 @@
+{
+ "section": "iterate-2026-12-30-sw-export-fields",
+ "review": [],
+ "notes": "Final verdict approved, nothing open. First round found two medium issues (feed heading still In progress; campaign step still running) and one low (file header), all fixed.",
+ "reviewed_commit": "77f1ee96739cb55b8c0fa04745c54a417cf23cba"
+}
