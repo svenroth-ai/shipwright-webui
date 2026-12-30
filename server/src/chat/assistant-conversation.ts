@@ -62,6 +62,10 @@ export class AssistantConversationRuntime {
   }
   token(key:string):string|undefined { return this.bindings.get(key)?.token; }
   has(key: string): boolean { return this.bindings.has(key); }
+  invalidateRevision(id:string):void {
+    const binding=this.bindings.get(conversationKey(id));
+    if (binding?.read) binding.read.guardedResume=false;
+  }
   acceptedText(key:string,turnId:string):string|undefined { return this.bindings.get(key)?.read?.turns.find(turn=>turn.turnId===turnId)?.text; }
   history(key:string):{items:ChatItem[];older?:{before:number;token:string}} {
     const read=this.bindings.get(key)?.read;
@@ -77,7 +81,13 @@ export class AssistantConversationRuntime {
   async begin(key: string, turnId: string, text: string, ownPid?:number): Promise<TurnLaunch | null> {
     const binding = this.bindings.get(key);
     if (!binding || binding.active || !UUID.test(turnId) || !text.trim() || text.length > 32000 || text.trimStart().startsWith("/")) throw new ChatRefusal("invalid_frame", "Send a normal message after the previous turn finishes.");
-    const read = await this.load(binding.id);
+    // A new binding has revision zero. For existing sessions only skip a second
+    // read when begin can pin the fresh holder check to this exact session.
+    const read = binding.read && !binding.read.guardedResume ? await this.load(binding.id) : binding.read;
+    if (binding.read && (!read || read.sessionId!==binding.read.sessionId ||
+        read.turns.at(-1)?.turnId!==binding.read.turns.at(-1)?.turnId))
+      throw new ChatRefusal("session_ended","Conversation history changed. Reconnect before sending.");
+    const expected = read?.guardedResume ? {sessionId:read.sessionId,policyHash:read.policyHash} : undefined;
     if (read && (!sameScope(read.conversation,binding.scope) || read.stale || read.conversation.archived || binding.read && binding.read.policyHash!==read.policyHash)) throw new ChatRefusal("session_ended", "Conversation guidance or scope changed. Check the saved conversation.");
     const current = read?.conversation;
     if (read?.turns.some(turn => turn.turnId === turnId && turn.text === text)) {
@@ -86,14 +96,16 @@ export class AssistantConversationRuntime {
     }
     if (current?.status === "running") throw new ChatRefusal("turn_running", "This conversation already has a pending turn. Recover it if it was interrupted.");
     if (read && (await this.opts.holder(key,read.sessionId,ownPid))) throw new ChatRefusal("session_maybe_live_elsewhere", "The Claude session may still be running.");
-    const outcome = await this.invoke({action:"begin",conversationId:binding.id,turnId,revision:current?.revision ?? 0,text,...binding.scope,...(current?.status === "interrupted" ? {restart:true} : {})});
+    const outcome = await this.invoke({action:"begin",...(expected ? {expected} : {}),conversationId:binding.id,turnId,revision:current?.revision ?? 0,text,...binding.scope,...(current?.status === "interrupted" ? {restart:true} : {})});
+    // Refresh only on a subsequent explicit send. Never replay an uncertain turn.
+    if (outcome.kind==="refused" && outcome.reply.error?.code==="conflict") this.invalidateRevision(binding.id);
     const result = outcome.kind === "ok" ? beginReply(outcome.reply.chat) : null;
     if (!result || result.conversation.conversationId !== binding.id || !sameScope(result.conversation,binding.scope) || result.turn.turnId !== turnId || result.turn.text !== text) throw new ChatRefusal("session_ended", "The turn could not be authorized or its receipt could not be verified. Check the saved conversation before retrying.");
     if (result.repeated) { binding.read = await this.load(binding.id) ?? undefined; return null; }
     const launch = result.launch!;
     binding.active = {turnId,launch};
     // Keep the durable turn even if start fails. The manager then settles it as interrupted.
-    binding.read = {conversation:result.conversation,turns:[...(read?.turns ?? []),result.turn],context:read?.context,contextHistory:read?.contextHistory ?? [],work:read?.work ?? [],targets:read?.targets ?? [],stale:false,sessionId:launch.sessionId,sessionCostUsd:launch.sessionCostUsd,cwd:launch.cwd,policyHash:launch.policyHash};
+    binding.read = {guardedResume:launch.guardedResume,conversation:result.conversation,turns:[...(read?.turns ?? []),result.turn],context:read?.context,contextHistory:read?.contextHistory ?? [],work:read?.work ?? [],targets:read?.targets ?? [],stale:false,sessionId:launch.sessionId,sessionCostUsd:launch.sessionCostUsd,cwd:launch.cwd,policyHash:launch.policyHash};
     return launch;
   }
   async settle(key: string, result: ConversationResult): Promise<boolean> {
