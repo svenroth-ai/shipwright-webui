@@ -9,11 +9,13 @@
 
 import { describe, it, expect } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
 import { useRef } from "react";
 import { useListKeyboardNav } from "../../hooks/useListKeyboardNav";
 
+import { server } from "../../test/mocks/server";
 import { TaskList } from "./TaskList";
 import type { ExternalTask } from "../../lib/externalApi";
 
@@ -228,7 +230,15 @@ describe("TaskList — state word (FR-01.38)", () => {
 describe("TaskList — j/k quick actions (FR-01.38, FR-01.65)", () => {
   // The row's title link is the j/k item; its Launch lives in the row, so `l` must still launch the selected row.
   // @covers FR-01.38
-  it("j selects a row's title link and l clicks that row's Launch", () => {
+  it("j selects a row's title link and l clicks that row's Launch", async () => {
+    // The click really launches: answer it here, or the request fails after jsdom is gone ("window is not defined").
+    const launched: unknown[] = [];
+    server.use(
+      http.post("*/api/external/tasks/:id/launch", ({ params }) => {
+        launched.push(params.id);
+        return HttpResponse.json({ error: "invented" }, { status: 409 });
+      }),
+    );
     function Harness() {
       const ref = useRef<HTMLDivElement | null>(null);
       useListKeyboardNav({ containerRef: ref, itemSelector: "[data-nav-item]", enabled: true });
@@ -261,5 +271,7 @@ describe("TaskList — j/k quick actions (FR-01.38, FR-01.65)", () => {
     expect(document.querySelector('[data-nav-selected="true"]')).toBe(screen.getByTestId("task-list-link-t-kb2"));
     expect(press("l")).toBe(true);
     expect(clicked).toEqual(["t-kb2"]);
+    await waitFor(() => expect(launched).toEqual(["t-kb2"]));
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
   });
 });
