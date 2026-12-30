@@ -27,6 +27,7 @@ export function useDictationInsertion<T extends HTMLInputElement | HTMLTextAreaE
     if (limit !== undefined && next.length > limit) throw new Error("This field would be too long. Shorten it and retry the recording.");
     nextCaret.current = { value: next, end: position + inserted.length };
     setValue(next);
+    return next;
   };
   return { field, remember, insert };
 }
