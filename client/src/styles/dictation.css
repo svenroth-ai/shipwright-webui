@@ -32,3 +32,20 @@
 .task-dictation-field :is(button, textarea):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
 .task-dictation-field .dictation-transcript { flex: 1 1 100%; min-height: 82px; padding: 8px; font: inherit; color: var(--color-text); border: 1px solid var(--field-line); border-radius: var(--radius-input,6px); background: var(--color-surface); }
+
+/* Settings comparison uses the same light surfaces and keeps recordings separate from saved preferences. */
+.dictation-comparison { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.dictation-comparison .dictation-control { gap:8px; color:var(--color-text); }
+.dictation-comparison .dictation-control :is([role="status"],.dictation-error,.chat-icon-btn) { color:var(--color-text); }
+.dictation-comparison .chat-icon-btn { border:1px solid var(--color-border); }
+.dictation-compare-record { display:inline-flex; align-items:center; gap:8px; }
+.dictation-comparison-results { display:flex; flex-direction:column; min-width:0; }
+.dictation-comparison-result { display:flex; flex-direction:column; gap:8px; padding:12px 0; min-width:0; border-top:1px solid var(--color-border); }
+.dictation-result-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; column-gap:16px; row-gap:4px; }
+.dictation-result-head strong { overflow-wrap:anywhere; }
+.dictation-result-transcript { white-space:pre-wrap; overflow-wrap:anywhere; font-size:15px; line-height:1.5; }
+
+.dictation-comparison:focus-visible { outline:2px solid var(--color-primary); outline-offset:2px; }
+@media (max-width:480px) {
+  .dictation-comparison .dictation-control[data-state="recording"] .dictation-elapsed { flex:1 1 calc(100% - 40px); }
+}
