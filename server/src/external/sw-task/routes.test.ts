@@ -43,7 +43,10 @@ describe("the task page routes of a 2.0 change", () => {
 
   // @covers FR-01.66
   it("builds the Mission view from the export and serves the change's text", async () => {
-    const { body } = await get(`${ID}/mission-context`);
+    const one = app();
+    expect((await get(`${ID}/mission-context`, one)).body.context.record.pending).toBe(true);
+    await new Promise((resolve) => setImmediate(resolve));
+    const { body } = await get(`${ID}/mission-context`, one);
     expect(body.context.record.summary).toBe("Invented");
     expect(body.context.artifacts[0].detail.documentId).toBe("sw-spec");
     expect((await get(`${ID}/mission-context/documents/sw-spec`)).body.document.body).toBe("## Why");
@@ -73,6 +76,8 @@ describe("the task page routes of a 2.0 change", () => {
   // @covers FR-01.66
   it("opens the page while the project is still being read", async () => {
     const { body } = await get(ID, app({ status: null, error: null }));
-    expect(body.task).toMatchObject({ taskId: ID, title: "invented-change", state: "active" });
+    expect(body.task).toMatchObject({ taskId: ID, title: "invented-change", state: "idle", swPending: true });
+    const failed = await get(ID, app({ status: null, error: "The status command failed." }));
+    expect(failed.body.task.readOnlyNote).toContain("The status command failed.");
   });
 });

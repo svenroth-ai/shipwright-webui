@@ -286,7 +286,7 @@ function TaskDetailPageBody() {
     showTerminal();
     requestAnimationFrame(() => terminalRef.current?.focus());
   }, [showTerminal]);
-  useTerminalFocusHotkey({ focusTerminal });
+  useTerminalFocusHotkey({ focusTerminal, enabled: !sw });
   const terminalActive = tabs.workspaceShown && (!phone || tabs.activePane === "center");
   const handleSelect = useCallback((path: string) => {
     setViewerRequest((prev) => ({ target: { path, outside: false }, nonce: (prev?.nonce ?? 0) + 1 }));
@@ -346,7 +346,7 @@ function TaskDetailPageBody() {
           missionOnly={sw}
         />
       ) : (
-        <MissionTabRow value={missionTab} onChange={setMissionTab} onHidden={tabs.fallBackToFiles} taskId={task.taskId} missionOnly={sw} />
+        <MissionTabRow value={missionTab} onChange={sw ? showLinkedMission : setMissionTab} onHidden={tabs.fallBackToFiles} taskId={task.taskId} missionOnly={sw} />
       )}
       {/* Mission tab — the three equal-height glass cards (A13, MissionBody).
           With a mouse mounted only when selected. On a phone the same
@@ -356,7 +356,7 @@ function TaskDetailPageBody() {
           key={task.taskId}
           task={task}
           transcriptContent={transcript.content} transcriptTruncated={transcript.truncated}
-          onOpenDocument={() => setMissionTab("files")}
+          onOpenDocument={() => { if (!sw) setMissionTab("files"); }}
           phoneView={phone ? (tabs.infoOpen ? "info" : "mission") : undefined}
           onPhoneInfo={phone ? tabs.openInfo : undefined}
           shown={missionShown}

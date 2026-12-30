@@ -16,6 +16,7 @@
  * the sidebar, so turning the device keeps the open viewer.
  */
 
+import { isReadOnlyTask } from "../../../lib/swBoard";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 
@@ -186,7 +187,7 @@ export function MissionInfoSidebar({ task, compact, visible = true, request = nu
   }
 
   // An unassigned task has no project root to browse (no Folders), but session files still open.
-  const hasFiles = embed ? Boolean(embed.files) : !phone && !unassigned;
+  const hasFiles = embed ? Boolean(embed.files) : !phone && !unassigned && !isReadOnlyTask(task); // a 2.0 change browses no files
   const options = embed
     ? hasFiles ? EMBED_FILES_OPTIONS : EMBED_OPTIONS
     : hasFiles ? OPTIONS : OPTIONS.filter((o) => o.value !== "folders");

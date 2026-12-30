@@ -12,8 +12,9 @@ import { Hono, type Context, type Next } from "hono";
 
 import { isSwProject, readSwSnapshot, swTaskCards, type SwTaskCard } from "../../core/sw-board.js";
 import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-change-reader.js";
-import { getSharedSwDocuments, type SwDocuments } from "../../core/sw-documents.js";
+import type { SwDocuments } from "../../core/sw-documents.js";
 import { buildSwMissionContext, SW_SPEC_DOCUMENT_ID } from "../../core/sw-mission.js";
+import { createSwSpecReader, type SwSpecReader } from "../../core/sw-spec-reader.js";
 import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
@@ -28,6 +29,8 @@ export interface SwTaskRouterDeps {
   documents?: SwDocuments;
   hasEntry?: (projectPath: string) => boolean;
 }
+
+let sharedSpecs: SwSpecReader | null = null;
 
 /** `sw:<project>:<change>`; a key starting with ":" is a notice card, not a change. */
 export function parseSwTaskId(id: string): { projectId: string; changeId: string } | null {
@@ -44,7 +47,7 @@ interface Bound {
 export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
   const app = new Hono();
   const hasEntry = deps.hasEntry ?? hasSwEntry;
-  const documents = (): SwDocuments => deps.documents ?? getSharedSwDocuments();
+  const specs = deps.documents ? createSwSpecReader({ documents: deps.documents }) : (sharedSpecs ??= createSwSpecReader());
 
   /** The change as its board card, from the shared project snapshot; a change the snapshot does not list is unknown. */
   const bind = (taskId: string): Bound | null => {
@@ -54,31 +57,19 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
     const snapshot = readSwSnapshot(project, deps.status ?? getSharedSwStatusReader(), hasEntry);
     const card = swTaskCards(project, snapshot).find((c) => c.taskId === taskId);
     if (card) return { project, changeId: parsed.changeId, task: card };
-    if (snapshot.status || snapshot.error) return null;
-    // The first read of the project is still running: the page opens and fills in later.
-    const waiting: SwTaskCard = {
-      ...swTaskCards(project, snapshot)[0],
+    if (snapshot.status) return null;
+    // The project is not read yet (or that failed, which the note says): the page opens and is asked again.
+    const notice = swTaskCards(project, snapshot)[0];
+    const waiting: SwTaskCard & { swPending: true } = {
+      ...notice,
       taskId,
       title: parsed.changeId,
-      readOnlyNote: undefined,
+      state: "idle",
+      readOnlyNote: snapshot.error ? notice.readOnlyNote : undefined,
+      swPending: true,
     };
     return { project, changeId: parsed.changeId, task: waiting };
   };
-
-  /** This change's text, null when the catalogue has none, or why the command failed; the catalogue is shared. */
-  const spec = async (path: string, changeId: string): Promise<{ body: string | null; error?: string }> => {
-    try {
-      return { body: await documents().text(path, `change:${changeId}`) };
-    } catch (err) {
-      return { body: null, error: (err instanceof Error ? err.message : String(err)).slice(0, 300) };
-    }
-  };
-  // The first catalogue read takes seconds; the view must not wait for it. Null: not known yet.
-  const specSoon = (path: string, changeId: string) =>
-    Promise.race([
-      spec(path, changeId),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 150).unref()),
-    ]);
 
   const handle = async (c: Context, next: Next): Promise<Response | void> => {
     const id = c.req.param("id") ?? "";
@@ -103,13 +94,14 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
     if (sub === "answers") return c.json({ answers: [] });
     if (sub === "mission-context") {
       const snapshot = (deps.changes ?? getSharedSwChangeReader()).read(project.path, changeId);
-      const soon = await specSoon(project.path, changeId);
-      const context = buildSwMissionContext(changeId, snapshot, { available: Boolean(soon?.body), error: soon?.error });
-      if (soon === null) context.record.pending = true;
+      const text = specs.read(project.path, changeId).value;
+      const context = buildSwMissionContext(changeId, snapshot, { available: Boolean(text?.body), error: text?.error });
+      if (text === null) context.record.pending = true;
       return c.json({ status: "ok", context });
     }
     if (sub === `mission-context/documents/${SW_SPEC_DOCUMENT_ID}`) {
-      const { body, error } = await spec(project.path, changeId);
+      const read = specs.read(project.path, changeId);
+      const { body, error } = read.value ?? (await read.done);
       return body === null
         ? c.json({ status: "unavailable", reason: error ?? "no_document" })
         : c.json({ status: "ok", document: { title: `${changeId}.md`, body } });

@@ -75,16 +75,6 @@ export function swStage(change: SwChangeDetail): SwStage | null {
   return null;
 }
 
-/** A recorded result is a word, or for a review a verdict with its model and finding. */
-function resultParts(step: SwStep): { word: string; extra: string[] } {
-  const result = step.result;
-  if (result && typeof result === "object") {
-    const r = result as { verdict?: unknown; model?: unknown; finding?: unknown };
-    return { word: text(r.verdict), extra: [text(r.finding), text(r.model)].filter(Boolean) };
-  }
-  return { word: text(result), extra: [] };
-}
-
 function findingTexts(value: unknown): string[] {
   const list = Array.isArray(value) ? value : [value];
   return list.map((f) => text(typeof f === "string" ? f : (f as { text?: unknown } | null)?.text)).filter(Boolean);
@@ -92,7 +82,8 @@ function findingTexts(value: unknown): string[] {
 
 function stepCard(step: SwStep): SwFeedCard {
   const name = text(step.step);
-  const { word, extra } = resultParts(step);
+  // A review records its verdict beside the plain result.
+  const word = text(step.verdict) || text(step.result);
   const kind: SwFeedCard["kind"] = name.startsWith("review")
     ? "review"
     : name === "test" || name === "test-first"
@@ -102,7 +93,7 @@ function stepCard(step: SwStep): SwFeedCard {
         : name === "implement" || name === "fix"
           ? "implement"
           : "note";
-  const why = [text(step.reason), ...findingTexts(step.finding), ...findingTexts(step.findings), ...extra].filter(Boolean);
+  const why = [text(step.reason), ...findingTexts(step.finding), ...findingTexts(step.findings), text(step.model)].filter(Boolean);
   // A red first test is the expected result, so it carries no pass or fail mark.
   const status =
     kind === "test" && name === "test" ? (word === "verified" ? "ok" : word === "failed" ? "err" : undefined) : undefined;
@@ -162,7 +153,8 @@ export function swReviewRows(reviews: SwReviewRecord[]): ReviewRow[] {
     const notes = records.map((r) => {
       const verdict = text(r.verdict);
       const revision = text(r.checked_revision).slice(0, 8);
-      return [verdict && `Verdict: ${verdict}`, revision && `checked at ${revision}`].filter(Boolean).join(", ");
+      const each = Object.entries(r.verdicts ?? {}).map(([id, v]) => `${id} ${text(v)}`).join(", ");
+      return [verdict && `Verdict: ${verdict}`, each, revision && `checked at ${revision}`].filter(Boolean).join(", ");
     });
     const unread = records.filter((r) => !Array.isArray(r.findings)).length;
     return {
@@ -218,17 +210,20 @@ function closingCards(change: SwChangeDetail, commit: ArtifactDescriptor | null)
   const question = text(change.question?.question);
   if (question) note("user-input", `Open question: ${question}`);
   else if (change.next_step === "stop" && text(change.reason)) note("note", `Stopped: ${text(change.reason)}`);
+  // The export names a confirmation only while it is still open; its answer is the recorded one to be confirmed.
   const confirm = change.confirmation;
-  if (confirm && text(confirm.question)) {
+  if (confirm) {
     const answer = text(confirm.answer);
     const proposal = typeof confirm.proposal === "string" ? confirm.proposal : JSON.stringify(confirm.proposal ?? null);
-    const below = [proposal && proposal !== "null" ? `Proposed: ${proposal}` : "", answer ? `Answer: ${answer}` : ""].filter(Boolean);
-    cards.push({
-      kind: "user-input",
-      text: `${answer ? "Confirmed question" : "To confirm"}: ${text(confirm.question)}`,
-      commands: [],
-      ...(below.length ? { explanation: below.join("\n\n") } : {}),
-    });
+    const below = [proposal && proposal !== "null" ? `Proposed: ${proposal}` : "", answer ? `Recorded answer: ${answer}` : ""].filter(Boolean);
+    if (text(confirm.question) || below.length) {
+      cards.push({
+        kind: "user-input",
+        text: `To confirm: ${text(confirm.question) || "the recorded proposal"}`,
+        commands: [],
+        ...(below.length ? { explanation: below.join("\n\n") } : {}),
+      });
+    }
   }
   for (const gap of [change.unavailable, change.question?.unavailable, confirm?.unavailable]) {
     if (text(gap)) note("note", text(gap));

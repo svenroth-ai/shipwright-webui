@@ -229,6 +229,7 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByTestId("mission-activity-feed")).toContainText("Start: created");
     await expect(page.getByTestId("mission-tab-files")).toHaveCount(0);
     await expect(page.getByTestId("chat-composer")).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: "Session info" }).getByText("Folders", { exact: true })).toHaveCount(0);
     await expect(page.getByTestId("mission-activity-feed")).toContainText("Open question: Keep the invented limit?");
     const rail = page.getByTestId("record-rail");
     await rail.getByText("Review", { exact: true }).click();

@@ -50,7 +50,9 @@ export function useExternalTask(taskId: string | undefined) {
     queryFn: () => getTask(taskId!),
     enabled: Boolean(taskId),
     // A Shipwright 2.0 change moves without a transcript to announce it.
-    refetchInterval: isSwTaskId(taskId) ? 10_000 : false,
+    // `swPending`: the server has not read the project yet.
+    refetchInterval: (query) =>
+      isSwTaskId(taskId) ? ((query.state.data as { swPending?: boolean } | undefined)?.swPending ? 2_000 : 10_000) : false,
   });
 }
 

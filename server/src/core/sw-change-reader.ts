@@ -21,6 +21,9 @@ export interface SwStep {
   finding?: unknown;
   findings?: unknown;
   duration_s?: unknown;
+  /** A review step: its verdict and the model that gave it. */
+  verdict?: unknown;
+  model?: unknown;
 }
 
 export interface SwReviewRecord {
@@ -29,6 +32,8 @@ export interface SwReviewRecord {
   findings?: Array<{ blocking?: boolean; text?: string }> | null;
   reviewer_model?: string | null;
   checked_revision?: string | null;
+  /** The equivalence review answers per criterion instead of one verdict. */
+  verdicts?: Record<string, unknown> | null;
 }
 
 export interface SwChangeDetail {

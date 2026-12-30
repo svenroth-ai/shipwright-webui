@@ -15,7 +15,7 @@ const change: SwChangeDetail = {
     { time: "2026-01-01T10:00:00Z", step: "start", result: "created" },
     { time: "2026-01-01T10:01:00Z", step: "test-first", result: "red" },
     { time: "2026-01-01T10:02:00Z", step: "test-first", result: "red" },
-    { time: "2026-01-01T10:03:00Z", step: "review-code", result: { verdict: "rejected", model: "model-x", finding: "Missing bound" } },
+    { time: "2026-01-01T10:03:00Z", step: "review-code", verdict: "rejected", model: "model-x", result: "recorded" },
     { time: "2026-01-01T10:04:00Z", step: "test", result: "verified" },
   ],
   reviews: [
@@ -72,10 +72,12 @@ describe("the Mission view of a 2.0 change", () => {
   });
 
   // @covers FR-01.66
-  it("tells an answered confirmation from a pending one and never calls partly read findings complete", () => {
+  it("keeps a confirmation open with its recorded answer and never calls partly read findings complete", () => {
     const answered = { ...change, confirmation: { question: "Keep it?", answer: "yes" }, observed_impact: {} as unknown as string[] };
     const card = buildSwMissionContext("invented-change", { change: answered, error: null }, { available: false }).record.feed.cards.at(-1);
-    expect(card).toMatchObject({ text: "Confirmed question: Keep it?", explanation: "Answer: yes" });
+    expect(card).toMatchObject({ text: "To confirm: Keep it?", explanation: "Recorded answer: yes" });
+    const [each] = swReviewRows([{ step: "equivalence", verdict: null, findings: null, verdicts: { AC1: "changed" } }]);
+    expect(each.note).toBe("AC1 changed");
     const [row] = swReviewRows([change.reviews![0], { step: "review-code", findings: null }]);
     expect(row.parseStatus).toBe("partial");
     expect(row.findings[0].title).toBe("Review 1: Missing bound");
