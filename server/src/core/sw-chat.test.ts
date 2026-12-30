@@ -56,6 +56,17 @@ describe("the chat frame of a 2.0 change", () => {
   });
 
   // @covers FR-01.86
+  it("keeps one line for a guided delivery and the reason of a reviewer that was unavailable", () => {
+    const dir = runs("guided-more", [
+      { lines: [report("deliver", "Publish it"), report("deliver", "published"), report("deliver", "auto-merge requested"), report("wait", "Checks")], ended: true, code: 4 },
+      { lines: [report("review-plan", "Review it"), report("review-plan", "Reviewer unavailable: none")], ended: true, code: 3 },
+    ]);
+    const lines = ["Deliver: auto-merge requested", "Review-plan: Reviewer unavailable: none"];
+    expect(texts(dir, change({ mode: "guided" }))).toEqual(lines);
+    expect(texts(dir, change({ mode: "autonomous" })).at(-1)).toBe(lines[1]);
+  });
+
+  // @covers FR-01.86
   it("says so when no run was started here, and still lists what the change asks", () => {
     const asked = change({
       question: { question: "Which colour?", answer_kind: "decision", decision: { id: "d1", question: "Which colour?", type: "product", affected: ["a"] } },

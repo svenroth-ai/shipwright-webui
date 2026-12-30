@@ -43,18 +43,8 @@ function exitCode(folder: string): number | null | undefined {
   }
 }
 
-/** A guided run reports each step twice, when it starts and with its result: one line, the result. */
-function oneLinePerStep(lines: Line[]): Line[] {
-  const out: Line[] = [];
-  let announced = false;
-  for (const line of lines) {
-    const result: boolean = announced && line.step !== "wait" && out.at(-1)?.step === line.step;
-    if (result) out[out.length - 1] = line;
-    else out.push(line);
-    announced = !result;
-  }
-  return out;
-}
+/** A guided run does one step and reports it several times (start, then results): one line, the last one. */
+const oneLinePerStep = (lines: Line[]): Line[] => lines.filter((line, i) => line.step === "wait" || lines[i + 1]?.step !== line.step);
 
 /** The finished steps of one run. */
 function runLines(folder: string, run: string, latest: boolean, change: SwChangeDetail): Line[] {
@@ -75,7 +65,11 @@ function runLines(folder: string, run: string, latest: boolean, change: SwChange
   }
   const code = exitCode(folder);
   const unfinished = code === undefined ? latest && change.run_active !== false : HANDED_BACK.has(code ?? -1);
-  if (unfinished && lines.length > 0 && !RESULTS.has(lines[lines.length - 1].step)) lines.pop();
+  if (unfinished && lines.length > 0 && !RESULTS.has(lines[lines.length - 1].step)) {
+    // A reviewer that was unavailable reports why under its step (exit 3): that stays, its announcement goes.
+    const reported = code === 3 && lines.at(-2)?.step === lines[lines.length - 1].step;
+    lines.splice(reported ? -2 : -1, 1);
+  }
   return change.mode === "guided" ? oneLinePerStep(lines) : lines;
 }
 
