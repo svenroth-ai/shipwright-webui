@@ -106,6 +106,18 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect((await f.post({action:"archive",conversationId:f.id,revision:4,archived:true})).status).toBe(200);
     expect(f.manager.isLive(key)).toBe(false);expect(f.fake.tasks.size).toBe(1);expect(f.fake.launched).toEqual([]);att();
   });
+  it("pins the checked holder without a second read on capable runtimes",async()=>{
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope);
+    Object.assign(f.launch,{guardedResume:true});
+    await f.runtime.begin(key,randomUUID(),"First");
+    await f.runtime.settle(key,{status:"completed",reply:"Answer",costUsd:0,sessionCostUsd:0});
+    f.setHeld(true);
+    await expect(f.runtime.begin(key,randomUUID(),"Blocked")).rejects.toMatchObject({code:"session_maybe_live_elsewhere"});
+    f.setHeld(false);
+    await f.runtime.begin(key,randomUUID(),"Second");
+    expect(f.requestLog.map(r=>r.action)).toEqual(["read","begin","settle","begin"]);
+    expect(f.requestLog.at(-1)).toMatchObject({revision:2,expected:{sessionId:f.launch.sessionId,policyHash:f.launch.policyHash}});
+  });
   it("refuses failed authority, protects interrupted receipts and bounds history pages",async()=>{
     const f=fixture(),key=await f.runtime.bind(f.id,f.scope);
     await expect(f.runtime.bind(randomUUID(),{assistantId:"absent"})).rejects.toMatchObject({code:"assistant_task"});
