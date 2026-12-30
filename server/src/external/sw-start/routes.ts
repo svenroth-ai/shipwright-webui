@@ -16,7 +16,7 @@ import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
 import { getSharedSwBoardStore, readSwBoardFields, type SwBoardStore } from "../../core/sw-board-store.js";
 import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
-import { continueSwChange, SwNotContinued } from "../../core/sw-continue.js";
+import { continueSwChange, SwNotContinued, SwResumeUnknown } from "../../core/sw-continue.js";
 import { sharedSwFindingLinks, SW_FINDING_ID_RE, type SwFindingLinks } from "../../core/sw-finding-links.js";
 import { sharedSwStopRequests, stopSwRun, SwNotStopped, type SwStopRequests } from "../../core/sw-stop.js";
 import { swRunFolder, swNewestRun } from "../../core/sw-last-run.js";
@@ -179,16 +179,19 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
         return c.json({ error: reasonOf(err) }, 409);
       }
       let failure: string | null = null;
+      let cutOff = false;
       try {
         await continueSwChange(project.path, runs, read, deps);
       } catch (err) {
         failure = reasonOf(err);
+        // The Inbox holds its buttons after a write that may or may not have happened.
+        cutOff = err instanceof SwResumeUnknown;
         // Nothing was written: the answer is the reason alone.
         if (err instanceof SwNotContinued) return c.json({ error: failure }, 409);
       }
       stops.forget(project.path, changeId);
       await readAgain(project.path, changeId);
-      return failure ? c.json({ error: failure }, 409) : c.json({ changeId });
+      return failure ? c.json({ error: failure, ...(cutOff ? { outcomeUnknown: true } : {}) }, 409) : c.json({ changeId });
     } finally {
       running.delete(key);
     }

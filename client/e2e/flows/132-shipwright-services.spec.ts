@@ -139,7 +139,7 @@ test.describe("1.0 services by Shipwright version", () => {
     await page.screenshot({ path: "../.shipwright/runtime/inbox-2-detail.png" });
     await page.keyboard.press("Escape");
     await page.getByTestId(`inbox-row-title-swq:${projectId}:stop:invented-stop`).click();
-    await expect(page.getByText("No decision is needed. Resume clears the stop; work continues only when a run is started.")).toBeVisible();
+    await expect(page.getByText("No decision is needed. Resume clears the stop and starts a run.")).toBeVisible();
     await expect(page.getByTestId(`inbox-open-task-swq:${projectId}:stop:invented-stop`)).toHaveCount(0);
     await page.screenshot({ path: "../.shipwright/runtime/inbox-2-stop.png" });
   });
@@ -201,13 +201,23 @@ test.describe("1.0 services by Shipwright version", () => {
     writeFileSync(path.join(repo, "sw.py"), [
       "import json, os, sys",
       `changes = json.loads(${JSON.stringify(JSON.stringify(changes))})`,
+      `root = ${JSON.stringify(repo)}`, // the resume and the run work in the change's worktree
+      "done = lambda i: os.path.exists(os.path.join(root, i + '.decided'))",
       "if sys.argv[1] == 'decide': open(sys.argv[2] + '.decided', 'w').write(sys.stdin.read())",
-      "elif sys.argv[1] == 'resume': open(sys.argv[2] + '.decided', 'w').write('{}')",
+      "elif sys.argv[1] == 'resume': open(os.path.join(root, sys.argv[2] + '.decided'), 'w').write('{}')",
+      "elif sys.argv[1] == 'loop': open(os.path.join(root, sys.argv[2] + '.looped'), 'w').close()",
+      "elif sys.argv[1] == 'status' and len(sys.argv) > 3:",
+      "    c = next(c for c in changes if c['id'] == sys.argv[2])",
+      "    print(json.dumps(dict(c, schema_version=1, run_active=False, next_step='plan' if done(c['id']) else c['next_step'], question=None if done(c['id']) else c.get('question'))))",
       "elif sys.argv[1] == 'grade': print(json.dumps(dict(gradeable=False)))",
-      "else: print(json.dumps(dict(schema_version=1, changes=[c for c in changes if not os.path.exists(c['id'] + '.decided')])))",
+      "else: print(json.dumps(dict(schema_version=1, changes=[c for c in changes if not done(c['id'])])))",
       "",
     ].join("\n"));
-    execFileSync("git", ["init", "-q"], { cwd: repo });
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.email=a@b.invalid", "-c", "user.name=a", ...args], { cwd: repo });
+    git("init", "-q");
+    git("add", "sw.py");
+    git("commit", "-qm", "stand-in");
+    git("worktree", "add", "-q", ".worktrees/invented-resume", "-b", "change/invented-resume");
     await page.request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
     await page.goto("/inbox");
     const decided = (id: string) => JSON.parse(readFileSync(path.join(repo, `${id}.decided`), "utf8"));
@@ -225,7 +235,7 @@ test.describe("1.0 services by Shipwright version", () => {
     await page.getByTestId(`inbox-row-resume-${stopped}`).click();
     await expect(page.getByTestId(`inbox-row-title-${stopped}`)).toHaveCount(0, { timeout: 30_000 });
     expect(existsSync(path.join(repo, "invented-resume.decided"))).toBe(true);
-    await expect(page.getByText("Stop cleared. Work continues only when a run is started.")).toBeVisible();
+    await expect.poll(() => existsSync(path.join(repo, "invented-resume.looped")), { timeout: 30_000 }).toBe(true);
 
     await page.setViewportSize({ width: 390, height: 844 });
     const menu = `swq:${projectId}:change:invented-menu`;

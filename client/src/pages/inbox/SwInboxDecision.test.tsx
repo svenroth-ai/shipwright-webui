@@ -57,7 +57,7 @@ function renderInbox(reply: () => Promise<Response>, { phone = false, action = c
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  const posts = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/external/inbox/sw/"));
+  const posts = () => fetchMock.mock.calls.filter(([url]) => /^\/api\/external\/(inbox\/sw\/|projects\/p\/sw-changes\/)/.test(String(url)));
   const read = () => act(() => client.refetchQueries({ queryKey: INBOX_QUERY_KEY }));
   return { posts, read };
 }
@@ -173,16 +173,25 @@ describe("a Shipwright 2.0 stop that only needs resuming", () => {
     expect(await screen.findByTestId(`inbox-chip-${KEY}`)).toHaveTextContent("awaiting reply");
   });
 
-  it("says after the resume that nothing runs by itself, also when the row is gone", async () => {
-    renderInbox(json(200, { ok: true }), { ...options, phone: true });
+  it("goes the task page's way, which also starts the run, and drops the row", async () => {
+    const { posts } = renderInbox(json(200, { changeId: "one" }), { ...options, phone: true });
     fireEvent.click(await screen.findByTestId(`inbox-row-${KEY}-more`));
     vi.mocked(listInbox).mockResolvedValue([]);
     fireEvent.click(screen.getByTestId(`inbox-row-${KEY}-menu-resume`));
     await waitFor(() => expect(screen.queryByTestId(`inbox-row-title-${KEY}`)).toBeNull());
-    expect(getToasts().map((t) => t.message)).toEqual(["Stop cleared. Work continues only when a run is started."]);
+    expect(posts().map(([url]) => url)).toEqual(["/api/external/projects/p/sw-changes/one/continue"]);
+    expect(getToasts()).toEqual([]);
   });
 
-  it("shows no such confirmation after a refusal", async () => {
+  it("still says why when the stop is gone but the run did not go on", async () => {
+    renderInbox(json(409, { error: "The change was resumed, but its run stopped at once: no model" }), options);
+    const button = await rowButton();
+    vi.mocked(listInbox).mockResolvedValue([]);
+    fireEvent.click(button);
+    await waitFor(() => expect(getToasts().map((t) => t.message)).toEqual(["The change was resumed, but its run stopped at once: no model"]));
+  });
+
+  it("shows no notice after a refusal that leaves the row", async () => {
     renderInbox(json(409, { error: "refused" }), options);
     fireEvent.click(await rowButton());
     await screen.findByTestId(`inbox-row-decision-${KEY}-error`);
@@ -240,7 +249,7 @@ describe("a Shipwright 2.0 stop that only needs resuming", () => {
     const button = await rowButton();
     vi.mocked(listInbox).mockRejectedValue(new TypeError("offline"));
     fireEvent.click(button);
-    expect(await screen.findByTestId(`inbox-row-decision-${KEY}-error`)).toHaveTextContent("Couldn't resume — Commit pending changes");
+    expect(await screen.findByTestId(`inbox-row-decision-${KEY}-error`)).toHaveTextContent(/^Commit pending changes$/);
     await waitFor(() => expect(screen.getByTestId(`inbox-row-resume-${KEY}`)).toBeEnabled());
     expect(screen.queryByTestId(`inbox-row-decision-${KEY}-held`)).toBeNull();
     expect(posts()).toHaveLength(1);

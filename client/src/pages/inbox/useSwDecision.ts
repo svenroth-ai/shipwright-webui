@@ -4,6 +4,8 @@
  * (`lib/heldDecision.ts`). A confirmation is approved in the details, where its
  * proposal is shown; a resume also from the row, its three-dot menu and its swipe.
  */
+import { useRef } from "react";
+
 import { INBOX_QUERY_KEY } from "../../hooks/inboxQueryKey";
 import { dropFromList, useHeldDecision } from "../../lib/heldDecision";
 import type { InboxItem } from "../../lib/externalApi";
@@ -23,22 +25,29 @@ export function swRevision(action: SwInboxAction | SwAnswer | undefined): string
  * (one write per change, a fresh status read before it), not this hold.
  */
 export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
+  const resumeError = useRef<string | null>(null);
   const decide = useHeldDecision<SwAnswer, string>({
     entryKey: item.taskId,
     mutationKey: ["sw-answer", item.taskId],
     listKey: INBOX_QUERY_KEY,
     rev: swRevision(item.action),
     revOf: swRevision,
-    send: (answer) => sendSwAnswer(item.projectId, item.refId, answer),
+    send: (answer) => {
+      resumeError.current = null;
+      return sendSwAnswer(item.projectId, item.refId, answer).catch((error: Error) => {
+        if (answer.type === "resume") resumeError.current = error.message;
+        throw error;
+      });
+    },
     mayHaveRun: swErrorMayHaveRun,
     revAfter: (qc) => {
       const listed = qc.getQueryData<InboxItem[]>(INBOX_QUERY_KEY)?.find((i) => i.taskId === item.taskId);
+      // Resumed, but its run stopped at once: the entry is gone, so the words are shown on their own.
+      if (!listed && resumeError.current) showNotice(resumeError.current, { duration: 15_000 });
       return listed?.kind === "sw_question" ? swRevision(listed.action) : undefined;
     },
     onDecided: (qc, sent) => {
       onSent?.();
-      // The row goes away, but `sw resume` only clears the stop: say that nothing runs by itself.
-      if (sent.type === "resume") showNotice("Stop cleared. Work continues only when a run is started.");
       // An answered stop can ask its next question under the same entry: the open details stay.
       if (sent.type === "answer") return;
       dropFromList<InboxItem[]>(qc, INBOX_QUERY_KEY, (old) => old.filter((i) => i.taskId !== item.taskId));
@@ -50,9 +59,10 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
   // "Recorded, resume it" is about the answered question only.
   const sameQuestion = lingering?.sent.type === "answer" && item.action?.type === "answer" && lingering.sent.question === item.action.question;
   const failure = recordedOnly && !sameQuestion ? null : lingering;
-  const failed = { confirm: "Couldn't approve — ", answer: "Couldn't send your answer — ", resume: "Couldn't resume — " }[failure?.sent.type ?? "answer"];
+  const failed = { confirm: "Couldn't approve — ", answer: "Couldn't send your answer — ", resume: "" }[failure?.sent.type ?? "answer"];
   // A reply that may have run is not known to have failed.
-  const prefix = recordedOnly || failure === null ? "" : swErrorMayHaveRun(failure.error) ? "No confirmation received — " : failed;
+  // The words of a refused or failed resume stand alone, as on the task page.
+  const prefix = recordedOnly || failure === null || failure.sent.type === "resume" ? "" : swErrorMayHaveRun(failure.error) ? "No confirmation received — " : failed;
   return {
     pending: decide.pending,
     held: decide.held && !decide.pending,

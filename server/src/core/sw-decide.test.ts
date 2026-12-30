@@ -57,12 +57,8 @@ describe("Shipwright 2.0 Inbox answers", () => {
   });
 
   // @covers FR-01.04
-  it("only resumes a stop that needs no decision, and only the one that was shown", () => {
-    const resume = parseSwAnswerRequest({ type: "resume", question: "Failed" })!;
-    expect(swAnswerCommands(status, "three", resume)).toEqual({ commands: [{ args: ["-m", "sw", "resume", "three"] }] });
-    expect(swAnswerCommands(status, "three", { type: "resume", question: "Another failure" })).toHaveProperty("refused");
-    expect(swAnswerCommands(status, "two", { type: "resume", question: "Which way?" })).toHaveProperty("refused");
-    expect(parseSwAnswerRequest({ type: "resume" })).toBeNull();
+  it("takes no bare resume: that goes the task page's way", () => {
+    expect(parseSwAnswerRequest({ type: "resume", question: "Failed" })).toBeNull();
   });
 
   // @covers FR-01.04

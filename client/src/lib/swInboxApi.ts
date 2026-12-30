@@ -1,6 +1,7 @@
 /*
  * The answers of a Shipwright 2.0 Inbox question: the server records them
- * through `sw` (server `external/inbox/_sw-answer.ts`).
+ * through `sw` (server `external/inbox/_sw-answer.ts`). Resume is the task
+ * page's Resume: the same route clears the stop and starts the run.
  */
 export type SwInboxAction =
   | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
@@ -31,7 +32,9 @@ export function swErrorMayHaveRun(error: Error): boolean {
 
 /** Rejects with the server's own sentence, so a refusal of `sw` reads as `sw` worded it. */
 export async function sendSwAnswer(projectId: string, changeId: string, answer: SwAnswer): Promise<void> {
-  const r = await fetch(`/api/external/inbox/sw/${encodeURIComponent(projectId)}/${encodeURIComponent(changeId)}`, {
+  const [project, change] = [encodeURIComponent(projectId), encodeURIComponent(changeId)];
+  const url = answer.type === "resume" ? `/api/external/projects/${project}/sw-changes/${change}/continue` : `/api/external/inbox/sw/${project}/${change}`;
+  const r = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(answer),

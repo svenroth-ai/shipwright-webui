@@ -6,6 +6,7 @@
  * not say stays in the view's own empty state.
  */
 
+import { swCleanText } from "./sw-last-run.js";
 import type { ArtifactDescriptor, MissionContext } from "./mission-context/types.js";
 import type { SwChangeDetail, SwChangeSnapshot, SwStep } from "./sw-change-reader.js";
 import { swReviewRows, text } from "./sw-review-rows.js";
@@ -253,7 +254,9 @@ export function buildSwMissionContext(
   const lastReview = [...cards].reverse().find((c) => c.kind === "review");
   if (lastReview && reviews.length) lastReview.artifact = "review";
   if (snapshot.error) cards.push({ kind: "note", text: `The last read failed: ${snapshot.error}`, commands: [] });
-  if (lastRun) cards.push({ kind: "note", text: lastRun, commands: [] });
+  // A recorded stop already names its reason above; the run that ended on it would name it again.
+  const repeated = change.next_step === "stop" && lastRun === `The last run stopped: ${swCleanText(text(change.reason))}`;
+  if (lastRun && !repeated) cards.push({ kind: "note", text: lastRun, commands: [] });
   const start = change.steps?.find((s) => s.time)?.time;
 
   const outcome = outcomeOf(change);

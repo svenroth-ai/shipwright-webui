@@ -1,0 +1,1 @@
+- Shipwright 2.0: Resume in the Inbox now does what Resume on the task page does: it clears the stop and starts the run. The task page names the reason of a stop once.
