@@ -22,6 +22,7 @@ export class AssistantConversationRuntime {
   async invoke(chat: object): Promise<LeadwrightCliOutcome> {
     return (this.opts.run ?? runLeadwrightOperatorCli)(this.opts.leadwrightCheckoutRoot, ["assistant", "chat"], {
       leadsRoot: this.opts.leadsRoot, input: {chat}, maxOutputBytes:24*1024*1024, requiredCommandUsage:"assistant chat --stdin", requiredAssistantChatVersion:1,
+      ...(("action" in chat && chat.action==="options") || "options" in chat ? {requiredAssistantChatOptionsVersion:1} : {}),
     });
   }
   private async load(id: string): Promise<ConversationRead | null> {

@@ -31,6 +31,8 @@ export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps
     const assistantId=c.req.param("assistantId");
     if (!assistantId || !LEAD_ID_RE.test(assistantId)) return c.json({error:"invalid_assistant_chat"},400);
     const result=await runtime?.conversations.invoke({action:"options",assistantId});
+    if (result?.kind==="transport_failed" && result.missingFeature==="assistantChatOptions")
+      return c.json({error:"assistant_chat_options_unsupported"},503);
     const options=result?.kind==="ok" ? assistantOptionsReply(result.reply.chat) : null;
     return options ? c.json(options) : c.json({error:"assistant_options_unavailable"},503);
   });
