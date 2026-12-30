@@ -53,6 +53,29 @@ export const LIST_HASH_RE = /^[0-9a-f]{16}$/;
 
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
 
+interface ContextApproval { decisionId: string; learningDigest: string; contextId: string; revision: number }
+interface ContextReview extends ContextApproval { text: string }
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function contextApproval(raw: unknown, review = false): ContextApproval | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const value = raw as Record<string, unknown>;
+  const {decisionId, learningDigest, contextId, revision} = value;
+  if (Object.keys(value).length !== (review ? 5 : 4) || typeof decisionId !== "string" || !decisionId || decisionId.length > 200 ||
+      typeof learningDigest !== "string" || !/^[0-9a-f]{64}$/.test(learningDigest) || typeof contextId !== "string" || !uuid.test(contextId) ||
+      !isCount(revision) || revision === 0) return null;
+  return {decisionId, learningDigest, contextId, revision};
+}
+function contextReviews(raw: unknown): ContextReview[] | null {
+  if (!Array.isArray(raw) || raw.length > 1000) return null;
+  const reviews: ContextReview[] = [];
+  for (const value of raw) {
+    const approval = contextApproval(value, true);
+    if (!approval || typeof value.text !== "string" || !value.text || value.text.length > 3000) return null;
+    reviews.push({...approval, text: value.text});
+  }
+  return reviews;
+}
+
 function pickLine(raw: unknown): LearningLineView | null {
   if (typeof raw !== "object" || raw === null) return null;
   const { line, text, folded, valid, hash, archivedBy } = raw as Record<string, unknown>;
@@ -165,12 +188,20 @@ export function registerLearningFoldRoute(app: Hono, deps: LearningFoldRouterDep
     const id = c.req.param("leadId");
     const gate = requireChartLead(c, id, { leadsRoot: deps.leadsRoot, openSync: deps.openSync });
     if (!gate.ok) return gate.response;
+    const body = await c.req.json().catch(() => null);
+    const reconfirm = body && Object.hasOwn(body, "reconfirm") ? contextApproval(body.reconfirm) : undefined;
+    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== (reconfirm ? 1 : 0) || reconfirm === null) return c.json({ error: "invalid_body" }, 400);
     const args = ["learning", "reconcile", id, "--stdin"];
     const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
     const outcome = await run(deps.leadwrightCheckoutRoot, args,
-      { leadsRoot: deps.leadsRoot, requiredCommandUsage: "learning reconcile <id> --stdin" });
-    const read = answerCliOutcome(c, outcome, args, (reply) =>
-      reply.id === id && isCount(reply.promoted) && isCount(reply.pending) && isCount(reply.tooLong) && Number(reply.tooLong) <= Number(reply.pending) ? { promoted: reply.promoted, pending: reply.pending, tooLong: reply.tooLong } : null,
+      { leadsRoot: deps.leadsRoot, requiredCommandUsage: "learning reconcile <id> --stdin",
+        ...(reconfirm ? { input: { reconfirm }, requiredAssistantChatVersion: 1 } : {}) });
+    const read = answerCliOutcome(c, outcome, args, (reply) => {
+      if (reply.id !== id || !isCount(reply.promoted) || !isCount(reply.pending) || !isCount(reply.tooLong) || reply.tooLong > reply.pending) return null;
+      const reviews = reply.contextReviews === undefined ? undefined : contextReviews(reply.contextReviews);
+      if (reviews === null) return null;
+      return { promoted: reply.promoted, pending: reply.pending, tooLong: reply.tooLong, ...(reviews ? { contextReviews: reviews } : {}) };
+    },
       { ...LEARNING_ANSWER, write: true });
     return read.ok ? c.json(read.value, 200) : read.response;
   });

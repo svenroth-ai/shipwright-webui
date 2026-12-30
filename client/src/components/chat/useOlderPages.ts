@@ -74,7 +74,7 @@ export function useOlderPages(taskId: string, olderBefore: number | null, olderT
       beforeCommit.current();
       if (answer === "changed") return change({ pages: [], before: null, status: "changed" });
       const { before } = answer;
-      const items = prefix === "/api/chat" ? answer.items : answer.items.map(item =>
+      const items = prefix !== "/api/org/skill-creator/chat" ? answer.items : answer.items.map(item =>
         item.kind === "user" && item.text.startsWith("/leadwright-skill-creator ") ?
           { ...item, text: item.text.slice("/leadwright-skill-creator ".length) } : item);
 

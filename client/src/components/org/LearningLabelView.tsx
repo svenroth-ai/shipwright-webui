@@ -42,7 +42,7 @@ export function LearningLabelView({ line, testId, showRule = true, ruleFirst = f
     <div className="grid gap-1.5" data-testid={testId} data-state={labelled ? "labelled" : "unlabelled"}>
       {rule}
       <p className="org-meta">
-        <span data-testid={`${testId}-scope`}>{label.scope === "all" ? "All assistants" : "Only this assistant"}</span>
+        <span data-testid={`${testId}-scope`}>{label.scope === "context" ? "Selected work context" : label.scope === "all" ? "All assistants" : "Only this assistant"}</span>
         {" · "}<span data-testid={`${testId}-importance`}>Priority {label.importance}/5</span>
       </p>
     </div>
@@ -52,7 +52,7 @@ export function LearningLabelView({ line, testId, showRule = true, ruleFirst = f
       {ruleFirst && rule}
       <div className="flex flex-wrap items-center gap-1" aria-label="Learning label">
         <span className={`${CHIP} font-medium`}>Learning</span>
-        <span className={CHIP} data-testid={`${testId}-scope`}>{label.scope === "all" ? "for all leads" : "for this lead only"}</span>
+        <span className={CHIP} data-testid={`${testId}-scope`}>{label.scope === "context" ? "for the selected work context" : label.scope === "all" ? "for all leads" : "for this lead only"}</span>
         <span className={CHIP} data-testid={`${testId}-importance`}>importance {label.importance} of 5</span>
         {label.pinned && <span className={CHIP} data-testid={`${testId}-pinned`}>pinned</span>}
         {label.replaces !== undefined && <span className={CHIP} data-testid={`${testId}-replaces`}>replaces {label.replaces}</span>}

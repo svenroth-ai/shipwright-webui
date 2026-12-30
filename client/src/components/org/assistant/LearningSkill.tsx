@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { assistantChatId } from "../../../lib/assistantChatApi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { assistantKeys, fetchAssistantPage } from "../../../lib/assistantApi";
@@ -6,7 +8,7 @@ import { decisionReferenceLabel } from "../../../lib/decisionDisplay";
 import { fetchOrgFileText } from "../../../lib/orgApi";
 import { ApiError } from "../../../lib/externalApi";
 import { learningKeys, type LearningLineView } from "../../../lib/learningsApi";
-import { skillDraft, type LearningProblem, type CreatorLearningRef, type SkillDraft } from "../../../lib/skillCreatorApi";
+import { skillDraft, listCreatorDrafts, creatorDraftLabel, skillCreatorEntry, type SkillCreatorEntryMode, type LearningProblem, type CreatorLearningRef, type SkillDraft } from "../../../lib/skillCreatorApi";
 import { FormDialog } from "../../common/FormDialog";
 import { CreatorChat } from "../../wizard/AssistantWizard/CreatorChat";
 import { isConfirmedPersonalLearning, learningLineWords } from "./AssistantLearnedLine";
@@ -29,8 +31,22 @@ export function LearningSkillButton({ id, lines, disabled, onActivated, skill, b
   const cache = useQueryClient();
   const saved = useQuery({ queryKey: ["skill-creator-resume"], queryFn: () => skillDraft({ action: "read" }), enabled: !disabled, retry: false, gcTime: 0 });
   const eligible = lines.filter(isConfirmedPersonalLearning);
+  const catalogue = useQuery({queryKey:["assistant-creator-drafts"],queryFn:listCreatorDrafts,enabled:!disabled,retry:false});
+  const [improveId] = useState(assistantChatId);
+  const [learningId] = useState(assistantChatId);
   const resumable = saved.data?.source?.assistantId === id && (saved.data.workspace || saved.data.running || saved.data.messages.length > 0 || saved.data.summary) && (!saved.data.folder || saved.data.plan?.name !== skill) ? saved.data : undefined;
+  if (catalogue.data?.sourceDrafts === true) {
+    const drafts = catalogue.data.drafts.filter(draft => draft.sourceAssistantId === id && (!draft.savedSkill || draft.savedSkill!==skill));
+    if (!drafts.length && !eligible.length && (!skill || bundledObserver)) return null;
+    return <div className="org-row flex flex-wrap gap-2">
+      {drafts.map(draft=>disabled?<span key={draft.draftId??"legacy"}>{creatorDraftLabel(draft)}</span>:<Link className="btn-outline" key={draft.draftId??"legacy"} to={skillCreatorEntry(id,draft.draftId,draft.learningCount===0?"improve":"learnings")}>{creatorDraftLabel(draft)}</Link>)}
+      {!disabled && skill && !bundledObserver && <Link className="btn-outline" to={skillCreatorEntry(id,improveId,"improve")}>Improve current skill</Link>}
+      {!disabled && eligible.length>0 && <Link className={bundledObserver?"btn-primary":"btn-outline"} to={skillCreatorEntry(id,learningId,"learnings")}>Create a skill from learnings</Link>}
+    </div>;
+  }
   if (!resumable && !eligible.length && (!skill || bundledObserver)) return null;
+  if (!disabled && catalogue.isPending) return <p role="status" className="org-meta">Checking skill conversations…</p>;
+  if (catalogue.isError && !(catalogue.error instanceof ApiError && catalogue.error.code==="creator_drafts_unsupported")) return <div className="org-row"><p role="alert">Could not load saved skill conversations.</p><button className="btn-outline" onClick={()=>void catalogue.refetch()}>Check again</button></div>;
 
   return <div className="org-row">
     {resumable ? <button type="button" className="btn-primary" disabled={disabled} onClick={() => { setResumeDraft(resumable); setOpen(true); }}>Resume skill conversation</button>
@@ -39,8 +55,8 @@ export function LearningSkillButton({ id, lines, disabled, onActivated, skill, b
   </div>;
 }
 
-function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft }: {
-  id: string; lines: LearningLineView[]; close: () => void; onActivated: () => void; resumeDraft?: SkillDraft;
+export function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft, draftId, initialMode }: {
+  id: string; lines: LearningLineView[]; close: () => void; onActivated: () => void; resumeDraft?: SkillDraft; draftId?:string; initialMode?:SkillCreatorEntryMode;
 }) {
   const cache = useQueryClient();
   const assistant = useQuery({ queryKey: assistantKeys.page(id), queryFn: () => fetchAssistantPage(id), retry: false });
@@ -49,7 +65,7 @@ function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft }: {
   const [selected, setSelected] = useState<CreatorLearningRef[]>(() => resumeDraft?.source?.learnings ?? lines.map(({ line, hash }) => ({ line, hash })));
   const [issues, setIssues] = useState<LearningProblem[]>([]);
   const [failure, setFailure] = useState<string>();
-  const [improve, setImprove] = useState(resumeDraft ? !!resumeDraft.base : lines.length === 0);
+  const [improve, setImprove] = useState(resumeDraft ? !!resumeDraft.base : initialMode ? initialMode==="improve" : lines.length === 0);
   const [chat, setChat] = useState(!!resumeDraft);
   const [busy, setBusy] = useState(false);
   const selection = selected;
@@ -61,7 +77,7 @@ function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft }: {
     setIssues([]);
     setFailure(undefined);
     try {
-      const { problems } = await skillDraft({ action: "inspect", source: { assistantId: id, learnings: selection } });
+      const { problems } = await skillDraft({ action: "inspect", source: { assistantId: id, learnings: selection }, ...(draftId?{draftId}:{}) });
       setIssues(problems);
       if (!problems.length) setChat(true);
     } catch (error) {
@@ -88,7 +104,7 @@ function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft }: {
     close();
   };
 
-  if (chat && assistant.isSuccess && assistant.data.status === "active") return <CreatorChat base={resumeDraft?.base ?? (improvingCurrent ? assistant.data.skill : undefined)} back={() => { if (busy || resumeDraft) close(); else setChat(false); }} onBusy={setBusy}
+  if (chat && assistant.isSuccess && assistant.data.status === "active") return <CreatorChat draftId={draftId} base={resumeDraft?.base ?? (improvingCurrent ? assistant.data.skill : undefined)} back={() => { if (busy || resumeDraft) close(); else setChat(false); }} onBusy={setBusy}
             learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, activeSkill: assistant.data.skill, hasLearningFocus: Boolean(assistant.data.watcherFocus?.trim()), labels: Object.fromEntries(selectedLines.map(line => [line.line, decisionLabel(line)])), evidence: Object.fromEntries(selectedLines.map(line => [line.line, learningLineWords(line.text) ?? ""])), assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />;
   return <FormDialog open ground="leadwright" onOpenChange={(next) => { if (!next && !busy) close(); }}
     testId="learning-skill" title={improvingCurrent ? "Improve current skill" : "Create a skill from learnings"} subtitle="Prepare a reusable skill for this assistant."
@@ -104,6 +120,7 @@ function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft }: {
             </select></label>}
           {assistant.data.watcherFocus && <p>Learning focus · {assistant.data.watcherFocus}</p>}
           <h3 className="font-semibold">{selection.length} of {lines.length} personal learnings selected</h3>
+          {!lines.length && !improvingCurrent && <p role="status">This assistant has no confirmed personal learnings yet. Confirm learnings on its assistant page first.</p>}
           <p>All confirmed personal learnings start selected. Exclude any that do not apply. Claude also uses the assistant’s learning focus. Its current skill stays in use while you work.</p>
           <div className="flex max-h-64 flex-col gap-1 overflow-y-auto [&>*]:shrink-0" aria-label="Confirmed learnings">
             {lines.map((line) => {

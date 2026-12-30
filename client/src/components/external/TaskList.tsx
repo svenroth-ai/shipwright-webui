@@ -58,6 +58,7 @@ import { LaunchOrOpenTerminal } from "./LaunchOrOpenTerminal";
 import { isReadOnlyTask, opensTaskPage, readOnlyNote } from "../../lib/swBoard";
 import { taskPrimaryAction, useTaskShownAsChat } from "./useTaskActions";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
+import { AssistantAssignmentCard } from "./AssistantAssignmentCard";
 import { useDoneGuard } from "./useDoneGuard";
 import { menuLayer } from "../../lib/menuLayer";
 
@@ -72,9 +73,10 @@ type SortDir = "asc" | "desc";
 
 interface Props {
   tasks: ExternalTask[];
+  assignments?: import("../../lib/assistantChatApi").AssistantChatWork[];
 }
 
-export function TaskList({ tasks }: Props) {
+export function TaskList({ tasks, assignments = [] }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>("updated");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
 
@@ -175,6 +177,7 @@ export function TaskList({ tasks }: Props) {
             </tr>
           </thead>
           <tbody>
+            {assignments.map(work=><tr key={work.id}><td colSpan={8}><AssistantAssignmentCard work={work}/></td></tr>)}
             {sorted.length === 0 ? (
               <tr>
                 <td

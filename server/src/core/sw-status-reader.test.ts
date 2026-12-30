@@ -173,4 +173,18 @@ describe("status reader pause and priming", () => {
     await flush();
     expect(run.mock.calls.map((c) => c[0])).toEqual(["/a", "/saved"]);
   });
+
+  // @covers FR-01.04
+  it("reads again on refresh, after a read that started before the write, whatever the pause says", async () => {
+    let time = 0;
+    const run = vi.fn().mockResolvedValue(OK);
+    const reader = createSwStatusReader({ run, now: () => time });
+    reader.read("/p");
+    await reader.refresh("/p");
+    expect(run).toHaveBeenCalledTimes(2);
+    time += 60 * 60_000; // nobody asked for a long time: a refresh still runs
+    await reader.refresh("/p");
+    expect(run).toHaveBeenCalledTimes(3);
+    expect(reader.read("/p").status).not.toBeNull();
+  });
 });

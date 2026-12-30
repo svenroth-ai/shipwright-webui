@@ -29,6 +29,10 @@
  * already uses. The other three assertions (terminal-write imports,
  * socket.send/.write(), clipboard) still cover this file in full — a lead
  * card doing ANY of those would still turn this test red.
+ *
+ * A second exception of the same kind (iterate-2026-12-30-sw-inbox-actions):
+ * `SwActionPanel.tsx`'s `<textarea>`. A Shipwright 2.0 question has no session
+ * and no pty either; its answer goes over REST to `sw decide`.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -81,8 +85,9 @@ const FILES = inboxSourceFiles();
 // tree can inherit this by sharing a filename; an `<input>` or
 // contentEditable in this SAME file is still forbidden — see file header.
 const LEAD_ANSWER_FILE = path.join("pages", "inbox", "InboxCard.LeadQuestion.tsx");
-const FILES_EXCLUDING_LEAD_ANSWER = FILES.filter(
-  (f) => path.relative(SRC, f) !== LEAD_ANSWER_FILE,
+const SW_ANSWER_FILE = path.join("pages", "inbox", "SwActionPanel.tsx");
+const FILES_EXCLUDING_ANSWER_FIELDS = FILES.filter(
+  (f) => ![LEAD_ANSWER_FILE, SW_ANSWER_FILE].includes(path.relative(SRC, f)),
 );
 
 function scan(re: RegExp, files: string[] = FILES): string[] {
@@ -99,8 +104,8 @@ describe("Inbox fence — no control writes into a pty (AC1)", () => {
   it("has NO text input surface (input / textarea / contentEditable), except the FR-04.19 lead-answer field", () => {
     expect(scan(/<input[\s/>]/i), "Inbox rendered an <input>").toEqual([]);
     expect(
-      scan(/<textarea[\s/>]/i, FILES_EXCLUDING_LEAD_ANSWER),
-      "Inbox rendered a <textarea> outside the FR-04.19 lead-answer field",
+      scan(/<textarea[\s/>]/i, FILES_EXCLUDING_ANSWER_FIELDS),
+      "Inbox rendered a <textarea> outside the two REST answer fields",
     ).toEqual([]);
     expect(
       scan(/contenteditable/i),

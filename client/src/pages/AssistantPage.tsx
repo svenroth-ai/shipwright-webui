@@ -18,8 +18,9 @@
  * sideways a waiting item's details open beside it, as in the Inbox.
  */
 
+import { MessagesSquare } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { useForgetDecisionFailuresOnLeave } from "../components/assistant-items/useItemDecision";
@@ -141,6 +142,7 @@ export default function AssistantPage() {
         sub={page.data ? subline(page.data) : undefined}
         testId="assistant-header"
         titleTestId="assistant-title"
+        actions={page.data && <Link to={`/chat?assistant=${encodeURIComponent(assistantId)}`} state={{ from: `/org/assistants/${encodeURIComponent(assistantId)}` }} className="btn-secondary" aria-label={`Chat with ${page.data.name}`} title={`Chat with ${page.data.name}`}><MessagesSquare size={19} aria-hidden="true" /></Link>}
         back={{ to: inboxOrigin ? "/inbox" : "/org", label: inboxOrigin ? "Back to Inbox" : "Back to Org", testId: "assistant-back", replace: search !== "" }}
       />
       <DetailProvider selected={selected} onSelect={setSelected} panel={withPanel ? panel : null}>

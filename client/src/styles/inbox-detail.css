@@ -111,6 +111,8 @@ html[data-width="compact"] .detail-fact { grid-template-columns: minmax(0, 1fr);
   background: var(--detail-bg);
 }
 .detail-frame > :nth-last-child(2) { margin-bottom: 20px; }
+/* A 2.0 question has no footer: its panel closes the sheet, so it keeps the room itself. */
+.detail-frame > [data-testid^="inbox-sw-panel-"]:last-child { margin-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
 .detail-foot .ax-actions-wrap { width: 100%; }
 .detail-foot .ax-acts { display: flex; gap: 12px; }
 .detail-foot button > svg { flex: none; }

@@ -37,6 +37,8 @@ import type { ExternalTask } from "../../lib/externalApi";
 import type { BoardColumn } from "../../lib/boardColumnApi";
 import { groupByColumn } from "./boardGrouping";
 import { useDoneGuard } from "./useDoneGuard";
+import type { AssistantChatWork } from "../../lib/assistantChatApi";
+import { AssistantAssignmentCard, assignmentColumn } from "./AssistantAssignmentCard";
 import { TaskCard } from "./TaskCard";
 import { isReadOnlyTask } from "../../lib/swBoard";
 
@@ -112,9 +114,10 @@ function DraggableCard({ task, column }: { task: ExternalTask; column: BoardColu
 interface DroppableColumnProps {
   meta: ColumnMeta;
   items: ExternalTask[];
+  assignments: AssistantChatWork[];
 }
 
-function DroppableColumn({ meta, items }: DroppableColumnProps) {
+function DroppableColumn({ meta, items, assignments }: DroppableColumnProps) {
   const s = COLUMN_STYLES[meta.tone];
   const { setNodeRef, isOver } = useDroppable({ id: meta.col });
   return (
@@ -151,7 +154,7 @@ function DroppableColumn({ meta, items }: DroppableColumnProps) {
           className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-[10px] px-1.5 text-[12px] font-bold"
           style={{ background: s.count.bg, color: s.count.fg }}
         >
-          {items.length}
+          {items.length + assignments.length}
         </span>
       </div>
       {/* [&>*]:shrink-0 — bounded column-flex scroller; see
@@ -159,9 +162,10 @@ function DroppableColumn({ meta, items }: DroppableColumnProps) {
           direct child is DraggableCard's wrapper div, so TaskCard's own
           shrink-0 is a grandchild and does NOT guard this container. */}
       <div className="board-column-scroll sb-on-dark flex flex-1 flex-col gap-2 overflow-y-auto px-[10px] pb-[14px] [&>*]:shrink-0">
-        {items.length === 0 && (
+        {items.length === 0 && assignments.length === 0 && (
           <div className="py-1 text-[12px]" style={{ color: s.header }} data-testid="board-column-empty">none</div>
         )}
+        {assignments.map(work=><AssistantAssignmentCard key={work.id} work={work} />)}
         {items.map((t) => (
           <BoardCard key={t.taskId} task={t} column={meta.col} />
         ))}
@@ -170,7 +174,7 @@ function DroppableColumn({ meta, items }: DroppableColumnProps) {
   );
 }
 
-export function TaskBoardColumns({ tasks }: { tasks: ExternalTask[] }) {
+export function TaskBoardColumns({ tasks, assignments = [] }: { tasks: ExternalTask[]; assignments?: AssistantChatWork[] }) {
   // Memoized so the sort + regroup only runs when the task list itself changes,
   // not on every unrelated re-render (drag state, hover) — external-review perf
   // fold. The ~2 s poll returns a fresh array reference, which correctly busts
@@ -215,7 +219,7 @@ export function TaskBoardColumns({ tasks }: { tasks: ExternalTask[] }) {
   };
 
   const panels = COLUMN_META.map((meta) => (
-    <DroppableColumn key={meta.col} meta={meta} items={columns[meta.col]} />
+    <DroppableColumn key={meta.col} meta={meta} items={columns[meta.col]} assignments={assignments.filter(work=>assignmentColumn(work)===meta.col)} />
   ));
 
   return (

@@ -1,0 +1,1 @@
+Chat with Leadwright assistants independently of project tasks, choose a reusable work context, review explicit assignments in the existing Board and Inbox, preview approved outputs, and resume separate Assistant Creator conversations. Confirm learning wording and destination together.

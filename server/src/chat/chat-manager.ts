@@ -8,6 +8,8 @@
  * A start registers its `starting` entry before its first await and re-checks the
  * pty state synchronously right before the spawn (the two race windows of E-6).
  */
+import { spawnManagedTurn } from "./managed-chat-turn.js";
+import { isConversationKey, type ConversationResult } from "./assistant-conversation.js";
 import { checkStart, realCwdOf, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
 import { CommandMemory } from "./chat-command-memory.js";
@@ -54,13 +56,13 @@ export class ChatManager {
     this.remote.onWishChange = () => this.lifecycle.wishesChanged();
     this.ownExit = new OwnExitLedger(deps);
     this.child = childCallbacks({ now: () => deps.now(), remote: this.remote, lifecycle: this.lifecycle, recordExit: (id) => this.ownExit.record(id), kill: (e) => this.kill(e), discard: (e) => this.discard(e) });
-    this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id, reason) => this.endTask(id, reason), (id) => takenReasonOf(deps, id));
+    this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id, reason) => this.endTask(id, reason), (id) => isConversationKey(id) ? Promise.resolve(null) : takenReasonOf(deps, id));
   }
 
   /** True from a start until the child has exited (E-6). */
   isLive(taskId: string): boolean {
     const e = this.entries.get(taskId);
-    return e !== undefined && isLiveEntry(e);
+    return e !== undefined && (isLiveEntry(e) || e.managedSettling !== undefined);
   }
 
   sessionOf(taskId: string): ChatSession | undefined { return this.entries.get(taskId)?.session; }
@@ -107,15 +109,20 @@ export class ChatManager {
   /** Forget an entry nobody needs: no process, no listener, and either ended or never used. Never one that a replacement took over. */
   private dropIfIdle(e: Entry): void {
     if (this.entries.get(e.taskId) !== e || e.holds) return;
-    if (isLiveEntry(e) || e.session.listenerCount > 0) return;
-    if (e.session.isEnded || (e.proc === null && e.session.isEmpty)) this.discard(e);
+    if (isLiveEntry(e) || e.managedSettling || e.session.listenerCount > 0) return;
+    if (isConversationKey(e.taskId) || e.session.isEnded || (e.proc === null && e.session.isEmpty)) this.discard(e);
   }
 
   private entry(taskId: string): Entry {
     let e = this.entries.get(taskId);
     if (!e) {
       e = newEntry(this.deps, this.memory, taskId, () => this.hints.itemOf(taskId), this.hints.keptOf(taskId), () => this.ownExit.fingerprint(taskId));
-      this.lifecycle.applyRestored(taskId, e.session); // mode and model from before a restart
+      if (isConversationKey(taskId)) {
+        e.history.stop();
+        const history=this.deps.assistantConversations?.history(taskId);
+        e.session.replaceTranscript(history?.items??[],history?.older);
+      }
+      if (!isConversationKey(taskId)) this.lifecycle.applyRestored(taskId, e.session); // mode and model from before a restart
       this.entries.set(taskId, e);
     }
     return e;
@@ -128,6 +135,7 @@ export class ChatManager {
     const reg = this.entries.get(taskId);
     if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply); // a session the registry no longer holds creates nothing: the socket must reconnect
     const e = this.entry(taskId);
+    if (isConversationKey(taskId)) return this.handleManaged(e,frame);
     e.lastActivity = this.deps.now();
     if (frame.type === "send") e.pendingSends = (e.pendingSends ?? 0) + 1; // until the message is in the session or the send failed
     const cold = e.proc === null || e.proc.hasExited;
@@ -156,8 +164,66 @@ export class ChatManager {
     }
   }
 
+  private async handleManaged(e: Entry, frame: ChatClientFrame): Promise<ChatRefusal | null> {
+    const runtime = this.deps.assistantConversations;
+    if (!runtime?.has(e.taskId)) return new ChatRefusal("session_ended", "Reconnect to the saved conversation.");
+    if (frame.type === "stop" || frame.type === "end") {
+      e.cancelled = true;
+      if (e.proc && !e.proc.hasExited) this.kill(e);
+      return null;
+    }
+    if (frame.type !== "send" || !frame.clientId || frame.images?.length || frame.creator) return new ChatRefusal("invalid_frame", "This assistant conversation accepts only messages and Stop.");
+    if (e.session.hasAccepted(frame.clientId)) return runtime.acceptedText(e.taskId,frame.clientId)===frame.text ? null : new ChatRefusal("invalid_frame","This message ID was already used for different text.");
+    if (e.managedSettling || e.starting || e.proc && !e.proc.hasExited && !e.managedWarm?.available) return new ChatRefusal("turn_running", "Wait for the current turn to finish.");
+    try { requireRoom(this.entries.values(), e.taskId, this.deps.maxProcesses); } catch (error) { return error instanceof ChatRefusal ? error : new ChatRefusal("too_many_chats"); }
+    e.cancelled = false;
+    e.kills = 0;
+    e.killNoticed = false;
+    e.lastActivity = this.deps.now();
+    if (e.session.isEnded) e.session.revive("starting"); else e.session.setStatus("starting");
+    const launch = async () => {
+      const policy = await runtime.begin(e.taskId,frame.clientId!,frame.text,e.managedWarm?.available ? e.proc?.pid : undefined);
+      if (!policy) { const history=runtime.history(e.taskId); e.session.replaceTranscript(history.items,history.older); e.session.setStatus("idle"); return; }
+      try {
+        if(e.managedWarm?.available && e.proc && !e.proc.hasExited) {
+          e.managedWarm.send(policy,frame.text,frame.clientId!);
+        } else {
+          spawnManagedTurn({deps:this.deps,runtime,settled:(entry,result) => this.settleManaged(entry,result)},e,policy,frame.text,frame.clientId!);
+        }
+        this.reaper.ensure();
+      } catch (error) {
+        this.settleManaged(e,{status:"interrupted",reply:"",costUsd:null});
+        throw error;
+      }
+    };
+    e.starting = launch();
+    try { await e.starting; return null; }
+    catch (error) {
+      if (!e.managedSettling && !e.session.isEnded) e.session.setStatus("idle");
+      return error instanceof ChatRefusal ? error : new ChatRefusal("session_ended", "Could not verify the conversation turn. Check the saved chat before retrying.");
+    } finally { e.starting = null; }
+  }
+
+  private settleManaged(e: Entry, result: ConversationResult): void {
+    if (e.managedSettling) return;
+    const runtime = this.deps.assistantConversations!;
+    e.managedSettling = runtime.settle(e.taskId,result).then(saved => {
+      if (saved) { const history=runtime.history(e.taskId); e.session.replaceTranscript(history.items,history.older); }
+      else { if(e.managedWarm && e.proc && !e.proc.hasExited) this.kill(e); e.session.add({kind:"notice",id:`settlement-${Date.now()}`,text:"The turn ended but its receipt could not be verified. Check the saved conversation before continuing.",level:"warn"}); }
+      if (e.session.isEnded) e.session.revive("idle"); else e.session.setStatus("idle");
+    }).catch(() => {
+      if(e.managedWarm && e.proc && !e.proc.hasExited) this.kill(e);
+      e.session.add({kind:"notice",id:`settlement-${Date.now()}`,text:"The turn receipt could not be verified. Check the saved conversation before continuing.",level:"warn"});
+      if (!e.session.isEnded) e.session.setStatus("idle");
+    }).finally(() => {
+      e.managedSettling = undefined;
+      if ((e.discardOnExit || e.session.listenerCount === 0) && (!e.proc || e.proc.hasExited)) this.discard(e);
+    });
+  }
+
   /** The first message of a task started from the launch route (E-6): see chat-server-start.ts. */
   startFromServer(taskId: string, text: string | undefined): Promise<ServerStartResult> {
+    if (isConversationKey(taskId)) return Promise.reject(new ChatRefusal("invalid_frame"));
     const e = this.entry(taskId);
     return runServerStart({
       sessionUuid: () => this.deps.getTask(taskId)?.sessionUuid,
@@ -176,7 +242,7 @@ export class ChatManager {
 
   /** Start without a message for Remote Control, on an explicit act or for the reconnect at start: never ends another chat, needs an earlier conversation (chat-remote-start.ts). */
   async startForRemote(taskId: string, opts: { cause?: StartCause; refused?: (code: string) => void } = {}): Promise<boolean> {
-    if (this.deps.isCreatorTask?.(taskId)) return false;
+    if (isConversationKey(taskId) || this.deps.isCreatorTask?.(taskId)) return false;
     const e = this.entry(taskId);
     if (!this.isLive(taskId)) { // checked before anything is registered (start() checks again)
       e.holds = (e.holds ?? 0) + 1; // a page that leaves meanwhile must not drop the entry the child will hang on
@@ -209,7 +275,7 @@ export class ChatManager {
 
   /** Whether "Connect now" makes sense: no process, none starting, and an earlier conversation exists. Creates no entry. */
   async canConnect(taskId: string): Promise<boolean> {
-    return !this.deps.isCreatorTask?.(taskId) && !this.isLive(taskId) && (await connectBlocker(this.deps, this.ownExit, taskId)) === null;
+    return !isConversationKey(taskId) && !this.deps.isCreatorTask?.(taskId) && !this.isLive(taskId) && (await connectBlocker(this.deps, this.ownExit, taskId)) === null;
   }
 
   /** Single-flight start: a second caller waits for the first (AC-2). `evict: false` never ends another chat for the place. */
@@ -280,6 +346,7 @@ export class ChatManager {
     this.remote.endTask(taskId, reason);
     const e = this.entries.get(taskId);
     if (!e) return;
+    if (isConversationKey(taskId)) { e.cancelled = true; if (e.proc && !e.proc.hasExited) this.kill(e); return; }
     e.remoteStart = undefined;
     e.session.end(reason, endText(reason));
     this.lifecycle.ended(e, reason);
@@ -303,6 +370,9 @@ export class ChatManager {
   /** Setting switched away from chat: every live chat ends (E-12). */
   endAll(reason: ChatEndReason): void {
     this.lifecycle.forgetResting(reason); this.remote.dropAll(); // resting chats have no entry here
-    for (const id of Array.from(this.entries.keys())) this.endTask(id, reason);
+    for (const id of Array.from(this.entries.keys())) {
+      if (reason === "view_switched" && isConversationKey(id)) continue;
+      this.endTask(id, reason);
+    }
   }
 }

@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-30-sw-inbox-actions",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T04:43:17.117468+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T04:36:58.611474+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "iterate-subagent",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 2,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/inbox/_sw-answer.ts",
+          "line": 103,
+          "finding": "After a successful write a late or failed status read still returns ok while the question stays listed.",
+          "suggestion": "Accepted: cosmetic, a repeat is checked against a fresh status before anything is written.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/inbox/_sw-answer.ts",
+          "line": 114,
+          "finding": "A recorded question missing for a moment from the Inbox drops the memory (failed resume, computed stop, dirty worktree).",
+          "suggestion": "Accepted: narrow, and the memory is already lost on a server restart.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-30T04:49:01.950916+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "c45d6136a300b6a3d4704ce2864728c3e2f98766",
+      "payload_sha256": "78ffa1817106a9474599b49b8105411372a24ff55f4b0adb5f02c0102dedb659",
+      "payload_reviewed_commit": "c45d6136a300b6a3d4704ce2864728c3e2f98766"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T04:36:58.395625+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "iterate-subagent",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "high",
+          "category": "spec",
+          "file": "server/src/external/inbox/_sw-answer.ts",
+          "line": 54,
+          "finding": "If `sw decide` succeeds but `sw resume` refuses, the status refresh can remove the answered question from the Inbox. The client also invalidates its Inbox query after the failure, potentially unmounting the details containing the refusal. This violates AC15's requirement to display the refusal in the details.",
+          "suggestion": "Preserve the failed operation and its error independently of the refreshed Inbox entry until the owner acknowledges it. Distinguish a recorded decision from a failed resume.  ### 2. Failed status refreshes permit duplicate submissions",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/external/inbox/_sw-answer.ts",
+          "line": 59,
+          "finding": "The route returns success and releases its concurrency lock after the refresh timeout, even if the cached status still contains the original question. A subsequent submission can pass validation against that stale snapshot and execute `sw decide` again.",
+          "suggestion": "Prevent resubmission of successfully recorded decisions until a fresh snapshot establishes their current state. Handle refresh timeouts explicitly.  ### 3. Answer controls can appear for unavailable decisions",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/core/sw-inbox.ts",
+          "line": 45,
+          "finding": "swStopDecision()` ignores `card.unavailable`. A stop containing complete decision metadata alongside an unavailability reason still exposes an answer form and passes server-side validation. Confirmation cards correctly check this condition.",
+          "suggestion": "Check the stop's availability before producing an action, and test that unavailable stops remain read-only and reject direct API submissions.  ### 4. End-to-end coverage misses partial execution failures",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/132-shipwright-services.spec.ts",
+          "line": 157,
+          "finding": "The stand-in CLI refuses `decide`, while `resume` always succeeds. Consequently, the browser test cannot detect the lost-refusal defect when a decision is recorded successfully but resuming fails. The server unit test checks the resulting exception but does not verify its visibility in the Inbox.",
+          "suggestion": "Add an end-to-end scenario where `decide` succeeds, the question disappears from the status export, and `resume` refuses. Verify that the refusal remains visible and neither command is automatically repeated.  Overall assessment — ship-with-fixes. The implementation covers the main approval and answer workflows, including proposal digest validation and operator authorization. Refusal handling and stale-state protection need correction before shipping.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-30T04:36:58.172824+00:00",
+      "disposition": null,
+      "recorded_by": "iterate-subagent",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] ### 1. A resume refusal can disappear before the owner reads it\n\n- **Category:** spec\n- **Severity:** high\n- **File:** `server/src/external/inbox/_sw-answer.ts:54`\n- **Finding:** If `sw decide` succeeds but `sw resume` refuses, the status refresh can remove the answered question from the Inbox. The client also invalidates its Inbox query after the failure, potentially unmounting the details containing the refusal. This violates AC15's requirement to display the refusal in the details.\n- **Suggestion:** Preserve the failed operation and its error independently of the refreshed Inbox entry until the owner acknowledges it. Distinguish a recorded decision from a failed resume.\n\n### 2. Failed status refreshes permit duplicate submissions\n\n- **Category:** bug\n- **Severity:** medium\n- **File:** `server/src/external/inbox/_sw-answer.ts:59`\n- **Finding:** The route returns success and releases its concurrency lock after the refresh timeout, even if the cached status still contains the original question. A subsequent submission can pass validation against that stale snapshot and execute `sw decide` again.\n- **Suggestion:** Prevent resubmission of successfully recorded decisions until a fresh snapshot establishes their current state. Handle refresh timeouts explicitly.\n\n### 3. Answer controls can appear for unavailable decisions\n\n- **Category:** bug\n- **Severity:** medium\n- **File:** `server/src/core/sw-inbox.ts:45`\n- **Finding:** `swStopDecision()` ignores `card.unavailable`. A stop containing complete decision metadata alongside an unavailability reason still exposes an answer form and passes server-side validation. Confirmation cards correctly check this condition.\n- **Suggestion:** Check the stop's availability before producing an action, and test that unavailable stops remain read-only and reject direct API submissions.\n\n### 4. End-to-end coverage misses partial execution failures\n\n- **Category:** test\n- **Severity:** medium\n- **File:** `client/e2e/flows/132- […truncated]",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T04:49:01.402970+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "c45d6136a300b6a3d4704ce2864728c3e2f98766",
+      "payload_sha256": "33912c0455babba7f43f2dc697776db370218d99bf748b24e843946d6db8db5f",
+      "payload_reviewed_commit": "c45d6136a300b6a3d4704ce2864728c3e2f98766"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T04:36:58.822370+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "iterate-subagent",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T04:36:59.034356+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "iterate-subagent",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

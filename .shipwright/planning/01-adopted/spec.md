@@ -136,6 +136,8 @@ Functional Requirements are **capability-level** and grouped by feature area (th
 
 | FR-01.87 | PLT | CAP-07 | Versioned work and reviews | Must | Show immutable output versions, assigned work and required reviews. Let the operator configure review rules, an optional ordered process and pinned shared skill references. Existing approval authority stays in Leadwright. | interview | unit, integration, e2e |
 
+| FR-01.88 | PLT | CAP-07 | Direct assistant conversations | Must | Reuse the Claude chat with durable scoped conversations, explicit work assignments, shared decisions, versioned result viewing, separate creator drafts and explicit learning destinations. | interview | unit, integration, e2e |
+
 ## Scenario paths
 
 The requirements each key scenario of `intent.md` passes through. The scenario
@@ -152,7 +154,7 @@ text lives in `intent.md`; only the path is kept here.
 | SCN-07 | FR-01.59 |
 | SCN-08 | FR-01.33 |
 | SCN-09 | FR-01.45 |
-| SCN-10 | FR-01.73, FR-01.83, FR-01.84, FR-01.85, FR-01.87 |
+| SCN-10 | FR-01.73, FR-01.83, FR-01.84, FR-01.85, FR-01.87, FR-01.88 |
 | SCN-11 | FR-01.71, FR-01.81 |
 | SCN-12 | FR-01.78, FR-01.10, FR-01.28 |
 | SCN-13 | FR-01.71, FR-01.79 |
@@ -319,8 +321,8 @@ _Source legend per bullet: **(E)** = enrichment.json acceptance_draft; **(T)** =
 - (E) **(iterate-2026-10-23-terminal-smartviewer-html-view)** Given an `.html` / `.htm` project file is selected, when the SmartViewer renders it, then it shows a Preview in a sandboxed iframe (scripts may run; no same-origin access; network and form submission blocked) with a Source toggle, and http(s) links clicked in the embedded terminal open in a new tab.
 - (E) **(iterate-2026-11-02-smartviewer-html-images)** Given an HTML page whose markup references relative images (`<img src|srcset>`, `<source srcset>`, `<video poster>`), or whose CSS uses relative `url()` images/fonts or `@import "x.css"`, when it is previewed (inline or popped out) - for a project file or a file outside the project that the session mentioned - then those files are shown inline, limited to images, fonts and .css inside the page's own folder tree, with no hidden folders, no scripts or media, and hard caps on file count, bytes, time and output size; anything refused keeps its original reference.
 - (E) **(iterate-2026-11-13-inbox-html-baseline)** Given the user opens `/inbox` with open questions in several projects, when the page renders, then each question is a dark glass card with its project colour as a bar, each project is headed by a pill, and the content starts at the same left edge as the Triage page; and when the user folds a project's pill or reorders the projects (drag, or the arrow keys on a project's handle), then the cards hide or the projects change order, and both choices are still in place after a reload. **Superseded in part by iterate-2026-12-09-webui-reqs** — each project is one dark card with its colour as a bar and a header, holding one compact row per entry; folding and reordering are unchanged.
-- (E) **(iterate-2026-12-29-sw-inbox, ADD)** Given a project set to Shipwright 2.0, when the Inbox is shown, then every change with a confirmation card and every finding that needs a decision or is due appears as a read-only product decision with the existing question row and details, and no other finding does.
-- (E) **(iterate-2026-12-29-sw-stop-rows, ADD)** Given a project set to Shipwright 2.0, when the Inbox is shown, then every stopped change that Shipwright 2.0 asks about appears as a read-only row with the existing details, saying why it stopped and whether a decision answers it, and no answer can be given from here.
+- (E) **(iterate-2026-12-30-sw-inbox-actions, MODIFY)** Given a project set to Shipwright 2.0, when the Inbox is shown, then every change with a confirmation card and every finding that needs a decision or is due appears as a product decision with the existing question row and details, and no other finding does; a finding is read-only, and a confirmation card that names its decision and proposal offers Approve in its details, which records the owner's confirmation of exactly the shown proposal through Shipwright 2.0
+- (E) **(iterate-2026-12-30-sw-inbox-actions, MODIFY)** Given a project set to Shipwright 2.0, when the Inbox is shown, then every stopped change that Shipwright 2.0 asks about appears as a row with the existing details, saying why it stopped and whether a decision answers it; a stop that a decision answers takes the written answer in the details, records it through Shipwright 2.0 and then resumes the change, every other stop stays read-only, and a refusal by Shipwright 2.0 is shown in the details and not retried
 
 ### FR-01.05 Diagnostics
 - (E) Given a Claude CLI is on PATH, when the user opens `/diagnostics`, then it shows the detected version, profile dir, three sample copy-commands (PowerShell / cmd.exe / POSIX), and the current task list with state.
@@ -2464,6 +2466,16 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) Given actual process runs, when the operator switches between the planned process and current work, then only recorded completed steps show completion marks.
 - (E) Given a pinned shared skill changes on disk, when its reference is viewed, then the operator sees the changed status and must explicitly select the new fingerprint before saving.
 - (E) Given an older daemon or an unavailable work read, when the assistant page is opened, then the existing assistant information and actions remain usable and a temporary work failure has a retry action.
+
+### FR-01.88 Direct assistant conversations
+
+- (E) Given Leadwright is configured, when the operator opens Chat or an assistant's chat control, then the assistant's available conversations can be chosen or resumed without creating a board task from discussion.
+- (E) Given a saved conversation and an authorized context, when the operator sends a message and reconnects, then the current turn is admitted once, prior dialogue remains available and changed guidance requires explicit refresh.
+- (E) Given an authorized recipient, when the operator confirms the exact assignment brief, then the existing work and approval flow provides the result in the originating conversation and one corresponding Board entry.
+- (E) Given an approved linked output, when the operator opens its preview, then only the current verified file version appears and a changed or unavailable version is refused.
+- (E) Given a learning proposal, when the operator changes its wording or destination and confirms, then the final scope and evidence remain bound to that decision.
+- (E) Given no assistants or an existing creator draft, when the operator enters Assistant Creator, then the conversation and setup draft can be resumed or a separate draft selected, with explicit creation through the existing wizard.
+- (E) Given an existing assistant, when the operator starts an improvement or a skill from confirmed personal learnings through Chat or its profile, then a separate scoped draft retains its exact selection and can reopen through either entry without replacing earlier drafts. Saving a prepared skill requires separate explicit activation.
 
 ## Quality Requirements
 

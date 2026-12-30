@@ -32,12 +32,12 @@
 
 import { writeFileSync, renameSync, existsSync, unlinkSync } from "node:fs";
 import { dirname, basename, join } from "node:path";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import { normalizeLine } from "./proposed-grammar.js";
 import { decisionOwnerFailure, type DecisionOwnerFailure } from "./decision-owner.js";
 import { pluginReviewKind } from "./plugin-review.js";
-import { learningConfirmationProblem } from "./learning-label.js";
+import { learningConfirmationProblem, parseLearningLabel } from "./learning-label.js";
 import { decisionKeyOf } from "./proposed-decision-key.js";
 import { proposalFacts, proposalDecisionId, proposalFingerprint, blockDigest, checkEditedLine, checkOriginalLine, checkNoteText, toLoggedLineBlock, parseLoggedLineBlock, isEdited, type ProposalFacts } from "./proposed-line.js";
 import { withLoggedNote } from "./proposed-entry-format.js";
@@ -92,7 +92,7 @@ export type CountersignOutcome =
   /** The entry IS in the log, but its audit record could not be written (the file became unusable after the pre-check):
    *  it stays listed so a retry finishes it. `message` names the file to fix. */
   | { status: "audit_pending"; number: number; decisionId?: string; decisionLabel?: string; message: string }
-  | { status: "line_rejected"; error: "line_empty" | "line_too_long" | "line_contains_quote" | "edit_not_supported" | "line_review_unreadable" | "line_learning_label_invalid" | "line_learning_too_long" }
+  | { status: "line_rejected"; error: "line_empty" | "line_too_long" | "line_contains_quote" | "edit_not_supported" | "line_review_unreadable" | "line_learning_label_invalid" | "line_learning_too_long" | "line_learning_context_changed" }
   /** The operator's note is longer than NOTE_MAX or repeats a quote of the entry; nothing was written. */
   | { status: "note_rejected"; error: "note_too_long" | "note_contains_quote" }
   /** `loggedNumber`: an earlier, different version of this identity is already logged under that ADR (the lead rewrote it). */
@@ -103,6 +103,7 @@ export interface CountersignCoreDeps extends DecisionsLockDeps, Partial<Omit<Dec
   author?: string;
   /** Injectable for tests; production wires the real `withDecisionsLock`. */
   withDecisionsLock?: typeof withDecisionsLock;
+  validateLearningContext?: (leadId:string, context:{contextId:string;revision:number}) => Promise<boolean>;
 }
 
 export async function performCountersign(
@@ -118,7 +119,10 @@ export async function performCountersign(
   note?: string | null,
 ): Promise<CountersignOutcome> {
   const lockFn = deps.withDecisionsLock ?? withDecisionsLock;
-  const audit = (ts: string, lead: string, block: string, number: number, edited: boolean, facts: ProposalFacts | null, decisionId?: string): void => {
+  const audit = (ts: string, lead: string, block: string, number: number, edited: boolean, facts: ProposalFacts | null, decisionId?: string, line?: string | null, note?: string | null): void => {
+    const key = decisionKeyOf(block);
+    const learning = line && key?.toLowerCase().startsWith("learning.") ? parseLearningLabel(line) : null;
+    const original = facts && learning?.ok ? parseLearningLabel(facts.original) : null;
     ensureDecisionAudit(deps, {
       edited,
       evidence: facts?.evidence ?? null,
@@ -126,11 +130,12 @@ export async function performCountersign(
       leadId: lead,
       author: deps.author ?? "operator",
       entryTimestamp: ts,
-      decisionKey: decisionKeyOf(block),
+      decisionKey: key,
+      ...(learning?.ok && typeof line === "string" ? { learningDigest:createHash("sha256").update(JSON.stringify([line.trim(),note?.trim() ?? ""]),"utf8").digest("hex"), destination:learning.label.context ? `context ${learning.label.context.contextId}@${learning.label.context.revision}` : learning.label.scope, recommendation:original?.ok ? (original.label.context ? `context ${original.label.context.contextId}@${original.label.context.revision}` : original.label.scope) : "lead" } : {}),
       adr: decisionId ?? `ADR-${String(number).padStart(4, "0")}`,
     });
   };
-  return lockFn(deps, (ctx) => {
+  return lockFn(deps, async (ctx) => {
     const ownerFailure = decisionOwnerFailure(deps.leadsRoot, leadId);
     if (ownerFailure !== null) return ownerFailure;
     const loggedRaw = ctx.readLogged();
@@ -138,7 +143,8 @@ export async function performCountersign(
 
     const existing = findLoggedEntry(loggedEntries, timestamp, leadId);
     if (existing) {
-      const loggedLine = parseLoggedLineBlock(existing.block)?.line ?? null;
+      const logged = parseLoggedLineBlock(existing.block);
+      const loggedLine = logged?.line ?? null;
       const differs = editedLine != null && loggedLine !== null && normalizeLine(editedLine) !== normalizeLine(loggedLine);
       const proposedRaw = ctx.readProposed();
       // External-review fix (MEDIUM, edge-case): two genuinely-distinct
@@ -175,7 +181,7 @@ export async function performCountersign(
         if (!sameProposal) return { status: "duplicate_identity", count: 2, ...(kind === "different" ? { loggedNumber: existing.number, ...(existing.decisionId ? { loggedDecisionId: existing.decisionId } : {}) } : {}) };
         // Crash between the log write and the audit line: complete it (once).
         try {
-          audit(timestamp, leadId, stillProposed.block, existing.number, facts !== null && loggedLine !== null && isEdited(facts, loggedLine), facts, existing.decisionId);
+          audit(timestamp, leadId, stillProposed.block, existing.number, facts !== null && loggedLine !== null && isEdited(facts, loggedLine), facts, existing.decisionId, loggedLine, logged?.note);
         } catch (err) {
           // ANY audit failure keeps the entry listed (the retry finishes the record once it is fixed): swallowing it
           // would remove the entry and leave no audit record at all.
@@ -246,6 +252,8 @@ export async function performCountersign(
     if (finalLine !== null && learningKey?.toLowerCase().startsWith("learning.")) {
       const problem = learningConfirmationProblem(finalLine, noteVerdict.text, learningKey, decisionId ?? `ADR-${String(number).padStart(4, "0")}`);
       if (problem) return { status: "line_rejected", error: problem };
+      const parsed = parseLearningLabel(finalLine);
+      if (parsed.ok && parsed.label.context && !await deps.validateLearningContext?.(leadId,parsed.label.context)) return {status:"line_rejected",error:"line_learning_context_changed"};
     }
     const loggedBlock = facts === null || finalLine === null
       ? withLoggedNote(toLoggedBlock(target.block, number), noteVerdict.text)
@@ -259,7 +267,7 @@ export async function performCountersign(
     // check above trusts decision_log.md as "already done".
     atomicWrite(ctx.loggedPath, nextLogged);
     try {
-      audit(timestamp, leadId, target.block, number, edited, facts, decisionId);
+      audit(timestamp, leadId, target.block, number, edited, facts, decisionId, finalLine, noteVerdict.text);
     } catch (err) {
       // The pre-check passed but the append failed: the entry is logged and stays listed, so a retry completes the record.
       return { status: "audit_pending", number, ...(decisionId ? { decisionId, decisionLabel: shortDecisionId(decisionId, loggedEntries) } : {}), message: auditFailureMessage(err) };

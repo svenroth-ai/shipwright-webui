@@ -1,0 +1,108 @@
+import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { CHAT_FIXED_FLAGS } from "./chat-argv.js";
+import { ChatProcess } from "./chat-process.js";
+import { parseCliLine } from "./chat-protocol.js";
+import { ChatRefusal } from "./chat-types.js";
+import type { Entry } from "./chat-manager-entry.js";
+import type { ChatDeps } from "./chat-deps.js";
+import type { AssistantConversationRuntime, ConversationResult } from "./assistant-conversation.js";
+import type { TurnLaunch } from "../routes/org-assistant-chat-contract.js";
+
+export function managedChatArgv(launch: TurnLaunch, promptFile: string): string[] {
+  return [...CHAT_FIXED_FLAGS, "--safe-mode", "--model", launch.model,
+    "--permission-mode", "dontAsk", "--tools", "", "--disallowedTools", "*", "--no-chrome",
+    "--strict-mcp-config", "--mcp-config", JSON.stringify({mcpServers:{}}), "--setting-sources", "",
+    "--disable-slash-commands", "--settings", JSON.stringify({disableAllHooks:true,enabledPlugins:{},autoUpdates:false}),
+    "--max-budget-usd", String(launch.maxUsd), "--max-turns", "1", "--system-prompt-snapshot", "off",
+    launch.resume ? "--resume" : "--session-id", launch.sessionId, "--append-system-prompt-file", promptFile];
+}
+
+const interrupted = (): ConversationResult => ({status:"interrupted",reply:"",costUsd:null});
+interface Ports { deps: ChatDeps; runtime: AssistantConversationRuntime; settled: (entry: Entry, result: ConversationResult) => void }
+
+/** Start exactly one reserved Claude turn in the existing manager entry and shared stream reducer. */
+export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch, text: string, turnId: string): void {
+  const {deps,runtime} = ports;
+  if (entry.cancelled) throw new ChatRefusal("start_cancelled");
+  if (!runtime.verifyCwd(launch) || !deps.folderTrust(launch.cwd).trusted) throw new ChatRefusal("folder_not_trusted", "Trust the Leadwright work folder locally before starting the assistant conversation.");
+  const cli = deps.resolveCli();
+  if (!cli.ok) throw new ChatRefusal("cli_not_found");
+  const folder = mkdtempSync(path.join(os.tmpdir(),"lw-operator-chat-"));
+  const promptFile = path.join(folder,"prompt.txt");
+  const cleanup = () => { try { unlinkSync(promptFile); } catch { /* already removed */ } try { rmdirSync(folder); } catch { /* empty folder only */ } };
+  let result: ConversationResult | undefined;
+  let currentTurn = true;
+  const initialCost = launch.sessionCostUsd;
+  let cumulative = initialCost;
+  let exitTimer: ReturnType<typeof setTimeout> | undefined;
+  let restingTimer: ReturnType<typeof setTimeout> | undefined;
+  let proc: ChatProcess;
+  try {
+    writeFileSync(promptFile, launch.appendSystemPrompt, { mode:0o600, flag:"wx" });
+    entry.session.boundSessionId = launch.sessionId;
+    const env: NodeJS.ProcessEnv = { ...deps.env(), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
+    // An inherited variable requesting continuation must never replay an interrupted operator message.
+    delete env.CLAUDE_CODE_RESUME_INTERRUPTED_TURN;
+    proc = new ChatProcess(deps.spawn,cli.file,[...cli.prefix,...managedChatArgv(launch,promptFile)], {cwd:launch.cwd,env}, {
+      onLine(line) {
+        const event = parseCliLine(line);
+        const signal = entry.session.feed(event);
+        entry.lastActivity = deps.now();
+        if (signal) { if(currentTurn) result ??= interrupted(); proc.kill(); return; }
+        if (event.kind !== "result" || result || !currentTurn) return;
+        const reply = event.text ?? "";
+        result = {status:!event.isError && reply.length <= 200000 ? "completed" : "interrupted", reply:reply.length <= 200000 ? reply : "", costUsd:null, ...(event.costUsd !== null && Number.isFinite(event.costUsd) && event.costUsd >= 0 && !event.isError ? {sessionCostUsd:event.costUsd} : {})};
+        entry.session.setStatus("running"); // keep the next send disabled while exit and durable settlement are pending
+        const total = result.sessionCostUsd;
+        const keepWarm = result.status==="completed" && total!==undefined && initialCost!==undefined && cumulative!==undefined && total>=cumulative && total-initialCost<launch.maxUsd*0.8;
+        cumulative=total;
+        if(keepWarm && entry.managedWarm) {
+          currentTurn=false;
+          entry.managedWarm.available=true;
+          ports.settled(entry,result);
+          restingTimer=setTimeout(()=>{
+            if(entry.managedWarm?.available){
+              entry.managedWarm.available=false;
+              proc.endStdin();
+              exitTimer=setTimeout(()=>proc.kill(),5000);
+              exitTimer.unref?.();
+            }
+          },5*60_000);
+          restingTimer.unref?.();
+        } else {
+          proc.endStdin();
+          exitTimer = setTimeout(() => proc.kill(), 5000);
+          exitTimer.unref?.();
+        }
+      },
+      onOversize() { if(currentTurn) result = interrupted(); proc.kill(); },
+      onFault() { if(currentTurn) result ??= interrupted(); proc.kill(); },
+      onExit() {
+        clearTimeout(exitTimer); clearTimeout(restingTimer); cleanup(); entry.managedWarm=undefined;
+        if(currentTurn) ports.settled(entry,result ?? interrupted());
+      },
+    });
+    entry.proc = proc;
+    entry.managedWarm={
+      available:false,
+      send(next,text,id){
+        if(!entry.managedWarm?.available || next.sessionId!==launch.sessionId || next.policyHash!==launch.policyHash || !next.resume || next.sessionCostUsd!==cumulative || proc.hasExited || entry.cancelled) {
+          proc.kill();
+          throw new ChatRefusal("session_ended","The saved conversation has changed. Reconnect before sending again.");
+        }
+        clearTimeout(restingTimer);
+        entry.managedWarm.available=false;
+        currentTurn=true;
+        result=undefined;
+        proc.write(entry.session.addUserMessage(text,[],id));
+      },
+    };
+    proc.write(entry.session.addUserMessage(text,[],turnId));
+  } catch (err) {
+    if (entry.proc && !entry.proc.hasExited) { entry.proc.kill(); return; }
+    cleanup();
+    throw err instanceof ChatRefusal ? err : new ChatRefusal("spawn_failed", "Claude could not start this assistant conversation.");
+  }
+}

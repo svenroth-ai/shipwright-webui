@@ -1,0 +1,1 @@
+- **iterate-2026-12-30-sw-inbox-actions** (2026-12-30): Data-flow — Answering a Shipwright 2.0 question from the Inbox runs sw decide / resume in the change's worktree; the WebUI writes no 2.0 file. → decision_log (ADR via Run-ID: iterate-2026-12-30-sw-inbox-actions)

@@ -58,6 +58,8 @@ const REHYPE_PLUGINS = [
 
 interface Props {
   text: string;
+  /** A scoped snapshot cannot load linked images from the host or the web. */
+  isolatedSnapshot?: boolean;
   /** Follow a relative `*.md(#frag)` cross-file link in-pane (AC8). */
   onDocLinkClick?: (href: string) => void;
   /** Scroll to this fragment once, after a cross-file navigation lands. */
@@ -194,18 +196,19 @@ const COMPONENTS = {
   },
 };
 
-export function DocumentMarkdown({ text, onDocLinkClick, scrollToFragment, resolveImageSrc }: Props) {
+export function DocumentMarkdown({ text, onDocLinkClick, scrollToFragment, resolveImageSrc, isolatedSnapshot }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const components = useMemo(
     () => ({
       ...COMPONENTS,
       img(props: { src?: string; alt?: string; node?: unknown }) {
         const { src, alt, node: _node, ...rest } = props;
+        if(isolatedSnapshot) return <span>{alt || "Image omitted from this preview"}</span>;
         const resolved = src && resolveImageSrc && isInternalDocLink(src) ? resolveImageSrc(src) : null;
         return <img src={resolved ?? src} alt={alt ?? ""} loading="lazy" {...rest} />;
       },
     }),
-    [resolveImageSrc],
+    [resolveImageSrc,isolatedSnapshot],
   );
   const processed = useMemo(() => frontmatterToCodeFence(text), [text]);
 
@@ -228,12 +231,12 @@ export function DocumentMarkdown({ text, onDocLinkClick, scrollToFragment, resol
         // Hosts without a handler (Mission, Compliance) may carry root-relative APP routes
         // (`/projects/…`): leave those to the browser. Everything else is swallowed — a relative
         // href resolved by the browser would leave the app for `localhost:<port>/…`.
-        if (!onDocLinkClick && href.startsWith("/")) return;
+        if (!isolatedSnapshot && !onDocLinkClick && href.startsWith("/")) return;
         e.preventDefault();
         if (e.button === 0) onDocLinkClick?.(href); // a middle-click is swallowed, not followed
       }
     },
-    [onDocLinkClick],
+    [onDocLinkClick,isolatedSnapshot],
   );
 
   // After a cross-file navigation lands (new text + fragment), scroll to it.

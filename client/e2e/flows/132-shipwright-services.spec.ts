@@ -4,7 +4,8 @@
  * export, read only (FR-01.01, FR-01.30). Real browser, server and status
  * command (a small stand-in sw.py with invented findings).
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
 import { makeTaskCwd, cleanupCwd } from "../helpers/task-fixture";
@@ -142,6 +143,53 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByTestId(`inbox-open-task-swq:${projectId}:stop:invented-stop`)).toHaveCount(0);
     await page.screenshot({ path: "../.shipwright/runtime/inbox-2-stop.png" });
   });
+  // @covers FR-01.04
+  test("confirms and answers a 2.0 question from the Inbox details, and shows a refusal", async ({ page }) => {
+    const card = { decision_id: "invented-clarify", question: "Is this the invented wording?", answer: "Yes.", proposal: "Invented proposal.", delta_digest: "d1", unavailable: null };
+    const asks = { id: "invented-answer", question: "Which invented way?", type: "engineering", affected: ["FR-01.01"] };
+    const changes = [
+      { id: "invented-change", intent: "x", next_step: "stop", confirmation: card },
+      { id: "invented-stop", intent: "x", next_step: "stop", question: { question: asks.question, answer_kind: "decision", decision: asks, unavailable: null } },
+    ];
+    // A stand-in sw.py: `decide` keeps what it got on stdin, `resume` of the confirmed change is refused.
+    writeFileSync(path.join(repo, "sw.py"), [
+      "import json, os, sys",
+      `changes = json.loads(${JSON.stringify(JSON.stringify(changes))})`,
+      "if sys.argv[1] == 'decide':",
+      "    data = sys.stdin.read()",
+      "    if sys.argv[2] == 'invented-change' and not os.path.exists('refused'):",
+      "        open('refused', 'w').close()",
+      `        print(json.dumps(dict(step="stop", reason="Invented refusal")), file=sys.stderr); sys.exit(2)`,
+      "    open(sys.argv[2] + '.decided', 'w').write(data)",
+      "elif sys.argv[1] == 'resume': open(sys.argv[2] + '.resumed', 'w').close()",
+      "elif sys.argv[1] == 'grade': print(json.dumps(dict(gradeable=False)))",
+      "else:",
+      "    left = [c for c in changes if not os.path.exists(c['id'] + '.decided')]",
+      "    print(json.dumps(dict(schema_version=1, changes=left)))",
+      "",
+    ].join("\n"));
+    execFileSync("git", ["init", "-q"], { cwd: repo });
+    await page.request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    await page.goto("/inbox");
+    const id = `swq:${projectId}:change:invented-change`;
+    await page.getByTestId(`inbox-row-title-${id}`).click({ timeout: 30_000 });
+    await page.getByTestId(`inbox-sw-approve-${id}`).click();
+    await expect(page.getByTestId(`inbox-sw-error-${id}`)).toContainText("Invented refusal");
+    await page.screenshot({ path: "../.shipwright/runtime/inbox-2-refused.png" });
+    await page.getByTestId(`inbox-sw-approve-${id}`).click();
+    await expect(page.getByTestId(`inbox-row-title-${id}`)).toHaveCount(0, { timeout: 30_000 });
+    expect(JSON.parse(readFileSync(path.join(repo, "invented-change.decided"), "utf8"))).toEqual({ id: "invented-clarify", delta_digest: "d1", confirmation: true });
+
+    const stop = `swq:${projectId}:stop:invented-stop`;
+    await page.getByTestId(`inbox-row-title-${stop}`).click();
+    await page.getByTestId(`inbox-sw-answer-input-${stop}`).fill("The left way.");
+    await page.screenshot({ path: "../.shipwright/runtime/inbox-2-answer.png" });
+    await page.getByTestId(`inbox-sw-send-${stop}`).click();
+    await expect(page.getByTestId(`inbox-row-title-${stop}`)).toHaveCount(0, { timeout: 30_000 });
+    expect(JSON.parse(readFileSync(path.join(repo, "invented-stop.decided"), "utf8"))).toEqual({ ...asks, answer: "The left way." });
+    expect(existsSync(path.join(repo, "invented-stop.resumed"))).toBe(true);
+  });
+
   // @covers FR-01.59
   test("lists and opens the documents of a 2.0 project in the Ship's Log", async ({ page, request }) => {
     const catalogue = { schema_version: 1, unavailable: [{ id: "capability:CAP-02", reason: "x" }], documents: [

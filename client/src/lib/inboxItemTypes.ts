@@ -5,6 +5,7 @@
  * Re-exported from externalApi.ts so existing import sites are unaffected.
  */
 import type { LeadQuestionInboxItem } from "./leadQuestionApi";
+import type { SwInboxAction } from "./swInboxApi";
 
 /**
  * A pending Inbox interaction. Discriminated union on `kind` (iterate
@@ -116,7 +117,7 @@ export interface AssistantSessionInboxItem extends InboxItemBase {
 }
 
 /** A stopped change or open product decision of a Shipwright 2.0 project (server `core/sw-inbox.ts`).
- *  Read only: no task or session stands behind it. */
+ *  No task or session stands behind it. */
 export interface SwQuestionInboxItem extends InboxItemBase {
   kind: "sw_question";
   projectId: string;
@@ -128,6 +129,8 @@ export interface SwQuestionInboxItem extends InboxItemBase {
   notice?: "error" | "loading";
   /** A stopped change: whether a decision answers it, and of which type. */
   stop?: "product" | "decision" | "other";
+  /** What the operator may answer; absent: read only. */
+  action?: SwInboxAction;
 }
 
 export type InboxItem =

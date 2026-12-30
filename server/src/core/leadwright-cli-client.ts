@@ -105,7 +105,7 @@ export { leadwrightChildEnv };
  */
 export function expectedCommand(args: string[]): string {
   const [group, sub, verb] = args;
-  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "item", "message", "inbox", "wake", "observation", "daemon", "setup", "work"].includes(group)) return group;
+  if (sub === undefined || sub.startsWith("-") || !["state", "watch", "skill", "learning", "output", "item", "message", "inbox", "wake", "observation", "daemon", "setup", "work", "assistant"].includes(group)) return group;
   // `state trust set|clear <id> ...` answers for the full three-word command (WU 6).
   if (group === "state" && (sub === "trust" || sub === "trust-rejections") && (args[2] === "set" || args[2] === "clear")) return `state ${sub} ${args[2]}`;
   if (group === "skill" && sub === "check-task" && verb !== undefined && !verb.startsWith("-")) return `skill check-task ${verb}`;
@@ -245,10 +245,12 @@ export interface RunLeadwrightOperatorCliOptions extends RunLeadwrightCliOptions
   requiredCreatorChatVersion?: number;
   requiredCreatorConversationVersion?: number;
   requiredCreatorWorkspaceVersion?: number;
+  requiredCreatorDraftsVersion?: number;
   requiredWorkReviewsVersion?: number;
   requiredSharedSkillsVersion?: number;
   requiredOutputVersion?: number;
   requiredWorkPlanVersion?: number;
+  requiredAssistantChatVersion?: number;
   /** Internal caller cancellation before the authenticated CLI dispatch. */
   beforeDispatch?: () => boolean;
 }
@@ -300,6 +302,8 @@ export async function runLeadwrightOperatorCli(
     [options.requiredSharedSkillsVersion, contract.reply.sharedSkillsVersion],
     [options.requiredOutputVersion, contract.reply.outputVersion],
     [options.requiredWorkPlanVersion, contract.reply.workPlanVersion],
+    [options.requiredAssistantChatVersion, contract.reply.assistantChatVersion],
+    [options.requiredCreatorDraftsVersion, contract.reply.creatorDraftsVersion],
   ]) {
     if (required !== undefined && actual !== required) {
       options.onClosed?.();

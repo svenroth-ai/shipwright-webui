@@ -3,6 +3,8 @@
  * per board column. A row is status icon, title over "project · state · time",
  * the card's own Launch / Resume button and its ⋯ menu. Styles: board.css.
  */
+import type { AssistantChatWork } from "../../lib/assistantChatApi";
+import { AssistantAssignmentCard, assignmentColumn } from "./AssistantAssignmentCard";
 import { useNavigate } from "react-router-dom";
 
 import { useProjects } from "../../hooks/useProjects";
@@ -88,8 +90,9 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
   );
 }
 
-export function PhoneTaskList({ tasks, labels, sort }: {
+export function PhoneTaskList({ tasks, labels, sort, assignments = [] }: {
   tasks: ExternalTask[];
+  assignments?: AssistantChatWork[];
   labels: Record<BoardColumn, string>;
   sort: PhoneListSort;
 }) {
@@ -99,12 +102,13 @@ export function PhoneTaskList({ tasks, labels, sort }: {
 
   return (
     <div className="phone-list density-surface" data-testid="task-list-view">
-      {BOARD_COLUMNS.filter((c) => columns[c].length > 0).map((c) => (
+      {BOARD_COLUMNS.filter((c) => columns[c].length > 0 || assignments.some(work=>assignmentColumn(work)===c)).map((c) => (
         <section key={c} aria-label={labels[c]}>
           <h2 className="phone-list-head">
-            {labels[c]} {columns[c].length}
+            {labels[c]} {columns[c].length + assignments.filter(work=>assignmentColumn(work)===c).length}
           </h2>
           <ul className="phone-list-card">
+            {assignments.filter(work=>assignmentColumn(work)===c).map(work=><li key={work.id}><AssistantAssignmentCard work={work}/></li>)}
             {orderPhoneList(columns[c], sort).map((t) => (
               <PhoneListRow key={t.taskId} task={t} project={name(t.projectId)} />
             ))}

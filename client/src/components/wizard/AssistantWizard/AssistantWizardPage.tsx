@@ -12,6 +12,8 @@
  * Mobile app (FR-01.38): the shared title bar with a back arrow to the Org
  * page, and the wizard in an Org panel (org-panels.css).
  */
+import { useSearchParams } from "react-router-dom";
+import { CreatorDraftChooser } from "./CreatorDraftChooser";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { PageHead } from "../../common/PageHead";
@@ -46,6 +48,9 @@ function WizardPanel({ children, watcher }: { children: ReactNode; watcher: bool
 }
 
 export default function AssistantWizardPage() {
+  const [params]=useSearchParams();
+  const draft=params.get("draft");
+  const draftId=draft && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(draft) ? draft : undefined;
   const presence = useOrgChartPresence();
   const availability = useCreateAvailability(presence === "absent");
   const first = presence === "absent" && availability.data?.availability === "cli_ready";
@@ -56,7 +61,8 @@ export default function AssistantWizardPage() {
   if (presence === "present" || first || (presence === "loading" && admitted)) {
     return (
       <WizardPanel watcher={watcher}>
-        <AssistantWizard firstAssistant={first || presence === "loading"} onWatcherMode={setWatcher} />
+        {!draftId && !params.has("legacy") && <CreatorDraftChooser/>}
+        <AssistantWizard key={draftId??"legacy"} draftId={draftId} resumeLegacy={params.has("legacy")} firstAssistant={first || presence === "loading"} onWatcherMode={setWatcher} />
       </WizardPanel>
     );
   }

@@ -3,8 +3,8 @@ import { creatorDocuments, referenceChange, type AmendmentMode } from "../../../
 
 type Review = Awaited<ReturnType<typeof referenceChange>> & { mode: AmendmentMode };
 
-export function ReferenceAmendment({ revision, canAppend, busy, setWriting }: {
-  revision: number; canAppend: boolean; busy: boolean; setWriting: (value: boolean) => void;
+export function ReferenceAmendment({ revision, canAppend, busy, setWriting, draftId }: {
+  revision: number; draftId?:string; canAppend: boolean; busy: boolean; setWriting: (value: boolean) => void;
 }) {
   const [name, setName] = useState("");
   const [review, setReview] = useState<Review>();
@@ -19,7 +19,7 @@ export function ReferenceAmendment({ revision, canAppend, busy, setWriting }: {
     setReview(undefined);
     setError(false);
     try {
-      const result = await creatorDocuments(target);
+      const result = await creatorDocuments(target,draftId);
       setNames(result.documents);
       setName(result.added ?? "");
       setPath("");
@@ -32,7 +32,7 @@ export function ReferenceAmendment({ revision, canAppend, busy, setWriting }: {
     setWriting(true);
     setError(false);
     try {
-      const result = await referenceChange(revision, name, mode, approval);
+      const result = await referenceChange(revision, name, mode, approval,draftId);
       setReview({ ...result, mode });
     } catch {
       setError(true);

@@ -80,7 +80,7 @@ export function stubFetch(routes: Record<string, Reply | (() => Reply | Promise<
 /** Only the writes: the page's other sections read through fetch too. */
 export function posts(calls: Calls): Calls {
   return calls.filter((c) => c.method === "POST" &&
-    !(c.url === "/api/org/skill-creator" && (c.body as { action?: string } | undefined)?.action === "read") &&
+    !(c.url === "/api/org/skill-creator" && ["read", "listDrafts"].includes((c.body as { action?: string } | undefined)?.action ?? "")) &&
     c.url !== "/api/org/leads/planner/work" && c.url !== "/api/org/leads/planner/skill-references");
 }
 

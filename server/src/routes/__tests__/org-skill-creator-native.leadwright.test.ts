@@ -1,6 +1,6 @@
 /** Real Leadwright setup and workspace through the WebUI, with a synthetic chat child. */
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -103,6 +103,25 @@ it.skipIf(!live)("creates and verifies all three genuine native CLI workspaces, 
       expect((await reopened.json() as {id:string}).id).toBe(body.id);
       expect((await post(endpoint,{action:"discard",revision:(await read()).revision})).status).toBe(200);
     }
+    // The built-in creator opens isolated drafts through the same native route before the first assistant.
+    writeLeadwrightState(root,leadwrightStateDoc({}));
+    const first = randomUUID(), second = randomUUID();
+    for(const [draftId,name] of [[first,"Synthetic PO"],[second,"Synthetic designer"]]) {
+      const saved = await post(endpoint,{action:"setupSave",draftId,setupRevision:0,setup:{name,purpose:"Synthetic exercise",stage:"watches"}});
+      expect(saved.status).toBe(200);
+      const opened=await post(endpoint+"/chat",{revision:0,draftId,assistantSetup:true});
+      expect(opened.status).toBe(200);
+      const value=await opened.json() as {id:string;draft:{workspace:{id:string}}};
+      expect(value.draft.workspace.id).toBeTruthy();
+    }
+    const listed=await post(endpoint,{action:"listDrafts"});
+    expect(listed.status).toBe(200);
+    const drafts=(await listed.json() as {drafts:{draftId:string|null;workspaceId?:string}[]}).drafts;
+    expect(drafts.filter(entry=>entry.draftId===first||entry.draftId===second)).toHaveLength(2);
+    expect(new Set(drafts.filter(entry=>entry.draftId===first||entry.draftId===second).map(entry=>entry.workspaceId)).size).toBe(2);
+    const reopened=await post(endpoint,{action:"setupRead",draftId:first});
+    expect(await reopened.json()).toMatchObject({draftId:first,setupRevision:1,setup:{name:"Synthetic PO"}});
+    expect((await post(endpoint,{action:"setupSave",draftId:first,setupRevision:0,setup:{name:"Stale"}})).status).not.toBe(200);
     expect(fake.children).toHaveLength(0);
   } finally {
     manager.killAll(); installChatRuntime(null); installCreatorChatRuntime(undefined);
@@ -110,4 +129,4 @@ it.skipIf(!live)("creates and verifies all three genuine native CLI workspaces, 
     rmSync(fake.cwd,{recursive:true,force:true});
     rmSync(base,{recursive:true,force:true,maxRetries:5,retryDelay:50});
   }
-},90_000);
+},180_000);

@@ -573,3 +573,47 @@ a reference pins its current content. If it changes, review and explicitly
 select the new version. The assistant's own skill and its permissions remain
 independent. Skill creator process outlines are suggestions; actual work is
 shown separately.
+
+## Chat with an assistant
+
+Open **Chat** or the chat icon on an assistant's page. Choose an existing
+conversation or start a new one. A conversation is independent of a task
+and can have an optional reusable product or work context. Select the
+context before sending. Context references remain subject to the assistant's
+existing read permissions. If the context or guidance changes, review and
+select **Update guidance** before continuing. Earlier dialogue remains in the
+conversation, and a new Claude session uses the current authorized guidance.
+
+Use **New context** to give a name and background, select the relevant
+assistants, and optionally select relative Markdown or text references.
+Contexts do not grant file or project access. Each message is admitted
+against the assistant's current budget and scope. The conversation can
+resume after disconnect or restart. If a turn was interrupted, check its saved
+state before resending. Stop does not discard the conversation.
+
+Discussion alone cannot send an assignment. Use the assignment icon in Chat or open the conversation details,
+choose **Assign work**, select the permitted recipient and review the exact
+brief. The last eligible message fills the brief. You can select an earlier message or assistant reply and edit it before confirming. Proposes requires
+the existing approval, and Acts uses the assistant's authorized communication
+and work rules. Accepted work appears on the existing Board, using the linked visible task when one exists or a read-only assignment card. Work updates also appear directly in Chat. Review the same decision in the conversation or Inbox;
+an approved, verified result can be viewed in the conversation's Smart Viewer.
+
+When editing a learning proposal, choose the intended learning destination.
+Personal guidance belongs with the assistant's skill, product-specific
+guidance can be saved in an authorized context, and shared preferences
+can be saved for all assistants. The final wording and destination are
+confirmed together. If a product context was edited before a pending learning could be applied, open the learnings on the assistant page and explicitly confirm the current context. Personal skill preparation and activation remain explicit.
+
+## Create an assistant in conversation
+
+Choose **Assistant Creator** in Chat or when creating an assistant in Org.
+Each new conversation has its own saved draft; choose a saved conversation
+to resume. Existing skill creator drafts remain available. Discuss the
+role, purpose, context and expected work with Claude. Review and edit the
+suggested setup in Skill overview, save it, and continue in the existing
+assistant wizard. Use **Save setup progress** to preserve the current form and resume it from the same creator conversation. On return, review the selected access and sources and repeat the skill check where applicable. The familiar skill check, permissions, observation
+sources, budget and final creation controls remain in effect. Saving a
+setup does not create an assistant or authorize work.
+
+
+In Assistant Creator, choose an existing assistant to improve its skill or create a skill from its confirmed personal learnings. The same skill conversation is available from Chat and that assistant's page. Each new conversation has a separate saved draft, even for the same assistant; the selected skill and learning revisions remain bound to the conversation. Open earlier drafts by their listed links. Saving a prepared skill keeps the current skill in use until you explicitly confirm Use skill. If the audit cannot finish, return to the same draft and try Prepare skill again.

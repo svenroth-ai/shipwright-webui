@@ -9,12 +9,12 @@ const MAX_FIELD_PX = 200;
 
 /** The shared chat field. The caller alone owns commands, uploads and transport. */
 export function ConversationComposer({ text, setText, canSend, sending, onSend, focusKey = 0, onPaste,
-  actions, stop, before, attachments, menu, fieldId, maxLength, disabled = false, dictationScope, dictationActive = true }: {
+  actions, stop, before, attachments, menu, fieldId, maxLength, placeholder = "Message Claude...", disabled = false, dictationScope, dictationActive = true }: {
   text:string; setText:(text:string) => void; canSend:boolean; sending:boolean; onSend:() => void;
   focusKey?:number; onPaste?:(event:ClipboardEvent<HTMLTextAreaElement>) => void;
   actions:ReactNode; stop?:ReactNode; before?:ReactNode; attachments?:ReactNode;
   menu?:{ controls:string; active:string; handle:(event:KeyboardEvent<HTMLTextAreaElement>) => void };
-  fieldId?:string; maxLength?:number; disabled?:boolean; dictationScope?:string; dictationActive?:boolean;
+  fieldId?:string; maxLength?:number; placeholder?:string; disabled?:boolean; dictationScope?:string; dictationActive?:boolean;
 }) {
   const {field: area, remember: rememberSelection, insert: insertDictation} = useDictationInsertion<HTMLTextAreaElement>(text, setText, maxLength);
   const enterSends = useEnterSends();
@@ -51,8 +51,8 @@ export function ConversationComposer({ text, setText, canSend, sending, onSend, 
           className="chat-input"
           rows={1} maxLength={maxLength} disabled={disabled}
           value={text}
-          placeholder="Message Claude..."
-          aria-label="Message Claude"
+          placeholder={placeholder}
+          aria-label={placeholder === "Message Claude..." ? "Message Claude" : placeholder}
           aria-autocomplete="list"
           {...(menu ? { "aria-controls": menu.controls, "aria-activedescendant": menu.active } : {})}
           spellCheck={false}
