@@ -64,7 +64,7 @@ export function foldErrorText(err: unknown, verb: "fold" | "save" | "remove" = "
         ? "The list changed before the review could be recorded. Review the current list and try again."
         : `That line changed since you saw it, so nothing was ${verb === "save" ? "saved" : "removed"}. The list below is current.`;
     }
-    if (err.code === "validation") return "Leadwright did not accept those words: they must be one plain line that keeps the line within its length limit.";
+    if (err.code === "validation") return "Leadwright did not accept those words. Shorten the learning or remove special formatting, then try again.";
     if (err.code === "operator_route_refused") return `The Command Center refused to ${action} from this address: open it from one of its trusted addresses.`;
     if (err.code === "operator_secret_unavailable") return "Leadwright's operator secret is not available to the Command Center.";
     if (err.code === "busy") return "Leadwright is busy with the learnings file. Try again in a moment.";
@@ -208,6 +208,8 @@ export function AssistantLearned({ id, skill, bundledObserver = false, showArchi
                 </details> : undefined}
                 disabled={!idle}
                 pending={changing === line.line}
+                error={change.isError && change.variables.verb === "save" && change.variables.line.line === line.line && change.variables.line.hash === line.hash
+                  ? { text: change.variables.text, message: foldErrorText(change.error, "save") } : undefined}
                 savedNonce={saves[line.line] ?? 0}
                 onEdit={(l, text) => change.mutate({ verb: "save", line: l, text })}
                 onRemove={(l) => change.mutate({ verb: "remove", line: l })}

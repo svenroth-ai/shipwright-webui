@@ -118,7 +118,7 @@ test.describe("org on phone, tablet and desktop", () => {
 
   // @covers FR-01.71
   test("learning review shows one proposal, keeps the destination and multi-digit badges readable", async ({ browser }, info) => {
-    for (const [width, height, count] of [[320,700,100],[390,844,15],[820,1180,100],[1440,900,15]] as const) {
+    for (const [width, height, count] of [[320,700,100],[390,844,15],[820,1180,100],[1180,820,15],[1440,900,15]] as const) {
       const context = await browser.newContext({viewport:{width,height},hasTouch:width<1440,isMobile:width<600});
       try {
         const page = await context.newPage();
@@ -166,6 +166,29 @@ test.describe("org on phone, tablet and desktop", () => {
         await expect(row.getByText(/Design rule 2 keeps/)).toBeVisible();
         await page.getByRole("button",{name:"Previous proposal"}).click();
         await expect(row.getByLabel("Note for the decisions log (optional)")).toHaveValue("Keep this draft note.");
+        const note = row.getByLabel("Note for the decisions log (optional)");
+        expect((await note.boundingBox())!.height).toBeGreaterThan(90);
+        await row.getByRole("button",{name:/^Edit line/}).click();
+        const wording = row.getByLabel("What should the assistant learn?");
+        await expect(wording).toBeFocused();
+        expect((await wording.boundingBox())!.height).toBeGreaterThan(150);
+        await page.screenshot({path:info.outputPath(width+"-proposal-edit.png")});
+        await row.getByRole("button",{name:"Cancel",exact:true}).click();
+        await row.getByRole("button",{name:"Reject",exact:true}).click();
+        const reason = row.getByLabel(/Reason for rejection/);
+        await reason.fill("A reason for the assistant.\nInclude the intended audience.");
+        await expect(reason).toHaveValue("A reason for the assistant. Include the intended audience.");
+        expect((await reason.boundingBox())!.height).toBeGreaterThan(90);
+        await reason.scrollIntoViewIfNeeded();
+        await page.screenshot({path:info.outputPath(width+"-proposal-reject.png")});
+        await row.getByRole("button",{name:"Cancel",exact:true}).click();
+        await page.getByTestId("edit-focus").click();
+        const focus = page.getByLabel("New focus");
+        await focus.fill("Learn how to prioritise accessibility issues in new product briefs.");
+        expect((await focus.boundingBox())!.height).toBeGreaterThan(150);
+        await expect(page.getByRole("button",{name:"Save focus",exact:true})).toBeInViewport({ratio:1});
+        await page.screenshot({animations:"disabled",path:info.outputPath(width+"-focus-field.png")});
+        await page.getByRole("dialog").getByRole("button",{name:"Cancel",exact:true}).click();
         await page.getByTestId("edit-focus").scrollIntoViewIfNeeded();
         expect(await page.getByTestId("edit-focus").evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe("0px");
         await page.screenshot({path:info.outputPath(width+"-observation.png")});

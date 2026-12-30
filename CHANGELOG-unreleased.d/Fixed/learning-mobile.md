@@ -1,0 +1,1 @@
+- Editing a confirmed learning on a phone now opens a full-height sheet with Save and Cancel above the keyboard. Learning proposals, notes, rejection reasons and focus fields have more room for longer text.

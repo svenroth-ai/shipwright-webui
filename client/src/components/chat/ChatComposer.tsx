@@ -65,7 +65,8 @@ export function ChatComposer({ draft, creator = false, conversation, choicesLock
   }, [starting]);
 
   const hasContent = draft.text.trim() !== "" || draft.paths().length > 0;
-  const canSend = canSubmit && !sending && !draft.uploading && hasContent;
+  const canSendDictation = canSubmit && !sending && !draft.uploading;
+  const canSend = canSendDictation && hasContent;
   const showStop = running || starting;
 
   const listId = `${useId()}-cmds`;
@@ -88,7 +89,8 @@ export function ChatComposer({ draft, creator = false, conversation, choicesLock
     draft.addFiles(images);
   };
 
-  return <ConversationComposer text={draft.text} setText={draft.setText} canSend={canSend} sending={sending}
+  return <ConversationComposer text={draft.text} setText={draft.setText} canSend={canSend} canSendDictation={canSendDictation} sending={sending}
+    attachmentIdentity={JSON.stringify(draft.attachments.map(({key,path}) => [key,path]))}
     focusKey={focusKey} dictationScope={dictationScope} dictationActive={dictationActive} onSend={onSend} onPaste={onPaste} placeholder={conversation ? `Message ${conversation.assistantName}` : undefined} maxLength={conversation ? 32000 : undefined} fieldId={creator ? "creator-composer" : undefined}
     menu={slash.open ? { controls:listId, active:optionId(listId,slash.active), handle } : undefined}
     before={<>

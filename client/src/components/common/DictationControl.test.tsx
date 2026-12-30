@@ -30,10 +30,10 @@ class Recorder {
   }
 }
 const answer = (text = "new text") => new Response(JSON.stringify({ data: { text } }), { status: 200 });
-function harness() {
+function harness(initialText = "hello world") {
   function Composer() {
-    const [text, setText] = useState("hello world");
-    return <ConversationComposer text={text} setText={setText} canSend sending={false} onSend={send} actions={null} />;
+    const [text, setText] = useState(initialText);
+    return <ConversationComposer text={text} setText={setText} canSend={!!text.trim()} canSendDictation sending={false} onSend={() => send(text)} actions={null} />;
   }
   return render(<Composer />);
 }
@@ -104,6 +104,147 @@ describe("shared dictation", () => {
     await waitFor(() => expect(input).toHaveValue("Edited while pending recovered"));
     expect(send).not.toHaveBeenCalled();
   });
+  it("finishes recording on Send and submits the inserted text once even with repeated Enter", async () => {
+    let resolve!: (value: Response) => void;
+    fetcher.mockImplementation((url: string) => url.includes("/settings/") ? Promise.resolve(new Response(JSON.stringify({data:settings}))) : new Promise<Response>(r => { resolve = r; }));
+    harness();
+    const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+    input.setSelectionRange(5, 5);
+    fireEvent.click(await screen.findByRole("button", {name:"Dictate message"}));
+    await screen.findByRole("button", {name:"Stop recording"});
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    expect(await screen.findByText("Transcribing before sending…")).toBeVisible();
+    expect(screen.getByRole("button", {name:"Send"})).toBeDisabled();
+    fireEvent.keyDown(input, {key:"Enter"});
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    expect(send).not.toHaveBeenCalled();
+    expect(input).toHaveValue("hello world");
+    await act(async () => resolve(answer()));
+    expect(send).toHaveBeenCalledExactlyOnceWith("hello new text world");
+    expect(fetcher.mock.calls.filter(([url]) => url === "/api/dictation")).toHaveLength(1);
+  });
+
+  it("can send audio alone and accepts Send while a standalone Stop is still transcribing", async () => {
+    let resolve!: (value: Response) => void;
+    fetcher.mockImplementation((url: string) => url.includes("/settings/") ? Promise.resolve(new Response(JSON.stringify({data:settings}))) : new Promise<Response>(r => { resolve = r; }));
+    harness("");
+    expect(screen.getByRole("button", {name:"Send"})).toBeDisabled();
+    await record();
+    expect(screen.getByRole("button", {name:"Send"})).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    expect(send).not.toHaveBeenCalled();
+    await act(async () => resolve(answer("audio alone")));
+    expect(send).toHaveBeenCalledExactlyOnceWith("audio alone");
+  });
+
+  it("does not submit any partial message when transcription fails; retry inserts only", async () => {
+    let resolve!: (value: Response) => void;
+    fetcher.mockImplementation((url: string) => url.includes("/settings/") ? Promise.resolve(new Response(JSON.stringify({data:settings}))) : new Promise<Response>(r => { resolve = r; }));
+    harness();
+    fireEvent.click(await screen.findByRole("button", {name:"Dictate message"}));
+    await screen.findByRole("button", {name:"Stop recording"});
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    await act(async () => resolve(new Response(JSON.stringify({error:"Offline"}), {status:503})));
+    expect(screen.getByRole("alert")).toHaveTextContent("Offline");
+    expect(screen.getByRole("textbox")).toHaveValue("hello world");
+    expect(screen.getByRole("button", {name:"Send"})).toBeDisabled();
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", {name:"Retry"}));
+    await act(async () => resolve(answer()));
+    expect(screen.getByRole("textbox")).toHaveValue("new text hello world");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps edits made during transcription and drops queued Send on discard", async () => {
+    let resolve!: (value: Response) => void;
+    fetcher.mockImplementation((url: string) => url.includes("/settings/") ? Promise.resolve(new Response(JSON.stringify({data:settings}))) : new Promise<Response>(r => { resolve = r; }));
+    harness();
+    const input = screen.getByRole("textbox");
+    await record();
+    fireEvent.change(input, {target:{value:"Edited draft"}});
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    await act(async () => resolve(answer("complete")));
+    expect(send).toHaveBeenCalledExactlyOnceWith("Edited draft complete");
+    send.mockClear();
+    await record();
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    fireEvent.click(screen.getByRole("button", {name:"Discard recording"}));
+    await act(async () => resolve(answer("cancelled")));
+    expect(input).toHaveValue("Edited draft complete");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("retains the transcript without sending when the send gate changes, and rejects results for an old target", async () => {
+    let resolve!: (value: Response) => void;
+    fetcher.mockImplementation((url: string) => url.includes("/settings/") ? Promise.resolve(new Response(JSON.stringify({data:settings}))) : new Promise<Response>(r => { resolve = r; }));
+    function Composer({ allowed, scope, attachmentIdentity }: {allowed:boolean;scope:string;attachmentIdentity?:string}) {
+      const [text,setText] = useState("hello world");
+      return <ConversationComposer text={text} setText={setText} canSend={allowed && !!text.trim()} canSendDictation={allowed}
+        sending={false} onSend={() => send(text)} actions={null} dictationScope={scope} attachmentIdentity={attachmentIdentity}/>;
+    }
+    const { rerender } = render(<Composer allowed scope="first"/>);
+    await record();
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    rerender(<Composer allowed={false} scope="first"/>);
+    await act(async () => resolve(answer("retained")));
+    expect(screen.getByRole("textbox")).toHaveValue("retained hello world");
+    rerender(<Composer allowed scope="first"/>);
+    expect(send).not.toHaveBeenCalled();
+    await record();
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    rerender(<Composer allowed scope="other"/>);
+    await act(async () => resolve(answer("wrong target")));
+    expect(screen.getByRole("textbox")).toHaveValue("retained hello world");
+    expect(send).not.toHaveBeenCalled();
+    await record();
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    rerender(<Composer allowed scope="other" attachmentIdentity="changed attachment"/>);
+    await act(async () => resolve(answer("kept")));
+    expect(screen.getByRole("textbox")).toHaveValue("retained kept hello world");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("leaves the complete transcript unsent if the draft changes after Send", async () => {
+    let resolve!: (value: Response) => void;
+    fetcher.mockImplementation((url: string) => url.includes("/settings/") ? Promise.resolve(new Response(JSON.stringify({data:settings}))) : new Promise<Response>(r => { resolve = r; }));
+    harness();
+    await record();
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, {target:{value:"Revised after sending"}});
+    await act(async () => resolve(answer("full transcription")));
+    expect(input).toHaveValue("Revised after sending full transcription");
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    expect(send).toHaveBeenCalledExactlyOnceWith("Revised after sending full transcription");
+  });
+
+  it("uses Enter as explicit Send during an audio-only recording on a keyboard layout", async () => {
+    harness("");
+    const input = screen.getByRole("textbox");
+    fireEvent.click(await screen.findByRole("button", {name:"Dictate message"}));
+    await screen.findByRole("button", {name:"Stop recording"});
+    fireEvent.keyDown(input, {key:"Enter"});
+    fireEvent.keyDown(input, {key:"Enter", repeat:true});
+    await waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith("new text"));
+    expect(fetcher.mock.calls.filter(([url]) => url === "/api/dictation")).toHaveLength(1);
+  });
+
+  it("does not send when the transcript exceeds the draft limit", async () => {
+    function Composer() {
+      const [text,setText] = useState("hello");
+      return <ConversationComposer text={text} setText={setText} canSend canSendDictation
+        sending={false} onSend={() => send(text)} actions={null} maxLength={6}/>;
+    }
+    render(<Composer/>);
+    fireEvent.click(await screen.findByRole("button", {name:"Dictate message"}));
+    await screen.findByRole("button", {name:"Stop recording"});
+    fireEvent.click(screen.getByRole("button", {name:"Send"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("too long");
+    expect(screen.getByRole("textbox")).toHaveValue("hello");
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("does not upload when permission is denied", async () => {
     microphone.mockRejectedValue(new Error("denied"));
     render(<DictationControl onText={vi.fn()} />);
