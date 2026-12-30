@@ -252,7 +252,7 @@ html[data-width="compact"] .org-studio-shared-card { padding:18px; }
 .org-studio-activity-head .sw-seg-item { font-size:14px; white-space:nowrap; }
 .org-studio-timeline-row time { white-space:nowrap; }
 
-.org-studio-filters > summary:focus-visible, .org-studio-activity-footer a:focus-visible { outline:2px solid #0e7a6b; outline-offset:3px; }
+.org-studio-filters > summary:focus-visible, .org-studio-activity-footer a:focus-visible { outline:2px solid #0e7a6b; outline-offset:3px; transition-property:none; }
 @media (pointer: coarse) {
   .org-studio-filters > summary { min-height:44px; }
 }

@@ -376,8 +376,8 @@ for (const [width, height, touch] of sizes) {
       expect(exploreBox.x).toBeGreaterThan(changes.x + changes.width);
       expect(exploreBox.height).toBe(changes.height);
       expect(checkBox.height).toBe(changes.height);
-      const col = await page.getByTestId("assistant-job").locator("..").boundingBox();
-      if (col && col.width >= 736) expect(checkBox.x).toBeGreaterThan(purposeBox.x + purposeBox.width);
+      const columns = await panel.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+      if (columns > 1) expect(checkBox.x).toBeGreaterThan(purposeBox.x + purposeBox.width);
       else {
         expect(Math.abs(checkBox.x - nameBox.x)).toBeLessThan(2);
         expect(checkBox.y).toBeGreaterThan(purposeBox.y + purposeBox.height);
