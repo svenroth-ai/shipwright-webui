@@ -93,6 +93,15 @@ function withoutResult(folder: string, stamp: string, stepTimes: Array<string | 
   return movedOn ? null : "The last run ended without a result.";
 }
 
+/** The folder name of the newest run started here; null before the first. */
+export function swNewestRun(runs: string): string | null {
+  try {
+    return readdirSync(runs).sort().at(-1) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * What to say about the newest run of a change that failed or was killed, unless
  * the change has moved on since. Only asked while no run is active.

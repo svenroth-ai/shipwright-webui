@@ -5,6 +5,7 @@ import path from "node:path";
 import { Hono } from "hono";
 import { afterAll, describe, expect, it } from "vitest";
 
+import type { CliChildSpawnFn } from "../../core/cli-child-spawn.js";
 import type { SwDocuments } from "../../core/sw-documents.js";
 import type { SwSnapshot } from "../../core/sw-status-reader.js";
 import { createSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
@@ -15,7 +16,7 @@ const change = { id: "invented-change", intent: "Invented", next_step: "plan", r
 
 function app(
   snapshot: SwSnapshot = { status: { schema_version: 1, changes: [change] }, error: null },
-  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string; stops?: SwStopRequests } = {},
+  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string; stops?: SwStopRequests; extra?: object; spawn?: CliChildSpawnFn } = {},
 ) {
   const read = new Map<string, string | null>();
   const documents = {
@@ -33,6 +34,8 @@ function app(
         : undefined,
     status: { read: () => snapshot },
     changes: {
+      expire: () => {},
+      replace: () => {},
       read: () => ({
         change: {
           schema_version: 1,
@@ -41,12 +44,14 @@ function app(
           run_active: run.active,
           next_step: run.nextStep,
           steps: run.stepTime ? [{ time: run.stepTime, step: "plan" }] : [],
+          ...run.extra,
         },
         error: null,
       }),
     },
     dataDir: run.dataDir,
     stops: run.stops,
+    spawn: run.spawn,
     documents,
     hasEntry: () => true,
   });
@@ -182,7 +187,7 @@ describe("a requested stop and an idle clarify on the task page", () => {
   // @covers FR-01.01
   it("says the stop is waiting while the run works and offers Stop run", async () => {
     const stops = createSwStopRequests();
-    stops.remember("/p", "invented-change", "The stop takes effect after the current step: x");
+    stops.remember("/p", "invented-change", "The stop takes effect after the current step: x", null);
     expect(await note(app(undefined, { active: true, nextStep: "build", stops }))).toContain("after the current step");
     expect((await get(ID, app(undefined, { active: true, nextStep: "build" }))).body.task.swStop).toBe(true);
     expect((await get(ID, app(undefined, { active: false, nextStep: "build" }))).body.task.swStop).toBe(false);
@@ -194,5 +199,44 @@ describe("a requested stop and an idle clarify on the task page", () => {
     const { body } = await get(ID, app(undefined, { active: false, nextStep: "clarify" }));
     expect(body.task).toMatchObject({ state: "idle", swResume: true });
     expect(body.task.taskStateId).toBeUndefined();
+  });
+});
+
+describe("a recorded stop that cannot be answered", () => {
+  // @covers FR-01.01
+  it("names the two commands that take it further and is no open question", async () => {
+    const dataDir = mkdtempSync(path.join(tmpdir(), "sw-stopped-"));
+    const folder = path.join(dataDir, "sw-runs", "p1", "invented-change", "2026-01-01T00-00-00-000Z");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, "output.log"), '{"step": "stop", "reason": "Stopped by the operator"}\n');
+    writeFileSync(path.join(folder, "exit.json"), JSON.stringify({ code: 2, endedAt: "2026-01-01T00:00:00Z" }));
+    const extra = { reason: "Stopped by the operator", question: { question: "Stopped by the operator", answer_kind: "unknown", unavailable: "No way to answer." } };
+    const { body } = await get(`${ID}/mission-context`, app(undefined, { active: false, nextStep: "stop", dataDir, extra }));
+    const text = body.context.record.feed.cards.map((c: { text: string }) => c.text).join("|");
+    expect(text).toContain("Stopped: Stopped by the operator");
+    expect(text).toContain("python -m sw resume invented-change, then python -m sw loop invented-change");
+    expect(text).not.toContain("Open question");
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+});
+
+describe("Stop run through the task router", () => {
+  // @covers FR-01.01
+  it("shows the note on the page it was requested from", async () => {
+    const spawn: CliChildSpawnFn = async (command, args) => ({
+      code: 0,
+      stderr: "",
+      stdout:
+        command === "git"
+          ? "worktree /p/w\nbranch refs/heads/change/invented-change\n"
+          : args.includes("stop")
+            ? '{"step": "stop-requested", "reason": "Waiting for the step."}'
+            : JSON.stringify({ schema_version: 1, id: "invented-change", intent: "Invented", next_step: "build", run_active: true, steps: [], reviews: [] }),
+    });
+    const page = app(undefined, { active: true, nextStep: "build", stops: createSwStopRequests(), spawn });
+    const res = await page.request("/api/external/projects/p1/sw-changes/invented-change/stop", { method: "POST" });
+    expect(res.status).toBe(200);
+    const { body } = await get(`${ID}/mission-context`, page);
+    expect(body.context.record.feed.cards.map((c: { text: string }) => c.text)).toContain("Waiting for the step.");
   });
 });

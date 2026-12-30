@@ -19,10 +19,7 @@ export function swCurrentTask(
   if ((bound.task as SwPageTask).swPending) return bound.task;
   if (!change) return error ? bound.task : { ...bound.task, swPending: true };
   try {
-    // `clarify` with no confirmation open has asked nothing: its turn is work like any other step, not a wait.
-    const asked = change.confirmation?.question && !change.confirmation.answer;
-    const shown = change.next_step === "clarify" && !asked ? { ...change, next_step: "plan" } : change;
-    const status = checkSwStatus({ schema_version: SW_STATUS_SCHEMA_VERSION, changes: [shown] });
+    const status = checkSwStatus({ schema_version: SW_STATUS_SCHEMA_VERSION, changes: [change] });
     const project = { ...bound.project, path: bound.project.path ?? "" };
     const card = swTaskCards(project, { status, error: null }).find((c) => c.taskId === bound.task.taskId);
     if (!card) return bound.task;

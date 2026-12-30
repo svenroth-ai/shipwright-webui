@@ -18,6 +18,8 @@ export interface HeaderMenuItemsProps {
   showDebug: boolean;
   /** The task is shown as a chat: the stop entry names the chat session (FR-01.86, E-24). */
   chat?: boolean;
+  /** "Stop run" is being sent. */
+  stopping?: boolean;
   onRename: () => void;
   onEditTask: () => void;
   onCopyUuid: () => void;
@@ -54,7 +56,8 @@ export interface HeaderMenuEntry {
 export function headerMenuEntries(p: HeaderMenuItemsProps): HeaderMenuEntry[] {
   // A Shipwright 2.0 change has no session and no stored task: only its run can be stopped.
   if (isReadOnlyTask(p.task)) {
-    return swStoppable(p.task) ? [{ id: "stop-terminal", label: "Stop run", icon: X, run: p.onStopTerminal }] : [];
+    const label = p.stopping ? "Stopping…" : "Stop run";
+    return swStoppable(p.task) ? [{ id: "stop-terminal", label, icon: X, run: p.onStopTerminal, disabled: p.stopping }] : [];
   }
   const done = p.task.state === "done";
   const running = isInProgressState(p.task.state);

@@ -15,7 +15,7 @@ import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { continueSwChange, SwNotContinued } from "../../core/sw-continue.js";
 import { sharedSwStopRequests, stopSwRun, SwNotStopped, type SwStopRequests } from "../../core/sw-stop.js";
-import { swRunFolder } from "../../core/sw-last-run.js";
+import { swRunFolder, swNewestRun } from "../../core/sw-last-run.js";
 import { parseSwStartRequest, startSwChange, swChangeId, SwRunFailed, SwStartUnknown, type SwStartDeps } from "../../core/sw-start.js";
 import { checkSwStatus } from "../../core/sw-status-parse.js";
 import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder } from "../../core/sw-status-reader.js";
@@ -145,6 +145,8 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     if (running.has(key)) return c.json({ error: "This change is already being continued or stopped." }, 409);
     running.add(key);
     try {
+      const runs = swRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, changeId);
+      const newestRun = swNewestRun(runs);
       let answer;
       try {
         answer = await stopSwRun(project.path, await readChange(project.path, changeId), deps.spawn);
@@ -152,7 +154,10 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
         if (!(err instanceof SwNotStopped)) await readAgain(project.path, changeId);
         return c.json({ error: reasonOf(err) }, 409);
       }
-      if (answer.requested) stops.remember(project.path, changeId, answer.message ?? "The stop takes effect after the current step.");
+      if (answer.requested) {
+        answer.message ??= "The stop takes effect after the current step.";
+        stops.remember(project.path, changeId, answer.message, newestRun);
+      }
       await readAgain(project.path, changeId);
       return c.json({ message: answer.message });
     } finally {

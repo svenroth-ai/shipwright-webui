@@ -37,13 +37,19 @@ describe("Stop run", () => {
   });
 
   // @covers FR-01.01
-  it("remembers the request until the change shows the stop or the run ends", () => {
-    for (const ended of [{ next_step: "stop" }, { run_active: false }]) {
-      const stops = createSwStopRequests();
-      stops.remember("/p", "a", "later");
-      expect(stops.read("/p", change())).toBe("later");
-      expect(stops.read("/p", change(ended))).toBeNull();
-      expect(stops.read("/p", change())).toBeNull();
+  it("remembers the request until a read shows it as over", () => {
+    const over: Array<[Partial<SwChangeDetail>, string | null]> = [
+      [{ next_step: "stop" }, "r1"],
+      [{ run_active: false }, "r1"],
+      [{ steps: [{ time: "2026-01-01T00:00:05Z", step: "stop" }] }, "r1"],
+      [{}, "r2"],
+    ];
+    for (const [shown, run] of over) {
+      const stops = createSwStopRequests(() => Date.parse("2026-01-01T00:00:00Z"));
+      stops.remember("/p", "a", "later", "r1");
+      expect(stops.read("/p", change({ steps: [{ time: "2025-12-31T00:00:00Z", step: "stop" }] }), "r1")).toBe("later");
+      expect(stops.read("/p", change(shown), run)).toBeNull();
+      expect(stops.read("/p", change(), "r1")).toBeNull();
     }
   });
 });

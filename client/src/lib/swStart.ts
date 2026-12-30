@@ -30,5 +30,5 @@ export async function stopSwRun(projectId: string, changeId: string): Promise<st
   });
   const answer = (await res.json().catch(() => null)) as { message?: string | null; error?: string } | null;
   if (!res.ok) throw new Error(answer?.error ?? `HTTP ${res.status}`);
-  return answer?.message ?? "Stop sent.";
+  return answer?.message ?? "The stop is recorded.";
 }

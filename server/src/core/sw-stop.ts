@@ -51,22 +51,35 @@ export async function stopSwRun(
 }
 
 export interface SwStopRequests {
-  remember(projectPath: string, changeId: string, message: string): void;
+  /** `newestRun`: the newest run of this server at the time of the request (`swNewestRun`). */
+  remember(projectPath: string, changeId: string, message: string, newestRun: string | null): void;
   forget(projectPath: string, changeId: string): void;
-  /** What to say while the requested stop is not yet in the change; forgotten once it is, or no run works. */
-  read(projectPath: string, change: SwChangeDetail): string | null;
+  /**
+   * What to say while the requested stop is not yet in the change. Forgotten on
+   * the first read that shows the stop, no active run, a stop recorded since the
+   * request, or a newer run.
+   */
+  read(projectPath: string, change: SwChangeDetail, newestRun: string | null): string | null;
 }
 
 /** In memory only: a restart of the server forgets it. */
-export function createSwStopRequests(): SwStopRequests {
-  const waiting = new Map<string, string>();
+export function createSwStopRequests(now: () => number = Date.now): SwStopRequests {
+  const waiting = new Map<string, { message: string; at: number; newestRun: string | null }>();
   const key = (projectPath: string, changeId: string): string => `${projectPath}\n${changeId}`;
   return {
-    remember: (projectPath, changeId, message) => void waiting.set(key(projectPath, changeId), message),
+    remember: (projectPath, changeId, message, newestRun) =>
+      void waiting.set(key(projectPath, changeId), { message, at: now(), newestRun }),
     forget: (projectPath, changeId) => void waiting.delete(key(projectPath, changeId)),
-    read(projectPath, change) {
-      if (change.next_step === "stop" || change.run_active === false) waiting.delete(key(projectPath, change.id));
-      return waiting.get(key(projectPath, change.id)) ?? null;
+    read(projectPath, change, newestRun) {
+      const held = waiting.get(key(projectPath, change.id));
+      if (!held) return null;
+      // Step times carry whole seconds.
+      const stoppedSince = (change.steps ?? []).some((s) => s.step === "stop" && Date.parse(s.time ?? "") >= held.at - 1000);
+      if (change.next_step === "stop" || change.run_active === false || stoppedSince || newestRun !== held.newestRun) {
+        waiting.delete(key(projectPath, change.id));
+        return null;
+      }
+      return held.message;
     },
   };
 }
