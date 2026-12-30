@@ -139,7 +139,7 @@ test.describe("1.0 services by Shipwright version", () => {
     await page.screenshot({ path: "../.shipwright/runtime/inbox-2-detail.png" });
     await page.keyboard.press("Escape");
     await page.getByTestId(`inbox-row-title-swq:${projectId}:stop:invented-stop`).click();
-    await expect(page.getByText("A step failed repeatedly. No decision is needed. Resume clears the stop; work continues only when a run is started.")).toBeVisible();
+    await expect(page.getByText("No decision is needed. Resume clears the stop; work continues only when a run is started.")).toBeVisible();
     await expect(page.getByTestId(`inbox-open-task-swq:${projectId}:stop:invented-stop`)).toHaveCount(0);
     await page.screenshot({ path: "../.shipwright/runtime/inbox-2-stop.png" });
   });

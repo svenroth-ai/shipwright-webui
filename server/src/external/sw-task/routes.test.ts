@@ -202,21 +202,29 @@ describe("a requested stop and an idle clarify on the task page", () => {
   });
 });
 
-describe("a recorded stop that cannot be answered", () => {
+describe("a recorded stop on the task page", () => {
+  const stopped = async (answerKind: string, question: string, unavailable: string | null) => {
+    const extra = { reason: question, question: { question, answer_kind: answerKind, unavailable } };
+    const page = app(undefined, { active: false, nextStep: "stop", extra });
+    const { body } = await get(`${ID}/mission-context`, page);
+    const task = (await get(ID, page)).body.task;
+    return { task, text: body.context.record.feed.cards.map((c: { text: string }) => c.text).join("|") };
+  };
+
   // @covers FR-01.01
-  it("names the two commands that take it further and is no open question", async () => {
-    const dataDir = mkdtempSync(path.join(tmpdir(), "sw-stopped-"));
-    const folder = path.join(dataDir, "sw-runs", "p1", "invented-change", "2026-01-01T00-00-00-000Z");
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(path.join(folder, "output.log"), '{"step": "stop", "reason": "Stopped by the operator"}\n');
-    writeFileSync(path.join(folder, "exit.json"), JSON.stringify({ code: 2, endedAt: "2026-01-01T00:00:00Z" }));
-    const extra = { reason: "Stopped by the operator", question: { question: "Stopped by the operator", answer_kind: "unknown", unavailable: "No way to answer." } };
-    const { body } = await get(`${ID}/mission-context`, app(undefined, { active: false, nextStep: "stop", dataDir, extra }));
-    const text = body.context.record.feed.cards.map((c: { text: string }) => c.text).join("|");
+  it("reads an operator's stop as stopped, with Resume", async () => {
+    const { task, text } = await stopped("resume", "Stopped by the operator", null);
     expect(text).toContain("Stopped: Stopped by the operator");
-    expect(text).toContain("python -m sw resume invented-change, then python -m sw loop invented-change");
     expect(text).not.toContain("Open question");
-    rmSync(dataDir, { recursive: true, force: true });
+    expect(task.swResume).toBe(true);
+  });
+
+  // @covers FR-01.01
+  it("reads an author's question as an open question, without Resume", async () => {
+    const { task, text } = await stopped("unknown", "Which colour?", "How to answer it is not recorded.");
+    expect(text).toContain("Open question: Which colour?|How to answer it is not recorded.");
+    expect(text).not.toContain("Stopped:");
+    expect(task.swResume).toBe(false);
   });
 });
 

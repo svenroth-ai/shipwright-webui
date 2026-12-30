@@ -159,9 +159,9 @@ function closingCards(change: SwChangeDetail, commit: ArtifactDescriptor | null)
     cards.push({ kind, text: value, commands: [] });
   };
   const question = text(change.question?.question);
-  // A recorded stop that names no way to answer it is no question; only a terminal takes it further.
-  const unanswerable = change.next_step === "stop" && change.question?.answer_kind === "unknown";
-  if (unanswerable) note("note", `Stopped: ${text(change.reason) || question}`);
+  // A stop that only needs resuming asks nothing: the operator's own stop, or a step that kept failing.
+  const resumable = change.next_step === "stop" && change.question?.answer_kind === "resume";
+  if (resumable) note("note", `Stopped: ${text(change.reason) || question}`);
   else if (question) note("user-input", `Open question: ${question}`);
   else if (change.next_step === "stop" && text(change.reason)) note("note", `Stopped: ${text(change.reason)}`);
   // The export names a confirmation only while it is still open; its answer is the recorded one to be confirmed.
@@ -179,9 +179,7 @@ function closingCards(change: SwChangeDetail, commit: ArtifactDescriptor | null)
       });
     }
   }
-  const wayOn = `To go on, run in its working copy: python -m sw resume ${change.id}, then python -m sw loop ${change.id}`;
-  const stopGap = unanswerable ? [text(change.question?.unavailable), wayOn].filter(Boolean).join("\n") : change.question?.unavailable;
-  for (const gap of [change.unavailable, stopGap, confirm?.unavailable]) {
+  for (const gap of [change.unavailable, change.question?.unavailable, confirm?.unavailable]) {
     if (text(gap)) note("note", text(gap));
   }
   if (change.detail_diagnostics?.length) note("note", "Some records of this change could not be read.");

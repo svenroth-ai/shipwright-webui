@@ -1,0 +1,1 @@
+- Shipwright 2.0: a change stopped with "Stop run" offers Resume once the stop is recorded, and reads "Stopped", not "Open question". An author's question the Command Center cannot answer reads "Open question" again.
