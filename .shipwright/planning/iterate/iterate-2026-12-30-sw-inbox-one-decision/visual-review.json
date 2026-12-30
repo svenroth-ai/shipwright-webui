@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-30-sw-inbox-one-decision",
-    "revision": "2acbc59231ab5593f46124029fdc9380615760a701f04ef1bb4c95ae8070f8e5",
+    "revision": "bc1f4fbbe6c3ec20cb4a3049226b9d52d5e6b8423106ca5a6eee4b8a6d38d4e1",
     "screens": [
       {
         "id": "inbox-list",
@@ -12,7 +12,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "747a0b7465dd2fdc5d95da01689f9328fa52ec5b5e94b813da7efd8dbd60b0e6",
+            "built": "54d69312b2218603ca568c0cc106d9b55297e70e1089283141869d5e13eb0f6d",
             "console_errors": 0
           },
           "phone": {
@@ -43,9 +43,9 @@
     ]
   },
   "review": {
-    "digest": "c39312c1a40a5167e502656dcfa86427c676d65beef70e9e4a6ef426c61b0906",
+    "digest": "76832e796a8efc719fc8559a21ef23169132de611099058320bb924ffa716691",
     "verdict": "approve",
-    "scope": "Four new shots reviewed; three have the same hash as in the approved bundle, the desktop details look the same. Hover, approving, menu, swipe and refusal were not retaken: they rest on the extra-* files in capture-vhbf8ngv, taken before the merge and not bound by this digest. SwInboxRow is unchanged; that the rest of the Inbox UI is too is the author's statement. Held line: component tests only. The merged task page is another change, not reviewed. No design exists.",
+    "scope": "Four new shots reviewed; three have the same hash as in the last approved bundle (c39312c1), the desktop list differs in hash but shows no visible difference. Hover, approving, menu, swipe and refusal were not retaken: they rest on the extra-* files in capture-vhbf8ngv, not bound by this digest. That this merge is server only is the author's statement; I did not read its diff. Held line: component tests only. No design exists.",
     "screens": {
       "inbox-list": {
         "desktop": {
@@ -53,7 +53,7 @@
           "usability": "At rest no Approve shows, as the owner's rule asks. In the earlier extras it appears on hover as a high-contrast button, reads Approving... while sending, and a refusal is legible under the title. The stop row has no Approve, as planned."
         },
         "phone": {
-          "layout": "Titles wrap to two lines, ids below, three dots right; no clipping or horizontal overflow at 390 px. Bottom navigation does not cover the rows.",
+          "layout": "Titles wrap to two lines where needed, ids below, three dots right; no clipping or horizontal overflow at 390 px. Bottom navigation does not cover the rows.",
           "usability": "The three dots are visible on every row. In the earlier extras they open a sheet with Open details, Approve and Cancel in full view, and a swipe shows a large labelled Approve."
         }
       },
