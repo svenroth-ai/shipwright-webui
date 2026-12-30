@@ -121,6 +121,7 @@ test.describe("org UI fixes", () => {
   // @covers FR-01.71
   test("the three Org title bar buttons have at least 4.5:1 contrast, also hovered", async ({ page }) => {
     await page.goto("/org");
+    await page.getByRole("radio",{name:"Activity",exact:true}).click();
     for (const id of ["org-activity-button", "org-inventory-link", "org-new-lead-button"]) {
       await expect(page.getByTestId(id)).toBeVisible();
       expect(await contrastOf(page, id), id).toBeGreaterThanOrEqual(4.5);

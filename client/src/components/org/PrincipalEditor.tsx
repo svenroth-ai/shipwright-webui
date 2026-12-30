@@ -24,10 +24,10 @@ function problem(error: unknown, conventions: boolean): string {
 
 const button = "btn-outline btn-row-level";
 
-export function PrincipalEditorButton({ afterSetup = false, conventions = false }: { afterSetup?: boolean; conventions?: boolean }) {
+export function PrincipalEditorButton({ afterSetup = false, conventions = false, primary = false }: { afterSetup?: boolean; conventions?: boolean; primary?: boolean }) {
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" className={button} onClick={() => setOpen(true)} data-testid={conventions ? "org-conventions-edit" : "org-principal-edit"}>
+    <button type="button" className={primary ? "btn-primary" : button} onClick={() => setOpen(true)} data-testid={conventions ? "org-conventions-edit" : "org-principal-edit"}>
       {conventions ? "Edit working practices" : afterSetup ? "Set up shared profile" : "Edit shared profile"}
     </button>
     {open && <PrincipalEditor conventions={conventions} close={() => setOpen(false)} />}

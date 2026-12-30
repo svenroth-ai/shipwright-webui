@@ -68,7 +68,8 @@ describe("AssistantApprovedRun", () => {
   // @covers FR-01.80
   it("sits in the Stage row and adds no stage change and no action: the same three segments, no extra button", () => {
     renderSettings(view({ approvedInARow: 50 }));
-    const row = screen.getAllByTestId("assistant-setting").find((r) => r.getAttribute("data-setting") === "Stage") as HTMLElement;
+    const row = screen.getByText("Autonomy",{exact:true}).closest("details") as HTMLDetailsElement;
+    row.open = true;
     expect(within(row).getByTestId("assistant-approved-run").textContent).toBe("50 proposals in a row approved");
     expect(within(row).queryAllByRole("link")).toHaveLength(0);
     const [watches, proposes, acts, ...otherStages] = within(row).getAllByRole("radio");

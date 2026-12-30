@@ -1,8 +1,9 @@
+import { Activity } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { fetchObservationStatus, type ObservationSourceStatus, type HistoricalObservationStatus, type HistoricalSessionStatus, type ObservationWakeStatus } from "../../../lib/observationApi";
-import { Sheet, SheetNote } from "./assistantBits";
+import { ProfileRowContent, Sheet, SheetNote } from "./assistantBits";
 
 const LABELS = {
   not_configured: "Not configured",
@@ -74,15 +75,19 @@ function WakeStatus({ wake }: { wake?: ObservationWakeStatus | undefined }) {
   );
 }
 
-export function AssistantObservationStatus({ id }: { id: string }) {
+export function AssistantObservationStatus({ id, embedded = false }: { id: string; embedded?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const status = useQuery({
     queryKey: ["org", "observation-status", id],
     queryFn: ({ signal }) => fetchObservationStatus(id, signal),
     retry: false,
   });
-  return (
-    <Sheet title="Observation sources" testId="assistant-observation-sources">
+  const data = status.data;
+  const attention = status.isError || !!data?.claude?.problem || !!data?.codex?.problem || !!(data?.wake && data.wake.state !== "started");
+  const sessionCount = data?.sessions?.length;
+  const summary = status.isPending ? "Checking sources" : attention ? "Needs attention"
+    : sessionCount ? `${sessionCount} recorded ${sessionCount === 1 ? "session" : "sessions"}` : "Scans and review progress";
+  const contents = <>
       {status.isPending && <SheetNote testId="observation-status-loading">Loading observation status…</SheetNote>}
       {status.isError && <p className="org-row" role="alert">Could not load observation status.</p>}
       {!status.isPending && !status.isError && <>
@@ -102,6 +107,9 @@ export function AssistantObservationStatus({ id }: { id: string }) {
           onClick={() => setExpanded(!expanded)}>{expanded ? "Hide details" : "Show details"}</button>}
         <button type="button" className="btn-outline btn-row-level" disabled={status.isFetching} onClick={() => void status.refetch()}>Refresh sources</button>
       </div>
-    </Sheet>
-  );
+    </>;
+  return embedded ? <details className="assistant-activity-details" data-testid="assistant-observation-sources">
+    <summary className="assistant-summary-row"><ProfileRowContent icon={Activity} title="Observation status" description={summary}/></summary>
+    {contents}
+  </details> : <Sheet title="Observation sources" testId="assistant-observation-sources">{contents}</Sheet>;
 }

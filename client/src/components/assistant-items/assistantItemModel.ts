@@ -97,7 +97,7 @@ export function approveLabel(item: AssistantItemView): string {
 }
 
 /** Why a verb is off for this item, in one sentence; null when every verb is on. */
-export function unavailableNote(item: AssistantItemView): string | null {
+export function unavailableNote(item: AssistantItemView, showDiscuss = true): string | null {
   if (item.dailyWakeBrake) return "Eligible work resumes after midnight on the host. Dismissing this notice keeps the daily limit in place.";
   const parts: string[] = [];
   const watcher = watcherNote(item);
@@ -106,7 +106,7 @@ export function unavailableNote(item: AssistantItemView): string | null {
   if (messageUnreadable(item)) parts.push("the message or recipient could not be read. Check again after refreshing");
   if (item.work === "mismatch") parts.push("the command of this proposal could not be checked against what would start, so Approve is held");
   if (!APPROVE_KINDS.has(item.kind)) parts.push("Leadwright takes no Approve or Decline for this kind of item yet");
-  if (!canDiscuss(item)) parts.push("it did not come from a session, so Discuss has none to open");
+  if (showDiscuss && !canDiscuss(item)) parts.push("it did not come from a session, so Discuss has none to open");
   if (parts.length === 0) return null;
   const text = parts.join("; ");
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;

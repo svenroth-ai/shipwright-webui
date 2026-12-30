@@ -82,3 +82,54 @@ html[data-input="touch"] .work-card details summary { min-height:44px; }
 
 .work-plan-chooser { display:grid; gap:6px; }
 .work-plan-chooser > button { justify-self:end; }
+
+.assistant-page .work-reviews-panel { background: transparent; border: 0; box-shadow: none; }
+.assistant-page .work-page-heading { background: #fcfbf8; border: 1px solid #d8d4cc; border-radius: 14px; padding: 14px 22px; }
+.assistant-page .work-review-grid { padding-inline: 0; }
+.assistant-page .work-card { background: #fcfbf8; border-radius: 14px; padding: 22px; }
+.assistant-page .work-plan-number[data-done="true"], .assistant-page .work-step-mark[data-complete="true"] { background: #0b7162; border-color: #0b7162; color: white; }
+.assistant-page .work-process .work-plan-rows > li { padding-block: 14px; border: 0; }
+.assistant-page .work-process .work-plan-rows { border: 0; }
+.assistant-page .work-process .work-plan-rows > li + li { border-top: 1px solid #d8d4cc; }
+html[data-width="compact"] .assistant-page .work-review-grid:not(.work-rules-grid) > .work-summary { order: 0; }
+html[data-width="compact"] .assistant-page .work-card { padding: 16px; }
+
+.assistant-page .work-process-plan .work-plan-rows > li { padding-block:12px; }
+.assistant-page .work-process-plan .work-plan-rows > li[data-next-step="true"] .work-plan-number { background:#dcebe6; color:#0b6355; border:1px solid #0b6355; }
+.assistant-page .work-process-plan .work-plan-rows > li[data-next-step="true"] strong { color:#0b6355; }
+.assistant-page .work-process-next { color:#244f49; font-size:14px; padding:8px 0; }
+.assistant-page .work-process-plan .work-plan-rows li[data-step-status="blocked"] .work-muted { color:#904d18; font-weight:600; }
+
+.studio-review-row { border-top:1px solid #dedbd6; padding:4px 0; }
+.studio-review-row:first-of-type { border:0; }
+.assistant-page .studio-review-row > summary { display:grid; grid-template-columns:20px minmax(0,1fr) 16px; gap:10px; align-items:center; min-height:58px; list-style:none; color:#211f1b; }
+.studio-review-row > summary::-webkit-details-marker { display:none; }
+.studio-review-row > summary > span { display:grid; gap:3px; }
+.studio-review-row > summary strong { font-size:14px; line-height:20px; font-weight:600; }
+.studio-review-row > summary small { color:#57534e; font-size:13px; font-weight:400; }
+.studio-review-row[open] > summary > svg:last-child { transform:rotate(90deg); }
+.studio-review-row ul { padding-inline-start:24px; }
+.studio-review-row li { padding-block:6px; }
+.studio-review-row li p, .studio-review-row > p { font-size:13px; line-height:1.5; color:#57534e; }
+
+.assistant-page .studio-work .studio-progress { margin-block:2px 8px; gap:4px; }
+.assistant-page .studio-work .studio-progress .work-plan-rows > li { grid-template-columns:32px minmax(0,1fr) auto; align-items:center; gap:10px; }
+.studio-step-state { color:#57534e; font-size:13px; font-weight:500; text-align:end; }
+.studio-progress li[data-next-step="true"] .studio-step-state { color:#0b6355; font-weight:650; }
+.studio-work-brief > summary { font-size:13px; }
+.studio-work-records[open] { flex:1 0 100%; background:white; padding:12px; border-radius:8px; }
+.studio-work-records ul,.studio-work-records ol { list-style:none; padding:0; }
+.studio-work-records .work-timeline { display:grid; position:relative; gap:16px; margin-top:12px; }
+.studio-work-records .work-assignment-list { display:grid; gap:12px; }
+
+.assistant-page .studio-work .work-review-grid:not(.work-rules-grid) > .work-card { background:transparent; padding:0; border:0; }
+.assistant-page .studio-work .work-review-grid:not(.work-rules-grid) > .work-card .work-section-heading { margin-bottom:12px; }
+.assistant-page .studio-work .work-review-grid:not(.work-rules-grid) > .work-summary { display:flex; flex-direction:column; gap:12px; }
+.studio-work-well { background:white; border-radius:12px; min-width:0; padding:16px 20px; }
+.assistant-page .studio-work .work-review-grid { grid-template-columns:minmax(0,1fr); }
+@container (min-width:54rem) {
+  .assistant-page .studio-work .work-review-grid { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); align-items:stretch; }
+  .assistant-page .studio-work .work-review-grid:not(.work-rules-grid) > .work-card { display:flex; flex-direction:column; }
+  .assistant-page .studio-work .work-review-grid:not(.work-rules-grid) .studio-work-well { flex:1; }
+}
+html[data-width="compact"] .studio-work-well { padding:12px; }

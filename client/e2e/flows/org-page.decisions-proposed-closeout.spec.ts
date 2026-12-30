@@ -39,9 +39,7 @@ test.describe("Org page - proposals window, changed row", () => {
       "utf8",
     );
     writeFileSync(path.join(LEADS_ROOT, LEAD_ID, "charter.md"), "Handles acme onboarding.\n", "utf8");
-    writeFileSync(PROPOSED_PATH, entry(TS_A, "key-a", "Line of A.") + entry(TS_B, "key-b", "Original line of B."), "utf8");
-
-    await page.goto("/org");
+    writeFileSync(PROPOSED_PATH, entry(TS_A, "key-a", "Line of A.") + entry(TS_B, "key-b", "Original line of B."), "utf8");    await page.goto("/org?tab=shared&shared=decisions");
     await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
     const rowA = `${TS_A}|${LEAD_ID}|0`;
     const rowB = `${TS_B}|${LEAD_ID}|0`;

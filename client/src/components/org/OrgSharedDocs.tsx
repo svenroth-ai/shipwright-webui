@@ -13,6 +13,11 @@
  */
 
 import { useRef, useState } from "react";
+import { BookOpen, Files, Inbox, User } from "lucide-react";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { useWidthClass } from "../../hooks/useWidthClass";
+import { NavList } from "../common/NavList";
+import { SettingsSideNav } from "../settings/SettingsSideNav";
 
 import { fetchOrgChart, fetchOrgFileText } from "../../lib/orgApi";
 import { PrincipalEditorButton } from "./PrincipalEditor";
@@ -62,42 +67,51 @@ const TILES: Tile[] = [
   },
 ];
 
+const sections = [
+  {id:"profile",label:"Shared profile",icon:User},
+  {id:"practices",label:"Working practices",icon:BookOpen},
+  {id:"decisions",label:"Decisions",icon:Inbox},
+  {id:"files",label:"Organization files",icon:Files},
+] as const;
+
 export function OrgSharedDocs() {
   const [openTile, setOpenTile] = useState<Tile | null>(null);
   const [decisionsProposedOpen, setDecisionsProposedOpen] = useState(false);
   // No Dialog.Trigger, so Radix has nothing to return focus to on close: hand it back to the opener.
   const proposedBtnRef = useRef<HTMLButtonElement>(null);
+  const phone=useWidthClass()==="compact";
+  const [params]=useSearchParams();
+  const {state}=useLocation();
+  const chosen=sections.find(section=>section.id===params.get("shared"));
+  const selected=chosen??(!phone ? sections[0] : undefined);
+  const destination=(id:string)=>"?tab=shared&shared="+id;
+  const tileButton=(tile:Tile)=><button type="button" className={selected?.id==="files"?"dtile org-card":"btn-outline"} data-testid={"org-shared-doc-view-"+tile.path} onClick={()=>setOpenTile(tile)}><span className={selected?.id==="files"?"dn":undefined}>{selected?.id === "files" ? tile.label : "View " + tile.meta.toLowerCase()}</span></button>;
+  const proposedButton=<button type="button" className={selected?.id==="files"?"dtile org-card":"btn-outline"} ref={proposedBtnRef} data-testid="org-shared-doc-view-decisions-proposed.md" onClick={()=>setDecisionsProposedOpen(true)}><span className={selected?.id==="files"?"dn":undefined}>{selected?.id==="files" ? "decisions-proposed.md" : "Waiting decisions"}</span></button>;
 
   return (
-    <section className="org-panel" data-testid="org-shared-docs" aria-labelledby="org-docs-h">
-      <div className="org-panel-h">
-        <h2 id="org-docs-h">Organization documents</h2>
-      </div>
-      <div className="doctiles">
-        {TILES.map((tile) => (
-          <button
-            type="button"
-            key={tile.path}
-            className="dtile org-card"
-            data-testid={`org-shared-doc-view-${tile.path}`}
-            onClick={() => setOpenTile(tile)}
-          >
-            <span className="dn">{tile.label}</span>
-            <span className="org-meta">{tile.meta}</span>
-          </button>
-        ))}
-        <button
-          type="button"
-          className="dtile org-card"
-          ref={proposedBtnRef}
-          data-testid="org-shared-doc-view-decisions-proposed.md"
-          onClick={() => setDecisionsProposedOpen(true)}
-        >
-          <span className="dn">decisions-proposed.md</span>
-          <span className="org-meta">Waiting decisions</span>
-        </button>
-      </div>
-      <div className="org-card org-row"><PrincipalEditorButton /><PrincipalEditorButton conventions /></div>
+    <>
+      <section className="org-studio-shared" data-testid="org-shared-docs" aria-label="Shared settings">
+        {phone ? !selected && <NavList items={sections.map(section=>({...section,to:destination(section.id),state,replace:true}))} label="Shared settings"/> :
+          <SettingsSideNav sections={[...sections]} activeId={selected?.id} destination={destination} state={state}/>}
+        {selected && <div className="org-studio-shared-content">
+          <section className="org-studio-shared-card">
+            <h2>{selected.label}</h2>
+            {selected.id==="profile" && <>
+              <p>All assistants can use this profile to understand how you like to work.</p>
+              <div className="org-studio-shared-actions"><PrincipalEditorButton primary/>{tileButton(TILES[2])}</div>
+            </>}
+            {selected.id==="practices" && <>
+              <p>Shared working practices describe how your assistants work together.</p>
+              <div className="org-studio-shared-actions"><PrincipalEditorButton conventions primary/>{tileButton(TILES[1])}</div>
+            </>}
+            {selected.id==="decisions" && <>
+              <p>Review pending decisions and see the decisions that have already been made.</p>
+              <div className="org-studio-shared-actions">{proposedButton}{tileButton(TILES[3])}</div>
+            </>}
+            {selected.id==="files" && <div className="org-studio-shared-actions">{TILES.map(tile=><div key={tile.path}>{tileButton(tile)}</div>)}{proposedButton}</div>}
+          </section>
+        </div>}
+      </section>
       {openTile && (
         <OrgDocViewerModal
           open={openTile !== null}
@@ -117,6 +131,6 @@ export function OrgSharedDocs() {
           }}
         />
       )}
-    </section>
+    </>
   );
 }

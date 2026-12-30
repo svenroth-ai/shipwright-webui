@@ -11,7 +11,7 @@ import { expectControlContrast } from "../helpers/desktop-control-contrast";
 import { captureEach, captureVisible, expectOutlinedSelect, provideProjectModelDefaults } from "../helpers/desktop-control-screenshots";
 import { verifySettingsControls } from "../helpers/desktop-control-settings";
 import { capture, verifySegmentKeyboard, verifySwitchKeyboard, tabTo, expectTealFocus, verifySelectKeyboard, verifyWrappedSelect, provideBundledProfiles, verifyForcedColorSelect, verifyForcedColorFocus, openAssistantWakeEdit, verifyAssistantWakeSelects, verifyInitialAssistantApprover } from "../helpers/desktop-control-proof";
-import { touchOf } from "../helpers/touch-area";
+import { touchOf, expectReach } from "../helpers/touch-area";
 
 const leadsRoot = guardedLeadsRoot();
 
@@ -204,13 +204,22 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
           closeSync(fixtureFd);
         }
         await page.goto("/org");
+        await page.getByRole("radio", {name:"List",exact:true}).click();
         await expect(page.getByTestId("org-lead-list")).toBeVisible();
-        await capture(page, "org", page.locator('[data-testid="org-activity-button"], [data-testid="org-inventory-link"], [data-testid="org-new-lead-button"]'));
+        await page.getByRole("radio",{name:"Activity",exact:true}).click();
+        await capture(page, "org-studio", page.locator('[data-testid="org-activity-button"], [data-testid="org-inventory-link"], [data-testid="org-new-lead-button"]'));
+        if (touch) {
+          for (const id of ["org-activity-button", "org-inventory-link", "org-new-lead-button"]) {
+            const control = page.getByTestId(id);
+            expect((await touchOf(control)).areaH, id).toBeGreaterThanOrEqual(44);
+            await expectReach(control, id);
+          }
+        }
         if (viewport === DESKTOP) {
           await tabTo(page, page.getByTestId("org-activity-button"));
           await page.keyboard.press("Enter");
-          await expect(page.getByTestId("org-audit-timeline-modal")).toBeVisible();
-          await page.keyboard.press("Escape");
+          await expect(page.getByTestId("org-activity-button").locator("..")).toHaveAttribute("open", "");
+          await page.keyboard.press("Enter");
           await tabTo(page, page.getByTestId("org-inventory-link"));
           await page.keyboard.press("Enter");
           await expect(page).toHaveURL(/\/org\/inventory$/);
@@ -220,6 +229,8 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
           await expect(page).toHaveURL(/\/org\/new-lead$/);
         }
         await page.goto("/org/assistants/reviewer");
+        await page.getByRole("radio", { name: "Settings", exact: true }).click();
+        await page.getByTestId("settings-nav-role").or(page.getByTestId("nav-row-role")).click();
         await page.getByRole("button", { name: "Edit approved by", exact: true }).click();
         const approval = page.getByTestId("assistant-edit-dialog-approver");
         const approver = approval.getByRole("combobox", { name: "Approved by" });
@@ -243,6 +254,8 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         await verifyAssistantWakeSelects(page, dialog, touch);
         await page.route("**/api/org/leads/recorder/skill", (route) => route.fulfill({ json: { skill: "recorder", text: "# Recorder\n\nCheck the record.\n", hash: "a".repeat(64) } }));
         await page.goto("/org/assistants/recorder");
+        await page.getByRole("radio", { name: "Settings", exact: true }).click();
+        await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
         await page.getByTestId("assistant-skillmd-edit").click();
         await capture(page, "markdown-edit", page.getByTestId("md-editor-cancel").or(page.getByTestId("md-editor-review")));
       } finally {

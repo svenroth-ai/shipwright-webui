@@ -3,7 +3,11 @@
  * `OrgDecisionsProposedModal.tsx` to stay under the 300-line convention.
  */
 import { useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { assistantChatKey, listAssistantChats } from "../../lib/assistantChatApi";
+import { parseLearningLabel } from "../../lib/orgLearningLabel";
+import { normalizeLine } from "../../lib/orgProposedGrammar";
+import { ChevronDown, Folder, Ellipsis, AlertCircle, CheckCircle2 } from "lucide-react";
 
 import type { ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import { buildEntryView } from "../../lib/orgProposedView";
@@ -35,6 +39,7 @@ export function DecisionEntryRow({
   isRepeat,
   appeared = false,
   compactLearning = false,
+  profileReview = false,
 }: {
   /** Caller's per-row identity key — (timestamp, lead, ordinal among rows sharing that pair; see decisionEntryKeys.ts), so two
    *  entries sharing (timestamp, leadId) (409 duplicate_proposal_identity)
@@ -52,6 +57,7 @@ export function DecisionEntryRow({
   /** The row showed up after the window was opened (a new or rewritten proposal): acknowledge it before deciding. */
   appeared?: boolean;
   compactLearning?: boolean;
+  profileReview?: boolean;
 }) {
   const { draft, setDraft, pending: requestPending } = useDecisionDraft(entry);
   const pending = requestPending || status.kind === "pending";
@@ -74,10 +80,23 @@ export function DecisionEntryRow({
   const dirty = !!draft && draft.text !== (draft.saved ?? original);
   const saved = hasLine && !locked ? draft?.saved : undefined;
   const recordText = review ? (pending ? "Recording review request…" : "Record review request")
-    : (pending ? "Approving…" : saved !== undefined ? "Approve edited text" : "Approve");
+    : (pending ? "Approving…" : saved !== undefined ? "Approve edited text" : profileReview && isLearningEntry(entry.block) ? "Confirm learning" : "Approve");
   const readyNote = !review && noteOpen && note.trim() !== "" ? note : undefined;
   const labelId = `org-proposed-label-${rowKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
   const learning = isLearningEntry(entry.block);
+  const selectedLabel = profileReview && learning && original ? parseLearningLabel(normalizeLine(saved ?? original)) : null;
+  const destination = selectedLabel?.ok ? selectedLabel.label : undefined;
+  const contexts = useQuery({
+    queryKey: [...assistantChatKey, "learning-contexts", entry.leadId],
+    queryFn: () => listAssistantChats(),
+    enabled: !!destination?.context,
+    retry: false,
+  });
+  const matchingContext = destination?.context && contexts.data?.contexts.find(context =>
+    context.contextId === destination.context?.contextId && context.revision === destination.context.revision &&
+    context.assistantIds.includes(entry.leadId));
+  const destinationName = destination?.scope === "all" ? "Shared profile" : destination?.scope === "lead"
+    ? "This assistant's skill" : matchingContext?.name ?? "Selected context (check in Edit)";
   function closeEditor() {
     setEditing(false);
     requestAnimationFrame(() => editButton.current?.focus());
@@ -121,7 +140,7 @@ export function DecisionEntryRow({
       aria-label={`Proposal from ${entry.leadId} at ${entry.timestamp}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span id={labelId} className="org-meta mr-auto [overflow-wrap:anywhere]">
+        <span id={labelId} className={profileReview ? "sr-only" : "org-meta mr-auto [overflow-wrap:anywhere]"}>
           <span className="sr-only">Proposal from </span>
           {entry.leadId}<span className="sr-only"> at {entry.timestamp}</span>
         </span>
@@ -135,7 +154,10 @@ export function DecisionEntryRow({
         )}
       </div>
       {detail}
-      {!settled && <div className={`mt-3 flex flex-wrap items-start gap-2 ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
+      {profileReview && destination && !showEditor && !settled && <button type="button" className="profile-learning-destination studio-destination" disabled={pending || locked} onClick={()=>setEditing(true)}>
+        <Folder size={16} aria-hidden="true"/><span><strong>{saved === undefined ? "Suggested destination" : "Selected destination"}</strong><span>{destinationName}</span></span><ChevronDown size={16} aria-hidden="true"/>
+      </button>}
+      {!settled && <div className={`mt-3 flex flex-wrap items-start gap-2 ${profileReview ? "studio-learning-actions" : ""} ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
         {!showEditor && (
           <button
             type="button"
@@ -169,9 +191,11 @@ export function DecisionEntryRow({
             disabled={pending || locked}
             aria-expanded={noteOpen}
             onClick={() => setNoteOpen((on) => !on)}
-            className="btn-outline btn-row-level"
+            className={profileReview ? "studio-note-action" : "btn-outline btn-row-level"}
+            aria-label={noteOpen ? "Hide note" : "Add note"}
           >
-            {noteOpen ? "Hide note" : "Add note"}
+            {profileReview && <Ellipsis size={17} aria-hidden="true"/>}
+            <span>{noteOpen ? "Hide note" : "Add note"}</span>
           </button>
         )}
       </div>}

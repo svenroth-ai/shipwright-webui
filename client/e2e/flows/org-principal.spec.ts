@@ -34,6 +34,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.route("**/api/org/assistants/daemon", (route) => route.fulfill({ json: { status: "stopped" } }));
       await page.goto("/org");
+      await page.goto("/org?tab=shared&shared=profile");
       await page.getByTestId("org-principal-edit").click();
       const dialog = page.getByTestId("org-principal-editor");
       await expect(dialog.getByRole("textbox", { name: "Profile text" })).toHaveValue("# Personal preferences\nUse short sentences.\n\n");
@@ -42,6 +43,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await expect(dialog).toBeHidden();
       expect(existsSync(legacy)).toBe(false);
       expect(readFileSync(file, "utf8")).toContain(protectedText);
+      await page.goto("/org?tab=shared&shared=practices");
       await page.getByTestId("org-conventions-edit").click();
       const practices = dialog.getByRole("textbox", { name: "Working practices" });
       await expect(practices).toHaveValue("# Working practices\nReview drafts with the owner.\n");
@@ -52,6 +54,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await dialog.getByRole("button", { name: "Save practices" }).click();
       await expect(dialog).toBeHidden();
       expect(readFileSync(path.join(root, "conventions.md"), "utf8")).toContain("Review drafts together.");
+      await page.goto("/org?tab=shared&shared=decisions");
       await page.getByTestId("org-shared-doc-view-decision_log.md").click();
       const viewer = page.getByTestId("org-doc-viewer-modal");
       await expect(viewer.getByRole("heading", { name: "Decision D78C44D471" })).toBeVisible();
@@ -64,7 +67,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
     test("creates the optional profile and preserves a later approved learning", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.route("**/api/org/assistants/daemon", (route) => route.fulfill({ json: { status: "stopped" } }));
-      await page.goto("/org");
+      await page.goto("/org?tab=shared&shared=profile");
       const edit = page.getByTestId("org-principal-edit");
       await edit.click();
       const dialog = page.getByTestId("org-principal-editor");
@@ -125,6 +128,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await expect(dialog).toBeHidden();
       await expect(page.getByTestId("org-principal-discard")).toHaveCount(0);
       expect(readFileSync(file, "utf8")).toBe("# Studio profile\n\nUse plain language.\n\n" + protectedText + "\n## Details\n\nUse loose checklists.\n");
+      await page.goto("/org?tab=shared&shared=profile");
       await page.getByTestId("org-shared-doc-view-sharedprofile.md").click();
       await expect(page.getByTestId("org-doc-viewer-modal")).toContainText("Use plain language.");
     });

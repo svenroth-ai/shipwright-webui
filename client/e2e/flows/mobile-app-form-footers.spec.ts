@@ -124,6 +124,7 @@ test.describe('Compact form sheets', { tag: ['@FR-01.38'] }, () => {
     writeFileSync(path.join(root, LEADWRIGHT_STATE_FILE), leadwrightStateJson({ planner: { name: 'Fixture planner', stage: 'proposes', schedule: '0 8 * * 1-5' } }));
     try {
       await page.goto('/org/assistants/planner');
+      await page.getByRole('radio', {name:'Settings',exact:true}).click();
       await page.getByTestId('assistant-edit-budget').click();
       await assertLabels(page, 'label:not(.sw-switch-row)');
       await assertFooter(page, 'form > :last-child');

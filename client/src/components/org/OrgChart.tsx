@@ -13,14 +13,22 @@
  * (AS-18): it will not be woken until that one is switched on again.
  */
 
+import { MessagesSquare } from "lucide-react";
 import { Link } from "react-router-dom";
+
+import { AssistantAvatar } from "./assistant/assistantBits";
+import type { ReactNode } from "react";
 
 import type { LeadRosterEntry, OrgChartLeadView, OrgChartView } from "../../lib/orgApi";
 
 type Tone = "ok" | "warn" | "idle";
+export type TeamActivity = { active: number; decisions: number; learnings: number };
 
-function stateOf(lead: OrgChartLeadView, entry: LeadRosterEntry | undefined): { text: string; tone: Tone } {
+function stateOf(lead: OrgChartLeadView, entry: LeadRosterEntry | undefined, activity?: TeamActivity): { text: string; tone: Tone } {
   if (lead.status === "inactive") return { text: "inactive", tone: "idle" };
+  if (activity?.decisions) return {text: `${activity.decisions} ${activity.decisions === 1 ? "decision" : "decisions"} pending`, tone:"warn"};
+  if (activity?.active) return {text: `${activity.active} ${activity.active === 1 ? "task" : "tasks"} in progress`, tone:"ok"};
+  if (activity?.learnings) return {text: `${activity.learnings} new ${activity.learnings === 1 ? "learning" : "learnings"}`, tone:"ok"};
   switch (entry?.now.state) {
     case "running":
       return { text: "working", tone: "ok" };
@@ -87,12 +95,13 @@ interface NodeProps {
   chart: OrgChartView;
   rosterById: Map<string, LeadRosterEntry>;
   seen: Set<string>;
+  activity?: ReadonlyMap<string, TeamActivity>;
 }
 
-function ChartNode({ id, chart, rosterById, seen }: NodeProps) {
+function ChartNode({ id, chart, rosterById, seen, activity }: NodeProps) {
   const lead = chart.leads[id];
   const entry = rosterById.get(id);
-  const state = stateOf(lead, entry);
+  const state = stateOf(lead, entry, activity?.get(id));
   const line = wakeLine(lead, chart, entry);
   const inactive = lead.status === "inactive";
   // Leadwright refuses a reports_to cycle; the visited set keeps a damaged file from looping here anyway.
@@ -100,6 +109,7 @@ function ChartNode({ id, chart, rosterById, seen }: NodeProps) {
   const nextSeen = new Set([...seen, ...children]);
   return (
     <li>
+      <div className={inactive ? "ax-node-wrap" : "ax-node-wrap has-chat"}>
       <Link
         to={`/org/assistants/${encodeURIComponent(id)}`}
         state={{ from: "/org" }}
@@ -108,25 +118,25 @@ function ChartNode({ id, chart, rosterById, seen }: NodeProps) {
         data-assistant={id}
         data-status={lead.status}
       >
-        <span className="ax-node-h">
-          <b>{lead.name}</b>
-        </span>
+        <AssistantAvatar name={lead.name} stage={lead.stage} />
+        <span className="ax-node-h"><b>{lead.name}</b></span>
         <span className="ax-node-m">
           <span className={`ax-stage is-${lead.stage}`} data-testid="org-chart-node-stage">
-            {lead.stage}
+            {lead.stage[0].toUpperCase() + lead.stage.slice(1)}
           </span>
-          <span className={`ax-state is-${state.tone}`} data-testid="org-chart-node-state">
-            {state.text}
-          </span>
+
         </span>
-        <span className={line.warn ? "ax-node-l org-meta is-warn" : "ax-node-l org-meta"} data-testid="org-chart-node-line">
+        <span className={`ax-node-status is-${state.tone}`} data-testid="org-chart-node-state"><i />{state.text === "working" ? "Working" : state.text === "resting" ? "Resting" : state.text === "needs attention" ? "Needs attention" : state.text}</span>
+        <span className={line.warn ? "ax-node-l org-meta is-warn" : "ax-node-l org-meta sr-only"} data-testid="org-chart-node-line">
           {line.text}
         </span>
       </Link>
+      {!inactive && <Link className="ax-node-chat" to={`/chat?assistant=${encodeURIComponent(id)}`} state={{from:`/org/assistants/${encodeURIComponent(id)}`}} aria-label={`Chat with ${lead.name}`}><MessagesSquare size={17} aria-hidden="true"/></Link>}
+      </div>
       {children.length > 0 && (
         <ul>
           {children.map((child) => (
-            <ChartNode key={child} id={child} chart={chart} rosterById={rosterById} seen={nextSeen} />
+            <ChartNode key={child} id={child} chart={chart} rosterById={rosterById} seen={nextSeen} activity={activity} />
           ))}
         </ul>
       )}
@@ -134,30 +144,24 @@ function ChartNode({ id, chart, rosterById, seen }: NodeProps) {
   );
 }
 
-export function OrgChart({ chart, roster }: { chart: OrgChartView; roster: LeadRosterEntry[] }) {
+export function OrgChart({ chart, roster, viewControl, footer, activity }: { chart: OrgChartView; roster: LeadRosterEntry[]; viewControl?: ReactNode; footer?: ReactNode; activity?: ReadonlyMap<string, TeamActivity> }) {
   const rosterById = new Map(roster.map((r) => [r.leadId, r]));
   const roots = rootsOf(chart);
   const seen = new Set(roots);
   return (
     <section className="org-panel" data-testid="org-chart" aria-labelledby="org-chart-h">
       <div className="org-panel-h">
-        <h2 id="org-chart-h">Org chart</h2>
-        <span className="org-panel-sub org-chart-hint">click an assistant to open it</span>
+        <h2 id="org-chart-h">{Object.keys(chart.leads).length} {Object.keys(chart.leads).length === 1 ? "assistant" : "assistants"}</h2>
+        {viewControl}
       </div>
       <div className="ax-tree">
         <div className="ax-you org-card" data-testid="org-chart-you">
-          <span className="ax-you-av" aria-hidden="true">
-            Y
-          </span>
-          <span>
-            <b>You</b>
-            <span className="ax-you-r org-meta">approve unless you set another approver</span>
-          </span>
+          <b>You</b>
         </div>
         {roots.length > 0 ? (
           <ul className="ax-lvl">
             {roots.map((id) => (
-              <ChartNode key={id} id={id} chart={chart} rosterById={rosterById} seen={seen} />
+              <ChartNode key={id} id={id} chart={chart} rosterById={rosterById} seen={seen} activity={activity} />
             ))}
           </ul>
         ) : (
@@ -166,6 +170,7 @@ export function OrgChart({ chart, roster }: { chart: OrgChartView; roster: LeadR
           </p>
         )}
       </div>
+      {footer}
     </section>
   );
 }

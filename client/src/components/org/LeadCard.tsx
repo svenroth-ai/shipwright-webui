@@ -12,6 +12,8 @@
  */
 
 import { useState, type ReactNode } from "react";
+import { ChevronRight, MessagesSquare } from "lucide-react";
+import { AssistantAvatar } from "./assistant/assistantBits";
 import { Link } from "react-router-dom";
 
 import type { LeadCadenceView, LeadRoleView, LeadRosterEntry } from "../../lib/orgApi";
@@ -46,17 +48,18 @@ function cadenceText(cadence: LeadCadenceView): string {
  * the card inside a router when it passes one. `threads` (the question
  * rounds) sits between the facts and the file buttons.
  */
-export function LeadCard({ lead, reportsToName, pageHref, threads }: { lead: LeadRosterEntry; reportsToName?: string; pageHref?: string; threads?: ReactNode }) {
+export function LeadCard({ lead, reportsToName, pageHref, threads, compact = false }: { lead: LeadRosterEntry; reportsToName?: string; pageHref?: string; threads?: ReactNode; compact?: boolean }) {
   const badge = statusBadge(lead.now);
   const usageNote = usageNoteText(lead.usage);
   const [learningsOpen, setLearningsOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
 
+  const [detailsOpen, setDetailsOpen] = useState(false);
   return (
-    <div className="rcard2 org-card" data-testid="lead-card" data-lead-id={lead.leadId}>
+    <div className={compact ? "rcard2 org-card lead-card-compact" : "rcard2 org-card"} data-testid="lead-card" data-lead-id={lead.leadId}>
       {/* Block 1 — Header: avatar, name, "<Domain> — reports to <parent|you>", status badge, pause switch. */}
       <div className="rh" data-block="header" data-testid="lead-card-header">
-        <span className="av2" aria-hidden="true">{AVATAR_ICON}</span>
+        {compact ? <AssistantAvatar name={lead.name} stage={lead.stage} /> : <span className="av2" aria-hidden="true">{AVATAR_ICON}</span>}
         <span className="id">
           <span className="nm2">
             {pageHref === undefined ? (
@@ -68,19 +71,19 @@ export function LeadCard({ lead, reportsToName, pageHref, threads }: { lead: Lea
             )}
           </span>
           <span className="org-meta" data-testid="lead-reports-to">
-            {lead.domain} — reports to {lead.reportsTo === null ? "you" : (reportsToName ?? lead.reportsTo)}
+            {compact ? "Reports to" : `${lead.domain} — reports to`} {lead.reportsTo === null ? "you" : (reportsToName ?? lead.reportsTo)}
           </span>
-          <span className="org-meta" aria-hidden="true"> · </span>
+          {!compact && <span className="org-meta" aria-hidden="true"> · </span>}
           {/* Stage and active state from leadwright.json (assistant-sessions WU B1). */}
           <span className="org-meta" data-testid="lead-stage-status">
-            Stage: {lead.stage} · {lead.status === "active" ? "active" : "inactive"}
+            {compact ? lead.stage[0].toUpperCase() + lead.stage.slice(1) : `Stage: ${lead.stage} · ${lead.status === "active" ? "active" : "inactive"}`}
           </span>
         </span>
         <span className="ctl">
           <span className={badge.className} data-testid="lead-status-badge">
-            {badge.label}
+            {compact && lead.status === "inactive" ? "Inactive" : badge.label}
           </span>
-          <button
+          {compact ? lead.status === "active" && <Link className="lead-card-chat" to={`/chat?assistant=${encodeURIComponent(lead.leadId)}`} aria-label={`Chat with ${lead.name}`}><MessagesSquare size={18} aria-hidden="true"/></Link> : <button
             type="button"
             className="switch"
             disabled
@@ -89,10 +92,12 @@ export function LeadCard({ lead, reportsToName, pageHref, threads }: { lead: Lea
             data-testid="lead-pause-switch"
           >
             <i />
-          </button>
+          </button>}
         </span>
       </div>
 
+      {compact && <button type="button" className="lead-card-details-toggle" aria-expanded={detailsOpen} onClick={()=>setDetailsOpen(value=>!value)}>Details <ChevronRight size={16} aria-hidden="true" /></button>}
+      <div className={compact ? "lead-card-details" : "contents"} hidden={compact && !detailsOpen}>
       {/* Block 2 — Role: the assistant's skill and what it hands on (WU B1). */}
       <div className="rolebox" data-block="role" data-testid="lead-card-role">
         <b>Role.</b> {roleText(lead.role)}
@@ -160,6 +165,7 @@ export function LeadCard({ lead, reportsToName, pageHref, threads }: { lead: Lea
         </button>
       </div>
 
+      </div>
       {learningsOpen && (
         <OrgDocViewerModal
           open={learningsOpen}

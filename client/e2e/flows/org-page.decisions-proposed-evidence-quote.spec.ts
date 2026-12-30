@@ -28,8 +28,7 @@ test.describe("Org page — Evidence-line quote", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("the quote on the Evidence line is shown in the entry view", async ({ page }) => {
-    await page.goto("/org");
+  test("the quote on the Evidence line is shown in the entry view", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
     await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
     const row = page.getByTestId(`org-decisions-proposed-entry-${TS2}|${LEAD_ID}|0`);
     await expect(row).toBeVisible();

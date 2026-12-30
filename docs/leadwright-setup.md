@@ -94,10 +94,20 @@ Org shows a folder trust check before a Claude Code run. You can set up Leadwrig
 
 Choose **Show setup instructions** in Org and copy the folder path. On the computer running Command Center, open a terminal in that folder and run `claude`. Review the folder Claude Code presents and approve it if you recognise it. Approving the shared leads folder covers all assistant work folders inside it, including future ones. You can instead approve individual assistant work folders. Use the same Claude Code profile as Command Center. Return to Org and select **Check again**.
 
+## Organization and assistant sections
+
+Use Team to switch between the chart and list. A chart card shows measured current activity, and Manage opens the daemon controls. Activity displays the team's recent audit records directly, with Today, Last night and All activity choices. Filters narrow by assistant, event or date. Open a row for the recorded details, or Last night report for the overnight inventory.
+
+On an assistant, Overview highlights a waiting decision or an active assigned Board task first. Review an output to see the complete item before deciding. Current tasks list tasks actually claimed by or explicitly assigned to that assistant, and link to their original Board detail. The assistant's purpose, recent conversations, pending learnings and confirmed personal learnings are available below. A failed read offers retry. Select Activity history for runs, messages and completed work.
+
+Process shows the recorded steps, next owner and review details. Use Version history to inspect an earlier version and Configure process to change the planned steps or required reviews. Learning places the next proposal first. Select its suggested destination or Edit to change wording and destination before confirming. Confirmed personal learnings, including reviewed learnings not yet incorporated into the active skill, are listed in the skill improvement detail. The archive shows incorporated learnings separately. Observation holds learning focus, allowed sessions and projects, recovery and status.
+
+Settings and Shared settings use the same grouped navigation as Command Center Settings. On a phone, the header back arrow returns from a detail to its settings list. Open Skill details for advanced skill controls, or View skill from Overview. Shared settings offers the profile, working practices, decisions and the organization's readable files. All existing editor and review safeguards apply.
+
 ## Add a shared profile (optional)
 
 After setup, choose **Set up shared profile (optional)**. Later, open **Org >
-Organization documents > Edit shared profile**. Add only the background
+Shared settings > Shared profile > Edit shared profile**. Add only the background
 and preferences every assistant should know. Assistants read the profile
 from their next session. It grants no permissions and imports no personal files.
 
@@ -112,7 +122,7 @@ loading the current profile.
 
 ## Shared working practices
 
-Open **Org > Organization documents > Edit working practices** to edit
+Open **Org > Shared settings > Working practices > Edit working practices** to edit
 `conventions.md`. Use this for review routines, handovers and other working
 practices. The shared profile is for personal preferences and background.
 Both apply in the next assistant session and grant no new permissions.

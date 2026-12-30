@@ -6,7 +6,7 @@
  */
 
 import { useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, ChevronRight, Loader2 } from "lucide-react";
 
 import type { AuditLogEntry } from "../../lib/orgApi";
 import { formatRelativeTime } from "../../lib/formatTime";
@@ -33,6 +33,7 @@ interface Props {
   hasMore: boolean;
   atCeiling: boolean;
   onLoadMore: () => void;
+  studio?: boolean;
 }
 
 export function AuditTimelineRowList({
@@ -44,11 +45,12 @@ export function AuditTimelineRowList({
   hasMore,
   atCeiling,
   onLoadMore,
+  studio = false,
 }: Props) {
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto p-4">
+    <div className={studio ? "org-studio-timeline" : "min-h-0 flex-1 overflow-auto p-4"}>
       {isLoading && rows.length === 0 && (
         <div
           className="flex h-full items-center justify-center text-[12px]"
@@ -88,13 +90,18 @@ export function AuditTimelineRowList({
             const isOpen = expandedKey === key;
             const iso = row.entry.parsed?.ts;
             return (
-              <div key={key} className="rounded-[6px] border border-[var(--color-border,#e0dbd4)] p-2">
+              <div key={key} className={studio ? "org-studio-timeline-entry" : "rounded-[6px] border border-[var(--color-border,#e0dbd4)] p-2"}>
                 <button
                   type="button"
                   onClick={() => setExpandedKey(isOpen ? null : key)}
                   data-testid="org-audit-timeline-row"
-                  className="flex w-full items-center gap-2 text-left text-[12px]"
+                  className={studio ? "org-studio-timeline-row" : "flex w-full items-center gap-2 text-left text-[12px]"} aria-expanded={isOpen}
                 >
+                  {studio ? <>
+                    <time dateTime={typeof iso === "string" ? iso : undefined} title={typeof iso === "string" ? iso : undefined}>{typeof iso === "string" && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",hour12:false}) : "Unknown time"}</time>
+                    <span className="org-studio-event-copy"><strong>{leadName(row.leadId)}</strong><span>{rowSummary(row.entry) || rowLabel(row.entry)}{rowSummary(row.entry) && <span className="sr-only"> · {rowLabel(row.entry)}</span>}</span></span>
+                    <ChevronRight size={16} aria-hidden="true"/>
+                  </> : <>
                   <span
                     className="w-16 shrink-0 text-[var(--color-muted,#6b7280)]"
                     title={typeof iso === "string" ? iso : undefined}
@@ -106,6 +113,7 @@ export function AuditTimelineRowList({
                   <span className="flex-1 truncate text-[var(--color-muted,#6b7280)]">
                     {rowSummary(row.entry) ?? ""}
                   </span>
+                  </>}
                 </button>
                 {isOpen && (
                   <pre className="mt-2 whitespace-pre-wrap break-all rounded-[6px] bg-[var(--color-muted-bg,#ede8e1)]/40 p-2 text-[12px]">

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { fetchCommunication, saveCommunication, type CommunicationAccess } from "../../lib/assistantWizardApi";
-import { Sheet } from "./assistant/assistantBits";
+import { ProfileRowContent, Sheet } from "./assistant/assistantBits";
+import { MessagesSquare } from "lucide-react";
 
-export function AssistantCommunication({ id, stage }: { id: string; stage: string }) {
+export function AssistantCommunication({ id, stage, embedded = false }: { id: string; stage: string; embedded?: boolean }) {
   const [editing, setEditing] = useState(false);
   const access = useQuery({ queryKey: ["assistant-communication", id], queryFn: () => fetchCommunication(id),
     retry: false, gcTime: 0, staleTime: 0, refetchOnWindowFocus: false });
@@ -12,23 +13,18 @@ export function AssistantCommunication({ id, stage }: { id: string; stage: strin
   const hint = stage === "acts" ? "This assistant can send messages and reply without asking you first."
     : stage === "proposes" ? "You review each message or reply before it goes out."
     : "While watching, this assistant cannot send messages or reply. You can choose contacts for later.";
-  return <Sheet title="Communication" testId="assistant-communication">
-    <div className={editing ? "org-form lw-form-surface lw-task-form rounded-lg p-3" : "org-form"}>
+  const content = <div className={editing ? "org-form lw-form-surface lw-task-form rounded-lg p-3" : "org-form"}>
       {access.isPending ? <p role="status">Checking permissions…</p> : data === null ?
         <p className="org-muted">Update Leadwright to manage who this assistant can contact.</p> : access.isError || !data ?
         <div role="alert">Could not check communication permissions. <button type="button" className="btn-outline btn-row-level"
           onClick={() => void access.refetch()}>Retry</button></div> : editing ?
         <Editor key={id + ":" + data.rev} id={id} initial={data} hint={hint} watching={stage === "watches"}
           close={() => setEditing(false)} refresh={async () => { await access.refetch(); setEditing(false); }} /> :
-        <>
-          <p className="font-medium [overflow-wrap:anywhere]">{!data.enabled ? "Messages are off" : names.length
-            ? (stage === "watches" ? "Selected for later: " : "Can contact: ") + names.join(", ") : stage === "watches" ? "Watching only" : "Replies only"}</p>
-          <p className="org-muted">{data.enabled ? hint : "Choose who this assistant can talk to."}</p>
-          <div className="org-actions"><button type="button" className="btn-outline btn-row-level"
-            onClick={() => setEditing(true)}>Manage communication</button></div>
-        </>}
-    </div>
-  </Sheet>;
+        <button type="button" className="assistant-summary-row" aria-label="Manage communication" onClick={() => setEditing(true)}>
+          <ProfileRowContent icon={MessagesSquare} title="Manage communication" description={!data.enabled ? "Messages are off" : names.length ? (stage === "watches" ? "Selected for later: " : "Can contact: ") + names.join(", ") : stage === "watches" ? "Watching only" : "Replies only"} />
+        </button>}
+    </div>;
+  return embedded ? <div data-testid="assistant-communication">{content}</div> : <Sheet title="Communication" testId="assistant-communication">{content}</Sheet>;
 }
 
 function Editor({ id, initial, hint, watching, close, refresh }: {

@@ -49,6 +49,7 @@ test.describe("Assistant page: wake sessions (FR-01.78)", () => {
       }),
     );
     await page.goto("/org/assistants/planner");
+    await page.locator("summary").filter({hasText:"Activity history"}).click();
     const now_ = page.getByTestId("assistant-wake-now");
     await expect(now_).toBeVisible();
     await expect(now_.getByTestId("assistant-wake-run-1")).toHaveAttribute("data-status", "running");

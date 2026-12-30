@@ -97,7 +97,7 @@ it("recovers a failed read and saves only the displayed review revision", async 
   expect(await screen.findByRole("alert")).toHaveTextContent("could not be loaded");
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await screen.findByTestId("assistant-work-reviews");
-  fireEvent.click(screen.getByRole("radio", { name: "Review rules" }));
+  fireEvent.click(screen.getByRole("button", { name: "Configure process" }));
   fireEvent.click(screen.getByRole("button", { name: "Edit review rules" }));
   const editor = screen.getByTestId("review-rules-editor");
   fireEvent.change(within(editor).getByLabelText("Review brief"), {

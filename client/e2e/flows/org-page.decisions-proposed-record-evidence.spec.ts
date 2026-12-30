@@ -48,8 +48,7 @@ test.describe("Org page — the operator's own words as evidence", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("confirmed citations show the operator's words; a missing record fails closed; the label is shown", async ({ page }) => {
-    await page.goto("/org");
+  test("confirmed citations show the operator's words; a missing record fails closed; the label is shown", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
     await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
 
     const k1 = `${TS1}|${LEAD_ID}|0`;

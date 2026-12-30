@@ -74,6 +74,8 @@ for (const [width, height, touch] of sizes) {
         return route.fallback();
       });
       await page.goto("/org/assistants/planner");
+      await page.getByRole("radio", {name:"Settings",exact:true}).click();
+      await page.getByRole("radio",{name:"Learning",exact:true}).click();
       const access = page.getByTestId("assistant-observation-access");
       const captureNarrow = async (action: Locator, name: string) => {
         if (width !== 390) return;
@@ -113,6 +115,7 @@ for (const [width, height, touch] of sizes) {
         { action: "save-folders", revision: 7, folders: [folder] }, { action: "replay", revision: 8 },
       ]);
       const coverage = page.getByTestId("assistant-observation-sources");
+      await coverage.locator(":scope > summary").click();
       await coverage.getByRole("button", { name: "Show details" }).click();
       await expect(coverage.getByText("22 verified human inputs in the scan")).toBeVisible();
       await expect(coverage.getByText("Re-reviewed inputs: 3")).toBeVisible();
@@ -158,6 +161,8 @@ for (const [width, height, touch] of sizes) {
         return route.fulfill({ json: { skill: "planner", affected: ["planner"], consolidation } });
       });
       await page.goto("/org/assistants/planner");
+      await page.getByRole("radio", { name: "Settings", exact: true }).click();
+      await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
       const open = page.getByRole("button", { name: "Improve from confirmed learnings" });
       await open.focus();
       await page.keyboard.press("Enter");
@@ -227,6 +232,7 @@ for (const [width, height, touch] of sizes) {
         return route.fallback();
       });
       await page.goto("/org/assistants/planner");
+      await page.getByRole("radio",{name:"Learning",exact:true}).click();
       await expect(page.getByText("Learn how I review release notes.")).toBeVisible();
       await page.getByTestId("edit-focus").click();
       await expect(page.getByText(/Estimated cap of/)).toBeVisible();
@@ -241,6 +247,7 @@ for (const [width, height, touch] of sizes) {
       await page.screenshot({ path: info.outputPath("focus.png"), animations: "disabled" });
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
       expect(saves).toEqual([]);
+      await page.getByRole("radio",{name:"Learning",exact:true}).click();
       await page.getByTestId("edit-focus").click();
       await expect(page.getByLabel("New focus")).toHaveValue("Learn how I review release notes.");
       await page.route("**/api/org/leads/planner/refine-focus", route => route.fulfill({ status: 503, json: { error: "refinement_unavailable" } }), { times: 1 });
@@ -250,6 +257,7 @@ for (const [width, height, touch] of sizes) {
       await page.getByTestId("assistant-edit-save").click();
       await expect.poll(() => saves).toEqual([{ rev: 1, change: { watcherFocus: "Review customer benefits." } }]);
       expect(calls).toBe(2);
+      await page.getByRole("radio",{name:"Learning",exact:true}).click();
       await page.getByTestId("edit-focus").click();
       calls = 0;
       await page.getByRole("button", { name: "Help me refine" }).click();
@@ -290,12 +298,16 @@ for (const [width, height, touch] of sizes) {
         return route.fallback();
       });
       await page.goto("/org/assistants/planner");
+      await page.getByRole("radio",{name:"Settings",exact:true}).click();
+      await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
       const panel = page.getByTestId("assistant-skill-overview");
       await expect(panel.getByText("Prepare clear release notes for the studio.")).toBeVisible();
       await expect(panel.getByText("Selected capabilities")).toBeVisible();
       await expect(panel.getByText("Group changes by what users can do.")).toBeVisible();
       await expect(panel.getByText(width === 390 ? /Derived from the skill/ : "Confirmed intent")).toBeVisible();
       await expect(panel.getByText("An approved baseline is on file.")).toBeVisible();
+      await page.goto("/org/assistants/planner?tab=settings&setting=role");
+      await page.locator("summary").filter({hasText:"Autonomy"}).click();
       const stage = page.getByTestId("assistant-stage");
       const selected = stage.getByRole("radio", { name: "watches" });
       const inactive = stage.getByRole("radio", { name: "proposes" });
@@ -313,38 +325,34 @@ for (const [width, height, touch] of sizes) {
           expect(contrastRatio(`rgb(${channels.join(", ")})`, track)).toBeGreaterThanOrEqual(3);
         }
       }
-      for (const id of ["assistant-settings", "assistant-observation-access", "assistant-doing-now", "assistant-waiting"]) {
+      await page.getByRole("radio", {name:"Overview",exact:true}).click();
+      for (const id of ["assistant-current-tasks", "assistant-learning-summary", "assistant-job-summary"]) {
         const section = page.getByTestId(id);
-        await expect(section).toHaveCSS("background-color", "rgba(53, 45, 37, 0.76)");
-        if (id === "assistant-waiting") {
-          // Empty inbox status sits directly on the translucent panel, not in a button-shaped card.
-          const empty = section.getByTestId("assistant-waiting-none");
-          await expect(empty).toHaveText("All caught up");
-          await expect(section.locator(".org-card")).toHaveCount(0);
-          const foreground = await empty.evaluate(el => getComputedStyle(el).color);
-          expect(contrastRatio(foreground, "rgb(101, 95, 89)")).toBeGreaterThanOrEqual(4.5);
-        } else {
-          await expect(section.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
-        }
+        await expect(section).toBeVisible();
+        await expect(section.locator(".studio-well, .org-card").first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
       }
       await expect(page.getByTestId("assistant-messages-error")).toHaveCount(0);
+      await page.getByRole("radio", {name:"Learning",exact:true}).click();
+      await page.locator(".assistant-confirmed-detail > summary").click();
       await expect(page.getByTestId("assistant-learned-empty")).toBeVisible();
+      await page.getByTestId("assistant-observation-sources").locator(":scope > summary").click();
       await expect(page.getByTestId("assistant-observation-sources").getByText("Scan completed")).toHaveCount(2);
+      await page.getByRole("radio", { name: "Settings", exact: true }).click();
+      await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
       await expect(panel.getByText("Never publish or deploy a release.")).not.toBeVisible();
       const purpose = panel.getByText("Prepare clear release notes for the studio.");
       const job = page.getByTestId("assistant-job");
-      await expect(job).toHaveCSS("background-color", "rgba(53, 45, 37, 0.76)");
-      await expect(job.locator(".assistant-job-content")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+      await expect(job).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(job.locator(".assistant-job-content")).toHaveCSS("background-color", "rgb(255, 255, 255)");
       // The job text sits on the light content card, not on the translucent panel.
       const background = await job.locator(".assistant-job-content").evaluate((element) => getComputedStyle(element).backgroundColor);
       for (const text of [purpose, panel.getByText("An approved baseline is on file.")]) {
         const foreground = await text.evaluate((element) => getComputedStyle(element).color);
         expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
       }
-      // The heading sits on the translucent panel itself; judge it against the worst case, the panel
-      // colour (rgb 53 45 37 at .76) laid over a white backdrop = rgb(101, 95, 89).
-      const headingColor = await job.getByRole("heading", { name: "Its job" }).evaluate((element) => getComputedStyle(element).color);
-      expect(contrastRatio(headingColor, "rgb(101, 95, 89)")).toBeGreaterThanOrEqual(4.5);
+      // The heading sits on the light panel itself.
+      const headingColor = await job.getByRole("heading", { name: "Skill details" }).evaluate((element) => getComputedStyle(element).color);
+      expect(contrastRatio(headingColor, "rgb(255, 255, 255)")).toBeGreaterThanOrEqual(4.5);
       for (const button of [job.getByTestId("assistant-skill-edit"), job.getByTestId("assistant-skillmd-edit")]) {
         const [foreground, fill] = await button.evaluate((element) => {
           const style = getComputedStyle(element);
@@ -368,8 +376,8 @@ for (const [width, height, touch] of sizes) {
       expect(exploreBox.x).toBeGreaterThan(changes.x + changes.width);
       expect(exploreBox.height).toBe(changes.height);
       expect(checkBox.height).toBe(changes.height);
-      const col = await page.getByTestId("assistant-job").locator("..").boundingBox();
-      if (col && col.width >= 736) expect(checkBox.x).toBeGreaterThan(purposeBox.x + purposeBox.width);
+      const columns = await panel.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+      if (columns > 1) expect(checkBox.x).toBeGreaterThan(purposeBox.x + purposeBox.width);
       else {
         expect(Math.abs(checkBox.x - nameBox.x)).toBeLessThan(2);
         expect(checkBox.y).toBeGreaterThan(purposeBox.y + purposeBox.height);
@@ -377,7 +385,7 @@ for (const [width, height, touch] of sizes) {
       expect(fullChecks).toBe(0);
       expect(await overflow(page)).toEqual([]);
       await page.screenshot({ path: info.outputPath("overview.png"), animations: "disabled" });
-      await stage.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await panel.evaluate((element) => element.scrollIntoView({ block: "center" }));
       await page.screenshot({ path: info.outputPath("overview-settings.png"), animations: "disabled" });
 
       const disclosure = panel.getByText("Examples and limits", { exact: true });

@@ -52,7 +52,7 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
     const reminder = page.getByTestId("inbox-fold-reminder-planner");
     await expect(reminder).toContainText("Content planner has five or more learnings awaiting review");
     await page.getByTestId("inbox-fold-reminder-open-planner").click();
-    await expect(page).toHaveURL(/\/org\/assistants\/planner$/);
+    await expect(page).toHaveURL(/\/org\/assistants\/planner\?tab=learning&review=confirmed$/);
     await expect(page.getByTestId("assistant-learned-list-error")).toContainText("not configured");
     await expect(page.getByText("short hooks win")).toBeVisible();
     await expect(page.getByTestId("assistant-fold")).toHaveCount(0);
@@ -82,6 +82,7 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
           await route.fulfill({ json: listView(true) });
         });
         await page.getByTestId("inbox-fold-reminder-open-planner").click();
+        await expect(page.locator(".assistant-confirmed-detail")).toHaveAttribute("open", "");
         const learned = page.getByTestId("assistant-learned");
         await expect(learned.getByText("3 awaiting review")).toBeVisible();
         const fold = page.getByTestId("assistant-fold");
@@ -123,6 +124,8 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
       await route.fulfill({ status: 412, json: { error: "conflict", current: { lines: lines.map((text, i) => ({ line: i + 1, text, hash: hashOf(i + 1), folded: false, valid: true })), unfolded: lines.length, listHash: "0123456789abcdef" } } });
     });
     await page.goto("/org/assistants/planner");
+    await page.getByRole("radio", { name: "Learning", exact: true }).click();
+    await page.locator(".assistant-confirmed-detail > summary").click();
     await page.getByTestId("assistant-learned-edit-2").click();
     await page.getByTestId("assistant-learned-edit-input-2").fill("short hooks win clearly");
     await page.getByTestId("assistant-learned-save-2").click();

@@ -17,7 +17,9 @@ import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgRoster } from "../hooks/useOrgRoster";
 import { useOrgThreads } from "../hooks/useOrgThreads";
-import { ApiError } from "../lib/externalApi";
+import { ApiError, type ExternalTask } from "../lib/externalApi";
+import { itemKeys, type AssistantItemView } from "../lib/itemsApi";
+import { PENDING_LEARNINGS_KEY } from "../lib/pendingLearningsApi";
 import type { LeadRosterEntry, OrgChartView } from "../lib/orgApi";
 
 vi.mock("../hooks/useOrgChartPresence");
@@ -94,8 +96,7 @@ function threadsQuery(overrides: Partial<ReturnType<typeof useOrgThreads>> = {})
   } as unknown as ReturnType<typeof useOrgThreads>;
 }
 
-function renderPage() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPage(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <MemoryRouter>
       <QueryClientProvider client={qc}>
@@ -111,6 +112,38 @@ afterEach(() => {
 });
 
 describe("OrgPage — presence-state branches", () => {
+  // @covers FR-01.71
+  it("summarizes only the real in-progress task, pending decision and learning of the corresponding assistant", async () => {
+    const qc = new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
+    const lead = CHART.leads["acme-lead"];
+    mockedPresence.mockReturnValue("present");
+    mockedChart.mockReturnValue(chartQuery({data:{...CHART,leads:{
+      ...CHART.leads, reviewer:{...lead,name:"Reviewer",stage:"proposes"},
+      learner:{...lead,name:"Learner"},
+    }},isSuccess:true}));
+    mockedRoster.mockReturnValue(rosterQuery({data:{leads:[LEAD]}}));
+    mockedThreads.mockReturnValue(threadsQuery());
+    qc.setQueryData(["external-tasks",null],[
+      {taskId:"active",title:"Current task",state:"active",claimedBy:"acme-lead",tags:["lead:other"]},
+      {taskId:"creator",title:"Creator only",state:"active",tags:["lead:acme-lead"]},
+      {taskId:"closed",title:"Already closed",state:"done",tags:["lead:acme-lead"]},
+      {taskId:"foreign",title:"Different owner",state:"active",tags:["lead:unknown"]},
+    ] as ExternalTask[]);
+    qc.setQueryData(itemKeys.list,{items:[{
+      itemId:"pending",rev:1,kind:"output_approval",assistantId:"reviewer",assistantName:"Reviewer",
+      at:"2026-12-30T08:00:00Z",reason:null,outputName:"Synthetic plan",sessionTaskId:null,
+      messageText:null,messageToName:null,watcher:null,work:null,decidedBy:null,consentText:null,
+    } satisfies AssistantItemView]});
+    qc.setQueryData(PENDING_LEARNINGS_KEY,{
+      entries:[{timestamp:"2026-12-30T08:00:00Z",leadId:"learner",block:"<!-- decisionKey: learning.layout -->",body:"Synthetic rule",evidence:null}],
+      skipped:{count:0,leadIds:[]},ambiguous:0,
+    });
+    renderPage(qc);
+    expect(await screen.findByText("1 task in progress")).toBeVisible();
+    expect(screen.getByText("1 decision pending")).toBeVisible();
+    expect(screen.getByText("1 new learning")).toBeVisible();
+  });
+
   it("shows a loading state while presence is still resolving", () => {
     mockedPresence.mockReturnValue("loading");
     mockedChart.mockReturnValue(chartQuery());
@@ -160,6 +193,7 @@ describe("OrgPage — presence-state branches", () => {
     mockedThreads.mockReturnValue(threadsQuery());
     renderPage();
     expect(screen.getByTestId("org-chart")).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", {name:"List"}));
     expect(screen.getByTestId("lead-card")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledTimes(2);
@@ -225,45 +259,35 @@ describe("OrgPage — presence-state branches", () => {
   });
 
   // @covers FR-01.71
-  it("renders chart -> shared docs -> lead list, in that fixed order, once present (AC-1)", async () => {
+  it("switches between chart, list and shared settings without duplicate team views", async () => {
     mockedPresence.mockReturnValue("present");
     mockedChart.mockReturnValue(chartQuery({ data: CHART, isSuccess: true }));
     mockedRoster.mockReturnValue(rosterQuery({ data: { leads: [LEAD] } }));
     mockedThreads.mockReturnValue(threadsQuery());
     renderPage();
-
-    await waitFor(() => expect(screen.getByTestId("org-lead-list")).toBeInTheDocument());
-    const chart = screen.getByTestId("org-chart");
-    const sharedDocs = screen.getByTestId("org-shared-docs");
-    const leadList = screen.getByTestId("org-lead-list");
-
-    // DOM order, not just presence — AC-1's block order is a promise, never
-    // a coincidence of how each block happens to render.
-    // eslint-disable-next-line no-bitwise
-    expect(chart.compareDocumentPosition(sharedDocs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // eslint-disable-next-line no-bitwise
-    expect(sharedDocs.compareDocumentPosition(leadList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByTestId("lead-card")).toHaveLength(1);
-    // The buttons sit on the dark title bar: their cluster flips the colour aliases to light values.
-    expect(screen.getByTestId("org-inventory-link").closest(".chrome-dark-controls")).not.toBeNull();
-    expect(screen.getByTestId("org-new-lead-button").closest(".chrome-dark-controls")).not.toBeNull();
-    expect(screen.getByTestId("org-inventory-link")).toHaveAttribute("href", "/org/inventory");
-    // WU 14B: the lead card's name opens that assistant's own page.
-    expect(screen.getByTestId("lead-page-link")).toHaveAttribute("href", "/org/assistants/acme-lead");
-    // WU 14A: the chart node is one link to the same page.
-    expect(screen.getByTestId("org-chart-node")).toHaveAttribute("href", "/org/assistants/acme-lead");
+    expect(await screen.findByTestId("org-chart")).toBeVisible();
+    expect(screen.queryByTestId("org-lead-list")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "List" }));
+    expect(await screen.findByTestId("org-lead-list")).toBeVisible();
+    expect(screen.queryByTestId("org-chart")).toBeNull();
+    expect(screen.queryByTestId("org-thread-list")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Shared settings" }));
+    expect(await screen.findByTestId("org-shared-docs")).toBeVisible();
+    expect(screen.queryByTestId("org-lead-list")).toBeNull();
   });
 
-  it("opens the Activity modal on click when the roster has at least one lead", async () => {
+  it("shows the timeline directly and opens optional Activity filters", async () => {
     mockedPresence.mockReturnValue("present");
     mockedChart.mockReturnValue(chartQuery({ data: CHART, isSuccess: true }));
     mockedRoster.mockReturnValue(rosterQuery({ data: { leads: [LEAD] } }));
     mockedThreads.mockReturnValue(threadsQuery());
     renderPage();
 
+    fireEvent.click(await screen.findByRole("radio", {name:"Activity"}));
     await waitFor(() => expect(screen.getByTestId("org-activity-button")).toBeInTheDocument());
     expect(screen.queryByTestId("org-audit-timeline-modal")).toBeNull();
     fireEvent.click(screen.getByTestId("org-activity-button"));
-    expect(await screen.findByTestId("org-audit-timeline-modal")).toBeInTheDocument();
+    expect(await screen.findByTestId("org-audit-timeline-inline")).toBeInTheDocument();
+    expect(screen.getByTestId("org-audit-timeline-filters")).toBeInTheDocument();
   });
 });

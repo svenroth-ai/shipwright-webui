@@ -18,6 +18,7 @@ export interface NavListItem {
   to?: string;
   /** Router state handed to the target (see PageBack). */
   state?: unknown;
+  replace?: boolean;
   onClick?: () => void;
 }
 
@@ -46,7 +47,7 @@ export function NavList({ items, label }: { items: NavListItem[]; label?: string
         return (
           <li key={item.id}>
             {item.to ? (
-              <Link to={item.to} state={item.state} className="more-row" data-testid={`nav-row-${item.id}`}>
+              <Link to={item.to} state={item.state} replace={item.replace} className="more-row" data-testid={`nav-row-${item.id}`}>
                 {body}
               </Link>
             ) : (

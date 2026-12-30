@@ -38,16 +38,21 @@ for (const [width, height, touch] of [[390,844,true], [820,1180,true], [1180,820
         if (endpoint.endsWith("/learnings/reconcile")) return route.fulfill({ json: { promoted: 0, pending: 0, tooLong: 0 } });
         return route.fallback();
       });
+      await page.route("**/api/org/skill-creator", route => route.request().postDataJSON().action === "listDrafts"
+        ? route.fulfill({ json: { drafts: [], sourceDrafts: true } }) : route.fallback());
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/org/assistants/planner");
-      const job = page.getByTestId("assistant-job");
+      const job = page.getByTestId("assistant-job-summary");
       await expect(job.getByText(purpose)).toBeVisible();
-      await expect(job.getByText(focus)).toBeVisible();
-      const create = page.getByRole("button", { name: "Create a skill from learnings" });
+      await page.getByRole("radio", { name:"Learning",exact:true }).click();
+      await expect(page.getByText(focus)).toBeVisible();
+      await page.locator(".assistant-confirmed-detail > summary").click();
+      const create = page.getByRole("link", { name: "Create a skill from learnings" });
       await expect(create).toBeEnabled();
-      await expect(page.getByTestId("assistant-settings")).toBeVisible();
+      await expect(page.getByTestId("assistant-settings")).not.toBeVisible();
       await page.screenshot({ path: info.outputPath("watcher.png") });
-      if (width >= 820) await expect(create).toBeInViewport({ ratio: 1 });
+      await create.scrollIntoViewIfNeeded();
+      await expect(create).toBeInViewport({ ratio: 1 });
       const summary = page.getByTestId("assistant-learned-line-1").locator("summary");
       await summary.focus();
       await page.keyboard.press("Tab");
@@ -58,7 +63,11 @@ for (const [width, height, touch] of [[390,844,true], [820,1180,true], [1180,820
       await expect(summary.locator("..")).toHaveAttribute("open", "");
       await page.screenshot({ path: info.outputPath("source.png") });
       await page.keyboard.press("Enter");
-      const sizes = await page.locator(".assistant-grid :is(button, summary):visible").evaluateAll(elements =>
+      await page.getByRole("radio",{name:"Settings",exact:true}).click();
+      await expect(page.getByTestId("assistant-settings")).toBeVisible();
+      await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
+      await expect(page.getByTestId("assistant-skill-edit")).toBeVisible();
+      const sizes = await page.getByTestId("assistant-job").locator(":is(button, summary):visible").evaluateAll(elements =>
         elements.map(el => {
           const style = getComputedStyle(el);
           const box = el.getBoundingClientRect();
@@ -72,8 +81,9 @@ for (const [width, height, touch] of [[390,844,true], [820,1180,true], [1180,820
         }));
       expect(sizes.filter(s => s.font < 12 || touch && (s.height < 44 || s.width < 44))).toEqual([]);
       const secondary = sizes.filter(s => s.rowButton);
-      expect(secondary.length).toBeGreaterThan(10);
+      expect(secondary.length).toBeGreaterThan(0);
       expect(new Set(secondary.map(s => [s.font, s.weight, s.radius, s.padding].join("/"))).size).toBe(1);
+      await page.getByRole("radio", {name:"Settings",exact:true}).click();
       await page.getByTestId("assistant-settings").evaluate(el => el.scrollIntoView({ block: "start" }));
       await page.screenshot({ path: info.outputPath("settings.png") });
       await page.locator(".assistant-page .org-ground").evaluate(el => { el.scrollTop = el.scrollHeight; });

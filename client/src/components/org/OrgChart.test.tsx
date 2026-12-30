@@ -89,12 +89,12 @@ describe("OrgChart (WU 14A, AS-8)", () => {
     renderChart();
     const planner = within(node("planner"));
     expect(planner.getByText("Content planner")).toBeTruthy();
-    expect(planner.getByTestId("org-chart-node-stage")).toHaveTextContent("proposes");
-    expect(planner.getByTestId("org-chart-node-state")).toHaveTextContent("resting");
+    expect(planner.getByTestId("org-chart-node-stage")).toHaveTextContent("Proposes");
+    expect(planner.getByTestId("org-chart-node-state")).toHaveTextContent("Resting");
     expect(planner.getByTestId("org-chart-node-line")).toHaveTextContent("Wakes every 1 hr");
-    expect(within(node("writer")).getByTestId("org-chart-node-state")).toHaveTextContent("working");
+    expect(within(node("writer")).getByTestId("org-chart-node-state")).toHaveTextContent("Working");
     expect(within(node("writer")).getByTestId("org-chart-node-line")).toHaveTextContent("Wakes when Content planner's output is approved");
-    expect(within(node("triage")).getByTestId("org-chart-node-state")).toHaveTextContent("needs attention");
+    expect(within(node("triage")).getByTestId("org-chart-node-state")).toHaveTextContent("Needs attention");
     expect(within(node("triage")).getByTestId("org-chart-node-line")).toHaveTextContent("Wakes on: triage entry");
   });
 

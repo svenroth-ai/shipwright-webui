@@ -38,8 +38,7 @@ function writeFixture(proposed: string) {
   writeFileSync(PROPOSED_PATH, proposed, "utf8");
 }
 
-async function openWindow(page: import("@playwright/test").Page) {
-  await page.goto("/org");
+async function openWindow(page: import("@playwright/test").Page) {  await page.goto("/org?tab=shared&shared=decisions");
   await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
 }
 

@@ -63,13 +63,16 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   const bounds = await dialog.boundingBox();
   expect(bounds?.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.goto("/org/assistants/" + leadId);
+  await page.getByRole("radio",{name:"Learning",exact:true}).click();
   const sources = page.getByTestId("assistant-observation-sources");
+  await sources.locator(":scope > summary").click();
   await expect(sources.getByText("Scan completed")).toBeVisible();
   await expect(sources.getByText("Access withdrawn")).toBeVisible();
   await expect(sources.getByText("Last attempt")).toHaveCount(0);
   await sources.getByRole("button", { name: "Show details" }).click();
   await expect(sources.getByText("0", { exact: true })).toBeVisible();
 
+  await page.getByRole("radio", {name:"Settings",exact:true}).click();
   await page.getByTestId("assistant-edit-budget").click();
   const edit = page.getByTestId("assistant-edit-dialog-budget");
   await edit.getByTestId("assistant-wizard-budget").fill("15");
@@ -117,8 +120,10 @@ for (const width of [390, 820, 1180, 1440]) {
       await page.goto("/org/assistants/" + leadId);
       const opener = page.getByTestId("inbox-assistant-item-title-assignment");
       await expect(opener).toBeVisible();
+      await page.getByRole("radio", { name: "Settings", exact: true }).click();
       await expect(page.getByText("Can contact: Marketing Assistant")).toBeVisible();
       await expect(page.getByText("Confirmed intent")).toBeVisible();
+      await page.getByRole("radio", { name: "Overview", exact: true }).click();
       await page.evaluate(() => document.fonts.ready);
       const scroll = page.locator(".inbox-scroll.org-ground");
       expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -207,6 +212,7 @@ for (const width of [390, 820, 1180, 1440]) {
         return route.fulfill({ json: { ...access, people } });
       });
       await page.goto("/org/assistants/" + leadId);
+      await page.getByRole("radio", {name:"Learning",exact:true}).click();
       const scope = page.getByTestId("assistant-observation-access");
       const messages = page.getByTestId("assistant-communication");
       await scope.getByText("Manage observation access").click();
@@ -271,6 +277,7 @@ for (const width of [390, 820, 1180, 1440]) {
       expect(sources).toMatchObject({ modes: { codex: { learnFromMe: true, followWork: true } } });
       expect(access.enabled).toBe(false);
       await scope.getByText("Cancel").click();
+      await page.getByRole("radio", { name: "Settings", exact: true }).click();
       await messages.getByText("Manage communication").click();
       await messages.getByLabel("Allow messages").check();
       await messages.getByLabel("Marketing Assistant").check();

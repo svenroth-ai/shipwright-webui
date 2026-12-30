@@ -68,18 +68,47 @@ describe("Waiting for you (WU 14D)", () => {
   });
 
   // @covers FR-01.71
-  it("given a content plan waits, the planner's page shows it with the same three buttons as the Inbox; another assistant's item is not here", async () => {
+  it("given a content plan waits, the planner opens the full detail before deciding; another assistant's item is not here", async () => {
     items.mockResolvedValue({ items: [item(), item({ itemId: "item-2", assistantId: "writer", assistantName: "Content writer" })] });
     approve.mockResolvedValue({ id: "item-1", kind: "output_approval", state: "approved", result: "approved", outputStatus: "approved" });
     renderWith(<AssistantWaiting id="planner" />);
     const entry = await screen.findByTestId("inbox-assistant-item-item-1");
     expect(entry.textContent).toContain("Content plan");
     expect(screen.queryByTestId("inbox-assistant-item-item-2")).toBeNull();
+    expect(within(entry).queryByTestId("inbox-assistant-item-actions-item-1-approve")).toBeNull();
+    fireEvent.click(within(entry).getByTestId("inbox-assistant-item-title-item-1"));
+    expect(approve).not.toHaveBeenCalled();
     for (const verb of ["approve", "decline", "discuss"]) {
-      expect((within(entry).getByTestId(`inbox-assistant-item-actions-item-1-${verb}`) as HTMLButtonElement).disabled).toBe(false);
+      expect((await screen.findByTestId(`inbox-assistant-item-detail-actions-item-1-${verb}`) as HTMLButtonElement).disabled).toBe(false);
     }
-    fireEvent.click(within(entry).getByTestId("inbox-assistant-item-actions-item-1-approve"));
+    fireEvent.click(screen.getByTestId("inbox-assistant-item-detail-actions-item-1-approve"));
     await waitFor(() => expect(approve).toHaveBeenCalledWith("item-1", 1));
+  });
+
+  // @covers FR-01.71
+  it("features the first waiting decision, preserves the others and requires the canonical detail", async () => {
+    items.mockResolvedValue({items:[item(),item({itemId:"second",outputName:"Another output"}),item({itemId:"foreign",assistantId:"writer"})]});
+    renderWith(<AssistantWaiting id="planner" studioFallback={<p>No work waiting</p>}/>);
+    const hero=await screen.findByTestId("inbox-assistant-item-title-item-1");
+    expect(screen.getByRole("heading",{name:"Content plan"})).toBeVisible();
+    expect(screen.queryByText("No work waiting")).toBeNull();
+    expect(screen.queryByTestId("inbox-assistant-item-item-foreign")).toBeNull();
+    fireEvent.click(screen.getByText("1 more waiting for you"));
+    expect(screen.getByTestId("inbox-assistant-item-second")).toBeVisible();
+    fireEvent.click(hero);
+    expect(approve).not.toHaveBeenCalled();
+    expect(await screen.findByTestId("inbox-assistant-item-detail-actions-item-1-approve")).toBeVisible();
+  });
+
+  // @covers FR-01.71
+  it("keeps a failed decision read out of the ready state and exposes retry", async () => {
+    items.mockRejectedValue(new TypeError("offline"));
+    renderWith(<AssistantWaiting id="planner" studioFallback={<p>Ready for work</p>}/>);
+    expect(await screen.findByTestId("assistant-waiting-error")).toBeVisible();
+    expect(screen.queryByText("Ready for work")).toBeNull();
+    items.mockResolvedValue({items:[]});
+    fireEvent.click(screen.getByRole("button",{name:"Try again"}));
+    expect(await screen.findByText("Ready for work")).toBeVisible();
   });
 
   // @covers FR-01.71
