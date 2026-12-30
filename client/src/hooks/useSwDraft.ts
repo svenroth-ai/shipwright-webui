@@ -42,7 +42,11 @@ export function useStartSwDraft(task: ExternalTask, onError: (message: string | 
     } catch (err) {
       // The change may exist although its run stopped: its page says why.
       if (err instanceof SwStartError && err.taskId) open(err.taskId);
-      else onError(err instanceof Error ? err.message : String(err));
+      else {
+        onError(err instanceof Error ? err.message : String(err));
+        // The change may have started while its draft stayed: the board reads again.
+        void qc.invalidateQueries({ queryKey: ["external-tasks"] });
+      }
     } finally {
       setStarting(false);
     }

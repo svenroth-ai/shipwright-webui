@@ -188,6 +188,19 @@ html[data-input="touch"]:not([data-width="compact"]) .task-card-title { display:
 .phone-list-project { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .phone-list-menu button { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 
+/* ── why a saved 2.0 draft was not started ────────────────────────────────
+   sw's own sentence, up to 2000 characters with a long path: a line of its own
+   below the button, wrapped, wherever the card's button stands. */
+.launch-error-line { display: block; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.task-card-actions span:has(> .launch-error-line) { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0; max-width: 100%; }
+/* board card: the actions take the footer's whole width */
+.task-card div.task-card-actions:has(.launch-error-line) { flex-basis: 100%; flex-shrink: 1; min-width: 0; }
+/* list table: a column of its own width, so the sentence does not widen the table */
+td .task-card-actions:has(.launch-error-line) { width: min(16rem, 30vw); }
+/* phone row: the button and the sentence move below the title and the ⋯ */
+.phone-list-row:has(.launch-error-line) { flex-wrap: wrap; }
+.phone-list-row > .task-card-actions:has(.launch-error-line) { order: 1; flex-basis: 100%; min-width: 0; padding-right: 8px; }
+
 /* ── full-height form sheets (FormDialog) ────────────────────────────────── */
 .sw-sheet:has(.form-sheet--form) { background: var(--surface-form); }
 .sw-sheet-body > .form-sheet { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }

@@ -40,6 +40,7 @@ import { AssistantConversationRuntime, installAssistantConversations } from "./a
 import { CreatorWorkspaceTasks, installCreatorChatRuntime } from "./creator-workspace.js";
 import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
+import { isSwDraft } from "../core/sw-draft.js";
 import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
 
@@ -76,6 +77,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
   const pty: ChatDeps["pty"] = { has: (id) => w.ptyManager.get(id) !== undefined, stoppingSince: (id) => w.ptyManager.stoppingSince(id), preflight: (id) => w.ptyManager.preflight(id) };
   const deps: ChatDeps = {
     getTask: (id) => w.store.get(id),
+    isSwDraft: (task) => isSwDraft(task, w.projectManager.getAll().find((pr) => pr.id === task.projectId)),
     refreshTask: (id) => w.store.refreshRowFromDisk(id), // like the launch route: a claim written by the daemon must be seen
     // E-3: like the launch route, so a later terminal Launch resumes this session instead of re-creating it.
     markLaunched: (id) => markTaskLaunched(w.store, id), // a persist failure rejects; the manager turns it into a warning notice

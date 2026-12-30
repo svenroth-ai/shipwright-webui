@@ -7,14 +7,17 @@ import { isSwProject, type SwProject } from "./sw-board.js";
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import { isNeverStarted } from "./task-editability.js";
 
-type ProjectLike = Pick<SwProject, "settings"> | undefined;
+export type SwDraftProject = Pick<SwProject, "settings"> | undefined;
 
-export function isSwDraft(task: ExternalTask, project: ProjectLike): boolean {
+/** What every other way to start such a draft answers: only its Launch (`sw start`) begins it. */
+export const SW_DRAFT_REFUSAL = "Launch this draft first.";
+
+export function isSwDraft(task: ExternalTask, project: SwDraftProject): boolean {
   return task.actionId === "new-iterate" && isNeverStarted(task) && !!project && isSwProject(project as SwProject);
 }
 
 /** What a new 2.0 draft keeps beyond a 1.0 one: the chosen mode. Complexity steers the 1.0 run only. */
-export function applySwDraftFields(task: ExternalTask, body: { autonomy?: unknown }, project: ProjectLike): void {
+export function applySwDraftFields(task: ExternalTask, body: { autonomy?: unknown }, project: SwDraftProject): void {
   if (!isSwDraft(task, project)) return;
   if (body.autonomy === "guided" || body.autonomy === "autonomous") task.autonomy = body.autonomy;
   delete task.complexityHint;

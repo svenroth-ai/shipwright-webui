@@ -20,7 +20,7 @@ import {
   resolveCodextenderMaxContextTokens,
 } from "../../core/codextender-proxy-probe.js";
 import { buildCopyCommands } from "../../core/launcher.js";
-import { isSwDraft } from "../../core/sw-draft.js";
+import { SW_DRAFT_REFUSAL, isSwDraft } from "../../core/sw-draft.js";
 import { buildCodexCommands } from "../../core/launcher-codex.js";
 import {
   buildCodextenderCommands,
@@ -101,7 +101,7 @@ export function registerTasksFork(
     // committed to, silently skipping the CLI/proxy check the later branch
     // assumed already ran. Snapshot both fields ONCE, before the first
     // await, and use only these locals for the rest of the handler.
-    if (isSwDraft(parent, getProjectById?.(parent.projectId))) return c.json({ error: "Launch this draft first.", code: "shipwright_2_project" }, 409);
+    if (isSwDraft(parent, getProjectById?.(parent.projectId))) return c.json({ error: SW_DRAFT_REFUSAL, code: "shipwright_2_project" }, 409);
     const parentRuntime = parent.runtime;
     const parentCodexIntegrationMode = parent.codexIntegrationMode;
     const body = await c.req.json().catch(() => ({}));

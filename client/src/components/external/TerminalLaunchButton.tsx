@@ -222,7 +222,7 @@ export function TerminalLaunchButton({
       </button>
       {swDraft.isDraft && error && (
         // sw's own words: why the draft was not started.
-        <span role="alert" className="w-full text-right text-xs text-err" data-testid="terminal-launch-error">
+        <span role="alert" className="launch-error-line text-right text-xs text-err" data-testid="terminal-launch-error">
           {error}
         </span>
       )}

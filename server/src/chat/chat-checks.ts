@@ -3,6 +3,7 @@
  * E-9, E-16, E-17). Each is a `ChatRefusal` with a distinct code; nothing is
  * spawned when one fires. Re-evaluated on every start, never cached.
  */
+import { SW_DRAFT_REFUSAL } from "../core/sw-draft.js";
 import { realpathSync } from "node:fs";
 
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
@@ -80,6 +81,8 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
   // Like the launch route: the in-memory row can be stale, so a claim another process wrote to disk is read fresh (D-3).
   const task = (await deps.refreshTask?.(taskId).catch(() => undefined)) ?? deps.getTask(taskId);
   if (!task) throw new ChatRefusal("task_not_found");
+  // A chat child would mark the draft launched, and `sw start` could never begin it.
+  if (deps.isSwDraft?.(task)) throw new ChatRefusal("sw_draft", SW_DRAFT_REFUSAL);
   if (taskViewOf(setting, task) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
   const cwd = realCwdOf(task);
   if (!cwd) throw new ChatRefusal("task_cwd_unresolvable");

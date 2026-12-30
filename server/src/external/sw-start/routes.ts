@@ -98,12 +98,24 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
       }
       const taskId = `sw:${project.id}:${changeId}`;
       let replaced = false;
+      let left = false;
       // Only a change that is known to exist takes over the draft's place and board fields.
       if (exists) {
         await (deps.board ?? getSharedSwBoardStore()).save(project.path, changeId, readSwBoardFields(draft ?? body?.board));
         if (draft) {
-          replaced = await (deps.drafts?.remove(draft.taskId) ?? Promise.resolve()).then(() => true, () => false);
+          try {
+            await deps.drafts?.remove(draft.taskId);
+            replaced = true;
+          } catch (err) {
+            left = true;
+            console.warn(`[sw-start] draft ${draft.taskId} not removed after ${changeId} started: ${(err as Error).message}`);
+          }
         }
+      }
+      // A draft that stays must be named, where it was launched from.
+      if (left) {
+        const kept = `The change ${changeId} started, but its draft could not be removed. Delete the draft by hand.`;
+        return c.json({ error: failure ? `${failure} ${kept}` : kept, changeId }, 409);
       }
       if (failure) return c.json({ error: failure, changeId, ...(replaced ? { taskId } : {}) }, 409);
       return c.json({ changeId, taskId }, 201);

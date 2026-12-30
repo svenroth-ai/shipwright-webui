@@ -39,6 +39,7 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   no_conversation: "There is no earlier conversation to continue yet.",
   task_view_terminal: "This task is shown as a terminal. Use View in the info panel to switch it back to the chat.",
   chat_view: "This task is shown as a chat, so no terminal is opened for it. Use Open in terminal to switch it.",
+  sw_draft: "Launch this draft first.",
   view_switching: "This task is being switched between chat and terminal. Try again in a moment.",
   view_switch_needs_confirm: "Something is still running for this task (an answer or a terminal). Stop it or use the View row to switch, then try again.",
   chat_still_running: "The chat did not stop in time, so nothing was changed. Try again in a moment.",
