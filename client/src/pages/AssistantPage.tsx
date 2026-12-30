@@ -26,7 +26,7 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useForgetDecisionFailuresOnLeave } from "../lib/heldDecision";
 import { SegmentedControl } from "../components/common/SegmentedControl";
 import { AssistantRecentChats } from "../components/org/assistant/AssistantRecentChats";
-import { AssistantCurrentTasks, assignedOpenTasks } from "../components/org/assistant/AssistantCurrentTasks";
+import { AssistantCurrentTasks, assignedOpenTasks, isActiveBoardTask } from "../components/org/assistant/AssistantCurrentTasks";
 import { PageHead } from "../components/common/PageHead";
 import { useAssistantItems } from "../components/assistant-items/useAssistantItems";
 import { DetailProvider } from "../components/common/detailSelection";
@@ -47,7 +47,6 @@ import { OrgDecisionsProposedModal } from "../components/org/OrgDecisionsPropose
 import { pluginReviewOf } from "../lib/orgPluginReview";
 import { usePendingLearnings } from "./inbox/InboxPendingLearnings";
 import { useExternalTasks } from "../hooks/useExternalTasks";
-import { resolveBoardColumn } from "../lib/boardColumnApi";
 import { useWidthClass } from "../hooks/useWidthClass";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
@@ -78,7 +77,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
   const tasks = useExternalTasks();
   const assignments = useQuery({queryKey:[...assistantChatKey,"board"],queryFn:listAssistantWork,retry:false,refetchInterval:30_000});
   const waiting = useAssistantItems();
-  const activeTask = assignedOpenTasks(tasks.isError ? [] : tasks.data ?? [], view.id, assignments.isError ? [] : assignments.data?.work ?? []).find(task => task.state === "active" || resolveBoardColumn(task) === "in_progress");
+  const activeTask = assignedOpenTasks(tasks.isError ? [] : tasks.data ?? [], view.id, assignments.isError ? [] : assignments.data?.work ?? []).find(isActiveBoardTask);
   const featuredTask = !waiting.isPending && waiting.error === null && !waiting.unread && !waiting.items.some(item=>item.assistantId===view.id) ? activeTask : undefined;
   const [params, setParams] = useSearchParams();
   const {state}=useLocation();
@@ -117,6 +116,9 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
       section?.focus({preventScroll:true});
     }
   },[tab,params]);
+  useEffect(()=>{
+    if (learnings.isError && confirmedDetail.current) confirmedDetail.current.open = true;
+  }, [learnings.isError]);
   const fallback = featuredTask ? <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><CircleDot size={18} aria-hidden="true"/>In progress</p><h2>{featuredTask.title}</h2><p>Current Board task</p></div>
       <Link to={"/tasks/" + encodeURIComponent(featuredTask.taskId)} className="btn-primary studio-primary">View task <ArrowRight size={17}/></Link>
@@ -129,8 +131,8 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
     </> : tasks.isPending || assignments.isPending || proposals.isPending || learnings.isPending || waiting.isPending ? <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant overview</p><h2>Loading current activity…</h2></div>
     </> : <>
-      <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant</p><h2>{view.status === "active" ? "Ready for your next conversation" : "Assistant is inactive"}</h2><p>Review its work or open a conversation.</p></div>
-      <Link to={"/chat?assistant="+encodeURIComponent(view.id)} className="btn-primary studio-primary">Open chat <ArrowRight size={17}/></Link>
+      <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant</p><h2>{view.status === "active" ? "Ready for your next conversation" : "Assistant is inactive"}</h2><p>{view.status === "active" ? "Review its work or open a conversation." : "Review its status before starting a conversation."}</p></div>
+      {view.status === "active" ? <Link to={"/chat?assistant="+encodeURIComponent(view.id)} className="btn-primary studio-primary">Open chat <ArrowRight size={17}/></Link> : <button type="button" className="btn-primary studio-primary" onClick={()=>setParams({tab:"settings",setting:"status"},{replace:true,state})}>Review status <ArrowRight size={17}/></button>}
     </>;
   return <>
     <SegmentedControl label="Assistant sections" className="org-section-tabs" value={tab} onChange={setTab}
@@ -147,7 +149,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
             : (proposals.isPending || learnings.isPending) ? <p role="status" className="org-row org-muted">Loading learnings…</p>
             : !pendingEntries.length && !confirmedLearnings && <p className="org-row org-muted">No learnings waiting for review.</p>}
         </Sheet>
-        <AssistantRecentChats id={view.id} />
+        <AssistantRecentChats id={view.id} active={view.status === "active"} />
         <AssistantJobSummary view={view} onDetails={()=>setParams({tab:"settings",setting:"skill"}, {replace:true,state})} />
       </div>
       <footer className="studio-footer">
@@ -161,7 +163,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
       <OrgDecisionsProposedModal open={tab === "learning"} onOpenChange={()=>{}} learningOnly assistantId={view.id} inline preferredKind={params.get("review")==="plugin"?"plugin":params.get("review")==="learning"?"learning":undefined} />
       <div className="studio-overview-grid">
         <Sheet title="Confirmed learnings" testId="assistant-confirmed-learning-summary" bare studio>
-          <details ref={confirmedDetail} className="assistant-confirmed-detail" open={learnings.isError || undefined}>
+          <details ref={confirmedDetail} className="assistant-confirmed-detail">
             <summary className="assistant-summary-row"><ProfileRowContent icon={Sparkles} title={view.bundledObserver ? "Create skill from learnings" : "Improve the skill"} description={learnings.isError ? "Confirmed learnings could not be loaded" : learnings.isPending ? "Loading confirmed learnings…" : confirmedLearnings ? confirmedLearnings + (confirmedLearnings === 1 ? " learning ready for review" : " learnings ready for review") : "Review confirmed learnings"} /></summary>
             <AssistantLearned id={view.id} showArchive={false} bundledObserver={view.bundledObserver} skill={view.bundledObserver ? undefined : view.skill} />
           </details>
@@ -237,7 +239,7 @@ export default function AssistantPage() {
         sub={settingsDetail ? "Settings" : page.data ? `${page.data.stage[0].toUpperCase()}${page.data.stage.slice(1)} · Reports to ${page.data.reportsTo?.name ?? "you"}` : undefined}
         testId="assistant-header"
         titleTestId="assistant-title"
-        actions={page.data && !settingsDetail && <Link to={`/chat?assistant=${encodeURIComponent(assistantId)}`} state={{ from: `/org/assistants/${encodeURIComponent(assistantId)}` }} className="btn-outline assistant-profile-chat" aria-label={`Chat with ${page.data.name}`} title={`Chat with ${page.data.name}`}><MessagesSquare size={19} aria-hidden="true" /><span>Chat</span></Link>}
+        actions={page.data?.status === "active" && !settingsDetail && <Link to={`/chat?assistant=${encodeURIComponent(assistantId)}`} state={{ from: `/org/assistants/${encodeURIComponent(assistantId)}` }} className="btn-outline assistant-profile-chat" aria-label={`Chat with ${page.data.name}`} title={`Chat with ${page.data.name}`}><MessagesSquare size={19} aria-hidden="true" /><span>Chat</span></Link>}
         back={back}
       />
       <DetailProvider selected={selected} onSelect={setSelected} panel={withPanel ? panel : null}>

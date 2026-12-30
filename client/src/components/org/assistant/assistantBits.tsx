@@ -18,10 +18,10 @@ export function AssistantAvatar({ name, stage }: { name: string; stage?: string 
   return <span className="assistant-profile-avatar" data-stage={stage} data-initials={initials} aria-hidden="true" />;
 }
 
-export function ProfileRowContent({ icon: Icon, title, description, end }: { icon: LucideIcon; title: string; description?: ReactNode; end?: ReactNode }) {
+export function ProfileRowContent({ icon: Icon, title, description, end, titleId, descriptionId }: { icon: LucideIcon; title: string; description?: ReactNode; end?: ReactNode; titleId?: string; descriptionId?: string }) {
   return <>
     <Icon size={18} className="assistant-row-icon" aria-hidden="true" />
-    <span className="assistant-row-copy"><strong>{title}</strong>{description && <small>{description}</small>}</span>
+    <span className="assistant-row-copy"><strong id={titleId}>{title}</strong>{description && <small id={descriptionId}>{description}</small>}</span>
     {end && <span className="assistant-row-end">{end}</span>}
     <ChevronRight size={16} className="assistant-row-chevron" aria-hidden="true" />
   </>;

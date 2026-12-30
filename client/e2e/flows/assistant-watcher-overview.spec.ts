@@ -46,6 +46,7 @@ for (const [width, height, touch] of [[390,844,true], [820,1180,true], [1180,820
       await expect(job.getByText(purpose)).toBeVisible();
       await page.getByRole("radio", { name:"Learning",exact:true }).click();
       await expect(page.getByText(focus)).toBeVisible();
+      await page.locator(".assistant-confirmed-detail > summary").click();
       const create = page.getByRole("link", { name: "Create a skill from learnings" });
       await expect(create).toBeEnabled();
       await expect(page.getByTestId("assistant-settings")).not.toBeVisible();

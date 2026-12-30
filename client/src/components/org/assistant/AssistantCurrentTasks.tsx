@@ -23,6 +23,10 @@ export function assignedOpenTasks(tasks: ExternalTask[], id: string, assignments
 
 const stateLabel: Record<ExternalTask["state"], string> = {draft:"Draft",awaiting_external_start:"Waiting to start",active:"Active",idle:"Idle",jsonl_missing:"Session unavailable",launch_failed:"Start failed",done:"Done"};
 
+export function isActiveBoardTask(task: ExternalTask) {
+  return task.state === "active";
+}
+
 export function AssistantCurrentTasks({ id, featuredTaskId }: { id: string; featuredTaskId?: string }) {
   const tasks = useExternalTasks();
   const work = useQuery({queryKey:[...assistantChatKey,"board"],queryFn:listAssistantWork,retry:false,refetchInterval:30_000});
@@ -30,12 +34,15 @@ export function AssistantCurrentTasks({ id, featuredTaskId }: { id: string; feat
   const assignments = (work.isError ? [] : work.data?.work ?? []).filter(item=>item.assignee === id &&
     (!item.taskId || !tasks.data?.some(task=>task.taskId===item.taskId)) &&
     ["open","working","returned","revoked"].includes(item.status));
-  const active = mine.filter(task => task.state === "active" || resolveBoardColumn(task) === "in_progress");
-  const assigned = mine.filter(task => !active.includes(task));
+  const active = mine.filter(isActiveBoardTask);
+  const assigned = mine.filter(task => task.state === "draft" || task.state === "awaiting_external_start");
+  const idle = mine.filter(task => task.state === "idle");
+  const blocked = mine.filter(task => task.state === "launch_failed" || task.state === "jsonl_missing");
   const rows = [
     {title:"In progress",tasks:active,work:assignments.filter(item=>item.status==="working"||item.status==="returned")},
     {title:"Assigned",tasks:assigned,work:assignments.filter(item=>item.status==="open")},
-    {title:"Blocked",tasks:[],work:assignments.filter(item=>item.status==="revoked")}
+    {title:"Idle",tasks:idle,work:[]},
+    {title:"Blocked",tasks:blocked,work:assignments.filter(item=>item.status==="revoked")}
   ];
   return <Sheet title="Current tasks" testId="assistant-current-tasks" bare studio caption={<Link to="/" className="assistant-summary-link">View board <ArrowUpRight size={14} aria-hidden="true"/></Link>}>
     {tasks.isLoading && <SheetNote testId="assistant-tasks-loading">Loading tasks…</SheetNote>}

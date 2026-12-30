@@ -162,6 +162,7 @@ for (const [width, height, touch] of sizes) {
       });
       await page.goto("/org/assistants/planner");
       await page.getByRole("radio", { name: "Settings", exact: true }).click();
+      await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
       const open = page.getByRole("button", { name: "Improve from confirmed learnings" });
       await open.focus();
       await page.keyboard.press("Enter");
@@ -305,6 +306,7 @@ for (const [width, height, touch] of sizes) {
       await expect(panel.getByText("Group changes by what users can do.")).toBeVisible();
       await expect(panel.getByText(width === 390 ? /Derived from the skill/ : "Confirmed intent")).toBeVisible();
       await expect(panel.getByText("An approved baseline is on file.")).toBeVisible();
+      await page.goto("/org/assistants/planner?tab=settings&setting=role");
       await page.locator("summary").filter({hasText:"Autonomy"}).click();
       const stage = page.getByTestId("assistant-stage");
       const selected = stage.getByRole("radio", { name: "watches" });
@@ -323,27 +325,20 @@ for (const [width, height, touch] of sizes) {
           expect(contrastRatio(`rgb(${channels.join(", ")})`, track)).toBeGreaterThanOrEqual(3);
         }
       }
-      for (const id of ["assistant-settings", "assistant-observation-access", "assistant-doing-now", "assistant-waiting"]) {
+      await page.getByRole("radio", {name:"Overview",exact:true}).click();
+      for (const id of ["assistant-current-tasks", "assistant-learning-summary", "assistant-job-summary"]) {
         const section = page.getByTestId(id);
-        await expect(section).toHaveCSS("background-color", "rgb(252, 251, 248)");
-        if (id === "assistant-waiting") {
-          // Empty inbox status sits directly on the translucent panel, not in a button-shaped card.
-          const empty = section.getByTestId("assistant-waiting-none");
-          await expect(empty).toHaveText("All caught up");
-          await expect(section.locator(".org-card")).toHaveCount(0);
-          const foreground = await empty.evaluate(el => getComputedStyle(el).color);
-          expect(contrastRatio(foreground, "rgb(252, 251, 248)")).toBeGreaterThanOrEqual(4.5);
-        } else {
-          if (id === "assistant-doing-now") await expect(section.getByText("Activity history")).toHaveCount(1);
-          else await expect(section.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
-        }
+        await expect(section).toBeVisible();
+        await expect(section.locator(".studio-well, .org-card").first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
       }
       await expect(page.getByTestId("assistant-messages-error")).toHaveCount(0);
       await page.getByRole("radio", {name:"Learning",exact:true}).click();
+      await page.locator(".assistant-confirmed-detail > summary").click();
       await expect(page.getByTestId("assistant-learned-empty")).toBeVisible();
       await page.getByTestId("assistant-observation-sources").locator(":scope > summary").click();
       await expect(page.getByTestId("assistant-observation-sources").getByText("Scan completed")).toHaveCount(2);
       await page.getByRole("radio", { name: "Settings", exact: true }).click();
+      await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
       await expect(panel.getByText("Never publish or deploy a release.")).not.toBeVisible();
       const purpose = panel.getByText("Prepare clear release notes for the studio.");
       const job = page.getByTestId("assistant-job");
@@ -390,7 +385,7 @@ for (const [width, height, touch] of sizes) {
       expect(fullChecks).toBe(0);
       expect(await overflow(page)).toEqual([]);
       await page.screenshot({ path: info.outputPath("overview.png"), animations: "disabled" });
-      await stage.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await panel.evaluate((element) => element.scrollIntoView({ block: "center" }));
       await page.screenshot({ path: info.outputPath("overview-settings.png"), animations: "disabled" });
 
       const disclosure = panel.getByText("Examples and limits", { exact: true });

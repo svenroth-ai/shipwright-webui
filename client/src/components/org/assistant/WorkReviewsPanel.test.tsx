@@ -153,8 +153,10 @@ function open(snapshot = work) {
 describe("assistant work and reviews", () => {
   it("switches version history without borrowing another version's recorded process or approval action", () => {
     open();
+    fireEvent.click(screen.getByText("Work brief", {exact:true}));
     expect(screen.getByText("Current card review")).toBeVisible();
     expect(screen.getByRole("link", { name: "Review in Inbox" })).toBeVisible();
+    fireEvent.click(screen.getByText("Version history", {exact:true}));
     fireEvent.change(screen.getByLabelText("View version"), {
       target: { value: "v1" },
     });
@@ -165,7 +167,7 @@ describe("assistant work and reviews", () => {
   it("adds a combined role and capability before final, and preserves draft on conflict", async () => {
     vi.mocked(saveWorkPlan).mockRejectedValueOnce(new ApiError("conflict", 412, { error: "conflict" }));
     open();
-    fireEvent.click(screen.getByRole("radio", { name: "Process" }));
+    fireEvent.click(screen.getByRole("button", { name: "Configure process" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit process" }));
     fireEvent.click(screen.getByRole("button", { name: "Add step" }));
     const choice = screen.getByLabelText("Choose a step");
@@ -244,8 +246,8 @@ describe("assistant work and reviews", () => {
     expect(screen.getByText("Layout complete")).toBeVisible();
     expect(screen.getByRole("link", { name: "Review assignment in Inbox" })).toBeVisible();
     expect(screen.getAllByRole("link", { name: "Open task" }).length).toBe(2);
-    fireEvent.click(screen.getByText("Feedback"));
-    expect(screen.getByText("Readable at both sizes")).toBeVisible();
+    fireEvent.click(screen.getByText("Required reviews", {exact:true}));
+    expect(screen.getAllByText("Readable at both sizes").some(node=>node.closest("details[open]"))).toBe(true);
     fireEvent.change(screen.getByLabelText("Choose work"), {
       target: { value: "card" },
     });
@@ -255,7 +257,7 @@ describe("assistant work and reviews", () => {
   it("validates conditional filters and saves a plan after editing an intermediate step", async () => {
     vi.mocked(saveWorkPlan).mockResolvedValue(undefined);
     open({ ...work, workPlan: [first, second, final] });
-    fireEvent.click(screen.getByRole("radio", { name: "Process" }));
+    fireEvent.click(screen.getByRole("button", { name: "Configure process" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit process" }));
     fireEvent.click(screen.getByText("Check · Inspect"));
     const when = screen.getByLabelText("When");
@@ -284,7 +286,7 @@ describe("assistant work and reviews", () => {
 
   it("explains unavailable creators and missing final approvers and lets the user close the chooser", () => {
     const { unmount } = open({ ...work, workPlan: [], capabilities: [] });
-    fireEvent.click(screen.getByRole("radio", { name: "Process" }));
+    fireEvent.click(screen.getByRole("button", { name: "Configure process" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit process" }));
     expect(screen.getByText(/No eligible creator/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Add step" })).toBeDisabled();
@@ -294,7 +296,7 @@ describe("assistant work and reviews", () => {
       workPlan: [first],
       capabilities: work.capabilities?.filter((cap) => cap.assistant !== "you"),
     });
-    fireEvent.click(screen.getByRole("radio", { name: "Process" }));
+    fireEvent.click(screen.getByRole("button", { name: "Configure process" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit process" }));
     expect(screen.getByText(/configured approver is unavailable/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Add step" }));

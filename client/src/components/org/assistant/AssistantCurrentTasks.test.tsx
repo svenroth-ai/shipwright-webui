@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { listAssistantWork } from "../../../lib/assistantChatApi";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi } from "vitest";
-import { AssistantCurrentTasks, assignedOpenTasks, currentTaskAssistant } from "./AssistantCurrentTasks";
+import { AssistantCurrentTasks, assignedOpenTasks, currentTaskAssistant, isActiveBoardTask } from "./AssistantCurrentTasks";
 import type { ExternalTask } from "../../../lib/externalApi";
 import { useExternalTasks } from "../../../hooks/useExternalTasks";
 vi.mock("../../../lib/assistantChatApi",async original=>({...await original<typeof import("../../../lib/assistantChatApi")>(),listAssistantWork:vi.fn().mockResolvedValue({work:[]})}));
@@ -24,6 +24,19 @@ describe("Assistant current tasks", () => {
     expect(screen.queryByText("other")).toBeNull();
     expect(screen.queryByText("creator-only")).toBeNull();
   });
+  // @covers FR-01.71
+  it("prioritises a running task even when failed and idle tasks appear earlier on the Board", () => {
+    const states = ["launch_failed","jsonl_missing","awaiting_external_start","idle","active"] as const;
+    const rows = states.map(state=>task(state,{state,claimedBy:"ux",boardColumn:"in_progress"}));
+    expect(assignedOpenTasks(rows,"ux").find(isActiveBoardTask)?.taskId).toBe("active");
+    vi.mocked(useExternalTasks).mockReturnValue({data:rows,isLoading:false,isError:false} as unknown as ReturnType<typeof useExternalTasks>);
+    render(wrapper(<AssistantCurrentTasks id="ux"/>));
+    expect(screen.getByText("In progress · 1")).toBeVisible();
+    expect(screen.getByRole("link",{name:/launch_failed.*Start failed/})).toBeVisible();
+    expect(screen.getByRole("link",{name:/jsonl_missing.*Session unavailable/})).toBeVisible();
+    expect(screen.getByRole("link",{name:/awaiting_external_start.*Waiting to start/})).toBeVisible();
+  });
+
   // @covers FR-01.71
   it("uses an explicit linked assignment only when no conflicting claim or other assignee exists",()=>{
     const assignment={conversationId:"conversation",requestId:"request",id:"assignment",owner:"po",assignee:"ux",brief:"Review design",status:"open" as const,at:"",updatedAt:"",taskId:"linked"};

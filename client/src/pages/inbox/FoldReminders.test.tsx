@@ -52,7 +52,7 @@ describe("Inbox fold reminder (WU 10)", () => {
     renderInbox();
     const row = await screen.findByTestId("inbox-fold-reminder-planner");
     expect(row.textContent).toContain("Content planner has five or more learnings awaiting review.");
-    expect(screen.getByTestId("inbox-fold-reminder-open-planner").getAttribute("href")).toBe("/org/assistants/planner?tab=learning");
+    expect(screen.getByTestId("inbox-fold-reminder-open-planner").getAttribute("href")).toBe("/org/assistants/planner?tab=learning&review=confirmed");
     await waitFor(() => expect(screen.getByTestId("inbox-header-count").textContent).toBe("(1 open)"));
     expect(screen.queryByTestId("inbox-empty")).toBeNull();
   });

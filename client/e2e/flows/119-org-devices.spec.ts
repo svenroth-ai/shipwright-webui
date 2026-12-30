@@ -120,8 +120,10 @@ test.describe("org on phone, tablet and desktop", () => {
   test("organization section screenshots and real assigned Board task at three widths", async ({ browser, request }, info) => {
     const task = await seedTask(request, { title: "Review launch accessibility", tags:["lead:planner"] });
     const active = await seedTask(request, { title:"Prepare weekly release notes",tags:["lead:planner"] });
+    const failed = await seedTask(request, { title:"Retry interrupted launch",tags:["lead:planner"] });
     try {
       patchStoreRow(task.taskId,{claimedBy:"planner",claimedAt:AT});
+      patchStoreRow(failed.taskId,{state:"launch_failed",claimedBy:"planner",claimedAt:AT,boardColumn:"in_progress"});
       patchStoreRow(active.taskId,{state:"active",claimedBy:"planner",launchedAt:AT,claimedAt:AT,boardColumn:"in_progress"});
       const updated=await request.patch(apiUrl(`/api/external/tasks/${active.taskId}`),{data:{tags:["lead:planner","synthetic"]}});
       expect(updated.ok()).toBeTruthy();
@@ -200,6 +202,7 @@ test.describe("org on phone, tablet and desktop", () => {
         await expect(current.getByRole("link",{name:"Prepare weekly release notes"})).toHaveAttribute("href",`/tasks/${active.taskId}`);
         await expect(current.getByRole("link",{name:/Prepare weekly release notes.*In progress/})).toBeVisible();
         await expect(current.getByRole("link",{name:/Review launch accessibility.*Assigned/})).toBeVisible();
+        await expect(current.getByRole("link",{name:/Retry interrupted launch.*Start failed/})).toBeVisible();
         await expect(page.getByTestId("assistant-job-summary")).toContainText("Prepare clear release notes for the studio.");
         await expect(page.getByTestId("assistant-recent-chats")).toContainText("Release note review");
         if (size !== "1440") {
@@ -233,7 +236,7 @@ test.describe("org on phone, tablet and desktop", () => {
         await expect(page.getByTestId("assistant-settings")).toBeVisible();
         await context.close();
       }
-    } finally { await cleanupTaskCwd(request,active); await cleanupTaskCwd(request,task); }
+    } finally { await cleanupTaskCwd(request,failed); await cleanupTaskCwd(request,active); await cleanupTaskCwd(request,task); }
   });
 
   for (const size of Object.keys(SIZES) as Size[]) {

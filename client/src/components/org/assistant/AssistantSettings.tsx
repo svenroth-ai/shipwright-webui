@@ -16,7 +16,7 @@
  * says so and the page shows the new state.
  */
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen, Clock, Cpu, Folder, GitBranch, MessagesSquare, Pause, User, Wallet, ShieldCheck, Send, type LucideIcon } from "lucide-react";
 
@@ -60,8 +60,10 @@ function rootsText(roots: string[], none: string): string {
 const STAGES = ["watches", "proposes", "acts"] as const;
 
 function SettingRow({ icon, label, value, edit, editLabel, onEdit }: { icon: LucideIcon; label: string; value: ReactNode; edit: string; editLabel?: string; onEdit: () => void }) {
-  return <button type="button" className="assistant-summary-row assistant-setting-link" data-testid={`assistant-edit-${edit.replace(/\s+/g, "-")}`} aria-label={editLabel ?? `Edit ${edit}`} onClick={onEdit}>
-    <ProfileRowContent icon={icon} title={label} description={value} />
+  const id = useId();
+  return <button type="button" className="assistant-summary-row assistant-setting-link" data-testid={`assistant-edit-${edit.replace(/\s+/g, "-")}`} aria-labelledby={id+"-action"} aria-describedby={id+"-title "+id+"-value"} onClick={onEdit}>
+    <span className="sr-only" id={id+"-action"}>{editLabel ?? `Edit ${edit}`}</span>
+    <ProfileRowContent icon={icon} title={label} description={value} titleId={id+"-title"} descriptionId={id+"-value"} />
   </button>;
 }
 
@@ -234,7 +236,7 @@ export function AssistantSettings({ view, communication, skillDetails }: { view:
         <SettingRow icon={Send} label="Delivers" value={view.output} edit="hands on" editLabel="Edit what it delivers" onEdit={open("wake-output")} />
       </Sheet></div>
       <div hidden={selected.id !== "budget"}><Sheet title="Model and budget" testId="assistant-budget-settings" bare>
-        <Link className="assistant-summary-row" to={"/chat?assistant="+encodeURIComponent(view.id)}><ProfileRowContent icon={Cpu} title="Chat model" description="Choose the model in chat" /></Link>
+        {view.status === "active" && <Link className="assistant-summary-row" to={"/chat?assistant="+encodeURIComponent(view.id)}><ProfileRowContent icon={Cpu} title="Chat model" description="Choose the model in chat" /></Link>}
         <SettingRow icon={Wallet} label="Budget and usage" value={budget} edit="budget" onEdit={open("budget")} />
       </Sheet></div>
       <div hidden={selected.id !== "status"}><Sheet title="Assistant status" testId="assistant-status-settings" bare>

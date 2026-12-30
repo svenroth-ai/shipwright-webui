@@ -70,6 +70,7 @@ export async function openAssistantWakeEdit(page: Page) {
   }));
   await page.goto("/org/assistants/recorder");
   await page.getByRole("radio", { name: "Settings", exact: true }).click();
+  await page.getByTestId("settings-nav-schedule").or(page.getByTestId("nav-row-schedule")).click();
   await page.getByRole("button", { name: "Edit when it runs", exact: true }).click();
   return page.getByTestId("assistant-edit-dialog-wake-output");
 }

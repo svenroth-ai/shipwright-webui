@@ -230,7 +230,7 @@ html[data-width="compact"] .org-page .org-panel:has(> .leadlist) > .org-panel-h 
 .org-studio-event-copy strong { font-size:14px; font-weight:600; overflow-wrap:anywhere; }
 .org-studio-event-copy > span { font-size:14px; color:#57534e; overflow-wrap:anywhere; }
 .org-studio-activity-footer { border-top:1px solid #c9c6c2; padding:16px 34px; }
-.org-studio-activity-footer a { color:#211f1b; text-decoration:none; font-weight:600; }
+.org-studio-activity-footer a { display:inline-flex; align-items:center; min-height:44px; color:#211f1b; text-decoration:none; font-weight:600; }
 .org-studio-shared { display:flex; align-items:flex-start; gap:24px; min-width:0; color:#211f1b; }
 .org-studio-shared .settings-side-nav { position:static; }
 .org-studio-shared-content { flex:1; min-width:0; }

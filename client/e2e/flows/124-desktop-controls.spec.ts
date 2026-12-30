@@ -207,12 +207,17 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         await page.getByRole("radio", {name:"List",exact:true}).click();
         await expect(page.getByTestId("org-lead-list")).toBeVisible();
         await page.getByRole("radio",{name:"Activity",exact:true}).click();
-        await capture(page, "org", page.locator('[data-testid="org-activity-button"], [data-testid="org-inventory-link"], [data-testid="org-new-lead-button"]'));
+        await capture(page, "org-studio", page.locator('[data-testid="org-activity-button"], [data-testid="org-inventory-link"], [data-testid="org-new-lead-button"]'));
+        if (touch) {
+          for (const id of ["org-activity-button", "org-inventory-link", "org-new-lead-button"]) {
+            expect((await page.getByTestId(id).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+          }
+        }
         if (viewport === DESKTOP) {
           await tabTo(page, page.getByTestId("org-activity-button"));
           await page.keyboard.press("Enter");
-          await expect(page.getByTestId("org-audit-timeline-modal")).toBeVisible();
-          await page.keyboard.press("Escape");
+          await expect(page.getByTestId("org-activity-button").locator("..")).toHaveAttribute("open", "");
+          await page.keyboard.press("Enter");
           await tabTo(page, page.getByTestId("org-inventory-link"));
           await page.keyboard.press("Enter");
           await expect(page).toHaveURL(/\/org\/inventory$/);
@@ -223,6 +228,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         }
         await page.goto("/org/assistants/reviewer");
         await page.getByRole("radio", { name: "Settings", exact: true }).click();
+        await page.getByTestId("settings-nav-role").or(page.getByTestId("nav-row-role")).click();
         await page.getByRole("button", { name: "Edit approved by", exact: true }).click();
         const approval = page.getByTestId("assistant-edit-dialog-approver");
         const approver = approval.getByRole("combobox", { name: "Approved by" });

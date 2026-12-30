@@ -247,6 +247,27 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
   });
 
   // @covers FR-01.71
+  it("does not offer a new chat for an inactive assistant and points to its status", async () => {
+    setup({pageView:view({status:"inactive"})});
+    renderPage();
+    await screen.findByTestId("assistant-title");
+    expect(screen.queryByRole("link",{name:"Chat with Content planner"})).toBeNull();
+    const conversations = await screen.findByTestId("assistant-recent-chats");
+    expect(within(conversations).getByRole("link",{name:"Review status"})).toHaveAttribute("href","/org/assistants/planner?tab=settings&setting=status");
+    fireEvent.click(within(conversations).getByRole("link",{name:"Review status"}));
+    expect(screen.getByTestId("assistant-status-settings")).toBeVisible();
+  });
+
+  // @covers FR-01.71
+  it("announces the visible schedule and current value to assistive technology", async () => {
+    setup();
+    renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
+    fireEvent.click(screen.getByTestId("settings-nav-schedule"));
+    expect(screen.getByRole("button",{name:"Edit when it runs"})).toHaveAccessibleDescription("Schedule Weekdays at 08:00");
+  });
+
+  // @covers FR-01.71
   it("on a phone the back arrow leads to the Org page", async () => {
     const restore = installViewport({ width: 390, touch: true });
     try {
