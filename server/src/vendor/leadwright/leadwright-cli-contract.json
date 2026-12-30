@@ -211,6 +211,10 @@
             "type": "number",
             "const": 1
           },
+          "assistantChatToolsVersion": {
+            "type": "number",
+            "const": 1
+          },
           "commands": {
             "type": "array",
             "items": {
@@ -259,7 +263,10 @@
                       "type": "string",
                       "enum": [
                         "dontAsk",
-                        "plan"
+                        "plan",
+                        "default",
+                        "acceptEdits",
+                        "auto"
                       ]
                     }
                   },
@@ -819,6 +826,15 @@
                           "minLength": 1,
                           "maxLength": 32000
                         },
+                        "images": {
+                          "minItems": 1,
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^img-\\d{13}-[0-9a-f]{8}\\.(png|jpg|gif|webp)$"
+                          }
+                        },
                         "contextRevision": {
                           "type": "integer",
                           "minimum": 0,
@@ -1198,6 +1214,15 @@
                         "minLength": 1,
                         "maxLength": 32000
                       },
+                      "images": {
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^img-\\d{13}-[0-9a-f]{8}\\.(png|jpg|gif|webp)$"
+                        }
+                      },
                       "contextRevision": {
                         "type": "integer",
                         "minimum": 0,
@@ -1239,7 +1264,10 @@
                         "type": "string",
                         "enum": [
                           "dontAsk",
-                          "plan"
+                          "plan",
+                          "default",
+                          "acceptEdits",
+                          "auto"
                         ]
                       },
                       "guardedResume": {
@@ -1271,14 +1299,29 @@
                         "type": "string"
                       },
                       "tools": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "native"
+                          },
+                          {
+                            "type": "array",
+                            "prefixItems": [],
+                            "items": false,
+                            "maxItems": 0
+                          }
+                        ]
                       },
                       "maxUsd": {
-                        "type": "number",
-                        "exclusiveMinimum": 0
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "missingReferences": {
                         "type": "array",
@@ -1386,6 +1429,15 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 32000
+                      },
+                      "images": {
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^img-\\d{13}-[0-9a-f]{8}\\.(png|jpg|gif|webp)$"
+                        }
                       },
                       "contextRevision": {
                         "type": "integer",

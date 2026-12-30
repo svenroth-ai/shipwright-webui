@@ -7,7 +7,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantWizard } from "./AssistantWizard";
@@ -51,12 +51,18 @@ function stubFetch(routes: Record<string, Route>) {
   return calls;
 }
 
-function renderWizard() {
+function WizardLocation() {
+  const location=useLocation();
+  return <output data-testid="wizard-location">{location.pathname+location.search}</output>;
+}
+
+function renderWizard(startScopedCreator = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <AssistantWizard />
+        <AssistantWizard startScopedCreator={startScopedCreator} />
+        <WizardLocation />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -76,6 +82,37 @@ async function walkToCheck() {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe("AssistantWizard — scoped Creator startup", () => {
+  // @covers FR-01.73
+  it("opens a scoped conversation only while the initiating history entry remains current", async () => {
+    const history=window.history.state;
+    const address=window.location.href;
+    let release!:()=>void;
+    const gate=new Promise<void>(resolve=>{release=resolve;});
+    stubFetch({
+      "GET /api/org/org-chart": {status:200,body:CHART},
+      "POST /api/org/skill-creator": async()=>{await gate;return {status:200,body:{drafts:[],sourceDrafts:true}};},
+    });
+    const client=renderWizard(true);
+    try {
+      window.history.replaceState({key:"initiating-entry"},"",address);
+      fireEvent.click(screen.getByRole("button",{name:/Create a new skill/}));
+      await screen.findByText("Opening a new Creator conversation…");
+      // Same address reached by a different history entry is not the original wizard.
+      window.history.replaceState({key:"different-entry"},"",address);
+      release();
+      await waitFor(()=>expect(client.isMutating()).toBe(0));
+      expect(screen.getByTestId("wizard-location")).toHaveTextContent(/^\/$/);
+      expect(screen.getByRole("heading",{name:"How would you like to start?"})).toBeVisible();
+      fireEvent.click(screen.getByRole("button",{name:/Create a new skill/}));
+      await waitFor(()=>expect(screen.getByTestId("wizard-location")).toHaveTextContent(/\/org\/new-lead\?draft=/));
+    } finally {
+      release();
+      window.history.replaceState(history,"",address);
+    }
+  });
 });
 
 describe("AssistantWizard — step 3, the skill check", () => {

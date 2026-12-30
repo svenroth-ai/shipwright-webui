@@ -83,7 +83,7 @@ function stopEntry(projectId: string, changeId: string, card: Record<string, unk
     answered && "It needs a decision to continue.",
     answered && affected.length > 0 && `Affected: ${affected.join(", ")}`,
     card.answer_kind === "resume" &&
-      "No decision is needed. Resume clears the stop; work continues only when a run is started.",
+      "No decision is needed. Resume clears the stop and starts a run.",
     text(card.unavailable) && `**Cannot be answered:** ${text(card.unavailable)}`,
     !answered && card.answer_kind !== "resume" && !text(card.unavailable) && "How to answer it is not reported.",
   ]);

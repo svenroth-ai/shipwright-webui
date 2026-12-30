@@ -1,4 +1,4 @@
-import { ChevronRight, Sparkles } from "lucide-react";
+import { ChevronRight, MessageSquare, Plus, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -12,6 +12,7 @@ export function CreatorDraftChooser({ compact = false }: { compact?: boolean }) 
   const [newId] = useState(assistantChatId);
   const [expanded, setExpanded] = useState(!compact);
   const [assistant, setAssistant] = useState("");
+  const [choosing, setChoosing] = useState(!compact);
   const skillIds = useMemo(() => ({ improve: assistantChatId(), learnings: assistantChatId() }), [assistant]);
   const chart = useOrgChart();
   const assistants = Object.entries(chart.data?.leads ?? {}).filter(([, lead]) => lead.status === "active");
@@ -21,19 +22,34 @@ export function CreatorDraftChooser({ compact = false }: { compact?: boolean }) 
 
   const savedDrafts = drafts.data.drafts.filter(draft => !draft.sourceAssistantId ||
     !draft.savedSkill || chart.data?.leads[draft.sourceAssistantId]?.skill !== draft.savedSkill);
+  const draftLinks = savedDrafts.map(draft => {
+    const owner = draft.sourceAssistantId;
+    const destination = owner
+      ? skillCreatorEntry(owner, draft.draftId, draft.learningCount === 0 ? "improve" : "learnings")
+      : draft.draftId === null ? "/org/new-lead?legacy=1" : `/org/new-lead?draft=${draft.draftId}`;
+    return (
+      <Link className={compact ? "assistant-chat-topic" : "creator-draft-row"} key={draft.draftId ?? "legacy"} state={returnState} to={destination}>
+        {compact && <MessageSquare size={15} aria-hidden="true"/>}<span>{creatorDraftLabel(draft, owner ? chart.data?.leads[owner]?.name : undefined)}</span>
+      </Link>
+    );
+  });
   return (
     <section className={compact ? "assistant-chat-section" : "org-card"} aria-label="Assistant Creator">
       {compact ? (
-        <button type="button" className="assistant-chat-choose" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+        <button type="button" className="assistant-chat-choose" aria-label="Assistant Creator" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
           <span className="assistant-chat-avatar assistant-chat-avatar-creator" aria-hidden="true"><Sparkles size={18}/></span>
           <strong>Assistant Creator</strong>
+          <span aria-label={savedDrafts.length + " conversations"}>{savedDrafts.length}</span>
           <ChevronRight size={16} aria-hidden="true" className={expanded ? "rotate-90" : ""} />
         </button>
       ) : <h2>Assistant Creator</h2>}
       {expanded && (
-        <div className="creator-draft-choices">
+        <div className={compact ? "assistant-chat-group" : "creator-draft-choices"}>
+          {compact && draftLinks}
+          {compact && <button type="button" className="assistant-chat-topic assistant-chat-topic-new" aria-expanded={choosing} onClick={() => setChoosing(value=>!value)}><Plus size={16} aria-hidden="true"/> New conversation</button>}
+          {choosing && <div className="creator-draft-choices">
           <p>{drafts.data.sourceDrafts ? "Create an assistant, improve a skill or create one from learnings." : "Discuss a new assistant or continue a saved setup."}</p>
-          <Link className="btn-primary" to={`/org/new-lead?draft=${newId}`}>New creator conversation</Link>
+          <Link className="btn-primary" state={returnState} to={`/org/new-lead?draft=${newId}`}>{compact ? "Create an assistant" : "New creator conversation"}</Link>
           {drafts.data.sourceDrafts && assistants.length > 0 && (
             <div className="grid gap-2">
               <label className="grid gap-1">
@@ -53,18 +69,9 @@ export function CreatorDraftChooser({ compact = false }: { compact?: boolean }) 
               )}
             </div>
           )}
-          {savedDrafts.length > 0 && <h3 className="font-semibold text-sm">Saved conversations</h3>}
-          {savedDrafts.map(draft => {
-            const owner = draft.sourceAssistantId;
-            const destination = owner
-              ? skillCreatorEntry(owner, draft.draftId, draft.learningCount === 0 ? "improve" : "learnings")
-              : draft.draftId === null ? "/org/new-lead?legacy=1" : `/org/new-lead?draft=${draft.draftId}`;
-            return (
-              <Link className="creator-draft-row" key={draft.draftId ?? "legacy"} state={returnState} to={destination}>
-                {creatorDraftLabel(draft, owner ? chart.data?.leads[owner]?.name : undefined)}
-              </Link>
-            );
-          })}
+          </div>}
+          {!compact && savedDrafts.length > 0 && <h3 className="font-semibold text-sm">Saved conversations</h3>}
+          {!compact && draftLinks}
         </div>
       )}
     </section>

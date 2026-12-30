@@ -156,11 +156,11 @@ describe("the Remote Control setting is fed by every successful read (round 1)",
     });
     const manager = wireChat({ app: new H(), upgradeWebSocket: (() => () => new Response()) as never, ptyManager: new PtyManager({ spawn: () => fakePty() }), store: store() as never, sessionWatcher: {} as never, projectManager: { getAll: () => [] } as never, config: { registryDir: dir, leadsRoot: dir, claudePastesKeepLast: 5 } as never, policy: resolveTrustedOrigins({}), honoHost: "127.0.0.1", readSettings });
     await new Promise((r) => setTimeout(r, 20));
-    await (Reflect.get(manager, "deps") as { chatDefaultMode(): Promise<unknown> }).chatDefaultMode(); // any later successful read
+    await (Reflect.get(manager, "deps") as { chatDefaults(): Promise<unknown> }).chatDefaults(); // any later successful read
     expect(manager.remote.view("t9")).toMatchObject({ state: "waiting", on: true });
     manager.remote.settingSaved(false);
     value = true; // a read that still sees the old file lands after the save
-    await (Reflect.get(manager, "deps") as { chatDefaultMode(): Promise<unknown> }).chatDefaultMode();
+    await (Reflect.get(manager, "deps") as { chatDefaults(): Promise<unknown> }).chatDefaults();
     expect(manager.remote.view("t9")).toMatchObject({ state: "off", on: false });
   });
 });

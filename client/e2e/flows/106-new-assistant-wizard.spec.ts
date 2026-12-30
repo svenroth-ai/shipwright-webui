@@ -36,6 +36,147 @@ test.describe("New-assistant wizard", () => {
   });
 
   // @covers FR-01.73
+  test("clean start choices with saved drafts and usable folder input at compact keyboard height", async ({page}, info) => {
+    await page.setViewportSize({width:390,height:844});
+    let reads=0;
+    await page.route("**/api/org/skill-creator",route=>{
+      reads++;
+      return route.fulfill({json:{drafts:[{draftId:"12345678-1234-4123-8123-123456789abc",revision:1,setupRevision:1,title:"Saved synthetic setup"}],sourceDrafts:true}});
+    });
+    await page.goto("/org/new-lead");
+    await expect(page.getByRole("heading",{name:"How would you like to start?"})).toBeVisible();
+    await expect(page.getByText("Saved synthetic setup")).toHaveCount(0);
+    await expect(page.getByRole("button",{name:"Assistant Creator"})).toHaveCount(0);
+    expect(reads).toBe(0);
+    await page.screenshot({path:info.outputPath("clean-start-390.png")});
+    await page.getByTestId("assistant-wizard-existing").click();
+    await page.getByTestId("assistant-wizard-skill-folder-opt").click();
+    await page.setViewportSize({width:390,height:460});
+    const folder=page.getByTestId("assistant-wizard-skill-folder");
+    await folder.focus();
+    await folder.fill("C:/Synthetic/Skills/accessible-forms");
+    await expect(folder).toBeInViewport({ratio:1});
+    await expect(folder).toBeFocused();
+    await expect(page.getByRole("button",{name:"Assistant Creator"})).toHaveCount(0);
+    await page.screenshot({path:info.outputPath("folder-keyboard-390.png")});
+    const next=page.getByTestId("assistant-wizard-next");
+    await next.scrollIntoViewIfNeeded();
+    await expect(next).toBeInViewport({ratio:1});
+    await expect(next).toBeEnabled();
+    await page.screenshot({path:info.outputPath("folder-next-390.png")});
+    await page.getByTestId("assistant-wizard-back").click();
+    await expect(page.getByRole("heading",{name:"How would you like to start?"})).toBeVisible();
+    expect(reads).toBe(0);
+  });
+
+  // @covers FR-01.73
+  test("leaving during the creator catalogue check never redirects back into the wizard", async ({page}) => {
+    await page.setViewportSize({width:390,height:844});
+    let release!:()=>void;
+    const delayed=new Promise<void>(resolve=>{release=resolve;});
+    let started!:()=>void;
+    const requested=new Promise<void>(resolve=>{started=resolve;});
+    await page.route("**/api/org/skill-creator",async route=>{
+      started();
+      await delayed;
+      await route.fulfill({json:{drafts:[],sourceDrafts:true}});
+    });
+    // Force a cold, slow lazy route so the old wizard remains mounted when its
+    // catalogue request completes, even though the browser has already left.
+    let releaseOrg!:()=>void;
+    const orgLoading=new Promise<void>(resolve=>{releaseOrg=resolve;});
+    let orgRequested!:()=>void;
+    const orgChunk=new Promise<void>(resolve=>{orgRequested=resolve;});
+    await page.route(/\/assets\/OrgPage-[^/]+\.js$/,async route=>{
+      orgRequested();
+      await orgLoading;
+      await route.continue();
+    });
+    await page.goto("/org/new-lead");
+    await page.getByRole("button",{name:/Create a new skill/}).click();
+    await requested;
+    try {
+      await expect(page.getByText("Opening a new Creator conversation…")).toBeVisible();
+      await page.getByRole("button",{name:"Back to Org"}).click();
+      await expect(page).toHaveURL(/\/org$/);
+      await orgChunk;
+      const response=page.waitForResponse(r=>r.url().endsWith("/api/org/skill-creator"));
+      release();
+      await response;
+      releaseOrg();
+      await expect(page.getByTestId("org-new-lead-button")).toBeVisible();
+      await expect(page).toHaveURL(/\/org$/);
+      await expect(page.getByRole("dialog",{name:"Assistant Creator"})).toHaveCount(0);
+    } finally {release();releaseOrg();}
+  });
+
+  // @covers FR-01.73
+  test("starts a fresh creator from Org and resumes saved conversations from Chat only", async ({page}, info) => {
+    await page.setViewportSize({width:390,height:844});
+    const savedId="12345678-1234-4123-8123-123456789abc";
+    let saved=true;
+    const actions:string[]=[];
+    await page.route("**/api/org/skill-creator",route=>{
+      const body=route.request().postDataJSON();
+      actions.push(body.action);
+      if(body.action==="listDrafts") return route.fulfill({json:{drafts:saved?[{draftId:savedId,revision:1,setupRevision:1,title:"Saved synthetic setup"}]:[],sourceDrafts:true}});
+      if(body.action==="setupRead") return route.fulfill({json:{draftId:body.draftId,setupRevision:0,setup:null}});
+      return route.fulfill({json:{revision:0,messages:[],ready:false,costUsd:null}});
+    });
+    await page.route("**/api/org/skill-creator/chat",route=>route.fulfill({status:503,json:{error:"creator_unavailable"}}));
+    await page.route("**/api/org/assistant-chats",route=>route.fulfill({json:{conversations:[],contexts:[]}}));
+    await page.goto("/org/new-lead");
+    await expect(page.getByRole("heading",{name:"How would you like to start?"})).toBeVisible();
+    await expect(page.getByText("Saved synthetic setup")).toHaveCount(0);
+    await page.getByRole("button",{name:/Create a new skill/}).click();
+    await expect(page).toHaveURL(/\/org\/new-lead\?draft=[a-f0-9-]{36}$/);
+    expect(page.url()).not.toContain(savedId);
+    await expect(page.locator(".creator-head")).toBeVisible();
+    await page.getByRole("button",{name:/Skill overview/}).click();
+    const overview=page.getByTestId("creator-overview-sheet");
+    await expect(overview).toBeVisible();
+    await page.setViewportSize({width:390,height:460});
+    const access=overview.getByLabel("Requested access");
+    await access.focus();
+    await access.fill("C:/Synthetic/design-reference");
+    await expect(access).toBeInViewport({ratio:1});
+    await expect(access).toBeFocused();
+    await page.screenshot({path:info.outputPath("creator-summary-keyboard-390.png")});
+    const saveSetup=overview.getByRole("button",{name:"Save setup"});
+    await saveSetup.scrollIntoViewIfNeeded();
+    await expect(saveSetup).toBeInViewport({ratio:1});
+    await expect(saveSetup).toBeEnabled();
+    await page.screenshot({path:info.outputPath("creator-summary-actions-390.png")});
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({width:390,height:844});
+    await page.locator(".creator-head").getByRole("button",{name:"Back",exact:true}).click();
+    await expect(page).toHaveURL(/\/org\/new-lead$/);
+    await page.goto("/chat");
+    await page.getByRole("radio",{name:"Assistants",exact:true}).click();
+    const creator=page.getByRole("region",{name:"Assistant Creator"});
+    await creator.getByRole("button",{name:"Assistant Creator"}).click();
+    await expect(creator.getByRole("link",{name:"Saved synthetic setup"})).toHaveAttribute("href","/org/new-lead?draft="+savedId);
+    await expect(creator.getByRole("combobox")).toHaveCount(0);
+    for (const [width,height] of [[390,844],[820,1180],[1440,900]]) {
+      await page.setViewportSize({width,height});
+      await expect(creator.getByRole("button",{name:"New conversation"})).toBeVisible();
+      await page.screenshot({path:info.outputPath(`creator-compact-${width}.png`)});
+    }
+    await page.setViewportSize({width:390,height:844});
+    await creator.getByRole("button",{name:"New conversation"}).click();
+    await expect(creator.getByRole("link",{name:"Create an assistant"})).toHaveAttribute("href",/\/org\/new-lead\?draft=/);
+    await expect(creator.getByRole("combobox",{name:"Choose an assistant"})).toBeVisible();
+    await page.screenshot({path:info.outputPath("creator-options-390.png")});
+    saved=false;
+    await page.reload();
+    await page.getByRole("radio",{name:"Assistants",exact:true}).click();
+    await creator.getByRole("button",{name:"Assistant Creator"}).click();
+    await expect(creator.getByRole("link",{name:"Saved synthetic setup"})).toHaveCount(0);
+    await expect(creator.getByRole("button",{name:"New conversation"})).toBeVisible();
+    expect(actions.every(action=>["listDrafts","read","setupRead"].includes(action))).toBe(true);
+  });
+
+  // @covers FR-01.73
   test("reaches the skill check; with no Leadwright checkout configured it says so and offers no result", async ({ page }) => {
     await page.goto("/org/new-lead");
     await page.getByTestId("assistant-wizard-existing").click();

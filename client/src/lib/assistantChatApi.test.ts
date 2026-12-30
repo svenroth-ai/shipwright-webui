@@ -23,7 +23,7 @@ describe("managed assistant options",()=>{
     await expect(readAssistantChatOptions("ux")).rejects.toMatchObject({code:"assistant_options_unavailable"});
   });
   // @covers FR-01.88
-  it.each([{models:[]},{models:[model,"--extra"]},{modes:["dontAsk","auto"]},{defaultModel:"unlisted"},{defaultMode:"plan"},{modes:["plan"]}])("rejects a malformed menu %j",async invalid=>{
+  it.each([{models:[]},{models:[model,"--extra"]},{modes:["dontAsk","bypassPermissions"]},{defaultModel:"unlisted"},{defaultMode:"bypassPermissions"},{modes:["plan"]}])("rejects a malformed menu %j",async invalid=>{
     vi.stubGlobal("fetch",vi.fn(async()=>Response.json({...valid,...invalid})));
     await expect(readAssistantChatOptions("ux")).rejects.toThrow("Invalid assistant chat options");
   });

@@ -114,7 +114,7 @@ for (const [width, height, touch] of sizes) {
       });
 
       await page.goto("/org/assistants/planner");
-    await page.getByRole("radio", { name: "Learning", exact: true }).click();
+    await page.getByRole("radio", { name:/^Learning(?: \(\d+ new\))?$/ }).click();
       const line = page.getByTestId("assistant-learned-line-1");
       await line.locator("summary").filter({hasText:"Improve using this learning"}).click();
       await line.scrollIntoViewIfNeeded();
@@ -200,7 +200,7 @@ for (const [width, height, touch] of sizes) {
       });
 
       await page.goto("/org/assistants/planner");
-    await page.getByRole("radio", { name: "Learning", exact: true }).click();
+    await page.getByRole("radio", { name:/^Learning(?: \(\d+ new\))?$/ }).click();
       const line = page.getByTestId("assistant-learned-line-1");
       await line.locator("summary").filter({hasText:"Improve using this learning"}).click();
       await line.scrollIntoViewIfNeeded();
@@ -268,7 +268,7 @@ for (const [width, height, touch] of sizes) {
         { action: "apply", source: "skill", line: 2, hash, scope: "shared", token: "imp-" + "b".repeat(32) },
         { action: "undo", scope: "shared", token: "imp-" + "b".repeat(32) },
       ]);
-      await page.getByRole("radio", { name: "Learning", exact: true }).click();
+      await page.getByRole("radio", { name:/^Learning(?: \(\d+ new\))?$/ }).click();
       await expect(line.getByText("Use a friendly tone in the opening.", { exact: true })).toBeVisible();
     });
   });

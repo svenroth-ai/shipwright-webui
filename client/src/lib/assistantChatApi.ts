@@ -1,4 +1,4 @@
-import type { AssistantOptions } from "../types/chatWire";
+import { isChatMode, type AssistantOptions } from "../types/chatWire";
 import { decodeApiError } from "./externalApi";
 
 export interface AssistantChatSummary {
@@ -103,6 +103,7 @@ export interface AssistantChatOptions {
   modes: AssistantOptions["mode"][];
   defaultModel: string;
   defaultMode: AssistantOptions["mode"];
+  adjusted?: boolean;
 }
 
 export async function readAssistantChatOptions(assistantId: string): Promise<AssistantChatOptions | null> {
@@ -116,8 +117,8 @@ export async function readAssistantChatOptions(assistantId: string): Promise<Ass
   const data=await response.json() as Partial<AssistantChatOptions>;
   if(!Array.isArray(data.models)||!data.models.length||data.models.length>32||
      !data.models.every(model=>typeof model==="string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$/.test(model))||
-     !Array.isArray(data.modes)||!data.modes.length||!data.modes.every(mode=>mode==="dontAsk"||mode==="plan")||
+     !Array.isArray(data.modes)||!data.modes.length||!data.modes.every(mode=>mode==="dontAsk"||isChatMode(mode))||
      typeof data.defaultModel!=="string"||!data.models.includes(data.defaultModel)||
-     data.defaultMode!=="dontAsk"||!data.modes.includes(data.defaultMode)) throw new Error("Invalid assistant chat options");
-  return {models:[...new Set(data.models)],modes:[...new Set(data.modes)],defaultModel:data.defaultModel,defaultMode:data.defaultMode};
+     (data.defaultMode!=="dontAsk"&&!isChatMode(data.defaultMode))||!data.modes.includes(data.defaultMode)) throw new Error("Invalid assistant chat options");
+  return {models:[...new Set(data.models)],modes:[...new Set(data.modes)],defaultModel:data.defaultModel,defaultMode:data.defaultMode,...(data.adjusted===true ? {adjusted:true} : {})};
 }

@@ -100,7 +100,7 @@ Use Team to switch between the chart and list. A chart card shows measured curre
 
 On an assistant, Overview highlights a waiting decision or an active assigned Board task first. Review an output to see the complete item before deciding. Current tasks list tasks actually claimed by or explicitly assigned to that assistant, and link to their original Board detail. The assistant's purpose, recent conversations, pending learnings and confirmed personal learnings are available below. A failed read offers retry. Select Activity history for runs, messages and completed work.
 
-Process shows the recorded steps, next owner and review details. Use Version history to inspect an earlier version and Configure process to change the planned steps or required reviews. Learning places the next proposal first. Select its suggested destination or Edit to change wording and destination before confirming. Confirmed personal learnings, including reviewed learnings not yet incorporated into the active skill, are listed in the skill improvement detail. The archive shows incorporated learnings separately. Observation holds learning focus, allowed sessions and projects, recovery and status.
+Process shows the recorded steps, next owner and review details. Use Version history to inspect an earlier version and Configure process to change the planned steps or required reviews. Learning opens one proposal at a time. Use the previous and next arrows to review the proposals, and Source and details to inspect its evidence and priority. Select Apply learning to or Edit to change wording and destination before confirming. Confirmed personal learnings, including reviewed learnings not yet incorporated into the active skill, are listed in the skill improvement detail. The archive shows incorporated learnings separately. Observation holds learning focus, allowed sessions and projects, recovery and status.
 
 Settings and Shared settings use the same grouped navigation as Command Center Settings. On a phone, the header back arrow returns from a detail to its settings list. Open Skill details for advanced skill controls, or View skill from Overview. Shared settings offers the profile, working practices, decisions and the organization's readable files. All existing editor and review safeguards apply.
 
@@ -616,7 +616,7 @@ confirmed together. If a product context was edited before a pending learning co
 
 ## Create an assistant in conversation
 
-Choose **Assistant Creator** in Chat or when creating an assistant in Org.
+Start a fresh conversation through **Create a new skill** in Org > New assistant, or open **Chat > Assistants > Assistant Creator > New conversation**. Resume saved Creator conversations directly in Chat > Assistants > Assistant Creator.
 Each new conversation has its own saved draft; choose a saved conversation
 to resume. Existing skill creator drafts remain available. Discuss the
 role, purpose, context and expected work with Claude. Review and edit the
@@ -630,6 +630,8 @@ In Assistant Creator, choose an existing assistant to improve its skill or creat
 
 In Chat, Recent lists conversations. Switch to Assistants to expand an assistant's existing conversations and choose New conversation explicitly. The conversation title and assistant name link to that assistant's profile. A profile chat entry reopens the only conversation when there is one, or lets you choose.
 
-When the connected runtime advertises supported models and permission choices, select them in the chat composer. Discuss only and Plan keep tools disabled. A budget-controlled assistant may offer only its configured model. The choice is checked again for each turn, and a denied choice leaves your message in the composer for review. Older runtimes retain their existing assistant policy.
+When the connected runtime advertises supported models and permission choices, select them in the chat composer. New chats, including Assistant Creator, use the WebUI model and permission settings first. If unset, the host checks the selected Claude profile (and the host model override). An explicit choice belongs to the individual conversation, including an empty draft.
+
+In a native operator conversation, Ask, Accept edits, Auto and Plan run the normal Claude Code session with your configured tools, skills, plugins and MCP servers. Review the requested operation before granting permission. Even in Watches, interactive tools use your operator permissions. This does not change what the assistant may do independently. The assistant stage, team assignments, approvals and explicit skill activation remain separate. Discuss only and legacy Plan have no tools. Attachments are scoped to one conversation. A retry restores the same upload names. Confirmed turns retain their previews outside the temporary buffer of 20 recent uploads. If an unconfirmed file is missing, remove it and attach it again as a new message. A fresh session after interruption may require another upload. A budget-controlled assistant may offer only its configured model. The choice is checked again for each turn, and a denied choice leaves your message in the composer for review. Older runtimes retain their existing assistant policy.
 
 If a connection drops before confirmation, check the conversation first. Sending the unchanged message again reuses its ID, model and mode, even after a busy response. The selectors stay locked. Adding spaces or line breaks around the text does not create a new message. Editing the content starts a new turn when you send.

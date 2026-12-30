@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CliChildSpawnFn } from "./cli-child-spawn.js";
 import type { SwChangeDetail } from "./sw-change-reader.js";
-import { continueSwChange, swWhyNotResumable } from "./sw-continue.js";
+import { continueSwChange, swWhyNothingStarts, swWhyNotResumable } from "./sw-continue.js";
 
 const change = (over: Partial<SwChangeDetail> = {}): SwChangeDetail => ({ schema_version: 1, id: "a", next_step: "build", run_active: false, ...over });
 const listed = "worktree /p/w\nbranch refs/heads/change/a\n";
@@ -82,5 +82,14 @@ describe("what a guided change waits for", () => {
   it("says sw's own text for a stop it cannot answer", () => {
     const stop = change({ next_step: "stop", question: { answer_kind: "unavailable", unavailable: "Resolve the reported blocker." } });
     expect(swWhyNotResumable(stop)).toBe("Resolve the reported blocker.");
+  });
+});
+
+// @covers FR-01.04
+describe("after an answer", () => {
+  it("leaves a stop that stands now alone and says why", () => {
+    expect(swWhyNothingStarts(change({ next_step: "stop", reason: "Again", question: { answer_kind: "resume", question: "Again" } }))).toBe("Stopped: Again");
+    expect(swWhyNothingStarts(change({ next_step: "stop", question: { answer_kind: "decision" } }))).toBe("This change waits for your answer; give it in the Inbox.");
+    expect(swWhyNothingStarts(change({ next_step: "build" }))).toBeNull();
   });
 });

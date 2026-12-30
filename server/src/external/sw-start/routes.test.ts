@@ -14,7 +14,7 @@ function setup(over: Partial<SwStartRouterDeps> = {}) {
   });
   const add = vi.fn();
   const startRun = vi.fn(async () => ({ error: null as string | null }));
-  const app = createSwStartRouter({
+  const app = createSwStartRouter({ operatorGuard: (_c, next) => next(),
     getProjectById: (id) => (id === "p1" ? (project as never) : id === "old" ? ({ id, path: "/o" } as never) : undefined),
     spawn, startRun, adder: { add }, dataDir: "/data", hasEntry: () => true, ...over,
   });
@@ -99,7 +99,7 @@ describe("POST .../sw-changes/:changeId/continue", () => {
     const replace = vi.fn();
     const changes = { expire: vi.fn(), replace };
     const { add, startRun } = setup({ spawn, changes, ...over });
-    const app = createSwStartRouter({
+    const app = createSwStartRouter({ operatorGuard: (_c, next) => next(),
       getProjectById: () => project as never, spawn, startRun, adder: { add }, changes, dataDir: "/data", hasEntry: () => true, ...over,
     });
     const res = await app.request("/api/external/projects/p1/sw-changes/a-button/continue", { method: "POST" });
@@ -143,7 +143,7 @@ describe("POST .../sw-changes/:changeId/continue", () => {
   // @covers FR-01.01
   it("reads once when the first read fails", async () => {
     const spawn = vi.fn<CliChildSpawnFn>(async () => answer('{"step":"stop","reason":"No record"}', 2));
-    const app = createSwStartRouter({ getProjectById: () => project as never, spawn, dataDir: "/data", hasEntry: () => true });
+    const app = createSwStartRouter({ operatorGuard: (_c, next) => next(), getProjectById: () => project as never, spawn, dataDir: "/data", hasEntry: () => true });
     const res = await app.request("/api/external/projects/p1/sw-changes/a-button/continue", { method: "POST" });
     expect([res.status, await res.json()]).toEqual([409, { error: "No record" }]);
     expect(spawn).toHaveBeenCalledTimes(1);
@@ -158,7 +158,7 @@ describe("POST .../sw-changes/:changeId/continue", () => {
         ? answer("worktree /p/w\nbranch refs/heads/change/a-button\n")
         : answer(JSON.stringify({ ...change, run_active: false })),
     );
-    const app = createSwStartRouter({
+    const app = createSwStartRouter({ operatorGuard: (_c, next) => next(),
       getProjectById: () => project as never, spawn, startRun, adder: { add: vi.fn() },
       changes: { expire: vi.fn(), replace: vi.fn() }, dataDir: "/data", hasEntry: () => true,
     });
@@ -182,7 +182,7 @@ describe("POST .../sw-changes/:changeId/stop", () => {
         : answer(JSON.stringify({ ...change, ...current }));
     });
     const stops = { remember: vi.fn(), forget: vi.fn(), read: vi.fn() };
-    const app = createSwStartRouter({
+    const app = createSwStartRouter({ operatorGuard: (_c, next) => next(),
       getProjectById: () => project as never, spawn, stops, adder: { add: vi.fn() },
       changes: { expire: vi.fn(), replace: vi.fn() }, dataDir: "/data", hasEntry: () => true,
     });
@@ -223,7 +223,7 @@ describe("Stop run and Resume sent together", () => {
       if (command === "git") return answer("worktree /p/w\nbranch refs/heads/change/a-button\n");
       return args.includes("stop") ? answer('{"step": "stop-requested", "reason": "later"}') : answer(JSON.stringify({ ...change, run_active: true }));
     });
-    const router = createSwStartRouter({
+    const router = createSwStartRouter({ operatorGuard: (_c, next) => next(),
       getProjectById: () => project as never, spawn, adder: { add: vi.fn() },
       changes: { expire: vi.fn(), replace: vi.fn() }, dataDir: "/data", hasEntry: () => true,
     });
@@ -247,7 +247,7 @@ describe("a start from a finding, and a new change that cannot be read", () => {
       if (args.includes("start")) return refused ? answer('{"step": "stop", "reason": "Commit pending changes"}', 2) : answer("");
       return readable ? answer(JSON.stringify({ ...change, steps: [], reviews: [] })) : answer("broken", 1);
     });
-    const router = createSwStartRouter({
+    const router = createSwStartRouter({ operatorGuard: (_c, next) => next(),
       getProjectById: () => project as never, spawn, startRun: async () => ({ error: null }), links, unread, refresher: { refresh },
       adder: { add: vi.fn() }, dataDir: "/data", hasEntry: () => true,
     });

@@ -49,6 +49,8 @@ export class ChatSession {
   readonly st = new SessionStatus(() => this.emit({ type: "status", meta: this.meta() }), () => this.now(), () => this.status === "running");
   private status: ChatStatus = "idle";
   private model: string | null = null;
+  private selectedModel = false;
+  get hasModelSelection(): boolean { return this.selectedModel; }
   private mode: ChatMode | null = null;
   private sessionId: string | null = null;
   private endedReason: ChatEndReason | undefined;
@@ -267,10 +269,17 @@ export class ChatSession {
    * Before a process exists: remember the mode / model the next start uses (AC-13) and tell the attached tabs (E-6).
    * While a start is under way the value would be lost, so it is refused like a change during a turn.
    */
+  applyDefaults(prefs: import("./chat-defaults.js").ChatDefaults): void {
+    if (!this.mode) this.storeStartValue("mode",prefs.mode);
+    if (!this.model && !this.selectedModel && prefs.model) this.storeStartValue("model",prefs.model);
+    if (prefs.unavailable && !this.getItem("chat-default-unavailable"))
+      this.add({kind:"notice",id:"chat-default-unavailable",level:"warn",text:"A configured chat default is unavailable. Check the model and mode before sending."});
+  }
+
   storeStartValue(kind: "mode" | "model", raw: string | null): void {
     if (this.status === "starting") throw new ChatRefusal("turn_running", `the ${kind} changes between turns`);
     if (kind === "mode") this.mode = ChatSession.checkMode(raw ?? "");
-    else this.model = raw === null ? null : ChatSession.checkModel(raw); // null clears the stored start model: the process starts without a model argument (E-17)
+    else { this.model = raw === null ? null : ChatSession.checkModel(raw); this.selectedModel = true; } // null clears the stored start model: the process starts without a model argument (E-17)
     this.emit({ type: "status", meta: this.meta() });
   }
 

@@ -29,7 +29,7 @@ function setup(over: { start?: () => ReturnType<typeof answer>; row?: object; ru
   });
   const remove = vi.fn(async () => {});
   const board = createSwBoardStore(dir);
-  const app = createSwStartRouter({
+  const app = createSwStartRouter({ operatorGuard: (_c, next) => next(),
     getProjectById: () => project as never, spawn, adder: { add: vi.fn() }, dataDir: dir, hasEntry: () => true, board,
     startRun: async () => ({ error: over.runError ?? null }),
     drafts: { get: () => ({ ...draft, ...over.row }) as never, remove },
@@ -39,6 +39,38 @@ function setup(over: { start?: () => ReturnType<typeof answer>; row?: object; ru
 }
 
 describe("launching a 2.0 draft", () => {
+  // @covers FR-01.01
+  it("starts no claimed draft, with or without the holder's token", async () => {
+    const claim = { claimToken: "invented-token", claimedBy: "invented-lead", claimedAt: new Date().toISOString() };
+    for (const extra of [{}, { claimToken: "invented-token" }]) {
+      const { post, spawn } = setup({ row: claim });
+      const res = await post({ draftTaskId: "t1", ...extra });
+      expect([res.status, await res.json()]).toEqual([409, { error: "This draft is claimed by invented-lead. It was not started." }]);
+      expect(spawn).not.toHaveBeenCalled();
+    }
+  });
+
+  // @covers FR-01.01
+  it("refuses a saved draft whose board fields are over the limits", async () => {
+    const { post, spawn } = setup({ row: { domain: "a".repeat(201) } });
+    const res = await post({ draftTaskId: "t1" });
+    expect([res.status, await res.json()]).toEqual([400, { error: "The area is too long: at most 200 characters." }]);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.01
+  it.each([
+    [{ domain: "a".repeat(201) }, "The area is too long: at most 200 characters."],
+    [{ tags: ["a".repeat(101)] }, "A tag is too long: at most 100 characters."],
+    [{ tags: Array.from({ length: 33 }, (_, i) => `t${i}`) }, "Too many tags: at most 32."],
+    [{ blockedBy: Array.from({ length: 33 }, (_, i) => `t${i}`) }, 'Too many "blocked by" entries: at most 32.'],
+  ])("refuses board fields over the limits before anything runs", async (board, error) => {
+    const { post, spawn } = setup();
+    const res = await post({ title: "A button", description: "", client: "codex", mode: "guided", board });
+    expect([res.status, await res.json()]).toEqual([400, { error }]);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
   // @covers FR-01.01
   it("starts what is saved, keeps its board fields under the change and deletes the draft", async () => {
     const { post, spawn, remove, board } = setup();

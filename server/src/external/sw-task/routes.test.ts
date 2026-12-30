@@ -27,7 +27,7 @@ function app(
     },
     peek: (_p: string, id: string) => (read.has(id) ? { body: read.get(id) ?? null } : null),
   } as unknown as SwDocuments;
-  const router = createSwTaskRouter({
+  const router = createSwTaskRouter({ operatorGuard: (_c, next) => next(),
     getProjectById: (id) =>
       id === "p1" || id === "old"
         ? { id, name: id, path: "/p", settings: { shipwrightVersion: id === "p1" ? "2.0" : "1.0" } }

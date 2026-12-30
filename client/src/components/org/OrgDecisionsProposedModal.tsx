@@ -29,7 +29,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, BookOpen, CheckCircle2, FileQuestion, Inbox, Loader2 } from "lucide-react";
+import { AlertCircle, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, FileQuestion, Inbox, Loader2 } from "lucide-react";
 
 import { fetchProposedDecisions, type ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import { fetchPendingLearnings, PENDING_LEARNINGS_KEY } from "../../lib/pendingLearningsApi";
@@ -84,24 +84,64 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
   const digests = useMemo(() => allEntries.map((e) => blockDigest(e.block)), [allEntries]);
   // Rows present when the window first loaded are the ones the operator opened; a row that shows up later (a new or
   // rewritten proposal, e.g. under a fresh timestamp) must be read and acknowledged before it can be decided.
-  const baseline = useRef<Set<string> | null>(null);
+  const baseline = useRef<Map<string,string> | null>(null);
   useEffect(() => {
     if (!open) baseline.current = null;
   }, [open]);
-  if (baseline.current === null && data !== undefined) baseline.current = new Set(keys);
-  const rows = allEntries.map((entry, i) => ({ entry, key: keys[i], status: statusFor(keys[i], entry, digests[i]), appeared: baseline.current !== null && !baseline.current.has(keys[i]) }));
+  if (open && baseline.current === null && data !== undefined) baseline.current = new Map(keys.map((key,index)=>[key,digests[index]]));
+  const rows = allEntries.map((entry, i) => ({ entry, key: keys[i], status: statusFor(keys[i], entry, digests[i]), appeared: baseline.current !== null && baseline.current.get(keys[i]) !== digests[i] }));
   const visibleRows = rows.filter(r => r.status.kind !== "rejected" && (!assistantId || r.entry.leadId === assistantId));
   const liveDigest = new Map(rows.map((r, i) => [r.key, digests[i]]));
   // A settled entry the server has already dropped from its list (the common case) stays pinned here; one still
   // present with the SAME version is already covered by its live row, so it is excluded to avoid rendering it twice.
   const settledExtras = Object.values(settled).filter(s => liveDigest.get(s.key) !== s.digest && (!assistantId || s.entry.leadId === assistantId));
 
-  const [expanded, setExpanded] = useState(false);
+  const [selectedReview, setSelectedReview] = useState<string>();
+  const [visited, setVisited] = useState<Set<string>>(new Set());
+  useEffect(() => setSelectedReview(undefined), [preferredKind]);
   const orderedRows = inline && preferredKind ? [...visibleRows].sort((left,right)=>{
     const preferred=(entry:ProposedDecisionEntry)=>(pluginReviewOf(entry)!==null)===(preferredKind==="plugin");
     return Number(preferred(right.entry))-Number(preferred(left.entry));
   }) : visibleRows;
-  const shownRows = inline && !expanded ? orderedRows.slice(0,1) : orderedRows;
+  // Keep a visited row mounted while paging so its note, editor and reject confirmation
+  // survive navigation. Live selections retain their row identity across reorders and rewrites;
+  // a receipt of an older version has a separate identity whenever that row is live again.
+  const unorderedReviewRows = [
+    ...orderedRows.map(row => ({ ...row, reviewId: row.key })),
+    ...settledExtras.map(row => ({ ...row, appeared: false, reviewId: liveDigest.has(row.key) ? row.key + "|settled|" + row.digest : row.key })),
+  ];
+  const order = useRef<{kind: typeof preferredKind; ids: string[]}>({kind:preferredKind, ids:[]});
+  if (order.current.kind !== preferredKind) order.current = {kind:preferredKind, ids:[]};
+  const available = new Set(unorderedReviewRows.map(row=>row.reviewId));
+  const known = new Set(order.current.ids);
+  order.current.ids = [...order.current.ids, ...unorderedReviewRows.filter(row=>!known.has(row.reviewId)).map(row=>row.reviewId)];
+  const previousIndex = selectedReview === undefined ? -1 : order.current.ids.indexOf(selectedReview);
+  // Keep removed identities in the local order until the review closes. A rejection
+  // can then advance to the next surviving row even across multiple renders.
+  const fallbackId = previousIndex < 0 ? undefined :
+    order.current.ids.slice(previousIndex + 1).find(id=>available.has(id)) ??
+    order.current.ids.slice(0, previousIndex).reverse().find(id=>available.has(id));
+  const position = new Map(order.current.ids.map((id,index)=>[id,index]));
+  const reviewRows = [...unorderedReviewRows].sort((left,right)=>position.get(left.reviewId)!-position.get(right.reviewId)!);
+  const activeId = selectedReview && available.has(selectedReview) ? selectedReview : fallbackId;
+  const reviewIndex = Math.max(0, reviewRows.findIndex(row => row.reviewId === activeId));
+  const currentReview = reviewRows[reviewIndex];
+  const currentReviewId = currentReview?.reviewId;
+  useEffect(() => {
+    if (inline && currentReviewId && selectedReview !== currentReviewId) setSelectedReview(currentReviewId);
+  }, [inline, currentReviewId, selectedReview]);
+  const remaining = visibleRows.filter(row => row.status.kind !== "done" && row.status.kind !== "resolved-elsewhere").length;
+  const nextIndex = reviewIndex + 1;
+  function selectReview(index: number) {
+    const next = reviewRows[index];
+    if (!next) return;
+    setVisited(previous => new Set([...previous, ...(currentReview ? [currentReview.reviewId] : []), next.reviewId]));
+    setSelectedReview(next.reviewId);
+  }
+  const shownRows = inline ? orderedRows.filter(row => {
+    const id = row.key;
+    return id === currentReview?.reviewId || visited.has(id);
+  }) : orderedRows;
   const hasPluginReview = learningOnly && (visibleRows.some(({ entry }) => pluginReviewOf(entry) !== null)
     || settledExtras.some(({ entry }) => pluginReviewOf(entry) !== null));
   const content = (
@@ -143,12 +183,13 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
                     appeared={appeared}
                     compactLearning={learningOnly}
                     profileReview={inline}
-                    onCountersign={(line, note) => void handleCountersign(key, entry, line, note)}
-                    onReject={(reason) => void handleReject(key, entry, reason)}
+                    hidden={inline && currentReview?.reviewId !== key}
+                    onCountersign={(line, note) => { if (inline) selectReview(reviewIndex); void handleCountersign(key, entry, line, note); }}
+                    onReject={(reason) => { if (inline) selectReview(reviewIndex); void handleReject(key, entry, reason); }}
                     isRepeat={isRepeat(entry)}
                   />
                 ))}
-                {settledExtras.map((s) => (
+                {settledExtras.filter(s => { const id = liveDigest.has(s.key) ? s.key + "|settled|" + s.digest : s.key; return !inline || currentReview?.reviewId === id || visited.has(id); }).map((s) => (
                   <DecisionEntryRow
                     key={`settled|${s.key}|${s.digest}`}
                     rowKey={liveDigest.has(s.key) ? `${s.key}|settled` : s.key}
@@ -156,6 +197,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
                     status={s.status}
                     compactLearning={learningOnly}
                     profileReview={inline}
+                    hidden={inline && currentReview?.reviewId !== (liveDigest.has(s.key) ? s.key + "|settled|" + s.digest : s.key)}
                     onCountersign={() => {}}
                     onReject={() => {}}
                     isRepeat={false}
@@ -163,7 +205,11 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
                 ))}
               </ul>
             )}
-            {inline && visibleRows.length > 1 && <button type="button" className="assistant-extra-decisions btn-outline btn-row-level" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded ? "Show first proposal" : `Show ${visibleRows.length - 1} more proposals`}</button>}
+            {inline && reviewRows.length > 1 && <nav className="learning-review-pagination" aria-label="Review proposals">
+              <button type="button" aria-label="Previous proposal" disabled={reviewIndex === 0} onClick={() => selectReview(reviewIndex - 1)}><ChevronLeft size={18} aria-hidden="true"/></button>
+              <span role="status">{currentReview?.status.kind === "done" ? remaining + " left to review" : (reviewIndex + 1) + " of " + reviewRows.length}</span>
+              <button type="button" aria-label="Next proposal" disabled={nextIndex >= reviewRows.length} onClick={() => selectReview(nextIndex)}><ChevronRight size={18} aria-hidden="true"/></button>
+            </nav>}
           </div>
   );
   if (inline) return <section className="org-panel profile-learning-review" aria-label="Review learnings">

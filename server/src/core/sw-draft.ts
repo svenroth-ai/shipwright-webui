@@ -4,6 +4,7 @@
  * goes through `sw start` (external/sw-start); the 1.0 launch refuses it.
  */
 import { isSwProject, type SwProject } from "./sw-board.js";
+import { swBoardFieldsRefusal } from "./sw-board-store.js";
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import { isNeverStarted } from "./task-editability.js";
 
@@ -21,4 +22,9 @@ export function applySwDraftFields(task: ExternalTask, body: { autonomy?: unknow
   if (!isSwDraft(task, project)) return;
   if (body.autonomy === "guided" || body.autonomy === "autonomous") task.autonomy = body.autonomy;
   delete task.complexityHint;
+}
+
+/** Why tags, area or "blocked by" sent for a task of a 2.0 project are refused; a 1.0 task keeps today's rules. */
+export function swBoardRefusalFor(project: SwDraftProject, source: unknown): string | null {
+  return project && isSwProject(project as SwProject) ? swBoardFieldsRefusal(source) : null;
 }

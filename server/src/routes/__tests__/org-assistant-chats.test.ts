@@ -50,7 +50,7 @@ function fixture() {
     if(req.action==="begin"){
       if((req.options as {model?:string})?.model==="claude-revoked")
         return {kind:"refused",exit:"denied",reply:{contractVersion:2,ok:false,command:"assistant chat",error:{code:"denied",message:"Restricted",reason:"assistant-options-refused"}}};
-      const turn:Turn={turnId:String(req.turnId),text:String(req.text),status:"running",at};
+      const turn:Turn={...(req.images ? {images:req.images as string[]} : {}),turnId:String(req.turnId),text:String(req.text),status:"running",at};
       const conversation=summary((data?.conversation.revision??0)+1,"running");
       const nextLaunch={...launch,...(req.options as object),resume:!!data,sessionCostUsd:data?.sessionCostUsd??0};
       data={conversation,turns:[...(data?.turns??[]),turn],contextHistory:[],work:[],targets:["writer"],sessionId,cwd,policyHash:launch.policyHash,sessionCostUsd:nextLaunch.sessionCostUsd,stale:false};
@@ -116,6 +116,106 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect((await f.post({action:"archive",conversationId:f.id,revision:4,archived:true})).status).toBe(200);
     expect(f.manager.isLive(key)).toBe(false);expect(f.fake.tasks.size).toBe(1);expect(f.fake.launched).toEqual([]);att();
   });
+  it.each(["default","auto","acceptEdits","plan"] as const)("uses normal %s permissions and checks current access on approval",async mode=>{
+    const f=fixture(), key=await f.runtime.bind(f.id,f.scope);
+    Object.assign(f.launch,{tools:"native",maxUsd:mode==="auto" ? null : 0.5});
+    const att=await f.manager.attachWhenReady(key,()=>undefined);
+    const model="claude-sonnet-5-6";
+    const frame={type:"send" as const,clientId:randomUUID(),text:"Review",assistantOptions:{model,mode}};
+    expect(await f.manager.handle(key,frame,att.session)).toBeNull();
+    const args=f.fake.calls[0].argv;
+    expect(args).toEqual(expect.arrayContaining(["--permission-prompt-tool","stdio","--append-system-prompt-file"]));
+    expect(args.includes("--max-budget-usd")).toBe(mode!=="auto");
+    for(const flag of ["--tools","--max-turns","--disallowedTools","--strict-mcp-config","--setting-sources","--settings","--safe-mode","--restricted","--disable-slash-commands","--dangerously-skip-permissions"])
+      expect(args).not.toContain(flag);
+    const child=f.fake.children[0];
+    child.line(initLine({model,permissionMode:mode,session_id:f.launch.sessionId,tools:["Bash","mcp__fixture__sample"]}));
+    const ask=(id:string)=>child.line({type:"control_request",request_id:id,request:{subtype:"can_use_tool",tool_name:"mcp__fixture__sample",input:{value:1}}});
+    ask("one");
+    const decide=(id:string,decision:"allow"|"deny")=>f.manager.handle(key,{type:"permission",id:"req:"+id,decision},att.session);
+    expect(await decide("one","allow")).toBeNull();
+    expect(await decide("one","allow")).not.toBeNull();
+    ask("two");
+    f.fake.state.trusted=false;
+    expect(await decide("two","allow")).toMatchObject({code:"session_ended"});
+    f.fake.state.trusted=true;
+    f.setData({...f.read()!,stale:true});
+    expect(await decide("two","allow")).toMatchObject({code:"session_ended"});
+    expect(await decide("two","deny")).toBeNull();
+    expect(child.sentAll.filter(frame=>frame.type==="control_response")).toHaveLength(2);
+    att();
+  });
+
+  it.each(["old cli","revoked trust"] as const)("refuses unsafe native starts or warm reuse after %s",async reason=>{
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope);
+    Object.assign(f.launch,{tools:"native",maxUsd:null});
+    const att=await f.manager.attachWhenReady(key,()=>undefined);
+    const model="claude-sonnet-5-6";
+    const send=()=>f.manager.handle(key,{type:"send",clientId:randomUUID(),text:"Hello",assistantOptions:{model,mode:"auto"}},att.session);
+    if(reason==="old cli"){
+      f.fake.state.cli={ok:true,file:"claude",prefix:[],version:{raw:"2.0.1",parsed:{major:2,minor:0,patch:1}} as never};
+      expect(await send()).toMatchObject({code:"chat_cli_unsupported"});
+      expect(f.fake.children).toHaveLength(0);
+    } else {
+      expect(await send()).toBeNull();
+      const child=f.fake.children[0];
+      child.line(initLine({model,permissionMode:"auto",session_id:f.launch.sessionId}));
+      child.line(resultLine({result:"Ready",total_cost_usd:1}));
+      await vi.waitFor(()=>expect(att.session.meta().status).toBe("idle"));
+      f.fake.state.trusted=false;
+      expect(await send()).toMatchObject({code:"folder_not_trusted"});
+      expect(child.sent).toHaveLength(1);
+    }
+    att();
+  });
+
+  it("accepts only a confirmed exit from Plan and does not reuse that child for another Plan turn",async()=>{
+    const f=fixture(), key=await f.runtime.bind(f.id,f.scope);
+    Object.assign(f.launch,{tools:"native",maxUsd:null});
+    const att=await f.manager.attachWhenReady(key,()=>undefined);
+    const model="claude-sonnet-5-6";
+    const send=()=>f.manager.handle(key,{type:"send",clientId:randomUUID(),text:"Draft",assistantOptions:{model,mode:"plan"}},att.session);
+    expect(await send()).toBeNull();
+    const child=f.fake.children[0];
+    child.line(initLine({model,permissionMode:"plan",session_id:f.launch.sessionId}));
+    child.line({type:"control_request",request_id:"finish",request:{subtype:"can_use_tool",tool_name:"ExitPlanMode",input:{plan:"Proceed"}}});
+    expect(await f.manager.handle(key,{type:"plan",id:"req:finish",decision:"approve"},att.session)).toBeNull();
+    child.line({type:"system",subtype:"status",permissionMode:"default"});
+    child.line(resultLine({result:"Done",total_cost_usd:1.25}));
+    await vi.waitFor(()=>expect(att.session.meta().status).toBe("idle"));
+    expect(await send()).toBeNull();
+    expect(f.fake.children).toHaveLength(2);
+    att();
+  });
+
+  it("pins each uploaded image to its bound conversation and restores its preview",async()=>{
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope);
+    Object.assign(f.launch,{tools:"native",maxUsd:null});
+    const att=await f.manager.attachWhenReady(key,()=>undefined);
+    const prefix="/api/org/assistant-chats/"+f.id;
+    const form=new FormData();
+    form.set("image",new File([Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,13])],"fixture.png",{type:"image/png"}));
+    const res=await f.app.request(prefix+"/paste-image",{method:"POST",headers:{host:"127.0.0.1","content-length":"500"},body:form});
+    expect(res.status).toBe(200);
+    const {path:file}=await res.json() as {path:string};
+    const name=path.basename(file);
+    expect((await f.app.request(prefix+"/image/"+name,{headers})).status).toBe(200);
+    const other=await f.runtime.bind(randomUUID(),f.scope);
+    const options={model:"claude-sonnet-5-6",mode:"default" as const};
+    await expect(f.runtime.begin(other,randomUUID(),"Inspect",undefined,options,[file])).rejects.toMatchObject({code:"image_not_allowed"});
+    expect(await f.manager.handle(key,{type:"send",clientId:randomUUID(),text:"Inspect",assistantOptions:options,images:[file]},att.session)).toBeNull();
+    expect(f.read()?.turns[0].images).toEqual([name]);
+    expect(file).toBe(name);
+    expect(f.fake.calls[0].argv).toContain("--add-dir");
+    for(let i=0;i<21;i++) {
+      const upload=await f.app.request(prefix+"/paste-image",{method:"POST",headers:{host:"127.0.0.1","content-length":"500"},body:form});
+      expect(upload.status).toBe(200);
+    }
+    expect((await f.app.request(prefix+"/image/"+name,{headers})).status).toBe(200);
+    expect(JSON.stringify(f.fake.children[0].sent)).toContain(name);
+    att();
+  });
+
   it("projects only operator choices and replaces a warm child before a changed selection",async()=>{
     const f=fixture(), key=await f.runtime.bind(f.id,f.scope);
     const menu=await f.app.request("/api/org/assistant-chats/options/designer",{headers});
@@ -126,7 +226,7 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect((await f.app.request("/api/org/assistant-chats/options/missing",{headers})).status).toBe(503);
     const att=await f.manager.attachWhenReady(key,()=>undefined);
     const message=(options:object)=>parseClientFrame(JSON.stringify({type:"send",clientId:randomUUID(),text:"Review",assistantOptions:options}));
-    for (const bad of [{model,mode:"auto"},{model:"--injected",mode:"plan"},{model,mode:"plan",tools:["Read"]}])
+    for (const bad of [{model,mode:"bypassPermissions"},{model:"--injected",mode:"plan"},{model,mode:"plan",tools:["Read"]}])
       expect(()=>message(bad)).toThrow();
     const send=(mode:string)=>f.manager.handle(key,message({model,mode}),att.session);
     expect(await f.manager.handle(key,message({model:"claude-revoked",mode:"plan"}),att.session)).toMatchObject({code:"assistant_options_refused"});

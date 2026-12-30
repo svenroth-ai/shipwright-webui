@@ -63,7 +63,7 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   const bounds = await dialog.boundingBox();
   expect(bounds?.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.goto("/org/assistants/" + leadId);
-  await page.getByRole("radio",{name:"Learning",exact:true}).click();
+  await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
   const sources = page.getByTestId("assistant-observation-sources");
   await sources.locator(":scope > summary").click();
   await expect(sources.getByText("Scan completed")).toBeVisible();
@@ -212,7 +212,7 @@ for (const width of [390, 820, 1180, 1440]) {
         return route.fulfill({ json: { ...access, people } });
       });
       await page.goto("/org/assistants/" + leadId);
-      await page.getByRole("radio", {name:"Learning",exact:true}).click();
+      await page.getByRole("radio", {name:/^Learning(?: \(\d+ new\))?$/}).click();
       const scope = page.getByTestId("assistant-observation-access");
       const messages = page.getByTestId("assistant-communication");
       await scope.getByText("Manage observation access").click();

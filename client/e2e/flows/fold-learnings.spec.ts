@@ -124,7 +124,7 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
       await route.fulfill({ status: 412, json: { error: "conflict", current: { lines: lines.map((text, i) => ({ line: i + 1, text, hash: hashOf(i + 1), folded: false, valid: true })), unfolded: lines.length, listHash: "0123456789abcdef" } } });
     });
     await page.goto("/org/assistants/planner");
-    await page.getByRole("radio", { name: "Learning", exact: true }).click();
+    await page.getByRole("radio", { name:/^Learning(?: \(\d+ new\))?$/ }).click();
     await page.locator(".assistant-confirmed-detail > summary").click();
     await page.getByTestId("assistant-learned-edit-2").click();
     await page.getByTestId("assistant-learned-edit-input-2").fill("short hooks win clearly");

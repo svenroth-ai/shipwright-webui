@@ -129,25 +129,19 @@ export interface PruneResult {
  * syscall is ~50-100 ms; with a 20-deep `keepLast` window this could
  * dominate the paste roundtrip on its own.
  */
-export async function pruneKeepLastN(dir: string, n: number): Promise<PruneResult> {
+export async function pruneKeepLastN(dir: string, n: number, retained?: ReadonlySet<string>): Promise<PruneResult> {
   let entries: string[];
   try {
     entries = await fs.readdir(dir);
   } catch {
     return { kept: [], deleted: [] };
   }
-  const candidates = entries.filter((e) => /^img-/.test(e));
+  const candidates = entries.filter((e) => /^img-/.test(e) && !retained?.has(e));
   if (candidates.length <= n) return { kept: candidates, deleted: [] };
 
   const enriched = await Promise.all(
     candidates.map(async (name) => {
-      let mtime = 0;
-      try {
-        const st = await fs.stat(path.join(dir, name));
-        mtime = st.mtimeMs;
-      } catch {
-        mtime = 0;
-      }
+      const mtime = await fs.stat(path.join(dir, name)).then(st => st.mtimeMs, () => 0);
       return { name, ts: parseFilenameTimestamp(name), mtime };
     }),
   );
@@ -181,6 +175,8 @@ export interface SaveOpts {
   bytes: Uint8Array;
   /** Configurable retention; default 20 per task.cwd. */
   keepLast: number;
+  /** Durable conversation attachments are outside the temporary paste buffer. */
+  retained?: ReadonlySet<string>;
   /** Standalone project: store under `<centralDir>/pastes`, never in cwd. */
   centralDir?: string;
 }
@@ -259,7 +255,7 @@ export async function savePastedImage(opts: SaveOpts): Promise<SaveResult> {
   // accepts the legacy `.claude-pastes/` OR the `.shipwright-webui/` line.
   // A central paste dir never suggests touching the repo's .gitignore.
   const [prune, gitignoreSuggestion] = await Promise.all([
-    pruneKeepLastN(realDirGuard.absolute, keepLast),
+    pruneKeepLastN(realDirGuard.absolute, keepLast, opts.retained),
     (async () => {
       try {
         if (centralDir) return false;

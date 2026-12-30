@@ -6,9 +6,11 @@
  * through Leadwright's CLI (`state create`) and writes no charter.
  */
 import { useReducer, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
-import { readCreatorSetup,saveCreatorSetup,type AssistantCreatorSetup } from "../../../lib/skillCreatorApi";
+import { listCreatorDrafts,readCreatorSetup,saveCreatorSetup,type AssistantCreatorSetup } from "../../../lib/skillCreatorApi";
+import { assistantChatId } from "../../../lib/assistantChatApi";
+import { ApiError } from "../../../lib/externalApi";
 import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
 import { useOrgChart } from "../../../hooks/useOrgChart";
 import { daemonStatusLabel, useDaemonStatus } from "../../org/OrgDaemonControls";
@@ -26,9 +28,10 @@ import { INITIAL_STATE, assistantWizardReducer, deriveRows } from "./assistantWi
 import { useCreateAssistant } from "./useAssistantWizardQueries";
 import "./assistant-wizard.css";
 
-export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId, resumeLegacy = false }: { firstAssistant?: boolean; onWatcherMode?: (watcher: boolean) => void; draftId?:string;resumeLegacy?:boolean }) {
+export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId, resumeLegacy = false, startScopedCreator = false }: { firstAssistant?: boolean; onWatcherMode?: (watcher: boolean) => void; draftId?:string;resumeLegacy?:boolean;startScopedCreator?:boolean }) {
   const [state, dispatch] = useReducer(assistantWizardReducer, draftId || resumeLegacy ? {...INITIAL_STATE,step:1} : INITIAL_STATE);
   const navigate=useNavigate();
+  const {state: origin}=useLocation();
   const setup=useQuery({queryKey:["assistant-creator-setup",draftId],queryFn:()=>readCreatorSetup(draftId!),enabled:!!draftId,retry:false});
   const [sources, setSources] = useState(NO_OBSERVATION);
   const queryClient = useQueryClient();
@@ -50,6 +53,19 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
   const a = state.answers;
   const [watcher, setWatcher] = useState(false);
   const [creator, setCreator] = useState<{ base?: string } | null>(draftId||resumeLegacy?{}:null);
+
+  function startLegacyCreator() {
+    setCreator({});
+    dispatch({ t:"set", patch:{ purpose:"Create a new skill" } });
+    dispatch({ t:"next" });
+  }
+  const startCreator = useMutation({
+    mutationFn: async () => {
+      const result = await listCreatorDrafts();
+      if (!Array.isArray(result.drafts)) throw new Error("Invalid creator catalogue");
+      return result;
+    },
+  });
 
   function applySetup(value:AssistantCreatorSetup, restoreSkill=true) {
     // The ordinary wizard still validates the selected skill, stage, roots and budget.
@@ -104,20 +120,38 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
   let body: React.ReactNode;
   switch (state.step) {
     case 0:
-      body = <PurposeStep start={mode => {
+      body = <PurposeStep starting={startCreator.isPending} startError={startCreator.isError} start={mode => {
         if (mode === "watcher") {
           setWatcher(true);
           onWatcherMode?.(true);
           return;
         }
-        setCreator(mode === "new" ? {} : null);
-        dispatch({ t: "set", patch: { purpose: mode === "new" ? "Create a new skill" : "Use an existing skill" } });
+        if (mode === "new") {
+          if (startScopedCreator) {
+            // A lazy destination can leave the wizard mounted after browser history has
+            // already moved. Only the exact history entry that requested this read may open a draft.
+            const address = window.location.href;
+            const historyKey = window.history.state?.key;
+            const stillHere = () => window.location.href === address && window.history.state?.key === historyKey;
+            startCreator.mutate(undefined, {
+              onSuccess: () => {
+                if (stillHere()) navigate("/org/new-lead?draft="+assistantChatId(), {replace:true,state:{from:"/org/new-lead"}});
+              },
+              onError: error => {
+                if (stillHere() && error instanceof ApiError && error.code === "creator_drafts_unsupported") startLegacyCreator();
+              },
+            });
+          } else startLegacyCreator();
+          return;
+        }
+        setCreator(null);
+        dispatch({ t: "set", patch: { purpose: "Use an existing skill" } });
         dispatch({ t: "next" });
       }} />;
       break;
     case 1:
       body = creator ? <CreatorChat base={creator.base} draftId={draftId} assistantSetup={!!draftId} onContinueSetup={applySetup}
-        back={() => { if(draftId) navigate("/chat"); else if (creator.base) setCreator(null); else dispatch({ t: "back" }); }}
+        back={() => { if(draftId) navigate(origin?.from === "/org/new-lead" ? "/org/new-lead" : "/chat", {replace:true}); else if (creator.base) setCreator(null); else dispatch({ t: "back" }); }}
         useSkill={(folder, intent) => {
           if(setup.data?.setup) applySetup(setup.data.setup,false);
           dispatch({ t: "pickSkill", choice: { kind: "folder", folder } });

@@ -135,7 +135,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     const summary = await screen.findByTestId("assistant-job-summary");
     expect(await within(summary).findByText("Plan the week.")).toBeVisible();
     expect(screen.getByTestId("assistant-job")).not.toBeVisible();
-    fireEvent.click(screen.getByRole("radio",{name:"Learning"}));
+    fireEvent.click(screen.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}));
     expect(screen.getByText("Watch for accessible form labels.")).toBeVisible();
     fireEvent.click(screen.getByText("Create skill from learnings", {exact:true}));
     expect(screen.getByTestId("assistant-learned")).toBeVisible();
