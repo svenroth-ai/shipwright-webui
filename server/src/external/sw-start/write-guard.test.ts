@@ -14,6 +14,7 @@ const WRITES = [
   "/api/external/projects/p1/sw-changes",
   "/api/external/projects/p1/sw-changes/a-button/continue",
   "/api/external/projects/p1/sw-changes/a-button/stop",
+  "/api/external/projects/p1/sw-campaigns/first/start",
 ];
 
 function setup(env: Record<string, string>) {

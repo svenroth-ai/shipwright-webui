@@ -5,7 +5,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { initLine } from "./chat-fake-child.js";
 import { ChatLiveRecord, liveRecordFile } from "./chat-live-record.js";
@@ -15,6 +15,8 @@ import { harness, sendAs } from "./chat-test-deps.js";
 const file = () => liveRecordFile(mkdtempSync(path.join(os.tmpdir(), "chat-live-")), 3847);
 const on = { wish: true, mode: "default", model: null, pid: null, procStart: null, exits: 0 };
 const chatsOf = (at: string) => new ChatLiveRecord(at).snapshot().chats;
+
+afterEach(() => { vi.useRealTimers(); });
 
 function setup(graceMs = 20) {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -96,9 +98,14 @@ describe("what the manager writes", () => {
     const s = setup(40);
     await s.say();
     s.h.children[0]!.line(initLine());
+    // The grace runs on a fake clock: reading the file takes longer than the grace on a loaded host.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     s.h.children[0]!.emitExit(1);
-    expect(Object.keys(await s.stored())).toEqual(["t1"]);
-    await new Promise((r) => setTimeout(r, 80));
+    await vi.advanceTimersByTimeAsync(39);
+    expect(Object.keys(s.record.snapshot().chats)).toEqual(["t1"]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(s.record.snapshot().chats).toEqual({});
+    vi.useRealTimers(); // the file is read on real time
     expect(await s.stored()).toEqual({});
   });
 
