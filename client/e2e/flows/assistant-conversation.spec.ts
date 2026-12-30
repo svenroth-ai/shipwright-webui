@@ -34,13 +34,13 @@ for(const [width,height] of sizes){
    await page.route("**/api/org/skill-creator",route=>route.fulfill({json:{drafts:[]}}));
    await page.route("**/api/settings/dictation",route=>route.fulfill({json:{data:{settings:{enabled:true,provider:"local",model:"turbo",inputLanguage:"de",outputLanguage:"de-CH",mode:"verbatim",instructions:"",terms:[],corrections:[]},ready:true,revision:"synthetic",issue:null}}}));
    const sent:unknown[]=[];
-   await page.route("**/api/org/assistant-chats/options/designer",route=>route.fulfill({json:{models:["claude-sonnet-5-5","claude-haiku-5-5"],modes:["dontAsk","plan"],defaultModel:"claude-sonnet-5-5",defaultMode:"dontAsk"}}));
+   await page.route("**/api/org/assistant-chats/options/designer",route=>route.fulfill({json:{models:["claude-sonnet-5-6","claude-opus-5-6","claude-haiku-5-5"],modes:["dontAsk","plan"],defaultModel:"claude-sonnet-5-6",defaultMode:"dontAsk"}}));
    await page.routeWebSocket("**/api/org/assistant-chats/*/ws*",socket=>{
     socket.send(JSON.stringify({type:"snapshot",seq:1,meta:{taskId:id,status:"idle",model:null,mode:null,sessionId:null,unknownLines:0},items:[{kind:"user",id:"user",text:history[0].text,ts:Date.parse(at)},{kind:"assistant_text",id:"answer",text:history[0].reply,done:true}]}));
     socket.onMessage(message=>{
       const frame=JSON.parse(String(message));
       if(frame.type==="ping")socket.send(JSON.stringify({type:"pong"}));
-      if(frame.type==="send"){sent.push(frame);socket.send(JSON.stringify({type:"item_added",seq:2,item:{kind:"user",id:frame.clientId,clientId:frame.clientId,text:frame.text,ts:Date.now()}}));}
+      if(frame.type==="send"){sent.push(frame);if(sent.length===1)return;socket.send(JSON.stringify({type:"item_added",seq:2,item:{kind:"user",id:frame.clientId,clientId:frame.clientId,text:frame.text,ts:Date.now()}}));}
     });
    });
    await page.goto("/chat");
@@ -64,7 +64,7 @@ for(const [width,height] of sizes){
    await page.screenshot({path:testInfo.outputPath("chat.png"),fullPage:true});
    await page.getByTestId("chat-chip-model").click();
    await expect(page.getByTestId("chat-menu-model")).toBeVisible();
-   await expect(page.getByTestId("chat-menu-model-item")).toHaveCount(2);
+   await expect(page.getByTestId("chat-menu-model-item")).toHaveCount(3);
    await page.screenshot({path:testInfo.outputPath("model.png")});
    await page.getByRole("menuitem",{name:/Haiku/}).click();
    await page.getByTestId("chat-chip-mode").click();
@@ -75,7 +75,19 @@ for(const [width,height] of sizes){
    await page.getByRole("button",{name:"Send",exact:true}).click();
    await expect.poll(()=>sent.length).toBe(1);
    expect(sent[0]).toMatchObject({type:"send",assistantOptions:{model:"claude-haiku-5-5",mode:"plan"}});
-   await expect(page.getByRole("textbox",{name:"Message UX Designer"})).toHaveValue("");
+   // The first acknowledgement was lost. A reconnect and outer spaces preserve the same send.
+   await page.reload();
+   const input=page.getByRole("textbox",{name:"Message UX Designer"});
+   await expect(input).toHaveValue("Review the synthetic accessibility checklist.");
+   await input.fill(" Review the synthetic accessibility checklist.\n");
+   await expect(page.getByTestId("chat-chip-model")).toBeDisabled();
+   await expect(page.getByTestId("chat-chip-mode")).toBeDisabled();
+   await expect(page.getByRole("button",{name:"Send",exact:true})).toBeEnabled();
+   await page.screenshot({path:testInfo.outputPath("retry.png")});
+   await page.getByRole("button",{name:"Send",exact:true}).click();
+   await expect.poll(()=>sent.length).toBe(2);
+   expect(sent[1]).toEqual(sent[0]);
+   await expect(input).toHaveValue("");
    await page.reload();
    await expect(page.getByTestId("chat-chip-model")).toHaveAttribute("aria-label",/Haiku/);
    await expect(page.getByTestId("chat-chip-mode")).toHaveAttribute("aria-label",/Plan mode/);

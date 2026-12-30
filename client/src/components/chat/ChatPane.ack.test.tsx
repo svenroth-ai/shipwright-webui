@@ -54,7 +54,8 @@ describe("managed retries",()=>{
     expect(mode).toBeEnabled();
     expect(model).toHaveAccessibleName("Model: Haiku 5.5");
     expect(mode).toHaveAccessibleName("Permission mode: Plan mode");
-    edit("Review");
+    edit("  Review\n");
+    expect(model).toBeDisabled();
     expect(mode).toBeDisabled();
     expect(sent).toHaveLength(0);
     fireEvent.click(screen.getByTestId("chat-send"));

@@ -160,7 +160,9 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
 
   // The draft is exactly what an unconfirmed send submitted: sending it again reuses that send's id, so the server can drop a duplicate (D-1).
   const sentKeys = draft.attachments.filter((a) => a.path !== null).map((a) => a.key).join();
-  const unchanged = unconfirmed !== null && draft.text === unconfirmed.submitted.text && sentKeys === unconfirmed.submitted.keys.join();
+  // Managed retries compare the transmitted text. Surrounding whitespace never reaches the server.
+  const unchanged = unconfirmed !== null && sentKeys === unconfirmed.submitted.keys.join() &&
+    (managed ? draft.text.trim() === unconfirmed.submitted.text.trim() : draft.text === unconfirmed.submitted.text);
   // The server may still be receiving the unconfirmed message while a chat starts or a turn runs: wait instead of inviting a duplicate.
   const holdUnconfirmed = unchanged && (status === "starting" || status === "running");
 
