@@ -74,6 +74,8 @@ for (const [width, height, touch] of sizes) {
         return route.fallback();
       });
       await page.goto("/org/assistants/planner");
+      await page.getByRole("radio", {name:"Settings",exact:true}).click();
+      await page.getByRole("radio",{name:"Learning",exact:true}).click();
       const access = page.getByTestId("assistant-observation-access");
       const captureNarrow = async (action: Locator, name: string) => {
         if (width !== 390) return;
@@ -228,6 +230,7 @@ for (const [width, height, touch] of sizes) {
       });
       await page.goto("/org/assistants/planner");
       await expect(page.getByText("Learn how I review release notes.")).toBeVisible();
+      await page.getByRole("radio",{name:"Learning",exact:true}).click();
       await page.getByTestId("edit-focus").click();
       await expect(page.getByText(/Estimated cap of/)).toBeVisible();
       expect(calls).toBe(0);
@@ -241,6 +244,7 @@ for (const [width, height, touch] of sizes) {
       await page.screenshot({ path: info.outputPath("focus.png"), animations: "disabled" });
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
       expect(saves).toEqual([]);
+      await page.getByRole("radio",{name:"Learning",exact:true}).click();
       await page.getByTestId("edit-focus").click();
       await expect(page.getByLabel("New focus")).toHaveValue("Learn how I review release notes.");
       await page.route("**/api/org/leads/planner/refine-focus", route => route.fulfill({ status: 503, json: { error: "refinement_unavailable" } }), { times: 1 });
@@ -250,6 +254,7 @@ for (const [width, height, touch] of sizes) {
       await page.getByTestId("assistant-edit-save").click();
       await expect.poll(() => saves).toEqual([{ rev: 1, change: { watcherFocus: "Review customer benefits." } }]);
       expect(calls).toBe(2);
+      await page.getByRole("radio",{name:"Learning",exact:true}).click();
       await page.getByTestId("edit-focus").click();
       calls = 0;
       await page.getByRole("button", { name: "Help me refine" }).click();
@@ -290,6 +295,7 @@ for (const [width, height, touch] of sizes) {
         return route.fallback();
       });
       await page.goto("/org/assistants/planner");
+      await page.getByRole("radio",{name:"Settings",exact:true}).click();
       const panel = page.getByTestId("assistant-skill-overview");
       await expect(panel.getByText("Prepare clear release notes for the studio.")).toBeVisible();
       await expect(panel.getByText("Selected capabilities")).toBeVisible();
@@ -315,20 +321,22 @@ for (const [width, height, touch] of sizes) {
       }
       for (const id of ["assistant-settings", "assistant-observation-access", "assistant-doing-now", "assistant-waiting"]) {
         const section = page.getByTestId(id);
-        await expect(section).toHaveCSS("background-color", "rgba(53, 45, 37, 0.76)");
+        await expect(section).toHaveCSS("background-color", "rgb(248, 247, 244)");
         if (id === "assistant-waiting") {
           // Empty inbox status sits directly on the translucent panel, not in a button-shaped card.
           const empty = section.getByTestId("assistant-waiting-none");
           await expect(empty).toHaveText("All caught up");
           await expect(section.locator(".org-card")).toHaveCount(0);
           const foreground = await empty.evaluate(el => getComputedStyle(el).color);
-          expect(contrastRatio(foreground, "rgb(101, 95, 89)")).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(foreground, "rgb(248, 247, 244)")).toBeGreaterThanOrEqual(4.5);
         } else {
           await expect(section.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
         }
       }
       await expect(page.getByTestId("assistant-messages-error")).toHaveCount(0);
+      await page.getByRole("radio", {name:"Learning",exact:true}).click();
       await expect(page.getByTestId("assistant-learned-empty")).toBeVisible();
+      await page.getByRole("radio", {name:"Overview",exact:true}).click();
       await expect(page.getByTestId("assistant-observation-sources").getByText("Scan completed")).toHaveCount(2);
       await expect(panel.getByText("Never publish or deploy a release.")).not.toBeVisible();
       const purpose = panel.getByText("Prepare clear release notes for the studio.");

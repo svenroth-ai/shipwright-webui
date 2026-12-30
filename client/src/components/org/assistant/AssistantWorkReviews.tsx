@@ -9,9 +9,11 @@ import { ReviewRulesEditor } from "./ReviewRulesEditor";
 export function AssistantWorkReviews({
   view,
   processOutline,
+  onActivity,
 }: {
   view: AssistantPageView;
   processOutline?: string[];
+  onActivity?: () => void;
 }) {
   const chart = useOrgChart();
   const people = chart.data?.leads ?? {};
@@ -65,6 +67,7 @@ export function AssistantWorkReviews({
         work={snapshot}
         nameOf={nameOf}
         processOutline={processOutline}
+        onActivity={onActivity}
         finalLabel={finalLabel}
         onEditRules={() => setEditing(snapshot)}
       />

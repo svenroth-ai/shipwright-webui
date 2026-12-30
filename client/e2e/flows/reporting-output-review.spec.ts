@@ -101,6 +101,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         await route.fulfill({ json: { id: "development", rev: 2, changed: true } });
       });
       await page.goto("/org/assistants/development");
+      await page.getByRole("radio", {name:"Settings",exact:true}).click();
       const settings = page.getByTestId("assistant-settings");
       await settings.getByTestId("assistant-edit-reports-to").click();
       const editor = page.getByTestId("assistant-edit-dialog-reporting");

@@ -204,6 +204,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
           closeSync(fixtureFd);
         }
         await page.goto("/org");
+        await page.getByRole("radio", {name:"List",exact:true}).click();
         await expect(page.getByTestId("org-lead-list")).toBeVisible();
         await capture(page, "org", page.locator('[data-testid="org-activity-button"], [data-testid="org-inventory-link"], [data-testid="org-new-lead-button"]'));
         if (viewport === DESKTOP) {

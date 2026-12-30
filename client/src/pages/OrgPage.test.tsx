@@ -160,6 +160,7 @@ describe("OrgPage — presence-state branches", () => {
     mockedThreads.mockReturnValue(threadsQuery());
     renderPage();
     expect(screen.getByTestId("org-chart")).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", {name:"List"}));
     expect(screen.getByTestId("lead-card")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledTimes(2);
@@ -225,33 +226,21 @@ describe("OrgPage — presence-state branches", () => {
   });
 
   // @covers FR-01.71
-  it("renders chart -> shared docs -> lead list, in that fixed order, once present (AC-1)", async () => {
+  it("switches between chart, list and shared settings without duplicate team views", async () => {
     mockedPresence.mockReturnValue("present");
     mockedChart.mockReturnValue(chartQuery({ data: CHART, isSuccess: true }));
     mockedRoster.mockReturnValue(rosterQuery({ data: { leads: [LEAD] } }));
     mockedThreads.mockReturnValue(threadsQuery());
     renderPage();
-
-    await waitFor(() => expect(screen.getByTestId("org-lead-list")).toBeInTheDocument());
-    const chart = screen.getByTestId("org-chart");
-    const sharedDocs = screen.getByTestId("org-shared-docs");
-    const leadList = screen.getByTestId("org-lead-list");
-
-    // DOM order, not just presence — AC-1's block order is a promise, never
-    // a coincidence of how each block happens to render.
-    // eslint-disable-next-line no-bitwise
-    expect(chart.compareDocumentPosition(sharedDocs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // eslint-disable-next-line no-bitwise
-    expect(sharedDocs.compareDocumentPosition(leadList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByTestId("lead-card")).toHaveLength(1);
-    // The buttons sit on the dark title bar: their cluster flips the colour aliases to light values.
-    expect(screen.getByTestId("org-inventory-link").closest(".chrome-dark-controls")).not.toBeNull();
-    expect(screen.getByTestId("org-new-lead-button").closest(".chrome-dark-controls")).not.toBeNull();
-    expect(screen.getByTestId("org-inventory-link")).toHaveAttribute("href", "/org/inventory");
-    // WU 14B: the lead card's name opens that assistant's own page.
-    expect(screen.getByTestId("lead-page-link")).toHaveAttribute("href", "/org/assistants/acme-lead");
-    // WU 14A: the chart node is one link to the same page.
-    expect(screen.getByTestId("org-chart-node")).toHaveAttribute("href", "/org/assistants/acme-lead");
+    expect(await screen.findByTestId("org-chart")).toBeVisible();
+    expect(screen.queryByTestId("org-lead-list")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "List" }));
+    expect(await screen.findByTestId("org-lead-list")).toBeVisible();
+    expect(screen.queryByTestId("org-chart")).toBeNull();
+    expect(screen.queryByTestId("org-thread-list")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Shared settings" }));
+    expect(await screen.findByTestId("org-shared-docs")).toBeVisible();
+    expect(screen.queryByTestId("org-lead-list")).toBeNull();
   });
 
   it("opens the Activity modal on click when the roster has at least one lead", async () => {

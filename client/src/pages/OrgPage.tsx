@@ -18,9 +18,10 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { History, Moon, Plus } from "lucide-react";
 
+import { SegmentedControl } from "../components/common/SegmentedControl";
 import { PageHead } from "../components/common/PageHead";
 import { OrgChart } from "../components/org/OrgChart";
 import { OrgDaemonControls } from "../components/org/OrgDaemonControls";
@@ -42,6 +43,16 @@ import type { LeadsRosterResponse } from "../lib/orgApi";
 export default function OrgPage() {
   const presence = useOrgChartPresence();
   const [activityOpen, setActivityOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const section = params.get("tab");
+  const tab = section === "activity" || section === "shared" ? section : "team";
+  const teamView = params.get("view") === "list" ? "list" : "chart";
+  function setChoice(key: "tab" | "view", value: string) {
+    const updated = new URLSearchParams(params);
+    if (value === "team" || value === "chart") updated.delete(key);
+    else updated.set(key, value);
+    setParams(updated, { replace: true });
+  }
   const chart = useOrgChart(true, true);
   const { data: roster, error: rosterError, isFetching: rosterFetching, refetch: refetchRoster } = useOrgRoster(true);
   const { refetch: refetchChart } = chart;
@@ -108,8 +119,8 @@ export default function OrgPage() {
         actionsClassName="chrome-dark-controls"
         actions={
           <div className="flex items-center gap-2">
-            {phone ? null : activity("btn-outline btn-row-level")}
-            {phone ? null : lastNight("btn-outline btn-row-level")}
+            {phone || tab === "activity" ? null : activity("btn-outline btn-row-level")}
+            {phone || tab === "activity" ? null : lastNight("btn-outline btn-row-level")}
             {newAssistant}
           </div>
         }
@@ -123,7 +134,7 @@ export default function OrgPage() {
       )}
       <div className="org-ground flex-1 overflow-y-auto">
         <div className="page-container org-stack w-full">
-          {phone && present ? (
+          {phone && present && tab !== "activity" ? (
             <div className="org-phone-tools flex flex-wrap gap-2" data-testid="org-phone-tools">
               {activity("btn-outline btn-row-level")}
               {lastNight("btn-outline btn-row-level")}
@@ -141,10 +152,16 @@ export default function OrgPage() {
             <OrgLoadError testId="org-roster-error" label="Couldn't load your assistants" error={rosterError.message}
               retry={retry} retrying={retrying} />
           )}
-          {present && <OrgDaemonControls />}
+          {present && <SegmentedControl className="org-section-tabs" label="Organization sections" value={tab} onChange={value => setChoice("tab",value)} options={[{value:"team",label:"Team"},{value:"activity",label:"Activity"},{value:"shared",label:"Shared settings"}]} />}{present && tab === "team" && <OrgDaemonControls />}
           {present && !roster && !rosterError && !loading && <p className="org-note" role="status">Loading assistants…</p>}
-          {chart.data && <><OrgChart chart={chart.data} roster={roster?.leads ?? []} /><OrgArchivedList /><OrgSharedDocs /></>}
-          {roster && <OrgPageContent roster={roster} />}
+          {(present || roster) && tab === "team" && <>
+            {chart.data && roster && <SegmentedControl className="org-team-tabs" label="Team view" value={teamView} onChange={value => setChoice("view",value)} options={[{value:"chart",label:"Chart"},{value:"list",label:"List"}]} />}
+            {chart.data && (teamView === "chart" || !roster) && <OrgChart chart={chart.data} roster={roster?.leads ?? []} />}
+            {roster && (teamView === "list" || !chart.data) && <OrgPageContent roster={roster} />}
+            {chart.data && <OrgArchivedList />}
+          </>}
+          {present && tab === "activity" && <section className="org-panel" aria-label="Organization activity"><div className="org-card org-actions p-3">{activity("btn-secondary")}{lastNight("btn-secondary")}</div></section>}
+          {chart.data && tab === "shared" && <OrgSharedDocs />}
         </div>
       </div>
     </div>

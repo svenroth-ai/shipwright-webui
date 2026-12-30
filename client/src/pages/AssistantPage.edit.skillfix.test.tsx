@@ -33,6 +33,7 @@ describe("AssistantPage — the skill Edit (WU 9B, AS-14: a skill change always 
       "POST /api/org/leads/planner/settings/skill": { status: 200, body: { id: "planner", rev: 5, changed: true } },
     });
     renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
     fireEvent.click(await screen.findByTestId("assistant-skill-edit"));
     const dialog = await screen.findByTestId("assistant-edit-dialog-skill");
     expect(within(dialog).getByTestId("assistant-edit-save")).toBeDisabled();
@@ -59,6 +60,7 @@ describe("AssistantPage — the skill Edit (WU 9B, AS-14: a skill change always 
       "GET /api/org/assistants/skill-check": { status: 200, body: { skill: "content-writer", durationMs: 10, intent: { purpose: "Writes posts.", capabilities: [], scenarios: [], nonGoals: [] }, underControl: true, changedSinceControl: false } },
     });
     renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
     const checkOnce = async () => {
       fireEvent.click(await screen.findByTestId("assistant-skill-edit"));
       const dialog = await screen.findByTestId("assistant-edit-dialog-skill");
@@ -78,6 +80,7 @@ describe("AssistantPage — the skill Edit (WU 9B, AS-14: a skill change always 
     setup();
     const calls = stubFetch({ "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: "0b3c9a8e-0000-4000-8000-000000000001", skill: "content-planner", assistant: "planner" } } });
     renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
     fireEvent.click(await screen.findByTestId("assistant-skill-edit"));
     fireEvent.click(await screen.findByTestId("assistant-skill-model-step"));
     expect(await screen.findByTestId("assistant-skill-model-step-created")).toHaveTextContent("on the board");
@@ -97,6 +100,7 @@ describe("AssistantPage — the control hint's Fix (WU 9B)", () => {
     setup(view(), false);
     const calls = stubFetch({ "POST /api/org/assistants/skill-check-task": { status: 200, body: { taskId: "0b3c9a8e-0000-4000-8000-000000000001", skill: "content-planner", assistant: "planner" } } });
     renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
     fireEvent.click(await screen.findByTestId("assistant-control-fix"));
     expect(await screen.findByTestId("assistant-control-fix-created")).toHaveTextContent("with control on is on the board");
     expect(posts(calls)[0].body).toEqual({ skill: "planner", control: true });
@@ -108,6 +112,7 @@ describe("AssistantPage — the control hint's Fix (WU 9B)", () => {
     setup(view(), false);
     const calls = stubFetch({ "POST /api/org/assistants/skill-check-task": { status: 502, body: { error: "leadwright_transport_failed", outcomeUnknown: true } } });
     renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
     fireEvent.click(await screen.findByTestId("assistant-control-fix"));
     expect(await screen.findByTestId("assistant-control-fix-error")).toHaveTextContent("Look for the task on the board");
     expect(screen.getByTestId("assistant-control-fix")).toBeDisabled();
@@ -124,6 +129,7 @@ describe("AssistantPage — the control hint's Fix (WU 9B)", () => {
       }),
     );
     renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
     fireEvent.click(await screen.findByTestId("assistant-control-fix"));
     expect(await screen.findByTestId("assistant-control-fix-error")).toHaveTextContent("not known whether this was applied. Look for the task on the board");
     expect(screen.getByTestId("assistant-control-fix")).toBeDisabled();
@@ -134,6 +140,7 @@ describe("AssistantPage — the control hint's Fix (WU 9B)", () => {
     setup();
     overview.mockRejectedValue(new ApiError("leadwright_failed", 502, { reason: "skill-check-root-unset" }));
     renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
     expect(await screen.findByText(/The Skill Checker is unavailable/)).toHaveTextContent("Check its installation in Settings.");
     expect(screen.queryByTestId("assistant-control-fix")).toBeNull();
   });

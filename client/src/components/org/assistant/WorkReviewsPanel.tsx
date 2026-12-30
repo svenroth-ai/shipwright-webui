@@ -34,6 +34,7 @@ export function WorkReviewsPanel({
   work,
   nameOf,
   onEditRules,
+  onActivity,
   processOutline,
   finalLabel,
 }: {
@@ -41,6 +42,7 @@ export function WorkReviewsPanel({
   work: WorkSnapshot;
   nameOf: (id: string) => string;
   onEditRules?: () => void;
+  onActivity?: () => void;
   processOutline?: string[];
   finalLabel: string;
 }) {
@@ -153,6 +155,7 @@ export function WorkReviewsPanel({
                         type="button"
                         className="ax-btn2"
                         onClick={() => {
+                          if (onActivity) { onActivity(); return; }
                           const target = document.getElementById("assistant-doing-now-section");
                           target?.scrollIntoView({ block: "start" });
                           target?.focus({ preventScroll: true });

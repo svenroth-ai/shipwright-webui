@@ -345,6 +345,7 @@ for (const [width, height, touch] of sizes) {
         await route.fulfill({json:{...draft(),...(request.action === "activate" ? {archivedLines:[1]} : {})}});
       });
       await page.goto("/org/assistants/planner");
+      await page.getByRole("radio",{name:"Learning",exact:true}).click();
       const status = page.getByTestId("assistant-observation-sources");
       await expect(status.getByText("Last scheduled session could not start")).toBeVisible();
       await expect(status.getByText(/confirm trust for that folder/)).toBeVisible();
@@ -358,6 +359,7 @@ for (const [width, height, touch] of sizes) {
       await status.getByRole("button", { name: "Refresh sources" }).click();
       await expect(status.getByText("Last scheduled session started")).toBeVisible();
 
+      await page.getByRole("radio", {name:"Learning",exact:true}).click();
       const learningSection = page.getByTestId("assistant-learned");
       await expect(learningSection.getByTestId("assistant-learned-line-1")).toBeVisible();
       await expect(learningSection.getByTestId("assistant-learned-archive")).toHaveCount(0);

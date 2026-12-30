@@ -114,6 +114,7 @@ for (const [width, height, touch] of sizes) {
       });
 
       await page.goto("/org/assistants/planner");
+    await page.getByRole("radio", { name: "Learning", exact: true }).click();
       const line = page.getByTestId("assistant-learned-line-1");
       await line.scrollIntoViewIfNeeded();
       const inspect = line.getByText("Inspect code and tests");
@@ -198,6 +199,7 @@ for (const [width, height, touch] of sizes) {
       });
 
       await page.goto("/org/assistants/planner");
+    await page.getByRole("radio", { name: "Learning", exact: true }).click();
       const line = page.getByTestId("assistant-learned-line-1");
       await line.scrollIntoViewIfNeeded();
       await expect(line.getByText("Personal working style")).toBeVisible();

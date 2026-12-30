@@ -18,6 +18,7 @@
  *     card's viewer).
  */
 
+import type { ReactNode } from "react";
 import { useOrgRoster } from "../../../hooks/useOrgRoster";
 import { ApiError } from "../../../lib/externalApi";
 import { AssistantItemDialog } from "../../assistant-items/AssistantItemDialog";
@@ -28,11 +29,11 @@ import { Sheet, SheetNote } from "./assistantBits";
 import { AssistantMessages } from "./AssistantMessages";
 import { AssistantWakeNow } from "./AssistantWakeNow";
 
-export function AssistantDoingNow({ id }: { id: string }) {
+export function AssistantDoingNow({ id, compact = false }: { id: string; compact?: boolean }) {
   const roster = useOrgRoster();
   const entry = roster.data?.leads.find((lead) => lead.leadId === id);
   return (
-    <Sheet title="Doing now" testId="assistant-doing-now">
+    <Sheet title={compact ? "Activity" : "Doing now"} testId="assistant-doing-now" bare={compact}>
       <div className="org-row">
         {roster.isPending ? (
           <span className="org-muted">Loading…</span>
@@ -48,14 +49,14 @@ export function AssistantDoingNow({ id }: { id: string }) {
           </span>
         )}
       </div>
-      <AssistantWakeNow id={id} />
-      {/* The messages between assistants (WU 7, AS-17): read only, nothing shows while there are none. */}
-      <AssistantMessages id={id} />
+      {compact ? <details className="assistant-activity-details"><summary className="assistant-summary-row">Activity details</summary>
+        <AssistantWakeNow id={id} /><AssistantMessages id={id}/>
+      </details> : <><AssistantWakeNow id={id} /><AssistantMessages id={id}/></>}
     </Sheet>
   );
 }
 
-export function AssistantWaiting({ id }: { id: string }) {
+export function AssistantWaiting({ id, extra }: { id: string; extra?: ReactNode }) {
   const { items, error, isPending, unread } = useAssistantItems();
   const { openId, setOpenId } = useOpenAssistantItem();
   const mine = items.filter((item) => item.assistantId === id);
@@ -71,11 +72,12 @@ export function AssistantWaiting({ id }: { id: string }) {
       </SheetNote>
     ) : null;
   if (!note && mine.length === 0) {
-    return <Sheet title="Waiting for you" testId="assistant-waiting" bare
-      caption={<span data-testid="assistant-waiting-none">All caught up</span>}>{null}</Sheet>;
+    return <Sheet title="Needs your attention" testId="assistant-waiting" bare
+      caption={!extra && <span data-testid="assistant-waiting-none">All caught up</span>}>{extra}</Sheet>;
   }
   return (
-    <Sheet title="Waiting for you" testId="assistant-waiting" bare>
+    <Sheet title="Needs your attention" testId="assistant-waiting" bare>
+      {extra}
       {note !== null ? (
         <div className="org-card org-rows">{note}</div>
       ) : (

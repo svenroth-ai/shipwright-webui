@@ -1637,6 +1637,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 
 ### FR-01.71 Organization overview for AI leads
 
+- (E) Given a configured organization, when the operator opens Team, then Chart and List switch between the same assistants without duplicate views, Activity retains previous operations, and Shared settings retains the existing documents. When an assistant profile opens, Overview shows its current Board tasks using the same assignment identity and separates in-progress and assigned work; each task links to the original Board detail. Process, Learning and Settings make their existing actions available independently. Missing task data has a retry distinct from an empty list.
+
 - (E) Given an assistant has reached its automatic-start daily limit, when the operator opens Inbox or the assistant's waiting list, then the current notice names the pause and the host-local midnight and offers Dismiss without resetting the limit. Expired daily notices, including legacy notices, are excluded from the rows and counts. Other brake notices and decisions remain unchanged.
 
 - (E) Given the operator opens Org, when the chart and roster have not both confirmed absence, then Org keeps confirmed assistant data visible and withholds first-assistant setup. If a missing chart disagrees with a populated or confirmed roster, Org rechecks the chart automatically. An unresolved load error offers retry. The first-assistant invitation requires confirmed setup and creation availability.

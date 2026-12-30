@@ -617,3 +617,7 @@ setup does not create an assistant or authorize work.
 
 
 In Assistant Creator, choose an existing assistant to improve its skill or create a skill from its confirmed personal learnings. The same skill conversation is available from Chat and that assistant's page. Each new conversation has a separate saved draft, even for the same assistant; the selected skill and learning revisions remain bound to the conversation. Open earlier drafts by their listed links. Saving a prepared skill keeps the current skill in use until you explicitly confirm Use skill. If the audit cannot finish, return to the same draft and try Prepare skill again.
+
+### Organization and assistant sections
+
+Use Team to switch between the chart and list, Activity for the audit and overnight work, and Shared settings for organization-wide documents. On an assistant, Overview includes current Board tasks, recent conversations and activity. Open Process for execution and review details, Learning for focus, confirmed learnings and observation access, and Settings to edit the assistant and review its complete skill. The Overview View skill action opens these details. Task links open the original Board task.

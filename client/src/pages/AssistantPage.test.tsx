@@ -129,19 +129,19 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
   });
 
   // @covers FR-01.71
-  it("leads with the job, then keeps the watcher’s learnings after the Inbox and ahead of run history", async () => {
+  it("keeps the watcher summary, focus, learnings and detailed skill tools in their own sections", async () => {
     setup({ pageView: view({ skill: "leadwright-observer", bundledObserver: true, stage: "watches", watcherFocus: "Watch for accessible form labels." }) });
     renderPage();
-    const job = await screen.findByTestId("assistant-job");
-    const purpose = await within(job).findByText("Plan the week.");
-    const focus = within(job).getByText("Watch for accessible form labels.");
-    const precedes = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(precedes(purpose, focus)).toBe(true);
-    expect(precedes(focus, within(job).getByTestId("assistant-skill-link"))).toBe(true);
-    expect(within(job).queryByTestId("assistant-skillmd-edit")).toBeNull();
-    const learned = screen.getByTestId("assistant-learned");
-    expect(precedes(screen.getByTestId("assistant-waiting"), learned)).toBe(true);
-    expect(precedes(learned, screen.getByTestId("assistant-doing-now"))).toBe(true);
+    const summary = await screen.findByTestId("assistant-job-summary");
+    expect(await within(summary).findByText("Plan the week.")).toBeVisible();
+    expect(screen.getByTestId("assistant-job")).not.toBeVisible();
+    fireEvent.click(screen.getByRole("radio",{name:"Learning"}));
+    expect(screen.getByText("Watch for accessible form labels.")).toBeVisible();
+    expect(screen.getByTestId("assistant-learned")).toBeVisible();
+    expect(screen.getByTestId("assistant-doing-now")).not.toBeVisible();
+    fireEvent.click(screen.getByRole("radio",{name:"Settings"}));
+    expect(screen.getByTestId("assistant-job")).toBeVisible();
+    expect(within(screen.getByTestId("assistant-job")).queryByTestId("assistant-skillmd-edit")).toBeNull();
   });
 
   // @covers FR-01.71
@@ -163,6 +163,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     let resolve: (text: string) => void = () => undefined;
     skill.mockReturnValue(new Promise<string>((r) => (resolve = r)));
     renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
     const link = await screen.findByTestId("assistant-skill-link");
     expect(link.textContent).toBe("/content-planner");
     expect(screen.queryByText(/Open SKILL\.md/)).toBeNull();
@@ -182,6 +183,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     let resolve: (v: { underControl: boolean; changedSinceControl: boolean }) => void = () => undefined;
     control.mockReturnValue(new Promise((r) => (resolve = r)));
     renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
     const section = await screen.findByTestId("assistant-skill-overview");
     expect(await within(section).findByText("Plan the week.")).toBeVisible();
     expect(within(section).getByText("Organise topics.")).toBeVisible();
@@ -199,6 +201,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
   it("reports an approved baseline without running tests", async () => {
     setup({ underControl: true });
     renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
     expect(await screen.findByText("An approved baseline is on file.")).toBeVisible();
     expect(screen.queryByTestId("assistant-control-hint")).toBeNull();
     expect(screen.queryByTestId("assistant-control-ok")).toBeNull();
@@ -241,6 +244,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     setup();
     renderPage();
     const settings = await screen.findByTestId("assistant-settings");
+    fireEvent.click(screen.getByRole("radio", { name: "Settings" }));
     expect(within(settings).getByText("On a schedule (0 8 * * 1-5)")).toBeTruthy();
     const rows = within(settings).getAllByTestId("assistant-setting");
     expect(rows.find((row) => row.dataset.setting === "Reports to")).toHaveTextContent("You");
@@ -258,7 +262,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect(within(settings).getAllByRole("radio")).toHaveLength(3);
     expect((screen.getByTestId("assistant-skill-edit") as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByTestId("assistant-title").textContent).toBe("Content planner");
-    expect(screen.getByText("Reports to you · steers Content writer and Content publisher")).toBeTruthy();
+    expect(screen.getByText(/Reports to you · steers Content writer and Content publisher/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Back to Org" })).toBeVisible();
     // WU 14D filled the sheet (its items and actions: AssistantWaiting.test.tsx).
     expect(screen.getByTestId("assistant-waiting")).toBeTruthy();

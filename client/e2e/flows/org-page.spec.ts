@@ -117,24 +117,18 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
   test.afterEach(() => removeChart());
 
   // @covers FR-01.71
-  test("renders chart -> shared docs -> lead cards in that fixed order, five blocks per card, unmeasured fields read 'not measured'", async ({ page }) => {
+  test("switches chart, shared settings and list without duplicate views, five blocks per card, unmeasured fields read 'not measured'", async ({ page }) => {
     await page.goto("/org");
     await expect(page.getByTestId("org-page")).toBeVisible();
 
-    const chart = page.getByTestId("org-chart");
-    const sharedDocs = page.getByTestId("org-shared-docs");
-    const leadList = page.getByTestId("org-lead-list");
-    await expect(chart).toBeVisible();
-    await expect(sharedDocs).toBeVisible();
-    await expect(leadList).toBeVisible();
-
-    // AC-1 — DOM order, not just presence.
-    const order = await page.evaluate(() => {
-      const ids = ["org-chart", "org-shared-docs", "org-lead-list"];
-      const els = ids.map((id) => document.querySelector(`[data-testid="${id}"]`));
-      return els.every((el, i) => i === 0 || (els[i - 1]!.compareDocumentPosition(el!) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
-    });
-    expect(order).toBe(true);
+    await expect(page.getByTestId("org-chart")).toBeVisible();
+    await expect(page.getByTestId("org-lead-list")).toHaveCount(0);
+    await page.getByRole("radio", { name: "Shared settings" }).click();
+    await expect(page.getByTestId("org-shared-docs")).toBeVisible();
+    await page.getByRole("radio", { name: "Team" }).click();
+    await page.getByRole("radio", { name: "List", exact: true }).click();
+    await expect(page.getByTestId("org-lead-list")).toBeVisible();
+    await expect(page.getByTestId("org-chart")).toHaveCount(0);
 
     const card = page.getByTestId("lead-card").first();
     await expect(card).toHaveAttribute("data-lead-id", LEAD_ID);
@@ -161,6 +155,7 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
       writer: { name: "Writer", reports_to: "planner", stage: "acts", status: "inactive" },
     });
     await page.goto("/org");
+    await page.getByRole("radio", { name: "List", exact: true }).click();
     const planner = page.locator('[data-testid="lead-card"][data-lead-id="planner"]');
     const writer = page.locator('[data-testid="lead-card"][data-lead-id="writer"]');
     await expect(planner.getByTestId("lead-stage-status")).toHaveText("Stage: proposes · active");
@@ -208,6 +203,7 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
 
     try {
       await page.goto("/org");
+      await page.getByRole("radio", {name:"List",exact:true}).click();
       const list = page.getByTestId("org-thread-list");
       await expect(list).toBeVisible();
 
@@ -235,7 +231,7 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
   test("the lead card offers no charter edit and the charter file is left alone (assistant-sessions WU B2)", async ({ page }) => {
     const charterPath = path.join(LEADS_ROOT, LEAD_ID, "charter.md");
     const before = existsSync(charterPath) ? readFileSync(charterPath, "utf8") : null;
-    await page.goto("/org");
+    await page.goto("/org?view=list");
     const card = page.getByTestId("lead-card").first();
     await expect(card).toBeVisible();
     await expect(card.getByTestId("lead-charter-edit")).toHaveCount(0);

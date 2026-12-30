@@ -147,3 +147,6 @@ html[data-width] .decision-review-surface :is(.btn-outline, .btn-primary) {
   font-size: 13px;
 }
 html[data-width] .decision-review-surface .btn-outline { font-weight: 500; }
+
+.org-stack .org-section-tabs { width:min(100%,640px); background:#e7e4df; }
+.org-stack .org-team-tabs { align-self:flex-end; width:min(100%,240px); background:#e7e4df; }

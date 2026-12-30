@@ -13,6 +13,7 @@
  * (AS-18): it will not be woken until that one is switched on again.
  */
 
+import { MessagesSquare } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { LeadRosterEntry, OrgChartLeadView, OrgChartView } from "../../lib/orgApi";
@@ -100,6 +101,7 @@ function ChartNode({ id, chart, rosterById, seen }: NodeProps) {
   const nextSeen = new Set([...seen, ...children]);
   return (
     <li>
+      <div className={inactive ? "ax-node-wrap" : "ax-node-wrap has-chat"}>
       <Link
         to={`/org/assistants/${encodeURIComponent(id)}`}
         state={{ from: "/org" }}
@@ -123,6 +125,8 @@ function ChartNode({ id, chart, rosterById, seen }: NodeProps) {
           {line.text}
         </span>
       </Link>
+      {!inactive && <Link className="ax-node-chat" to={`/chat?assistant=${encodeURIComponent(id)}`} state={{from:`/org/assistants/${encodeURIComponent(id)}`}} aria-label={`Chat with ${lead.name}`}><MessagesSquare size={17} aria-hidden="true"/></Link>}
+      </div>
       {children.length > 0 && (
         <ul>
           {children.map((child) => (

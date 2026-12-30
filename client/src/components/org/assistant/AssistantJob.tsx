@@ -20,7 +20,6 @@ import { assistantKeys, fetchAssistantSkillText, type AssistantPageView } from "
 import { isReusableSkillVersion } from "../../../lib/skillEvolutionApi";
 import { OrgDocViewerModal } from "../OrgDocViewerModal";
 import { EditButton } from "./assistantBits";
-import { LearningFocus } from "./LearningFocus";
 import { AssistantSkillOverview } from "./AssistantSkillOverview";
 import { AssistantSkillEdit } from "./AssistantSkillEdit";
 import { SkillImprovements } from "./SkillImprovement";
@@ -36,11 +35,10 @@ export function AssistantJob({ view, shared, sharedError, onSharedRetry }: { vie
   return (
     <section className="org-panel assistant-job" aria-labelledby="assistant-job-h" data-testid="assistant-job">
       <div className="org-panel-h">
-        <h2 id="assistant-job-h">Its job</h2>
+        <h2 id="assistant-job-h">Skill details</h2>
       </div>
       <div className="org-card org-rows assistant-job-content">
         <AssistantSkillOverview key={JSON.stringify([view.id, view.skill])} id={view.id} skill={view.skill} readOnly={view.bundledObserver} />
-        <LearningFocus key={view.id} view={view} />
         <div className="org-row assistant-skill-tools">
           <span className="org-row-main assistant-job-main">
             {view.bundledObserver ? "Watcher skill" : shared ? "Own skill" : "Skill"}{" "}

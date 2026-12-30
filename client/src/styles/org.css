@@ -141,3 +141,8 @@ html[data-width="compact"] .org-page .org-first-assistant { padding-block-start:
   padding-top: 20px;
   border-top: 1px solid var(--color-border);
 }
+
+.org-page .ax-node-wrap { position:relative; }
+.org-page .ax-node-wrap.has-chat .ax-node-h { padding-right:42px; overflow-wrap:anywhere; }
+.org-page .ax-node-chat { position:absolute; inset-inline-end:6px; top:4px; display:grid; place-items:center; width:44px; height:44px; border-radius:8px; color:#292724; }
+.org-page .ax-node-chat:hover { background:#e8e5df; }

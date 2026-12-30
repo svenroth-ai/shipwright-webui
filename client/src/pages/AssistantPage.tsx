@@ -20,14 +20,19 @@
 
 import { MessagesSquare } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { useForgetDecisionFailuresOnLeave } from "../components/assistant-items/useItemDecision";
+import { SegmentedControl } from "../components/common/SegmentedControl";
+import { AssistantRecentChats } from "../components/org/assistant/AssistantRecentChats";
+import { AssistantCurrentTasks } from "../components/org/assistant/AssistantCurrentTasks";
 import { PageHead } from "../components/common/PageHead";
 import { DetailProvider } from "../components/common/detailSelection";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantWorkReviews } from "../components/org/assistant/AssistantWorkReviews";
+import { AssistantJobSummary, LearningAttention } from "../components/org/assistant/AssistantJobSummary";
+import { LearningFocus } from "../components/org/assistant/LearningFocus";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
 import { AssistantObservationStatus } from "../components/org/assistant/AssistantObservationStatus";
 import { AssistantCommunication } from "../components/org/AssistantCommunication";
@@ -39,6 +44,7 @@ import { AssistantFinished } from "../components/org/assistant/AssistantFinished
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useDetailPanel } from "../hooks/useDetailPanel";
+import { fetchLearningList, learningKeys } from "../lib/learningsApi";
 import { fetchSharedSkills, sharedSkillKey } from "../lib/sharedSkillApi";
 import { ApiError } from "../lib/externalApi";
 import { assistantKeys, fetchAssistantPage, type AssistantPageView } from "../lib/assistantApi";
@@ -49,7 +55,7 @@ function names(list: { name: string }[]): string {
 }
 
 function subline(view: AssistantPageView): string {
-  const reports = `Reports to ${view.reportsTo?.name ?? "you"}`;
+  const reports = `${view.stage[0].toUpperCase() + view.stage.slice(1)} · Reports to ${view.reportsTo?.name ?? "you"}`;
   const team = names(view.manages);
   return view.manages.length > 0 ? `${reports} · steers ${view.manages.length > 2 || team.length > 65 ? `${view.manages.length} assistants` : team}` : reports;
 }
@@ -64,31 +70,52 @@ function Note({ children, error = false, testId }: { children: ReactNode; error?
 
 function AssistantBody({ view }: { view: AssistantPageView }) {
   const shared = useQuery({queryKey:sharedSkillKey(view.id),queryFn:()=>fetchSharedSkills(view.id),retry:false});
-  // Preserve the activation receipt when a watcher becomes a specialist and this section moves.
-  const learnings = <AssistantLearned key="learnings" id={view.id} bundledObserver={view.bundledObserver} skill={view.bundledObserver ? undefined : view.skill} />;
-  return (
-    <>
-      <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} />
-      <div className="assistant-columns">
-        <div className="assistant-grid">
-          <div className="assistant-col">
-            <AssistantJob view={view} shared={shared.data??undefined} sharedError={shared.isError} onSharedRetry={()=>void shared.refetch()} />
-            <AssistantWaiting id={view.id} />
-            {view.bundledObserver && learnings}
-            <div id="assistant-doing-now-section" tabIndex={-1}><AssistantDoingNow id={view.id} /></div>
-            {!view.bundledObserver && learnings}
-            <AssistantFinished view={view} />
-          </div>
-          <div className="assistant-col">
-            <AssistantSettings view={view} />
-            <ObservationScopeLink id={view.id} stage={view.stage} />
-            <AssistantCommunication id={view.id} stage={view.stage} />
-            <AssistantObservationStatus id={view.id} />
-          </div>
+  const learnings = useQuery({queryKey:learningKeys.list(view.id),queryFn:()=>fetchLearningList(view.id),retry:false,staleTime:30_000});
+  const pendingLearnings = learnings.data?.unfolded ?? 0;
+  const [params, setParams] = useSearchParams();
+  const selected = params.get("tab");
+  const tab = selected === "process" || selected === "learning" || selected === "settings" ? selected : params.get("observation") === "edit" ? "learning" : params.get("skill") === "improve" ? "settings" : "overview";
+  function setTab(next: "overview" | "process" | "learning" | "settings") {
+    const updated = new URLSearchParams(params);
+    updated.delete("observation");
+    updated.delete("skill");
+    if (next === "overview") updated.delete("tab");
+    else updated.set("tab", next);
+    setParams(updated, { replace: true });
+  }
+  return <>
+    <SegmentedControl label="Assistant sections" className="org-section-tabs" value={tab} onChange={setTab}
+      options={[{value:"overview",label:"Overview"},{value:"process",label:"Process"},{value:"learning",label:"Learning"},{value:"settings",label:"Settings"}]} />
+    <div hidden={tab !== "overview"} className="assistant-section-body assistant-profile-section">
+      <div className="assistant-columns"><div className="assistant-grid">
+        <div className="assistant-col">
+          <AssistantCurrentTasks id={view.id} />
+          <AssistantJobSummary view={view} onDetails={()=>setTab("settings")} />
+          <AssistantRecentChats id={view.id} />
         </div>
+        <div className="assistant-col">
+          <AssistantWaiting id={view.id} extra={pendingLearnings > 0 ? <LearningAttention count={pendingLearnings} onReview={()=>setTab("learning")}/> : undefined} />
+          <div id="assistant-doing-now-section" tabIndex={-1}><AssistantDoingNow id={view.id} compact /></div>
+          <AssistantFinished view={view} />
+        </div>
+      </div></div>
+    </div>
+    <div hidden={tab !== "process"} data-testid="assistant-process-section">
+      <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} onActivity={() => setTab("overview")} />
+    </div>
+    <div hidden={tab !== "learning"} className="assistant-profile-section">
+      <section className="org-panel" aria-label="Learning focus"><div className="org-card org-rows"><LearningFocus view={view}/></div></section>
+      <AssistantLearned id={view.id} bundledObserver={view.bundledObserver} skill={view.bundledObserver ? undefined : view.skill} />
+      <ObservationScopeLink id={view.id} stage={view.stage} />
+      <AssistantObservationStatus id={view.id} />
+    </div>
+    <div hidden={tab !== "settings"} className="assistant-columns assistant-profile-section">
+      <div className="assistant-grid">
+        <div className="assistant-col"><AssistantSettings view={view} /><AssistantCommunication id={view.id} stage={view.stage} /></div>
+        <div className="assistant-col"><AssistantJob view={view} shared={shared.data??undefined} sharedError={shared.isError} onSharedRetry={()=>void shared.refetch()} /></div>
       </div>
-    </>
-  );
+    </div>
+  </>;
 }
 
 function AssistantContent({ page }: { page: UseQueryResult<AssistantPageView> }) {
@@ -142,7 +169,7 @@ export default function AssistantPage() {
         sub={page.data ? subline(page.data) : undefined}
         testId="assistant-header"
         titleTestId="assistant-title"
-        actions={page.data && <Link to={`/chat?assistant=${encodeURIComponent(assistantId)}`} state={{ from: `/org/assistants/${encodeURIComponent(assistantId)}` }} className="btn-secondary" aria-label={`Chat with ${page.data.name}`} title={`Chat with ${page.data.name}`}><MessagesSquare size={19} aria-hidden="true" /></Link>}
+        actions={page.data && <Link to={`/chat?assistant=${encodeURIComponent(assistantId)}`} state={{ from: `/org/assistants/${encodeURIComponent(assistantId)}` }} className="btn-primary assistant-profile-chat" aria-label={`Chat with ${page.data.name}`} title={`Chat with ${page.data.name}`}><MessagesSquare size={19} aria-hidden="true" /><span>Chat</span></Link>}
         back={{ to: inboxOrigin ? "/inbox" : "/org", label: inboxOrigin ? "Back to Inbox" : "Back to Org", testId: "assistant-back", replace: search !== "" }}
       />
       <DetailProvider selected={selected} onSelect={setSelected} panel={withPanel ? panel : null}>

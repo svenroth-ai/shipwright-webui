@@ -13,6 +13,8 @@ import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
 import { touchSwipe } from "../helpers/inbox-swipe";
 import { measure } from "../helpers/touch-measure";
+import { apiUrl } from "../helpers/env";
+import { patchStoreRow } from "../helpers/isolated-store";
 import { cleanupProject, cleanupTaskCwd, seedProject, seedTask } from "../helpers/fixtures";
 
 const LEADS_ROOT = guardedLeadsRoot();
@@ -49,7 +51,7 @@ function seed() {
 }
 
 const PAGES = {
-  org: { url: "/org", ready: "org-lead-list" },
+  org: { url: "/org?view=list", ready: "org-lead-list" },
   assistant: { url: "/org/assistants/planner", ready: "assistant-waiting" },
   "last-night": { url: "/org/inventory", ready: "lead-inventory-list" },
   wizard: { url: "/org/new-lead", ready: "lead-setup-wizard" },
@@ -115,6 +117,57 @@ test.describe("org on phone, tablet and desktop", () => {
   test.beforeEach(seed);
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
+  // @covers FR-01.71
+  test("organization section screenshots and real assigned Board task at three widths", async ({ browser, request }, info) => {
+    const task = await seedTask(request, { title: "Review launch accessibility", tags:["lead:planner"] });
+    const active = await seedTask(request, { title:"Prepare weekly release notes",tags:["lead:planner"] });
+    try {
+      patchStoreRow(active.taskId,{state:"active",claimedBy:"planner",launchedAt:AT,claimedAt:AT,boardColumn:"in_progress"});
+      const updated=await request.patch(apiUrl(`/api/external/tasks/${active.taskId}`),{data:{tags:["lead:planner","synthetic"]}});
+      expect(updated.ok()).toBeTruthy();
+      for (const size of ["390","820","1440"] as const) {
+        const context=await browser.newContext(SIZES[size]);
+        const page=await context.newPage();
+        await page.route("**/api/org/assistants/daemon",route=>route.fulfill({json:{status:"running"}}));
+        await page.route("**/api/org/leads/planner/skill-overview",route=>route.fulfill({json:{
+          skill:"planner",baseline:"present",capabilitiesExcerpt:false,
+          intent:{purpose:"Prepare clear release notes for the studio.",source:"written",confirmed:true,
+            capabilities:[{id:"CAP-1",text:"Group changes by what users can do."},{id:"CAP-2",text:"Flag changes that need action."}],scenarios:[],nonGoals:[]},
+        }}));
+        await page.route("**/api/org/assistant-chats",route=>route.request().postDataJSON().action==="board"?route.fulfill({json:{work:[]}}):route.fulfill({json:{conversations:[{conversationId:"a1",assistantId:"planner",title:"Release note review",revision:1,archived:false,updatedAt:AT,status:"idle"}],contexts:[{contextId:"c1",revision:1,name:"Studio release notes",brief:"Synthetic",assistantIds:["planner"],references:[]}]}}));
+        await page.goto("/org");
+        await expect(page.getByTestId("org-chart")).toBeVisible();
+        await page.screenshot({path:info.outputPath(size + "-team-chart.png")});
+        await page.getByRole("radio",{name:"List",exact:true}).click();
+        await expect(page.getByTestId("org-lead-list")).toBeVisible();
+        await page.screenshot({path:info.outputPath(size + "-team-list.png")});
+        await page.getByRole("radio",{name:"Shared settings",exact:true}).click();
+        await expect(page.getByTestId("org-shared-docs")).toBeVisible();
+        await page.screenshot({path:info.outputPath(size + "-shared.png")});
+        await page.goto("/org/assistants/planner");
+        const current=page.getByTestId("assistant-current-tasks");
+        const link=current.getByRole("link",{name:"Review launch accessibility"});
+        await expect(link).toBeVisible();
+        await expect(link).toHaveAttribute("href",`/tasks/${task.taskId}`);
+        await expect(current.getByRole("link",{name:"Prepare weekly release notes"})).toHaveAttribute("href",`/tasks/${active.taskId}`);
+        await expect(current.getByText("In progress · 1")).toBeVisible();
+        await expect(current.getByText("Assigned · 1")).toBeVisible();
+        await expect(page.getByTestId("assistant-job-summary")).toContainText("Prepare clear release notes for the studio.");
+        await expect(page.getByTestId("assistant-recent-chats")).toContainText("Release note review");
+        await page.screenshot({path:info.outputPath(size + "-overview.png")});
+        await page.getByRole("radio",{name:"Learning",exact:true}).click();
+        await expect(page.getByTestId("assistant-learned")).toBeVisible();
+        await page.screenshot({path:info.outputPath(size + "-learning.png")});
+        await page.getByRole("radio",{name:"Settings",exact:true}).click();
+        await expect(page.getByTestId("assistant-settings")).toBeVisible();
+        await page.screenshot({path:info.outputPath(size + "-settings.png")});
+        await page.reload();
+        await expect(page.getByTestId("assistant-settings")).toBeVisible();
+        await context.close();
+      }
+    } finally { await cleanupTaskCwd(request,active); await cleanupTaskCwd(request,task); }
+  });
+
   for (const size of Object.keys(SIZES) as Size[]) {
     // @covers FR-01.71
     test(`${size}: the four pages fit, keep every card inside a panel and are readable by finger @smoke`, async ({ browser }) => {
@@ -122,18 +175,25 @@ test.describe("org on phone, tablet and desktop", () => {
       for (const name of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
         const { context, page } = await open(browser, size, name);
         if (name === "org") {
+          await page.getByRole("radio", {name:"Chart",exact:true}).click();
           await expect(page.getByTestId("org-chart")).toHaveCSS("background-color", "rgba(53, 45, 37, 0.76)");
           await expect(page.getByTestId("org-chart-node").first()).toHaveCSS("color", "rgb(28, 25, 23)");
+          await page.getByRole("radio", {name:"List",exact:true}).click();
           await expect(page.getByTestId("lead-card").first()).toHaveCSS("background-color", "rgb(252, 251, 248)");
           if (size !== "390") await expect(page.locator(".org-ground")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.1)");
         }
         if (name === "assistant") {
+          await page.getByRole("radio", {name:"Settings",exact:true}).click();
           const job = page.getByTestId("assistant-job");
           await expect(job.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
           await expect(job.getByTestId("assistant-skill-edit")).toHaveCSS("color", "rgb(28, 25, 23)");
+          await page.getByRole("radio", {name:"Overview",exact:true}).click();
           await expect(page.getByText(/Discuss has none to open/)).toHaveCSS("color", "rgb(87, 83, 78)");
+          await page.getByRole("radio", {name:"Settings",exact:true}).click();
           await expect(page.getByTestId("assistant-settings").locator(".settings-rows")).toHaveCSS("background-color", "rgb(252, 251, 248)");
-          await expect(page.getByTestId("assistant-observation-access").locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+          await page.getByRole("radio",{name:"Learning",exact:true}).click();
+          await expect(page.getByTestId("assistant-observation-access").locator(".org-card")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+          await page.getByRole("radio",{name:"Settings",exact:true}).click();
           const stage = page.getByRole("radio", { name: "proposes", checked: true });
           await expect(stage).toHaveCSS("background-color", "rgb(11, 107, 95)");
           await expect(stage).toHaveCSS("color", "rgb(255, 255, 255)");
@@ -165,7 +225,7 @@ test.describe("org on phone, tablet and desktop", () => {
       }),
     );
     await expect(page.getByTestId("org-daemon-card")).toBeVisible();
-    expect(panels).toHaveLength(4);
+    expect(panels).toHaveLength(2);
     expect(new Set(panels.map((p) => `${p.width}/${p.radius}`)).size).toBe(1);
     for (const p of panels) expect([p.top, p.topWidth]).toEqual([p.left, "1px"]);
     const cards = await page.getByTestId("lead-card").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), height: Math.round(r.height) })));
@@ -223,6 +283,7 @@ test.describe("org on phone, tablet and desktop", () => {
     );
     for (const lefts of rows) expect(new Set(lefts).size).toBe(1);
     await expect(page.getByTestId("assistant-stage")).toHaveClass(/sw-seg/);
+    await page.getByRole("radio", {name:"Settings",exact:true}).click();
     await page.getByTestId("assistant-stage-proposes").focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByTestId("assistant-stage-acts")).toBeFocused();
@@ -234,11 +295,15 @@ test.describe("org on phone, tablet and desktop", () => {
   // @covers FR-01.71
   test("phone: back arrows, a document and an edit form as sheets, typed input kept when turned", async ({ browser }) => {
     const { context, page } = await open(browser, "390", "org");
+    await page.getByRole("radio", {name:"Shared settings",exact:true}).click();
     await page.getByTestId("org-shared-doc-view-conventions.md").tap();
     await expect(page.getByTestId("org-doc-viewer-modal")).toHaveClass(/sw-sheet/);
     await page.keyboard.press("Escape");
+    await page.getByRole("radio", {name:"Team",exact:true}).click();
+    await page.getByRole("radio", {name:"Chart",exact:true}).click();
     await page.getByTestId("org-chart-node").first().tap();
     await expect(page.getByTestId("assistant-waiting")).toBeVisible();
+    await page.getByRole("radio", {name:"Settings",exact:true}).click();
     const edit = page.getByTestId("assistant-edit-wakes");
     await edit.tap();
     const dialog = page.getByRole("dialog");
@@ -286,6 +351,8 @@ test.describe("org on phone, tablet and desktop", () => {
   test("phone: Back from an assistant returns to Org in the history, not to a second Org entry", async ({ browser }) => {
     const { context, page } = await open(browser, "390", "org");
     const before = await page.evaluate(() => history.length);
+    await page.getByRole("radio", {name:"Team",exact:true}).click();
+    await page.getByRole("radio", {name:"Chart",exact:true}).click();
     await page.getByTestId("org-chart-node").first().tap();
     await expect(page.getByTestId("assistant-back")).toBeVisible();
     await page.getByTestId("assistant-back").tap();

@@ -154,7 +154,7 @@ const SCREENS = (): Screen[] => [
   { name: "triage", url: "/triage", ready: main },
   { name: "projects", url: "/projects", ready: main },
   { name: "ships-log", url: `/projects/${"PROJECT"}/log`, ready: byId("shipslog-entry-run-123-b") },
-  { name: "org", url: "/org", ready: byId("org-lead-list") },
+  { name: "org", url: "/org?view=list", ready: byId("org-lead-list") },
   { name: "assistant", url: "/org/assistants/planner", ready: byId("assistant-waiting") },
   { name: "last-night", url: "/org/inventory", ready: byId("lead-inventory-list") },
   { name: "new-assistant", url: "/org/new-lead", ready: byId("lead-setup-wizard") },

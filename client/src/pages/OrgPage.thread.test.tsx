@@ -8,7 +8,7 @@
  * default (AC-d) via its own mock, not the real stub this file used to
  * describe.
  */
-import { render, screen, within, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, within, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -94,6 +94,7 @@ describe("OrgPage — thread wiring (FR-04.42, V4c)", () => {
       typeof useOrgThreads
     >);
     renderPresentPage();
+    fireEvent.click(await screen.findByRole("radio", { name: "List" }));
     await waitFor(() => expect(screen.getByTestId("org-lead-list")).toBeInTheDocument());
     expect(screen.queryByTestId("org-thread-list")).toBeNull();
   });
@@ -143,6 +144,7 @@ describe("OrgPage — thread wiring (FR-04.42, V4c)", () => {
         </QueryClientProvider>
       </MemoryRouter>,
     );
+    fireEvent.click(await screen.findByRole("radio", { name: "List" }));
     await waitFor(() => expect(screen.getAllByTestId("org-thread-list")).toHaveLength(2));
 
     for (const [leadId, expectedTitle] of [
@@ -185,6 +187,7 @@ describe("OrgPage — thread wiring (FR-04.42, V4c)", () => {
     >);
     renderPresentPage();
 
+    fireEvent.click(await screen.findByRole("radio", { name: "List" }));
     await waitFor(() => expect(screen.getByTestId("org-thread-list")).toBeInTheDocument());
     const leadCard = screen.getByTestId("lead-card");
     const threadList = screen.getByTestId("org-thread-list");

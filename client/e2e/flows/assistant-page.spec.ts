@@ -62,6 +62,7 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
   test("a proposing assistant shows 5 proposals in a row approved next to its stage, and the stage stays proposes", async ({ page }) => {
     // Items 3..7 were approved (Inbox and session), item 2 declined, item 1 older: the count stops at the decline.
     await page.goto("/org/assistants/planner");
+    await page.getByRole("radio", { name: "Settings", exact: true }).click();
     await expect(page.getByTestId("assistant-approved-run")).toHaveText("5 proposals in a row approved");
     await expect(page.getByTestId("assistant-stage-proposes")).toHaveAttribute("aria-checked", "true");
     await page.goto("/org/assistants/writer");
@@ -71,10 +72,11 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
   // @covers FR-01.71
   test("opens from the lead card name and lists the five newest finished outputs, More shows all twelve", async ({ page }) => {
     await page.goto("/org");
+    await page.getByRole("radio", { name: "List", exact: true }).click();
     await page.locator('[data-testid="lead-card"][data-lead-id="planner"]').getByTestId("lead-page-link").click();
     await expect(page).toHaveURL(/\/org\/assistants\/planner$/);
     await expect(page.getByTestId("assistant-title")).toHaveText("Content planner");
-    await expect(page.getByText("Reports to you · steers Content writer")).toBeVisible();
+    await expect(page.getByText(/Reports to you · steers Content writer/)).toBeVisible();
 
     const finished = page.getByTestId("assistant-finished");
     await expect(finished.getByTestId("assistant-finished-row")).toHaveCount(5);
@@ -86,6 +88,7 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 
+    await page.getByRole("radio",{name:"Settings",exact:true}).click();
     await expect(page.getByTestId("assistant-skill-link")).toHaveText("/planner");
     await expect(page.getByTestId("assistant-skill-overview-error")).toContainText("Leadwright is not configured");
     await expect(page.getByTestId("assistant-control-hint")).toHaveCount(0);
@@ -96,10 +99,12 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/org/assistants/planner");
     await expect(page.getByTestId("assistant-title")).toHaveText("Content planner");
-    const settings = await page.getByTestId("assistant-settings").boundingBox();
-    const finished = await page.getByTestId("assistant-finished").boundingBox();
-    expect(settings && finished && finished.y > settings.y).toBeTruthy();
-    expect(settings && finished && Math.abs(finished.x - settings.x) < 2).toBeTruthy();
+    const tasks = await page.getByTestId("assistant-current-tasks").boundingBox();
+    const activity = await page.getByTestId("assistant-doing-now").boundingBox();
+    expect(tasks && activity && Math.abs(tasks.x - activity.x) < 2).toBeTruthy();
+    await page.getByRole("radio", { name: "Settings", exact: true }).click();
+    await expect(page.getByTestId("assistant-settings")).toBeVisible();
+    await expect(page.getByTestId("assistant-finished")).not.toBeVisible();
     await page.getByTestId("assistant-back").click();
     await expect(page).toHaveURL(/\/org$/);
   });

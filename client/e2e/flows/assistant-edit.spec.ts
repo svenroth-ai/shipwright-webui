@@ -53,6 +53,7 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
   // @covers FR-01.71
   test("a budget change another writer beat shows 412 and the assistant as it is now; Start again loads the new state", async ({ page }) => {
     await page.goto("/org/assistants/planner");
+    await page.getByRole("radio", { name: "Settings", exact: true }).click();
     await expect(page.getByTestId("assistant-title")).toHaveText("Content planner");
     await page.getByTestId("assistant-edit-budget").click();
     const dialog = page.getByTestId("assistant-edit-dialog-budget");
@@ -86,6 +87,7 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
       if (r.method() === "POST" && r.url().includes("/settings/")) writes.push(r.url());
     });
     await page.goto("/org/assistants/planner");
+    await page.getByRole("radio", { name: "Settings", exact: true }).click();
     const settings = page.getByTestId("assistant-settings");
     await expect(settings.getByRole("button", { name: /^Edit / })).toHaveCount(7);
     await expect(page.getByTestId("assistant-skill-edit")).toBeEnabled();
@@ -102,6 +104,7 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
   test("on a phone the wake dialog fits the screen and Save stays reachable", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/org/assistants/planner");
+    await page.getByRole("radio", { name: "Settings", exact: true }).click();
     await page.getByTestId("assistant-edit-wakes").click();
     const dialog = page.getByTestId("assistant-edit-dialog-wake-output");
     await expect(dialog).toBeVisible();
