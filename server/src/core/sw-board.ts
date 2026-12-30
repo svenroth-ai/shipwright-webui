@@ -110,6 +110,13 @@ function activityMs(change: ExportedChange): number | undefined {
   return Number.isFinite(ms) ? ms : undefined;
 }
 
+/** When a change last moved: its last activity, or its delivery where the merge came later. */
+function movedMs(change: ExportedChange | undefined): number | undefined {
+  if (!change) return undefined;
+  const times = [activityMs(change), Date.parse(change.delivery?.date ?? "")].filter((ms): ms is number => Number.isFinite(ms));
+  return times.length > 0 ? Math.max(...times) : undefined;
+}
+
 function changeCard(project: SwProject, change: ExportedChange): SwTaskCard {
   const title = swTitle(change);
   const base = { key: change.id, title, note: change.reason ?? change.intent, activityMs: activityMs(change) };
@@ -251,10 +258,7 @@ function campaignView(
     ...swCampaignRun(campaign, runs.client, {
       last: runs.last(campaign.id),
       readAt,
-      activity: campaign.changes.map((member) => {
-        const change = changes.get(member.id);
-        return change && activityMs(change);
-      }),
+      activity: campaign.changes.map((member) => movedMs(changes.get(member.id))),
     }),
   };
 }

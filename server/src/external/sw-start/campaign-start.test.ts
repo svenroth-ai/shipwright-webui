@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
+import { swCampaigns } from "../../core/sw-board.js";
 import { swCampaignLastRun, swCampaignRun, swCampaignStartRefusal, swDefaultClient } from "../../core/sw-campaign.js";
 import type { SwCampaign } from "../../core/sw-status-types.js";
 import { SW_CAMPAIGN_CHANGED } from "./campaign-start.js";
@@ -164,6 +165,17 @@ describe("what the campaign view carries", () => {
     expect(run({}, "Campaign first is already running")).toEqual({ swStartable: true, swClient: "claude" });
   });
 
+  it("counts a delivery as movement, also when the merge came after the last activity", () => {
+    const note = (date: string | null) => {
+      const change = { id: "a", intent: "a", last_activity: "2026-12-01T00:00:00Z", delivery: date ? { status: "delivered", date, revision: null } : null };
+      const status = { schema_version: 1, changes: [change], campaigns: [campaign()] };
+      const last = () => ({ startedAt: 0, ended: { error: "Loop exited 3", endedAt: "2026-12-02T00:00:00Z" } });
+      return swCampaigns({ status, error: null } as never, "p1", { client: "claude", last })[0].swNote;
+    };
+    expect(note(null)).toBe("The last run stopped: Loop exited 3");
+    expect(note("2026-12-03T00:00:00Z")).toBeUndefined();
+  });
+
   it("takes the client the New change dialog starts with", () => {
     expect(swDefaultClient({} as never)).toBe("claude");
     expect(swDefaultClient({ runtimeDefault: "codex" } as never)).toBe("codex");
@@ -187,6 +199,10 @@ describe("why the last campaign run failed", () => {
     expect(said()).toBe("Plan is missing");
     add("2", "  z: noise | before the table\nfirst.json\r\n  a: under way | Which colour?\r\n  b: delivered\r\n  c: waits | Waiting for a\r\n  d: delivered\r\n", 2);
     expect(said()).toBe("a: under way | Which colour?; c: waits | Waiting for a");
+    add("2a", "Campaign first: fetch or plan read failed: invented\r\n", 2);
+    expect(said()).toBe("Campaign first: fetch or plan read failed: invented");
+    add("2b", "noise\nCampaign first.json: invented fault\n  a: waits | Held by campaign plan fault\n  b: delivered\n", 2);
+    expect(said()).toBe("Campaign first.json: invented fault; a: waits | Held by campaign plan fault");
     add("3", "first.json\n  a: delivered\n  b: delivered\n", 2);
     expect(said()).toBe("The run ended with exit code 2.");
     add("4", `first.json\n  a: under way | ${"x".repeat(2000)}\n`, 2);

@@ -105,12 +105,18 @@ export function swCampaignRunFolder(dataDir: string, projectId: string, campaign
   return path.join(dataDir, "sw-campaign-runs", path.basename(projectId), campaignId);
 }
 
-/** The rows with a cause (`id: state | cause`) of the table `sw campaign` ends with. */
+/**
+ * The causes in the table `sw campaign` ends with: its rows `id: state | cause`, and before them the header
+ * when it is a fault of the campaign (else the header is the plan's file).
+ */
 function causes(log: string): string {
   const rows: string[] = [];
   for (const line of log.trimEnd().split("\n").reverse()) {
     const row = /^ {2}(\S+: [^|]+?)( \| .*)?$/.exec(line.trimEnd());
-    if (!row) break;
+    if (!row) {
+      if (line.startsWith("Campaign ")) rows.unshift(line.trimEnd());
+      break;
+    }
     if (row[2]) rows.unshift(`${row[1]}${row[2]}`);
   }
   return rows.join("; ");
