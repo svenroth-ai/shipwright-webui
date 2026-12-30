@@ -57,6 +57,7 @@ import { createStartAuth } from "./start-auth.js";
 import { assistantSessionNotices, createLivenessRouter, sweepInterrupted, type LivenessStore } from "./liveness-route.js";
 import { SPAWNED_RUNS, STARTS_IN_FLIGHT, recordInterrupted } from "./session-run.js";
 import { createStartRouter } from "./start-route.js";
+import { isSwDraft, type SwDraftProject } from "../../core/sw-draft.js";
 import { createWakeCloseRouter, type WakeCloseStore } from "./wake-close.js";
 import { createTaskClaimOnDisk, type TaskClaimFields } from "./task-claim-on-disk.js";
 
@@ -144,6 +145,7 @@ export function wireAssistantStart(deps: AssistantStartWiringDeps): AssistantSta
     readState,
     claudeExecutable: () => resolveClaudeExecutable(),
     jsonlExistsOnDisk: deps.jsonlExistsOnDisk,
+    isSwDraft: (task) => isSwDraft(task, deps.projects?.().find((pr) => pr.id === task.projectId) as SwDraftProject),
   });
   registerAnswerRoutes(router, {
     store: deps.store,

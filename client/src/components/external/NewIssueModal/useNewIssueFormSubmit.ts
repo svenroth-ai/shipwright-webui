@@ -23,7 +23,7 @@ import {
   type PhaseDefinition,
 } from "../../../lib/externalApi";
 import { commandsOf, launchErrorText } from "../../../lib/launchResult";
-import { startSwChange } from "../../../lib/swStart";
+import { startSwChange, type SwBoardFields } from "../../../lib/swStart";
 import type { AutonomyValue } from "../AutonomyToggle";
 import type { RuntimeValue } from "../RuntimeToggle";
 import type { RenderableParamSchema } from "../../../types/action-schema";
@@ -100,12 +100,14 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
       input.setError(null);
       try {
         // A 2.0 project has no task to create: `sw` creates the change and runs it.
-        if (input.mode === "new-iterate" && input.selectedProject.settings?.shipwrightVersion === "2.0") {
+        const swChange = input.mode === "new-iterate" && input.selectedProject.settings?.shipwrightVersion === "2.0";
+        if (swChange && submitAction !== "save") {
           const { taskId } = await startSwChange(input.selectedProject.id, {
             title: input.title.trim(),
             description: input.description.trim(),
             client: input.runtime,
             mode: input.autonomy,
+            board: boardFields(input),
           });
           void qc.invalidateQueries({ queryKey: ["external-tasks"] });
           input.onTaskCreated?.();
@@ -130,6 +132,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
           tags?: string[];
           blockedBy?: string[];
           fixNowForTriageId?: string;
+          autonomy?: AutonomyValue;
         } = {
           title: input.title.trim(),
           cwd: input.selectedProject.path,
@@ -145,28 +148,10 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
         if (input.description.trim().length > 0) {
           createPayload.description = input.description.trim();
         }
-        if (input.showLeadDomain && input.leadDomain.trim().length > 0) {
-          createPayload.domain = input.leadDomain.trim();
-        }
-        if (input.showLeadPriority && input.leadPriority !== "") {
-          createPayload.priority = input.leadPriority;
-        }
+        Object.assign(createPayload, boardFields(input));
+        if (swChange) createPayload.autonomy = input.autonomy;
         if (input.showLeadComplexityHint && input.leadComplexityHint !== "") {
           createPayload.complexityHint = input.leadComplexityHint;
-        }
-        if (input.showLeadTags) {
-          const tags = input.leadTagsRaw
-            .split(",")
-            .map((s) => s.trim())
-            .filter((s) => s.length > 0);
-          if (tags.length > 0) createPayload.tags = tags;
-        }
-        if (input.showLeadBlockedBy) {
-          const blockedBy = input.leadBlockedByRaw
-            .split(",")
-            .map((s) => s.trim())
-            .filter((s) => s.length > 0);
-          if (blockedBy.length > 0) createPayload.blockedBy = blockedBy;
         }
         const task = await createTask(createPayload);
 
@@ -270,6 +255,17 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
   );
 
   return { onSubmit };
+}
+
+/** Priority, area, tags and "blocked by" as the dialog offers them; empty ones are left out. */
+function boardFields(input: UseNewIssueFormSubmitInput): SwBoardFields {
+  const list = (raw: string) => raw.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+  const out: SwBoardFields = {};
+  if (input.showLeadDomain && input.leadDomain.trim()) out.domain = input.leadDomain.trim();
+  if (input.showLeadPriority && input.leadPriority !== "") out.priority = input.leadPriority;
+  if (input.showLeadTags && list(input.leadTagsRaw).length > 0) out.tags = list(input.leadTagsRaw);
+  if (input.showLeadBlockedBy && list(input.leadBlockedByRaw).length > 0) out.blockedBy = list(input.leadBlockedByRaw);
+  return out;
 }
 
 function trimmedCodexParam(

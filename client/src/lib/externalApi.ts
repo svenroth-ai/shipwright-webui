@@ -227,6 +227,8 @@ export async function createTask(args: {
    * non-empty.
    */
   description?: string;
+  /** Kept on create for a 2.0 draft only. */
+  autonomy?: "guided" | "autonomous";
   /** Iterate 3 section 02 — optional; server defaults to "unassigned". */
   projectId?: string;
   /**

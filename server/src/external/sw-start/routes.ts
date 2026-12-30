@@ -3,6 +3,8 @@
  * "New change" of a Shipwright 2.0 project. One start per change at a time.
  * The change that was started is read on its own and put into the project's
  * snapshot, so its card and task page exist when the answer arrives.
+ * With `draftTaskId` the change is a saved draft, which goes once it exists.
+ * POST .../sw-changes/preview gives the command as text; it runs nothing.
  * POST .../sw-changes/:changeId/continue is "Resume" on its task page,
  * POST .../sw-changes/:changeId/stop its "Stop run".
  */
@@ -11,12 +13,15 @@ import { Hono, type Context } from "hono";
 import { getConfig } from "../../config.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
+import { getSharedSwBoardStore, readSwBoardFields, type SwBoardStore } from "../../core/sw-board-store.js";
 import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { continueSwChange, SwNotContinued } from "../../core/sw-continue.js";
 import { sharedSwStopRequests, stopSwRun, SwNotStopped, type SwStopRequests } from "../../core/sw-stop.js";
 import { swRunFolder, swNewestRun } from "../../core/sw-last-run.js";
-import { parseSwStartRequest, startSwChange, swChangeId, SwRunFailed, SwStartUnknown, type SwStartDeps } from "../../core/sw-start.js";
+import { isSwDraft } from "../../core/sw-draft.js";
+import type { ExternalTask } from "../../core/sdk-sessions-store.js";
+import { parseSwStartRequest, startSwChange, swChangeId, swStartPreview, SwRunFailed, SwStartUnknown, type SwStartDeps } from "../../core/sw-start.js";
 import { checkSwStatus } from "../../core/sw-status-parse.js";
 import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder } from "../../core/sw-status-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
@@ -28,6 +33,9 @@ export interface SwStartRouterDeps extends SwStartDeps {
   changes?: Pick<SwChangeReader, "expire" | "replace">;
   dataDir?: string;
   hasEntry?: (projectPath: string) => boolean;
+  /** The saved drafts: read one, and delete it the way a task is deleted. */
+  drafts?: { get(taskId: string): ExternalTask | undefined; remove(taskId: string): Promise<void> };
+  board?: Pick<SwBoardStore, "save">;
 }
 
 export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
@@ -47,11 +55,25 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     (deps.adder ?? getSharedSwStatusReader()).add(projectPath, change as unknown as SwChange);
   };
 
+  app.post("/api/external/projects/:id/sw-changes/preview", async (c) => {
+    const project = deps.getProjectById?.(c.req.param("id"));
+    if (!project?.path || !isSwProject(project)) return c.json({ error: "Not a Shipwright 2.0 project" }, 404);
+    return c.json({ command: swStartPreview(await c.req.json().catch(() => null)) });
+  });
   app.post("/api/external/projects/:id/sw-changes", async (c) => {
     const project = deps.getProjectById?.(c.req.param("id"));
     if (!project?.path || !isSwProject(project)) return c.json({ error: "Not a Shipwright 2.0 project" }, 404);
     if (!(deps.hasEntry ?? hasSwEntry)(project.path)) return c.json({ error: SW_MISSING_REASON }, 409);
-    const request = parseSwStartRequest(await c.req.json().catch(() => null));
+    const body = (await c.req.json().catch(() => null)) as { draftTaskId?: unknown; board?: unknown } | null;
+    // A draft is started with what is saved, not with what the request says.
+    const draftId = typeof body?.draftTaskId === "string" ? body.draftTaskId : null;
+    const draft = draftId ? deps.drafts?.get(draftId) : undefined;
+    if (draftId && (!draft || draft.projectId !== project.id || !isSwDraft(draft, project))) {
+      return c.json({ error: "This draft is no longer there." }, 404);
+    }
+    const request = parseSwStartRequest(
+      draft ? { title: draft.title, description: draft.description, client: draft.runtime, mode: draft.autonomy ?? "guided" } : body,
+    );
     if (!request) return c.json({ error: "Give a title, and keep title and description short." }, 400);
     const changeId = swChangeId(request.title);
     if (!changeId) return c.json({ error: "Give the change a title with letters or digits." }, 400);
@@ -62,21 +84,45 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     try {
       const data = deps.dataDir ?? getConfig().registryDir;
       let failure: string | null = null;
+      let exists = true;
       try {
         await startSwChange(project.path, swRunFolder(data, project.id, changeId), changeId, request, deps);
       } catch (err) {
         const error = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
         if (!(err instanceof SwRunFailed || err instanceof SwStartUnknown)) return c.json({ error }, 409);
         failure = error;
+        exists = err instanceof SwRunFailed;
       }
       // The change exists from here on (or may, after a cut-off start), whatever its run does.
       try {
         show(project.path, await readChange(project.path, changeId));
+        exists = true;
       } catch {
         // The next full read shows it.
       }
-      if (failure) return c.json({ error: failure, changeId }, 409);
-      return c.json({ changeId, taskId: `sw:${project.id}:${changeId}` }, 201);
+      const taskId = `sw:${project.id}:${changeId}`;
+      let replaced = false;
+      let left = false;
+      // Only a change that is known to exist takes over the draft's place and board fields.
+      if (exists) {
+        await (deps.board ?? getSharedSwBoardStore()).save(project.path, changeId, readSwBoardFields(draft ?? body?.board));
+        if (draft) {
+          try {
+            await deps.drafts?.remove(draft.taskId);
+            replaced = true;
+          } catch (err) {
+            left = true;
+            console.warn(`[sw-start] draft ${draft.taskId} not removed after ${changeId} started: ${(err as Error).message}`);
+          }
+        }
+      }
+      // A draft that stays must be named, where it was launched from.
+      if (left) {
+        const kept = `The change ${changeId} started, but its draft could not be removed. Delete the draft by hand.`;
+        return c.json({ error: failure ? `${failure} ${kept}` : kept, changeId }, 409);
+      }
+      if (failure) return c.json({ error: failure, changeId, ...(replaced ? { taskId } : {}) }, 409);
+      return c.json({ changeId, taskId }, 201);
     } finally {
       running.delete(key);
     }

@@ -227,7 +227,7 @@ export function useNewIssueFormDerived(input: UseNewIssueFormDerivedInput) {
   const showLeadDomain = action?.modal_fields?.includes("domain") ?? false;
   const showLeadPriority = action?.modal_fields?.includes("priority") ?? false;
   const showLeadComplexityHint =
-    action?.modal_fields?.includes("complexityHint") ?? false;
+    !swChange && (action?.modal_fields?.includes("complexityHint") ?? false);
   const showLeadTags = action?.modal_fields?.includes("tags") ?? false;
   const showLeadBlockedBy =
     action?.modal_fields?.includes("blockedBy") ?? false;

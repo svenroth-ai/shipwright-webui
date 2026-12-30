@@ -26,6 +26,9 @@ export const START_WAITING_HINT = "Press Start to begin this task, or write a me
 /** Said when pressing Start would send nothing (a plain task, or a Start that already answered "nothing to send"). */
 export const NEUTRAL_EMPTY_HINT = "Write a message to begin.";
 
+/** A saved 2.0 draft: only its Launch begins it, so the empty chat does not invite a message. */
+export const SW_DRAFT_HINT = "Launch this draft first.";
+
 /** `nothingSent`: a Start already answered started:false for this page, so the hint must not invite another press. */
 export function emptyChatHint(task: Pick<ExternalTask, "state" | "launchedAt" | "firstJsonlObservedAt" | "actionId" | "description">, nothingSent = false): string | undefined {
   const neverStarted = task.state === "draft" && !task.launchedAt && !task.firstJsonlObservedAt;

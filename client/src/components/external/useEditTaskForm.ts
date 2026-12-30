@@ -23,6 +23,7 @@ import { useSettings } from "../../hooks/useSettings";
 import { useTaskStates } from "../../hooks/useTaskStates";
 import { resolveTaskState, selectableTaskStates } from "../../lib/taskStates";
 import { isFieldEditable, isNeverStarted } from "../../lib/taskEditability";
+import { useIsSwDraft } from "../../hooks/useSwDraft";
 import type { AutonomyValue } from "./AutonomyToggle";
 import type { RuntimeAvailability, RuntimeValue } from "./RuntimeToggle";
 import { resolveMode } from "./NewIssueModal/palette";
@@ -79,12 +80,9 @@ export function useEditTaskForm(
   };
   const action = projectActions?.actions.find((a) => a.id === task.actionId);
   const phases = projectActions?.phases ?? [];
-  // Field set: the resolved action's modal_fields. When the action does
-  // not resolve (missing / stale `actionId`) fall back to the universal
-  // metadata set — and re-include Phase whenever the catalog actually
-  // delivered phases to pick from, so a never-started task is never left
-  // unable to edit its phase just because the action lookup missed
-  // (external code review — `FALLBACK_FIELDS` hid Phase unconditionally).
+  // Field set: the resolved action's modal_fields. When the action does not
+  // resolve, fall back to the universal metadata set, with Phase whenever the
+  // catalog delivered phases, so a never-started task keeps it editable.
   const modalFields: string[] =
     action?.modal_fields ??
     (phases.length > 0 ? [...FALLBACK_FIELDS, "phase"] : FALLBACK_FIELDS);
@@ -189,7 +187,8 @@ export function useEditTaskForm(
     setRuntimeRaw(resolveRuntime(taskRef.current.runtime ?? "claude"));
   }, [open, neverStarted, runtimeAvailability]);
 
-  const shows = (f: string) => f === "title" || modalFields.includes(f);
+  const swDraft = useIsSwDraft(task); // complexity steers the 1.0 run only
+  const shows = (f: string) => f === "title" || (modalFields.includes(f) && !(swDraft && f === "complexityHint"));
   const editable = (f: string) => isFieldEditable(f, task);
 
   async function onSubmit(ev: FormEvent) {

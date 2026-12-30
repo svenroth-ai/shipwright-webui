@@ -24,6 +24,7 @@ import {
 } from "../_shared/helpers.js";
 import { resolvePhaseTaskCreateFields } from "./_phase-helpers.js";
 import { gateCreate } from "./wake-create.js";
+import { applySwDraftFields } from "../../core/sw-draft.js";
 
 export function registerTasksCreate(
   app: Hono,
@@ -240,6 +241,7 @@ export function registerTasksCreate(
       }
     }
     Object.assign(task, readFixNowTriageId(body), gate.fields);
+    applySwDraftFields(task, body, projectId ? getProjectById?.(projectId) : undefined);
     try {
       await store.persist();
     } catch (err) {
