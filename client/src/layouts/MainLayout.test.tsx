@@ -207,6 +207,22 @@ describe('MainLayout', () => {
     expect(screen.queryByTestId('tab-bar')).toBeNull();
   });
 
+  it.each([
+    { path: "/chat", phone: false, ownsInset: true },
+    { path: "/chat/fixture", phone: true, ownsInset: true },
+    { path: "/chat", phone: true, ownsInset: false },
+  ])("assigns safe-area padding to the opaque chat panes only without a tab bar ($path, phone=$phone)", ({ path, phone, ownsInset }) => {
+    mockViewport({ phone });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter(
+      [{ path: "/", element: <MainLayout />, children: [{ path: "chat/*", element: <div>Chats</div> }] }],
+      { initialEntries: [path] },
+    );
+    render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
+    const scroll = screen.getByTestId("main-scroll-container");
+    expect(scroll.classList.contains("assistant-chat-safe-area")).toBe(ownsInset);
+    expect(scroll.className).not.toContain("env(safe-area-inset-bottom)");
+  });
   it('content scroll container reserves the bottom safe-area inset (tablet bottom cut-off — AC-3)', () => {
     // iterate-2026-06-14-tablet-view-polish AC-3: the page was clipped at the
     // bottom on devices with a bottom inset (iPad home-indicator / Safari bar)
