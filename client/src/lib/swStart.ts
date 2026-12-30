@@ -12,3 +12,13 @@ export async function startSwChange(
   if (!res.ok || !answer?.taskId || !answer.changeId) throw new Error(answer?.error ?? `HTTP ${res.status}`);
   return { changeId: answer.changeId, taskId: answer.taskId };
 }
+
+/** "Resume" on a 2.0 task page: the server resumes a stop if there is one and starts a new `sw loop`. */
+export async function continueSwChange(projectId: string, changeId: string): Promise<void> {
+  const res = await fetch(`/api/external/projects/${encodeURIComponent(projectId)}/sw-changes/${encodeURIComponent(changeId)}/continue`, {
+    method: "POST",
+  });
+  if (res.ok) return;
+  const answer = (await res.json().catch(() => null)) as { error?: string } | null;
+  throw new Error(answer?.error ?? `HTTP ${res.status}`);
+}

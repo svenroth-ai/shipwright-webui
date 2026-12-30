@@ -41,6 +41,7 @@ export interface SwChangeDetail {
   id: string;
   intent?: string | null;
   next_step?: string | null;
+  open_decisions?: string[] | null;
   /** Whether a loop works on the change now; null or absent: unknown. */
   run_active?: boolean | null;
   reason?: string | null;
@@ -48,7 +49,7 @@ export interface SwChangeDetail {
   planned_impact?: Record<string, unknown> | null;
   observed_impact?: string[] | null;
   unavailable?: string | null;
-  question?: { question?: string | null; unavailable?: string | null } | null;
+  question?: { question?: string | null; answer_kind?: string | null; unavailable?: string | null } | null;
   confirmation?: { question?: string | null; answer?: string | null; proposal?: unknown; unavailable?: string | null } | null;
   steps?: SwStep[];
   reviews?: SwReviewRecord[];
@@ -66,6 +67,8 @@ export interface SwChangeReader {
   read(projectPath: string, changeId: string): SwChangeSnapshot;
   /** After a write: forget the change, so a read already running cannot pass for its new state. */
   expire(projectPath: string, changeId: string): void;
+  /** After a write that was followed by a read: that read is the change's state; an older one in flight cannot replace it. */
+  replace(projectPath: string, change: SwChangeDetail): void;
 }
 
 const isRecord = (v: unknown): boolean => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -124,6 +127,9 @@ export function createSwChangeReader(
   return {
     expire(projectPath, changeId) {
       entries.delete(`${projectPath}\n${changeId}`);
+    },
+    replace(projectPath, change) {
+      entries.set(`${projectPath}\n${change.id}`, { change, error: null, running: false, finishedAt: now(), took: 0 });
     },
     read(projectPath, changeId) {
       const key = `${projectPath}\n${changeId}`;

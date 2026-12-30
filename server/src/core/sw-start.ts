@@ -87,15 +87,20 @@ export async function startSwChange(
   try {
     const worktree = await swChangeFolder(projectPath, changeId, spawn);
     if (worktree === projectPath) throw new Error("Its working copy was not found.");
-    const stamp = new Date((deps.now ?? Date.now)()).toISOString().replace(/[:.]/g, "-");
-    ({ error } = await (deps.startRun ?? createSwStartRun())({
-      worktree,
-      folder: path.join(runFolder, stamp),
-      command: process.platform === "win32" ? "python" : "python3",
-      args: ["-m", "sw", "loop", changeId],
-    }));
+    ({ error } = await runSwLoop(worktree, runFolder, changeId, deps));
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   }
   if (error) throw new SwRunFailed(`The change "${changeId}" was created, but its run stopped at once: ${error}\n${swRunAgain(changeId)}`);
+}
+
+/** Starts `sw loop` for a change in its worktree, detached; resolves with why it did not work. */
+export function runSwLoop(worktree: string, runFolder: string, changeId: string, deps: SwStartDeps = {}): Promise<{ error: string | null }> {
+  const stamp = new Date((deps.now ?? Date.now)()).toISOString().replace(/[:.]/g, "-");
+  return (deps.startRun ?? createSwStartRun())({
+    worktree,
+    folder: path.join(runFolder, stamp),
+    command: process.platform === "win32" ? "python" : "python3",
+    args: ["-m", "sw", "loop", changeId],
+  });
 }

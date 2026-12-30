@@ -164,7 +164,7 @@ const CODEX_AUTONOMOUS_HINT = (
 
 const SW_GUIDED_HINT = (
   <>
-    <strong>Guided</strong>: Shipwright 2.0 runs one step and then waits. The next step cannot be started from here yet.
+    <strong>Guided</strong>: Shipwright 2.0 runs one step and then waits. Resume on its task page runs the next one.
   </>
 );
 const SW_AUTONOMOUS_HINT = (

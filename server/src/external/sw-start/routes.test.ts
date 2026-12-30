@@ -88,3 +88,37 @@ describe("a start that did not answer", () => {
     expect(add).toHaveBeenCalled();
   });
 });
+
+describe("POST .../sw-changes/:changeId/continue", () => {
+  const resume = async (over: Partial<SwStartRouterDeps> = {}, current: Record<string, unknown> = {}) => {
+    const spawn = vi.fn<CliChildSpawnFn>(async (command) =>
+      command === "git"
+        ? answer("worktree /p/w\nbranch refs/heads/change/a-button\n")
+        : answer(JSON.stringify({ ...change, run_active: false, ...current })),
+    );
+    const replace = vi.fn();
+    const changes = { expire: vi.fn(), replace };
+    const { add, startRun } = setup({ spawn, changes, ...over });
+    const app = createSwStartRouter({
+      getProjectById: () => project as never, spawn, startRun, adder: { add }, changes, dataDir: "/data", hasEntry: () => true, ...over,
+    });
+    const res = await app.request("/api/external/projects/p1/sw-changes/a-button/continue", { method: "POST" });
+    return { res, add, replace, startRun };
+  };
+
+  // @covers FR-01.01
+  it("reads the change, starts a loop and forgets what the page showed", async () => {
+    const { res, add, replace, startRun } = await resume();
+    expect(res.status).toBe(200);
+    expect(startRun).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith("/p", expect.objectContaining({ id: "a-button" }));
+    expect(add).toHaveBeenCalled();
+  });
+
+  // @covers FR-01.01
+  it("starts nothing for a change a run works on", async () => {
+    const { res, startRun } = await resume({}, { run_active: true });
+    expect([res.status, await res.json()]).toEqual([409, { error: "A run is already working on this change." }]);
+    expect(startRun).not.toHaveBeenCalled();
+  });
+});
