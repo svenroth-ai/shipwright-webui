@@ -86,6 +86,7 @@ export function DecisionEntryRow({
   const readyNote = !review && noteOpen && note.trim() !== "" ? note : undefined;
   const labelId = `org-proposed-label-${rowKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
   const learning = isLearningEntry(entry.block);
+  const Note = learning ? "textarea" : "input";
   const selectedLabel = profileReview && learning && original ? parseLearningLabel(normalizeLine(saved ?? original)) : null;
   const destination = selectedLabel?.ok ? selectedLabel.label : undefined;
   const contexts = useQuery({
@@ -197,21 +198,20 @@ export function DecisionEntryRow({
             {dirty ? "Resume editing" : "Edit"}
           </button>
         )}
-        {!showEditor && <DecisionRejectControl rowKey={rowKey} pending={pending} locked={locked || (hasLine && dirty)} onReject={onReject} sharedButtons />}
+        {!showEditor && <DecisionRejectControl learning={learning} rowKey={rowKey} pending={pending} locked={locked || (hasLine && dirty)} onReject={onReject} sharedButtons />}
         {!profileReview && noteButton}
       </div>}
       {dirty && !showEditor && !locked && !settled && <p role="status" className="org-meta mt-2">You have unsaved edits. Resume editing to save or cancel them.</p>}
       {noteOpen && !settled && !review && (
         <label className="mt-2 block text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
           Note for the decisions log (optional)
-          <input
-            type="text"
+          <Note
             maxLength={600}
             value={note}
             disabled={pending || locked}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => setNote(e.target.value.replace(/[\r\n]+/g, " "))}
             data-testid={`org-decisions-proposed-note-input-${rowKey}`}
-            className="org-control mt-1"
+            className={learning ? "org-control learning-note mt-1" : "org-control mt-1"}
           />
         </label>
       )}

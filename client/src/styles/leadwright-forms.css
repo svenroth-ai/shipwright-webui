@@ -206,3 +206,25 @@ html[data-kbd-open] .sw-sheet[data-testid="focus-advice-dialog"] .focus-advice-c
 }
 html[data-kbd-open] .focus-advice-chat .chat-dock { gap: 4px; padding: 4px 10px 6px; }
 html[data-kbd-open] .focus-advice-chat .chat-box { gap: 4px; padding: 6px 10px; }
+
+/* Keep room for several wrapped lines, including with the keyboard open. */
+textarea.org-control:is(.learning-words, .learning-note) {
+  font-size: 16px;
+  line-height: 1.5;
+  padding: 10px 12px;
+}
+textarea.org-control.learning-words { height: clamp(9rem, calc(var(--app-vh, 100dvh) * .34), 15rem); }
+textarea.org-control.learning-note { height: 7.5rem; }
+
+/* The confirmed learning is the only field in this phone sheet. */
+.sw-sheet[data-testid="learning-editor"] .overflow-y-auto:has(> .learning-words) { flex: 1; }
+.sw-sheet[data-testid="learning-editor"] .learning-words {
+  flex: 1 1 0;
+  min-height: 6rem;
+  resize: none;
+}
+textarea.org-control:is(.learning-words, .learning-note):focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.decision-wording-editor:has(.learning-words) small { font-size: 12px; }
