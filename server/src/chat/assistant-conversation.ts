@@ -23,11 +23,11 @@ export class AssistantConversationRuntime {
   private readonly bindings = new Map<string, Binding>();
   constructor(private readonly opts: ConversationOptions) {}
   defaults() { return this.opts.defaults?.(); }
-  async currentAuthorization(key:string):Promise<boolean> {
+  async currentAuthorization(key:string, trusted:ChatDeps["folderTrust"]):Promise<boolean> {
     const binding=this.bindings.get(key), active=binding?.active;
     if (!binding || !active) return false;
     const read=await this.load(binding.id);
-    return !!read && !read.stale && binding.active===active && read.sessionId===active.launch.sessionId &&
+    return !!read && !read.stale && binding.active===active && this.verifyCwd(active.launch) && trusted(active.launch.cwd).trusted && read.sessionId===active.launch.sessionId &&
       read.policyHash===active.launch.policyHash && read.turns.at(-1)?.turnId===active.turnId &&
       read.conversation.status==="running" && sameScope(read.conversation,binding.scope);
   }

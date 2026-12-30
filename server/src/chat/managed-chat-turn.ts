@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildChatArgv, CHAT_FIXED_FLAGS } from "./chat-argv.js";
+import { checkedChatCli } from "./chat-checks.js";
 import { ChatProcess } from "./chat-process.js";
 import { randomUUID } from "node:crypto";
 import { readModels } from "./chat-models.js";
@@ -36,7 +37,7 @@ export async function checkManagedDecision(deps: ChatDeps, e: Entry, frame: Chat
   if (!proc || !e.managedWarm?.native || e.managedWarm.available) return new ChatRefusal("invalid_frame");
   const deny = frame.type==="permission" && frame.decision==="deny" ||
     frame.type==="plan" && frame.decision==="keep_planning";
-  if (!deny && !await deps.assistantConversations?.currentAuthorization(e.taskId).catch(() => false))
+  if (!deny && !await deps.assistantConversations?.currentAuthorization(e.taskId, deps.folderTrust).catch(() => false))
     return new ChatRefusal("session_ended","Access changed. Stop the turn and review the conversation.");
   return e.proc !== proc || proc.hasExited || e.cancelled || e.managedWarm.available ? new ChatRefusal("session_ended") : null;
 }
@@ -59,8 +60,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
   const {deps,runtime} = ports;
   if (entry.cancelled) throw new ChatRefusal("start_cancelled");
   if (!runtime.verifyCwd(launch) || !deps.folderTrust(launch.cwd).trusted) throw new ChatRefusal("folder_not_trusted", "Trust the Leadwright work folder locally before starting the assistant conversation.");
-  const cli = deps.resolveCli();
-  if (!cli.ok) throw new ChatRefusal("cli_not_found");
+  const {cli} = checkedChatCli(deps);
   const folder = mkdtempSync(path.join(os.tmpdir(),"lw-operator-chat-"));
   const promptFile = path.join(folder,"prompt.txt");
   const cleanup = () => { try { unlinkSync(promptFile); } catch { /* already removed */ } try { rmdirSync(folder); } catch { /* empty folder only */ } };
@@ -160,6 +160,11 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
         if(!entry.managedWarm?.available || next.sessionId!==launch.sessionId || next.policyHash!==launch.policyHash || !next.resume || next.sessionCostUsd!==cumulative || proc.hasExited || entry.cancelled) {
           proc.kill();
           throw new ChatRefusal("session_ended","The saved conversation has changed. Reconnect before sending again.");
+        }
+        if (!runtime.verifyCwd(next) || !deps.folderTrust(next.cwd).trusted) {
+          entry.managedWarm.available=false;
+          proc.kill();
+          throw new ChatRefusal("folder_not_trusted","Review folder trust before sending to this conversation.");
         }
         clearTimeout(restingTimer);
         entry.managedWarm.available=false;

@@ -136,10 +136,36 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect(await decide("one","allow")).toBeNull();
     expect(await decide("one","allow")).not.toBeNull();
     ask("two");
+    f.fake.state.trusted=false;
+    expect(await decide("two","allow")).toMatchObject({code:"session_ended"});
+    f.fake.state.trusted=true;
     f.setData({...f.read()!,stale:true});
     expect(await decide("two","allow")).toMatchObject({code:"session_ended"});
     expect(await decide("two","deny")).toBeNull();
     expect(child.sentAll.filter(frame=>frame.type==="control_response")).toHaveLength(2);
+    att();
+  });
+
+  it.each(["old cli","revoked trust"] as const)("refuses unsafe native starts or warm reuse after %s",async reason=>{
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope);
+    Object.assign(f.launch,{tools:"native",maxUsd:null});
+    const att=await f.manager.attachWhenReady(key,()=>undefined);
+    const model="claude-sonnet-5-6";
+    const send=()=>f.manager.handle(key,{type:"send",clientId:randomUUID(),text:"Hello",assistantOptions:{model,mode:"auto"}},att.session);
+    if(reason==="old cli"){
+      f.fake.state.cli={ok:true,file:"claude",prefix:[],version:{raw:"2.0.1",parsed:{major:2,minor:0,patch:1}} as never};
+      expect(await send()).toMatchObject({code:"chat_cli_unsupported"});
+      expect(f.fake.children).toHaveLength(0);
+    } else {
+      expect(await send()).toBeNull();
+      const child=f.fake.children[0];
+      child.line(initLine({model,permissionMode:"auto",session_id:f.launch.sessionId}));
+      child.line(resultLine({result:"Ready",total_cost_usd:1}));
+      await vi.waitFor(()=>expect(f.read()?.conversation.status).toBe("idle"));
+      f.fake.state.trusted=false;
+      expect(await send()).toMatchObject({code:"folder_not_trusted"});
+      expect(child.sent).toHaveLength(1);
+    }
     att();
   });
 
