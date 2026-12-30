@@ -1,0 +1,1 @@
+- The task list, the inbox and the reminder section answer in milliseconds: session files are no longer looked up on every poll, an unchanged task list is not sent again, and reminders are served from the last check while a newer one runs.

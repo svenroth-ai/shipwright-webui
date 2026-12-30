@@ -80,8 +80,9 @@ export function hasData(p: ReminderProjectDue): boolean {
   return (p.state === "ok" || p.state === "degraded") && Array.isArray(p.items);
 }
 
-export async function fetchRemindersDue(): Promise<RemindersDueResponse> {
-  const r = await fetch(`${REMINDERS_API}/due`);
+/** `fresh`: the operator asked to check again, so the server must not answer with a kept failure. */
+export async function fetchRemindersDue(fresh = false): Promise<RemindersDueResponse> {
+  const r = await fetch(`${REMINDERS_API}/due${fresh ? "?fresh=1" : ""}`);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const json = (await r.json()) as RemindersDueResponse;
   if (!json || !Array.isArray(json.projects)) throw new Error("Unreadable reminders answer");

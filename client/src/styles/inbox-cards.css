@@ -14,6 +14,8 @@
 
 /* The phone ground; the sticky filter bar has to match the scroller exactly. */
 html[data-width="compact"] { --inbox-stone: #e9e6e1; }
+/* The 2.0 "last known values" line: the dark scene's light --muted is unreadable on the stone. */
+html[data-width="compact"] .sw-refreshing { color: var(--g700); }
 
 .inbox-card {
   --acc: rgba(255, 255, 255, .35);

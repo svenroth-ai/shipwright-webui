@@ -9,7 +9,15 @@ const ID = "sw:p1:invented-change";
 const change = { id: "invented-change", intent: "Invented", next_step: "plan", reason: null, stop: null, open_decisions: null, delivery: null, unavailable: null };
 
 function app(snapshot: SwSnapshot = { status: { schema_version: 1, changes: [change] }, error: null }) {
-  const documents = { text: async (_p: string, id: string) => (id === "change:invented-change" ? "## Why" : null) } as unknown as SwDocuments;
+  const read = new Map<string, string | null>();
+  const documents = {
+    text: async (_p: string, id: string) => {
+      const body = await Promise.resolve(id === "change:invented-change" ? "## Why" : null);
+      read.set(id, body);
+      return body;
+    },
+    peek: (_p: string, id: string) => (read.has(id) ? { body: read.get(id) ?? null } : null),
+  } as unknown as SwDocuments;
   const router = createSwTaskRouter({
     getProjectById: (id) =>
       id === "p1" || id === "old"
