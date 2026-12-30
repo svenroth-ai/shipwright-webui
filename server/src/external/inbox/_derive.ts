@@ -6,8 +6,6 @@
  * Discriminated union: `ask_tool` > `terminal_prompt` > `text_question`.
  */
 
-import { stat } from "node:fs/promises";
-
 import { SessionWatcher } from "../../core/session-watcher.js";
 import { parseSessionJsonl } from "../../core/session-parser.js";
 import {
@@ -20,12 +18,8 @@ import {
   type ExternalTask,
 } from "../../core/sdk-sessions-store.js";
 
-import {
-  inboxDeriveCache,
-  inboxNegativeCache,
-  NEGATIVE_RESULT_TTL_MS,
-  type InboxDeriveCacheEntry,
-} from "./_cache.js";
+import { locationIndexFor } from "../tasks/_location-index.js";
+import { inboxDeriveCache, type InboxDeriveCacheEntry } from "./_cache.js";
 
 export type { AggregatedEntry } from "./_types.js";
 import type { AggregatedEntry } from "./_types.js";
@@ -45,36 +39,31 @@ export async function deriveInboxFromJsonl(args: {
   const out: AggregatedEntry[] = [];
   let storeDirty = false;
 
-  for (const task of store.list()) {
-    // Skip tasks the user has explicitly closed or whose session is
-    // unrecoverable — they cannot grow new pending interactions.
-    if (task.state === "done" || task.state === "launch_failed") continue;
+  // Skip tasks the user has explicitly closed or whose session is
+  // unrecoverable — they cannot grow new pending interactions.
+  const open = store.list().filter((t) => t.state !== "done" && t.state !== "launch_failed");
+  // Where their files are, from the shared index (one background walk, not one per task).
+  const locations = await locationIndexFor(watcher).locate(
+    open.map((t) => t.sessionUuid),
+    open.filter((t) => t.state !== "draft").map((t) => t.sessionUuid), // a draft has no file yet
+  );
 
+  for (const task of open) {
     const dismissedKey = task.inbox.dismissedToolUseIds
       .slice()
       .sort()
       .join(",");
     const cached = inboxDeriveCache.get(task.sessionUuid);
 
-    // Warm-path fastpath (Phase A4): avoid the full findByUuid readdir
-    // scan over every subdir of ~/.claude/projects by stat-ing the
-    // previously resolved path directly.
-    if (cached && (await tryWarmHit(task, cached, dismissedKey, out))) {
+    // Warm path (Phase A4): an unchanged file is not read again.
+    if (cached && tryWarmHit(task, cached, dismissedKey, out, locations.get(task.sessionUuid.toLowerCase())?.mtimeMs)) {
       continue;
     }
 
     // Cold path — either no cache entry, or the cached mtime is stale,
-    // or the cached file is gone. Do the full scan.
-    const negUntil = inboxNegativeCache.get(task.sessionUuid);
-    const nowMs = Date.now();
-    if (negUntil !== undefined && negUntil > nowMs) continue;
-
-    const loc = await watcher.findByUuid(task.sessionUuid);
-    if (!loc) {
-      inboxNegativeCache.set(task.sessionUuid, nowMs + NEGATIVE_RESULT_TTL_MS);
-      continue;
-    }
-    inboxNegativeCache.delete(task.sessionUuid);
+    // or the cached file is gone.
+    const loc = locations.get(task.sessionUuid.toLowerCase());
+    if (!loc) continue;
 
     // Cold / stale — re-read + re-derive.
     let content = "";
@@ -238,19 +227,13 @@ export function appendTerminalPrompts(
  * Helper for `deriveInboxFromJsonl`: returns true if the cached entries
  * were emitted (warm-hit), false to fall through to the cold path.
  */
-async function tryWarmHit(
+function tryWarmHit(
   task: ExternalTask,
   cached: InboxDeriveCacheEntry,
   dismissedKey: string,
   out: AggregatedEntry[],
-): Promise<boolean> {
-  let currentMtime: number | null = null;
-  try {
-    const s = await stat(cached.resolvedPath);
-    currentMtime = s.mtimeMs;
-  } catch {
-    return false;
-  }
+  currentMtime: number | undefined, // the index has just stat-ed every open session
+): boolean {
   if (currentMtime !== cached.mtimeMs || cached.dismissedKey !== dismissedKey) {
     return false;
   }

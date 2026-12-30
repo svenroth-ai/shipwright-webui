@@ -22,8 +22,8 @@
  * stays byte-identical. `lead_question`, `codex_watcher`, `codex_approval`
  * and `codex_error` are each independent of that precedence.
  *
- * Phase A4 hot-path: per-session derive cache + negative-result cache
- * — see `./_cache.ts`. JSONL cold-path + terminal_prompt post-pass live
+ * Phase A4 hot-path: per-session derive cache — see `./_cache.ts`, filled at
+ * server start (`./_prime.ts`). JSONL cold-path + terminal_prompt post-pass live
  * in `./_derive.ts` to keep this shell ≤ 300 LOC.
  */
 
@@ -33,6 +33,7 @@ import { SessionWatcher } from "../../core/session-watcher.js";
 import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 
 import { inboxDeriveCache } from "./_cache.js";
+import { primeSlowReads } from "./_prime.js";
 import { deriveInboxFromJsonl, appendTerminalPrompts } from "./_derive.js";
 import {
   appendLeadQuestions,
@@ -67,6 +68,8 @@ export interface InboxRouterDeps extends Pick<SwAnswerRouterDeps, "operatorGuard
   /** With getProjectById: the 2.0 projects whose open product decisions are listed. */
   getKnownProjectIds?: () => Iterable<string>;
   swReader?: SwAnswerRouterDeps["swReader"]; // test seam; default: the shared 2.0 status reader
+  /** Production only: read every open transcript after server start, so the first open does not wait. */
+  primeOnStart?: boolean;
 }
 
 export function createInboxRouter(deps: InboxRouterDeps): Hono {
@@ -75,7 +78,10 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
 
   const swAnswers = createSwAnswerRouter(deps); // the answers of 2.0 questions
 
+  const primed = deps.primeOnStart ? primeSlowReads({ store, watcher }) : null;
+
   app.get("/api/external/inbox", async (c) => {
+    await primed; // a request during the start-up read waits for it instead of reading twice
     const { entries, storeDirty } = await deriveInboxFromJsonl({
       store,
       watcher,
