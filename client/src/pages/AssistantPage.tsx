@@ -66,6 +66,14 @@ function Note({ children, error = false, testId }: { children: ReactNode; error?
   );
 }
 
+function assistantTab(params: URLSearchParams) {
+  const selected = params.get("tab");
+  if (selected === "process" || selected === "learning" || selected === "settings") return selected;
+  if (params.get("observation") === "edit") return "learning";
+  if (params.get("skill") === "improve") return "settings";
+  return "overview";
+}
+
 function AssistantBody({ view }: { view: AssistantPageView }) {
   const shared = useQuery({queryKey:sharedSkillKey(view.id),queryFn:()=>fetchSharedSkills(view.id),retry:false});
   const learnings = useQuery({queryKey:learningKeys.list(view.id),queryFn:()=>fetchLearningList(view.id),retry:false,staleTime:30_000});
@@ -84,8 +92,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
   const confirmedDetail=useRef<HTMLDetailsElement>(null);
   const focusAfterTab=useRef(false);
 
-  const selected = params.get("tab");
-  const tab = selected === "process" || selected === "learning" || selected === "settings" ? selected : params.get("observation") === "edit" ? "learning" : params.get("skill") === "improve" ? "settings" : "overview";
+  const tab = assistantTab(params);
   function setTab(next: "overview" | "process" | "learning" | "settings") {
     const updated = new URLSearchParams(params);
     updated.delete("observation");
@@ -229,6 +236,8 @@ export default function AssistantPage() {
   const known = chart.data && Object.hasOwn(chart.data.leads, assistantId) ? chart.data.leads[assistantId] : undefined;
   const page = useQuery({ queryKey: assistantKeys.page(assistantId), queryFn: () => fetchAssistantPage(assistantId), retry: false, enabled: presence === "present" });
   const [selected, setSelected] = useState<string | null>(null);
+  const activeTab = assistantTab(query);
+  useEffect(() => setSelected(null), [assistantId, activeTab]);
   const withPanel = useDetailPanel();
   const [panel, setPanel] = useState<HTMLElement | null>(null);
 
@@ -242,7 +251,7 @@ export default function AssistantPage() {
         actions={page.data?.status === "active" && !settingsDetail && <Link to={`/chat?assistant=${encodeURIComponent(assistantId)}`} state={{ from: `/org/assistants/${encodeURIComponent(assistantId)}` }} className="btn-outline assistant-profile-chat" aria-label={`Chat with ${page.data.name}`} title={`Chat with ${page.data.name}`}><MessagesSquare size={19} aria-hidden="true" /><span>Chat</span></Link>}
         back={back}
       />
-      <DetailProvider selected={selected} onSelect={setSelected} panel={withPanel ? panel : null}>
+      <DetailProvider selected={activeTab === "overview" ? selected : null} onSelect={setSelected} panel={withPanel ? panel : null}>
         <div className="inbox-body flex min-h-0 flex-1">
           <div className="inbox-scroll org-ground min-w-0 flex-1 overflow-y-auto">
             <div className="page-container org-stack w-full">

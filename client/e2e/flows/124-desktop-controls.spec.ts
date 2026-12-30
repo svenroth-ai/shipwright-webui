@@ -11,7 +11,7 @@ import { expectControlContrast } from "../helpers/desktop-control-contrast";
 import { captureEach, captureVisible, expectOutlinedSelect, provideProjectModelDefaults } from "../helpers/desktop-control-screenshots";
 import { verifySettingsControls } from "../helpers/desktop-control-settings";
 import { capture, verifySegmentKeyboard, verifySwitchKeyboard, tabTo, expectTealFocus, verifySelectKeyboard, verifyWrappedSelect, provideBundledProfiles, verifyForcedColorSelect, verifyForcedColorFocus, openAssistantWakeEdit, verifyAssistantWakeSelects, verifyInitialAssistantApprover } from "../helpers/desktop-control-proof";
-import { touchOf } from "../helpers/touch-area";
+import { touchOf, expectReach } from "../helpers/touch-area";
 
 const leadsRoot = guardedLeadsRoot();
 
@@ -210,7 +210,9 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         await capture(page, "org-studio", page.locator('[data-testid="org-activity-button"], [data-testid="org-inventory-link"], [data-testid="org-new-lead-button"]'));
         if (touch) {
           for (const id of ["org-activity-button", "org-inventory-link", "org-new-lead-button"]) {
-            expect((await page.getByTestId(id).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+            const control = page.getByTestId(id);
+            expect((await touchOf(control)).areaH, id).toBeGreaterThanOrEqual(44);
+            await expectReach(control, id);
           }
         }
         if (viewport === DESKTOP) {

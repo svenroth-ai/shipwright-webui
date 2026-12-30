@@ -407,6 +407,14 @@ test.describe("org on phone, tablet and desktop", () => {
       await expect(page.getByTestId("assistant-detail-panel")).toContainText("Content plan, week 49");
       await page.keyboard.press("Escape");
       await expect(page.getByTestId("inbox-assistant-item-title-item-1")).toBeFocused();
+      for (const section of ["Process", "Learning", "Settings"]) {
+        await page.getByTestId("inbox-assistant-item-title-item-1").click();
+        await expect(page.getByTestId("assistant-detail-panel")).toContainText("Content plan, week 49");
+        await page.getByRole("radio",{name:section,exact:true}).click();
+        await expect(page.getByTestId("assistant-detail-panel")).toBeEmpty();
+        await page.getByRole("radio",{name:"Overview",exact:true}).click();
+        await expect(page.getByTestId("assistant-detail-panel")).toBeEmpty();
+      }
       await context.close();
     }
   });

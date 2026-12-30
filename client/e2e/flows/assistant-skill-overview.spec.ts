@@ -342,8 +342,8 @@ for (const [width, height, touch] of sizes) {
       await expect(panel.getByText("Never publish or deploy a release.")).not.toBeVisible();
       const purpose = panel.getByText("Prepare clear release notes for the studio.");
       const job = page.getByTestId("assistant-job");
-      await expect(job).toHaveCSS("background-color", "rgb(252, 251, 248)");
-      await expect(job.locator(".assistant-job-content")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+      await expect(job).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(job.locator(".assistant-job-content")).toHaveCSS("background-color", "rgb(255, 255, 255)");
       // The job text sits on the light content card, not on the translucent panel.
       const background = await job.locator(".assistant-job-content").evaluate((element) => getComputedStyle(element).backgroundColor);
       for (const text of [purpose, panel.getByText("An approved baseline is on file.")]) {
@@ -352,7 +352,7 @@ for (const [width, height, touch] of sizes) {
       }
       // The heading sits on the light panel itself.
       const headingColor = await job.getByRole("heading", { name: "Skill details" }).evaluate((element) => getComputedStyle(element).color);
-      expect(contrastRatio(headingColor, "rgb(252, 251, 248)")).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(headingColor, "rgb(255, 255, 255)")).toBeGreaterThanOrEqual(4.5);
       for (const button of [job.getByTestId("assistant-skill-edit"), job.getByTestId("assistant-skillmd-edit")]) {
         const [foreground, fill] = await button.evaluate((element) => {
           const style = getComputedStyle(element);
