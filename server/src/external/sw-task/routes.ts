@@ -22,7 +22,7 @@ import { swRunAgain } from "../../core/sw-start.js";
 import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
-import { createSwStartRouter } from "../sw-start/routes.js";
+import { createSwStartRouter, type SwStartRouterDeps } from "../sw-start/routes.js";
 
 export const SW_READ_ONLY_REASON =
   "This is a Shipwright 2.0 change. Its task page only shows it; answer its questions in the Inbox and do everything else with the sw command in its project.";
@@ -35,6 +35,7 @@ export interface SwTaskRouterDeps {
   /** Where the runs of this server are kept; the server's data folder. */
   dataDir?: string;
   hasEntry?: (projectPath: string) => boolean;
+  drafts?: SwStartRouterDeps["drafts"];
 }
 
 /** `sw:<project>:<change>`; a key starting with ":" is a notice card, not a change. */
@@ -128,6 +129,6 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
   app.use("/api/external/tasks/:id", handle);
   app.use("/api/external/tasks/:id/*", handle);
   // "New change": the one write a 2.0 project has here; it is not a task route.
-  app.route("/", createSwStartRouter({ getProjectById: deps.getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir }));
+  app.route("/", createSwStartRouter({ getProjectById: deps.getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir, drafts: deps.drafts }));
   return app;
 }

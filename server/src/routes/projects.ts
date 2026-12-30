@@ -19,6 +19,7 @@ import { clearActionsCacheForRecord } from "../core/project-actions-loader.js";
 import { hasSwEntry, hasValidVersionSetting } from "../core/shipwright-version.js";
 import { getSharedSwPrimer, primeSwStatus } from "../core/sw-prime.js";
 import { isSwProject } from "../core/sw-board.js";
+import { getSharedSwBoardStore } from "../core/sw-board-store.js";
 import type { SwStatusPrimer } from "../core/sw-status-reader.js";
 
 export interface ProjectRouteDeps {
@@ -72,7 +73,9 @@ export function createProjectRoutes(
   const app = new Hono();
   // Two projects may name one folder: what was kept for it stays while one of them is 2.0.
   const dropSwResults = (path: string) => {
-    if (!projectManager.getAll().some((p) => isSwProject(p) && p.path === path)) swPrimer.forget(path);
+    if (projectManager.getAll().some((p) => isSwProject(p) && p.path === path)) return;
+    swPrimer.forget(path);
+    void getSharedSwBoardStore().remove(path);
   };
 
   app.get("/api/projects", (c) => c.json({ data: projectManager.getAll() }));

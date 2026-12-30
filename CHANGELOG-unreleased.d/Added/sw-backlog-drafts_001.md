@@ -1,0 +1,1 @@
+- A Shipwright 2.0 project offers "Save to Backlog" again: the draft sits in the Backlog column and Launch starts the change with `sw start`. Priority, area, tags and "blocked by" work as for 1.0 (board order only), and "More options" shows the 2.0 command.

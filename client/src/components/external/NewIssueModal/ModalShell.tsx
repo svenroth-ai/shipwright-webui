@@ -176,12 +176,6 @@ export function ModalShell({
 
             {/* Helper-box — neutral in every mode (design check C2); the mode colour stays on the header icon. */}
             <div className="new-issue-note" data-testid="new-issue-note">
-              {swChange ? (
-                <div>
-                  <strong className="font-semibold">Launch:</strong> Shipwright 2.0 creates the change in its own
-                  working copy and runs it. This can take a minute; its task page then opens.
-                </div>
-              ) : (
               <div>
                 <strong className="font-semibold">
                   Save to Backlog:
@@ -192,10 +186,10 @@ export function ModalShell({
                 <strong className="font-semibold">
                   Launch:
                 </strong>{" "}
-                task moves to In&nbsp;Progress, TaskDetail opens, and the
-                command runs automatically in the embedded terminal there.
+                {swChange
+                  ? "Shipwright 2.0 creates the change in its own working copy and runs it. This can take a minute; its task page then opens."
+                  : <>task moves to In&nbsp;Progress, TaskDetail opens, and the command runs automatically in the embedded terminal there.</>}
               </div>
-              )}
             </div>
 
             {error && (
@@ -220,7 +214,6 @@ export function ModalShell({
             </kbd>{" "}
             to cancel
           </div>
-          {!swChange && (
           <button
             type="button"
             data-testid="new-issue-save-btn"
@@ -235,7 +228,6 @@ export function ModalShell({
             />
             Save to Backlog
           </button>
-          )}
           <button
             type="submit"
             data-testid="new-issue-launch-btn"

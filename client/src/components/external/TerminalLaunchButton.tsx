@@ -35,6 +35,7 @@ import { Copy, Play, Terminal as TerminalIcon } from "lucide-react";
 
 import type { CopyCommandForms, ExternalTask } from "../../lib/externalApi";
 import { useLaunchTask } from "../../hooks/useLaunchTask";
+import { useStartSwDraft } from "../../hooks/useSwDraft";
 import { commandsOf, launchErrorText } from "../../lib/launchResult";
 import { handOffToTaskPage } from "./terminalLaunchHandoff";
 
@@ -88,6 +89,7 @@ export function TerminalLaunchButton({
   const launchMut = useLaunchTask();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const swDraft = useStartSwDraft(task, setError);
 
   const detectedPlatform = platform ?? detectPlatform();
   // 2026-05-05 — only `active` / `idle` have a real claude session to resume
@@ -107,6 +109,7 @@ export function TerminalLaunchButton({
   // auto-executes via WS data-frame. Same pattern as NewIssueModal.
   // Replaces the legacy `webui:launch-copied` window event.
   const copy = useCallback(async () => {
+    if (swDraft.isDraft) return void swDraft.start(); // sw starts it; there is no session to launch
     setError(null);
     try {
       const commands = commandsOf(await launchMut.mutateAsync({ taskId: task.taskId, resume: wantResume }));
@@ -123,7 +126,7 @@ export function TerminalLaunchButton({
     } catch (err) {
       setError(launchErrorText(err));
     }
-  }, [launchMut, task.taskId, wantResume, detectedPlatform, navigate]);
+  }, [launchMut, task.taskId, wantResume, detectedPlatform, navigate, swDraft]);
 
   if (variant === "inline") {
     return (
@@ -178,13 +181,14 @@ export function TerminalLaunchButton({
     const effectiveLabel = label ?? (asChat ? "Start" : wantResume ? "Resume" : "Launch");
     const iconSize = isXs ? 14 : 13;
     return (
+      <>
       <button
         type="button"
         onClick={(ev) => {
           ev.stopPropagation();
           void copy();
         }}
-        disabled={launchMut.isPending}
+        disabled={launchMut.isPending || swDraft.starting}
         className={
           "inline-flex items-center justify-center gap-1.5 " +
           "font-semibold text-white transition-colors " +
@@ -216,6 +220,13 @@ export function TerminalLaunchButton({
         {asChat ? <Play size={iconSize} /> : <TerminalIcon size={iconSize} />}
         <span className="leading-none">{copied ? "Copied" : effectiveLabel}</span>
       </button>
+      {swDraft.isDraft && error && (
+        // sw's own words: why the draft was not started.
+        <span role="alert" className="w-full text-right text-xs text-err" data-testid="terminal-launch-error">
+          {error}
+        </span>
+      )}
+      </>
     );
   }
 

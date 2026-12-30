@@ -41,6 +41,25 @@ export function swIntent({ title, description }: SwStartRequest): string {
   return description ? `${title}\n\n${description}` : title;
 }
 
+const swStartArgs = (changeId: string, request: SwStartRequest): string[] => [
+  "-m", "sw", "--mode", request.mode, "--client", request.client, "start", changeId, "--", swIntent(request),
+];
+
+/** The command "New change" runs, as text: built from the same argument array. */
+export function swStartPreview(body: unknown): string {
+  const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+  const title = typeof b.title === "string" ? b.title.trim().slice(0, SW_INTENT_MAX_CHARS) : "";
+  const request: SwStartRequest = {
+    title: title || "<title>",
+    description: typeof b.description === "string" ? b.description.trim().slice(0, SW_INTENT_MAX_CHARS) : "",
+    client: b.client === "codex" ? "codex" : "claude",
+    mode: b.mode === "autonomous" ? "autonomous" : "guided",
+  };
+  const args = swStartArgs(swChangeId(title) || "<id>", request);
+  const shown = args.map((arg, i) => (i === args.length - 1 || /[\s"]/.test(arg) ? JSON.stringify(arg) : arg));
+  return `python ${shown.join(" ")}`;
+}
+
 /** The change exists, but its run did not start or ended at once. */
 export class SwRunFailed extends Error {}
 
@@ -73,7 +92,7 @@ export async function startSwChange(
   try {
     await runSw(
       projectPath,
-      ["-m", "sw", "--mode", request.mode, "--client", request.client, "start", changeId, "--", swIntent(request)],
+      swStartArgs(changeId, request),
       "start command",
       watched,
       SW_WRITE_TIMEOUT_MS,

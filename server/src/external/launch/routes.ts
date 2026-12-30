@@ -27,6 +27,7 @@ import type { RunConfigReadResult } from "../../core/run-config-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import { withLiveSession } from "../_shared/helpers.js";
 import { parseLaunchBody } from "./_helpers.js";
+import { isSwDraft } from "../../core/sw-draft.js";
 import { dispatchLaunchBranches } from "./branch-dispatch.js";
 import { checkClaimHolderGate } from "./claim-holder-gate.js";
 import { commandsCarryPermissionPerimeter } from "./claim-permission-perimeter-assert.js";
@@ -150,7 +151,9 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     // A 2.0 project starts changes through sw (external/sw-start); the 1.0 iterate is never started in it.
     // A resume of a session that never appeared is a fresh start (branch-dispatch.ts) and is refused too.
     const freshStart = !body.resume || !task.firstJsonlObservedAt;
-    if (!dryRunPeek && freshStart && parsed.actionId === "new-iterate" && getProjectById?.(task.projectId)?.settings?.shipwrightVersion === "2.0") {
+    // A saved 2.0 draft is never started here, whatever the body asks for (a dry run included).
+    const project = getProjectById?.(task.projectId);
+    if (isSwDraft(task, project) || (!dryRunPeek && freshStart && parsed.actionId === "new-iterate" && project?.settings?.shipwrightVersion === "2.0")) {
       return failLaunch({ error: "This project is set to Shipwright 2.0. Start the change with New change.", code: "shipwright_2_project" }, 409);
     }
 
