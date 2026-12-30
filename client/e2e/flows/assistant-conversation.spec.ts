@@ -8,7 +8,7 @@ const root=guardedLeadsRoot();
 const id="114560b1-32ab-4281-a921-123456789abc";
 const at="2026-12-28T08:00:00Z";
 const contextId="214560b1-32ab-4281-a921-123456789abc";
-const sizes=[[320,740],[390,844],[820,1180],[1440,900]] as const;
+const sizes=[[320,740],[390,844],[820,1180],[1180,820],[1440,900]] as const;
 for(const [width,height] of sizes){
  test.describe("Assistant conversation at "+width,{tag:["@FR-01.86","@FR-01.87","@FR-01.88"]},()=>{
   test.use({viewport:{width,height}});
@@ -148,6 +148,113 @@ for(const [width,height] of sizes){
    await expect(page.getByRole("heading",{name:/^Inbox/})).toBeVisible();
    await expect(page.getByText("Your inbox is clear")).toBeVisible();
    await page.screenshot({path:testInfo.outputPath("inbox.png"),fullPage:true});
+  });
+  test("reports current session tools and distinguishes a Docs failure from Artifact access", async ({page}, info) => {
+    const conversation={conversationId:id,assistantId:"designer",revision:2,title:"Inspect a synthetic artifact",archived:false,updatedAt:at,status:"idle"};
+    await page.route("**/api/org/assistant-chats", route=>{
+      const body=route.request().postDataJSON();
+      return route.fulfill({json:body.action==="list" ? {conversations:[conversation],contexts:[]} :
+        {conversation,stale:false,turns:[],work:[],targets:[]}});
+    });
+    await page.route("**/api/org/skill-creator",route=>route.fulfill({json:{drafts:[]}}));
+    await page.route("**/api/org/assistant-chats/options/designer",route=>route.fulfill({json:{
+      models:["claude-sonnet-5-6"],modes:["default","dontAsk"],defaultModel:"claude-sonnet-5-6",defaultMode:"default",
+    }}));
+    let reconnect=false;
+    const docs="mcp__claude_ai_Claude_Docs__read";
+    const target="https://claude.ai/artifact/synthetic-target";
+    const decisions:unknown[]=[];
+    if (width < 800) await page.emulateMedia({reducedMotion:"reduce"});
+    await page.routeWebSocket("**/api/org/assistant-chats/*/ws*",socket=>{
+      socket.send(JSON.stringify({type:"snapshot",seq:1,
+        meta:{taskId:id,status:"idle",sessionId:reconnect ? null : "synthetic-session",model:"claude-sonnet-5-6",mode:"default",unknownLines:0,
+          ...(reconnect ? {} : {toolAccess:{restricted:false,tools:["Read","mcp__fixture__lookup"],services:[{name:"fixture",status:"needs-auth"}],skills:["Writing review"],last:{name:docs,outcome:"failed"},partial:true}})},
+        items:[{kind:"user",id:"synthetic-user",text:"Review "+target,ts:Date.parse(at)},
+          {kind:"tool",id:"synthetic-tool",name:docs,input:{},status:"error"},
+          {kind:"assistant_text",id:"synthetic-answer",text:"I could not read the target.",done:true}]}));
+      socket.onMessage(message=>{
+        const frame=JSON.parse(String(message));
+        if(frame.type==="ping") socket.send(JSON.stringify({type:"pong"}));
+        else decisions.push(frame);
+      });
+    });
+    await page.goto("/chat/"+id+"?assistant=designer");
+    const tools=page.getByTestId("chat-tool-access");
+    await expect(tools.getByText("Access issue")).toBeVisible();
+    await expect(tools.getByRole("link",{name:"Open in Claude"})).toHaveAttribute("href",target);
+    await page.screenshot({path:info.outputPath("session-tools-collapsed.png")});
+    await tools.getByText("Tools",{exact:true}).click();
+    await expect(tools.getByText("Sign-in required",{exact:true})).toBeInViewport();
+    await expect(tools.getByText("mcp__fixture__lookup",{exact:true})).toBeVisible();
+    await expect(page.getByTestId("chat-input")).toBeInViewport();
+    await tools.getByRole("region",{name:"Last tool call"}).scrollIntoViewIfNeeded();
+    await expect(tools.getByText(/Call failed/)).toBeInViewport();
+    await tools.getByRole("region",{name:"Service connections"}).scrollIntoViewIfNeeded();
+    await page.screenshot({path:info.outputPath("session-tools-expanded.png")});
+    expect(decisions).toEqual([]);
+    reconnect=true;
+    await page.reload();
+    await expect(tools.getByText("Not checked",{exact:true})).toBeVisible();
+    await expect(tools.getByRole("link",{name:"Open in Claude"})).toHaveCount(0);
+    expect(decisions).toEqual([]);
+  });
+  test("refines focus using the shared chat policy and explicitly returns an editable reply", async ({page},info)=>{
+    const frames: Array<{conversationId:string; frame:Record<string,unknown>}>=[];
+    const history = new Map<string,Array<Record<string,unknown>>>();
+    let focusSaves=0;
+    await page.route("**/api/org/skill-creator",route=>route.fulfill({json:{drafts:[]}}));
+    await page.route("**/api/org/assistant-chats",route=>route.fulfill({json:{conversations:[],contexts:[]}}));
+    await page.route("**/api/org/assistant-chats/options/designer",route=>route.fulfill({json:{
+      models:["claude-sonnet-5-6","claude-haiku-5-5"],modes:["default","plan","dontAsk"],defaultModel:"claude-sonnet-5-6",defaultMode:"default",
+    }}));
+    await page.route("**/api/org/leads/designer/learnings/list",route=>route.fulfill({json:{lines:[],unfolded:0,listHash:"0123456789abcdef",remind:false}}));
+    await page.route("**/api/org/leads/designer/learnings/reconcile",route=>route.fulfill({json:{promoted:0,pending:0,tooLong:0}}));
+    await page.route("**/api/org/leads/designer/settings/focus",route=>{
+      focusSaves++;
+      return route.fulfill({status:200,json:{}});
+    });
+    await page.routeWebSocket("**/api/org/assistant-chats/*/ws*",socket=>{
+      const conversationId=new URL(socket.url()).pathname.split("/").at(-2)!;
+      const snapshot=(seq:number)=>socket.send(JSON.stringify({type:"snapshot",seq,meta:{taskId:conversationId,status:"idle",sessionId:history.has(conversationId)?"synthetic-focus-session":null,model:history.has(conversationId)?"claude-sonnet-5-6":null,mode:history.has(conversationId)?"plan":null,unknownLines:0},
+        items:history.get(conversationId)??[]}));
+      snapshot(1);
+      socket.onMessage(message=>{
+        const frame=JSON.parse(String(message));
+        if(frame.type==="ping")return socket.send(JSON.stringify({type:"pong"}));
+        frames.push({conversationId,frame});
+        if(frame.type==="send"){
+          history.set(conversationId,[{kind:"user",id:"focus-user",clientId:frame.clientId,text:frame.text,ts:Date.parse(at)},
+            {kind:"assistant_text",id:"focus-answer",text:"Notice how I shorten form labels.",done:true}]);
+          snapshot(2);
+        }
+      });
+    });
+    await page.goto("/org/assistants/designer?tab=learning");
+    await page.getByTestId("edit-focus").click();
+    await page.getByLabel("New focus").fill("Review concise labels");
+    await page.getByRole("button",{name:"Help me refine"}).click();
+    const advice=page.getByTestId("focus-advice-dialog");
+    await expect(advice.getByTestId("chat-input")).toHaveValue(/Review concise labels/);
+    await expect(advice.getByTestId("chat-chip-mode")).toHaveAccessibleName("Permission mode: Ask before edits");
+    await advice.getByTestId("chat-chip-mode").click();
+    await page.getByRole("menuitem",{name:/Plan mode/}).click();
+    await advice.getByTestId("chat-send").click();
+    await expect(advice.getByText("Notice how I shorten form labels.")).toBeVisible();
+    expect(frames.filter(entry=>entry.frame.type==="send")).toHaveLength(1);
+    expect(frames.find(entry=>entry.frame.type==="send")?.frame).toMatchObject({assistantOptions:{model:"claude-sonnet-5-6",mode:"plan"}});
+    await expect(advice.getByTestId("chat-input")).toBeInViewport();
+    await expect(advice.getByTestId("chat-input")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+    await expect(advice.getByRole("button",{name:"Use reply as focus"})).toBeInViewport();
+    await page.screenshot({path:info.outputPath("focus-conversation.png")});
+    await advice.getByRole("button",{name:"Back to focus"}).click();
+    await page.getByRole("button",{name:"Help me refine"}).click();
+    await expect(advice.getByText("Notice how I shorten form labels.")).toBeVisible();
+    await advice.getByRole("button",{name:"Use reply as focus"}).click();
+    await expect(page.getByLabel("Suggested focus (editable)")).toHaveValue("Notice how I shorten form labels.");
+    expect(focusSaves).toBe(0);
+    await page.screenshot({path:info.outputPath("focus-editable-proposal.png")});
+    await page.getByRole("button",{name:"Cancel",exact:true}).click();
+    expect(focusSaves).toBe(0);
   });
  });
 }

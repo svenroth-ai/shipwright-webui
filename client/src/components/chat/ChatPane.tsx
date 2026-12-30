@@ -7,15 +7,17 @@ import { ConversationDock, ConversationSurface } from "../common/ConversationSur
  * server says so: the draft is cleared only when the matching `user` item arrives; an error frame
  * or a lost connection while a send is in flight leaves the draft where it is and shows the reason.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ChatMarkdownContext } from "../external/MarkdownText";
 import type { AssistantOptions } from "../../types/chatWire";
 import type { ManagedChatChoices } from "./ChatChips";
 import { usePrelaunchChoice } from "./usePrelaunchChoice";
+import { hasLiveProcess, modeLabel, modelLabel } from "./chatModelMode";
 import { ChatComposer } from "./ChatComposer";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
+import { ChatToolAccess } from "./ChatToolAccess";
 import { ChatPermissionCard } from "./ChatPermissionCard";
 import { StepSelectionProvider } from "../external/stepDetailSlot";
 import { useForgetLostSelection } from "./useForgetLostSelection";
@@ -49,6 +51,7 @@ export interface ChatPaneProps {
   creatorRecovery?: { text: string; clientId: string; assistantOptions?:AssistantOptions;images?:string[] };
   creatorInputDisabled?: boolean;
   creatorPrompt?: React.ReactNode;
+  onUseSuggestion?: (text: string) => void;
   conversationWork?: React.ReactNode;
   taskState: string;
   /** The pane is visible (another tab of the page may hide it). */
@@ -94,7 +97,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, onUseSuggestion, conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId, creator, conversation);
   const managed = conversation !== undefined;
   const controlled = creator || managed;
@@ -122,17 +125,41 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   useForgetLostSelection(state.ready, items, older.pages);
   const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, assistantOptions:conversation?.choices?.selection, onManagedRefusal:onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
-  const choose=usePrelaunchChoice(taskId,ready && !managed,state.meta,act);
+  const prelaunch=usePrelaunchChoice(taskId,ready && !managed,state.meta,act);
   const bound = chat.managedSubmission?.assistantOptions;
   const policy = conversation?.choices;
   const unavailable = bound && (!policy?.models.includes(bound.model) || !policy.modes.includes(bound.mode));
+  const meta=state.meta;
+  const effectiveMode=meta?.toolAccess?.restricted ? "dontAsk" : meta?.mode;
+  const effective = ready && hasLiveProcess(meta) && meta?.model && effectiveMode
+    ? {model:meta.model,mode:effectiveMode} as AssistantOptions : undefined;
+  const effectiveKey=effective ? JSON.stringify([taskId,meta?.sessionId,effective]) : "";
+  const [chosenFor,setChosenFor]=useState("");
+  const selectionKey=policy ? JSON.stringify([effectiveKey,policy.selection]) : "";
+  const differs=!!effective && !!policy && (effective.model!==policy.selection.model || effective.mode!==policy.selection.mode);
+  const unresolvedChoice=differs && chosenFor!==selectionKey && !chat.managedSubmission;
+  const canUseConfirmed=!!effective && !!policy && policy.models.includes(effective.model) && policy.modes.includes(effective.mode);
+  const running=status==="running" || status==="starting";
+  const describeOptions=(options:AssistantOptions)=>modelLabel(options.model)+" · "+(options.mode==="dontAsk" ? "Discuss only" : modeLabel(options.mode));
   const shown = conversation && chat.managedSubmission ? {
     ...conversation,
     model: "Original default",
     choices: bound ? { models:[bound.model], modes:[bound.mode], selection:bound, onChange:()=>{} } : undefined,
+  } : conversation && policy ? {
+    ...conversation,
+    choices: running && effective ? {models:[effective.model],modes:[effective.mode],selection:effective,onChange:()=>{}} :
+      {...policy,onChange:(value:AssistantOptions)=>{setChosenFor(JSON.stringify([effectiveKey,value]));policy.onChange(value);}},
   } : conversation;
   const takeBack = useTakeBack({ taskId, sock, draft, blocked: pending !== null || chat.hasUnconfirmed || waiting });
   const permission = useMemo(() => pendingPermission(items), [items]);
+  const suggestion = useMemo(() => {
+    if (!onUseSuggestion || !ready || status !== "idle" || pending || hasUnconfirmed || permission) return;
+    for (let index = items.length - 1; index >= 0; index--) {
+      const item = items[index];
+      if (item.kind === "user" || item.kind === "assistant_text" && (!item.done || item.truncated)) return;
+      if (item.kind === "assistant_text" && item.text.trim()) return item.text.trim();
+    }
+  }, [onUseSuggestion, ready, status, pending, hasUnconfirmed, permission, items]);
 
   useEffect(() => {
     if (controlled) onCreatorActivity?.(status === "running" || status === "starting", state.meta?.creatorRevision, state.meta?.creatorNeedsRefresh, state.meta?.activity);
@@ -191,6 +218,16 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
       </TakeBackContext.Provider>
       <ConversationDock task>
         {creatorPrompt}
+        {suggestion && !creatorInputDisabled && <div className="chat-notice">
+          <span className="chat-notice-text">Use this reply as an editable proposal.</span>
+          <button type="button" className="chat-notice-btn" onClick={() => onUseSuggestion?.(suggestion)}>Use reply as focus</button>
+        </div>}
+        <ChatToolAccess ready={ready} meta={state.meta} items={items} />
+        {!managed && ready && prelaunch.notConfirmed && <div className="chat-notice" data-level="warn" role="status" data-testid="chat-choice-unconfirmed">
+          <span className="chat-notice-text">Your earlier model or mode selection has not been confirmed. Review the current selection before sending.</span>
+          {prelaunch.canApply && <button type="button" className="chat-notice-btn" onClick={prelaunch.apply}>Apply selection</button>}
+          <button type="button" className="chat-notice-btn" onClick={prelaunch.discard}>Use current</button>
+        </div>}
         {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect.{!hasUnconfirmed && (managed ? " Your text stays here until you send again." : " A message you send now goes out once the chat is back.")}</ChatNotice>}
         {closedTask && <ChatNotice testId="chat-task-done">{errorText("task_done")}</ChatNotice>}
         {endedNote && <ChatNotice testId="chat-ended" onDismiss={() => setEndedNote(null)}>{endedNote}</ChatNotice>}
@@ -207,6 +244,11 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
           </ChatNotice>
         )}
         {permission && <ChatPermissionCard item={permission} ready={ready} onDecide={(id, decision, remember) => act({ type: "permission", id, decision, ...(remember ? { remember: true } : {}) })} />}
+        {managed && differs && !chat.managedSubmission && !running && effective && policy && <div className="chat-notice" data-level={unresolvedChoice?"warn":"info"} role="status" data-testid="chat-managed-choice-mismatch">
+          <span className="chat-notice-text">Claude confirmed {describeOptions(effective)}. {unresolvedChoice ? "Review your selected " : "Next message: "}{describeOptions(policy.selection)}.</span>
+          {unresolvedChoice && canUseConfirmed && <button type="button" className="chat-notice-btn" onClick={()=>policy.onChange(effective)}>Use confirmed</button>}
+          {unresolvedChoice && <button type="button" className="chat-notice-btn" onClick={()=>setChosenFor(selectionKey)}>Use selected</button>}
+        </div>}
         {unavailable && !pending && <ChatNotice level="warn" testId="chat-retry-unavailable">The original model or mode is unavailable. Check the conversation before editing your message to start a new turn.</ChatNotice>}
         <ChatComposer
           choicesLocked={!!chat.managedSubmission}
@@ -218,14 +260,14 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
           meta={state.meta}
           commands={state.commands}
           ready={ready && !closedTask}
-          canSubmit={!unavailable && !closedTask && (!controlled || (ready && !creatorInputDisabled && (!managed || status !== "running" && status !== "starting")))}
+          canSubmit={!unavailable && !unresolvedChoice && !closedTask && (managed || !prelaunch.notConfirmed) && (!controlled || (ready && !creatorInputDisabled && (!managed || status !== "running" && status !== "starting")))}
           sending={pending !== null || holdUnconfirmed || waiting}
           focusKey={takeBack.focusKey}
           onSend={send}
           onStop={() => act({ type: "stop" })}
           onCancelStart={() => act({ type: "end" })}
-          onModel={(model) => choose({ type: "set_model", model })}
-          onMode={(mode) => choose({ type: "set_mode", mode })}
+          onModel={(model) => prelaunch.choose({ type: "set_model", model })}
+          onMode={(mode) => prelaunch.choose({ type: "set_mode", mode })}
         />
       </ConversationDock>
     </ConversationSurface>

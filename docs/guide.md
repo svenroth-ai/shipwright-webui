@@ -1362,6 +1362,12 @@ damaged to salvage safely it is left untouched: restore it from a
 `.bak`, or just let the Claude CLI recreate it.
 
 
+### Tools in an interactive chat
+
+Open **Tools** above the message box to inspect the current Claude process's reported tools, service connections, skills and last tool call. Access to a specific target depends on the tool, current mode and account rights. In Discuss only mode, external and local tools are restricted. If discovery has not been reported, the list is unknown or incomplete. Native Claude Artifact access depends on the current Claude process and account. A Claude Docs error leaves Artifact access unverified. When you supplied an Artifact link, an applicable failure offers **Open in Claude**.
+
+If an earlier model or permission choice was not confirmed, review the current selection before sending. A reconnect does not replay an unconfirmed change or grant.
+
 ### Dictation in chats and task forms
 
 Open **Settings > Dictation** and enable dictation. Local transcription runs on the Command Center host. Whisper Turbo is the default model; available local installations include NVIDIA Parakeet TDT 0.6B V3 and Qwen3-ASR 1.7B. OpenAI cloud is optional and must be selected explicitly; it sends audio and selected language context to OpenAI and can incur charges. The host must have a working local model or cloud configuration. Settings shows readiness for the selected model and which comparison models are installed. No automatic provider fallback occurs. With local dictation enabled and saved, use **Compare local models** to record once and view results from the installed engines, elapsed time and whether each model was already loaded. Each engine processes the same recording locally without translation or editing. Whisper and Qwen use the saved input language and term hints. Parakeet detects the language automatically. All three apply the dictionary and spelling after recognition. Model selection still requires Save settings.

@@ -175,3 +175,13 @@ html[data-width="compact"]:not([data-kbd-open]) .mde-dialog[data-leadwright-form
   height: 100dvh;
   border-radius: 0;
 }
+
+/* The embedded conversation keeps the same composer palette as other chats. */
+.lw-form-surface .focus-advice-chat .chat-pane textarea.chat-input {
+  background: transparent;
+  border-color: transparent;
+  color: var(--chat-ink);
+}
+.lw-form-surface .focus-advice-chat .chat-pane textarea.chat-input::placeholder {
+  color: var(--chat-faint);
+}

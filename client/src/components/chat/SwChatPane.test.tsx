@@ -46,6 +46,8 @@ describe("the chat frame of a 2.0 change", () => {
     expect(await screen.findByText("Plan: Write the plan")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId("chat-question-card")).toHaveTextContent("Codex asks"));
     expect(screen.queryByRole("textbox", { name: /message/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("chat-tool-access")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("chat-permission-card")).not.toBeInTheDocument();
     fireEvent.change(screen.getByTestId("inbox-sw-answer-input-swq:p:stop:one"), { target: { value: "Blue" } });
     fireEvent.click(screen.getByTestId("inbox-sw-send-swq:p:stop:one"));
     await waitFor(() => expect(posts).toEqual([["/api/external/inbox/sw/p/one", { type: "answer", decisionId: "d", question: "Which colour?", answer: "Blue" }]]));
