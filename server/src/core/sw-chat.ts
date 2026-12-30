@@ -7,12 +7,8 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-<<<<<<< HEAD
-import { swStepName, swTurnItems, type SwChatItem } from "./sw-chat-turns.js";
-=======
-import type { ChatItem } from "../chat/chat-types.js";
 import { swApprovalWait } from "./sw-approval.js";
->>>>>>> origin/main
+import { swStepName, swTurnItems, type SwChatItem } from "./sw-chat-turns.js";
 import type { SwChangeDetail, SwChangeSnapshot } from "./sw-change-reader.js";
 import { swProjectQuestions, type SwInboxEntry } from "./sw-inbox.js";
 import type { SwTurns } from "./sw-turns.js";
