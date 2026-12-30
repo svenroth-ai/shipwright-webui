@@ -22,7 +22,8 @@ export class AssistantConversationRuntime {
   constructor(private readonly opts: ConversationOptions) {}
   async invoke(chat: object): Promise<LeadwrightCliOutcome> {
     const choices=("action" in chat && chat.action==="options") || "options" in chat;
-    const models=choices ? knownModels() : [];
+    const models=choices || ("action" in chat && chat.action==="begin") ? knownModels() : [];
+    const original=chat;
     // Resolve only the three supported aliases from initialize. A browser never supplies this list.
     if (models.length) {
       const catalogue=Object.fromEntries(models.filter(({value,model}) =>
@@ -30,10 +31,17 @@ export class AssistantConversationRuntime {
         /^claude-[a-z]+-\d{1,2}-\d{1,2}$/.test(model)).map(({value,model})=>[value,model]));
       chat={...chat,catalogue};
     }
-    return (this.opts.run ?? runLeadwrightOperatorCli)(this.opts.leadwrightCheckoutRoot, ["assistant", "chat"], {
+    const dispatch=(chat:object,requireChoices:boolean)=>(this.opts.run ?? runLeadwrightOperatorCli)(this.opts.leadwrightCheckoutRoot, ["assistant", "chat"], {
       leadsRoot: this.opts.leadsRoot, input: {chat}, maxOutputBytes:24*1024*1024, requiredCommandUsage:"assistant chat --stdin", requiredAssistantChatVersion:1,
-      ...(choices ? {requiredAssistantChatOptionsVersion:1} : {}),
+      ...(requireChoices ? {requiredAssistantChatOptionsVersion:1} : {}),
     });
+    const outcome=await dispatch(chat,choices || models.length>0);
+    // Only a missing marker before authenticated dispatch proves a legacy CLI.
+    // Never drop a selection, or retry a turn that could have been admitted.
+    if (!choices && models.length && outcome.kind==="transport_failed" && outcome.code==="command_unsupported" &&
+        outcome.missingFeature==="assistantChatOptions" && !outcome.outcomeUnknown)
+      return dispatch(original,false);
+    return outcome;
   }
   private async load(id: string): Promise<ConversationRead | null> {
     const outcome = await this.invoke({action:"read",conversationId:id});

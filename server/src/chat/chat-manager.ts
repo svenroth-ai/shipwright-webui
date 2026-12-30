@@ -194,7 +194,7 @@ export class ChatManager {
         if(e.managedWarm?.available && e.proc && !e.proc.hasExited) {
           e.managedWarm.send(policy,frame.text,frame.clientId!);
         } else {
-          spawnManagedTurn({deps:this.deps,runtime,settled:(entry,result) => this.settleManaged(entry,result)},e,policy,frame.text,frame.clientId!);
+          spawnManagedTurn({deps:this.deps,runtime,settled:(entry,result,warning) => this.settleManaged(entry,result,warning)},e,policy,frame.text,frame.clientId!);
         }
         this.reaper.ensure();
       } catch (error) {
@@ -210,12 +210,13 @@ export class ChatManager {
     } finally { e.starting = null; }
   }
 
-  private settleManaged(e: Entry, result: ConversationResult): void {
+  private settleManaged(e: Entry, result: ConversationResult, warning?:string): void {
     if (e.managedSettling) return;
     const runtime = this.deps.assistantConversations!;
     e.managedSettling = runtime.settle(e.taskId,result).then(saved => {
       if (saved) { const history=runtime.history(e.taskId); e.session.replaceTranscript(history.items,history.older); }
-      else { if(e.managedWarm && e.proc && !e.proc.hasExited) this.kill(e); e.session.add({kind:"notice",id:`settlement-${Date.now()}`,text:"The turn ended but its receipt could not be verified. Check the saved conversation before continuing.",level:"warn"}); }
+      if (warning) e.session.add({kind:"notice",id:`choice-${Date.now()}`,text:warning,level:"warn"});
+      if (!saved) { if(e.managedWarm && e.proc && !e.proc.hasExited) this.kill(e); e.session.add({kind:"notice",id:`settlement-${Date.now()}`,text:"The turn ended but its receipt could not be verified. Check the saved conversation before continuing.",level:"warn"}); }
       if (e.session.isEnded) e.session.revive("idle"); else e.session.setStatus("idle");
     }).catch(() => {
       if(e.managedWarm && e.proc && !e.proc.hasExited) this.kill(e);

@@ -8,7 +8,7 @@ import type { Context } from "hono";
 import type { WSEvents } from "hono/ws";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AssistantConversationRuntime, installAssistantConversations } from "../../chat/assistant-conversation.js";
-import { forgetModels } from "../../chat/chat-known-models.js";
+import { forgetModels, rememberModels } from "../../chat/chat-known-models.js";
 import { ChatManager } from "../../chat/chat-manager.js";
 import { harness } from "../../chat/chat-test-deps.js";
 import { initLine, resultLine } from "../../chat/chat-fake-child.js";
@@ -164,6 +164,63 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect(changed[changed.indexOf("--model")+1]).toBe(catalogue.opus);
     f.fake.children[2].line(initLine({model:"wrong",permissionMode:"plan",session_id:f.launch.sessionId}));
     await expect.poll(()=>f.read()?.conversation.status).toBe("interrupted");
+    att();
+  });
+  it("supplies discovered aliases for omitted options unless the contract proves a legacy host",async()=>{
+    cleanup.push(forgetModels);
+    const model="claude-sonnet-5-6";
+    rememberModels([{value:"sonnet",model}]);
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope);
+    await f.runtime.begin(key,randomUUID(),"Legacy browser");
+    expect(f.requestLog.at(-1)).toMatchObject({action:"begin",catalogue:{sonnet:model}});
+    const calls:unknown[]=[];
+    const runtime=new AssistantConversationRuntime({leadsRoot:f.root,isLive:()=>false,attached:()=>false,holder:async()=>false,
+      run:async(_checkout,_args,opts)=>{
+        calls.push(opts?.input?.chat);
+        return opts?.requiredAssistantChatOptionsVersion
+          ? {kind:"transport_failed",code:"command_unsupported",reason:"legacy",outcomeUnknown:false,missingFeature:"assistantChatOptions"}
+          : missing;
+      }});
+    const request={action:"begin",text:"Legacy"};
+    await runtime.invoke(request);
+    expect(calls).toEqual([{...request,catalogue:{sonnet:model}},request]);
+    await runtime.invoke({...request,options:{model,mode:"plan"}});
+    expect(calls).toHaveLength(3);
+  });
+  it.each(["missing","model","status","result"])("rejects %s confirmation and ignores buffered output",async failure=>{
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope),model="claude-sonnet-5-6";
+    const att=await f.manager.attachWhenReady(key,()=>undefined);
+    const frames:unknown[]=[];
+    const detach=att.session.subscribe(frame=>frames.push(frame));
+    const send=()=>f.manager.handle(key,{type:"send",clientId:randomUUID(),text:"Next",assistantOptions:{model,mode:"dontAsk"}},att.session);
+    expect(await send()).toBeNull();
+    const child=f.fake.children[0],session_id=f.launch.sessionId;
+    if(failure==="model") child.line(initLine({model:"other",permissionMode:"dontAsk",session_id}));
+    if(failure==="status"){
+      child.line(initLine({model,permissionMode:"dontAsk",session_id}));
+      child.line({type:"system",subtype:"status",permissionMode:"acceptEdits"});
+    }
+    if(failure!=="result") child.line({type:"assistant",message:{id:"a",content:[{type:"text",text:"Unverified output"}]}});
+    child.line(resultLine({result:"Unverified output",total_cost_usd:0.001}));
+    await expect.poll(()=>att.session.meta().status).toBe("idle");
+    expect(f.requestLog.at(-1)).toMatchObject({action:"settle",status:"interrupted",costUsd:null,reply:""});
+    expect(JSON.stringify(frames)).not.toContain("Unverified output");
+    expect(JSON.stringify(att.session.snapshot())).toContain("Claude did not confirm");
+    expect(child.killed).toBe(true);
+    detach();att();
+  });
+  it("reuses a confirmed process without requiring a second init",async()=>{
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope),model="claude-sonnet-5-6";
+    const att=await f.manager.attachWhenReady(key,()=>undefined);
+    for(const n of [1,2]){
+      expect(await f.manager.handle(key,{type:"send",clientId:randomUUID(),text:"Next",assistantOptions:{model,mode:"plan"}},att.session)).toBeNull();
+      expect(f.fake.children).toHaveLength(1);
+      const child=f.fake.children[0];
+      if(n===1) child.line(initLine({model,permissionMode:"plan",session_id:f.launch.sessionId}));
+      child.line(resultLine({result:"Approved mode",total_cost_usd:0.01*n}));
+      await expect.poll(()=>att.session.meta().status).toBe("idle");
+      expect(f.read()?.turns.at(-1)?.status).toBe("completed");
+    }
     att();
   });
   it("pins the checked holder without a second read on capable runtimes",async()=>{
