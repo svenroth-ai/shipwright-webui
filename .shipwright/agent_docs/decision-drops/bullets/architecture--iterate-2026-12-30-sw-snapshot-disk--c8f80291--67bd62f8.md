@@ -1,0 +1,1 @@
+- **iterate-2026-12-30-sw-snapshot-disk** (2026-12-30): Data-flow — The last good sw status per 2.0 project is cached in the WebUI data folder (sw-status/<hash>.json, core/sw-status-store.ts), loaded on first use and served with its age (statusReadAt on board cards) while the background read runs. → decision_log (ADR via Run-ID: iterate-2026-12-30-sw-snapshot-disk)

@@ -1,0 +1,56 @@
+{
+  "run_id": "iterate-2026-12-30-sw-snapshot-disk",
+  "date": "2026-12-30T08:02:02.118060Z",
+  "event_at": "2026-12-30T04:41:58.479362+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/sw-snapshot-disk",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-30-sw-snapshot-disk",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "The last good status is kept on disk and a new server shows it at once with its read time",
+        "disposition": "tested",
+        "evidence": "server/src/core/sw-status-store.test.ts::keeps the last good read and a new server shows it at once, with its time"
+      },
+      {
+        "behavior": "A background read still runs and a failed one keeps the kept status and file",
+        "disposition": "tested",
+        "evidence": "server/src/core/sw-status-store.test.ts::reads again in the background and keeps the kept snapshot when that fails"
+      },
+      {
+        "behavior": "An unreadable, foreign, other-schema or other-shape file is ignored without error",
+        "disposition": "tested",
+        "evidence": "server/src/core/sw-status-store.test.ts parametrised cases for seven unusable files"
+      },
+      {
+        "behavior": "An unusable data folder leaves reading as before",
+        "disposition": "tested",
+        "evidence": "server/src/core/sw-status-store.test.ts::reads as before when the folder cannot be used"
+      },
+      {
+        "behavior": "Board cards carry the age of the status they came from",
+        "disposition": "tested",
+        "evidence": "server/src/core/sw-board.test.ts::is served with every card of the status it came from"
+      }
+    ],
+    "counts": {
+      "testable": 5,
+      "tested": 5,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "diff": "server/src/core sw-status-reader, sw-status-store, sw-status-parse, sw-board"
+    }
+  }
+}
