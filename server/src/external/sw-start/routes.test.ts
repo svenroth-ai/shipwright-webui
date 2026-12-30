@@ -172,3 +172,65 @@ describe("POST .../sw-changes/:changeId/continue", () => {
     expect(startRun).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("POST .../sw-changes/:changeId/stop", () => {
+  const stop = async (current: Record<string, unknown>) => {
+    const spawn = vi.fn<CliChildSpawnFn>(async (command, args) => {
+      if (command === "git") return answer("worktree /p/w\nbranch refs/heads/change/a-button\n");
+      return args.includes("stop")
+        ? answer('{"step": "stop-requested", "reason": "The stop takes effect after the current step: x"}')
+        : answer(JSON.stringify({ ...change, ...current }));
+    });
+    const stops = { remember: vi.fn(), forget: vi.fn(), read: vi.fn() };
+    const app = createSwStartRouter({
+      getProjectById: () => project as never, spawn, stops, adder: { add: vi.fn() },
+      changes: { expire: vi.fn(), replace: vi.fn() }, dataDir: "/data", hasEntry: () => true,
+    });
+    const post = () => app.request("/api/external/projects/p1/sw-changes/a-button/stop", { method: "POST" });
+    return { post, spawn, stops };
+  };
+  const stopped = (spawn: ReturnType<typeof vi.fn>) => spawn.mock.calls.filter(([, args]) => (args as string[]).includes("stop")).length;
+
+  // @covers FR-01.01
+  it("answers with sw's sentence and keeps it for the task page", async () => {
+    const { post, stops } = await stop({ run_active: true });
+    const res = await post();
+    expect([res.status, await res.json()]).toEqual([200, { message: "The stop takes effect after the current step: x" }]);
+    expect(stops.remember).toHaveBeenCalledWith("/p", "a-button", "The stop takes effect after the current step: x", null);
+  });
+
+  // @covers FR-01.01
+  it("sends nothing for a change no run works on", async () => {
+    const { post, spawn, stops } = await stop({ run_active: false });
+    expect((await post()).status).toBe(409);
+    expect(stopped(spawn)).toBe(0);
+    expect(stops.remember).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.01
+  it("sends one stop when two requests arrive together", async () => {
+    const { post, spawn } = await stop({ run_active: true });
+    const [first, second] = await Promise.all([post(), post()]);
+    expect([first.status, second.status].sort()).toEqual([200, 409]);
+    expect(stopped(spawn)).toBe(1);
+  });
+});
+
+describe("Stop run and Resume sent together", () => {
+  // @covers FR-01.01
+  it("writes once", async () => {
+    const spawn = vi.fn<CliChildSpawnFn>(async (command, args) => {
+      if (command === "git") return answer("worktree /p/w\nbranch refs/heads/change/a-button\n");
+      return args.includes("stop") ? answer('{"step": "stop-requested", "reason": "later"}') : answer(JSON.stringify({ ...change, run_active: true }));
+    });
+    const router = createSwStartRouter({
+      getProjectById: () => project as never, spawn, adder: { add: vi.fn() },
+      changes: { expire: vi.fn(), replace: vi.fn() }, dataDir: "/data", hasEntry: () => true,
+    });
+    const post = (action: string) => router.request(`/api/external/projects/p1/sw-changes/a-button/${action}`, { method: "POST" });
+    const [stop, resume] = await Promise.all([post("stop"), post("continue")]);
+    expect([stop.status, resume.status]).toEqual([200, 409]);
+    expect(await resume.json()).toEqual({ error: "This change is already being continued or stopped." });
+    expect(spawn.mock.calls.filter(([, args]) => (args as string[]).some((a) => a === "stop" || a === "resume" || a === "loop"))).toHaveLength(1);
+  });
+});

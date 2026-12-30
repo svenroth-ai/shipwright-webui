@@ -3,7 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { CHAT_FIXED_FLAGS } from "./chat-argv.js";
 import { ChatProcess } from "./chat-process.js";
-import { parseCliLine } from "./chat-protocol.js";
+import { randomUUID } from "node:crypto";
+import { readModels } from "./chat-models.js";
+import { encodeInitialize, parseCliLine } from "./chat-protocol.js";
 import { ChatRefusal } from "./chat-types.js";
 import type { Entry } from "./chat-manager-entry.js";
 import type { ChatDeps } from "./chat-deps.js";
@@ -20,7 +22,7 @@ export function managedChatArgv(launch: TurnLaunch, promptFile: string): string[
 }
 
 const interrupted = (): ConversationResult => ({status:"interrupted",reply:"",costUsd:null});
-interface Ports { deps: ChatDeps; runtime: AssistantConversationRuntime; settled: (entry: Entry, result: ConversationResult) => void }
+interface Ports { deps: ChatDeps; runtime: AssistantConversationRuntime; settled: (entry: Entry, result: ConversationResult, warning?:string) => void }
 
 /** Never send a changed model or permission selection to an idle child with the old flags. */
 export async function retireChangedProcess(entry: Entry, next: TurnLaunch): Promise<void> {
@@ -43,7 +45,10 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
   const promptFile = path.join(folder,"prompt.txt");
   const cleanup = () => { try { unlinkSync(promptFile); } catch { /* already removed */ } try { rmdirSync(folder); } catch { /* empty folder only */ } };
   let result: ConversationResult | undefined;
+  const catalogueRequest=randomUUID();
   let currentTurn = true;
+  let confirmed = !launch.mode;
+  let rejected = false;
   const initialCost = launch.sessionCostUsd;
   let cumulative = initialCost;
   let exitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -57,12 +62,27 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
     delete env.CLAUDE_CODE_RESUME_INTERRUPTED_TURN;
     proc = new ChatProcess(deps.spawn,cli.file,[...cli.prefix,...managedChatArgv(launch,promptFile)], {cwd:launch.cwd,env}, {
       onLine(line) {
+        if (rejected) return;
         const event = parseCliLine(line);
-        if (launch.mode && event.kind==="init" && (event.model!==launch.model || event.permissionMode!==launch.mode)) {
-          entry.session.add({kind:"notice",id:"choice-"+turnId,text:"Claude did not confirm the selected model and mode. Check the conversation before retrying.",level:"warn"});
-          result=interrupted();
-          proc.kill();
+        if (event.kind==="control_response" && event.requestId===catalogueRequest) {
+          // Managed conversations use the model list only, never the CLI command menu.
+          const models=event.ok && readModels(event.response);
+          if (models) entry.session.st.setModels(models);
           return;
+        }
+        if (launch.mode) {
+          if (event.kind==="init") {
+            confirmed=event.model===launch.model && event.permissionMode===launch.mode && event.sessionId===launch.sessionId;
+            rejected=!confirmed;
+          } else if (event.kind==="mode_status") rejected=event.permissionMode!==launch.mode;
+          else if (!confirmed && (event.kind==="stream" || event.kind==="assistant" || event.kind==="result")) rejected=true;
+          if (rejected) {
+            // Keep the full reservation. Neither output nor a buffered cost from a refused process is authoritative.
+            result=interrupted();
+            if (entry.managedWarm) entry.managedWarm.available=false;
+            proc.kill();
+            return;
+          }
         }
         const signal = entry.session.feed(event);
         entry.lastActivity = deps.now();
@@ -97,7 +117,8 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
       onFault() { if(currentTurn) result ??= interrupted(); proc.kill(); },
       onExit() {
         clearTimeout(exitTimer); clearTimeout(restingTimer); cleanup(); entry.managedWarm=undefined;
-        if(currentTurn) ports.settled(entry,result ?? interrupted());
+        if(currentTurn) ports.settled(entry,result ?? interrupted(),rejected || !confirmed
+          ? "Claude did not confirm the selected model and mode. Check the available choices before retrying." : undefined);
       },
     });
     entry.proc = proc;
@@ -115,6 +136,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
         proc.write(entry.session.addUserMessage(text,[],id));
       },
     };
+    proc.write(encodeInitialize(catalogueRequest));
     proc.write(entry.session.addUserMessage(text,[],turnId));
   } catch (err) {
     if (entry.proc && !entry.proc.hasExited) { entry.proc.kill(); return; }
