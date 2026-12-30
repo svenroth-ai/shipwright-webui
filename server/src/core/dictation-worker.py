@@ -68,8 +68,9 @@ def load(cfg):
 
 
 def edit(cfg, text):
+    from contextlib import closing
     from llama_cpp import Llama
-    with Llama(model_path=cfg["editor"], n_ctx=8192, verbose=False) as llm:
+    with closing(Llama(model_path=cfg["editor"], n_ctx=8192, verbose=False)) as llm:
         res = llm.create_chat_completion(messages=[{"role": "system", "content": cfg["prompt"]},
                                                    {"role": "user", "content": text or "Test"}],
                                          temperature=0, max_tokens=1 if cfg["probe"] else 3072)
