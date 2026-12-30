@@ -23,7 +23,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
-import { useForgetDecisionFailuresOnLeave } from "../components/assistant-items/useItemDecision";
+import { useForgetDecisionFailuresOnLeave } from "../lib/heldDecision";
 import { SegmentedControl } from "../components/common/SegmentedControl";
 import { AssistantRecentChats } from "../components/org/assistant/AssistantRecentChats";
 import { AssistantCurrentTasks } from "../components/org/assistant/AssistantCurrentTasks";

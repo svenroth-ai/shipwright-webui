@@ -1,0 +1,64 @@
+{
+  "run_id": "iterate-2026-12-30-sw-export-fields",
+  "date": "2026-12-30T08:52:23.741912Z",
+  "event_at": "2026-12-30T08:51:38.421778+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/sw-export-fields",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-30-sw-export-fields",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A card shows the exported short name and last activity, and falls back to the change id",
+        "disposition": "tested",
+        "evidence": "server/src/core/sw-board.test.ts, describe 'what the export says about a change'"
+      },
+      {
+        "behavior": "A change no run works on is idle on its card; unknown counts as running",
+        "disposition": "tested",
+        "evidence": "server/src/core/sw-board.test.ts, describe 'what the export says about a change'"
+      },
+      {
+        "behavior": "A campaign step is running only while a run works on its change",
+        "disposition": "tested",
+        "evidence": "server/src/core/sw-board.test.ts::shows a campaign step as running only while a run works on its change"
+      },
+      {
+        "behavior": "The task page links the exported pull request, web addresses only",
+        "disposition": "tested",
+        "evidence": "server/src/core/sw-mission.test.ts::links the pull request the export names, and only a web address"
+      },
+      {
+        "behavior": "The task page does not show a change as running that no loop works on",
+        "disposition": "tested",
+        "evidence": "server/src/core/sw-mission.test.ts::does not show a change as running that no loop works on"
+      }
+    ],
+    "counts": {
+      "testable": 5,
+      "tested": 5,
+      "untestable": 0,
+      "untested_testable": 0
+    },
+    "enumeration_basis": {
+      "diff": "server/src/core sw-board, sw-mission, sw-change-reader"
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services",
+    "exit_code": 0,
+    "tests_run": 7,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-export-fields\\.shipwright\\runs\\iterate-2026-12-30-sw-export-fields\\surface_verification.log",
+    "timestamp": "2026-12-30T08:51:33.446Z",
+    "attempts": 1
+  }
+}

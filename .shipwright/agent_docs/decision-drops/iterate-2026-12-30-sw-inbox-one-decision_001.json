@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-30-sw-inbox-one-decision",
+  "date": "2026-12-30",
+  "section": "Iterate — change: one Inbox decision mechanism",
+  "title": "One hold mechanism for every Inbox decision",
+  "context": "Assistant items and Shipwright 2.0 rows both take owner decisions in the Inbox and must not depend on each other.",
+  "decision": "lib/heldDecision.ts holds the generic rules (hold per entry, may-have-run, re-read never re-send, revision seen); assistant items and 2.0 rows use it, and a fence test forbids imports between the sides.",
+  "consequences": "A 2.0 Approve is offered in row, menu, swipe and details; the guard against recording twice stays on the server.",
+  "rationale": "One behaviour for a lost reply in every place, without a Leadwright dependency.",
+  "rejected": "Importing useItemDecision into the 2.0 path, or a second copy of the hold.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}
