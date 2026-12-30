@@ -17,6 +17,7 @@
  */
 
 import { CheckCircle2, Circle, Lock, Play, Zap } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import type { Campaign, CampaignStep } from "../../lib/campaignsApi";
 import { blockerSentence } from "../../lib/campaignReadinessCopy";
@@ -48,6 +49,7 @@ function kindOf(s: CampaignStep, unit: UnitReadiness | undefined, nextId: string
   if (s.status === "complete" || unit?.state === "merged") return "complete";
   // A live (loop_state-derived) in_progress step beats the markers: actively running.
   if (s.status === "in_progress") return "in_progress";
+  if (s.swState) return s.swState;
   if (unit) {
     if (unit.ready) return "ready";
     if (unit.state === "pending" && unit.blocked_by.length > 0) return "waiting";
@@ -98,10 +100,13 @@ export function CampaignDagSteps({
         const unit = report ? unitFor(report, s.id) : undefined;
         const reported = kindOf(s, unit, nextId);
         // a step with a live task is running, whatever the campaign files say yet
-        const live = reported !== "complete" && Boolean(sessionOf(s.id).openTaskId);
+        // A 2.0 campaign has no step sessions: only the export says what runs.
+        const live = !campaign.readOnly && reported !== "complete" && Boolean(sessionOf(s.id).openTaskId);
         const kind: Kind = live ? "in_progress" : reported;
         const deps = s.dependsOn ?? [];
-        const blockers = unit && kind === "waiting" ? rowBlockers(unit) : [];
+        const blockers = unit && kind === "waiting"
+          ? rowBlockers(unit)
+          : (s.waitsFor ?? []).map((id) => ({ id, reason: "not_merged", detail: "" }));
         const depsDone = deps.every((d) => campaign.steps.some((o) => o.id === d && o.status === "complete"));
         const launchHere = nextLaunch && s.id === nextId && kind !== "complete";
         // The scheduler's own state once a unit has left `pending` (running, built,
@@ -119,7 +124,11 @@ export function CampaignDagSteps({
           >
             <StepIcon kind={kind} />
             <span className="font-mono text-[12px] text-[var(--muted)]">{s.id}</span>
-            <span className="min-w-0 truncate font-medium text-[var(--ink)]">{s.title}</span>
+            {s.taskId ? (
+              <Link to={`/tasks/${s.taskId}`} className="min-w-0 truncate font-medium text-[var(--ink)] hover:underline">{s.title}</Link>
+            ) : (
+              <span className="min-w-0 truncate font-medium text-[var(--ink)]">{s.title}</span>
+            )}
             <span
               className={!live && (s.status === "failed" || s.status === "escalated") ? "text-[var(--color-error,#dc2626)]" : "text-[var(--muted)]"}
               data-testid={kind === "ready" ? `campaign-unit-ready-${s.id}` : undefined}
@@ -146,6 +155,11 @@ export function CampaignDagSteps({
                 ) : (
                   <CampaignStepLaunchButton campaign={campaign} project={project} stepId={s.id} compact notice={uncheckedNotice} />
                 )}
+              </span>
+            )}
+            {s.note && (
+              <span data-testid={`campaign-unit-note-${s.id}`} className="basis-full break-words text-[var(--color-warning-text,#b45309)]">
+                {s.note}
               </span>
             )}
             {blockers.map((b, i) => (

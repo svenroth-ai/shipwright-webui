@@ -117,7 +117,7 @@ export function createCampaignsRoutes(deps: CampaignRoutesDeps): Hono {
     if (isSwProject(project)) {
       let campaigns: Campaign[] = [];
       try {
-        campaigns = swCampaigns(readSwSnapshot(project, deps.swReader ?? getSharedSwStatusReader()));
+        campaigns = swCampaigns(readSwSnapshot(project, deps.swReader ?? getSharedSwStatusReader()), projectId);
       } catch (err) {
         console.warn(JSON.stringify({ level: "warn", message: "2.0 campaigns not shown", projectId, error: String(err).slice(0, 200) }));
       }

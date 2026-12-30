@@ -182,7 +182,20 @@ function stepStatus(member: SwCampaignMember, idle: boolean): CampaignStepStatus
   return member.state === "under way" && !idle ? "in_progress" : "pending";
 }
 
-function campaignView(campaign: SwCampaign, idle: Set<string>): Campaign & { readOnly: true } {
+/** What a member says beyond its step state; a change that exists has a task page. */
+function memberFacts(member: SwCampaignMember, delivered: Set<string>, changes: Set<string>, projectId: string): Partial<CampaignStep> {
+  const note = member.unavailable || member.stop;
+  const waitsFor = member.missing_predecessors ?? member.depends_on.filter((id) => !delivered.has(id));
+  return {
+    ...(member.state === "can start now" ? { swState: "ready" as const } : {}),
+    ...(member.state === "waits" ? { swState: "waiting" as const, waitsFor } : {}),
+    ...(note ? { note } : {}),
+    ...(changes.has(member.id) ? { taskId: `sw:${projectId}:${member.id}` } : {}),
+  };
+}
+
+function campaignView(campaign: SwCampaign, idle: Set<string>, changes: Set<string>, projectId: string): Campaign & { readOnly: true } {
+  const delivered = new Set(campaign.changes.filter((m) => m.state === "delivered").map((m) => m.id));
   const steps: CampaignStep[] = campaign.changes.map((member) => ({
     id: member.id,
     slug: member.id,
@@ -195,10 +208,11 @@ function campaignView(campaign: SwCampaign, idle: Set<string>): Campaign & { rea
     planFirst: false,
     dependsOn: member.depends_on,
     delivered: member.state === "delivered",
+    ...memberFacts(member, delivered, changes, projectId),
   }));
   const done = steps.filter((s) => s.status === "complete").length;
   const startable = campaign.changes.find((m) => m.state === "can start now")?.id;
-  const next = steps.find((s) => s.id === startable) ?? steps.find((s) => s.status !== "complete");
+  const next = steps.find((s) => s.id === startable);
   return {
     slug: campaign.id,
     intent: "",
@@ -227,8 +241,8 @@ export function swCardsFor(projects: SwProject[], reader: SwStatusReader): SwTas
 }
 
 /** Campaigns with a readable plan; an unreadable one is a card (`swTaskCards`). */
-export function swCampaigns(snapshot: SwSnapshot): Array<Campaign & { readOnly: true }> {
+export function swCampaigns(snapshot: SwSnapshot, projectId: string): Array<Campaign & { readOnly: true }> {
   const changes: ExportedChange[] = snapshot.status?.changes ?? [];
   const idle = new Set(changes.filter((c) => c.run_active === false).map((c) => c.id));
-  return (snapshot.status?.campaigns ?? []).filter((c) => !c.reason).map((c) => campaignView(c, idle));
+  return (snapshot.status?.campaigns ?? []).filter((c) => !c.reason).map((c) => campaignView(c, idle, new Set(changes.map((x) => x.id)), projectId));
 }

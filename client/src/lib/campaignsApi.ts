@@ -53,6 +53,14 @@ export interface CampaignStep {
    *  launchability is the scheduler's verdict (`campaignReadinessApi.ts`), never
    *  derived from these edges. Optional for deploy-skew safety. */
   dependsOn?: string[];
+  /** 2.0 only: what the status export says about a step that has not begun. */
+  swState?: "ready" | "waiting";
+  /** 2.0 only: the predecessors a waiting step still needs. */
+  waitsFor?: string[];
+  /** 2.0 only: `sw`'s own words on why the step stands. */
+  note?: string;
+  /** 2.0 only: the task page of the step's change, when the change exists. */
+  taskId?: string;
 }
 
 export interface Campaign {

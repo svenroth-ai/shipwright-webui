@@ -59,6 +59,14 @@ export interface CampaignStep {
   /** True when something proves the unit's PR merged (a `merged` status or a
    *  completion event); a `complete` without it can still be an open PR. */
   delivered?: boolean;
+  /** 2.0 only: what the status export says about a step that has not begun. */
+  swState?: "ready" | "waiting";
+  /** 2.0 only: the predecessors a waiting step still needs. */
+  waitsFor?: string[];
+  /** 2.0 only: `sw`'s own words on why the step stands. */
+  note?: string;
+  /** 2.0 only: the task page of the step's change, when the change exists. */
+  taskId?: string;
 }
 
 /**

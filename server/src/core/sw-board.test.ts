@@ -64,12 +64,41 @@ describe("2.0 changes as task cards", () => {
 describe("2.0 campaigns", () => {
   // @covers FR-01.33
   it("maps members onto the existing step states and leaves unreadable plans to the cards", () => {
-    const [campaign, ...rest] = swCampaigns({ status: STATUS, error: null });
+    const [campaign, ...rest] = swCampaigns({ status: STATUS, error: null }, "p1");
     expect(rest).toEqual([]);
     expect(campaign).toMatchObject({ slug: "first-campaign", readOnly: true, status: "active", done: 1, total: 5 });
     expect(campaign.steps.map((s) => s.status)).toEqual(["complete", "pending", "pending", "in_progress", "escalated"]);
     expect(campaign.nextPending?.id).toBe("b");
-    expect(swCampaigns({ status: null, error: "boom" })).toEqual([]);
+    expect(campaign.steps.map((s) => s.swState ?? null)).toEqual([null, "ready", "waiting", null, null]);
+    expect(campaign.steps.map((s) => s.note ?? null)).toEqual([null, null, null, null, "Stopped"]);
+    expect(swCampaigns({ status: null, error: "boom" }, "p1")).toEqual([]);
+  });
+});
+
+describe("what a 2.0 campaign member says", () => {
+  const member = (id: string, over: object) => ({ id, intent: id, depends_on: [] as string[], state: "under way" as const, stop: null, unavailable: null, ...over });
+  const steps = (...members: Array<ReturnType<typeof member>>) =>
+    swCampaigns({ status: { schema_version: 1, changes: [{ ...STATUS.changes[0], id: "here" }], campaigns: [{ id: "c", reason: null, changes: members }] }, error: null }, "p1")[0];
+
+  // @covers FR-01.33
+  it("names the predecessors a waiting member still needs, as the export lists them", () => {
+    const view = steps(
+      member("a", { state: "delivered" }),
+      member("b", {}),
+      member("w", { state: "waits", depends_on: ["a", "b"], missing_predecessors: ["b"] }),
+      member("x", { state: "waits", depends_on: ["a", "b"] }),
+    );
+    expect(view.steps.map((s) => s.waitsFor ?? null)).toEqual([null, null, ["b"], ["b"]]);
+    expect(view.nextPending).toBeNull();
+  });
+
+  // @covers FR-01.33
+  it("gives sw's words for a member that cannot be read, and a task page only to an existing change", () => {
+    const view = steps(member("here", { unavailable: "The branch holds no change record" }), member("later", { state: "can start now" }));
+    expect(view.steps.map((s) => [s.status, s.note ?? null, s.taskId ?? null])).toEqual([
+      ["failed", "The branch holds no change record", "sw:p1:here"],
+      ["pending", null, null],
+    ]);
   });
 });
 
@@ -105,7 +134,7 @@ describe("what the export says about a change", () => {
   // @covers FR-01.01
   it("shows a campaign step as running only while a run works on its change", () => {
     const step = (run_active: boolean | null) =>
-      swCampaigns({ status: { ...STATUS, changes: [{ ...STATUS.changes[0], id: "d", run_active } as never] }, error: null })[0].steps[3].status;
+      swCampaigns({ status: { ...STATUS, changes: [{ ...STATUS.changes[0], id: "d", run_active } as never] }, error: null }, "p1")[0].steps[3].status;
     expect([step(true), step(null), step(false)]).toEqual(["in_progress", "in_progress", "pending"]);
   });
 });

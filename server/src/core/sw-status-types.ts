@@ -15,6 +15,8 @@ export interface SwCampaignMember {
   intent: string;
   depends_on: string[];
   state: "delivered" | "under way" | "waits" | "can start now";
+  /** The predecessors not yet on main; an older export names none. */
+  missing_predecessors?: string[];
   stop: string | null;
   unavailable: string | null;
 }
