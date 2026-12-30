@@ -10,7 +10,7 @@
  */
 import { buildArgv, launchFlagTokens } from "../core/launcher-argv.js";
 import { sessionName } from "../external/assistant-start/claude-launch.js";
-import type { ChatMode } from "./chat-types.js";
+import { planOf, type ChatArgvTask, type ChatLaunchInput, type ChatSessionPlan } from "./chat-driver.js";
 
 export const CHAT_FIXED_FLAGS: readonly string[] = [
   "-p",
@@ -22,31 +22,8 @@ export const CHAT_FIXED_FLAGS: readonly string[] = [
   "--permission-prompt-tool", "stdio",
 ];
 
-export interface ChatArgvTask {
-  sessionUuid: string;
-  cwd: string;
-  title: string;
-  pluginDirs: string[];
-  parentSessionUuid?: string;
-}
-
-export interface ChatArgvInput {
-  task: ChatArgvTask;
-  /** Whether `<uuid>.jsonl` exists (filename-first discovery): decides fresh versus resume. */
-  sessionExists: boolean;
-  mode: ChatMode;
-  model?: string | null;
-  /** Further folders the child may read: the task's pastes folder (E-20). */
-  extraAddDirs?: string[];
-}
-
-export type ChatSessionPlan = "fresh" | "resume" | "fork";
-
-/** E-2: an existing session resumes; a never-started fork task forks its parent; anything else starts fresh. */
-export function planOf(task: ChatArgvTask, sessionExists: boolean): ChatSessionPlan {
-  if (sessionExists) return "resume";
-  return task.parentSessionUuid ? "fork" : "fresh";
-}
+export { planOf, type ChatArgvTask, type ChatSessionPlan };
+export type ChatArgvInput = ChatLaunchInput;
 
 export function buildChatArgv(input: ChatArgvInput): string[] {
   const { task } = input;

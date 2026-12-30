@@ -17,10 +17,10 @@ import { assertNotClear } from "./chat-clear-check.js";
 import { CommandState } from "./chat-command-state.js";
 import { UserMessages } from "./chat-user-messages.js";
 import { SessionTools } from "./chat-tool-access.js";
-import { encodeInitialize, encodeMcpStatus, type CliEvent } from "./chat-protocol.js";
+import type { ChatDriver, ChatReader } from "./chat-driver.js"; import { driverFor } from "./chat-drivers.js";
 import { ChatControls, type ControlKind } from "./chat-session-controls.js";
 import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
-import { CliEventReducer, type SessionSignal } from "./chat-reducer.js";
+import type { SessionSignal } from "./chat-reducer.js";
 import { SessionBudget } from "./chat-budget.js";
 import { SessionStatus, stoppedTaskPatches } from "./chat-session-status.js";
 import { checkMode, checkModel } from "./chat-value-check.js";
@@ -33,18 +33,17 @@ type FrameBody = Without<Exclude<ChatServerFrame, { type: "error" }>, "seq">;
 export class ChatSession {
   readonly tools = new SessionTools(() => this.emitStatus());
   bindTools(restricted: boolean, write: (line: string) => void) {
-    this.tools.reset(restricted, id => write(encodeMcpStatus(id)));
+    this.tools.reset(restricted, this.driver.capabilities.toolAccess ? id => write(this.driver.toolStatus(id)) : undefined);
   }
   readonly items: ChatItem[] = [];
   private readonly byId = new Map<string, ChatItem>();
   private readonly listeners = new Set<FrameListener>();
-  private readonly reducer = new CliEventReducer(this);
-  /** Control requests we sent and still await an answer for (chat-session-controls.ts). */
-  readonly controls = new ChatControls();
+  private readonly reducer: ChatReader;
+  readonly controls: ChatControls; // control requests we sent and still await an answer for (chat-session-controls.ts)
   /** The slash commands on offer (unit 3b). */
   readonly cmds = new CommandState((commands) => this.emit({ type: "commands", commands }), () => this.now());
-  /** The messages of the user: what the CLI confirmed, and taking a waiting one back (chat-user-messages.ts). */
-  readonly msgs: UserMessages = new UserMessages(this);
+  readonly msgs: UserMessages; // what the CLI confirmed of the user's messages, and taking a waiting one back (chat-user-messages.ts)
+  readonly driver: ChatDriver; // the client behind the chat (chat-driver.ts)
   /** The session id the task is bound to; a start line with another one ends the chat (E-7). */
   boundSessionId: string | null = null;
   private seq = 0;
@@ -65,11 +64,12 @@ export class ChatSession {
   private interrupted = false; // the seeded conversation ends in a turn that was cut off; a new turn ends that
   turnSeen = false; // a turn has begun in this chat: the earlier conversation no longer ends it
 
-  constructor(readonly taskId: string, readonly now: () => number = Date.now) {}
+  constructor(readonly taskId: string, readonly now: () => number = Date.now, driver: ChatDriver = driverFor()) { // below, in this order: the messages and controls ask the driver
+    this.driver = driver; this.msgs = new UserMessages(this); this.controls = new ChatControls(driver); this.reducer = driver.reader(this); }
 
   // ---- meta, frames --------------------------------------------------------------------------
   meta(): ChatMeta {
-    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...this.tools.meta(), ...(this.msgs.takeBack.unsupported ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
+    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...this.tools.meta(), ...(this.msgs.takeBack.unsupported || !this.driver.capabilities.takeBack ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
   }
 
   get currentSeq(): number { return this.seq; }
@@ -222,14 +222,14 @@ export class ChatSession {
   turnEnded(localCommand: string | null = null): void { this.msgs.ledger.turnEnded(localCommand); }
 
   /** The `initialize` request that asks the CLI for its command list (E-1); its answer is read by the reducer. */
-  requestCommands(): string { return encodeInitialize(this.cmds.ask()); }
+  requestCommands(): string { return this.driver.listCommands(this.cmds.ask()); }
   /** The write of that request failed: it is no longer pending. */
   cancelCommands(): void { this.cmds.cancelAsked(); }
 
   expirePending(state: "expired" | "withdrawn" = "expired"): void { for (const i of this.items) if ((i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending") this.patch(i.id, { state }); }
 
-  /** The CLI reported one line; returns a signal when the session must be ended (bypass, incompatible CLI). */
-  feed(ev: CliEvent): SessionSignal | null { return this.reducer.handle(ev); }
+  read(line: string): unknown { return this.reducer.read(line); } // one line of the child; `feed` puts its event into the session, a signal ends the chat
+  feed(event: unknown): SessionSignal | null { return this.reducer.apply(event); }
 
   // ---- the user's side: each returns the stdin line the manager writes ----------------------------
   hasAccepted(clientId: string): boolean { return this.msgs.accepted.has(clientId); }

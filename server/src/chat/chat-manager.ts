@@ -349,8 +349,8 @@ export class ChatManager {
           throw new ChatRefusal("folder_not_trusted", "The authoring working folder changed or is no longer trusted.");
         this.remote.set(e.taskId, false);
       }
-      launchChild({ deps: this.deps, remote: this.remote, hints: this.hints, ...this.child, started: (x, spawned) => this.lifecycle.started(x, opts.cause ?? "message", spawned) }, e, plan);
-      this.lifecycle.continues.send(e, opts); // no await since the spawn: no message of the user is ahead
+      const opened = launchChild({ deps: this.deps, remote: this.remote, hints: this.hints, ...this.child, started: (x, spawned) => this.lifecycle.started(x, opts.cause ?? "message", spawned) }, e, plan);
+      this.lifecycle.continues.send(e, opts); if (opened) await opened; // no await since the spawn: no message of the user is ahead (only a client with a handshake returns a promise)
     } catch (err) {
       if (!e.proc || e.proc.hasExited) {
         if (wasEnded) e.session.end(priorReason ?? "process_ended");

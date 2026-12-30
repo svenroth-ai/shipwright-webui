@@ -8,7 +8,8 @@ import { realpathSync } from "node:fs";
 
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { PtyStrandedError } from "../terminal/pty-create-gate.js";
-import { verdictOf, type CliChoice } from "./chat-cli.js";
+import type { CliChoice } from "./chat-cli.js";
+import { driverFor } from "./chat-drivers.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { ChatRefusal, isChatMode } from "./chat-types.js";
 import { isHandingOver } from "./handover-set.js";
@@ -60,12 +61,9 @@ export function chatIneligibility(task: ExternalTask, classify: ChatDeps["classi
   return null;
 }
 
+/** Claude's program and its version verdict, for the assistant turns that are Claude's alone (managed-chat-turn.ts). */
 export function checkedChatCli(deps: ChatDeps) {
-  const cli = deps.resolveCli();
-  if (!cli.ok) throw new ChatRefusal("cli_not_found", cli.reason);
-  const verdict = verdictOf(cli);
-  if (verdict.kind === "unsupported") throw new ChatRefusal("chat_cli_unsupported", verdict.reason);
-  return {cli,verdict};
+  return driverFor().program(deps);
 }
 
 export interface StartPlan {
@@ -106,13 +104,14 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
     if (err instanceof PtyStrandedError) throw new ChatRefusal("terminal_session_running", "a terminal of this task may still run in the terminal host");
     throw err;
   }
-  const found = await deps.findSession(task.sessionUuid);
+  const driver = driverFor(task);
+  const found = await driver.findConversation(deps, task);
   if (found && sessionMayBeLiveElsewhere(found, deps.now(), lastOwn)) {
     throw new ChatRefusal("session_maybe_live_elsewhere", "this session was written to a moment ago; it may be open in another terminal");
   }
-  const {cli,verdict} = checkedChatCli(deps);
+  const {cli,unverified} = driver.program(deps);
   const prefs = await deps.chatDefaults?.();
   const defaultMode = prefs?.mode ?? await deps.chatDefaultMode?.().catch(() => undefined);
   // E-12: a hand-edited settings file never reaches the argv unchecked.
-  return { task, cwd, cli, ...(prefs?.model ? {defaultModel:prefs.model}:{}), sessionExists: found !== null, unverifiedCli: verdict.kind === "unverified" ? verdict.raw : null, ...(isChatMode(defaultMode) ? { defaultMode } : {}) };
+  return { task, cwd, cli, ...(prefs?.model ? {defaultModel:prefs.model}:{}), sessionExists: found !== null, unverifiedCli: unverified, ...(isChatMode(defaultMode) ? { defaultMode } : {}) };
 }
