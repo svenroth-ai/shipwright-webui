@@ -3,16 +3,30 @@
  * through `sw` (server `external/inbox/_sw-answer.ts`).
  */
 export type SwInboxAction =
-  | { type: "confirm"; decisionId: string; digest: string; shown: string }
-  | { type: "answer"; decisionId: string; question: string };
+  | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
+  | { type: "answer"; decisionId: string; question: string }
+  | { type: "resume"; question: string };
 
-export type SwAnswer = Extract<SwInboxAction, { type: "confirm" }> | (Extract<SwInboxAction, { type: "answer" }> & { answer: string });
+export type SwAnswer =
+  | Extract<SwInboxAction, { type: "confirm" | "resume" }>
+  | (Extract<SwInboxAction, { type: "answer" }> & { answer: string });
 
 export class SwAnswerError extends Error {
-  /** True: the decision is recorded and only resuming failed, so it must not be sent again. */
-  constructor(message: string, readonly recorded = false) {
+  /** `recorded`: the decision is recorded and only resuming failed, so it must not be sent again.
+   *  `outcomeUnknown`: the write did not finish, so it may or may not be recorded. */
+  constructor(message: string, readonly status: number, readonly recorded = false, readonly outcomeUnknown = false, readonly code = "") {
     super(message);
   }
+}
+
+/** The operator guard answers these before anything runs. */
+const REFUSED_BEFORE_RUN = new Set(["operator_route_unavailable", "operator_route_audit_unavailable"]);
+
+/** True: the server may have executed the decision although the reply says otherwise (`lib/heldDecision.ts`). */
+export function swErrorMayHaveRun(error: Error): boolean {
+  if (!(error instanceof SwAnswerError)) return true; // a dropped connection
+  if (error.outcomeUnknown) return true;
+  return error.status >= 500 && !REFUSED_BEFORE_RUN.has(error.code);
 }
 
 /** Rejects with the server's own sentence, so a refusal of `sw` reads as `sw` worded it. */
@@ -23,7 +37,8 @@ export async function sendSwAnswer(projectId: string, changeId: string, answer: 
     body: JSON.stringify(answer),
   });
   if (r.ok) return;
-  const body = (await r.json().catch(() => null)) as { error?: unknown; reason?: unknown; recorded?: unknown } | null;
+  const body = (await r.json().catch(() => null)) as { error?: unknown; reason?: unknown; recorded?: unknown; outcomeUnknown?: unknown } | null;
   const reason = [body?.error, body?.reason].filter((v) => typeof v === "string").join(": ");
-  throw new SwAnswerError(reason || `HTTP ${r.status}`, body?.recorded === true);
+  const code = typeof body?.error === "string" ? body.error : "";
+  throw new SwAnswerError(reason || `HTTP ${r.status}`, r.status, body?.recorded === true, body?.outcomeUnknown === true, code);
 }

@@ -6,7 +6,14 @@
  */
 import { CLIENT_FILE_TEXT_MAX_BYTES, FileTooLargeError, decodeApiError } from "./externalApi";
 
-export async function fetchTextFile(url: string): Promise<{ text: string; size: number }> {
+export interface TextFile {
+  text: string;
+  size: number;
+  /** A Shipwright 2.0 document whose newer text is being read right now. */
+  refreshing?: boolean;
+}
+
+export async function fetchTextFile(url: string): Promise<TextFile> {
   const r = await fetch(url);
   if (r.status === 413) {
     let payload: Record<string, unknown> = {};
@@ -24,5 +31,6 @@ export async function fetchTextFile(url: string): Promise<{ text: string; size: 
   if (text.length > CLIENT_FILE_TEXT_MAX_BYTES) {
     throw new FileTooLargeError(CLIENT_FILE_TEXT_MAX_BYTES, "client", text.length);
   }
-  return { text, size: text.length };
+  const refreshing = r.headers?.get("X-Sw-Refreshing") ? { refreshing: true } : {};
+  return { text, size: text.length, ...refreshing };
 }

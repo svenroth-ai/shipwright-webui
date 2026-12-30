@@ -1,0 +1,7 @@
+{
+ "stage": "spec-compliance",
+ "verdict": "PASS",
+ "spec_citations": [],
+ "summary": "Resolved: the task page feed reads Idle for a change no run works on; a campaign step is not running then. First round had rejected on the feed heading.",
+ "reviewed_commit": "77f1ee96739cb55b8c0fa04745c54a417cf23cba"
+}

@@ -1,0 +1,83 @@
+{
+  "run_id": "iterate-2026-12-30-sw-inbox-one-decision",
+  "date": "2026-12-30T09:16:57.449658Z",
+  "event_at": "2026-12-30T08:02:08.333307+00:00",
+  "type": "change",
+  "complexity": "small",
+  "branch": "iterate/sw-inbox-one-decision",
+  "spec": null,
+  "tests_passed": true,
+  "adr": "iterate-2026-12-30-sw-inbox-one-decision",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [
+    "touches_public_api"
+  ],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A 2.0 confirmation is approved from the row button once, with the fingerprint that was shown",
+        "disposition": "tested",
+        "evidence": "SwInboxDecision.test.tsx and 132-shipwright-services.spec.ts PASSED"
+      },
+      {
+        "behavior": "The same Approve is in the three-dot menu and behind a swipe, which itself sends nothing",
+        "disposition": "tested",
+        "evidence": "SwInboxDecision.test.tsx PASSED"
+      },
+      {
+        "behavior": "After a lost reply or an unfinished write Approve stays held until the list is read, and nothing is re-sent",
+        "disposition": "tested",
+        "evidence": "SwInboxDecision.test.tsx PASSED"
+      },
+      {
+        "behavior": "A plain refusal is shown and does not hold, stays only over its own re-read",
+        "disposition": "tested",
+        "evidence": "SwInboxDecision.test.tsx PASSED"
+      },
+      {
+        "behavior": "The fingerprint is passed to sw decide only when the export has one, and a stale one is refused",
+        "disposition": "tested",
+        "evidence": "_sw-answer.test.ts PASSED"
+      },
+      {
+        "behavior": "An unfinished answer that turns out recorded is not recorded a second time",
+        "disposition": "tested",
+        "evidence": "_sw-answer.test.ts PASSED"
+      },
+      {
+        "behavior": "A stop that needs a written answer stays in the details",
+        "disposition": "tested",
+        "evidence": "SwInboxDecision.test.tsx PASSED"
+      },
+      {
+        "behavior": "Assistant item decisions behave as before",
+        "disposition": "tested",
+        "evidence": "assistant-items component tests and assistant-item-actions.spec.ts PASSED"
+      },
+      {
+        "behavior": "The shared module imports neither side and the 2.0 path imports nothing from assistant items",
+        "disposition": "tested",
+        "evidence": "heldDecision.fence.test.ts PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 9,
+      "tested": 9,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services assistant-item-actions 118-inbox-devices mobile-app-inbox-swipe 02-inbox --reporter=line,json",
+    "exit_code": 0,
+    "tests_run": 30,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-inbox-one-decision\\.shipwright\\runs\\iterate-2026-12-30-sw-inbox-one-decision\\surface_verification.log",
+    "timestamp": "2026-12-30T09:14:26.290Z",
+    "attempts": 1
+  }
+}

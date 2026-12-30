@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-30-sw-export-fields",
+    "revision": "dfd5a3bbc6e4ed1ea079f205cdbf9f456f59fabe5f93d4e846959fcc123de7f7",
+    "screens": [
+      {
+        "id": "sw-delivered-page",
+        "route": "/tasks/sw%3Areal%3Aworktree-setup-is-retried",
+        "state": "delivered change",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "7cab53320b66475c478783cc201a8124537a01f7436d4de36afeb7fb4d90feec",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2231fd0f004f2018af6cf9b806f66d54d12912b9a713c3ce53346871de610163",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "sw-idle-page",
+        "route": "/tasks/sw%3Areal%3Aa-repeated-status-is-fast",
+        "state": "open change no run works on",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "20f13ece403db88a4730c2b0b2bb3e002b820dbbb25eef000479bbd658f2aeb4",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "19755c909ec0445ba828af308cd60f4625b510e9152177c8543575ba2c49b403",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "61df046b250114b06102e2a8655b669d1d4ff36be1c99c14d7a5f62e4b60f707",
+    "verdict": "approve",
+    "scope": "Renewed after the merge of main; all four images were read again. They cover the delivered page (short name, PR link) and an open page no run works on (Idle). The board was seen only in two app screenshots taken before this merge and outside this digest, as the capture tool gets a 503 on /. Not seen: a campaign step going to pending; no real campaign has a member under way, and the diff has a unit test. The diff read predates the merge.",
+    "screens": {
+      "sw-delivered-page": {
+        "desktop": {
+          "layout": "Title, Done badge and three panes are clear, with no horizontal overflow. The run result card is cut at the bottom edge of the feed pane, which appears to be its scroll area. Artifacts again lists Review and Commit only, while the first bundle also listed Spec for this change. The diff read does not touch that artifact, so this is not blocking; the cause is still unexplained.",
+          "usability": "The short name reads as the title. The pull request link #142 is visible and underlined beside the Merged badge, and the Commit button is visible below. Text is legible. The link target cannot be judged from an image."
+        },
+        "phone": {
+          "layout": "The title fits on one line with a green state dot; the stage grid and feed fit 390 px without horizontal overflow. The Merged badge under #142 is partly cut at the bottom edge of the feed, which appears to be its scroll area.",
+          "usability": "The #142 link and the Commit button are visible without leaving the Mission tab. Text is legible, and the Mission and Info tabs are easy to reach."
+        }
+      },
+      "sw-idle-page": {
+        "desktop": {
+          "layout": "The short name and a blue Idle badge lead the header, and the feed heading also reads Idle. Build is marked as the current stage. Long review text wraps inside the feed pane, with no horizontal overflow.",
+          "usability": "Badge and feed heading agree, so the change does not appear as running. The Open review link is visible, text is legible, and no action is offered that suggests a live run."
+        },
+        "phone": {
+          "layout": "The title fits on one line with a blue state dot, and the feed heading reads Idle. The stage grid fits and long text wraps. The top feed line is partly cut under the heading, consistent with a scrolled feed.",
+          "usability": "The state is readable as the word Idle in the feed heading, not only as the dot colour. Open review and the Mission and Info tabs are visible and reachable."
+        }
+      }
+    }
+  }
+}

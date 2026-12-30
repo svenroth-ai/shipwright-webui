@@ -33,15 +33,15 @@ function wrap() {
 // @covers FR-01.76
 describe("ReminderEngineStatus", () => {
   it("says quietly that reminders aren't set up, with the install command, and can check again", async () => {
-    let calls = 0;
-    server.use(http.get("/api/reminders/due", () => { calls++; return HttpResponse.json({ projects: [notInstalled] }); }));
+    const asked: (string | null)[] = [];
+    server.use(http.get("/api/reminders/due", ({ request }) => { asked.push(new URL(request.url).searchParams.get("fresh")); return HttpResponse.json({ projects: [notInstalled] }); }));
     wrap();
     const line = await screen.findByTestId("reminder-engine-not-installed");
     expect(line).toHaveTextContent("Reminders aren’t set up on this machine");
     expect(line).toHaveTextContent("npx @svenroth-ai/shipwright@latest");
     expect(line).not.toHaveAttribute("role", "alert");
     await userEvent.click(screen.getByTestId("reminder-engine-recheck"));
-    await expect.poll(() => calls).toBe(2);
+    await expect.poll(() => asked).toEqual([null, "1"]);
   });
 
   it.each([

@@ -100,7 +100,7 @@ describe("Shipwright 2.0 product decisions in the Inbox", () => {
       ["odd", "other", "odd: stopped"],
     ]);
     expect(rows[0].text).toBe("**Stopped:** Three rejections.\n\nIt needs a decision to continue.\n\nAffected: FR-1, FR-2");
-    expect(rows[2].text).toContain("No decision is needed; resume the change to continue.");
+    expect(rows[2].text).toContain("Resume clears the stop; work continues only when a run is started.");
     expect(rows[3].text).toContain("**Cannot be answered:** Resolve the blocker first.");
     expect(rows[4].text).toContain("How to answer it is not reported.");
   });

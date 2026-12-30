@@ -91,15 +91,20 @@ export function inboxRowModel(item: InboxItem): InboxRowModel {
     case "phase_gate":
     case "codex_approval":
       return textRow(item.promptText, "mono");
-    case "sw_question":
+    case "sw_question": {
+      // A stop that only needs resuming asks no decision, but it waits for the operator.
+      const resumable = item.action?.type === "resume";
+      const inform = Boolean(item.notice) || (item.stop === "other" && !resumable);
       return {
-        filter: item.notice || item.stop === "other" ? "notices" : "awaiting",
+        filter: inform ? "notices" : "awaiting",
         chip:
           item.notice === "error"
             ? { label: "error", tone: "error" }
-            : item.notice || item.stop === "other"
+            : inform
               ? { label: "notice", tone: "notice" }
-              : { label: "decision", tone: "awaiting" },
+              : resumable
+                ? AWAITING
+                : { label: "decision", tone: "awaiting" },
         title: item.title,
         textLabel: item.notice
           ? "Status"
@@ -114,6 +119,7 @@ export function inboxRowModel(item: InboxItem): InboxRowModel {
         asks: [],
         answeredInTerminal: false,
       };
+    }
     case "lead_question":
       return {
         filter: "awaiting",

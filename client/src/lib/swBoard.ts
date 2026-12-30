@@ -18,6 +18,11 @@ export function isSwTaskId(taskId: string | null | undefined): boolean {
   return Boolean(taskId?.startsWith("sw:"));
 }
 
+/** The server says the change can be continued (`swResume`, its task page only). */
+export function swResumable(task: ExternalTask): boolean {
+  return (task as ExternalTask & { swResume?: boolean }).swResume === true;
+}
+
 export function isReadOnlyTask(task: ExternalTask): boolean {
   return (task as ExternalTask & MaybeReadOnly).readOnly === true;
 }

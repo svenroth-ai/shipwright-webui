@@ -46,7 +46,7 @@ import { evaluatePreviewCoherence } from "./core/preview-coherence.js";
 import { lockClaimRecordFile } from "./core/claim-record-lock.js";
 
 import { createProjectRoutes } from "./routes/projects.js";
-import { primeAllSwStatus } from "./core/sw-prime.js";
+import { startSw } from "./core/sw-prime.js";
 import { centralRootForTask } from "./terminal/data-target.js";
 import { cascadeDeleteProjectTasks } from "./core/cascade-delete-project-tasks.js";
 import { prepareDictation } from "./routes/dictation.js";
@@ -921,7 +921,7 @@ if (isMainModule) {
           // gate is loopback-only (the bug we just fixed) or widened.
           console.log(`Trusted-Origin policy: ${corsOriginPolicy.describe()}`);
           if (corsOriginPolicy.warning) console.warn(corsOriginPolicy.warning); // WU 4A3: e.g. tailscale, MagicDNS name unreadable
-          primeAllSwStatus(projectManager); // 2.0 boards: first status read before anyone opens one
+          startSw(projectManager); // 2.0 boards: first status read before anyone opens one
           void chat.reconnectAfterRestart(); // FR-01.86: chats that ran with Remote Control connect again
         },
       );
