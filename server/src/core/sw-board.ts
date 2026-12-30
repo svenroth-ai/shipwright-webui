@@ -84,7 +84,18 @@ function card(project: SwProject, input: CardInput): SwTaskCard {
 }
 
 /** What the export also says about a change; the status parser does not check these, so they are checked on use. */
-type ExportedChange = SwChange & { title?: unknown; last_activity?: unknown; run_active?: unknown };
+type ExportedChange = SwChange & {
+  title?: unknown;
+  last_activity?: unknown;
+  run_active?: unknown;
+  question?: { question?: unknown } | null;
+  confirmation?: { question?: unknown; answer?: unknown } | null;
+};
+
+/** `clarify` waits only once it has asked: a question, or a confirmation with no answer yet. */
+function hasAsked(change: ExportedChange): boolean {
+  return Boolean(change.question?.question) || Boolean(change.confirmation?.question && !change.confirmation.answer);
+}
 
 /** The short name the export gives a change, else its id. */
 function swTitle(change: { id: string; title?: unknown }): string {
@@ -115,7 +126,7 @@ function changeCard(project: SwProject, change: ExportedChange): SwTaskCard {
     return card(project, { ...base, note: change.intent, state: "done", date: delivery.date, revision: delivery.revision });
   }
   const stopped = change.next_step === "stop";
-  const decision = change.next_step === "clarify" || (stopped && (change.open_decisions?.length ?? 0) > 0);
+  const decision = (change.next_step === "clarify" && hasAsked(change)) || (stopped && (change.open_decisions?.length ?? 0) > 0);
   if (decision) return card(project, { ...base, state: "idle", taskStateId: "waiting" });
   // A running loop works on a fix; without one a failed check waits.
   const fixing = change.next_step === "fix" && change.run_active !== true;

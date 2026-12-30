@@ -97,7 +97,9 @@ describe("what the export says about a change", () => {
     expect(one({ run_active: null }).state).toBe("active");
     expect(one({ next_step: "fix", run_active: true }).state).toBe("active");
     expect(one({ next_step: "fix", run_active: false }).taskStateId).toBe("blocked");
-    expect(one({ next_step: "clarify", run_active: true }).taskStateId).toBe("waiting");
+    expect(one({ next_step: "clarify", run_active: true }).taskStateId).toBeUndefined();
+    expect(one({ next_step: "clarify", confirmation: { question: "Right?", answer: null } }).taskStateId).toBe("waiting");
+    expect(one({ next_step: "clarify", question: { question: "Which?" } }).taskStateId).toBe("waiting");
   });
 
   // @covers FR-01.01

@@ -24,7 +24,7 @@ export const STATUS: SwStatus = {
       delivery: { status: "delivered", date: "2026-12-20T10:00:00+01:00", revision: "abc1234def" },
     }),
     change("building-the-test-view"),
-    change("needs-an-answer", { next_step: "clarify", reason: "Record the owner's decision" }),
+    change("needs-an-answer", { next_step: "clarify", reason: "Record the owner's decision", confirmation: { question: "Keep it?", answer: null } } as never),
     change("needs-consent", { next_step: "stop", stop: null, reason: "Confirm the wording", open_decisions: ["FR-01.01/AC1"] }),
     change("blocked-by-a-check", { next_step: "stop", stop: "Review rejected three times", reason: "Review rejected three times" }),
     change("has-findings", { next_step: "fix", reason: "Fix the failing check" }),
