@@ -17,7 +17,9 @@ import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgRoster } from "../hooks/useOrgRoster";
 import { useOrgThreads } from "../hooks/useOrgThreads";
-import { ApiError } from "../lib/externalApi";
+import { ApiError, type ExternalTask } from "../lib/externalApi";
+import { itemKeys, type AssistantItemView } from "../lib/itemsApi";
+import { PENDING_LEARNINGS_KEY } from "../lib/pendingLearningsApi";
 import type { LeadRosterEntry, OrgChartView } from "../lib/orgApi";
 
 vi.mock("../hooks/useOrgChartPresence");
@@ -94,8 +96,7 @@ function threadsQuery(overrides: Partial<ReturnType<typeof useOrgThreads>> = {})
   } as unknown as ReturnType<typeof useOrgThreads>;
 }
 
-function renderPage() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPage(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <MemoryRouter>
       <QueryClientProvider client={qc}>
@@ -111,6 +112,37 @@ afterEach(() => {
 });
 
 describe("OrgPage — presence-state branches", () => {
+  // @covers FR-01.71
+  it("summarizes only the real in-progress task, pending decision and learning of the corresponding assistant", async () => {
+    const qc = new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
+    const lead = CHART.leads["acme-lead"];
+    mockedPresence.mockReturnValue("present");
+    mockedChart.mockReturnValue(chartQuery({data:{...CHART,leads:{
+      ...CHART.leads, reviewer:{...lead,name:"Reviewer",stage:"proposes"},
+      learner:{...lead,name:"Learner"},
+    }},isSuccess:true}));
+    mockedRoster.mockReturnValue(rosterQuery({data:{leads:[LEAD]}}));
+    mockedThreads.mockReturnValue(threadsQuery());
+    qc.setQueryData(["external-tasks",null],[
+      {taskId:"active",title:"Current task",state:"active",tags:["lead:acme-lead"]},
+      {taskId:"closed",title:"Already closed",state:"done",tags:["lead:acme-lead"]},
+      {taskId:"foreign",title:"Different owner",state:"active",tags:["lead:unknown"]},
+    ] as ExternalTask[]);
+    qc.setQueryData(itemKeys.list,{items:[{
+      itemId:"pending",rev:1,kind:"output_approval",assistantId:"reviewer",assistantName:"Reviewer",
+      at:"2026-12-30T08:00:00Z",reason:null,outputName:"Synthetic plan",sessionTaskId:null,
+      messageText:null,messageToName:null,watcher:null,work:null,decidedBy:null,consentText:null,
+    } satisfies AssistantItemView]});
+    qc.setQueryData(PENDING_LEARNINGS_KEY,{
+      entries:[{timestamp:"2026-12-30T08:00:00Z",leadId:"learner",block:"<!-- decisionKey: learning.layout -->",body:"Synthetic rule",evidence:null}],
+      skipped:{count:0,leadIds:[]},ambiguous:0,
+    });
+    renderPage(qc);
+    expect(await screen.findByText("1 task in progress")).toBeVisible();
+    expect(screen.getByText("1 decision pending")).toBeVisible();
+    expect(screen.getByText("1 new learning")).toBeVisible();
+  });
+
   it("shows a loading state while presence is still resolving", () => {
     mockedPresence.mockReturnValue("loading");
     mockedChart.mockReturnValue(chartQuery());
