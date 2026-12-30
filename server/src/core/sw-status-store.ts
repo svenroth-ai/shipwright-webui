@@ -5,7 +5,8 @@
  * read is ignored, what cannot be written is skipped.
  *
  * One file per project folder, replaced as a whole (no read-modify-write), so
- * no lock is needed: with two servers the last read wins.
+ * no lock is needed: with two servers the last read wins. A file is keyed by
+ * the folder and stays when the project is removed or set back to 1.0.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";

@@ -221,13 +221,15 @@ export function createSwStatusReader(
         current.status = parseSwStatus(await run(projectPath));
         current.error = null;
         current.readAt = new Date(started).toISOString();
-        await opts.store?.save(projectPath, current.status, current.readAt);
       } catch (err) {
         current.error = (err instanceof Error ? err.message : String(err)).slice(0, MAX_REASON);
       }
       current.running = false;
       current.finishedAt = now();
       current.took = current.finishedAt - started;
+      // After the bookkeeping, so a slow disk neither lengthens `took` nor the pause; still in the queue, so
+      // two saves of one project keep their order.
+      if (!current.error && current.status && current.readAt) await opts.store?.save(projectPath, current.status, current.readAt);
     });
     return queue;
   };
