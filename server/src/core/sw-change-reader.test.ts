@@ -49,3 +49,17 @@ describe("the reader of one 2.0 change", () => {
     expect(() => parseSwChange(output({ steps: ["x"] }), "one")).toThrow("expected shape");
   });
 });
+
+describe("expire", () => {
+  // @covers FR-01.66
+  it("forgets a change, and a read still running does not bring it back", async () => {
+    const done: Array<(v: string) => void> = [];
+    const reader = createSwChangeReader({ run: () => new Promise<string>((resolve) => done.push(resolve)) });
+    reader.read("p", "one");
+    reader.expire("p", "one");
+    done[0](JSON.stringify({ schema_version: 1, id: "one", next_step: "old" }));
+    await Promise.resolve();
+    expect(reader.read("p", "one").change).toBeNull();
+    expect(done).toHaveLength(2);
+  });
+});

@@ -62,6 +62,8 @@ export interface SwChangeSnapshot {
 
 export interface SwChangeReader {
   read(projectPath: string, changeId: string): SwChangeSnapshot;
+  /** After a write: forget the change, so a read already running cannot pass for its new state. */
+  expire(projectPath: string, changeId: string): void;
 }
 
 const isRecord = (v: unknown): boolean => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -118,6 +120,9 @@ export function createSwChangeReader(
   };
 
   return {
+    expire(projectPath, changeId) {
+      entries.delete(`${projectPath}\n${changeId}`);
+    },
     read(projectPath, changeId) {
       const key = `${projectPath}\n${changeId}`;
       let entry = entries.get(key);

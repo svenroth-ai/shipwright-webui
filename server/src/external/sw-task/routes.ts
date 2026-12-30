@@ -20,7 +20,7 @@ import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 
 export const SW_READ_ONLY_REASON =
-  "This is a Shipwright 2.0 change. The WebUI only shows it; work on it with the sw command in its project.";
+  "This is a Shipwright 2.0 change. Its task page only shows it; answer its questions in the Inbox and do everything else with the sw command in its project.";
 
 export interface SwTaskRouterDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;

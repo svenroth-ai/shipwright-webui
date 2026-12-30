@@ -6,8 +6,11 @@
  * not say stays in the view's own empty state.
  */
 
-import type { ArtifactDescriptor, MissionContext, ReviewFinding, ReviewRow } from "./mission-context/types.js";
-import type { SwChangeDetail, SwChangeSnapshot, SwReviewRecord, SwStep } from "./sw-change-reader.js";
+import type { ArtifactDescriptor, MissionContext, ReviewRow } from "./mission-context/types.js";
+import type { SwChangeDetail, SwChangeSnapshot, SwStep } from "./sw-change-reader.js";
+import { swReviewRows, text } from "./sw-review-rows.js";
+
+export { swReviewRows };
 
 export const SW_SPEC_DOCUMENT_ID = "sw-spec";
 export const SW_READING = "Reading the Shipwright 2.0 change…";
@@ -34,7 +37,6 @@ export interface SwMissionRecord {
 
 export type SwMissionContext = MissionContext & { record: SwMissionRecord };
 
-const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const words = (v: string): string => {
   const plain = v.replace(/[-_]+/g, " ").trim();
   return plain.charAt(0).toUpperCase() + plain.slice(1);
@@ -119,58 +121,6 @@ function stepCards(steps: SwStep[]): SwFeedCard[] {
     } else out.push({ ...card, count: 1, label: card.text });
   }
   return out.map(({ count: _count, label: _label, ...card }) => card);
-}
-
-const REVIEW_TYPES: Record<string, string> = {
-  "review-plan": "plan",
-  "review-code": "code",
-  "review-doubt": "doubt",
-  "review-cross": "external_code",
-  "review-plan-cross": "plan_cross",
-  "review-architecture": "architecture",
-  "review-approval": "approval",
-};
-
-/** One row per review kind, as the view has; several records of a kind are read together. */
-export function swReviewRows(reviews: SwReviewRecord[]): ReviewRow[] {
-  const rows = new Map<string, SwReviewRecord[]>();
-  for (const r of reviews) {
-    const name = text(r.step);
-    if (!name) continue;
-    const type = REVIEW_TYPES[name] ?? name;
-    rows.set(type, [...(rows.get(type) ?? []), r]);
-  }
-  return [...rows].map(([reviewType, records]) => {
-    const findings: ReviewFinding[] = records.flatMap((r, i) =>
-      (Array.isArray(r.findings) ? r.findings : []).map((f) => ({
-        severity: f?.blocking ? "blocking" : "note",
-        // With several records in one row, each finding says which one it came from (the note lists them in order).
-        title: records.length > 1 ? `Review ${i + 1}: ${text(f?.text)}` : text(f?.text),
-        location: null,
-        suggestion: null,
-      })),
-    );
-    const notes = records.map((r) => {
-      const verdict = text(r.verdict);
-      const revision = text(r.checked_revision).slice(0, 8);
-      const each = Object.entries(r.verdicts ?? {}).map(([id, v]) => `${id} ${text(v)}`).join(", ");
-      return [verdict && `Verdict: ${verdict}`, each, revision && `checked at ${revision}`].filter(Boolean).join(", ");
-    });
-    const unread = records.filter((r) => !Array.isArray(r.findings)).length;
-    return {
-      reviewType,
-      status: "completed",
-      findingsCount: findings.length,
-      findings,
-      provider: [...new Set(records.map((r) => text(r.reviewer_model)).filter(Boolean))].join(", ") || null,
-      completedAt: null,
-      disposition: null,
-      note: notes.filter(Boolean).join("; ") || null,
-      parseStatus: unread === records.length ? "unstructured" : unread ? "partial" : "structured",
-      source: "record",
-      truncated: false,
-    };
-  });
 }
 
 function requirementIds(change: SwChangeDetail): string[] {
