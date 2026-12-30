@@ -49,8 +49,11 @@ export function createShipsLogDocsRouter(deps: ShipsLogDocsRouterDeps): Hono {
     if (r instanceof Response) return r;
     if (!r.sw) return c.json({ status: "ok", ...(await reader(r.path)) });
     try {
-      const bundle = await (deps.swDocuments ?? getSharedSwDocuments()).bundle(r.path);
-      return c.json({ status: "ok", ...bundle });
+      const documents = deps.swDocuments ?? getSharedSwDocuments();
+      const bundle = await documents.bundle(r.path);
+      // The last good list is served; why it could not be read again goes with it.
+      const refreshError = documents.failure(r.path, ["show", "--documents"]);
+      return c.json({ status: "ok", ...bundle, ...(refreshError ? { refreshError } : {}) });
     } catch (err) {
       return c.json({ error: "sw_documents_failed", detail: (err as Error).message }, 502);
     }

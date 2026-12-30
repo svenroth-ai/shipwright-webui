@@ -30,8 +30,6 @@ export interface SwTaskRouterDeps {
   hasEntry?: (projectPath: string) => boolean;
 }
 
-let sharedSpecs: SwSpecReader | null = null;
-
 /** `sw:<project>:<change>`; a key starting with ":" is a notice card, not a change. */
 export function parseSwTaskId(id: string): { projectId: string; changeId: string } | null {
   const match = /^sw:([^:]+):([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(id);
@@ -47,7 +45,7 @@ interface Bound {
 export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
   const app = new Hono();
   const hasEntry = deps.hasEntry ?? hasSwEntry;
-  const specs = deps.documents ? createSwSpecReader({ documents: deps.documents }) : (sharedSpecs ??= createSwSpecReader());
+  const specs: SwSpecReader = createSwSpecReader({ documents: deps.documents });
 
   /** The change as its board card, from the shared project snapshot; a change the snapshot does not list is unknown. */
   const bind = (taskId: string): Bound | null => {
