@@ -82,6 +82,17 @@ describe("the chat frame of a 2.0 change", () => {
   });
 
   // @covers FR-01.86
+  it("keeps the card and what is typed while the change is read again", async () => {
+    const asked = entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } });
+    show({ items: [line], entries: [asked] });
+    fireEvent.change(await screen.findByTestId("chat-question-other"), { target: { value: "Blue" } });
+    vi.mocked(fetchSwChatFrame).mockResolvedValue({ items: [], entries: [] });
+    fireEvent.click(screen.getByTestId("chat-question-send")); // the answer re-reads the frame
+    await waitFor(() => expect(fetchSwChatFrame).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId("chat-question-other")).toHaveValue("Blue");
+  });
+
+  // @covers FR-01.86
   it("says why it stopped where nothing is answered here", async () => {
     show({ items: [line], entries: [entry("swq:p:stop:one", { text: "**Stopped:** Test failed\n\nNo decision is needed.", action: { type: "resume", question: "Test failed" } })] });
     expect(await screen.findByTestId("sw-chat-stop")).toHaveTextContent(/^Stopped: Test failed$/);

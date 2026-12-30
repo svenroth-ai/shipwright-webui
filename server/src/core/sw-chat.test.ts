@@ -33,16 +33,24 @@ describe("the chat frame of a 2.0 change", () => {
   it("has one line per step of the runs started here, oldest first, and skips what is no report", () => {
     const dir = runs("two", [
       { lines: [report("plan", "Write the plan"), "client noise", "{not json", report("stop", "A question")], ended: true },
-      { lines: [report("implement", "Build it"), report("wait", "Checks"), report("wait", "Checks"), report("Delivered", "Merged")], ended: true },
+      { lines: [report("implement", "Build it"), report("wait", "Checks"), report("wait", "Checks"), report("Delivered", "Merged")], ended: true, code: 0 },
     ]);
     expect(texts(dir)).toEqual(["Plan: Write the plan", "Stop: A question", "Implement: Build it", "Wait: Checks", "Delivered: Merged"]);
   });
 
   // @covers FR-01.86
-  it("leaves out the step a run is still working on", () => {
-    const dir = runs("working", [{ lines: [report("plan", "Write the plan"), report("implement", "Build it")] }]);
-    expect(texts(dir, change({ run_active: true }))).toEqual(["Plan: Write the plan"]);
-    expect(texts(dir, change({ run_active: false }))).toEqual(["Plan: Write the plan", "Implement: Build it"]);
+  it("leaves out a step that was announced and never finished: working, broken down or killed", () => {
+    const lines = [report("plan", "Write the plan"), report("implement", "Build it")];
+    expect(texts(runs("working", [{ lines }]), change({ run_active: true }))).toEqual(["Plan: Write the plan"]);
+    const crashed = texts(runs("crashed", [{ lines, ended: true, code: 1 }]));
+    expect(crashed[0]).toBe("Plan: Write the plan");
+    expect(crashed).not.toContain("Implement: Build it");
+    expect(crashed.at(-1)).toMatch(/^The last run stopped: /);
+  });
+
+  // @covers FR-01.86
+  it("says when the last read failed and the frame is older", () => {
+    expect(frameOf(change(), path.join(root, "absent"), "boom").items.map((i) => i.text)).toEqual([SW_NO_STEPS, "The last read failed: boom"]);
   });
 
   // @covers FR-01.86

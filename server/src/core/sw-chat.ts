@@ -10,7 +10,7 @@ import path from "node:path";
 import type { ChatItem } from "../chat/chat-types.js";
 import type { SwChangeDetail, SwChangeSnapshot } from "./sw-change-reader.js";
 import { swProjectQuestions, type SwInboxEntry } from "./sw-inbox.js";
-import { swReportedLine, swRunTail } from "./sw-last-run.js";
+import { swLastRunFailure, swReportedLine, swRunTail } from "./sw-last-run.js";
 import { SW_RUN_EXIT } from "./sw-runner.js";
 import type { SwStatus } from "./sw-status-reader.js";
 
@@ -32,14 +32,11 @@ interface Line {
 const capital = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1);
 /** These say how a run ended; every other line announces a step that is about to run. */
 const RESULTS = new Set(["stop", "Delivered"]);
-/** The loop handed back (guided, or a review someone else records): its last announced step did not run. */
-const HANDED_BACK = new Set([3, 4]);
-
-function exitCode(folder: string): number | null | undefined {
+function exitCode(folder: string): number | null {
   try {
     return (JSON.parse(readFileSync(path.join(folder, SW_RUN_EXIT), "utf-8")) as { code?: number | null }).code ?? null;
   } catch {
-    return undefined; // still running
+    return null; // still running, or killed
   }
 }
 
@@ -47,7 +44,7 @@ function exitCode(folder: string): number | null | undefined {
 const oneLinePerStep = (lines: Line[]): Line[] => lines.filter((line, i) => line.step === "wait" || lines[i + 1]?.step !== line.step);
 
 /** The finished steps of one run. */
-function runLines(folder: string, run: string, latest: boolean, change: SwChangeDetail): Line[] {
+function runLines(folder: string, run: string, guided: boolean): Line[] {
   const lines: Line[] = [];
   let text: string;
   try {
@@ -63,17 +60,17 @@ function runLines(folder: string, run: string, latest: boolean, change: SwChange
     if (report.step === "wait" && last?.step === "wait" && last.reason === report.reason) continue;
     lines.push({ id: `${run}:${index}`, ...report });
   }
-  const code = exitCode(folder);
-  const unfinished = code === undefined ? latest && change.run_active !== false : HANDED_BACK.has(code ?? -1);
-  if (unfinished && lines.length > 0 && !RESULTS.has(lines[lines.length - 1].step)) {
+  // The loop announces a step before it runs it: an announcement no result line followed is not a finished step,
+  // whether the run still works, handed back, broke down or was killed.
+  if (lines.length > 0 && !RESULTS.has(lines[lines.length - 1].step)) {
     // A reviewer that was unavailable reports why under its step (exit 3): that stays, its announcement goes.
-    const reported = code === 3 && lines.at(-2)?.step === lines[lines.length - 1].step;
+    const reported = lines.at(-2)?.step === lines[lines.length - 1].step && exitCode(folder) === 3;
     lines.splice(reported ? -2 : -1, 1);
   }
-  return change.mode === "guided" ? oneLinePerStep(lines) : lines;
+  return guided ? oneLinePerStep(lines) : lines;
 }
 
-function stepLines(runs: string, change: SwChangeDetail): Line[] {
+function stepLines(runs: string, guided: boolean): Line[] {
   let names: string[];
   try {
     names = readdirSync(runs).sort().slice(-MAX_RUNS);
@@ -81,7 +78,7 @@ function stepLines(runs: string, change: SwChangeDetail): Line[] {
     return []; // no run was started here
   }
   return names
-    .flatMap((name, i) => runLines(path.join(runs, name), name, i === names.length - 1, change))
+    .flatMap((name) => runLines(path.join(runs, name), name, guided))
     .slice(-MAX_LINES);
 }
 
@@ -91,11 +88,17 @@ export function swChatFrame(projectId: string, { change, error }: SwChangeSnapsh
     const text = `Shipwright 2.0 status could not be read: ${error}`;
     return { items: error ? [{ kind: "notice", id: "sw-unread", level: "error", text }] : [], entries: [] };
   }
-  const lines = stepLines(runs, change);
+  const lines = stepLines(runs, change.mode === "guided");
   const items: SwChatFrame["items"] = lines.length
     ? lines.map((line) => ({ kind: "notice", id: line.id, level: "info", text: `${capital(line.step)}: ${line.reason}` }))
     : [{ kind: "notice", id: "sw-no-steps", level: "info", text: SW_NO_STEPS }];
   const status = { schema_version: 1, changes: [change] } as unknown as SwStatus;
   const entries = swProjectQuestions(projectId, { status, error: null }).filter((entry) => entry.refId === change.id);
+  // What the Mission feed, whose place the frame takes, says about a failed read or a run that broke down. Where a
+  // card below says why the change holds, or a run works on it, the last run is not reported a second time.
+  const lastRun = entries.length || change.run_active === true ? null : swLastRunFailure(runs, (change.steps ?? []).map((step) => step.time ?? undefined));
+  for (const [id, text] of [["sw-read-failed", error && `The last read failed: ${error}`], ["sw-last-run", lastRun]] as const) {
+    if (text) items.push({ kind: "notice", id, level: "warn", text });
+  }
   return { items, entries };
 }

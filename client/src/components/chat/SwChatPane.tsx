@@ -5,6 +5,7 @@
  * (`useSwDecision`); "Stop run" and "Resume" stay in the header.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import { useExternalTask } from "../../hooks/useExternalTasks";
 import { fetchSwChatFrame, swChatKey } from "../../lib/swChatApi";
@@ -31,10 +32,13 @@ export function SwChatPane({ taskId, active, appearance }: Props) {
   const client = useExternalTask(taskId).data?.runtime === "codex" ? "Codex" : "Claude";
   const frame = useQuery({ queryKey: swChatKey(taskId), queryFn: () => fetchSwChatFrame(taskId), refetchInterval: active ? POLL_MS : false });
   const previews = useImagePreviews(taskId);
-  const data = frame.data;
+  // "Not read yet" answers with nothing while a change is re-read: the cards, and what is typed in them, stay.
+  const last = useRef(frame.data);
+  if (frame.data?.items.length) last.current = frame.data;
+  const data = last.current;
   return (
     <ConversationSurface testId="chat-pane" appearance={appearance}>
-      {!data || data.items.length === 0 ? (
+      {!data ? (
         frame.isError ? <p className="chat-empty" role="alert">{frame.error.message}</p> : <CenteredChatLoading text="Loading chat…" />
       ) : (
         <ChatFeed

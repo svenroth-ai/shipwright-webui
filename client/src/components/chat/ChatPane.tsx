@@ -88,7 +88,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   const appearance = useSharedChatAppearance();
   return (
     <ChatAppearanceContext.Provider value={appearance}>
-      {isSwTaskId(props.taskId) ? <SwChatPane taskId={props.taskId} active={props.active} appearance={appearance} /> : <ChatPaneInner {...props} appearance={appearance} />}
+      {isSwTaskId(props.taskId) ? <SwChatPane key={props.taskId} taskId={props.taskId} active={props.active} appearance={appearance} /> : <ChatPaneInner {...props} appearance={appearance} />}
     </ChatAppearanceContext.Provider>
   );
 }
