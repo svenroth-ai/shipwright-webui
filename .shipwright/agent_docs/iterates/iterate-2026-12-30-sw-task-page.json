@@ -1,0 +1,61 @@
+{
+  "run_id": "iterate-2026-12-30-sw-task-page",
+  "date": "2026-12-30T07:47:45.277929Z",
+  "event_at": "2026-12-30T07:47:14.985442+00:00",
+  "type": "change",
+  "complexity": "small",
+  "prior_source": "history",
+  "branch": "iterate/sw-task-page",
+  "tests_passed": true,
+  "adr": "iterate-2026-12-30-sw-task-page",
+  "exemptions": {
+    "count": 0,
+    "items": []
+  },
+  "risk_flags": [],
+  "test_completeness": {
+    "status": "complete",
+    "behaviors": [
+      {
+        "behavior": "A 2.0 card opens the existing task page with Mission and Info alone",
+        "disposition": "tested",
+        "evidence": "swReadOnly.test.tsx, MissionTopRow.test.tsx, flows/132 PASSED"
+      },
+      {
+        "behavior": "Steps, reviews, question, confirmation and delivery come from the status export",
+        "disposition": "tested",
+        "evidence": "sw-mission.test.ts, sw-change-reader.test.ts PASSED"
+      },
+      {
+        "behavior": "Every write on a 2.0 task id is refused; 1.0 ids pass through",
+        "disposition": "tested",
+        "evidence": "sw-task/routes.test.ts PASSED"
+      },
+      {
+        "behavior": "The board card may open the task page",
+        "disposition": "tested",
+        "evidence": "swReadOnly.test.tsx PASSED"
+      },
+      {
+        "behavior": "An Inbox answer makes the page read its change anew",
+        "disposition": "tested",
+        "evidence": "_sw-answer.test.ts, sw-change-reader.test.ts PASSED"
+      }
+    ],
+    "counts": {
+      "testable": 5,
+      "tested": 5,
+      "untestable": 0,
+      "untested_testable": 0
+    }
+  },
+  "surface_verification": {
+    "surface": "web",
+    "runner": "npm.cmd --prefix client run test:e2e:chromium -- 132-shipwright-services",
+    "exit_code": 0,
+    "tests_run": 7,
+    "evidence_path": "C:\\01_Development\\shipwright-webui\\.worktrees\\sw-task-page\\.shipwright\\runs\\iterate-2026-12-30-sw-task-page\\surface_verification.log",
+    "timestamp": "2026-12-30T07:47:11.968Z",
+    "attempts": 1
+  }
+}
