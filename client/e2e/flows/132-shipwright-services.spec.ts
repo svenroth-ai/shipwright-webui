@@ -190,6 +190,36 @@ test.describe("1.0 services by Shipwright version", () => {
     expect(existsSync(path.join(repo, "invented-stop.resumed"))).toBe(true);
   });
 
+  // @covers FR-01.04
+  test("approves a 2.0 confirmation from the row and from the three-dot menu, with the fingerprint", async ({ page }) => {
+    const card = (id: string) => ({ decision_id: id, question: `Is ${id} right?`, answer: "Yes.", proposal: "Invented proposal.", delta_digest: "d1", confirmation_fingerprint: `f-${id}`, unavailable: null });
+    const changes = ["invented-row", "invented-menu"].map((id) => ({ id, intent: "x", next_step: "stop", confirmation: card(id) }));
+    writeFileSync(path.join(repo, "sw.py"), [
+      "import json, os, sys",
+      `changes = json.loads(${JSON.stringify(JSON.stringify(changes))})`,
+      "if sys.argv[1] == 'decide': open(sys.argv[2] + '.decided', 'w').write(sys.stdin.read())",
+      "elif sys.argv[1] == 'grade': print(json.dumps(dict(gradeable=False)))",
+      "else: print(json.dumps(dict(schema_version=1, changes=[c for c in changes if not os.path.exists(c['id'] + '.decided')])))",
+      "",
+    ].join("\n"));
+    execFileSync("git", ["init", "-q"], { cwd: repo });
+    await page.request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    await page.goto("/inbox");
+    const decided = (id: string) => JSON.parse(readFileSync(path.join(repo, `${id}.decided`), "utf8"));
+    const row = `swq:${projectId}:change:invented-row`;
+    await page.getByTestId(`inbox-row-title-${row}`).hover({ timeout: 30_000 });
+    await page.getByTestId(`inbox-row-approve-${row}`).click();
+    await expect(page.getByTestId(`inbox-row-title-${row}`)).toHaveCount(0, { timeout: 30_000 });
+    expect(decided("invented-row")).toEqual({ id: "invented-row", delta_digest: "d1", confirmation: true, confirmation_fingerprint: "f-invented-row" });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const menu = `swq:${projectId}:change:invented-menu`;
+    await page.getByTestId(`inbox-row-${menu}-more`).click();
+    await page.getByTestId(`inbox-row-${menu}-menu-approve`).click();
+    await expect(page.getByTestId(`inbox-row-title-${menu}`)).toHaveCount(0, { timeout: 30_000 });
+    expect(decided("invented-menu")).toMatchObject({ confirmation_fingerprint: "f-invented-menu" });
+  });
+
   // @covers FR-01.59
   test("lists and opens the documents of a 2.0 project in the Ship's Log", async ({ page, request }) => {
     const catalogue = { schema_version: 1, unavailable: [{ id: "capability:CAP-02", reason: "x" }], documents: [

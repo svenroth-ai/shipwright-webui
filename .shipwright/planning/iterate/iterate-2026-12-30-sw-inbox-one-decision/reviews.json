@@ -28,15 +28,31 @@
     },
     "code": {
       "review_type": "code",
-      "status": "pending",
-      "findings_count": 0,
-      "findings": [],
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/inbox/_sw-answer.ts",
+          "line": 94,
+          "finding": "Non-blocking. A changed decision id proves that the id is taken, not that the decision is fully recorded, so 'already recorded' is too certain for an unfinished write. Refusing the second send is still right.",
+          "suggestion": "Use softer wording when the earlier write did not finish.",
+          "source": "code-reviewer"
+        }
+      ],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-30T08:00:05.879418+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "be002d6d1f59be819c322a3eeecd16539f1e9db9",
+      "reviewer_notes": "Second round. Seven findings of the first round: fixed, except the hold on a stale status snapshot, accepted and recorded as a comment (the server lock and fresh status read are the guard); a child ended by a crash or external kill is still reported as a plain refusal. Static review only.",
+      "payload_sha256": "de97f32174d2ae8c3954d18a87051dc2c5f92918b80437498c743e0411c3fffa",
+      "payload_reviewed_commit": "be002d6d1f59be819c322a3eeecd16539f1e9db9"
     },
     "doubt": {
       "review_type": "doubt",
@@ -64,15 +80,43 @@
     },
     "spec": {
       "review_type": "spec",
-      "status": "pending",
+      "status": "completed",
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": null,
+      "completed_at": "2026-12-30T07:51:34.371386+00:00",
       "disposition": null,
-      "recorded_by": null,
-      "parse_status": null,
-      "raw_excerpt": null
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "fc9a58a2e737ad9148cab970ec92f2efc250feb4",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/inbox/SwInboxRow.tsx:23",
+          "reason": "The same Approve action feeds the menu and swipe through RowCard's actions, and the hover-zone button and details panel use the same per-entry mutation key, so all places disable while one tap is being recorded.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/lib/heldDecision.ts:90",
+          "reason": "The hold is stored per entry and ends only on a successful list read later than the lost reply; row, menu, swipe and details all use `blocked`, and recheck only invalidates the list, never sends.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/core/sw-decide.ts:58",
+          "reason": "The exported fingerprint is carried through the client action, checked against the current export and passed to sw as confirmation_fingerprint; a refusal is shown in the row foot or the open details, and onSettled re-reads the Inbox.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "5cc4ba4b5eb28f24e103f2c86654875683556b4f5495f57a59243b2c4fa42deb",
+      "payload_reviewed_commit": "fc9a58a2e737ad9148cab970ec92f2efc250feb4"
     },
     "plan_internal": {
       "review_type": "plan_internal",

@@ -92,7 +92,8 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
       if ("refused" in plan) return c.json({ error: plan.refused }, 409);
       const before = recorded.get(key);
       if (request.type === "answer" && before?.question === request.question && before.unsureId !== request.decisionId) {
-        const error = `The decision for this question is already recorded. Resume the change with: python -m sw resume ${changeId}`;
+        const what = before.unsureId ? "An earlier answer to this question was at least partly recorded. Check the change, then resume it" : "The decision for this question is already recorded. Resume the change";
+        const error = `${what} with: python -m sw resume ${changeId}`;
         return c.json({ error, recorded: true }, 409);
       }
       try {

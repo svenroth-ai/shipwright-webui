@@ -1,0 +1,18 @@
+{
+  "section": "iterate-2026-12-30-sw-inbox-one-decision",
+  "review_pin": "be002d6d1f59be819c322a3eeecd16539f1e9db9",
+  "reviewed_commit": "be002d6d1f59be819c322a3eeecd16539f1e9db9",
+  "review_type": "full-review",
+  "verdict": "pass",
+  "review": [
+    {
+      "severity": "low",
+      "category": "correctness",
+      "file": "server/src/external/inbox/_sw-answer.ts",
+      "line": 94,
+      "finding": "Non-blocking. A changed decision id proves that the id is taken, not that the decision is fully recorded, so 'already recorded' is too certain for an unfinished write. Refusing the second send is still right.",
+      "suggestion": "Use softer wording when the earlier write did not finish."
+    }
+  ],
+  "notes": "Second round. Seven findings of the first round: fixed, except the hold on a stale status snapshot, accepted and recorded as a comment (the server lock and fresh status read are the guard); a child ended by a crash or external kill is still reported as a plain refusal. Static review only."
+}

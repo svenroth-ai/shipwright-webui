@@ -1,0 +1,31 @@
+{
+  "stage": "spec-compliance",
+  "review_pin": "fc9a58a2e737ad9148cab970ec92f2efc250feb4",
+  "reviewed_commit": "fc9a58a2e737ad9148cab970ec92f2efc250feb4",
+  "verdict": "PASS",
+  "spec_citations": [],
+  "summary": "Requirements 1-3 are present, faithful and in scope. (1) lib/heldDecision.ts and common/DecisionNotes.tsx hold the generic mechanism and import from neither side. useItemDecision keeps its query keys, hold, failure-per-revision, cache drop and re-reads. The 2.0 path imports nothing from assistant-items. (2) A 2.0 confirmation offers Approve in the row button, three-dot menu, swipe and details with existing classes and RowCard. Written answers stay in the details, as the plan states. (3) The revision is confirmation_fingerprint, else delta_digest. The fingerprint goes to `sw decide` under the field name sw reads (shipwright2.0 tools/sw_delta.py:275), and an out-of-date refusal is shown and the list re-read. Resume for answer_kind resume is absent as instructed and not counted. sw-status-reader.ts, the task page and board cards are not in the diff. Judged by reading the code and tests; no tests were run and the pin was not checked against git (no shell available).",
+  "ac_verdicts": [
+    {
+      "ac": "item-1",
+      "verdict": "matches",
+      "diff_location": "client/src/pages/inbox/SwInboxRow.tsx:23",
+      "reason": "The same Approve action feeds the menu and swipe through RowCard's actions, and the hover-zone button and details panel use the same per-entry mutation key, so all places disable while one tap is being recorded.",
+      "weakens": false
+    },
+    {
+      "ac": "item-2",
+      "verdict": "matches",
+      "diff_location": "client/src/lib/heldDecision.ts:90",
+      "reason": "The hold is stored per entry and ends only on a successful list read later than the lost reply; row, menu, swipe and details all use `blocked`, and recheck only invalidates the list, never sends.",
+      "weakens": false
+    },
+    {
+      "ac": "item-3",
+      "verdict": "matches",
+      "diff_location": "server/src/core/sw-decide.ts:58",
+      "reason": "The exported fingerprint is carried through the client action, checked against the current export and passed to sw as confirmation_fingerprint; a refusal is shown in the row foot or the open details, and onSettled re-reads the Inbox.",
+      "weakens": false
+    }
+  ]
+}
