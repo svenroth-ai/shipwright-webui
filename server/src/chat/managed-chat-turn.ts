@@ -85,7 +85,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
     delete env.CLAUDE_CODE_RESUME_INTERRUPTED_TURN;
     proc = new ChatProcess(deps.spawn,cli.file,[...cli.prefix,...managedChatArgv(launch,promptFile)], {cwd:launch.cwd,env}, {
       onLine(line) {
-        if (rejected) return;
+        if (rejected || entry.proc !== proc || entry.session.isEnded) return;
         const event = parseCliLine(line);
         if (event.kind==="control_response" && event.requestId===catalogueRequest) {
           // Legacy discussion-only sessions use the model list without commands.
@@ -148,12 +148,16 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
       onOversize() { if(currentTurn) result = interrupted(); proc.kill(); },
       onFault() { if(currentTurn) result ??= interrupted(); proc.kill(); },
       onExit() {
-        clearTimeout(exitTimer); clearTimeout(restingTimer); cleanup(); entry.managedWarm=undefined;
+        clearTimeout(exitTimer); clearTimeout(restingTimer); cleanup();
+        if (entry.proc !== proc) return;
+        entry.session.tools.reset();
+        entry.managedWarm=undefined;
         if(currentTurn) ports.settled(entry,result ?? interrupted(),rejected || !confirmed
           ? "Claude did not confirm the selected model and mode. Check the available choices before retrying." : undefined);
       },
     });
     entry.proc = proc;
+    entry.session.bindTools(!launch.native || !launch.mode || launch.mode === "dontAsk", line => proc.write(line));
     entry.managedWarm={images:!!launch.images?.length,native:launch.native,maxUsd:launch.maxUsd,model:launch.model,mode:launch.mode,
       available:false,
       send(next,text,id){
