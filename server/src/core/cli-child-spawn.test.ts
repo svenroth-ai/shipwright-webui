@@ -215,3 +215,23 @@ describe("createCliChildSpawn — real process-tree integration (no uv/python ne
     expect(() => process.kill(grandchildPid, 0)).toThrow();
   }, 15_000);
 });
+
+describe("createCliChildSpawn — standard input", () => {
+  // @covers FR-01.04
+  it("writes the input to the child and closes it, and opens no input otherwise", async () => {
+    const child = fakeChild();
+    const stdin = Object.assign(new EventEmitter(), { end: vi.fn() });
+    Object.assign(child, { stdin });
+    const spawnFn = vi.fn(() => child) as unknown as typeof realSpawn;
+    const spawnCli = createCliChildSpawn({ spawnFn, platform: "linux" });
+    const p = spawnCli("bin", [], { timeoutMs: 5000, env: {}, input: '{"a":1}' });
+    child.emit("close", 0);
+    await p;
+    expect(stdin.end).toHaveBeenCalledWith('{"a":1}', "utf8");
+    expect(vi.mocked(spawnFn).mock.calls[0][2]).toMatchObject({ stdio: ["pipe", "pipe", "pipe"] });
+    const q = spawnCli("bin", [], { timeoutMs: 5000, env: {} });
+    child.emit("close", 0);
+    await q;
+    expect(vi.mocked(spawnFn).mock.calls[1][2]).toMatchObject({ stdio: ["ignore", "pipe", "pipe"] });
+  });
+});

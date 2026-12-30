@@ -1,10 +1,16 @@
 /*
  * What a Shipwright 2.0 project waits for, as Inbox entries: every change with a
  * confirmation card or a stop question, and the findings that need a decision or
- * are due. Read only; all other findings appear only in Triage.
+ * are due (all other findings appear only in Triage). A confirmation and a stop
+ * that a decision answers carry an `action` (core/sw-decide.ts runs it).
  */
 import { isSwProject, readSwSnapshot, type SwProject } from "./sw-board.js";
 import type { SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
+
+/** What the operator may do with an entry: only what `sw` can record, with the values that were shown. */
+export type SwInboxAction =
+  | { type: "confirm"; decisionId: string; digest: string }
+  | { type: "answer"; decisionId: string; question: string };
 
 export interface SwInboxEntry {
   kind: "sw_question";
@@ -21,11 +27,30 @@ export interface SwInboxEntry {
   notice?: "error" | "loading";
   /** A stopped change: whether a decision answers it, and of which type; absent for other entries. */
   stop?: "product" | "decision" | "other";
+  action?: SwInboxAction;
 }
 
 const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 const obj = (v: unknown): Record<string, unknown> | null =>
   typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+/** The confirmation a card offers, when it names its decision and shows its proposal. */
+export function swConfirmAction(card: Record<string, unknown>): SwInboxAction | null {
+  const decisionId = text(card.decision_id);
+  const digest = text(card.delta_digest);
+  if (text(card.unavailable) || !decisionId || !digest || !text(card.proposal)) return null;
+  return { type: "confirm", decisionId, digest };
+}
+
+/** The decision a stop takes, complete enough for `sw decide`. */
+export function swStopDecision(card: Record<string, unknown>) {
+  const decision = card.answer_kind === "decision" ? obj(card.decision) : null;
+  const id = text(decision?.id);
+  const question = text(decision?.question);
+  const type = text(decision?.type);
+  const affected = Array.isArray(decision?.affected) ? decision.affected.filter((a) => typeof a === "string") : [];
+  return id && question && type && affected.length > 0 ? { id, question, type, affected } : null;
+}
+
 const blocks = (parts: Array<string | false | null>): string => parts.filter(Boolean).join("\n\n");
 
 function entry(projectId: string, key: string, refId: string, title: string, body: string): SwInboxEntry {
@@ -48,7 +73,9 @@ function stopEntry(projectId: string, changeId: string, card: Record<string, unk
     !answered && card.answer_kind !== "resume" && !text(card.unavailable) && "How to answer it is not reported.",
   ]);
   const stop = !answered ? "other" : decision.type === "product" ? "product" : "decision";
-  return { ...entry(projectId, `stop:${changeId}`, changeId, question, body), stop };
+  const asks = swStopDecision(card);
+  const action: SwInboxAction | undefined = asks ? { type: "answer", decisionId: asks.id, question: asks.question } : undefined;
+  return { ...entry(projectId, `stop:${changeId}`, changeId, question, body), stop, ...(action ? { action } : {}) };
 }
 
 export function swProjectQuestions(projectId: string, snapshot: SwSnapshot): SwInboxEntry[] {
@@ -74,7 +101,9 @@ export function swProjectQuestions(projectId: string, snapshot: SwSnapshot): SwI
       text(card.unavailable) && `**Cannot be confirmed:** ${text(card.unavailable)}`,
       text(card.proposal),
     ]);
-    out.push(entry(projectId, `change:${change.id}`, change.id, question ?? `${change.id}: confirmation needed`, body));
+    const action = swConfirmAction(card);
+    const row = entry(projectId, `change:${change.id}`, change.id, question ?? `${change.id}: confirmation needed`, body);
+    out.push(action ? { ...row, action } : row);
   }
   const findings = snapshot.status?.open_findings;
   for (const value of Array.isArray(findings) ? findings : []) {

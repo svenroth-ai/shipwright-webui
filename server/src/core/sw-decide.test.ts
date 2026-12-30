@@ -1,0 +1,103 @@
+/*
+ * The Inbox answers of a Shipwright 2.0 change: which `sw` commands run, where,
+ * and what a refusal reads like. A stand-in process; invented changes only.
+ */
+import { describe, expect, it, vi } from "vitest";
+
+import type { CliChildSpawnFn, CliChildSpawnResult } from "./cli-child-spawn.js";
+import { createSwRunCommands, parseSwAnswerRequest, swAnswerCommands } from "./sw-decide.js";
+import { swProjectQuestions } from "./sw-inbox.js";
+import type { SwStatus } from "./sw-status-reader.js";
+
+const card = { decision_id: "one-clarify", question: "Right?", answer: "Yes.", proposal: "# Change: one", delta_digest: "abc", unavailable: null };
+const asks = { id: "two-answer", question: "Which way?", type: "engineering", affected: ["FR-01.01"] };
+const status = {
+  schema_version: 1,
+  changes: [
+    { id: "one", confirmation: card },
+    { id: "two", question: { question: "Which way?", answer_kind: "decision", decision: asks, unavailable: null } },
+    { id: "three", question: { question: "Failed", answer_kind: "resume", decision: null, unavailable: null } },
+    { id: "four", confirmation: { ...card, unavailable: "No decision is recorded for this change" } },
+  ],
+} as unknown as SwStatus;
+
+const ok = { code: 0, stdout: "", stderr: "" };
+const listing = "worktree C:/p\nHEAD a\nbranch refs/heads/main\n\nworktree C:/p/.worktrees/two\nHEAD b\nbranch refs/heads/change/two\n";
+const spawner = (results: Record<string, CliChildSpawnResult> = {}) =>
+  vi.fn<CliChildSpawnFn>(async (bin, args) => (bin === "git" ? { ...ok, stdout: listing } : (results[args[2]] ?? ok)));
+
+describe("Shipwright 2.0 Inbox answers", () => {
+  // @covers FR-01.04
+  it("offers an action only for what sw can record", () => {
+    const rows = swProjectQuestions("p", { status, error: null });
+    expect(Object.fromEntries(rows.map((r) => [r.refId, r.action]))).toEqual({
+      one: { type: "confirm", decisionId: "one-clarify", digest: "abc" },
+      two: { type: "answer", decisionId: "two-answer", question: "Which way?" },
+      three: undefined,
+      four: undefined,
+    });
+  });
+
+  // @covers FR-01.04
+  it("confirms with exactly the shown decision and digest", () => {
+    const plan = swAnswerCommands(status, "one", { type: "confirm", decisionId: "one-clarify", digest: "abc" });
+    expect(plan).toEqual({
+      commands: [{ args: ["-m", "sw", "decide", "one"], input: '{"id":"one-clarify","delta_digest":"abc","confirmation":true}' }],
+    });
+  });
+
+  // @covers FR-01.04
+  it("records the answer with the exported decision fields, then resumes", () => {
+    const plan = swAnswerCommands(status, "two", { type: "answer", decisionId: "two-answer", question: "Which way?", answer: "Left." });
+    if (!("commands" in plan)) throw new Error(plan.refused);
+    expect(plan.commands.map((c) => c.args[2])).toEqual(["decide", "resume"]);
+    expect(JSON.parse(plan.commands[0].input!)).toEqual({ ...asks, answer: "Left." });
+  });
+
+  // @covers FR-01.04
+  it("refuses what the export no longer offers", () => {
+    for (const [id, request] of [
+      ["one", { type: "confirm", decisionId: "one-clarify", digest: "old" }],
+      ["four", { type: "confirm", decisionId: "one-clarify", digest: "abc" }],
+      ["two", { type: "answer", decisionId: "two-answer", question: "Another?", answer: "x" }],
+      ["three", { type: "answer", decisionId: "x", question: "Failed", answer: "x" }],
+      ["gone", { type: "confirm", decisionId: "one-clarify", digest: "abc" }],
+    ] as const) {
+      expect(swAnswerCommands(status, id, request)).toHaveProperty("refused");
+    }
+  });
+
+  // @covers FR-01.04
+  it("accepts only a complete request", () => {
+    expect(parseSwAnswerRequest({ type: "answer", decisionId: "a", question: "q", answer: "  " })).toBeNull();
+    expect(parseSwAnswerRequest({ type: "answer", decisionId: "a", question: "q", answer: "x".repeat(10_001) })).toBeNull();
+    expect(parseSwAnswerRequest({ type: "confirm", decisionId: "a" })).toBeNull();
+    expect(parseSwAnswerRequest(null)).toBeNull();
+  });
+
+  // @covers FR-01.04
+  it("runs each command once in the change's worktree, else in the project", async () => {
+    const spawn = spawner();
+    const commands = [{ args: ["-m", "sw", "decide", "two"], input: "{}" }, { args: ["-m", "sw", "resume", "two"] }];
+    await createSwRunCommands(spawn)("C:/p", "two", commands);
+    expect(spawn.mock.calls.slice(1).map(([, args, o]) => [args[2], o.cwd, o.input])).toEqual([
+      ["decide", "C:/p/.worktrees/two", "{}"],
+      ["resume", "C:/p/.worktrees/two", undefined],
+    ]);
+    spawn.mockClear();
+    await createSwRunCommands(spawn)("C:/p", "one", [commands[0]]);
+    expect(spawn.mock.calls[1][2].cwd).toBe("C:/p");
+  });
+
+  // @covers FR-01.04
+  it("passes a refusal on as sw worded it and runs nothing after it", async () => {
+    const refusal = { code: 2, stdout: "", stderr: '{"step": "stop", "reason": "Commit pending changes:\\nx"}' };
+    const commands = [{ args: ["-m", "sw", "decide", "two"], input: "{}" }, { args: ["-m", "sw", "resume", "two"] }];
+    const first = spawner({ decide: refusal });
+    await expect(createSwRunCommands(first)("C:/p", "two", commands)).rejects.toThrow("Commit pending changes:\nx");
+    expect(first).toHaveBeenCalledTimes(2);
+    await expect(createSwRunCommands(spawner({ resume: refusal }))("C:/p", "two", commands)).rejects.toThrow(
+      "The decision is recorded, but resuming the change failed: Commit pending changes",
+    );
+  });
+});

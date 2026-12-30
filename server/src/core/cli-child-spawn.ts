@@ -53,7 +53,7 @@ export interface CliChildSpawnResult {
 export type CliChildSpawnFn = (
   bin: string,
   args: string[],
-  options: { timeoutMs: number; env: NodeJS.ProcessEnv; cwd?: string; maxChars?: number },
+  options: { timeoutMs: number; env: NodeJS.ProcessEnv; cwd?: string; maxChars?: number; input?: string },
 ) => Promise<CliChildSpawnResult>;
 
 export interface CliChildSpawnDeps {
@@ -121,12 +121,16 @@ export function createCliChildSpawn(deps: CliChildSpawnDeps = {}): CliChildSpawn
         windowsHide: true,
         cwd: options.cwd,
         env: options.env,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
         // See module header — spawn/kill must agree on whether a
         // process group exists.
         detached: platform !== "win32",
       });
       trackedChildren.add(child);
+      if (options.input !== undefined) {
+        child.stdin?.on("error", () => {}); // a child that exits early reports through its exit code
+        child.stdin?.end(options.input, "utf8");
+      }
 
       child.stdout?.setEncoding("utf-8");
       child.stderr?.setEncoding("utf-8");
