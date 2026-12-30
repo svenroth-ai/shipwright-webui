@@ -74,6 +74,9 @@ describe("per-process tool evidence", () => {
     expect(snapshot).toMatchObject({meta:{toolAccess:read()}});
     call("late","Write");
     session.end("process_ended");
+    feed({ ...init, tools:["Write"] });
+    result("late");
+    expect(read()).toBeUndefined();
     session.revive();
     session.bindTools(false,()=>{});
     feed(init);
