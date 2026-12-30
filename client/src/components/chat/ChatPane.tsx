@@ -10,6 +10,8 @@ import { ConversationDock, ConversationSurface } from "../common/ConversationSur
 import { useEffect, useMemo, useRef } from "react";
 
 import { ChatMarkdownContext } from "../external/MarkdownText";
+import type { AssistantOptions } from "../../types/chatWire";
+import type { ManagedChatChoices } from "./ChatChips";
 import { ChatComposer } from "./ChatComposer";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
@@ -31,7 +33,7 @@ export interface ChatPaneProps {
   taskId: string;
   /** Explicitly scoped, operator-only skill creation chat. */
   creator?: boolean;
-  conversation?: AssistantConversationScope & { assistantName: string; model?: string };
+  conversation?: AssistantConversationScope & { assistantName: string; model?: string; choices?: ManagedChatChoices };
   creatorInsert?: { text: string; key: number };
   onCreatorInserted?: () => void;
   onCreatorActivity?: (running: boolean, revision?: number, needsRefresh?: boolean, activity?: string | null) => void;
@@ -40,8 +42,8 @@ export interface ChatPaneProps {
   creatorReconciledText?: string;
   onCreatorRetry?: () => void;
   onCreatorSent?: () => void;
-  onCreatorSubmitted?: (text: string, clientId: string) => void;
-  creatorRecovery?: { text: string; clientId: string };
+  onCreatorSubmitted?: (text: string, clientId: string, assistantOptions?:AssistantOptions) => void;
+  creatorRecovery?: { text: string; clientId: string; assistantOptions?:AssistantOptions };
   creatorInputDisabled?: boolean;
   creatorPrompt?: React.ReactNode;
   conversationWork?: React.ReactNode;
@@ -115,7 +117,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   }, [creatorInsert]);
   const older = useOlderPages(taskId, state.olderBefore, state.olderToken, prefix);
   useForgetLostSelection(state.ready, items, older.pages);
-  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, onCreatorSent, onCreatorSubmitted, creatorRecovery });
+  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, assistantOptions:conversation?.choices?.selection, onManagedRefusal:onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
   const takeBack = useTakeBack({ taskId, sock, draft, blocked: pending !== null || chat.hasUnconfirmed || waiting });
   const permission = useMemo(() => pendingPermission(items), [items]);

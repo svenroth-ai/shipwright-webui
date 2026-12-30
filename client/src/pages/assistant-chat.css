@@ -7,9 +7,6 @@
 .assistant-chat-list header button { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .assistant-chat-search { display: flex; gap: 8px; align-items: center; border: 1px solid #d1cec8; border-radius: 10px; background: white; padding: 10px 12px; }
 .assistant-chat-search input { min-width: 0; flex: 1; outline-offset: 4px; background: transparent; color: inherit; }
-.assistant-chat-segments { display: flex; gap: 4px; background: #eae8e3; border-radius: 8px; padding: 3px; }
-.assistant-chat-segments button { flex: 1; min-height: 36px; border-radius: 7px; font-size: 14px; }
-.assistant-chat-segments button[aria-pressed="true"] { background: white; box-shadow: 0 1px 2px #0002; }
 .assistant-chat-list-body { min-height: 0; flex: 1; overflow: auto; }
 .assistant-chat-row, .assistant-chat-choose { display: flex; text-align: left; align-items: center; gap: 10px; width: 100%; padding: 13px 8px; color: inherit; border-bottom: 1px solid #e5e1dc; }
 .assistant-chat-row[aria-current="page"] { background: #e8e5df; border-radius: 10px; }
@@ -102,3 +99,12 @@
 .creator-draft-choices > p { margin:0; }
 .creator-draft-choices .creator-draft-row { display:flex; align-items:center; width:100%; min-height:44px; padding:10px 12px; border:1px solid #d8d4ce; border-radius:8px; background:#fff; color:#242321; overflow-wrap:anywhere; text-align:left; }
 .creator-draft-choices .creator-draft-row:hover { background:#eeece7; }
+
+.assistant-chat-group { display:grid; gap:4px; padding:4px 0 12px 16px; }
+.assistant-chat-group .assistant-chat-topic { display:flex; align-items:center; gap:10px; text-align:left; min-height:44px; padding:9px 12px; border-radius:8px; color:inherit; width:100%; }
+.assistant-chat-topic > svg { flex:none; }
+.assistant-chat-topic > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.assistant-chat-topic > small { color:#67605a; font-size:11px; }
+.assistant-chat-topic:hover, .assistant-chat-topic[aria-current="page"] { background:#e8e5df; }
+.assistant-chat-group .assistant-chat-topic-new { color:#0e6b60; font-weight:600; }
+.assistant-chat-choose > strong { overflow-wrap:anywhere; min-width:0; }

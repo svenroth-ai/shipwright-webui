@@ -7,7 +7,7 @@
 import { assistantChatId } from "../../lib/assistantChatApi";
 import { useEffect, useRef, useState } from "react";
 
-import { CHAT_INBOUND_FRAME_BYTES, type ChatClientFrame } from "../../types/chatWire";
+import { CHAT_INBOUND_FRAME_BYTES, type ChatClientFrame, type AssistantOptions } from "../../types/chatWire";
 import { endText, errorText, errorTextWith } from "../../lib/chatRefusalText";
 import { CLOSING_END_REASONS, NOT_SENT_CONNECTED_TEXT, NOT_SENT_TEXT, useArmedSend } from "./useArmedSend";
 import type { useChatDraft, DraftSnapshot } from "./useChatDraft";
@@ -49,16 +49,18 @@ interface Args {
   afterTerminal?: boolean;
   creator?: boolean;
   managed?: boolean;
+  assistantOptions?: AssistantOptions;
+  onManagedRefusal?: () => void;
   onCreatorSent?: () => void;
-  onCreatorSubmitted?: (text: string, clientId: string) => void;
-  creatorRecovery?: { text: string; clientId: string };
+  onCreatorSubmitted?: (text: string, clientId: string, assistantOptions?:AssistantOptions) => void;
+  creatorRecovery?: { text: string; clientId: string; assistantOptions?:AssistantOptions };
 }
 
-export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, managed, onCreatorSent, onCreatorSubmitted, creatorRecovery }: Args) {
-  const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
+export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, managed, assistantOptions, onManagedRefusal, onCreatorSent, onCreatorSubmitted, creatorRecovery }: Args) {
+  const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot; assistantOptions?:AssistantOptions } | null>(null);
   // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).
-  const [unconfirmed, setUnconfirmed] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(() =>
-    creatorRecovery ? { clientId: creatorRecovery.clientId, submitted: { text: creatorRecovery.text, keys: [] } } : null);
+  const [unconfirmed, setUnconfirmed] = useState<{ clientId: string; submitted: DraftSnapshot; assistantOptions?:AssistantOptions } | null>(() =>
+    creatorRecovery ? { clientId: creatorRecovery.clientId, submitted: { text: creatorRecovery.text, keys: [] }, assistantOptions:creatorRecovery.assistantOptions } : null);
   const [problem, setProblem] = useState<ChatProblem | null>(() => creatorRecovery ? { lost: true, text: LOST_TEXT } : null);
   const everConnected = useRef(false);
   const [endedNote, setEndedNote] = useState<string | null>(null);
@@ -116,6 +118,9 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
       setProblem(null);
       return;
     }
+    if (managed && lost && err.code === "session_ended") {
+      setUnconfirmed(lost); setPending(null); setProblem({lost:true,text:LOST_TEXT}); return;
+    }
     // Only the refusal of THIS send ends it; an error from a card action or another tab's send leaves it pending (C-1).
     if (err.clientId !== undefined && err.clientId === pending?.clientId) setPending(null); // the send failed: the draft is still there
     if (err.clientId === undefined && SEND_PARSE_ERRORS.has(err.code) && pending) { // refused before the id could be read (D-2): the id is kept, a late acceptance is still reconciled (F-2)
@@ -123,6 +128,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
       setPending(null);
     }
     if (err.clientId !== undefined && err.clientId === unconfirmed?.clientId) setUnconfirmed(null);
+    if (managed && lost && err.code === "assistant_options_refused" && err.clientId === lost.clientId) { onCreatorSent?.(); onManagedRefusal?.(); }
     setProblem({ text: err.code === "session_maybe_live_elsewhere" && afterTerminal ? AFTER_TERMINAL_TEXT : errorTextWith(err.code, err.message), stopTerminal: err.code === "terminal_session_running", openTerminal: err.code === "folder_not_trusted" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per error frame (nonce); pending / unconfirmed are read as they are then
   }, [state.lastError, onUnsupported]);
@@ -162,7 +168,8 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
   /** One frame out. False only when the socket did not take it. */
   const transmit = (clientId: string): boolean => {
     const paths = draft.paths();
-    const frame: ChatClientFrame = { type: "send", text: draft.text.trim(), clientId, ...(paths.length > 0 ? { images: paths } : {}) };
+    const options = unchanged && unconfirmed ? unconfirmed.assistantOptions : assistantOptions;
+    const frame: ChatClientFrame = { type: "send", text: draft.text.trim(), clientId, ...(paths.length > 0 ? { images: paths } : {}), ...(managed && options ? {assistantOptions:options} : {}) };
     if (new TextEncoder().encode(JSON.stringify(frame)).length > CHAT_INBOUND_FRAME_BYTES) { // the server would refuse it unread: say so here, send nothing (D-2)
       setProblem({ text: errorText("frame_too_large") });
       return true;
@@ -171,8 +178,8 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     setProblem(null);
     setUnconfirmed(null);
     setEndedNote(null);
-    if (creator) onCreatorSubmitted?.(draft.text, clientId);
-    setPending({ clientId, submitted: draft.snapshot() });
+    if (creator) onCreatorSubmitted?.(draft.text, clientId, options);
+    setPending({ clientId, submitted: draft.snapshot(), assistantOptions:options });
     return true;
   };
 

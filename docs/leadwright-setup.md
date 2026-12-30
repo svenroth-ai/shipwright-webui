@@ -617,3 +617,7 @@ setup does not create an assistant or authorize work.
 
 
 In Assistant Creator, choose an existing assistant to improve its skill or create a skill from its confirmed personal learnings. The same skill conversation is available from Chat and that assistant's page. Each new conversation has a separate saved draft, even for the same assistant; the selected skill and learning revisions remain bound to the conversation. Open earlier drafts by their listed links. Saving a prepared skill keeps the current skill in use until you explicitly confirm Use skill. If the audit cannot finish, return to the same draft and try Prepare skill again.
+
+In Chat, Recent lists conversations. Switch to Assistants to expand an assistant's existing conversations and choose New conversation explicitly. The conversation title and assistant name link to that assistant's profile. A profile chat entry reopens the only conversation when there is one, or lets you choose.
+
+When the connected runtime advertises supported models and permission choices, select them in the chat composer. Discuss only and Plan keep tools disabled. A budget-controlled assistant may offer only its configured model. The choice is checked again for each turn, and a denied choice leaves your message in the composer for review. Older runtimes retain their existing assistant policy.

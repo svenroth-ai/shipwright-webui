@@ -15,7 +15,7 @@ import { ConversationComposer } from "../common/ConversationComposer";
 
 import type { ChatCommand, ChatMeta, ChatMode } from "../../types/chatWire";
 import { ChatCommandMenu, optionId } from "./ChatCommandMenu";
-import { ChatChips } from "./ChatChips";
+import { ChatChips, type ManagedChatChoices } from "./ChatChips";
 import { ChatNotice } from "./ChatNotice";
 import { IMAGE_ACCEPT } from "./chatImages";
 import type { ChatDraft } from "./useChatDraft";
@@ -29,7 +29,7 @@ export const START_CANCEL_AFTER_MS = 10_000;
 interface Props {
   draft: ChatDraft;
   creator?: boolean;
-  conversation?: { assistantName: string; model?: string };
+  conversation?: { assistantName: string; model?: string; choices?: ManagedChatChoices };
   dictationScope?: string;
   dictationActive?: boolean;
   meta: ChatMeta | null;
@@ -105,7 +105,7 @@ export function ChatComposer({ draft, creator = false, conversation, dictationSc
           </div>
         )}
     </>}
-    actions={conversation ? <span className="chat-pill" aria-label="Assistant model">{conversation.model || meta?.model || "Assistant model"}</span> : <>
+    actions={conversation ? conversation.choices ? <ChatChips managed={conversation.choices} meta={meta} disabled={!ready || running || starting || sending} onModel={onModel} onMode={onMode}/> : <span className="chat-pill" aria-label="Assistant model">{conversation.model || meta?.model || "Assistant model"}</span> : <>
           <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
           <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={16} aria-hidden="true" /></button>
           <ChatChips meta={meta} disabled={!ready || running || starting} onModel={onModel} onMode={onMode} />
