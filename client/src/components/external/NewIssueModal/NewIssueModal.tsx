@@ -44,6 +44,7 @@ export function NewIssueModal(props: NewIssueModalProps) {
       body = <NewPipelineModal key={props.action.id} form={form} />;
       break;
     case "new-iterate":
+    case "new-campaign":
       body = <NewIterateModal key={props.action.id} form={form} />;
       break;
     case "new-plain":

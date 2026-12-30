@@ -42,6 +42,7 @@
  *   `--plugin-dir <escaped>` pairs.
  */
 
+import { CAMPAIGN_ACTION_ID, campaignPrompt } from "./sw-actions.js";
 import { qPs, qCmd, qPosix, toPosixPath, buildCdPrefix } from "./launcher.js";
 import type { ResolvedParam } from "../types/action-schema.js";
 import { slugifyTitle, shortTaskId } from "./task-slug.js";
@@ -212,6 +213,7 @@ export const BUILTIN_INITIAL_PROMPT_ACTIONS: ReadonlySet<string> = new Set([
   "new-task",
   "new-iterate",
   "new-pipeline",
+  CAMPAIGN_ACTION_ID,
 ]);
 
 // Allowlist for a custom action's `slash_command` (leading-slash skill token,
@@ -267,6 +269,8 @@ export function initialPromptText(ctx: SubstitutionContext): string {
   if (ctx.actionId === "new-task" && ctx.task.phase && !ctx.allowedPhaseIds.has(ctx.task.phase)) {
     throw new UnknownPhaseError(ctx.task.phase);
   }
+  // A campaign planning session runs no skill: its instruction is the action's own sentence.
+  if (ctx.actionId === CAMPAIGN_ACTION_ID) return flattenDescription(campaignPrompt(ctx.task.title, ctx.task.description));
   const slash = buildSlashCommand(ctx.actionId, ctx.task.phase, ctx.slashCommand);
   if (!slash) throw new UnknownActionError(ctx.actionId);
   let inner = slash;
@@ -391,6 +395,8 @@ function substituteOne(
         composed = `Pipeline: ${title}`;
       } else if (ctx.actionId === "new-iterate") {
         composed = `Iterate: ${title}`;
+      } else if (ctx.actionId === CAMPAIGN_ACTION_ID) {
+        composed = `Campaign: ${title}`;
       } else if (ctx.actionId === "new-task") {
         const label = ctx.task.phase_label.trim();
         composed = label ? `${label}: ${title}` : title;

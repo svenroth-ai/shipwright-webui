@@ -7,7 +7,7 @@
  * out because they leak implementation into the UI.
  */
 import type { ComponentType } from "react";
-import { CheckSquare, Plus, RotateCw, Workflow } from "lucide-react";
+import { CheckSquare, Flag, Plus, RotateCw, Workflow } from "lucide-react";
 
 export interface ActionVisual {
   bg: string;
@@ -34,6 +34,12 @@ const ACTION_VISUALS: Record<string, ActionVisual> = {
     fg: "#065F46", // emerald-800 ≈ --color-success-text
     icon: RotateCw,
     subtitle: "Change after the initial pipeline.",
+  },
+  "new-campaign": {
+    bg: "#D1FAE5",
+    fg: "#065F46",
+    icon: Flag,
+    subtitle: "Several changes, planned with you first.",
   },
   // Synthetic entry injected by TaskBoardPage when the active project's
   // run-config has a ready phase_task; routed to ContinuePipelineModal.

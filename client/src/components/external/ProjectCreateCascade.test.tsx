@@ -110,6 +110,23 @@ describe("ProjectActionsLoader", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
   });
 
+  // @covers FR-01.01
+  it("keeps New campaign after New change in the desktop cascade, and adds none of its own", () => {
+    const qc = makeQc();
+    const action = (id: string, label: string): ActionDefinition => ({ id, label, kind: "external_launch", command_template: "x" });
+    seed(qc, "p1", [action("new-iterate", "New change"), action("new-campaign", "New campaign")]);
+    seed(qc, "p2", [action("new-iterate", "New iterate")]);
+    const labels = (projectId: string) =>
+      wrap(
+        qc,
+        <ProjectActionsLoader projectId={projectId} filter={() => true}>
+          {(actions) => <ul data-testid={`of-${projectId}`}>{actions.map((a) => <li key={a.id}>{a.label}</li>)}</ul>}
+        </ProjectActionsLoader>,
+      ) && [...screen.getByTestId(`of-${projectId}`).children].map((li) => li.textContent);
+    expect(labels("p1")).toEqual(["New change", "New campaign"]);
+    expect(labels("p2")).toEqual(["New iterate"]);
+  });
+
   // @covers FR-01.38
   it("renders the project's actions, applying the filter", () => {
     const qc = makeQc();

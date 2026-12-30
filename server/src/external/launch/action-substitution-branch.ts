@@ -23,6 +23,8 @@ import {
   type SubstitutionContext,
 } from "../../core/actions-substitute.js";
 import { loadActionsForProjectRecord } from "../../core/project-actions-loader.js";
+import { swActions } from "../../core/sw-actions.js";
+import { isSwProject } from "../../core/sw-board.js";
 import { resolveParameters } from "../../core/parameter-resolver.js";
 import {
   type ExternalTask,
@@ -65,7 +67,9 @@ export function applyActionSubstitutionBranch(args: {
   if (!project) return null; // fall back to legacy
 
   const loaded = loadActionsForProjectRecord(project);
-  const action = loaded.actions.actions.find((a) => a.id === parsed.actionId);
+  // A 2.0 project has one action no file lists ("New campaign"); a 1.0 project does not have it.
+  const known = isSwProject(project) ? swActions(loaded.actions.actions) : loaded.actions.actions;
+  const action = known.find((a) => a.id === parsed.actionId);
   if (!action || !action.command_template) {
     return {
       error: { error: "unknown_action_id", actionId: parsed.actionId },

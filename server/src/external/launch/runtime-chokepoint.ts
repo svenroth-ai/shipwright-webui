@@ -14,6 +14,7 @@
  * "this task's runtime" means.
  */
 
+import { CAMPAIGN_ACTION_ID, campaignPrompt } from "../../core/sw-actions.js";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -263,7 +264,9 @@ export async function applyRuntimeChokepoint(args: {
     resume,
     threadId: task.threadId,
     phase: parsed.phase ?? task.phase,
-    description: parsed.description ?? task.description,
+    description: parsed.actionId === CAMPAIGN_ACTION_ID
+      ? campaignPrompt(task.title, parsed.description ?? task.description)
+      : parsed.description ?? task.description,
     hasAgentsMd,
     implementationModel: parsed.codexImplementationModel,
     planReviewModel: parsed.codexPlanReviewModel,
