@@ -6,15 +6,18 @@
  *
  * The command takes many seconds on a large project, and the board polls
  * every few seconds, so `read()` never waits: it answers from the last result
- * and starts at most one refresh per project in the background.
+ * and starts at most one refresh per project in the background. The last good
+ * result is also kept on disk (core/sw-status-store.ts) and shown after a restart.
  *
  * Fixed argument list, no shell, time limit. It runs code from the project
  * folder (and `sw` may itself call git and the code host), so callers only pass projects the operator set to 2.0.
  */
 
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
+import { checkSwStatus, parseSwStatus } from "./sw-status-parse.js";
+import { createSwStatusStore, type SwStatusStore } from "./sw-status-store.js";
 
-export const SW_STATUS_SCHEMA_VERSION = 1;
+export { parseSwStatus, SW_STATUS_SCHEMA_VERSION } from "./sw-status-parse.js";
 export const SW_STATUS_ARGS: readonly string[] = ["-m", "sw", "status", "--json"];
 export const SW_STATUS_TIMEOUT_MS = 180_000;
 /** A queued read nobody asked about for this long is dropped, e.g. after a switch back to 1.0. */
@@ -70,6 +73,8 @@ export interface SwSnapshot {
   status: SwStatus | null;
   /** Why the latest read failed; null when it succeeded or none finished. */
   error: string | null;
+  /** When the read that produced `status` started (ISO time): its age. */
+  readAt?: string;
 }
 
 export type SwRun = (cwd: string) => Promise<string>;
@@ -129,48 +134,6 @@ export async function runSw(
   return result.stdout;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-// The board renders these fields, so a wrong type is refused here and not in the browser.
-const text = (v: unknown): boolean => v === null || v === undefined || typeof v === "string";
-const texts = (...values: unknown[]): boolean => values.every(text);
-const stringList = (v: unknown): boolean => Array.isArray(v) && v.every((x) => typeof x === "string");
-const isDelivery = (v: unknown): boolean =>
-  v === null || v === undefined || (isObject(v) && texts(v.status, v.date, v.revision));
-const isChange = (v: unknown): boolean =>
-  isObject(v) &&
-  typeof v.id === "string" &&
-  texts(v.intent, v.next_step, v.reason, v.stop, v.unavailable) &&
-  (v.open_decisions === null || v.open_decisions === undefined || Array.isArray(v.open_decisions)) &&
-  isDelivery(v.delivery);
-const isMember = (v: unknown): boolean =>
-  isObject(v) && typeof v.id === "string" && typeof v.intent === "string" && stringList(v.depends_on);
-const isCampaign = (v: unknown): boolean =>
-  isObject(v) && typeof v.id === "string" && Array.isArray(v.changes) && v.changes.every(isMember);
-
-export function parseSwStatus(stdout: string): SwStatus {
-  let value: unknown;
-  try {
-    value = JSON.parse(stdout);
-  } catch {
-    throw new Error("The status command did not print JSON.");
-  }
-  const status = value as Partial<SwStatus> | null;
-  if (status?.schema_version !== SW_STATUS_SCHEMA_VERSION) {
-    throw new Error(
-      `The status export has schema version ${String(status?.schema_version)}; this WebUI reads version ${SW_STATUS_SCHEMA_VERSION}.`,
-    );
-  }
-  const campaigns: unknown = status.campaigns;
-  if (
-    !Array.isArray(status.changes) ||
-    !status.changes.every(isChange) ||
-    (campaigns !== undefined && !(Array.isArray(campaigns) && campaigns.every(isCampaign)))
-  ) {
-    throw new Error("The status export is not in the expected shape.");
-  }
-  return status as SwStatus;
-}
-
 export interface SwStatusReader {
   /** `board`: someone is looking at the board, so the next read may start sooner. */
   read(projectPath: string, board?: boolean): SwSnapshot;
@@ -197,7 +160,7 @@ export interface SwStatusPrimer {
  * at least a minute) when the board is not the one asking.
  */
 export function createSwStatusReader(
-  opts: { run?: SwRun; now?: () => number; pauseMs?: number } = {},
+  opts: { run?: SwRun; now?: () => number; pauseMs?: number; store?: SwStatusStore } = {},
 ): SwStatusReader & SwStatusPrimer & SwStatusRefresher {
   const run = opts.run ?? ((cwd: string) => runSwStatus(cwd));
   const now = opts.now ?? Date.now;
@@ -217,6 +180,16 @@ export function createSwStatusReader(
     let entry = entries.get(projectPath);
     if (!entry) {
       entry = { status: null, error: null, running: false, finishedAt: null, took: 0, askedAt: -Infinity };
+      // Shown until the first read of this server ends; `finishedAt` stays null, so that read is due at once.
+      const kept = opts.store?.load(projectPath);
+      if (kept) {
+        try {
+          entry.status = checkSwStatus(kept.status);
+          entry.readAt = kept.readAt;
+        } catch {
+          // Another schema version or shape: as if nothing was kept.
+        }
+      }
       entries.set(projectPath, entry);
     }
     return entry;
@@ -247,6 +220,8 @@ export function createSwStatusReader(
       try {
         current.status = parseSwStatus(await run(projectPath));
         current.error = null;
+        current.readAt = new Date(started).toISOString();
+        await opts.store?.save(projectPath, current.status, current.readAt);
       } catch (err) {
         current.error = (err instanceof Error ? err.message : String(err)).slice(0, MAX_REASON);
       }
@@ -262,7 +237,8 @@ export function createSwStatusReader(
       const current = entryFor(projectPath);
       current.askedAt = now();
       if (!current.running && due(current, board)) schedule(projectPath, current);
-      return { status: current.status, error: current.error };
+      const { status, error, readAt } = current;
+      return { status, error, ...(readAt ? { readAt } : {}) };
     },
     async refresh(projectPath) {
       const current = entryFor(projectPath);
@@ -288,6 +264,6 @@ let shared: (SwStatusReader & SwStatusPrimer & SwStatusRefresher) | null = null;
 
 /** One cache for every endpoint of this server. */
 export function getSharedSwStatusReader(): SwStatusReader & SwStatusPrimer & SwStatusRefresher {
-  shared ??= createSwStatusReader();
+  shared ??= createSwStatusReader({ store: createSwStatusStore() });
   return shared;
 }

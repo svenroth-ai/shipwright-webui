@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-30-sw-snapshot-disk",
+  "date": "2026-12-30",
+  "section": "Iterate — change: keep the last 2.0 status on disk",
+  "title": "Last good 2.0 status is cached in the WebUI data folder",
+  "context": "After a server start the first 2.0 board stayed empty for about 20 seconds until sw status ended.",
+  "decision": "Keep the last good snapshot per project folder in <data dir>/sw-status, show it at once with its read time, and read again as before; unreadable or other-schema files are ignored.",
+  "consequences": "First board data after a restart takes milliseconds; until the new read ends the shown status can be as old as the last run, with no visible age because no existing element shows it.",
+  "rationale": "A cache outside the project keeps the rule that the WebUI reads no 2.0 file and writes nothing into the repo.",
+  "rejected": "Writing into the project folder; a lock around a whole-file cache replacement.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

@@ -72,3 +72,13 @@ describe("2.0 campaigns", () => {
     expect(swCampaigns({ status: null, error: "boom" })).toEqual([]);
   });
 });
+
+describe("age of the shown status", () => {
+  // @covers FR-01.01
+  it("is served with every card of the status it came from", () => {
+    const readAt = "2026-12-30T08:00:00.000Z";
+    const shown = swTaskCards(project, { status: STATUS, error: null, readAt });
+    expect(shown.every((c) => c.statusReadAt === readAt)).toBe(true);
+    expect(cards().some((c) => c.statusReadAt)).toBe(false);
+  });
+});
