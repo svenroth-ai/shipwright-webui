@@ -1,0 +1,6 @@
+{"section":"iterate-2026-12-30-sw-snapshot-disk","reviewed_commit":"ad00d05e24cdd3bc0ceb46a29bf64ed8ae254206","review":[
+{"severity":"medium","category":"architecture","file":".shipwright/agent_docs/architecture.md","line":176,"finding":"The new write surface under <registryDir>/sw-status is not recorded in the Data Flow list.","suggestion":"Add one Data Flow bullet."},
+{"severity":"low","category":"performance","file":"server/src/core/sw-status-reader.ts","line":224,"finding":"The disk save is awaited before running, finishedAt and took are set, so a slow disk inflates the next pause.","suggestion":"Set the bookkeeping first, keep the save ordered in the queue."},
+{"severity":"low","category":"correctness","file":"server/src/core/sw-board.ts","line":136,"finding":"The user cannot tell a kept status from a fresh one; statusReadAt is on board cards only and no client code reads it.","suggestion":"Judgement call: follow-up to show the age."},
+{"severity":"low","category":"architecture","file":"server/src/core/sw-status-store.ts","line":25,"finding":"Snapshots are never removed when a project is deleted, moved or set back to 1.0.","suggestion":"Remove on forget, or say in the header why files are kept."}],
+"notes":"No blocking defect found. Static review of the diff and surrounding code."}

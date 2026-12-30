@@ -1,0 +1,9 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Snapshot kept in the data folder, loaded on first use, served with its read time, background read unchanged, bad files ignored."},
+{"name":"Error Handling","verdict":"pass","note":"Load and save never throw; a failed read keeps the last status and leaves the file alone."},
+{"name":"Security Basics","verdict":"pass","note":"File name is a hash of the project path; loaded status passes the same shape check as a fresh one; nothing is written into the project."},
+{"name":"Test Quality","verdict":"pass","note":"Tests assert what a new reader shows from disk and cover seven kinds of unusable file and an unwritable folder."},
+{"name":"Performance Basics","verdict":"pass","note":"One synchronous read per project at first use (about 0.5 MB); measured first board data after restart 16 ms against 19 s before."},
+{"name":"Naming & Structure","verdict":"pass","note":"Parser and store split out; all files under 300 lines."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Producer and consumer are the status store and the reader; round trip through a real file is tested."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"No skips or focused tests added."}]}
