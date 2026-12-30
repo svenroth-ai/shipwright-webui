@@ -13,6 +13,7 @@ import InboxPage from "../InboxPage";
 import { listInbox, type InboxItem } from "../../lib/externalApi";
 import { SwAnswerError, swErrorMayHaveRun, type SwInboxAction } from "../../lib/swInboxApi";
 import { INBOX_QUERY_KEY } from "../../hooks/inboxQueryKey";
+import { dismissToast, getToasts } from "../../lib/undoToast";
 import { installViewport } from "../../test/viewport";
 
 vi.mock("../../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
@@ -32,6 +33,7 @@ const resume: SwInboxAction = { type: "resume", question: "Test failed repeatedl
 const entry = (action: SwInboxAction | undefined): InboxItem => ({
   kind: "sw_question", taskId: KEY, sessionUuid: KEY, taskTitle: "one", projectId: "p", refId: "one", title: "Right?", text: "body",
   ...(action ? { action } : {}),
+  ...(action?.type === "resume" ? { stop: "other" as const } : {}),
 });
 
 let restore: (() => void) | null = null;
@@ -132,15 +134,60 @@ describe("a Shipwright 2.0 confirmation in the Inbox", () => {
     fireEvent.click(screen.getByTestId(`inbox-sw-approve-${KEY}`));
     expect(await screen.findByTestId(`inbox-sw-error-${KEY}`)).toHaveTextContent(`Couldn't approve — ${refusal}`);
     await waitFor(() => expect(vi.mocked(listInbox).mock.calls.length).toBeGreaterThan(reads));
-    await waitFor(() => expect(screen.getByTestId(`inbox-sw-approve-${KEY}`)).toBeEnabled());
+    // The new text swapped in under the open details: Approve comes back only after a moment.
+    expect(await screen.findByTestId(`inbox-sw-decision-${KEY}-note`)).toHaveTextContent("The proposal has changed.");
+    await waitFor(() => expect(screen.getByTestId(`inbox-sw-approve-${KEY}`)).toBeEnabled(), { timeout: 4000 });
     expect(screen.queryByTestId(`inbox-sw-decision-${KEY}-held`)).toBeNull();
     expect(screen.getByTestId(`inbox-sw-error-${KEY}`)).toBeInTheDocument();
   });
 });
 
 // @covers FR-01.04
+describe("a proposal that changes under the open details", () => {
+  it("says so and takes no tap until the new text has been shown for a moment", async () => {
+    const { posts, read } = renderInbox(json(200, { ok: true }));
+    fireEvent.click(await review());
+    const button = screen.getByTestId(`inbox-sw-approve-${KEY}`);
+    expect(screen.queryByTestId(`inbox-sw-decision-${KEY}-note`)).toBeNull();
+    const next = { ...confirm, fingerprint: "f2" } as SwInboxAction;
+    vi.mocked(listInbox).mockResolvedValue([entry(next)]);
+    await read();
+    expect(await screen.findByTestId(`inbox-sw-decision-${KEY}-note`)).toHaveTextContent("The proposal has changed.");
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(posts()).toHaveLength(0);
+    await waitFor(() => expect(button).toBeEnabled(), { timeout: 4000 });
+    fireEvent.click(button);
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(String((posts()[0][1] as RequestInit).body))).toEqual(next);
+  });
+});
+
+// @covers FR-01.04
 describe("a Shipwright 2.0 stop that only needs resuming", () => {
   const options = { action: resume };
+  afterEach(() => getToasts().forEach((t) => dismissToast(t.id)));
+
+  it("counts as awaiting the operator, not as a notice", async () => {
+    renderInbox(json(200, { ok: true }), options);
+    expect(await screen.findByTestId(`inbox-chip-${KEY}`)).toHaveTextContent("awaiting reply");
+  });
+
+  it("says after the resume that nothing runs by itself, also when the row is gone", async () => {
+    renderInbox(json(200, { ok: true }), { ...options, phone: true });
+    fireEvent.click(await screen.findByTestId(`inbox-row-${KEY}-more`));
+    vi.mocked(listInbox).mockResolvedValue([]);
+    fireEvent.click(screen.getByTestId(`inbox-row-${KEY}-menu-resume`));
+    await waitFor(() => expect(screen.queryByTestId(`inbox-row-title-${KEY}`)).toBeNull());
+    expect(getToasts().map((t) => t.message)).toEqual(["Stop cleared. Work continues only when a run is started."]);
+  });
+
+  it("shows no such confirmation after a refusal", async () => {
+    renderInbox(json(409, { error: "refused" }), options);
+    fireEvent.click(await rowButton());
+    await screen.findByTestId(`inbox-row-decision-${KEY}-error`);
+    expect(getToasts()).toEqual([]);
+  });
 
   it("resumes from the row button once and is held while in flight", async () => {
     const { posts } = renderInbox(() => new Promise<Response>(() => {}), options);

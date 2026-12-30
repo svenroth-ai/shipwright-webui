@@ -8,6 +8,7 @@ import { INBOX_QUERY_KEY } from "../../hooks/inboxQueryKey";
 import { dropFromList, useHeldDecision } from "../../lib/heldDecision";
 import type { InboxItem } from "../../lib/externalApi";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
+import { showNotice } from "../../lib/undoToast";
 import { sendSwAnswer, swErrorMayHaveRun, type SwAnswer, type SwInboxAction } from "../../lib/swInboxApi";
 
 /** What the person saw: the fingerprint of the shown confirmation, else its digest; of a stop, its question. */
@@ -36,6 +37,8 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
     },
     onDecided: (qc, sent) => {
       onSent?.();
+      // The row goes away, but `sw resume` only clears the stop: say that nothing runs by itself.
+      if (sent.type === "resume") showNotice("Stop cleared. Work continues only when a run is started.");
       // An answered stop can ask its next question under the same entry: the open details stay.
       if (sent.type === "answer") return;
       dropFromList<InboxItem[]>(qc, INBOX_QUERY_KEY, (old) => old.filter((i) => i.taskId !== item.taskId));
