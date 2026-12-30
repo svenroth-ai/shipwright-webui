@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-30-sw-chat-view",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T18:07:11.609048+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T18:07:14.243058+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 5,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "server/src/core/sw-chat.ts",
+          "line": 67,
+          "finding": "A step that crashed or was killed was listed as finished.",
+          "suggestion": "An announcement no result followed is dropped; a broken run is named.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "correctness",
+          "file": "client/src/components/chat/SwChatPane.tsx",
+          "line": 37,
+          "finding": "A typed answer was lost when the frame was briefly empty.",
+          "suggestion": "The last frame stays while the change is re-read.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/core/sw-chat.ts",
+          "line": 89,
+          "finding": "A later failed status read was not said.",
+          "suggestion": "Warning line added.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "performance",
+          "file": "server/src/core/sw-chat.ts",
+          "line": 80,
+          "finding": "Ended logs are re-read on every poll.",
+          "suggestion": "Cache them.",
+          "source": "code-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "client/src/components/external/TaskCenterPane.tsx",
+          "line": 50,
+          "finding": "No unit test for SwChatPlace.",
+          "suggestion": "Added.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-30T18:07:12.987522+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ceb83c906f6fe333e82b88a7906e7fa4b25a506f",
+      "payload_sha256": "4809e8824f57de5f202f0f6d66edc24e52f6df90731f34e7f78340b8bb1b7b6a",
+      "payload_reviewed_commit": "ceb83c906f6fe333e82b88a7906e7fa4b25a506f"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T18:07:16.027317+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 3,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/core/sw-chat.ts",
+          "line": 59,
+          "finding": "The implementation limits history to five runs and 200 step lines. A change with more history silently loses previously reported steps, violating the requirement to show one line per reported step.",
+          "suggestion": "Preserve the complete reported history, using pagination if necessary.  ### 2. An active run's latest reported step is hidden",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/core/sw-chat.ts",
+          "line": 50,
+          "finding": "The implementation removes the latest non-terminal step while a run is active. The specification requires displaying reported steps regardless of their completion status. A run reporting its first step can incorrectly display \"No steps reported\".",
+          "suggestion": "Display every reported step, including the current step, and update the test that explicitly expects its omission.  ### 3. Stale-question refusal is untested",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/src/components/chat/SwChatPane.test.tsx",
+          "line": 47,
+          "finding": "The submission tests mock every POST as successful, and the end-to-end test only exercises a current question. The explicit acceptance criterion requiring refusal of an outdated question is therefore unverified.",
+          "suggestion": "Add a test that changes the current question after rendering, submits the previously displayed answer, and verifies that the stale answer is refused and the operator receives feedback.  Overall assessment: ship-with-fixes. The chat integration and reuse of the Inbox decision mechanism are sound, but step history is incomplete and an explicitly required error path lacks coverage.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-30T18:07:13.610642+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] ### 1. Reported steps are silently omitted\n\n- **Category:** spec\n- **Severity:** medium\n- **File:** `server/src/core/sw-chat.ts:59`\n- **Finding:** The implementation limits history to five runs and 200 step lines. A change with more history silently loses previously reported steps, violating the requirement to show one line per reported step.\n- **Suggestion:** Preserve the complete reported history, using pagination if necessary.\n\n### 2. An active run's latest reported step is hidden\n\n- **Category:** spec\n- **Severity:** medium\n- **File:** `server/src/core/sw-chat.ts:50`\n- **Finding:** The implementation removes the latest non-terminal step while a run is active. The specification requires displaying reported steps regardless of their completion status. A run reporting its first step can incorrectly display \"No steps reported\".\n- **Suggestion:** Display every reported step, including the current step, and update the test that explicitly expects its omission.\n\n### 3. Stale-question refusal is untested\n\n- **Category:** test\n- **Severity:** medium\n- **File:** `client/src/components/chat/SwChatPane.test.tsx:47`\n- **Finding:** The submission tests mock every POST as successful, and the end-to-end test only exercises a current question. The explicit acceptance criterion requiring refusal of an outdated question is therefore unverified.\n- **Suggestion:** Add a test that changes the current question after rendering, submits the previously displayed answer, and verifies that the stale answer is refused and the operator receives feedback.\n\n**Overall assessment: ship-with-fixes.** The chat integration and reuse of the Inbox decision mechanism are sound, but step history is incomplete and an explicitly required error path lacks coverage.\n\nSHIPWRIGHT_VERDICT: revise",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T18:07:12.256117+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "ceb83c906f6fe333e82b88a7906e7fa4b25a506f",
+      "payload_sha256": "266066a96b09277aa75585a3c307bd5d5a563d94c0c100e8d54a35293723f6ce",
+      "payload_reviewed_commit": "ceb83c906f6fe333e82b88a7906e7fa4b25a506f"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T18:07:14.857094+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T18:07:15.405627+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}
