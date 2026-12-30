@@ -49,7 +49,7 @@ export type CliEvent =
   | { kind: "mode_status"; permissionMode: string; compacting: boolean }
   /** Any other `system/status` line: whether Claude is compacting the conversation right now (measured: `status: "compacting"` until a line with another or no status). */
   | { kind: "compaction"; on: boolean }
-  | { kind: "init"; model: string | null; permissionMode: string | null; sessionId: string | null; capabilities: unknown; /** Names the start line lists as terminal-only (never offered in the chat). */ terminalCommands?: string[] }
+  | { kind: "init"; tools?:string[]; model: string | null; permissionMode: string | null; sessionId: string | null; capabilities: unknown; /** Names the start line lists as terminal-only (never offered in the chat). */ terminalCommands?: string[] }
   | { kind: "stream"; event: CliStreamEvent }
   | { kind: "assistant"; messageId: string; blocks: CliAssistantBlock[] }
   /** `isReplay` is true for a line the CLI echoes back (the text of a message it starts on); a summary or tool result is not a replay. Absent = a replay (hand-built test events). */
@@ -208,7 +208,7 @@ export function parseCliLine(line: string): CliEvent {
         return str(m.permissionMode) !== null ? { kind: "mode_status", permissionMode: str(m.permissionMode) as string, compacting } : { kind: "compaction", on: compacting };
       }
       if (m.subtype === "compact_boundary") return { kind: "compact_boundary" };
-      if (m.subtype === "init") return { kind: "init", model: str(m.model), permissionMode: str(m.permissionMode), sessionId: str(m.session_id), capabilities: m.capabilities ?? null, terminalCommands: readTerminalNames(m.terminal_slash_commands) };
+      if (m.subtype === "init") return { kind: "init", ...(Array.isArray(m.tools) && m.tools.every(t=>typeof t==="string") ? {tools:m.tools as string[]} : {}), model: str(m.model), permissionMode: str(m.permissionMode), sessionId: str(m.session_id), capabilities: m.capabilities ?? null, terminalCommands: readTerminalNames(m.terminal_slash_commands) };
       if (typeof m.subtype === "string") {
         const status = parseStatusSystem(m.subtype, m, line);
         if (status !== null) return status;

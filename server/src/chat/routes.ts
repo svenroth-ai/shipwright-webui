@@ -17,6 +17,7 @@ import type { Hono, MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { UpgradeWebSocket } from "hono/ws";
 
+import path from "node:path";
 import { ImagePasteError, savePastedImage } from "../terminal/image-paste.js";
 import { realCwdOf, upgradeRefusal } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
@@ -80,29 +81,33 @@ export function createChatRoutes(d: ChatRoutesDeps) {
       if (!task) return c.json({ error: "task_not_found" }, 404);
       const cwd = realCwdOf(task);
       if (!cwd) return c.json({ error: "task_cwd_unresolvable" }, 404);
-      const len = Number.parseInt(c.req.header("content-length") ?? "", 10);
-      if (!Number.isFinite(len) || len <= 0) return c.json({ error: "content_length_required" }, 411);
-      if (len > MAX_BODY) return c.json({ error: "image_too_large" }, 413);
-      let file: unknown;
-      try {
-        file = (await c.req.parseBody()).image;
-      } catch (err) {
-        return c.json({ error: "invalid_multipart", detail: String((err as Error).message) }, 400);
-      }
-      if (!(file instanceof File)) return c.json({ error: "missing_image_field" }, 400);
-      try {
-        const result = await savePastedImage({
-          cwd,
-          bytes: new Uint8Array(await file.arrayBuffer()),
-          keepLast: d.pastesKeepLast ?? 20,
-          centralDir: d.centralRootFor(task) ?? undefined,
-        });
-        return c.json({ path: result.absolutePath, kind: result.kind });
-      } catch (err) {
-        if (err instanceof ImagePasteError) return c.json({ error: err.code, detail: err.message }, err.code === "image_too_large" ? 413 : 400);
-        return c.json({ error: "internal_error" }, 500);
-      }
+      return pasteImage(c,cwd,d.pastesKeepLast,d.centralRootFor(task) ?? undefined);
     });
     return app;
   };
+}
+
+export async function pasteImage(c: import("hono").Context, cwd:string, keepLast=20, centralDir?:string, retained?:ReadonlySet<string>) {
+  const len = Number.parseInt(c.req.header("content-length") ?? "", 10);
+  if (!Number.isFinite(len) || len <= 0) return c.json({ error: "content_length_required" }, 411);
+  if (len > MAX_BODY) return c.json({ error: "image_too_large" }, 413);
+  let file: unknown;
+  try {
+    file = (await c.req.parseBody()).image;
+  } catch (err) {
+    return c.json({ error: "invalid_multipart", detail: String((err as Error).message) }, 400);
+  }
+  if (!(file instanceof File)) return c.json({ error: "missing_image_field" }, 400);
+  try {
+    const result = await savePastedImage({
+      cwd,
+      bytes: new Uint8Array(await file.arrayBuffer()),
+      keepLast: keepLast,
+      centralDir, retained,
+    });
+    return c.json({ path: retained ? path.basename(result.absolutePath) : result.absolutePath, kind: result.kind });
+  } catch (err) {
+    if (err instanceof ImagePasteError) return c.json({ error: err.code, detail: err.message }, err.code === "image_too_large" ? 413 : 400);
+    return c.json({ error: "internal_error" }, 500);
+  }
 }

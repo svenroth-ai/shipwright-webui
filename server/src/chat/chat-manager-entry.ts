@@ -17,7 +17,7 @@ export interface Entry {
   proc: ChatProcess | null;
   starting: Promise<void> | null;
   managedSettling?: Promise<void>;
-  managedWarm?: {available:boolean;model:string;mode?:string;send:(launch:import("../routes/org-assistant-chat-contract.js").TurnLaunch,text:string,turnId:string)=>void};
+  managedWarm?: {images?:boolean;planApproved?:boolean;native?:boolean;maxUsd?:number|null;available:boolean;model:string;mode?:string;send:(launch:import("../routes/org-assistant-chat-contract.js").TurnLaunch,text:string,turnId:string)=>void};
   /** Remove the entry when the child has exited (the task was closed or deleted). */
   discardOnExit: boolean;
   lastActivity: number;

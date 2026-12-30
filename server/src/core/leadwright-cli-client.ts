@@ -333,7 +333,11 @@ export async function runLeadwrightOperatorCli(
   }
   const observer = options.onStderrLine;
   const commandOptions = observer ? { ...options, onStderrLine: (line: string) => observer(line.split(secret.secret).join("[operator secret]")) } : options;
-  const outcome = await runCli(checkoutRoot, args, { ...options.input, operatorSecret: secret.secret }, commandOptions, secret.secret);
+  const chat=options.input?.chat;
+  const interactive=options.requiredAssistantChatOptionsVersion===1 && contract.reply.assistantChatToolsVersion===1 &&
+    chat && typeof chat==="object" && "action" in chat && (chat.action==="options" || chat.action==="begin" && "options" in chat);
+  const input=interactive ? {...options.input,chat:{...chat,interactive:true}} : options.input;
+  const outcome = await runCli(checkoutRoot, args, { ...input, operatorSecret: secret.secret }, commandOptions, secret.secret);
   return scrubSecret(outcome, secret.secret);
 }
 

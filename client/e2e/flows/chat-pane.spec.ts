@@ -70,6 +70,25 @@ const open = async (page: Page, taskId: string) => {
 
 test.describe("chat pane", () => {
   // @covers FR-01.86
+  test("empty chat retains prelaunch choices on mobile navigation and reload", { tag:["@FR-01.86"] }, async ({page,request}, info) => {
+    await page.setViewportSize({width:390,height:844});
+    await withTask(request,"Empty prelaunch draft",true,async id=>{
+      await open(page,id);
+      await page.getByTestId("chat-chip-model").click();
+      await page.getByRole("menuitem",{name:/Haiku/i}).click();
+      await page.getByTestId("chat-chip-mode").click();
+      await page.getByRole("menuitem",{name:/Plan mode/i}).click();
+      await page.goto("about:blank");
+      await open(page,id);
+      await page.reload();
+      await expect(page.getByTestId("chat-chip-model")).toHaveAttribute("aria-label",/Haiku/i);
+      await expect(page.getByTestId("chat-chip-mode")).toHaveAttribute("aria-label",/Plan mode/i);
+      await expect(page.getByTestId("chat-user")).toHaveCount(0);
+      await page.screenshot({path:info.outputPath("prelaunch.png")});
+    });
+  });
+
+  // @covers FR-01.86
   test("a conversation: reply with code and copy, activity line, permission card, question card", async ({ page, request }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(test.info().project.name === "mobile-chromium" ? { width: 390, height: 844 } : { width: 1440, height: 900 });

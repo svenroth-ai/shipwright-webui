@@ -1,4 +1,11 @@
 import path from "node:path";
+import { PASTED_IMAGE_NAME } from "../terminal/image-paste.js";
+import { isChatMode, type AssistantOptions } from "../chat/chat-types.js";
+
+function validTools(mode: unknown, tools: unknown) {
+  return tools === "native" ? isChatMode(mode) :
+    Array.isArray(tools) && !tools.length && (mode === undefined || mode === "dontAsk" || mode === "plan");
+}
 import { LEAD_ID_RE } from "../external/org/_helpers.js";
 
 export const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -23,9 +30,9 @@ export interface ChatWork {
   status: "proposed" | "refused" | "open" | "working" | "returned" | "closed" | "revoked";
   at: string; updatedAt: string; itemId?: string; outputId?: string; taskId?: string; progress?: string;
 }
-export interface Turn { turnId: string; text: string; at: string; status: "running" | "completed" | "interrupted"; reply?: string }
+export interface Turn { images?:string[]; turnId: string; text: string; at: string; status: "running" | "completed" | "interrupted"; reply?: string }
 export interface ConversationRead { guardedResume?: boolean; conversation: ConversationSummary; turns: Turn[]; stale: boolean; context?: WorkContext; contextHistory: WorkContext[]; work: ChatWork[]; targets: string[]; sessionId: string; sessionCostUsd?: number; cwd: string; policyHash: string }
-export interface TurnLaunch { mode?:"dontAsk"|"plan"; guardedResume?: boolean; sessionId: string; sessionCostUsd?: number; policyHash: string; resume: boolean; cwd: string; model: string; appendSystemPrompt: string; maxUsd: number; missingReferences: string[] }
+export interface TurnLaunch { images?:string[]; native?:true; mode?:AssistantOptions["mode"]; guardedResume?: boolean; sessionId: string; sessionCostUsd?: number; policyHash: string; resume: boolean; cwd: string; model: string; appendSystemPrompt: string; maxUsd: number|null; missingReferences: string[] }
 export type BrowserRequest = {action:"preview";conversationId:string;outputId:string} | { action: "board" } | { action: "assign"; conversationId: string; revision: number; requestId: string; target: string; brief: string } | { action: "list"; query?: string; archived?: boolean; assistantId?: string } | { action: "read"; conversationId: string } | { action: "rename"; conversationId: string; revision: number; title: string } | { action: "archive"; conversationId: string; revision: number; archived: boolean } | { action: "refresh"; conversationId: string; revision: number } | ({ action: "contextSave" } & WorkContext);
 
 const keys = (raw: Record<string, unknown>, allowed: string[]) => Object.keys(raw).every(key => allowed.includes(key));
@@ -51,7 +58,9 @@ function context(raw: unknown): WorkContext | null {
 }
 function turn(raw: unknown): Turn | null {
   if (!record(raw) || !id(raw.turnId) || !string(raw.text,32000) || !timestamp(raw.at) || !(raw.status === "running" || raw.status === "completed" || raw.status === "interrupted") || raw.reply !== undefined && !string(raw.reply,200000)) return null;
-  return {turnId: raw.turnId, text: raw.text, at: raw.at, status: raw.status, ...(raw.reply === undefined ? {} : {reply:raw.reply})};
+  const images=raw.images;
+  if (images!==undefined && (!Array.isArray(images) || !images.length || images.length>10 || !images.every(i=>typeof i==="string" && PASTED_IMAGE_NAME.test(i)))) return null;
+  return {...(images ? {images} : {}),turnId: raw.turnId, text: raw.text, at: raw.at, status: raw.status, ...(raw.reply === undefined ? {} : {reply:raw.reply})};
 }
 function realArray<T>(raw: unknown, parse: (v: unknown) => T | null, limit: number): T[] | null {
   if (!Array.isArray(raw) || raw.length > limit) return null;
@@ -103,9 +112,9 @@ export function readConversation(raw: unknown): ConversationRead | null {
 export function assistantOptionsReply(raw:unknown) {
   if (!record(raw) || !Array.isArray(raw.models) || !raw.models.length || raw.models.length>12 ||
       !raw.models.every(m=>typeof m==="string" && /^claude-[a-z0-9-]{1,90}$/.test(m)) ||
-      !raw.models.includes(raw.defaultModel) || raw.defaultMode!=="dontAsk" ||
+      typeof raw.defaultModel!=="string" || !raw.models.includes(raw.defaultModel) || raw.defaultMode!=="dontAsk" ||
       !Array.isArray(raw.modes) || !raw.modes.includes("dontAsk") ||
-      !raw.modes.every(m=>m==="dontAsk" || m==="plan")) return null;
+      !raw.modes.every(m=>m==="dontAsk" || isChatMode(m))) return null;
   return {models:raw.models,modes:raw.modes,defaultModel:raw.defaultModel,defaultMode:raw.defaultMode};
 }
 export function beginReply(raw: unknown): {conversation: ConversationSummary; turn: Turn; repeated: boolean; launch?: TurnLaunch} | null {
@@ -114,8 +123,8 @@ export function beginReply(raw: unknown): {conversation: ConversationSummary; tu
   if (!conversation || !accepted) return null;
   if (raw.repeated) return raw.launch === undefined ? { conversation, turn:accepted, repeated:true } : null;
   const p = raw.launch;
-  if (!record(p) || (p.mode !== undefined && p.mode !== "dontAsk" && p.mode !== "plan") || !id(p.sessionId) || !hash(p.policyHash) || typeof p.resume !== "boolean" || !string(p.cwd,4096) || !path.isAbsolute(p.cwd) || p.cwd.includes("\0") || !string(p.model,100) || !/^[a-zA-Z0-9._-]+$/.test(p.model) || !string(p.appendSystemPrompt,81920) || Buffer.byteLength(p.appendSystemPrompt,"utf8") > 81920 || !Array.isArray(p.tools) || p.tools.length !== 0 || typeof p.maxUsd !== "number" || !Number.isFinite(p.maxUsd) || p.maxUsd <= 0 || p.maxUsd > 0.5 || !Array.isArray(p.missingReferences) || p.missingReferences.length > 12 || !p.missingReferences.every(reference)) return null;
-  return {conversation, turn:accepted, repeated:false, launch:{...(p.mode ? {mode:p.mode} : {}),...(p.guardedResume === true ? {guardedResume:true} : {}),sessionId:p.sessionId,...(cost(p.sessionCostUsd) ? {sessionCostUsd:p.sessionCostUsd} : {}),policyHash:p.policyHash,resume:p.resume,cwd:p.cwd,model:p.model,appendSystemPrompt:p.appendSystemPrompt,maxUsd:p.maxUsd,missingReferences:p.missingReferences}};
+  if (!record(p) || (p.mode !== undefined && p.mode !== "dontAsk" && !isChatMode(p.mode)) || !id(p.sessionId) || !hash(p.policyHash) || typeof p.resume !== "boolean" || !string(p.cwd,4096) || !path.isAbsolute(p.cwd) || p.cwd.includes("\0") || !string(p.model,100) || !/^[a-zA-Z0-9._-]+$/.test(p.model) || !string(p.appendSystemPrompt,81920) || Buffer.byteLength(p.appendSystemPrompt,"utf8") > 81920 || !validTools(p.mode,p.tools) || !(p.maxUsd===null && p.tools==="native" || typeof p.maxUsd==="number" && Number.isFinite(p.maxUsd) && p.maxUsd>0 && p.maxUsd<=0.5) || !Array.isArray(p.missingReferences) || p.missingReferences.length > 12 || !p.missingReferences.every(reference)) return null;
+  return {conversation, turn:accepted, repeated:false, launch:{...(p.tools==="native" ? {native:true} : {}),...(p.mode ? {mode:p.mode} : {}),...(p.guardedResume === true ? {guardedResume:true} : {}),sessionId:p.sessionId,...(cost(p.sessionCostUsd) ? {sessionCostUsd:p.sessionCostUsd} : {}),policyHash:p.policyHash,resume:p.resume,cwd:p.cwd,model:p.model,appendSystemPrompt:p.appendSystemPrompt,maxUsd:p.maxUsd,missingReferences:p.missingReferences}};
 }
 export function viewReply(raw: unknown, request: BrowserRequest): unknown | null {
   if (!record(raw)) return null;

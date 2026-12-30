@@ -31,6 +31,22 @@ const typeAndSend = (text: string) => {
 
 beforeEach(() => { sent.length = 0; vi.clearAllMocks(); });
 
+it.each([true,false])("recovers only the unsynced choices of this empty draft after a slow reconnect, creator %s",creator=>{
+  const taskId=creator ? "creator-example" : "task-example";
+  const key="chat:prelaunch:"+taskId;
+  sessionStorage.setItem(key,JSON.stringify({model:"haiku",mode:"plan"}));
+  setSock({state:state([],{ready:false})});
+  const ui=render(<ChatPane {...props} taskId={taskId} creator={creator}/>);
+  expect(sent).toEqual([]);
+  setSock({state:state([],{meta:{...meta(),mode:"auto",model:"sonnet"}})});
+  ui.rerender(<ChatPane {...props} taskId={taskId} creator={creator}/>);
+  expect(sent).toEqual([{type:"set_model",model:"haiku"},{type:"set_mode",mode:"plan"}]);
+  setSock({state:state([],{meta:{...meta(),mode:"plan",model:"haiku"}})});
+  ui.rerender(<ChatPane {...props} taskId={taskId} creator={creator}/>);
+  expect(sessionStorage.getItem(key)).toBeNull();
+  expect(sent).toHaveLength(2);
+});
+
 describe("managed retries",()=>{
   const original={model:"claude-sonnet-5-6",mode:"dontAsk" as const};
   const changed={model:"claude-haiku-5-5",mode:"plan" as const};

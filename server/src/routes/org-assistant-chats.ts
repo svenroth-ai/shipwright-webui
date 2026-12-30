@@ -5,11 +5,17 @@ import { every } from "hono/combine";
 import { assistantConversationRuntime, conversationKey } from "../chat/assistant-conversation.js";
 import { ChatRefusal } from "../chat/chat-types.js";
 import { chatWsEvents } from "../chat/chat-ws.js";
+import path from "node:path";
+import { PASTES_DIR, PASTED_IMAGE_NAME } from "../terminal/image-paste.js";
+import { serveImageFile } from "../chat/chat-image-serve.js";
+import { imageReadVerdict } from "../chat/chat-image-route.js";
+import { pasteImage } from "../chat/routes.js";
 import { chatOriginAllows } from "../chat/chat-registry.js";
 import { answerCliOutcome } from "../core/leadwright-cli-answer.js";
 import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
 import type { SkillWriteRouteDeps } from "./org-skill-write.js";
 import { orgWriteGuard } from "./org-write-guard.js";
+import { assistantDefaults } from "../chat/chat-defaults.js";
 import { assistantOptionsReply, parseBrowserRequest, viewReply, UUID, type ConversationScope } from "./org-assistant-chat-contract.js";
 
 const PREFIX = "/api/org/assistant-chats";
@@ -34,7 +40,8 @@ export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps
     if (result?.kind==="transport_failed" && result.missingFeature==="assistantChatOptions")
       return c.json({error:"assistant_chat_options_unsupported"},503);
     const options=result?.kind==="ok" ? assistantOptionsReply(result.reply.chat) : null;
-    return options ? c.json(options) : c.json({error:"assistant_options_unavailable"},503);
+    const prefs=await runtime?.conversations.defaults();
+    return options ? c.json(prefs ? assistantDefaults(options,prefs) : options) : c.json({error:"assistant_options_unavailable"},503);
   });
   app.post(PREFIX,guard,async c => {
     const runtime = assistantConversationRuntime();
@@ -74,6 +81,21 @@ export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps
       const conversation = await runtime.conversations.recover(id,raw.revision);
       return conversation ? c.json({conversation}) : c.json({error:"chat_recovery_unavailable"},409);
     } catch { return c.json({error:"chat_recovery_unavailable"},409); }
+  });
+  app.post(PREFIX+"/:id/paste-image",hostAllowlist(deps.honoHost),deps.operatorGuard,async c=>{
+    if (!await chatOriginAllows(c)) return c.json({error:"origin_refused"},403);
+    const chats=assistantConversationRuntime()?.conversations;
+    const key=conversationKey(c.req.param("id") ?? "");
+    const root=chats?.imageRoot(key,true);
+    return chats && root ? pasteImage(c,root,20,undefined,chats.retainedImages(key)) : c.json({error:"conversation_unavailable"},404);
+  });
+  app.get(PREFIX+"/:id/image/:name",hostAllowlist(deps.honoHost),deps.operatorGuard,async c=>{
+    const refusal=imageReadVerdict(c);
+    if(refusal) return refusal;
+    const name=c.req.param("name") ?? "";
+    const root=assistantConversationRuntime()?.conversations.imageRoot(conversationKey(c.req.param("id") ?? ""));
+    if(!root || !PASTED_IMAGE_NAME.test(name)) return c.body(null,404);
+    return await serveImageFile(c,path.join(root,PASTES_DIR),name) ?? c.body(null,404);
   });
   if (!upgradeWebSocket) return;
   app.get(PREFIX+"/:id/ws",hostAllowlist(deps.honoHost),deps.operatorGuard,async(c,next)=> {

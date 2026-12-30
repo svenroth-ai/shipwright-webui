@@ -52,6 +52,7 @@ export interface ChatDeps {
   /** Explicit operator authoring sessions are always presented as chats. */
   isCreatorTask?(taskId: string): boolean;
   /** Settings `chatDefaultMode` (E-12): the permission mode of a chat started without a choice. Absent in tests. */
+  chatDefaults?(): Promise<import("./chat-defaults.js").ChatDefaults>;
   chatDefaultMode?(): Promise<string | undefined>;
   spawn: ChatSpawnFn;
   env(): NodeJS.ProcessEnv;

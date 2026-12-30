@@ -25,6 +25,7 @@ import { centralPicturesDir, removeTask } from "./chat-pictures.js";
 import { composeChatGate } from "../terminal/pty-gate-compose.js";
 import type { PtyManager } from "../terminal/pty-manager.js";
 import type { GlobalSettings } from "../types/settings.js";
+import { chatDefaults } from "./chat-defaults.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import { chooseCli } from "./chat-cli.js";
 import { realCwdOf } from "./chat-checks.js";
@@ -93,7 +94,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     picturesDir: (task) => centralPicturesDir(task),
     resolveCli: () => chooseCli({ env, host: w.honoHost, warn: (m) => console.warn(`[chat] ${m}`) }),
     taskView: async () => (await readSettings()).taskView,
-    chatDefaultMode: async () => (await readSettings()).chatDefaultMode,
+    chatDefaults: async () => chatDefaults(await readSettings(), env),
     spawn: realSpawn,
     env: () => toSpawnEnv(buildChatEnv(env)),
     now: () => Date.now(),
@@ -102,7 +103,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
   };
   const creatorTasks = new CreatorWorkspaceTasks(w.config.leadsRoot);
   let manager: ChatManager;
-  const conversations = new AssistantConversationRuntime({leadsRoot:w.config.leadsRoot, leadwrightCheckoutRoot:w.config.leadwrightCheckoutRoot, holder:deps.sessionHeld, isLive:key => manager.isLive(key), attached:key => (manager.sessionOf(key)?.listenerCount ?? 0)>0});
+  const conversations = new AssistantConversationRuntime({defaults:deps.chatDefaults,leadsRoot:w.config.leadsRoot, leadwrightCheckoutRoot:w.config.leadwrightCheckoutRoot, holder:deps.sessionHeld, isLive:key => manager.isLive(key), attached:key => (manager.sessionOf(key)?.listenerCount ?? 0)>0});
   const managerDeps: ChatDeps = {
     assistantConversations: conversations,
     ...deps,

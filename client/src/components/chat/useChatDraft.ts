@@ -50,9 +50,11 @@ export interface ChatDraft {
   restore: (text: string, paths: string[]) => number;
 }
 
-export function useChatDraft(taskId: string, previews: ImagePreviews, initialText = ""): ChatDraft {
+export function useChatDraft(taskId: string, previews: ImagePreviews, initialText = "", initialImages:string[]=[]): ChatDraft {
   const [text, setText] = useState(initialText);
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [attachments, setAttachments] = useState<Attachment[]>(() => initialImages.map(name=>({
+    key:name, name, url:previews.urlFor(name) ?? null, path:name,
+  })));
   const [imageError, setImageError] = useState<string | null>(null);
   const counter = useRef(0);
   const live = useRef<Attachment[]>([]);

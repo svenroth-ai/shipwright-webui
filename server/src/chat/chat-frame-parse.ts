@@ -5,7 +5,7 @@
  */
 import { creatorLibrarySelection } from "../core/creator-conversation-contract.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
-import { ChatRefusal, type AssistantOptions, type ChatClientFrame } from "./chat-types.js";
+import { ChatRefusal, isChatMode, type AssistantOptions, type ChatClientFrame } from "./chat-types.js";
 
 const isStr = (v: unknown): v is string => typeof v === "string";
 /** Letters, digits and hyphen only (a client-made id is echoed back and stored). Plain character checks. */
@@ -30,7 +30,7 @@ export function parseClientFrame(raw: string): ChatClientFrame {
       const options = f.assistantOptions;
       if (options !== undefined && (!isRec(options) || Object.keys(options).length !== 2 ||
         !isStr(options.model) || !/^claude-[a-z0-9-]{1,90}$/.test(options.model) ||
-        (options.mode !== "dontAsk" && options.mode !== "plan") || f.creator !== undefined))
+        (options.mode !== "dontAsk" && !isChatMode(options.mode)) || f.creator !== undefined))
         return bad("assistantOptions");
       const creator = f.creator;
       if (creator !== undefined && (!isRec(creator) || !Number.isSafeInteger(creator.revision) || Number(creator.revision) < 0 ||

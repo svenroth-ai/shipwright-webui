@@ -19,6 +19,7 @@ interface Props {
 /** What is being asked, in the words the user would use. */
 export function permissionPreview(item: Permission): string {
   const input = item.input;
+  if (item.toolName==="Artifact" || item.toolName==="WebFetch") return JSON.stringify(input,null,2);
   const parts: string[] = [];
   for (const key of ["file_path", "command", "url", "pattern", "description"]) {
     const v = input[key];

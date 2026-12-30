@@ -173,7 +173,7 @@ export interface ChatHandback {
 }
 
 /** Client -> server frames. */
-export interface AssistantOptions { model: string; mode: "dontAsk" | "plan" }
+export interface AssistantOptions { model: string; mode: "dontAsk" | ChatMode }
 export type ChatClientFrame =
   | { type: "send"; text: string; assistantOptions?: AssistantOptions; images?: string[]; clientId?: string; creator?: { revision: number; reference?: string; restart?: true; librarySkill?: { name: string; references: string[] } } }
   | { type: "permission"; id: string; decision: "allow" | "deny"; message?: string; remember?: boolean }

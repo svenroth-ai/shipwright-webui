@@ -34,7 +34,11 @@ export function ChatChips({ meta, managed, disabled, onModel, onMode }: Props) {
   const mode = meta?.mode ?? null;
   const live = hasLiveProcess(meta);
   const options = managed ? managed.models.map(value => ({value, label:pillLabel(value,undefined)})) : modelOptions(meta?.models);
-  const managedModes = managed?.modes.map(value => ({value,label:value==="plan"?"Plan mode":"Discuss only",short:value==="plan"?"Plan":"Discuss",hint:value==="plan"?"Work through a plan. Tools remain disabled.":"Discuss ideas. Tools remain disabled."}));
+  const managedModes = managed?.modes.map(value => {
+    if (value==="dontAsk") return {value,label:"Discuss only",short:"Discuss",hint:"Discuss ideas. Tools remain disabled."};
+    const option=MODE_OPTIONS.find(o=>o.value===value)!;
+    return option;
+  });
   const modeOptions = managedModes ?? MODE_OPTIONS;
   const modeText = managedModes?.find(o=>o.value===managed?.selection.mode);
   const pill = pillLabel(model, meta?.models);
@@ -67,7 +71,7 @@ export function ChatChips({ meta, managed, disabled, onModel, onMode }: Props) {
         <DropdownMenu.Portal container={menuLayer()}>
           <DropdownMenu.Content className="chat-menu" data-chat-appearance={appearance} side="top" align="start" sideOffset={6} collisionPadding={8} data-testid="chat-menu-mode">
             {modeOptions.map((o) => (
-              <DropdownMenu.Item key={o.value} className="chat-menu-item" onSelect={() => { if(managed && (o.value==="dontAsk"||o.value==="plan")) managed.onChange({...managed.selection,mode:o.value}); else if(!managed && o.value!=="dontAsk") onMode(o.value); }} data-testid="chat-menu-mode-item">
+              <DropdownMenu.Item key={o.value} className="chat-menu-item" onSelect={() => { if(managed) managed.onChange({...managed.selection,mode:o.value}); else if(!managed && o.value!=="dontAsk") onMode(o.value); }} data-testid="chat-menu-mode-item">
                 <span className="chat-menu-check">{(managed?.selection.mode ?? mode ?? "default") === o.value && <Check size={14} aria-hidden="true" />}</span>
                 <span><span className="chat-menu-label">{o.label}</span><span className="chat-menu-hint">{o.hint}</span></span>
               </DropdownMenu.Item>
