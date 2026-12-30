@@ -24,12 +24,13 @@ type Props = {
   editableTranscript?: boolean;
   onPendingChange?: (pending: boolean) => void;
   onStateChange?: (state: DictationState) => void;
+  onDiscard?: () => void;
   captureRef?: Ref<DictationCaptureHandle>;
   sendAfterText?: boolean;
   canStart?: () => boolean;
 } & ({ onText: (text: string) => void; comparison?: undefined } | { comparison: ComparisonCapture; onText?: undefined });
 
-export function DictationControl({ active = true, onText, onStart, label = "message", editableTranscript = false, onPendingChange, onStateChange, captureRef, sendAfterText = false, canStart, comparison }: Props) {
+export function DictationControl({ active = true, onText, onStart, label = "message", editableTranscript = false, onPendingChange, onStateChange, onDiscard, captureRef, sendAfterText = false, canStart, comparison }: Props) {
   const view = useDictationAvailability(active && !comparison);
   const ready = comparison ? comparison.ready : !!view?.settings.enabled && view.ready;
   const revision = comparison?.revision ?? view?.revision;
@@ -78,6 +79,7 @@ export function DictationControl({ active = true, onText, onStart, label = "mess
     controller.current?.abort();
   }
   function cancel() {
+    onDiscard?.();
     attempt.current++;
     release();
     clip.current = undefined;

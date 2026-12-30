@@ -74,7 +74,7 @@ export function ConversationComposer({ text, setText, canSend, canSendDictation 
         <div className="chat-actions-end">
           {stop}
           <DictationControl key={dictationScope} active={!disabled && dictationActive} onStart={rememberSelection} onText={dictation.onText}
-            captureRef={dictation.finish} onStateChange={dictation.onStateChange} sendAfterText={dictation.pending} />
+            captureRef={dictation.finish} onStateChange={dictation.onStateChange} onDiscard={dictation.onDiscard} sendAfterText={dictation.pending} />
             <button type="button" className="chat-send" disabled={!dictation.available} onClick={() => { resetComp(); dictation.send(); }} aria-label="Send" aria-busy={sending || dictation.pending} data-testid={fieldId ? undefined : "chat-send"}><ArrowUp size={14} aria-hidden="true" /></button>
         </div>
       </div>

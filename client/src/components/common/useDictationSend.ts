@@ -24,6 +24,7 @@ export function useDictationSend({ scope, active, canSend, canSendDictation, tex
   const [capture, setCapture] = useState<{ scope?: string; state: DictationState }>({ scope, state: "idle" });
   const liveCapture = useRef(capture);
   const intent = useRef<SendIntent | null>(null);
+  const completed = useRef<SendIntent | null>(null);
   const [queued, setQueued] = useState(false);
   const currentScope = useRef(scope);
   currentScope.current = scope;
@@ -40,18 +41,31 @@ export function useDictationSend({ scope, active, canSend, canSendDictation, tex
     const next = { scope, state };
     liveCapture.current = next;
     setCapture(next);
+    if (state === "requesting" || state === "failed") completed.current = null;
     if (state === "failed" || (state === "idle" && intent.current?.expectedText === undefined)) drop();
+  }
+
+  function onDiscard() {
+    if (currentScope.current !== scope) return;
+    completed.current = null;
+    drop();
   }
 
   function onText(spoken: string) {
     if (currentScope.current !== scope || !currentActive.current) return;
+    const draftText = readText();
     const waiting = intent.current;
-    if (waiting && (waiting.draftText !== readText() || waiting.attachmentIdentity !== attachmentIdentity)) drop();
+    if (waiting && (waiting.draftText !== draftText || waiting.attachmentIdentity !== attachmentIdentity)) drop();
     const next = insert(spoken);
-    if (intent.current && next !== undefined) intent.current.expectedText = next;
+    if (next === undefined) return;
+    completed.current = { scope, draftText, attachmentIdentity, expectedText: next };
+    if (intent.current) intent.current.expectedText = next;
   }
 
   useLayoutEffect(() => {
+    // Once React has committed an idle capture, a normal Send sees the current draft.
+    if (completed.current && (completed.current.scope !== scope || !active ||
+        (capture.scope === scope && capture.state === "idle"))) completed.current = null;
     const waiting = intent.current;
     if (!waiting) return;
     if (waiting.scope !== scope || !active || !canSendDictation || waiting.attachmentIdentity !== attachmentIdentity ||
@@ -80,8 +94,17 @@ export function useDictationSend({ scope, active, canSend, canSendDictation, tex
       if (now === "recording") finish.current?.stop();
       return;
     }
-    if (now === "idle" && canSend) onSend();
+    if (now !== "idle") return;
+    // A completed transcription may have arrived before this click's render.
+    // Keep the press, but never call the previous render's onSend with stale text.
+    const arrived = completed.current?.scope === scope ? completed.current : null;
+    if (arrived && active && canSendDictation && arrived.attachmentIdentity === attachmentIdentity) {
+      intent.current = arrived;
+      setQueued(true);
+      return;
+    }
+    if (state === "idle" && !arrived && canSend) onSend();
   }
 
-  return { finish, pending, available, send, onText, onStateChange };
+  return { finish, pending, available, send, onText, onStateChange, onDiscard };
 }
