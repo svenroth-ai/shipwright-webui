@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { createSwChangeReader, parseSwChange, SW_CHANGE_DELIVERED_PAUSE_MS } from "./sw-change-reader.js";
+
+const output = (extra: object = {}) => JSON.stringify({ schema_version: 1, id: "one", ...extra });
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+describe("the reader of one 2.0 change", () => {
+  // @covers FR-01.66
+  it("never waits, runs one read per change at a time and keeps the last result", async () => {
+    let clock = 0;
+    let finish: (v: string) => void = () => {};
+    const run = vi.fn(() => new Promise<string>((resolve) => (finish = resolve)));
+    const reader = createSwChangeReader({ run, now: () => clock });
+    expect(reader.read("/p", "one")).toEqual({ change: null, error: null });
+    reader.read("/p", "one");
+    expect(run).toHaveBeenCalledTimes(1);
+    finish(output());
+    await settle();
+    expect(reader.read("/p", "one").change?.id).toBe("one");
+    clock += 10_000;
+    expect(reader.read("/p", "one").change?.id).toBe("one");
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  // @covers FR-01.66
+  it("asks about a delivered change far less often", async () => {
+    let clock = 0;
+    const run = vi.fn(async () => output({ delivery: { status: "delivered" } }));
+    const reader = createSwChangeReader({ run, now: () => clock });
+    reader.read("/p", "one");
+    await settle();
+    clock += 10_000;
+    reader.read("/p", "one");
+    expect(run).toHaveBeenCalledTimes(1);
+    clock += SW_CHANGE_DELIVERED_PAUSE_MS;
+    reader.read("/p", "one");
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  // @covers FR-01.66
+  it("keeps the reason of a failed read and refuses another change's or an unknown export", async () => {
+    const reader = createSwChangeReader({ run: async () => Promise.reject(new Error("The status command failed.")) });
+    reader.read("/p", "one");
+    await settle();
+    expect(reader.read("/p", "one")).toMatchObject({ change: null, error: "The status command failed." });
+    expect(() => parseSwChange(output(), "two")).toThrow("expected shape");
+    expect(() => parseSwChange(output({ schema_version: 2 }), "one")).toThrow("schema version 2");
+    expect(() => parseSwChange(output({ steps: ["x"] }), "one")).toThrow("expected shape");
+  });
+});

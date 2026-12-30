@@ -55,7 +55,7 @@ import type { HTMLAttributes, Ref } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import type { ExternalTask } from "../../lib/externalApi";
-import { isReadOnlyTask, readOnlyNote } from "../../lib/swBoard";
+import { isReadOnlyTask, opensTaskPage, readOnlyNote } from "../../lib/swBoard";
 import { resolveLaunchFailure, watchedJsonlPath } from "../../lib/launchFailure";
 import { LaunchFailureNotice } from "./LaunchFailureNotice";
 import { StatePill, stateIcon, iconClass } from "./taskCardState";
@@ -118,10 +118,11 @@ export function TaskCard({ task, dragHandle }: Props) {
   // per mockup without inventing new data.
   const commitMarker = task.sessionUuid.slice(0, 7);
 
-  // A read-only card (Shipwright 2.0) has no task page, menu or buttons.
+  // A read-only card (Shipwright 2.0) has no menu or buttons; only a change has a task page.
   const readOnly = isReadOnlyTask(task);
+  const opens = opensTaskPage(task);
   const navigateToDetail = () => {
-    if (!readOnly) navigate(`/tasks/${task.taskId}`);
+    if (opens) navigate(`/tasks/${task.taskId}`);
   };
 
   return (
@@ -135,13 +136,13 @@ export function TaskCard({ task, dragHandle }: Props) {
         }}
         className={
           "task-card group relative shrink-0 overflow-hidden bg-[var(--color-surface)] " +
-          (readOnly ? "" : "cursor-pointer ") +
+          (opens ? "cursor-pointer " : "") +
           // iterate 3.7g (Sven UAT): "Cards ein bisschen weiter auseinander
           // horizontal" — bump horizontal padding 17/14 → 20/18 (+3/+4) for
           // more breathing room; vertical stays 12.
           "pl-[20px] pr-[18px] py-[12px] transition " +
           "shadow-[0_1px_3px_rgba(0,0,0,0.06)] " +
-          (readOnly ? "" : "hover:-translate-y-[1px] hover:shadow-[0_4px_16px_rgba(0,0,0,0.12)]")
+          (!opens ? "" : "hover:-translate-y-[1px] hover:shadow-[0_4px_16px_rgba(0,0,0,0.12)]")
         }
         style={{ borderRadius: "10px" }}
         data-testid={`task-card-${task.taskId}`}
@@ -186,7 +187,7 @@ export function TaskCard({ task, dragHandle }: Props) {
             >
               <Icon className={`shrink-0 ${iconClass(task.state)}`} size={14} aria-hidden="true" />
               {/* the title IS the link (and keeps the .task-card-title class the layout rules key on) */}
-              {readOnly ? (
+              {!opens ? (
                 <span className="task-card-title line-clamp-2" data-testid={`task-card-link-${task.taskId}`}>
                   {task.title}
                 </span>

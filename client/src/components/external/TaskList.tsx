@@ -55,7 +55,7 @@ import {
 import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
 import { TaskStateBadge } from "./TaskStateBadge";
 import { LaunchOrOpenTerminal } from "./LaunchOrOpenTerminal";
-import { isReadOnlyTask, readOnlyNote } from "../../lib/swBoard";
+import { isReadOnlyTask, opensTaskPage, readOnlyNote } from "../../lib/swBoard";
 import { taskPrimaryAction, useTaskShownAsChat } from "./useTaskActions";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { useDoneGuard } from "./useDoneGuard";
@@ -268,10 +268,11 @@ function TaskListRow({ task }: { task: ExternalTask }) {
     }
   };
 
-  // A read-only row (Shipwright 2.0) has no task page, menu or buttons.
+  // A read-only row (Shipwright 2.0) has no menu or buttons; only a change has a task page.
   const readOnly = isReadOnlyTask(task);
+  const opens = opensTaskPage(task);
   const go = () => {
-    if (!readOnly) navigate(`/tasks/${task.taskId}`);
+    if (opens) navigate(`/tasks/${task.taskId}`);
   };
 
   const title = (
@@ -293,7 +294,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
       <tr
         onClick={go}
         className={
-          (readOnly ? "" : "cursor-pointer ") + "border-t border-[var(--color-border)] " +
+          (opens ? "cursor-pointer " : "") + "border-t border-[var(--color-border)] " +
           "transition-colors hover:bg-[var(--color-muted-bg)] " +
           "has-[:focus-visible]:bg-[var(--color-muted-bg)]"
         }
@@ -309,7 +310,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           <div className="flex min-w-0 items-center gap-2">
             <Icon className={"shrink-0 " + iconClass(task.state)} size={14} />
             {/* the title IS the row's one Tab stop (FR-01.38); the row click stays for mouse and touch */}
-            {readOnly ? (
+            {!opens ? (
               title
             ) : (
               <Link

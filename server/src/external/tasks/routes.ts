@@ -29,6 +29,7 @@ import { registerTasksPatch } from "./patch.js";
 import { registerTasksLifecycle } from "./lifecycle.js";
 import { registerTasksFork } from "./fork.js";
 import { registerTaskView } from "../task-view/routes.js";
+import { createSwTaskRouter } from "../sw-task/routes.js";
 
 export interface TasksRouterDeps {
   store: SdkSessionsStore;
@@ -58,6 +59,8 @@ export interface TasksRouterDeps {
 
 export function createTasksRouter(deps: TasksRouterDeps): Hono {
   const app = new Hono();
+  // Shipwright 2.0 change ids (`sw:...`) are answered or refused here; this router is mounted before every other task route.
+  app.route("/", createSwTaskRouter({ getProjectById: deps.getProjectById }));
   registerTasksCreate(app, {
     store: deps.store,
     ptyManager: deps.ptyManager,

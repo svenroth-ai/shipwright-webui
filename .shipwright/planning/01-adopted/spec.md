@@ -1574,6 +1574,7 @@ write surface; gated, path-guarded, and concurrency-safe.
   fabricated zero.
 
 - (E) **(iterate-2026-12-10-sladw)** Given a run whose note about a project document was already filed by a release and only the release's own ledger line (or a leftover routing record) remains, when its Decisions view opens, then it lists that note with what it became (a rule, a check, a constitution change, or a deletion) and who answered it, says plainly that the note's own text is not shown instead of showing a made-up line, shows a note that is both waiting and already filed once, and counts a record it cannot read in the notice about records that could not be read.
+- (E) **(iterate-2026-12-30-sw-task-page, ADD)** Given a project set to Shipwright 2.0, when the card of one of its changes is opened, then the existing task page shows that change read-only with Mission and Info alone: its recorded steps, its reviews with their findings, the open question or confirmation and its delivery as the status export reports them, its text from the document command, and no start, edit, chat, terminal or files; every writing request for such a change is refused with a plain reason, and 1.0 task pages stay as they are
 
 ### FR-01.70 Leads org route
 

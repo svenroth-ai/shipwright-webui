@@ -1,0 +1,86 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.66",
+      "new_text": "Given a project set to Shipwright 2.0, when the card of one of its changes is opened, then the existing task page shows that change read-only with Mission and Info alone: its recorded steps, its reviews with their findings, the open question or confirmation and its delivery as the status export reports them, its text from the document command, and no start, edit, chat, terminal or files; every writing request for such a change is refused with a plain reason, and 1.0 task pages stay as they are",
+      "files": [
+        "server/src/external/sw-task/routes.ts",
+        "server/src/core/sw-change-reader.ts",
+        "server/src/core/sw-mission.ts",
+        "client/src/pages/TaskDetailPage.tsx",
+        "client/src/components/external/TaskCard.tsx",
+        "client/src/components/external/mission/MissionTopRow.tsx",
+        "client/src/hooks/useMissionLive.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.66.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 1,
+    "auto": 1,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "default (unattended)"
+  },
+  "run_id": "iterate-2026-12-30-sw-task-page",
+  "bind_id": "iterate-2026-12-30-sw-task-page",
+  "exemption_check": "tested against the current diff (34 file(s), 6 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "client/e2e/flows/132-shipwright-services.spec.ts",
+      "client/src/components/external/PhoneTaskList.tsx",
+      "client/src/components/external/PhoneTaskTabs.tsx",
+      "client/src/components/external/TaskCard.tsx",
+      "client/src/components/external/TaskDetailHeader/TitleEdit.tsx",
+      "client/src/components/external/TaskList.tsx",
+      "client/src/components/external/mission/MissionBody.tsx",
+      "client/src/components/external/mission/MissionInfoPanel.tsx",
+      "client/src/components/external/mission/MissionMetaLine.tsx",
+      "client/src/components/external/mission/MissionTabRow.tsx",
+      "client/src/components/external/mission/MissionTopRow.test.tsx",
+      "client/src/components/external/mission/MissionTopRow.tsx",
+      "client/src/components/external/mission/PhoneInfoHead.tsx",
+      "client/src/components/external/swReadOnly.test.tsx",
+      "client/src/hooks/useExternalTasks.ts",
+      "client/src/hooks/useMissionContext.ts",
+      "client/src/hooks/useMissionLive.ts",
+      "client/src/lib/headerCta.ts",
+      "client/src/lib/swBoard.ts",
+      "client/src/lib/swMissionRecord.ts",
+      "client/src/pages/TaskDetailPage.tsx",
+      "server/src/core/sw-change-reader.test.ts",
+      "server/src/core/sw-change-reader.ts",
+      "server/src/core/sw-mission.test.ts",
+      "server/src/core/sw-mission.ts",
+      "server/src/external/routes.ts",
+      "server/src/external/sw-task/routes.test.ts",
+      "server/src/external/sw-task/routes.ts"
+    ],
+    "ignored": 6
+  }
+}

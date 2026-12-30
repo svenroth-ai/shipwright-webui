@@ -19,7 +19,8 @@ import { ArrowLeft, ChevronRight, Maximize2, Minimize2 } from "lucide-react";
 import type { ExternalTask } from "../../../lib/externalApi";
 import { useProjects } from "../../../hooks/useProjects";
 import { useDeleteExternalTask } from "../../../hooks/useExternalTasks";
-import { hasLaunchedBefore } from "../../../lib/taskLifecycle";
+import { ctaFor } from "../../../lib/headerCta";
+import { isReadOnlyTask } from "../../../lib/swBoard";
 import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
 import { useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
 import { useWidthClass } from "../../../hooks/useWidthClass";
@@ -43,20 +44,7 @@ import { MissionMetaLine } from "./MissionMetaLine";
 import { TabletTaskLinks } from "./TabletTaskLinks";
 import { TaskCardPhaseBadge } from "../TaskCardPhaseBadge";
 import { TaskStateBadge } from "../TaskStateBadge";
-import { workSessionRunning } from "../../../lib/workSession";
 import { OpenTerminalButton } from "../OpenTerminalButton";
-
-type CtaMode = "launch" | "resume" | "terminal" | "none";
-
-// FR-01.01 AC-6: a draft task that's already run must Resume, not Launch —
-// `claude --session-id` against an already-used session is rejected.
-// A chat has no Resume: writing a message resumes the session (FR-01.86 unit 3).
-function ctaFor(task: Pick<ExternalTask, "state" | "firstJsonlObservedAt" | "assistantWorkSession">, chat = false): CtaMode {
-  if (workSessionRunning(task)) return "terminal";
-  if (task.state === "draft") return hasLaunchedBefore(task) ? (chat ? "none" : "resume") : "launch";
-  if (task.state === "idle" || task.state === "active") return chat ? "none" : "resume";
-  return "none";
-}
 
 interface Props {
   task: ExternalTask;
@@ -91,7 +79,10 @@ export function MissionTopRow({ task, modelName }: Props) {
   const [projectPickerOpen, setProjectPickerOpen] = useState(false);
   const titleRef = useRef<EditableTaskTitleHandle | null>(null);
 
-  const cta = ctaFor(task, useTaskViewContext().view === "chat");
+  // A Shipwright 2.0 change is only shown: no start, menu, rename or move, and no start time (the card's date is the delivery).
+  const readOnly = isReadOnlyTask(task);
+  const view = useTaskViewContext().view;
+  const cta = readOnly ? "none" : ctaFor(task, view === "chat");
   const isLaunchFailure = task.state === "launch_failed" || task.state === "jsonl_missing";
 
   // Clear stale ctaError on CTA-mode flip (guarded so initial mount is a no-op).
@@ -107,7 +98,7 @@ export function MissionTopRow({ task, modelName }: Props) {
     return task.projectId;
   }, [projectsQ.data, task.projectId]);
 
-  const startedAt = task.launchedAt ?? task.firstJsonlObservedAt ?? task.createdAt;
+  const startedAt = readOnly ? "" : (task.launchedAt ?? task.firstJsonlObservedAt ?? task.createdAt);
   const lastEventAt = task.lastJsonlSeenMtimeMs
     ? new Date(task.lastJsonlSeenMtimeMs).toISOString()
     : undefined;
@@ -149,7 +140,7 @@ export function MissionTopRow({ task, modelName }: Props) {
         <ResumeCTA task={task} onError={setCtaError} iconOnly={narrow} />
       )}
       {missionState !== "designgate" && cta === "terminal" && <OpenTerminalButton taskId={task.taskId} iconOnly={narrow} />}
-      <HeaderMenu
+      {!readOnly && <HeaderMenu
         task={task}
         onOpenEditTask={() => setEditOpen(true)}
         onRename={handleRename}
@@ -158,7 +149,7 @@ export function MissionTopRow({ task, modelName }: Props) {
         onDeleteAsk={() => setConfirmDeleteOpen(true)}
         onToggleDebug={() => setShowDebug((v) => !v)}
         showDebug={showDebug}
-      />
+      />}
     </>
   );
 
@@ -188,7 +179,7 @@ export function MissionTopRow({ task, modelName }: Props) {
                   unless a flex parent clamps it, and would overlap the actions
                   instead of eliding. */}
               <div className="flex min-w-0 items-center gap-2" data-testid="task-detail-title-row">
-                <TitleEdit ref={titleRef} task={task} />
+                <TitleEdit ref={titleRef} task={task} readOnly={readOnly} />
                 <StateBadge state={task.state} dotOnly={smallScreen} />
                 {missionState === "designgate" && (
                   <span className={smallScreen ? "inline-flex shrink-0 items-center" : "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-warn-tint px-2.5 py-0.5 text-[12px] font-semibold text-warn"} title={smallScreen ? "Awaiting approval" : undefined} data-testid="mission-awaiting-approval">
@@ -210,7 +201,7 @@ export function MissionTopRow({ task, modelName }: Props) {
             </div>
             <div className="flex shrink-0 items-center gap-1.5" data-testid="task-detail-actions">
               {/* Phone layout: "Expand terminal" sits beside the task tabs. */}
-              {narrow && !phoneLayout && <button
+              {narrow && !phoneLayout && !readOnly && <button
                 type="button"
                 onClick={toggleExpanded}
                 aria-pressed={expanded}
@@ -225,7 +216,7 @@ export function MissionTopRow({ task, modelName }: Props) {
             </div>
           </div>
           {/* "Move to project…" in the menu opens this (anchor only, no chip). */}
-          <ProjectChipMenu task={task} open={projectPickerOpen} onOpenChange={setProjectPickerOpen} />
+          {!readOnly && <ProjectChipMenu task={task} open={projectPickerOpen} onOpenChange={setProjectPickerOpen} />}
         </>
       ) : (
         <>
@@ -241,7 +232,7 @@ export function MissionTopRow({ task, modelName }: Props) {
             </nav>
 
             <div className="relative flex min-w-0 items-center gap-2.5" data-testid="task-detail-title-row">
-              <TitleEdit ref={titleRef} task={task} />
+              <TitleEdit ref={titleRef} task={task} readOnly={readOnly} />
               <StateBadge state={task.state} />
               {missionState === "designgate" && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-warn-tint px-2.5 py-0.5 text-[12px] font-semibold text-warn" data-testid="mission-awaiting-approval">
@@ -249,7 +240,7 @@ export function MissionTopRow({ task, modelName }: Props) {
                   Awaiting approval
                 </span>
               )}
-              <ProjectChipMenu task={task} open={projectPickerOpen} onOpenChange={setProjectPickerOpen} />
+              {!readOnly && <ProjectChipMenu task={task} open={projectPickerOpen} onOpenChange={setProjectPickerOpen} />}
             </div>
 
             {/* Description toggle sits NEXT TO the meta line (same wrapping row);

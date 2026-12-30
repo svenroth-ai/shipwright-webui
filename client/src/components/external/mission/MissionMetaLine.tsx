@@ -38,10 +38,12 @@ export function MissionMetaLine({ task, startedAt, lastEventAt, modelName, trail
           <span aria-hidden="true" className="inline-block h-[10px] w-px bg-[var(--color-border,#e0dbd4)]" />
         </>
       )}
-      <span>
-        Started {formatRelativeTime(startedAt)}
-        {lastEventAt ? ` · last event ${formatRelativeTime(lastEventAt)}` : ""}
-      </span>
+      {startedAt && (
+        <span>
+          Started {formatRelativeTime(startedAt)}
+          {lastEventAt ? ` · last event ${formatRelativeTime(lastEventAt)}` : ""}
+        </span>
+      )}
       {modelName && (
         <>
           <span aria-hidden="true" className="inline-block h-[10px] w-px bg-[var(--color-border,#e0dbd4)]" />

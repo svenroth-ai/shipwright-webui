@@ -22,6 +22,7 @@ import type { MissionAgents } from "../../../hooks/useMissionAgents";
 import { AgentsPill } from "./AgentsPill";
 import { RemoteControlRow } from "./RemoteControlRow";
 import { ViewRow } from "./ViewRow";
+import { isReadOnlyTask } from "../../../lib/swBoard";
 import { MissionInfoOutputs } from "./MissionInfoOutputs";
 
 interface Props {
@@ -113,7 +114,7 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
             )}
           </Row>
         )}
-        <ViewRow />
+        {!isReadOnlyTask(task) && <ViewRow />}
         {agents ? <AgentsPill controller={agents} /> : null}
       </section>
 
