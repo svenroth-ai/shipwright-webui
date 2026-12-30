@@ -9,10 +9,10 @@ import { Terminal as TerminalIcon } from "lucide-react";
 import { detailKey } from "../../../hooks/useExternalTasks";
 import { contextKey } from "../../../hooks/useMissionContext";
 import { continueSwChange } from "../../../lib/swStart";
-import { RESUME_CLASS } from "./resumeClass";
 import type { ResumeCTAProps } from "./ResumeCTA";
 
-export function SwResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps) {
+/** `className`: the look of the header's Resume, given by ResumeCTA. */
+export function SwResumeCTA({ task, onError, iconOnly = false, className }: ResumeCTAProps & { className: string }) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const change = task.taskId.split(":")[2];
@@ -39,7 +39,7 @@ export function SwResumeCTA({ task, onError, iconOnly = false }: ResumeCTAProps)
       type="button"
       onClick={() => void resume()}
       disabled={busy}
-      className={RESUME_CLASS(iconOnly)}
+      className={className}
       data-testid="cta-sw-resume"
       data-tone="primary"
       aria-label={label}
