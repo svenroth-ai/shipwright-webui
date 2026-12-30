@@ -1,9 +1,9 @@
 /*
  * The answer of a Shipwright 2.0 question in the Inbox details: Approve for a
  * confirmation (the proposal stands above it), the answer box for a stop that a
- * decision answers. Both look like the controls the Inbox already has.
+ * decision answers, Resume for a stop that needs none. All look like the controls the Inbox already has.
  */
-import { Check } from "lucide-react";
+import { Check, Play } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { DecisionNotes } from "../../components/common/DecisionNotes";
@@ -33,14 +33,15 @@ export function SwActionPanel({ item, itemKey }: { item: SwQuestionInboxItem; it
     </>
   );
 
-  if (action.type === "confirm") {
+  if (action.type !== "answer") {
+    const confirms = action.type === "confirm";
     return (
       <div data-testid={`inbox-sw-panel-${itemKey}`}>
         {notes}
         <div className="mt-2.5 flex items-center justify-end gap-2">
-          <button type="button" className="btn-primary" data-testid={`inbox-sw-approve-${itemKey}`} disabled={blocked} onClick={() => !blocked && decision.send(action)}>
-            <Check size={14} aria-hidden="true" />
-            {sending ? "Approving…" : "Approve"}
+          <button type="button" className="btn-primary" data-testid={`inbox-sw-${confirms ? "approve" : "resume"}-${itemKey}`} disabled={blocked} onClick={() => !blocked && decision.send(action)}>
+            {confirms ? <Check size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+            {confirms ? (sending ? "Approving…" : "Approve") : sending ? "Resuming…" : "Resume"}
           </button>
         </div>
       </div>

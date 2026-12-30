@@ -1,8 +1,8 @@
 /*
- * The decision of a Shipwright 2.0 Inbox entry (approve a confirmation, answer a
- * stop), through the same hold as every other Inbox decision
- * (`lib/heldDecision.ts`). The row, its three-dot menu, its swipe and the
- * details all decide here.
+ * The decision of a Shipwright 2.0 Inbox entry (approve a confirmation, answer or
+ * resume a stop), through the same hold as every other Inbox decision
+ * (`lib/heldDecision.ts`). A confirmation is approved in the details, where its
+ * proposal is shown; a resume also from the row, its three-dot menu and its swipe.
  */
 import { INBOX_QUERY_KEY } from "../../hooks/inboxQueryKey";
 import { dropFromList, useHeldDecision } from "../../lib/heldDecision";
@@ -37,7 +37,7 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
     onDecided: (qc, sent) => {
       onSent?.();
       // An answered stop can ask its next question under the same entry: the open details stay.
-      if (sent.type !== "confirm") return;
+      if (sent.type === "answer") return;
       dropFromList<InboxItem[]>(qc, INBOX_QUERY_KEY, (old) => old.filter((i) => i.taskId !== item.taskId));
     },
   });
@@ -47,7 +47,7 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
   // "Recorded, resume it" is about the answered question only.
   const sameQuestion = lingering?.sent.type === "answer" && item.action?.type === "answer" && lingering.sent.question === item.action.question;
   const failure = recordedOnly && !sameQuestion ? null : lingering;
-  const failed = item.action?.type === "confirm" ? "Couldn't approve — " : "Couldn't send your answer — ";
+  const failed = { confirm: "Couldn't approve — ", answer: "Couldn't send your answer — ", resume: "Couldn't resume — " }[failure?.sent.type ?? "answer"];
   // A reply that may have run is not known to have failed.
   const prefix = recordedOnly || failure === null ? "" : swErrorMayHaveRun(failure.error) ? "No confirmation received — " : failed;
   return {

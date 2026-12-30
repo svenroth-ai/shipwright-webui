@@ -1,13 +1,13 @@
 /*
  * sw-decide.ts — the Inbox answers of a Shipwright 2.0 change: `sw decide` and
- * `sw resume`, run in the change's worktree. The WebUI records nothing itself
+ * `sw resume` (also alone, for a stop that needs no decision), run in the change's worktree. The WebUI records nothing itself
  * and reads no 2.0 file; what can be answered comes from the status export.
  *
  * Each command runs once. A refusal comes back as `sw` worded it and is never
  * retried.
  */
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
-import { swConfirmAction, swStopDecision } from "./sw-inbox.js";
+import { swConfirmAction, swStopDecision, swStopResume } from "./sw-inbox.js";
 import { runSw, type SwStatus } from "./sw-status-reader.js";
 
 export const SW_WRITE_TIMEOUT_MS = 180_000;
@@ -17,7 +17,8 @@ export const SW_CHANGE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 
 export type SwAnswerRequest =
   | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
-  | { type: "answer"; decisionId: string; question: string; answer: string };
+  | { type: "answer"; decisionId: string; question: string; answer: string }
+  | { type: "resume"; question: string };
 
 export interface SwCommand {
   args: string[];
@@ -28,6 +29,7 @@ const str = (v: unknown): v is string => typeof v === "string" && v.trim().lengt
 
 export function parseSwAnswerRequest(body: unknown): SwAnswerRequest | null {
   const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+  if (b.type === "resume") return str(b.question) ? { type: "resume", question: b.question } : null;
   if (!str(b.decisionId)) return null;
   if (b.type === "confirm" && str(b.digest) && str(b.shown)) {
     const fingerprint = str(b.fingerprint) ? { fingerprint: b.fingerprint } : {};
@@ -49,6 +51,10 @@ export function swAnswerCommands(
   const card = (request.type === "confirm" ? change?.confirmation : change?.question) as Record<string, unknown> | null | undefined;
   const changed = { refused: "This question has changed since it was shown. Read it again before answering." };
   if (!card) return changed;
+  const resume: SwCommand = { args: ["-m", "sw", "resume", changeId] };
+  if (request.type === "resume") {
+    return swStopResume(card)?.question === request.question ? { commands: [resume] } : changed;
+  }
   const decide = (record: object): SwCommand => ({ args: ["-m", "sw", "decide", changeId], input: JSON.stringify(record) });
   if (request.type === "confirm") {
     const offered = swConfirmAction(card);
@@ -63,7 +69,7 @@ export function swAnswerCommands(
   return {
     commands: [
       decide({ id: asks.id, type: asks.type, question: asks.question, answer: request.answer, affected: asks.affected }),
-      { args: ["-m", "sw", "resume", changeId] },
+      resume,
     ],
   };
 }
@@ -110,7 +116,8 @@ export function createSwRunCommands(spawn: CliChildSpawnFn = defaultCliChildSpaw
         let reason = err instanceof Error ? err.message : String(err);
         // A killed write may have got half way: this is not a refusal.
         if (unfinished) {
-          reason += index === 0 ? " It is not known what was recorded; check the change before answering again." : " It is not known whether it resumed.";
+          const decided = index === 0 && command.args[2] === "decide";
+          reason += decided ? " It is not known what was recorded; check the change before answering again." : " It is not known whether it resumed.";
         }
         if (index === 0) throw unfinished ? new SwOutcomeUnknown(reason) : new Error(reason);
         throw new SwResumeFailed(
