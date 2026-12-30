@@ -6,7 +6,7 @@
  * not say stays in the view's own empty state.
  */
 
-import type { ArtifactDescriptor, MissionContext, ReviewRow } from "./mission-context/types.js";
+import type { ArtifactDescriptor, MissionContext } from "./mission-context/types.js";
 import type { SwChangeDetail, SwChangeSnapshot, SwStep } from "./sw-change-reader.js";
 import { swReviewRows, text } from "./sw-review-rows.js";
 
@@ -146,7 +146,8 @@ function commitArtifact(change: SwChangeDetail): ArtifactDescriptor | null {
       commit: text(delivery.revision) || null,
       message: text(change.intent) || null,
       prNumber: Number.isFinite(pr) ? pr : null,
-      prUrl: null,
+      // The existing link; anything but a web address is not offered as one.
+      prUrl: /^https?:\/\//.test(text(delivery.pull_request_url)) ? text(delivery.pull_request_url) : null,
       merge: "merged",
     },
   };
@@ -250,11 +251,12 @@ export function buildSwMissionContext(
   if (snapshot.error) cards.push({ kind: "note", text: `The last read failed: ${snapshot.error}`, commands: [] });
   const start = change.steps?.find((s) => s.time)?.time;
 
+  const runLive = outcomeOf(change) === "In progress" && change.run_active !== false;
   return {
     ...base,
-    runLive: outcomeOf(change) === "In progress",
+    runLive,
     servesFrId: requirementIds(change)[0] ?? null,
-    sourceRev: `sw:${changeId}:${change.steps?.length ?? 0}:${change.next_step ?? ""}`,
+    sourceRev: `sw:${changeId}:${change.steps?.length ?? 0}:${change.next_step ?? ""}:${runLive}`,
     artifacts,
     record: {
       pending: false,

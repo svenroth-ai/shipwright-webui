@@ -72,3 +72,31 @@ describe("2.0 campaigns", () => {
     expect(swCampaigns({ status: null, error: "boom" })).toEqual([]);
   });
 });
+
+describe("what the export says about a change", () => {
+  const one = (extra: object) =>
+    swTaskCards(project, {
+      status: { schema_version: 1, changes: [{ id: "one", intent: "i", next_step: "build", reason: null, stop: null, open_decisions: [], delivery: null, unavailable: null, ...extra }] },
+      error: null,
+    })[0];
+
+  // @covers FR-01.01
+  it("uses the short name and the last activity, and falls back to the id", () => {
+    expect(one({ title: "A short name", last_activity: "2026-12-30T08:00:00+01:00" })).toMatchObject({
+      title: "A short name",
+      lastJsonlSeenMtimeMs: Date.parse("2026-12-30T07:00:00Z"),
+    });
+    expect(one({ title: " ", last_activity: "soon" })).toMatchObject({ title: "one" });
+    expect(one({ last_activity: null }).lastJsonlSeenMtimeMs).toBeUndefined();
+  });
+
+  // @covers FR-01.01
+  it("shows as running only what a loop works on, when the export knows", () => {
+    expect(one({ run_active: true }).state).toBe("active");
+    expect(one({ run_active: false }).state).toBe("idle");
+    expect(one({ run_active: null }).state).toBe("active");
+    expect(one({ next_step: "fix", run_active: true }).state).toBe("active");
+    expect(one({ next_step: "fix", run_active: false }).taskStateId).toBe("blocked");
+    expect(one({ next_step: "clarify", run_active: true }).taskStateId).toBe("waiting");
+  });
+});

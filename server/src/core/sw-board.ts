@@ -58,6 +58,7 @@ interface CardInput {
   note?: string | null;
   date?: string | null;
   revision?: string | null;
+  activityMs?: number;
 }
 
 function card(project: SwProject, input: CardInput): SwTaskCard {
@@ -73,19 +74,35 @@ function card(project: SwProject, input: CardInput): SwTaskCard {
     taskStateId: input.taskStateId,
     runtime: "claude",
     createdAt: input.date ?? "",
+    ...(input.activityMs === undefined ? {} : { lastJsonlSeenMtimeMs: input.activityMs }),
     inbox: { pendingToolUseIds: [], dismissedToolUseIds: [], lastProcessedByteOffset: 0 },
     readOnly: true,
     readOnlyNote: input.note ?? undefined,
   };
 }
 
-function changeCard(project: SwProject, change: SwChange): SwTaskCard {
-  const base = { key: change.id, title: change.id, note: change.reason ?? change.intent };
+/** What the export also says about a change; the status parser does not check these, so they are checked on use. */
+type ExportedChange = SwChange & { title?: unknown; last_activity?: unknown; run_active?: unknown };
+
+/** The short name the export gives a change, else its id. */
+export function swTitle(change: { id: string; title?: unknown }): string {
+  return (typeof change.title === "string" && change.title.trim()) || change.id;
+}
+
+/** When the last recorded step happened; the card's and the task page's "last active". */
+function activityMs(change: ExportedChange): number | undefined {
+  const ms = typeof change.last_activity === "string" ? Date.parse(change.last_activity) : Number.NaN;
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
+function changeCard(project: SwProject, change: ExportedChange): SwTaskCard {
+  const title = swTitle(change);
+  const base = { key: change.id, title, note: change.reason ?? change.intent, activityMs: activityMs(change) };
   const delivery = change.delivery;
   if (change.unavailable) {
     return card(project, {
       ...base,
-      title: `${change.id} - ${change.unavailable}`,
+      title: `${title} - ${change.unavailable}`,
       state: delivery?.status === "delivered" ? "done" : "idle",
       taskStateId: "blocked",
       note: change.unavailable,
@@ -98,10 +115,13 @@ function changeCard(project: SwProject, change: SwChange): SwTaskCard {
   const stopped = change.next_step === "stop";
   const decision = change.next_step === "clarify" || (stopped && (change.open_decisions?.length ?? 0) > 0);
   if (decision) return card(project, { ...base, state: "idle", taskStateId: "waiting" });
-  if (stopped || change.stop || change.next_step === "fix" || !change.next_step) {
+  // A running loop works on a fix; without one a failed check waits.
+  const fixing = change.next_step === "fix" && change.run_active !== true;
+  if (stopped || change.stop || fixing || !change.next_step) {
     return card(project, { ...base, state: "idle", taskStateId: "blocked" });
   }
-  return card(project, { ...base, state: "active" });
+  // Unknown (an older core, or a checkout it cannot read) keeps the running indicator.
+  return card(project, { ...base, state: change.run_active === false ? "idle" : "active" });
 }
 
 /** A card that stands for the project as a whole: still reading, or why not. */
