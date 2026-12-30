@@ -54,7 +54,8 @@ function StripLaunch({ campaign, project }: { campaign: Campaign; project?: Proj
 
 export function CampaignStripAction({ campaign, project }: { campaign: Campaign; project?: Project | null }) {
   const lifecycle = campaignLifecycleLabel(campaign);
-  if (campaign.readOnly || campaign.dismissed || lifecycle === "complete") return null;
+  if (campaign.dismissed || lifecycle === "complete") return null;
+  if (campaign.readOnly) return <CampaignStartButton campaign={campaign} project={project} strip />;
   if (lifecycle === "draft") return <CampaignStartButton campaign={campaign} project={project} strip />;
   if (campaign.derivedFromEvents) return null;
   return <StripLaunch campaign={campaign} project={project} />;

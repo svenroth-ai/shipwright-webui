@@ -18,8 +18,18 @@ import { startCampaignKey, useStartCampaign } from "../../hooks/useStartCampaign
 import { campaignsKey } from "../../hooks/useCampaigns";
 import { resolveLaunchFailure } from "../../lib/launchFailure";
 import { LaunchFailureNotice } from "./LaunchFailureNotice";
+import { SwCampaignStartButton } from "./SwCampaignStartButton";
 
-export function CampaignStartButton({
+export function CampaignStartButton(props: {
+  campaign: Campaign;
+  project: Project | null | undefined;
+  strip?: boolean;
+}) {
+  // A 2.0 campaign is started through `sw`, not by setting its status.
+  return props.campaign.readOnly ? <SwCampaignStartButton {...props} /> : <StatusStartButton {...props} />;
+}
+
+function StatusStartButton({
   campaign,
   project,
   strip = false,

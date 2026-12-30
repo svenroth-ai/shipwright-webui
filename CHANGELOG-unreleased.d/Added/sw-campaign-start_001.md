@@ -1,0 +1,1 @@
+- Shipwright 2.0: a campaign has "Start campaign". One click starts `sw campaign` while the status export says no run works on it; while one does, the lane says "Run attached".

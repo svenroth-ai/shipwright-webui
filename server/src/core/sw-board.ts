@@ -14,6 +14,7 @@
 
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import type { Campaign, CampaignStep, CampaignStepStatus } from "./campaign-types.js";
+import { swCampaignRun, type SwCampaignLastRun, type SwClient } from "./sw-campaign.js";
 import { hasSwEntry, shipwrightVersionOf } from "./shipwright-version.js";
 import { getSharedSwBoardStore, type SwBoardStore } from "./sw-board-store.js";
 import type { SwCampaign, SwCampaignMember, SwChange, SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
@@ -109,6 +110,13 @@ function swTitle(change: { id: string; title?: unknown }): string {
 function activityMs(change: ExportedChange): number | undefined {
   const ms = typeof change.last_activity === "string" ? Date.parse(change.last_activity) : Number.NaN;
   return Number.isFinite(ms) ? ms : undefined;
+}
+
+/** When a change last moved: its last activity, or its delivery where the merge came later. */
+function movedMs(change: ExportedChange | undefined): number | undefined {
+  if (!change) return undefined;
+  const times = [activityMs(change), Date.parse(change.delivery?.date ?? "")].filter((ms): ms is number => Number.isFinite(ms));
+  return times.length > 0 ? Math.max(...times) : undefined;
 }
 
 function changeCard(project: SwProject, change: ExportedChange): SwTaskCard {
@@ -207,7 +215,19 @@ function memberFacts(
   };
 }
 
-function campaignView(campaign: SwCampaign, changes: Map<string, ExportedChange>, projectId: string): Campaign & { readOnly: true } {
+/** What the server itself knows of a campaign's runs (core/sw-campaign.ts). */
+export interface SwCampaignRuns {
+  client: SwClient;
+  last: (campaignId: string) => SwCampaignLastRun | null;
+}
+
+function campaignView(
+  campaign: SwCampaign,
+  changes: Map<string, ExportedChange>,
+  projectId: string,
+  runs: SwCampaignRuns,
+  readAt: string | undefined,
+): Campaign & { readOnly: true } {
   const delivered = new Set(campaign.changes.filter((m) => m.state === "delivered").map((m) => m.id));
   const steps: CampaignStep[] = campaign.changes.map((member) => ({
     id: member.id,
@@ -237,6 +257,11 @@ function campaignView(campaign: SwCampaign, changes: Map<string, ExportedChange>
     total: steps.length,
     nextPending: next ? { id: next.id, specPath: null } : null,
     readOnly: true,
+    ...swCampaignRun(campaign, runs.client, {
+      last: runs.last(campaign.id),
+      readAt,
+      activity: campaign.changes.map((member) => movedMs(changes.get(member.id))),
+    }),
   };
 }
 
@@ -253,7 +278,11 @@ export function swCardsFor(projects: SwProject[], reader: SwStatusReader): SwTas
 }
 
 /** Campaigns with a readable plan; an unreadable one is a card (`swTaskCards`). */
-export function swCampaigns(snapshot: SwSnapshot, projectId: string): Array<Campaign & { readOnly: true }> {
+export function swCampaigns(
+  snapshot: SwSnapshot,
+  projectId: string,
+  runs: SwCampaignRuns = { client: "claude", last: () => null },
+): Array<Campaign & { readOnly: true }> {
   const changes = new Map<string, ExportedChange>((snapshot.status?.changes ?? []).map((c) => [c.id, c]));
-  return (snapshot.status?.campaigns ?? []).filter((c) => !c.reason).map((c) => campaignView(c, changes, projectId));
+  return (snapshot.status?.campaigns ?? []).filter((c) => !c.reason).map((c) => campaignView(c, changes, projectId, runs, snapshot.readAt));
 }

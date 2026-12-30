@@ -209,11 +209,13 @@ describe("2.0 documents kept across restarts", () => {
   it("removes only its own file when a document leaves the list while its text is written", async () => {
     const store = createSwKeptStore(dir);
     let written: () => void = () => {};
+    let saved = false;
     const slow = {
       ...store,
       save: async (...a: Parameters<typeof store.save>) => {
         if (a[1][1] === "--document=change:old") await new Promise<void>((r) => (written = r));
         await store.save(...a);
+        if (a[1][1] === "--document=change:old") saved = true;
       },
     };
     let clock = 0;
@@ -229,8 +231,11 @@ describe("2.0 documents kept across restarts", () => {
     await documents.bundle("/p");
     await new Promise((r) => setTimeout(r, 30));
     written();
-    await new Promise((r) => setTimeout(r, 50));
-    expect(store.load("/p", ["show", "--document=change:old"])).toBeNull();
+    // The file is written first and removed after: both take as long as the disk takes.
+    await vi.waitFor(() => {
+      expect(saved).toBe(true);
+      expect(store.load("/p", ["show", "--document=change:old"])).toBeNull();
+    });
     expect(store.load("/p", ["grade", "--json"])).not.toBeNull();
     expect(store.load("/p", ["show", "--documents"])).not.toBeNull();
   });

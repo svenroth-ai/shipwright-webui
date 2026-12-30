@@ -157,6 +157,11 @@ export function CampaignLaneCard({
           {banner.text}
         </div>
       )}
+      {campaign.swNote && (
+        <div data-testid={`campaign-readiness-banner-${campaign.slug}`} data-tone="muted" className="text-[12px] text-[var(--color-muted)]">
+          {campaign.swNote}
+        </div>
+      )}
       <CampaignDagSteps
         campaign={campaign}
         project={project}
@@ -169,7 +174,7 @@ export function CampaignLaneCard({
           on its step's row; only a step missing from the list (or none left)
           keeps the button down here. */}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        {campaign.readOnly ? null : isDraft ? (
+        {campaign.readOnly || isDraft ? (
           <CampaignStartButton campaign={campaign} project={project} />
         ) : (
           <>
