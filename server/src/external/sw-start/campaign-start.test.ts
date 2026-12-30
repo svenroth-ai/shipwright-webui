@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { swCampaignRun, swCampaignRunFailure, swCampaignStartRefusal, swDefaultClient } from "../../core/sw-campaign.js";
+import { swCampaignLastRun, swCampaignRun, swCampaignStartRefusal, swDefaultClient } from "../../core/sw-campaign.js";
 import type { SwCampaign } from "../../core/sw-status-types.js";
 import { SW_CAMPAIGN_CHANGED } from "./campaign-start.js";
 import { createSwStartRouter } from "./routes.js";
@@ -16,18 +16,24 @@ const campaign = (over: Partial<SwCampaign> = {}): SwCampaign => ({
   id: "first", reason: null, run_active: false, changes: [member("a"), member("b", "waits")], ...over,
 });
 
-function setup(found: SwCampaign | null, run: { error?: string | null; unread?: string } = {}) {
-  const startRun = vi.fn(async (_request: { worktree: string; folder: string; args: string[] }) => ({ error: run.error ?? null }));
+const READ_AT = "2026-12-01T00:00:00.000Z";
+
+function setup(found: SwCampaign | null, run: { error?: string | null; unread?: string; dataDir?: string; leaves?: boolean } = {}) {
+  const startRun = vi.fn(async (request: { worktree: string; folder: string; args: string[] }) => {
+    if (run.leaves) mkdirSync(request.folder, { recursive: true });
+    return { error: run.error ?? null };
+  });
   const reader = {
     refresh: vi.fn(() => Promise.resolve()),
     read: () => ({
       status: run.unread ? undefined : { schema_version: 1, changes: [], campaigns: found ? [found] : [] },
       error: run.unread ?? null,
+      readAt: READ_AT,
     }),
   };
   const app = createSwStartRouter({
     getProjectById: () => ({ id: "p1", path: "/p", settings: { shipwrightVersion: "2.0" } }) as never,
-    hasEntry: () => true, dataDir: "/data", operatorGuard: (_c, next) => next(), busy: new Set(),
+    hasEntry: () => true, dataDir: run.dataDir ?? "/data", operatorGuard: (_c, next) => next(), busy: new Set(),
     campaigns: reader, startRun, settings: async () => ({ runtimeDefault: "codex" }) as never,
   });
   const post = (members: unknown = ["a", "b"], id = "first") =>
@@ -38,7 +44,7 @@ function setup(found: SwCampaign | null, run: { error?: string | null; unread?: 
 
 // @covers FR-01.01
 describe("Start campaign of a 2.0 project", () => {
-  it("starts one `sw campaign` in the main checkout, with the dialog's client, and reads afterwards only", async () => {
+  it("starts one `sw campaign` in the main checkout, with the dialog's client, and reads behind the answer", async () => {
     const { post, startRun, reader } = setup(campaign());
     expect((await post()).status).toBe(200);
     expect(startRun).toHaveBeenCalledTimes(1);
@@ -91,11 +97,31 @@ describe("Start campaign of a 2.0 project", () => {
     expect(swCampaignRun(found, "claude")).toEqual({});
   });
 
-  it.each(["startRun", "refresh"] as const)("releases the campaign when %s throws", async (which) => {
-    const { post, startRun, reader } = setup(campaign());
-    (which === "startRun" ? startRun : reader.refresh).mockRejectedValueOnce(new Error("invented"));
+  it("releases the campaign when startRun throws", async () => {
+    const { post, startRun } = setup(campaign());
+    startRun.mockRejectedValueOnce(new Error("invented"));
     expect((await post()).status).toBe(500);
     expect((await post()).status).toBe(200);
+  });
+
+  it("does not wait for the read, nor fail with it", async () => {
+    const { post, reader } = setup(campaign());
+    reader.refresh.mockReturnValueOnce(new Promise<void>(() => {})).mockRejectedValueOnce(new Error("invented"));
+    expect((await post()).status).toBe(200);
+    expect((await post()).status).toBe(200);
+  });
+
+  it("counts a run that is newer than the status and has not ended as running", async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "sw-campaign-"));
+    const { post, said, startRun } = setup(campaign(), { dataDir, leaves: true });
+    expect((await post()).status).toBe(200);
+    expect(await said(await post())).toEqual([409, "Campaign first is already running"]);
+    expect(startRun).toHaveBeenCalledTimes(1);
+    const last = swCampaignLastRun(path.join(dataDir, "sw-campaign-runs", "p1", "first"));
+    expect(swCampaignRun(campaign(), "claude", { last, readAt: READ_AT })).toEqual({ attachedRun: true });
+    // a status read after the start decides again
+    expect(swCampaignRun(campaign(), "claude", { last, readAt: "2999-01-01T00:00:00.000Z" })).toMatchObject({ swStartable: true });
+    rmSync(dataDir, { recursive: true, force: true });
   });
 
   it("refuses a second click while the first is being started", async () => {
@@ -108,7 +134,9 @@ describe("Start campaign of a 2.0 project", () => {
 
 // @covers FR-01.01
 describe("what the campaign view carries", () => {
-  const run = (over: Partial<SwCampaign>, failed: string | null = null) => swCampaignRun(campaign(over), "claude", () => failed);
+  const failed = (error: string) => ({ startedAt: 0, ended: { error, endedAt: "2026-12-02T00:00:00Z" } });
+  const run = (over: Partial<SwCampaign>, error: string | null = null, activity: number[] = []) =>
+    swCampaignRun(campaign(over), "claude", { last: error ? failed(error) : null, activity });
 
   it("offers a start only when the export says no run works and a member can be taken", () => {
     expect(run({})).toEqual({ swStartable: true, swClient: "claude" });
@@ -128,8 +156,12 @@ describe("what the campaign view carries", () => {
     expect(swCampaignStartRefusal(campaign({ run_active: null }), "claude")).toMatch(/--client claude$/);
   });
 
-  it("says why the last run failed, beside the control", () => {
-    expect(run({}, "The last run stopped: invented")).toEqual({ swStartable: true, swClient: "claude", swNote: "The last run stopped: invented" });
+  it("says why the last run failed until a member's change has moved", () => {
+    const note = { swStartable: true, swClient: "claude", swNote: "The last run stopped: invented" };
+    expect(run({}, "invented")).toEqual(note);
+    expect(run({}, "invented", [Date.parse("2026-12-01T00:00:00Z")])).toEqual(note);
+    expect(run({}, "invented", [Date.parse("2026-12-03T00:00:00Z")])).toEqual({ swStartable: true, swClient: "claude" });
+    expect(run({}, "Campaign first is already running")).toEqual({ swStartable: true, swClient: "claude" });
   });
 
   it("takes the client the New change dialog starts with", () => {
@@ -142,24 +174,27 @@ describe("what the campaign view carries", () => {
 
 // @covers FR-01.01
 describe("why the last campaign run failed", () => {
-  it("takes sw's reason, else the last line, and forgets it once a newer run works", () => {
+  it("takes sw's reason, else the table rows that carry a cause, else the exit code", () => {
     const runs = mkdtempSync(path.join(os.tmpdir(), "sw-campaign-"));
     const add = (stamp: string, log: string, code?: number) => {
       mkdirSync(path.join(runs, stamp));
       writeFileSync(path.join(runs, stamp, "output.log"), log);
       if (code !== undefined) writeFileSync(path.join(runs, stamp, "exit.json"), JSON.stringify({ code }));
     };
-    expect(swCampaignRunFailure(runs)).toBeNull();
-    add("1", '{"step":"stop","reason":"Campaign first is already running"}\n', 2);
-    expect(swCampaignRunFailure(runs)).toBe("The last run stopped: Campaign first is already running");
-    add("2", "first.json\n  b: under way | Which colour?\n\n", 2);
-    expect(swCampaignRunFailure(runs)).toBe("The last run stopped: b: under way | Which colour?");
-    add("3", "x".repeat(2000), 2);
-    expect(swCampaignRunFailure(runs)).toHaveLength("The last run stopped: ".length + 500);
-    add("4", "working\n");
-    expect(swCampaignRunFailure(runs)).toBeNull();
-    add("5", "done\n", 0);
-    expect(swCampaignRunFailure(runs)).toBeNull();
+    const said = () => swCampaignLastRun(runs)?.ended?.error;
+    expect(swCampaignLastRun(runs)).toBeNull();
+    add("1", '{"step":"stop","reason":"Plan is missing"}\n', 2);
+    expect(said()).toBe("Plan is missing");
+    add("2", "  z: noise | before the table\nfirst.json\r\n  a: under way | Which colour?\r\n  b: delivered\r\n  c: waits | Waiting for a\r\n  d: delivered\r\n", 2);
+    expect(said()).toBe("a: under way | Which colour?; c: waits | Waiting for a");
+    add("3", "first.json\n  a: delivered\n  b: delivered\n", 2);
+    expect(said()).toBe("The run ended with exit code 2.");
+    add("4", `first.json\n  a: under way | ${"x".repeat(2000)}\n`, 2);
+    expect(said()).toHaveLength(500);
+    add("5", "working\n");
+    expect(swCampaignLastRun(runs)?.ended).toBeNull();
+    add("6", "done\n", 0);
+    expect(said()).toBeNull();
     rmSync(runs, { recursive: true, force: true });
   });
 });

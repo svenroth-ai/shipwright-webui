@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { getConfig } from "../config.js";
 import { readGlobalSettings } from "./settings-reader.js";
-import { swNewestRun, swRunOutcome } from "./sw-last-run.js";
+import { swNewestRun, swRunOutcome, swRunStartedAt } from "./sw-last-run.js";
 import { createSwStartRun, type SwStartRun } from "./sw-runner.js";
 import type { SwCampaign, SwCampaignMember } from "./sw-status-types.js";
 import type { GlobalSettings } from "../types/settings.js";
@@ -59,20 +59,44 @@ export function swCampaignStartRefusal(campaign: SwCampaign, client: SwClient): 
   return takeable(campaign).length > 0 ? null : held(campaign);
 }
 
+/** The newest run this server started for a campaign. */
+export interface SwCampaignLastRun {
+  startedAt: number;
+  /** Null while it has left no exit record; `error` is null after an orderly end. */
+  ended: { error: string | null; endedAt: string | null } | null;
+}
+
+/** A run started after the status was read, and not ended: the status cannot show it yet. */
+export function swCampaignStarting(last: SwCampaignLastRun | null, readAt: string | undefined): boolean {
+  return Boolean(last && !last.ended && last.startedAt > Date.parse(readAt ?? ""));
+}
+
+/**
+ * Why the last run failed, while that still holds: no member's change has moved
+ * since it ended. "Already running" is never kept, the click has said it.
+ */
+function lastRunNote(last: SwCampaignLastRun | null, activity: Array<number | undefined>): string | null {
+  const { error, endedAt } = last?.ended ?? { error: null, endedAt: null };
+  if (!error || /^Campaign \S+ is already running$/.test(error)) return null;
+  const ended = Date.parse(endedAt ?? "");
+  return activity.some((time) => time !== undefined && time > ended) ? null : `The last run stopped: ${error}`;
+}
+
 /** What the campaign view shows of the run; an export without the field (an older core) shows nothing. */
 export function swCampaignRun(
   campaign: SwCampaign,
   client: SwClient,
-  lastFailure: () => string | null = () => null,
+  seen: { last?: SwCampaignLastRun | null; readAt?: string; activity?: Array<number | undefined> } = {},
 ): { attachedRun?: true; swStartable?: true; swClient?: SwClient; swNote?: string } {
+  const { last = null, readAt, activity = [] } = seen;
   if (delivered(campaign)) return {};
-  if (campaign.run_active === true) return { attachedRun: true };
+  if (campaign.run_active === true || swCampaignStarting(last, readAt)) return { attachedRun: true };
   if (campaign.run_active === null) return { swNote: swCampaignUnknown(campaign.id, client) };
   if (campaign.run_active !== false) return {};
-  const failed = lastFailure();
+  const note = lastRunNote(last, activity);
   return {
     ...(swCampaignStartRefusal(campaign, client) === null ? { swStartable: true as const, swClient: client } : {}),
-    ...(failed ? { swNote: failed } : {}),
+    ...(note ? { swNote: note } : {}),
   };
 }
 
@@ -81,11 +105,21 @@ export function swCampaignRunFolder(dataDir: string, projectId: string, campaign
   return path.join(dataDir, "sw-campaign-runs", path.basename(projectId), campaignId);
 }
 
-/** Why the newest run started here failed; null while it works, after an orderly end or before the first. */
-export function swCampaignRunFailure(runs: string): string | null {
+/** The rows with a cause (`id: state | cause`) of the table `sw campaign` ends with. */
+function causes(log: string): string {
+  const rows: string[] = [];
+  for (const line of log.trimEnd().split("\n").reverse()) {
+    const row = /^ {2}(\S+: [^|]+?)( \| .*)?$/.exec(line.trimEnd());
+    if (!row) break;
+    if (row[2]) rows.unshift(`${row[1]}${row[2]}`);
+  }
+  return rows.join("; ");
+}
+
+/** The newest run started here; null before the first. */
+export function swCampaignLastRun(runs: string): SwCampaignLastRun | null {
   const newest = swNewestRun(runs);
-  const outcome = newest ? swRunOutcome(path.join(runs, newest), true) : null;
-  return outcome?.error ? `The last run stopped: ${outcome.error}` : null;
+  return newest ? { startedAt: swRunStartedAt(newest), ended: swRunOutcome(path.join(runs, newest), causes) } : null;
 }
 
 export const savedSwSettings = (): Promise<GlobalSettings> =>
@@ -101,14 +135,14 @@ export function swDefaultClient(settings: GlobalSettings): SwClient {
   return settings.runtimeDefault === "codex" ? "codex" : "claude";
 }
 
-/** What a campaign view needs from this server: the client a run would use, and why the last one failed. */
+/** What a campaign view needs from this server: the client a run would use, and its newest run. */
 export async function swCampaignRuns(
   projectId: string,
   dataDir: string = getConfig().registryDir,
-): Promise<{ client: SwClient; failure: (campaignId: string) => string | null }> {
+): Promise<{ client: SwClient; last: (campaignId: string) => SwCampaignLastRun | null }> {
   return {
     client: swDefaultClient(await savedSwSettings()),
-    failure: (id) => (SW_CAMPAIGN_ID_RE.test(id) ? swCampaignRunFailure(swCampaignRunFolder(dataDir, projectId, id)) : null),
+    last: (id) => (SW_CAMPAIGN_ID_RE.test(id) ? swCampaignLastRun(swCampaignRunFolder(dataDir, projectId, id)) : null),
   };
 }
 

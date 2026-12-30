@@ -3,8 +3,8 @@
  * "Start campaign" of a Shipwright 2.0 project. The campaign is checked against
  * the kept snapshot: it must still have the members that were shown. No read is
  * waited for before the start; `sw` takes its own lock and refuses a second
- * driver in its words. After the start the status is read again, so the answer
- * follows what `sw` then reports.
+ * driver in its words. The answer comes right after the run's settle window; the
+ * status is read again behind it, and until then the run folder says it runs.
  */
 import type { Hono, MiddlewareHandler } from "hono";
 
@@ -15,7 +15,9 @@ import {
   runSwCampaign,
   savedSwSettings,
   SW_CAMPAIGN_ID_RE,
+  swCampaignLastRun,
   swCampaignRunFolder,
+  swCampaignStarting,
   swCampaignStartRefusal,
   swDefaultClient,
 } from "../../core/sw-campaign.js";
@@ -53,7 +55,7 @@ export function registerSwCampaignStart(app: Hono, guard: MiddlewareHandler, run
     running.add(key);
     try {
       const reader = deps.campaigns ?? getSharedSwStatusReader();
-      const { status, error: unread } = reader.read(project.path);
+      const { status, error: unread, readAt } = reader.read(project.path);
       if (!status) return c.json({ error: `Shipwright 2.0 status could not be read: ${unread ?? "no answer yet"}` }, 409);
       const campaign = status.campaigns?.find((one) => one.id === campaignId);
       if (!campaign || !sameMembers(body?.members, campaign.changes.map((m) => m.id))) {
@@ -64,8 +66,9 @@ export function registerSwCampaignStart(app: Hono, guard: MiddlewareHandler, run
       if (refused) return c.json({ error: refused }, 409);
 
       const runs = swCampaignRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, campaignId);
+      if (swCampaignStarting(swCampaignLastRun(runs), readAt)) return c.json({ error: `Campaign ${campaignId} is already running` }, 409);
       const { error } = await runSwCampaign(project.path, runs, campaignId, client, deps);
-      await reader.refresh(project.path);
+      void reader.refresh(project.path).catch(() => {});
       return error ? c.json({ error }, 409) : c.json({ campaignId });
     } finally {
       running.delete(key);

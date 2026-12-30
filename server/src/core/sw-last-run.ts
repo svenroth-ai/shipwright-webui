@@ -58,9 +58,9 @@ function tail(file: string): string {
 
 /**
  * Why the run in this folder failed; null while it works, after an orderly end or when nothing is known.
- * `lastWords`: without a report line, the last line of the log says it (`sw campaign` ends with a table).
+ * `fromLog`: what else the log says when there is no report line (`sw campaign` ends with a table).
  */
-export function swRunOutcome(folder: string, lastWords = false): { error: string | null; endedAt: string | null } | null {
+export function swRunOutcome(folder: string, fromLog?: (log: string) => string): { error: string | null; endedAt: string | null } | null {
   let ended: { code?: number | null; error?: string; endedAt?: string };
   try {
     ended = JSON.parse(readFileSync(path.join(folder, SW_RUN_EXIT), "utf-8")) as typeof ended;
@@ -72,7 +72,7 @@ export function swRunOutcome(folder: string, lastWords = false): { error: string
   let reason = swCleanText(ended.error ?? "");
   try {
     const log = tail(path.join(folder, SW_RUN_LOG));
-    reason ||= swReportedReason(log) ?? (lastWords ? swCleanText(log.trimEnd().split("\n").pop() ?? "") : "");
+    reason ||= swReportedReason(log) ?? swCleanText(fromLog?.(log) ?? "");
   } catch {
     // no log: the exit code says it
   }
@@ -80,18 +80,18 @@ export function swRunOutcome(folder: string, lastWords = false): { error: string
 }
 
 /** The start of a run from its folder name (core/sw-start.ts), else NaN. */
-function startedAt(stamp: string): number {
+export function swRunStartedAt(stamp: string): number {
   return Date.parse(stamp.replace(/T(\d\d)-(\d\d)-(\d\d)-(\d{3})Z$/, "T$1:$2:$3.$4Z"));
 }
 
 /** A run whose runner was killed leaves no `exit.json`; its log was last written when it still worked. */
 function withoutResult(folder: string, stamp: string, stepTimes: Array<string | undefined>, now: number): string | null {
-  if (!(now - startedAt(stamp) > SW_RUN_GRACE_MS)) return null;
+  if (!(now - swRunStartedAt(stamp) > SW_RUN_GRACE_MS)) return null;
   let written: number;
   try {
     written = statSync(path.join(folder, SW_RUN_LOG)).mtimeMs;
   } catch {
-    written = startedAt(stamp);
+    written = swRunStartedAt(stamp);
   }
   const movedOn = stepTimes.some((time) => Date.parse(time ?? "") > written + 60_000);
   return movedOn ? null : "The last run ended without a result.";
