@@ -46,7 +46,7 @@ test.describe("Assistant item actions (assistant-sessions WU 14D)", () => {
     test.use({ viewport: { width: 375, height: 812 } });
 
     // @covers FR-01.71
-    test("the Inbox row and the assistant page row offer Approve, Decline and Discuss behind three dots", async ({ page }) => {
+    test("the Inbox menu and assistant full detail both offer Approve, Decline and Discuss", async ({ page }) => {
       removeLeadsPath(LEADS_ROOT);
       writeState();
       await page.goto("/inbox");
@@ -55,8 +55,9 @@ test.describe("Assistant item actions (assistant-sessions WU 14D)", () => {
       await expectThreeVisible(page, "inbox-row-item-1-menu");
       await page.goto("/org/assistants/planner");
       await expect(page.getByTestId("assistant-waiting").getByTestId("inbox-assistant-item-item-1")).toBeVisible();
-      await page.getByTestId("inbox-row-item-1-more").click();
-      await expectThreeVisible(page, "inbox-row-item-1-menu");
+      await expect(page.getByTestId("inbox-assistant-item-actions-item-1-approve")).toHaveCount(0);
+      await page.getByTestId("inbox-assistant-item-title-item-1").click();
+      await expectThreeVisible(page, "inbox-assistant-item-detail-actions-item-1");
     });
   });
 
