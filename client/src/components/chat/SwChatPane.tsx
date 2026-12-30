@@ -70,7 +70,7 @@ function SwEntry({ entry, client, taskId }: { entry: SwQuestionInboxItem; client
 
   // A stop that only needs resuming is the header's "Resume"; an entry without an action cannot be answered.
   if (!action || action.type === "resume") {
-    // Not the Inbox's sentence about resuming: the header's "Resume" here also starts the run.
+    // The reason alone: "Resume" is in the header of this page.
     const text = action ? `Stopped: ${action.question}` : plain(entry.text);
     return <div className="chat-notice-line" data-level="warn" data-testid="sw-chat-stop">{text}</div>;
   }
