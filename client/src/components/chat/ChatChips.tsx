@@ -9,11 +9,19 @@ import { Check } from "lucide-react";
 
 import { useChatAppearanceValue } from "../../hooks/useChatAppearance";
 import { menuLayer } from "../../lib/menuLayer";
-import type { ChatMeta, ChatMode } from "../../types/chatWire";
+import type { AssistantOptions, ChatMeta, ChatMode } from "../../types/chatWire";
 import { MODE_OPTIONS, hasLiveProcess, modeLabel, modeShort, modelChecked, modelOptionLabel, modelOptions, modelShort, pillLabel, pillModel } from "./chatModelMode";
+
+export interface ManagedChatChoices {
+  models: string[];
+  modes: AssistantOptions["mode"][];
+  selection: AssistantOptions;
+  onChange: (selection: AssistantOptions) => void;
+}
 
 interface Props {
   meta: ChatMeta | null;
+  managed?: ManagedChatChoices;
   /** Both are disabled: a turn runs, the chat is starting, or the snapshot is not there yet. */
   disabled: boolean;
   /** `null` = back to the default model (only before a process exists). */
@@ -21,11 +29,14 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
-  const model = meta?.model ?? null;
+export function ChatChips({ meta, managed, disabled, onModel, onMode }: Props) {
+  const model = managed?.selection.model ?? meta?.model ?? null;
   const mode = meta?.mode ?? null;
   const live = hasLiveProcess(meta);
-  const options = modelOptions(meta?.models);
+  const options = managed ? managed.models.map(value => ({value, label:pillLabel(value,undefined)})) : modelOptions(meta?.models);
+  const managedModes = managed?.modes.map(value => ({value,label:value==="plan"?"Plan mode":"Discuss only",short:value==="plan"?"Plan":"Discuss",hint:value==="plan"?"Work through a plan. Tools remain disabled.":"Discuss ideas. Tools remain disabled."}));
+  const modeOptions = managedModes ?? MODE_OPTIONS;
+  const modeText = managedModes?.find(o=>o.value===managed?.selection.mode);
   const pill = pillLabel(model, meta?.models);
   const appearance = useChatAppearanceValue(); // the menus sit outside the card: they carry the attribute themselves (E-3)
   return (
@@ -39,7 +50,7 @@ export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
         <DropdownMenu.Portal container={menuLayer()}>
           <DropdownMenu.Content className="chat-menu" data-chat-appearance={appearance} side="top" align="start" sideOffset={6} collisionPadding={8} data-testid="chat-menu-model">
             {options.map((o) => (
-              <DropdownMenu.Item key={o.value ?? "default"} className="chat-menu-item" disabled={o.value === null && live} onSelect={() => onModel(o.value)} data-testid="chat-menu-model-item">
+              <DropdownMenu.Item key={o.value ?? "default"} className="chat-menu-item" disabled={o.value === null && live} onSelect={() => { if(managed && o.value) managed.onChange({...managed.selection,model:o.value}); else if(!managed) onModel(o.value); }} data-testid="chat-menu-model-item">
                 <span className="chat-menu-check">{modelChecked(model, o, options) && <Check size={14} aria-hidden="true" />}</span>
                 <span><span className="chat-menu-label" data-testid="chat-menu-model-name">{modelOptionLabel(o, meta?.models)}</span>{o.value === null && live && <span className="chat-menu-hint">Only before Claude has started</span>}</span>
               </DropdownMenu.Item>
@@ -49,15 +60,15 @@ export function ChatChips({ meta, disabled, onModel, onMode }: Props) {
       </DropdownMenu.Root>
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
-          <button type="button" className="chat-chip" disabled={disabled} aria-label={`Permission mode: ${modeLabel(mode)}`} data-testid="chat-chip-mode">
-            <span className="chat-chip-full">{modeLabel(mode)}</span><span className="chat-chip-short" aria-hidden="true">{modeShort(mode)}</span>
+          <button type="button" className="chat-chip" disabled={disabled} aria-label={`Permission mode: ${modeText?.label ?? modeLabel(mode)}`} data-testid="chat-chip-mode">
+            <span className="chat-chip-full">{modeText?.label ?? modeLabel(mode)}</span><span className="chat-chip-short" aria-hidden="true">{modeText?.short ?? modeShort(mode)}</span>
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={menuLayer()}>
           <DropdownMenu.Content className="chat-menu" data-chat-appearance={appearance} side="top" align="start" sideOffset={6} collisionPadding={8} data-testid="chat-menu-mode">
-            {MODE_OPTIONS.map((o) => (
-              <DropdownMenu.Item key={o.value} className="chat-menu-item" onSelect={() => onMode(o.value)} data-testid="chat-menu-mode-item">
-                <span className="chat-menu-check">{(mode ?? "default") === o.value && <Check size={14} aria-hidden="true" />}</span>
+            {modeOptions.map((o) => (
+              <DropdownMenu.Item key={o.value} className="chat-menu-item" onSelect={() => { if(managed && (o.value==="dontAsk"||o.value==="plan")) managed.onChange({...managed.selection,mode:o.value}); else if(!managed && o.value!=="dontAsk") onMode(o.value); }} data-testid="chat-menu-mode-item">
+                <span className="chat-menu-check">{(managed?.selection.mode ?? mode ?? "default") === o.value && <Check size={14} aria-hidden="true" />}</span>
                 <span><span className="chat-menu-label">{o.label}</span><span className="chat-menu-hint">{o.hint}</span></span>
               </DropdownMenu.Item>
             ))}

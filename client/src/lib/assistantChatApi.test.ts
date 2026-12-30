@@ -1,7 +1,34 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { archiveAssistantChat, assignAssistantWork, assistantChatId, listAssistantChats, listAssistantWork, previewAssistantChatOutput, readAssistantChat, recoverAssistantChat, refreshAssistantChat, renameAssistantChat, saveAssistantChatContext } from "./assistantChatApi";
+import { readAssistantChatOptions, archiveAssistantChat, assignAssistantWork, assistantChatId, listAssistantChats, listAssistantWork, previewAssistantChatOutput, readAssistantChat, recoverAssistantChat, refreshAssistantChat, renameAssistantChat, saveAssistantChatContext } from "./assistantChatApi";
 
 afterEach(()=>vi.unstubAllGlobals());
+describe("managed assistant options",()=>{
+  const model="claude-sonnet-5-6";
+  const valid={models:[model,"claude-opus-5-6","claude-haiku-5-5"],modes:["dontAsk","plan"],defaultModel:model,defaultMode:"dontAsk"};
+  // @covers FR-01.88
+  it("reads the current assistant policy without caching or duplicating choices",async()=>{
+    const fetcher=vi.fn(async()=>Response.json({...valid,models:[...valid.models,model],modes:[...valid.modes,"plan"]}));
+    vi.stubGlobal("fetch",fetcher);
+    await expect(readAssistantChatOptions("design/team")).resolves.toEqual(valid);
+    expect(fetcher).toHaveBeenCalledWith("/api/org/assistant-chats/options/design%2Fteam",{cache:"no-store"});
+  });
+  // @covers FR-01.88
+  it("distinguishes absent feature support from a failed policy lookup",async()=>{
+    vi.stubGlobal("fetch",vi.fn()
+      .mockResolvedValueOnce(new Response(null,{status:404}))
+      .mockResolvedValueOnce(Response.json({error:"assistant_chat_options_unsupported"},{status:503}))
+      .mockResolvedValueOnce(Response.json({error:"assistant_options_unavailable"},{status:503})));
+    await expect(readAssistantChatOptions("ux")).resolves.toBeNull();
+    await expect(readAssistantChatOptions("ux")).resolves.toBeNull();
+    await expect(readAssistantChatOptions("ux")).rejects.toMatchObject({code:"assistant_options_unavailable"});
+  });
+  // @covers FR-01.88
+  it.each([{models:[]},{models:[model,"--extra"]},{modes:["dontAsk","auto"]},{defaultModel:"unlisted"},{defaultMode:"plan"},{modes:["plan"]}])("rejects a malformed menu %j",async invalid=>{
+    vi.stubGlobal("fetch",vi.fn(async()=>Response.json({...valid,...invalid})));
+    await expect(readAssistantChatOptions("ux")).rejects.toThrow("Invalid assistant chat options");
+  });
+});
+
 describe("scoped assistant conversation API",()=>{
   it("uses guarded POST with exact revision and scope for every browser action",async()=>{
     const fetcher=vi.fn(async()=>new Response(JSON.stringify({ok:true})));

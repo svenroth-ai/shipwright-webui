@@ -7,7 +7,7 @@
 import { assistantChatId } from "../../lib/assistantChatApi";
 import { useEffect, useRef, useState } from "react";
 
-import { CHAT_INBOUND_FRAME_BYTES, type ChatClientFrame } from "../../types/chatWire";
+import { CHAT_INBOUND_FRAME_BYTES, type ChatClientFrame, type AssistantOptions } from "../../types/chatWire";
 import { endText, errorText, errorTextWith } from "../../lib/chatRefusalText";
 import { CLOSING_END_REASONS, NOT_SENT_CONNECTED_TEXT, NOT_SENT_TEXT, useArmedSend } from "./useArmedSend";
 import type { useChatDraft, DraftSnapshot } from "./useChatDraft";
@@ -49,16 +49,20 @@ interface Args {
   afterTerminal?: boolean;
   creator?: boolean;
   managed?: boolean;
+  assistantOptions?: AssistantOptions;
+  onManagedRefusal?: () => void;
   onCreatorSent?: () => void;
-  onCreatorSubmitted?: (text: string, clientId: string) => void;
-  creatorRecovery?: { text: string; clientId: string };
+  onCreatorSubmitted?: (text: string, clientId: string, assistantOptions?:AssistantOptions) => void;
+  creatorRecovery?: { text: string; clientId: string; assistantOptions?:AssistantOptions };
 }
 
-export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, managed, onCreatorSent, onCreatorSubmitted, creatorRecovery }: Args) {
-  const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(null);
+interface Submission { clientId:string; submitted:DraftSnapshot; assistantOptions?:AssistantOptions; retry?:boolean }
+
+export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, managed, assistantOptions, onManagedRefusal, onCreatorSent, onCreatorSubmitted, creatorRecovery }: Args) {
+  const [pending, setPending] = useState<Submission | null>(null);
   // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).
-  const [unconfirmed, setUnconfirmed] = useState<{ clientId: string; submitted: DraftSnapshot } | null>(() =>
-    creatorRecovery ? { clientId: creatorRecovery.clientId, submitted: { text: creatorRecovery.text, keys: [] } } : null);
+  const [unconfirmed, setUnconfirmed] = useState<Submission | null>(() =>
+    creatorRecovery ? { clientId: creatorRecovery.clientId, submitted: { text: creatorRecovery.text, keys: [] }, assistantOptions:creatorRecovery.assistantOptions } : null);
   const [problem, setProblem] = useState<ChatProblem | null>(() => creatorRecovery ? { lost: true, text: LOST_TEXT } : null);
   const everConnected = useRef(false);
   const [endedNote, setEndedNote] = useState<string | null>(null);
@@ -95,7 +99,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     draft.consume(unconfirmed.submitted);
     onCreatorSent?.();
     setUnconfirmed(null);
-    setProblem((p) => (p?.lost ? null : p));
+    setProblem((p) => (managed || p?.lost ? null : p));
   }, [items, unconfirmed, draft]);
 
   // An error frame: shown in words, never kept as state of the conversation (E-3, E-4, E-11).
@@ -116,6 +120,19 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
       setProblem(null);
       return;
     }
+    // A refused retry does not resolve the original send. A matching user item
+    // or the runtime's definitive choice refusal takes precedence.
+    if (managed && lost && items.some(i=>i.kind==="user" && i.clientId===lost.clientId)) return;
+    if (managed && lost && err.code !== "assistant_options_refused" && err.code !== "session_ended" &&
+        (lost.retry || lost===unconfirmed)) {
+      setUnconfirmed(lost);
+      setPending(null);
+      setProblem({ text:errorTextWith(err.code,err.message) });
+      return;
+    }
+    if (managed && lost && err.code === "session_ended") {
+      setUnconfirmed(lost); setPending(null); setProblem({lost:true,text:LOST_TEXT}); return;
+    }
     // Only the refusal of THIS send ends it; an error from a card action or another tab's send leaves it pending (C-1).
     if (err.clientId !== undefined && err.clientId === pending?.clientId) setPending(null); // the send failed: the draft is still there
     if (err.clientId === undefined && SEND_PARSE_ERRORS.has(err.code) && pending) { // refused before the id could be read (D-2): the id is kept, a late acceptance is still reconciled (F-2)
@@ -123,6 +140,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
       setPending(null);
     }
     if (err.clientId !== undefined && err.clientId === unconfirmed?.clientId) setUnconfirmed(null);
+    if (managed && lost && err.code === "assistant_options_refused" && err.clientId === lost.clientId) { onCreatorSent?.(); onManagedRefusal?.(); }
     setProblem({ text: err.code === "session_maybe_live_elsewhere" && afterTerminal ? AFTER_TERMINAL_TEXT : errorTextWith(err.code, err.message), stopTerminal: err.code === "terminal_session_running", openTerminal: err.code === "folder_not_trusted" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per error frame (nonce); pending / unconfirmed are read as they are then
   }, [state.lastError, onUnsupported]);
@@ -154,7 +172,9 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
 
   // The draft is exactly what an unconfirmed send submitted: sending it again reuses that send's id, so the server can drop a duplicate (D-1).
   const sentKeys = draft.attachments.filter((a) => a.path !== null).map((a) => a.key).join();
-  const unchanged = unconfirmed !== null && draft.text === unconfirmed.submitted.text && sentKeys === unconfirmed.submitted.keys.join();
+  // Managed retries compare the transmitted text. Surrounding whitespace never reaches the server.
+  const unchanged = unconfirmed !== null && sentKeys === unconfirmed.submitted.keys.join() &&
+    (managed ? draft.text.trim() === unconfirmed.submitted.text.trim() : draft.text === unconfirmed.submitted.text);
   // The server may still be receiving the unconfirmed message while a chat starts or a turn runs: wait instead of inviting a duplicate.
   const holdUnconfirmed = unchanged && (status === "starting" || status === "running");
 
@@ -162,7 +182,8 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
   /** One frame out. False only when the socket did not take it. */
   const transmit = (clientId: string): boolean => {
     const paths = draft.paths();
-    const frame: ChatClientFrame = { type: "send", text: draft.text.trim(), clientId, ...(paths.length > 0 ? { images: paths } : {}) };
+    const options = unchanged && unconfirmed ? unconfirmed.assistantOptions : assistantOptions;
+    const frame: ChatClientFrame = { type: "send", text: draft.text.trim(), clientId, ...(paths.length > 0 ? { images: paths } : {}), ...(managed && options ? {assistantOptions:options} : {}) };
     if (new TextEncoder().encode(JSON.stringify(frame)).length > CHAT_INBOUND_FRAME_BYTES) { // the server would refuse it unread: say so here, send nothing (D-2)
       setProblem({ text: errorText("frame_too_large") });
       return true;
@@ -171,8 +192,8 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     setProblem(null);
     setUnconfirmed(null);
     setEndedNote(null);
-    if (creator) onCreatorSubmitted?.(draft.text, clientId);
-    setPending({ clientId, submitted: draft.snapshot() });
+    if (creator) onCreatorSubmitted?.(draft.text, clientId, options);
+    setPending({ clientId, submitted: draft.snapshot(), assistantOptions:options, retry:managed && unchanged });
     return true;
   };
 
@@ -217,5 +238,6 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when readiness or what it compares against changes
   }, [sendable, items, draft.text, draft.uploading, taskId]);
 
-  return { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed: unconfirmed !== null, waiting: armed.waiting, cancelWaiting: armed.drop, problem, setProblem, endedNote, setEndedNote, act, send };
+  const managedSubmission = managed ? pending ?? (unchanged ? unconfirmed : null) : null;
+  return { managedSubmission, connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed: unconfirmed !== null, waiting: armed.waiting, cancelWaiting: armed.drop, problem, setProblem, endedNote, setEndedNote, act, send };
 }

@@ -2475,6 +2475,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 
 ### FR-01.88 Direct assistant conversations
 
+- (E) Given assistant conversations exist, when the operator switches from Recent to Assistants, then each assistant expands to show its own conversations and an explicit New conversation action. Opening a profile chat resumes its only saved conversation or offers the grouped choice without creating an empty conversation. The conversation header links to that assistant's profile. When the backend advertises verified models and tool-free permission choices, the shared composer offers only those choices; each managed message carries the selected pair, rechecked before launch. Confirmed model refusal preserves the draft, and an uncertain send retains its original choice and identity.
+
 - (E) Given Leadwright is configured, when the operator opens Chat or an assistant's chat control, then the assistant's available conversations can be chosen or resumed without creating a board task from discussion.
 - (E) Given a saved conversation and an authorized context, when the operator sends a message and reconnects, then the current turn is admitted once, prior dialogue remains available and changed guidance requires explicit refresh.
 - (E) Given an authorized recipient, when the operator confirms the exact assignment brief, then the existing work and approval flow provides the result in the originating conversation and one corresponding Board entry.
