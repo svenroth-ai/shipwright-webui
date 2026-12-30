@@ -95,7 +95,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
         return route.fallback();
       });
       await page.goto("/org/assistants/planner");
-      await page.getByRole("radio",{name:"Learning",exact:true}).click();
+      await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
       await page.locator("summary").filter({hasText:"Improve using this learning"}).click();
       await page.getByRole("button", { name: "Improve skill" }).click();
       const dialog = page.getByTestId("skill-evolution");

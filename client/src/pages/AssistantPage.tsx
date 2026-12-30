@@ -143,7 +143,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
     </>;
   return <>
     <SegmentedControl label="Assistant sections" className="org-section-tabs" value={tab} onChange={setTab}
-      options={[{value:"overview",label:"Overview"},{value:"process",label:"Process"},{value:"learning",label:<>{"Learning"}{pendingLearnings > 0 && <span className="assistant-tab-count" aria-hidden="true">{pendingLearnings}</span>}</>},{value:"settings",label:"Settings"}]} />
+      options={[{value:"overview",label:"Overview"},{value:"process",label:"Process"},{value:"learning",accessibleName:pendingLearnings ? "Learning ("+pendingLearnings+" new)" : "Learning",label:<span className="assistant-learning-tab">Learning{pendingLearnings > 0 && <span className="assistant-tab-count" aria-label={pendingLearnings + " new learnings"}>{pendingLearnings}</span>}</span>},{value:"settings",label:"Settings"}]} />
     <div hidden={tab !== "overview"} className="assistant-section-body assistant-profile-section studio-panel">
       <AssistantWaiting id={view.id} studioFallback={fallback} />
       <div className="studio-overview-grid assistant-columns">

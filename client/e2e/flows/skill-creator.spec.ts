@@ -68,6 +68,7 @@ for (const [width, height, touch] of sizes) {
       let firstRead = true;
       await page.route("**/api/org/skill-creator", async route => {
         const q = route.request().postDataJSON();
+        if (q.action === "listDrafts") return route.fulfill({status:503,json:{error:"creator_drafts_unsupported"}});
         if (q.action === "read" && firstRead) { firstRead = false; await initialRead; }
         if (q.action === "library") return route.fulfill({json:{skills:[{name:"WritingGuide",references:["references/Style.md","references/DesignAccessibilityAndResponsiveValidationGuidelines.md"]}]}});
         if (q.action === "documents") return route.fulfill({ json:{ documents:["ux-guide"] } });
@@ -346,7 +347,7 @@ for (const [width, height, touch] of sizes) {
         await route.fulfill({json:{...draft(),...(request.action === "activate" ? {archivedLines:[1]} : {})}});
       });
       await page.goto("/org/assistants/planner");
-      await page.getByRole("radio",{name:"Learning",exact:true}).click();
+      await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
       const status = page.getByTestId("assistant-observation-sources");
       await status.locator(":scope > summary").click();
       await expect(status.getByText("Last scheduled session could not start")).toBeVisible();
@@ -361,7 +362,7 @@ for (const [width, height, touch] of sizes) {
       await status.getByRole("button", { name: "Refresh sources" }).click();
       await expect(status.getByText("Last scheduled session started")).toBeVisible();
 
-      await page.getByRole("radio", {name:"Learning",exact:true}).click();
+      await page.getByRole("radio", {name:/^Learning(?: \(\d+ new\))?$/}).click();
       await page.locator(".assistant-confirmed-detail > summary").click();
       const learningSection = page.getByTestId("assistant-learned");
       await expect(learningSection.getByTestId("assistant-learned-line-1")).toBeVisible();
@@ -443,7 +444,7 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByTestId("assistant-job-summary").getByText(plan.intent,{exact:true})).toBeVisible();
       await page.getByRole("button", { name: "View skill", exact: true }).click();
       await expect(page.getByTestId("assistant-skill-overview").getByText(plan.intent,{exact:true})).toBeVisible();
-      await page.getByRole("radio", { name: "Learning", exact: true }).click();
+      await page.getByRole("radio", { name:/^Learning(?: \(\d+ new\))?$/ }).click();
       await expect(learningSection.getByRole("button",{name:"Resume skill conversation"})).toHaveCount(0);
       expect(submitted.at(-1)).toEqual({ action: "activate", revision: 3, assistantRevision: 1 });
       await expect.poll(() => reconciliations).toBeGreaterThan(0);

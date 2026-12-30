@@ -100,7 +100,7 @@ Use Team to switch between the chart and list. A chart card shows measured curre
 
 On an assistant, Overview highlights a waiting decision or an active assigned Board task first. Review an output to see the complete item before deciding. Current tasks list tasks actually claimed by or explicitly assigned to that assistant, and link to their original Board detail. The assistant's purpose, recent conversations, pending learnings and confirmed personal learnings are available below. A failed read offers retry. Select Activity history for runs, messages and completed work.
 
-Process shows the recorded steps, next owner and review details. Use Version history to inspect an earlier version and Configure process to change the planned steps or required reviews. Learning places the next proposal first. Select its suggested destination or Edit to change wording and destination before confirming. Confirmed personal learnings, including reviewed learnings not yet incorporated into the active skill, are listed in the skill improvement detail. The archive shows incorporated learnings separately. Observation holds learning focus, allowed sessions and projects, recovery and status.
+Process shows the recorded steps, next owner and review details. Use Version history to inspect an earlier version and Configure process to change the planned steps or required reviews. Learning opens one proposal at a time. Use the previous and next arrows to review the proposals, and Source and details to inspect its evidence and priority. Select Apply learning to or Edit to change wording and destination before confirming. Confirmed personal learnings, including reviewed learnings not yet incorporated into the active skill, are listed in the skill improvement detail. The archive shows incorporated learnings separately. Observation holds learning focus, allowed sessions and projects, recovery and status.
 
 Settings and Shared settings use the same grouped navigation as Command Center Settings. On a phone, the header back arrow returns from a detail to its settings list. Open Skill details for advanced skill controls, or View skill from Overview. Shared settings offers the profile, working practices, decisions and the organization's readable files. All existing editor and review safeguards apply.
 
@@ -616,7 +616,7 @@ confirmed together. If a product context was edited before a pending learning co
 
 ## Create an assistant in conversation
 
-Choose **Assistant Creator** in Chat or when creating an assistant in Org.
+Start a fresh conversation through **Create a new skill** in Org > New assistant, or open **Chat > Assistants > Assistant Creator > New conversation**. Resume saved Creator conversations directly in Chat > Assistants > Assistant Creator.
 Each new conversation has its own saved draft; choose a saved conversation
 to resume. Existing skill creator drafts remain available. Discuss the
 role, purpose, context and expected work with Claude. Review and edit the

@@ -75,7 +75,7 @@ for (const [width, height, touch] of sizes) {
       });
       await page.goto("/org/assistants/planner");
       await page.getByRole("radio", {name:"Settings",exact:true}).click();
-      await page.getByRole("radio",{name:"Learning",exact:true}).click();
+      await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
       const access = page.getByTestId("assistant-observation-access");
       const captureNarrow = async (action: Locator, name: string) => {
         if (width !== 390) return;
@@ -232,7 +232,7 @@ for (const [width, height, touch] of sizes) {
         return route.fallback();
       });
       await page.goto("/org/assistants/planner");
-      await page.getByRole("radio",{name:"Learning",exact:true}).click();
+      await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
       await expect(page.getByText("Learn how I review release notes.")).toBeVisible();
       await page.getByTestId("edit-focus").click();
       await expect(page.getByText(/Estimated cap of/)).toBeVisible();
@@ -247,7 +247,7 @@ for (const [width, height, touch] of sizes) {
       await page.screenshot({ path: info.outputPath("focus.png"), animations: "disabled" });
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
       expect(saves).toEqual([]);
-      await page.getByRole("radio",{name:"Learning",exact:true}).click();
+      await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
       await page.getByTestId("edit-focus").click();
       await expect(page.getByLabel("New focus")).toHaveValue("Learn how I review release notes.");
       await page.route("**/api/org/leads/planner/refine-focus", route => route.fulfill({ status: 503, json: { error: "refinement_unavailable" } }), { times: 1 });
@@ -257,7 +257,7 @@ for (const [width, height, touch] of sizes) {
       await page.getByTestId("assistant-edit-save").click();
       await expect.poll(() => saves).toEqual([{ rev: 1, change: { watcherFocus: "Review customer benefits." } }]);
       expect(calls).toBe(2);
-      await page.getByRole("radio",{name:"Learning",exact:true}).click();
+      await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
       await page.getByTestId("edit-focus").click();
       calls = 0;
       await page.getByRole("button", { name: "Help me refine" }).click();
@@ -332,7 +332,7 @@ for (const [width, height, touch] of sizes) {
         await expect(section.locator(".studio-well, .org-card").first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
       }
       await expect(page.getByTestId("assistant-messages-error")).toHaveCount(0);
-      await page.getByRole("radio", {name:"Learning",exact:true}).click();
+      await page.getByRole("radio", {name:/^Learning(?: \(\d+ new\))?$/}).click();
       await page.locator(".assistant-confirmed-detail > summary").click();
       await expect(page.getByTestId("assistant-learned-empty")).toBeVisible();
       await page.getByTestId("assistant-observation-sources").locator(":scope > summary").click();

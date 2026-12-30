@@ -46,7 +46,7 @@ function recordPointer(s: SourceRef): { form: "rejected" | "decision"; pointer: 
   return null;
 }
 
-export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOriginal, compactLearning = false }: { rowKey: string; entry: ProposedDecisionEntry; labelId: string; showOriginal?: boolean; compactLearning?: boolean; /** Replaces the proposed line (the line editor). */ lineSlot?: ReactNode }) {
+export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOriginal, compactLearning = false, profileReview = false, destinationSlot, secondaryAction }: { rowKey: string; entry: ProposedDecisionEntry; labelId: string; showOriginal?: boolean; compactLearning?: boolean; profileReview?: boolean; destinationSlot?: ReactNode; secondaryAction?: ReactNode; /** Replaces the proposed line (the line editor). */ lineSlot?: ReactNode }) {
   const view = buildEntryView(entry.block, entry.evidence);
   const quotesId = `${labelId}-quotes`;
   const record = recordPointer(view.source);
@@ -66,6 +66,7 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
             <dd data-testid={`org-decisions-proposed-beat-${rowKey}`}>{view.beat}</dd>
           </>
         )}
+        {profileReview && label && <><dt>Priority</dt><dd>{label.importance}/5</dd></>}
         {label?.pinned && <><dt>Pinned</dt><dd>Yes</dd></>}
         {label?.replaces && <><dt>Replaces</dt><dd>{label.replaces}</dd></>}
         <dt>Evidence</dt>
@@ -104,7 +105,7 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
           ) : <p role="alert" className="org-meta">This review request is missing valid review text or an observation quote.</p>}
         </div>
       ) : lineSlot ?? (view.fenced ? (view.proposedLine === "" ? null : learning ? (
-        <LearningLabelView ruleFirst compactMeta={compactLearning} line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
+        <LearningLabelView ruleFirst compactMeta={compactLearning} hideMeta={profileReview} line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
       ) : (
         <p className="decision-proposal-text whitespace-pre-wrap [overflow-wrap:anywhere]" data-testid={`org-decisions-proposed-line-${rowKey}`}>
           {view.proposedLine}
@@ -114,14 +115,17 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
           <DocumentMarkdown text={entry.body} />
         </div>
       ))}
+      {destinationSlot}
+      <div className={profileReview ? "studio-secondary-details" : undefined}>
       <details className="min-w-0">
         <summary data-testid={`org-decisions-proposed-evidence-toggle-${rowKey}`}
           className="org-meta min-h-11 cursor-pointer content-center [overflow-wrap:anywhere]">
-          <span className="sr-only">Evidence details: </span>
+          {profileReview ? "Source and details" : <><span className="sr-only">Evidence details: </span>
           <span data-testid={`org-learning-source-${rowKey}`}><LearningSourceSummary source={view.source} /></span>
-          {view.quotes.length > 0 ? ` · ${view.quotes.length} ${view.quotes.length === 1 ? "quote" : "quotes"}` : ""}
+          {view.quotes.length > 0 ? ` · ${view.quotes.length} ${view.quotes.length === 1 ? "quote" : "quotes"}` : ""}</>}
         </summary>
         <div className="mt-2 grid gap-2 [overflow-wrap:anywhere]">
+          {profileReview && <p className="org-meta" data-testid={`org-learning-source-${rowKey}`}><LearningSourceSummary source={view.source} /></p>}
           {provenance}
           {showOriginal && view.source.kind === "known" && (
             <OriginalObservationView key={blockDigest(entry.block)} entry={entry} quote={view.evidenceQuote} />
@@ -132,6 +136,8 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
           {quotes}
         </div>
       </details>
+      {secondaryAction}
+      </div>
     </div>
   );
 }

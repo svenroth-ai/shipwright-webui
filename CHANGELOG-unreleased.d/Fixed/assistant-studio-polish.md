@@ -1,0 +1,1 @@
+Keep the assistant creation choices clear, make saved Creator conversations accessible in Chat, and review individual learnings with a readable destination, evidence disclosure, and linear navigation. Keep Learning counts and status readable on small screens.
