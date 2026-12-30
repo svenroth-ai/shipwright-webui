@@ -140,8 +140,10 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect((await f.post(page.older,`/${f.id}/older`)).status).toBe(200);
     expect((await f.post({before:0,token:"x"},`/${f.id}/older`)).status).toBe(400);
     expect((await f.post({action:"begin",conversationId:f.id})).status).toBe(400);
+    const beforeUpgrade=f.requestLog.length;
     expect((await f.app.request(`/api/org/assistant-chats/${f.id}/ws?assistantId=designer`,{headers})).status).toBe(200);
     expect(f.ws()).toBeDefined();
+    expect(f.requestLog.slice(beforeUpgrade).map(row=>row.action)).toEqual(["read"]);
     expect((await f.app.request(`/api/org/assistant-chats/${f.id}/ws?assistantId=designer&contextRevision=5`,{headers})).status).toBe(400);
     expect((await f.app.request(`/api/org/assistant-chats/${f.id}/ws?assistantId=writer`,{headers})).status).toBe(409);
   });
