@@ -38,7 +38,10 @@ function fixture() {
   const run:typeof runLeadwrightOperatorCli=vi.fn(async(_checkout,_args,opts)=>{
     const req=opts?.input?.chat as Record<string,unknown>;
     requestLog.push(req);
-    if(req.action==="read") return data?ok(data):missing;
+    if(req.action==="read") return data?ok({...data,guardedResume:"guardedResume" in launch}):missing;
+    if(req.action==="rename" && data) data.conversation={...data.conversation,revision:data.conversation.revision+1,title:String(req.title)};
+    if(req.action==="begin" && req.revision!==(data?.conversation.revision??0))
+      return {kind:"refused",exit:"conflict",reply:{contractVersion:2,ok:false,command:"assistant chat",error:{code:"conflict",message:"Stale"}}};
     if(req.action==="begin"){
       const turn:Turn={turnId:String(req.turnId),text:String(req.text),status:"running",at};
       const conversation=summary((data?.conversation.revision??0)+1,"running");
@@ -117,6 +120,35 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     await f.runtime.begin(key,randomUUID(),"Second");
     expect(f.requestLog.map(r=>r.action)).toEqual(["read","begin","settle","begin"]);
     expect(f.requestLog.at(-1)).toMatchObject({revision:2,expected:{sessionId:f.launch.sessionId,policyHash:f.launch.policyHash}});
+  });
+  it("refreshes a renamed warm conversation once and keeps assignment revision unchanged",async()=>{
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope);
+    Object.assign(f.launch,{guardedResume:true});
+    const att=await f.manager.attachWhenReady(key,()=>undefined);
+    for(const revision of [0,3,5]){
+      if(revision===3) expect((await f.post({action:"rename",conversationId:f.id,revision:2,title:"Updated"})).status).toBe(200);
+      if(revision===5) expect((await f.post({action:"assign",conversationId:f.id,requestId:randomUUID(),revision,target:"writer",brief:"Explicit work"})).status).toBe(200);
+      expect(await f.manager.handle(key,{type:"send",clientId:randomUUID(),text:"Next"},att.session)).toBeNull();
+      expect(f.requestLog.at(-1)).toMatchObject({action:"begin",revision});
+      expect(f.fake.children).toHaveLength(1);
+      if(!revision) f.fake.children[0].line(initLine({session_id:f.launch.sessionId,permissionMode:"dontAsk"}));
+      f.fake.children[0].line(resultLine({result:"Answer",total_cost_usd:0.01*(revision+1)}));
+      await expect.poll(()=>att.session.meta().status).toBe("idle");
+    }
+    expect(f.requestLog.filter(r=>r.action==="read")).toHaveLength(2);
+    att();
+  });
+  it("does not replay on external conflict or adopt a replaced session",async()=>{
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope);
+    Object.assign(f.launch,{guardedResume:true});
+    await f.runtime.begin(key,randomUUID(),"First");
+    await f.runtime.settle(key,{status:"completed",reply:"Done",costUsd:0,sessionCostUsd:0});
+    f.setData({...f.read()!,conversation:f.summary(3)});
+    await expect(f.runtime.begin(key,randomUUID(),"External rename")).rejects.toMatchObject({code:"session_ended"});
+    expect(f.requestLog.at(-1)).toMatchObject({action:"begin",revision:2});
+    f.setData({...f.read()!,sessionId:randomUUID()});
+    await expect(f.runtime.begin(key,randomUUID(),"Again")).rejects.toMatchObject({code:"session_ended"});
+    expect(f.requestLog.at(-1)?.action).toBe("read");
   });
   it("refuses failed authority, protects interrupted receipts and bounds history pages",async()=>{
     const f=fixture(),key=await f.runtime.bind(f.id,f.scope);

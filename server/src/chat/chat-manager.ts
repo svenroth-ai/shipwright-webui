@@ -1,5 +1,5 @@
 /*
- * chat-manager.ts â€” one chat per task: the session, its child process, who is
+ * chat-manager.ts — one chat per task: the session, its child process, who is
  * attached (FR-01.86, AC-2, AC-6, AC-8, AC-10, E-5, E-6, E-10, E-11, E-12).
  *
  * The one-writer rule (DO-NOT #5) is held here for the chat side: `isLive` is true
