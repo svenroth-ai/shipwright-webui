@@ -1,4 +1,5 @@
 import path from "node:path";
+import { PASTED_IMAGE_NAME } from "../terminal/image-paste.js";
 import { isChatMode, type AssistantOptions } from "../chat/chat-types.js";
 
 function validTools(mode: unknown, tools: unknown) {
@@ -29,9 +30,9 @@ export interface ChatWork {
   status: "proposed" | "refused" | "open" | "working" | "returned" | "closed" | "revoked";
   at: string; updatedAt: string; itemId?: string; outputId?: string; taskId?: string; progress?: string;
 }
-export interface Turn { turnId: string; text: string; at: string; status: "running" | "completed" | "interrupted"; reply?: string }
+export interface Turn { images?:string[]; turnId: string; text: string; at: string; status: "running" | "completed" | "interrupted"; reply?: string }
 export interface ConversationRead { guardedResume?: boolean; conversation: ConversationSummary; turns: Turn[]; stale: boolean; context?: WorkContext; contextHistory: WorkContext[]; work: ChatWork[]; targets: string[]; sessionId: string; sessionCostUsd?: number; cwd: string; policyHash: string }
-export interface TurnLaunch { native?:true; mode?:AssistantOptions["mode"]; guardedResume?: boolean; sessionId: string; sessionCostUsd?: number; policyHash: string; resume: boolean; cwd: string; model: string; appendSystemPrompt: string; maxUsd: number|null; missingReferences: string[] }
+export interface TurnLaunch { images?:string[]; native?:true; mode?:AssistantOptions["mode"]; guardedResume?: boolean; sessionId: string; sessionCostUsd?: number; policyHash: string; resume: boolean; cwd: string; model: string; appendSystemPrompt: string; maxUsd: number|null; missingReferences: string[] }
 export type BrowserRequest = {action:"preview";conversationId:string;outputId:string} | { action: "board" } | { action: "assign"; conversationId: string; revision: number; requestId: string; target: string; brief: string } | { action: "list"; query?: string; archived?: boolean; assistantId?: string } | { action: "read"; conversationId: string } | { action: "rename"; conversationId: string; revision: number; title: string } | { action: "archive"; conversationId: string; revision: number; archived: boolean } | { action: "refresh"; conversationId: string; revision: number } | ({ action: "contextSave" } & WorkContext);
 
 const keys = (raw: Record<string, unknown>, allowed: string[]) => Object.keys(raw).every(key => allowed.includes(key));
@@ -57,7 +58,9 @@ function context(raw: unknown): WorkContext | null {
 }
 function turn(raw: unknown): Turn | null {
   if (!record(raw) || !id(raw.turnId) || !string(raw.text,32000) || !timestamp(raw.at) || !(raw.status === "running" || raw.status === "completed" || raw.status === "interrupted") || raw.reply !== undefined && !string(raw.reply,200000)) return null;
-  return {turnId: raw.turnId, text: raw.text, at: raw.at, status: raw.status, ...(raw.reply === undefined ? {} : {reply:raw.reply})};
+  const images=raw.images;
+  if (images!==undefined && (!Array.isArray(images) || !images.length || images.length>10 || !images.every(i=>typeof i==="string" && PASTED_IMAGE_NAME.test(i)))) return null;
+  return {...(images ? {images} : {}),turnId: raw.turnId, text: raw.text, at: raw.at, status: raw.status, ...(raw.reply === undefined ? {} : {reply:raw.reply})};
 }
 function realArray<T>(raw: unknown, parse: (v: unknown) => T | null, limit: number): T[] | null {
   if (!Array.isArray(raw) || raw.length > limit) return null;

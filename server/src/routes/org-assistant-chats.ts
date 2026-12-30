@@ -5,6 +5,11 @@ import { every } from "hono/combine";
 import { assistantConversationRuntime, conversationKey } from "../chat/assistant-conversation.js";
 import { ChatRefusal } from "../chat/chat-types.js";
 import { chatWsEvents } from "../chat/chat-ws.js";
+import path from "node:path";
+import { PASTES_DIR, PASTED_IMAGE_NAME } from "../terminal/image-paste.js";
+import { serveImageFile } from "../chat/chat-image-serve.js";
+import { imageReadVerdict } from "../chat/chat-image-route.js";
+import { pasteImage } from "../chat/routes.js";
 import { chatOriginAllows } from "../chat/chat-registry.js";
 import { answerCliOutcome } from "../core/leadwright-cli-answer.js";
 import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
@@ -76,6 +81,19 @@ export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps
       const conversation = await runtime.conversations.recover(id,raw.revision);
       return conversation ? c.json({conversation}) : c.json({error:"chat_recovery_unavailable"},409);
     } catch { return c.json({error:"chat_recovery_unavailable"},409); }
+  });
+  app.post(PREFIX+"/:id/paste-image",hostAllowlist(deps.honoHost),deps.operatorGuard,async c=>{
+    if (!await chatOriginAllows(c)) return c.json({error:"origin_refused"},403);
+    const root=assistantConversationRuntime()?.conversations.imageRoot(conversationKey(c.req.param("id") ?? ""),true);
+    return root ? pasteImage(c,root) : c.json({error:"conversation_unavailable"},404);
+  });
+  app.get(PREFIX+"/:id/image/:name",hostAllowlist(deps.honoHost),deps.operatorGuard,async c=>{
+    const refusal=imageReadVerdict(c);
+    if(refusal) return refusal;
+    const name=c.req.param("name") ?? "";
+    const root=assistantConversationRuntime()?.conversations.imageRoot(conversationKey(c.req.param("id") ?? ""));
+    if(!root || !PASTED_IMAGE_NAME.test(name)) return c.body(null,404);
+    return await serveImageFile(c,path.join(root,PASTES_DIR),name) ?? c.body(null,404);
   });
   if (!upgradeWebSocket) return;
   app.get(PREFIX+"/:id/ws",hostAllowlist(deps.honoHost),deps.operatorGuard,async(c,next)=> {

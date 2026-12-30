@@ -166,7 +166,12 @@ export class ChatManager {
         ensureProcess: () => this.ensureProcess(e),
         prepareText: (text) => this.deps.isCreatorTask?.(taskId) && e.freshSpawn && !e.session.hasUserMessage
           ? "/leadwright-skill-creator " + text : text,
-        write: (line) => { writeLine(e, line); this.lifecycle.sync(e); }, // a written stop counts at once
+        write: (line) => {
+          if (e.managedWarm && frame.type==="plan" && frame.decision==="approve" && e.managedWarm.mode==="plan")
+            e.managedWarm.planApproved=true;
+          writeLine(e, line);
+          if (!e.managedWarm) this.lifecycle.sync(e);
+        }, // a written stop counts at once
         imageOk: (p) => taskImageOk(this.deps, taskId, p),
         end: () => this.endTask(taskId, "stopped"),
         hasProcess: () => e.proc !== null && !e.proc.hasExited,
@@ -193,8 +198,9 @@ export class ChatManager {
       if (e.proc && !e.proc.hasExited) this.kill(e);
       return null;
     }
-    if (frame.type !== "send" || !frame.clientId || frame.images?.length || frame.creator) return new ChatRefusal("invalid_frame", "This assistant conversation accepts only messages, tool decisions and Stop.");
-    if (e.session.hasAccepted(frame.clientId)) return runtime.acceptedText(e.taskId,frame.clientId)===frame.text ? null : new ChatRefusal("invalid_frame","This message ID was already used for different text.");
+    if (frame.type !== "send" || !frame.clientId || frame.creator) return new ChatRefusal("invalid_frame", "This assistant conversation accepts only messages, tool decisions and Stop.");
+    const text=frame.text.trim() || (frame.images?.length ? "[Image]" : "");
+    if (e.session.hasAccepted(frame.clientId)) return runtime.matches(e.taskId,frame.clientId,text,frame.images) ? null : new ChatRefusal("invalid_frame","This message ID was already used for different text.");
     if (e.managedSettling || e.starting || e.proc && !e.proc.hasExited && !e.managedWarm?.available) return new ChatRefusal("turn_running", "Wait for the current turn to finish.");
     try { assertNotClear(frame.text,e.session.cmds.clearNames); requireRoom(this.entries.values(), e.taskId, this.deps.maxProcesses); } catch (error) { return error instanceof ChatRefusal ? error : new ChatRefusal("too_many_chats"); }
     e.cancelled = false;
@@ -203,17 +209,17 @@ export class ChatManager {
     e.lastActivity = this.deps.now();
     if (e.session.isEnded) e.session.revive("starting"); else e.session.setStatus("starting");
     const launch = async () => {
-      const policy = await runtime.begin(e.taskId,frame.clientId!,frame.text,e.managedWarm?.available ? e.proc?.pid : undefined,frame.assistantOptions);
+      const policy = await runtime.begin(e.taskId,frame.clientId!,text,e.managedWarm?.available ? e.proc?.pid : undefined,frame.assistantOptions,frame.images);
       if (!policy) { const history=runtime.history(e.taskId); e.session.replaceTranscript(history.items,history.older); e.session.setStatus("idle"); return; }
       try {
         const options=frame.assistantOptions;
-        if (policy.mode!==options?.mode || (options && policy.model!==options.model))
+        if (frame.images?.length && !policy.native || policy.mode!==options?.mode || (options && policy.model!==options.model))
           throw new ChatRefusal("session_ended","The selected model or mode could not be verified.");
         await retireChangedProcess(e,policy);
         if(e.managedWarm?.available && e.proc && !e.proc.hasExited) {
-          e.managedWarm.send(policy,frame.text,frame.clientId!);
+          e.managedWarm.send(policy,text,frame.clientId!);
         } else {
-          spawnManagedTurn({deps:this.deps,runtime,settled:(entry,result,warning) => this.settleManaged(entry,result,warning)},e,policy,frame.text,frame.clientId!);
+          spawnManagedTurn({deps:this.deps,runtime,settled:(entry,result,warning) => this.settleManaged(entry,result,warning)},e,policy,text,frame.clientId!);
         }
         this.reaper.ensure();
       } catch (error) {

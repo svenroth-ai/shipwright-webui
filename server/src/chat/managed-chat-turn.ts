@@ -18,6 +18,7 @@ export function managedChatArgv(launch: TurnLaunch, promptFile: string): string[
     return [...buildChatArgv({
       task: {sessionUuid: launch.sessionId, cwd: launch.cwd, title: "Assistant conversation", pluginDirs: []},
       sessionExists: launch.resume, mode: launch.mode, model: launch.model,
+      extraAddDirs: launch.images?.length ? [path.dirname(launch.images[0])] : [],
     }), ...limits];
   }
   // Legacy hosts and explicit discussion-only turns cannot acquire tools.
@@ -35,7 +36,7 @@ interface Ports { deps: ChatDeps; runtime: AssistantConversationRuntime; settled
 /** Never send a changed model or permission selection to an idle child with the old flags. */
 export async function retireChangedProcess(entry: Entry, next: TurnLaunch): Promise<void> {
   const warm=entry.managedWarm, proc=entry.proc;
-  if (!proc || proc.hasExited || warm?.available && warm.model===next.model && warm.mode===next.mode && warm.native===next.native && warm.maxUsd===next.maxUsd) return;
+  if (!proc || proc.hasExited || warm?.available && warm.model===next.model && warm.mode===next.mode && (!next.images?.length || warm.images) && warm.native===next.native && warm.maxUsd===next.maxUsd) return;
   if (warm) warm.available=false;
   proc.kill();
   for (let i=0; i<100 && !proc.hasExited; i++) await new Promise(resolve=>setTimeout(resolve,50));
@@ -85,7 +86,13 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
           if (event.kind==="init") {
             confirmed=event.model===launch.model && event.permissionMode===launch.mode && event.sessionId===launch.sessionId;
             rejected = !confirmed || (!launch.native && !!event.tools?.length);
-          } else if (event.kind==="mode_status") rejected=event.permissionMode!==launch.mode;
+          } else if (event.kind==="mode_status") {
+            const warm = entry.managedWarm;
+            if (warm?.planApproved && event.permissionMode==="default") {
+              warm.mode="default";
+              warm.planApproved=false;
+            } else rejected=event.permissionMode!==warm?.mode;
+          }
           else if (!confirmed && (event.kind==="stream" || event.kind==="assistant" || event.kind==="result")) rejected=true;
           if (rejected) {
             // Keep the full reservation. Neither output nor a buffered cost from a refused process is authoritative.
@@ -136,7 +143,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
       },
     });
     entry.proc = proc;
-    entry.managedWarm={native:launch.native,maxUsd:launch.maxUsd,model:launch.model,mode:launch.mode,
+    entry.managedWarm={images:!!launch.images?.length,native:launch.native,maxUsd:launch.maxUsd,model:launch.model,mode:launch.mode,
       available:false,
       send(next,text,id){
         if(!entry.managedWarm?.available || next.sessionId!==launch.sessionId || next.policyHash!==launch.policyHash || !next.resume || next.sessionCostUsd!==cumulative || proc.hasExited || entry.cancelled) {
@@ -147,11 +154,11 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
         entry.managedWarm.available=false;
         currentTurn=true;
         result=undefined;
-        proc.write(entry.session.addUserMessage(text,[],id));
+        proc.write(entry.session.addUserMessage(text,next.images,id));
       },
     };
     proc.write(launch.native ? entry.session.requestCommands() : encodeInitialize(catalogueRequest));
-    proc.write(entry.session.addUserMessage(text,[],turnId));
+    proc.write(entry.session.addUserMessage(text,launch.images,turnId));
   } catch (err) {
     if (entry.proc && !entry.proc.hasExited) { entry.proc.kill(); return; }
     cleanup();
