@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Mic, Square, X } from "lucide-react";
 import { canRecordDictation, transcribeDictation, useDictationAvailability } from "../../lib/dictationApi";
 
@@ -14,24 +14,33 @@ interface ComparisonCapture {
   run: (clip: Blob, revision: string, signal: AbortSignal) => Promise<void>;
 }
 
+export type DictationState = "idle" | "requesting" | "recording" | "processing" | "failed";
+export interface DictationCaptureHandle { stop: () => void }
+
 type Props = {
   active?: boolean;
   onStart?: () => void;
   label?: string;
   editableTranscript?: boolean;
   onPendingChange?: (pending: boolean) => void;
+  onStateChange?: (state: DictationState) => void;
+  captureRef?: Ref<DictationCaptureHandle>;
+  sendAfterText?: boolean;
   canStart?: () => boolean;
 } & ({ onText: (text: string) => void; comparison?: undefined } | { comparison: ComparisonCapture; onText?: undefined });
 
-export function DictationControl({ active = true, onText, onStart, label = "message", editableTranscript = false, onPendingChange, canStart, comparison }: Props) {
+export function DictationControl({ active = true, onText, onStart, label = "message", editableTranscript = false, onPendingChange, onStateChange, captureRef, sendAfterText = false, canStart, comparison }: Props) {
   const view = useDictationAvailability(active && !comparison);
   const ready = comparison ? comparison.ready : !!view?.settings.enabled && view.ready;
   const revision = comparison?.revision ?? view?.revision;
-  const [state, setStateValue] = useState<"idle" | "requesting" | "recording" | "processing" | "failed">("idle");
+  const [state, setStateValue] = useState<DictationState>("idle");
   const pendingCallback = useRef(onPendingChange);
   pendingCallback.current = onPendingChange;
-  const setState = (next: typeof state) => {
+  const stateCallback = useRef(onStateChange);
+  stateCallback.current = onStateChange;
+  const setState = (next: DictationState) => {
     pendingCallback.current?.(next !== "idle");
+    stateCallback.current?.(next);
     setStateValue(next);
   };
   const [error, setError] = useState("");
@@ -180,6 +189,7 @@ export function DictationControl({ active = true, onText, onStart, label = "mess
     const rec = recorder.current;
     if (rec?.state === "recording") rec.stop();
   }
+  useImperativeHandle(captureRef, () => ({ stop }), [stop]);
   useEffect(() => {
     if (state !== "recording") return;
     const started = Date.now();
@@ -202,7 +212,7 @@ export function DictationControl({ active = true, onText, onStart, label = "mess
     {state === "idle" && ready && <button type="button" className={comparison ? "btn-primary dictation-compare-record" : "chat-icon-btn"} aria-label={comparison ? "Record sample" : `Dictate ${label}`} title={`Dictate ${label}`} onClick={() => { void start(); }}><Mic size={17} aria-hidden="true" />{comparison && " Record sample"}</button>}
     {state === "recording" && <><span className="dictation-meter" aria-hidden="true"><span style={{ width: `${level}%` }} /></span><span role="status" className="dictation-elapsed">Recording {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span><button type="button" className={comparison ? "btn-outline dictation-compare-record" : "chat-icon-btn"} aria-label="Stop recording" onClick={stop}><Square size={15} aria-hidden="true" />{comparison && " Stop"}</button></>}
     {state === "requesting" && <span role="status">Opening microphone…</span>}
-    {state === "processing" && <span role="status">{comparison ? "Comparing models…" : "Transcribing…"}</span>}
+    {state === "processing" && <span role="status">{comparison ? "Comparing models…" : sendAfterText ? "Transcribing before sending…" : "Transcribing…"}</span>}
     {state === "failed" && editableTranscript && reviewText !== undefined && <textarea aria-label={`Edit dictated ${label}`} className="dictation-transcript" value={reviewText} onChange={event => { setReviewText(event.target.value); if (clip.current) clip.current.text = event.target.value; }} />}
     {state === "failed" && <button type="button" className="chat-notice-btn" onClick={() => { void transcribe(); }}>Retry</button>}
     {state !== "idle" && <button type="button" className={comparison ? "btn-outline dictation-compare-record" : "chat-icon-btn"} aria-label="Discard recording" onClick={cancel}><X size={16} aria-hidden="true" />{comparison && " Discard"}</button>}

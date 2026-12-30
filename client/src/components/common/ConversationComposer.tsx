@@ -2,21 +2,24 @@ import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ClipboardE
 import { ArrowUp } from "lucide-react";
 import { DictationControl } from "./DictationControl";
 import { useDictationInsertion } from "./useDictationInsertion";
+import { useDictationSend } from "./useDictationSend";
 import { useTabletScope } from "../../lib/tabletScope";
 import { useEnterSends } from "./conversationMedia";
 
 const MAX_FIELD_PX = 200;
 
 /** The shared chat field. The caller alone owns commands, uploads and transport. */
-export function ConversationComposer({ text, setText, canSend, sending, onSend, focusKey = 0, onPaste,
-  actions, stop, before, attachments, menu, fieldId, maxLength, placeholder = "Message Claude...", disabled = false, dictationScope, dictationActive = true }: {
-  text:string; setText:(text:string) => void; canSend:boolean; sending:boolean; onSend:() => void;
+export function ConversationComposer({ text, setText, canSend, canSendDictation = canSend, sending, onSend, focusKey = 0, onPaste,
+  actions, stop, before, attachments, menu, fieldId, maxLength, placeholder = "Message Claude...", disabled = false, dictationScope, dictationActive = true, attachmentIdentity }: {
+  text:string; setText:(text:string) => void; canSend:boolean; canSendDictation?:boolean; sending:boolean; onSend:() => void;
   focusKey?:number; onPaste?:(event:ClipboardEvent<HTMLTextAreaElement>) => void;
   actions:ReactNode; stop?:ReactNode; before?:ReactNode; attachments?:ReactNode;
   menu?:{ controls:string; active:string; handle:(event:KeyboardEvent<HTMLTextAreaElement>) => void };
-  fieldId?:string; maxLength?:number; placeholder?:string; disabled?:boolean; dictationScope?:string; dictationActive?:boolean;
+  fieldId?:string; maxLength?:number; placeholder?:string; disabled?:boolean; dictationScope?:string; dictationActive?:boolean; attachmentIdentity?:string;
 }) {
   const {field: area, remember: rememberSelection, insert: insertDictation} = useDictationInsertion<HTMLTextAreaElement>(text, setText, maxLength);
+  const dictation = useDictationSend({ scope: dictationScope, active: !disabled && dictationActive,
+    canSend, canSendDictation, text, attachmentIdentity, readText: () => area.current?.value ?? text, onSend, insert: insertDictation });
   const enterSends = useEnterSends();
   const tabletDensity = useTabletScope();
   useEffect(() => { if (focusKey > 0) area.current?.focus(); }, [focusKey]);
@@ -40,7 +43,7 @@ export function ConversationComposer({ text, setText, canSend, sending, onSend, 
     }
     if (e.key !== "Enter" || e.shiftKey || composing(e) || !enterSends) return;
     e.preventDefault();
-    if (canSend) { resetComp(); onSend(); }
+    if (dictation.available) { resetComp(); dictation.send(); }
   };
   return <div className="chat-composer" data-testid={fieldId ?? "chat-composer"}>
     {before}
@@ -70,8 +73,9 @@ export function ConversationComposer({ text, setText, canSend, sending, onSend, 
         {actions}
         <div className="chat-actions-end">
           {stop}
-          <DictationControl key={dictationScope} active={!disabled && dictationActive} onStart={rememberSelection} onText={insertDictation} />
-            <button type="button" className="chat-send" disabled={!canSend} onClick={() => { resetComp(); onSend(); }} aria-label="Send" aria-busy={sending} data-testid={fieldId ? undefined : "chat-send"}><ArrowUp size={14} aria-hidden="true" /></button>
+          <DictationControl key={dictationScope} active={!disabled && dictationActive} onStart={rememberSelection} onText={dictation.onText}
+            captureRef={dictation.finish} onStateChange={dictation.onStateChange} sendAfterText={dictation.pending} />
+            <button type="button" className="chat-send" disabled={!dictation.available} onClick={() => { resetComp(); dictation.send(); }} aria-label="Send" aria-busy={sending || dictation.pending} data-testid={fieldId ? undefined : "chat-send"}><ArrowUp size={14} aria-hidden="true" /></button>
         </div>
       </div>
     </div>
