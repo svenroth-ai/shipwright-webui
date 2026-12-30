@@ -22,7 +22,7 @@ for(const [width,height] of sizes){
   test("shows shared chat, context, approved result and read-only Board assignment",async({page},testInfo)=>{
    const conversation={conversationId:id,assistantId:"designer",contextId,contextRevision:1,revision:2,title:"Design the learning experience",archived:false,updatedAt:at,status:"idle"};
    const context={contextId,revision:1,name:"Studio masterclass",brief:"A synthetic product for first-time learners.",assistantIds:["designer","writer"],references:[]};
-   const work={conversationId:id,requestId:"314560b1-32ab-4281-a921-123456789abc",id:"synthetic-work",owner:"designer",assignee:"writer",brief:"Prepare the corrected masterclass page",status:"closed",at,updatedAt:at,approvedOutputId:"synthetic-approved"};
+   const work={conversationId:id,requestId:"314560b1-32ab-4281-a921-123456789abc",id:"synthetic-work",owner:"designer",assignee:"writer",brief:"Prepare the corrected masterclass page. "+("This full synthetic briefing remains available in the originating conversation. ".repeat(9)),status:"closed",at,updatedAt:at,approvedOutputId:"synthetic-approved"};
    const history=[{turnId:"414560b1-32ab-4281-a921-123456789abc",text:"How should a new learner find the next step?",at,status:"completed",reply:"Keep the primary action prominent. Show a concise description and 90-minute duration."}];
    await page.route("**/api/org/assistant-chats",async route=>{
     const body=route.request().postDataJSON();
@@ -67,7 +67,7 @@ for(const [width,height] of sizes){
    await page.goto("/");
    if(width<640)await page.getByRole("radio",{name:/Done/}).click();
    await expect(page.getByTestId("assistant-assignment-card-synthetic-work")).toBeVisible();
-   await expect(page.getByTestId("assistant-assignment-card-synthetic-work").getByRole("button")).toHaveCount(0);
+   const card=page.getByTestId("assistant-assignment-card-synthetic-work"); await expect(card.getByRole("button")).toHaveCount(0); const brief=card.getByRole("link"); await expect(brief).toHaveAttribute("href","/chat/"+id); await expect(brief).toHaveText(work.brief); const bounds=await brief.evaluate(el=>({height:el.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(el).lineHeight),overflow:el.scrollHeight})); expect(bounds.height).toBeLessThanOrEqual(bounds.lineHeight*3+1); expect(bounds.overflow).toBeGreaterThan(bounds.height); if(width<640)await expect(page.getByRole("link",{name:"Chat",exact:true})).toBeVisible();
    await page.screenshot({path:testInfo.outputPath("board.png"),fullPage:true});
    await page.goto("/inbox");
    await expect(page.getByRole("heading",{name:/^Inbox/})).toBeVisible();
