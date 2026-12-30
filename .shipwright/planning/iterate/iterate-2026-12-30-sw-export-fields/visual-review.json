@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-30-sw-export-fields",
-    "revision": "982faf7ce249cc608af362ef43e7748ef2baacff8b4baef49226976867e75b49",
+    "revision": "dfd5a3bbc6e4ed1ea079f205cdbf9f456f59fabe5f93d4e846959fcc123de7f7",
     "screens": [
       {
         "id": "sw-delivered-page",
@@ -12,7 +12,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "d9fd8a052e45520768d1758184c435fc031e7271e9572c79dd0052a4884bbcc2",
+            "built": "7cab53320b66475c478783cc201a8124537a01f7436d4de36afeb7fb4d90feec",
             "console_errors": 0
           },
           "phone": {
@@ -30,7 +30,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "269479cb99ac21f82188218633dbd3bf8f58c9f587f20a2246b62fbe84be272d",
+            "built": "20f13ece403db88a4730c2b0b2bb3e002b820dbbb25eef000479bbd658f2aeb4",
             "console_errors": 0
           },
           "phone": {
@@ -43,13 +43,13 @@
     ]
   },
   "review": {
-    "digest": "25d09a043635264fccdb4ddff7d6c5c77c74299ce16822f09ea396aa4c142b02",
+    "digest": "61df046b250114b06102e2a8655b669d1d4ff36be1c99c14d7a5f62e4b60f707",
     "verdict": "approve",
-    "scope": "The bundle covers the delivered page (short name, PR link) and an open page no run works on (Idle). Short names, last activity, In progress and Idle on the board were seen only in two app screenshots outside this digest, as the capture tool gets a 503 on /. Not seen: a campaign step going to pending; no real campaign has a member under way, and the diff has a unit test for it. No frontend code changes.",
+    "scope": "Renewed after the merge of main; all four images were read again. They cover the delivered page (short name, PR link) and an open page no run works on (Idle). The board was seen only in two app screenshots taken before this merge and outside this digest, as the capture tool gets a 503 on /. Not seen: a campaign step going to pending; no real campaign has a member under way, and the diff has a unit test. The diff read predates the merge.",
     "screens": {
       "sw-delivered-page": {
         "desktop": {
-          "layout": "Title, Done badge and three panes are clear, with no horizontal overflow. The run result card is cut at the bottom edge of the feed pane, which appears to be its scroll area. Artifacts lists Review and Commit only; an earlier bundle also listed Spec. The diff does not touch that artifact, so this is not blocking.",
+          "layout": "Title, Done badge and three panes are clear, with no horizontal overflow. The run result card is cut at the bottom edge of the feed pane, which appears to be its scroll area. Artifacts again lists Review and Commit only, while the first bundle also listed Spec for this change. The diff read does not touch that artifact, so this is not blocking; the cause is still unexplained.",
           "usability": "The short name reads as the title. The pull request link #142 is visible and underlined beside the Merged badge, and the Commit button is visible below. Text is legible. The link target cannot be judged from an image."
         },
         "phone": {
