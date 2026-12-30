@@ -160,6 +160,7 @@ for (const [width, height, touch] of sizes) {
         return route.fulfill({ json: { skill: "planner", affected: ["planner"], consolidation } });
       });
       await page.goto("/org/assistants/planner");
+      await page.getByRole("radio", { name: "Settings", exact: true }).click();
       const open = page.getByRole("button", { name: "Improve from confirmed learnings" });
       await open.focus();
       await page.keyboard.press("Enter");
@@ -229,8 +230,8 @@ for (const [width, height, touch] of sizes) {
         return route.fallback();
       });
       await page.goto("/org/assistants/planner");
-      await expect(page.getByText("Learn how I review release notes.")).toBeVisible();
       await page.getByRole("radio",{name:"Learning",exact:true}).click();
+      await expect(page.getByText("Learn how I review release notes.")).toBeVisible();
       await page.getByTestId("edit-focus").click();
       await expect(page.getByText(/Estimated cap of/)).toBeVisible();
       expect(calls).toBe(0);
@@ -330,18 +331,19 @@ for (const [width, height, touch] of sizes) {
           const foreground = await empty.evaluate(el => getComputedStyle(el).color);
           expect(contrastRatio(foreground, "rgb(248, 247, 244)")).toBeGreaterThanOrEqual(4.5);
         } else {
-          await expect(section.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+          if (id === "assistant-doing-now") await expect(section.getByText("Activity details")).toHaveCount(1);
+          else await expect(section.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
         }
       }
       await expect(page.getByTestId("assistant-messages-error")).toHaveCount(0);
       await page.getByRole("radio", {name:"Learning",exact:true}).click();
       await expect(page.getByTestId("assistant-learned-empty")).toBeVisible();
-      await page.getByRole("radio", {name:"Overview",exact:true}).click();
       await expect(page.getByTestId("assistant-observation-sources").getByText("Scan completed")).toHaveCount(2);
+      await page.getByRole("radio", { name: "Settings", exact: true }).click();
       await expect(panel.getByText("Never publish or deploy a release.")).not.toBeVisible();
       const purpose = panel.getByText("Prepare clear release notes for the studio.");
       const job = page.getByTestId("assistant-job");
-      await expect(job).toHaveCSS("background-color", "rgba(53, 45, 37, 0.76)");
+      await expect(job).toHaveCSS("background-color", "rgb(248, 247, 244)");
       await expect(job.locator(".assistant-job-content")).toHaveCSS("background-color", "rgb(252, 251, 248)");
       // The job text sits on the light content card, not on the translucent panel.
       const background = await job.locator(".assistant-job-content").evaluate((element) => getComputedStyle(element).backgroundColor);
@@ -349,10 +351,9 @@ for (const [width, height, touch] of sizes) {
         const foreground = await text.evaluate((element) => getComputedStyle(element).color);
         expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
       }
-      // The heading sits on the translucent panel itself; judge it against the worst case, the panel
-      // colour (rgb 53 45 37 at .76) laid over a white backdrop = rgb(101, 95, 89).
-      const headingColor = await job.getByRole("heading", { name: "Its job" }).evaluate((element) => getComputedStyle(element).color);
-      expect(contrastRatio(headingColor, "rgb(101, 95, 89)")).toBeGreaterThanOrEqual(4.5);
+      // The heading sits on the light panel itself.
+      const headingColor = await job.getByRole("heading", { name: "Skill details" }).evaluate((element) => getComputedStyle(element).color);
+      expect(contrastRatio(headingColor, "rgb(248, 247, 244)")).toBeGreaterThanOrEqual(4.5);
       for (const button of [job.getByTestId("assistant-skill-edit"), job.getByTestId("assistant-skillmd-edit")]) {
         const [foreground, fill] = await button.evaluate((element) => {
           const style = getComputedStyle(element);

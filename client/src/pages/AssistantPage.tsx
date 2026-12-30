@@ -103,7 +103,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
     <div hidden={tab !== "process"} data-testid="assistant-process-section">
       <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} onActivity={() => setTab("overview")} />
     </div>
-    <div hidden={tab !== "learning"} className="assistant-profile-section">
+    <div hidden={tab !== "learning"} className="assistant-grid assistant-learning-section assistant-profile-section">
       <section className="org-panel" aria-label="Learning focus"><div className="org-card org-rows"><LearningFocus view={view}/></div></section>
       <AssistantLearned id={view.id} bundledObserver={view.bundledObserver} skill={view.bundledObserver ? undefined : view.skill} />
       <ObservationScopeLink id={view.id} stage={view.stage} />

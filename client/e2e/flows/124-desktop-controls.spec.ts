@@ -221,6 +221,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
           await expect(page).toHaveURL(/\/org\/new-lead$/);
         }
         await page.goto("/org/assistants/reviewer");
+        await page.getByRole("radio", { name: "Settings", exact: true }).click();
         await page.getByRole("button", { name: "Edit approved by", exact: true }).click();
         const approval = page.getByTestId("assistant-edit-dialog-approver");
         const approver = approval.getByRole("combobox", { name: "Approved by" });
@@ -244,6 +245,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         await verifyAssistantWakeSelects(page, dialog, touch);
         await page.route("**/api/org/leads/recorder/skill", (route) => route.fulfill({ json: { skill: "recorder", text: "# Recorder\n\nCheck the record.\n", hash: "a".repeat(64) } }));
         await page.goto("/org/assistants/recorder");
+        await page.getByRole("radio", { name: "Settings", exact: true }).click();
         await page.getByTestId("assistant-skillmd-edit").click();
         await capture(page, "markdown-edit", page.getByTestId("md-editor-cancel").or(page.getByTestId("md-editor-review")));
       } finally {

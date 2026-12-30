@@ -119,8 +119,10 @@ for (const width of [390, 820, 1180, 1440]) {
       await page.goto("/org/assistants/" + leadId);
       const opener = page.getByTestId("inbox-assistant-item-title-assignment");
       await expect(opener).toBeVisible();
+      await page.getByRole("radio", { name: "Settings", exact: true }).click();
       await expect(page.getByText("Can contact: Marketing Assistant")).toBeVisible();
       await expect(page.getByText("Confirmed intent")).toBeVisible();
+      await page.getByRole("radio", { name: "Overview", exact: true }).click();
       await page.evaluate(() => document.fonts.ready);
       const scroll = page.locator(".inbox-scroll.org-ground");
       expect(await scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -274,6 +276,7 @@ for (const width of [390, 820, 1180, 1440]) {
       expect(sources).toMatchObject({ modes: { codex: { learnFromMe: true, followWork: true } } });
       expect(access.enabled).toBe(false);
       await scope.getByText("Cancel").click();
+      await page.getByRole("radio", { name: "Settings", exact: true }).click();
       await messages.getByText("Manage communication").click();
       await messages.getByLabel("Allow messages").check();
       await messages.getByLabel("Marketing Assistant").check();

@@ -333,6 +333,7 @@ for (const [width, height, touch] of sizes) {
       await page.route("**/api/org/skill-creator/chat/*/summary", route=>route.fulfill({json:{summary:turn?{intent:plan.intent,capabilities:plan.capabilities,openQuestions:[]}:null,revision:Math.min(step,3)}}));
       await page.route("**/api/org/skill-creator", async route => {
         const request = route.request().postDataJSON();
+        if (request.action === "listDrafts") return route.fulfill({ json: { drafts: [] } });
         if (request.action === "inspect") return route.fulfill({json:{problems:[]}});
         if (request.action !== "read") { submitted.push(request); step++; }
         if (request.action === "activate") {
@@ -436,7 +437,11 @@ for (const [width, height, touch] of sizes) {
       await confirm.getByRole("button", { name: "Use skill" }).click();
       await expect(chat).toHaveCount(0);
       await expect(page.getByText("New skill in use for the next session.")).toBeVisible();
+      await page.getByRole("radio", { name: "Overview", exact: true }).click();
+      await expect(page.getByTestId("assistant-job-summary").getByText(plan.intent,{exact:true})).toBeVisible();
+      await page.getByRole("button", { name: "View skill", exact: true }).click();
       await expect(page.getByTestId("assistant-skill-overview").getByText(plan.intent,{exact:true})).toBeVisible();
+      await page.getByRole("radio", { name: "Learning", exact: true }).click();
       await expect(learningSection.getByRole("button",{name:"Resume skill conversation"})).toHaveCount(0);
       expect(submitted.at(-1)).toEqual({ action: "activate", revision: 3, assistantRevision: 1 });
       await expect.poll(() => reconciliations).toBeGreaterThan(0);

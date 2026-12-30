@@ -187,6 +187,7 @@ html[data-width=compact] .assistant-page .assistant-profile-chat { width:44px; m
 .assistant-summary-row svg { flex:none; }
 .assistant-profile-section[hidden] { display:none; }
 .assistant-profile-section:not([hidden]) { display:grid; gap:16px; }
+.assistant-profile-section.assistant-learning-section { grid-template-columns: minmax(0, 1fr); }
 .assistant-activity-details > summary { cursor:pointer; }
 
 .assistant-profile-section .assistant-task-group { font-weight:600; font-size:13px; color:#5c5650; padding:3px 2px; margin:0; }

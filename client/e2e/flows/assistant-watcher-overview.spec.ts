@@ -38,17 +38,20 @@ for (const [width, height, touch] of [[390,844,true], [820,1180,true], [1180,820
         if (endpoint.endsWith("/learnings/reconcile")) return route.fulfill({ json: { promoted: 0, pending: 0, tooLong: 0 } });
         return route.fallback();
       });
+      await page.route("**/api/org/skill-creator", route => route.request().postDataJSON().action === "listDrafts"
+        ? route.fulfill({ json: { drafts: [], sourceDrafts: true } }) : route.fallback());
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/org/assistants/planner");
       const job = page.getByTestId("assistant-job-summary");
       await expect(job.getByText(purpose)).toBeVisible();
       await page.getByRole("radio", { name:"Learning",exact:true }).click();
       await expect(page.getByText(focus)).toBeVisible();
-      const create = page.getByRole("button", { name: "Create a skill from learnings" });
+      const create = page.getByRole("link", { name: "Create a skill from learnings" });
       await expect(create).toBeEnabled();
       await expect(page.getByTestId("assistant-settings")).not.toBeVisible();
       await page.screenshot({ path: info.outputPath("watcher.png") });
-      if (width >= 820) await expect(create).toBeInViewport({ ratio: 1 });
+      await create.scrollIntoViewIfNeeded();
+      await expect(create).toBeInViewport({ ratio: 1 });
       const summary = page.getByTestId("assistant-learned-line-1").locator("summary");
       await summary.focus();
       await page.keyboard.press("Tab");
@@ -60,7 +63,7 @@ for (const [width, height, touch] of [[390,844,true], [820,1180,true], [1180,820
       await page.screenshot({ path: info.outputPath("source.png") });
       await page.keyboard.press("Enter");
       await page.getByRole("radio",{name:"Settings",exact:true}).click();
-      const sizes = await page.locator(".assistant-grid :is(button, summary):visible").evaluateAll(elements =>
+      const sizes = await page.locator(".assistant-profile-section:not([hidden]) .assistant-grid :is(button, summary):visible").evaluateAll(elements =>
         elements.map(el => {
           const style = getComputedStyle(el);
           const box = el.getBoundingClientRect();

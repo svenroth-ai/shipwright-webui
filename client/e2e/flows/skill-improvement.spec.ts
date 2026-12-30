@@ -220,6 +220,7 @@ for (const [width, height, touch] of sizes) {
       await expect(line.getByText("Personal working style")).toHaveCount(0);
       expect(writes).toEqual([]);
 
+      await page.getByRole("radio", { name: "Settings", exact: true }).click();
       const open = page.getByRole("button", { name: "Suggestions", exact: true });
       if (touch) {
         expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -265,6 +266,7 @@ for (const [width, height, touch] of sizes) {
         { action: "apply", source: "skill", line: 2, hash, scope: "shared", token: "imp-" + "b".repeat(32) },
         { action: "undo", scope: "shared", token: "imp-" + "b".repeat(32) },
       ]);
+      await page.getByRole("radio", { name: "Learning", exact: true }).click();
       await expect(line.getByText("Use a friendly tone in the opening.", { exact: true })).toBeVisible();
     });
   });
