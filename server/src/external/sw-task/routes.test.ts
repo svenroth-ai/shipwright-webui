@@ -14,7 +14,7 @@ const change = { id: "invented-change", intent: "Invented", next_step: "plan", r
 
 function app(
   snapshot: SwSnapshot = { status: { schema_version: 1, changes: [change] }, error: null },
-  run: { active?: boolean; stepTime?: string; dataDir?: string } = {},
+  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string } = {},
 ) {
   const read = new Map<string, string | null>();
   const documents = {
@@ -38,6 +38,7 @@ function app(
           id: "invented-change",
           intent: "Invented",
           run_active: run.active,
+          next_step: run.nextStep,
           steps: run.stepTime ? [{ time: run.stepTime, step: "plan" }] : [],
         },
         error: null,
@@ -147,5 +148,24 @@ describe("New change through the task page router", () => {
   it("is mounted there", async () => {
     const res = await app().request("/api/external/projects/p1/sw-changes", { method: "POST", body: "{}" });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("the header of a change's task page", () => {
+  // @covers FR-01.01
+  it("follows the same export as the feed, not the older project snapshot", async () => {
+    const stale: SwSnapshot = { status: { schema_version: 1, changes: [{ ...change, next_step: "build" }] }, error: null };
+    const page = app(stale, { active: false, nextStep: "stop" });
+    const { body } = await get(ID, page);
+    expect(body.task).toMatchObject({ state: "idle", taskStateId: "blocked" });
+  });
+
+  // @covers FR-01.01
+  it("offers Resume for an idle change and not for a running one", async () => {
+    expect((await get(ID, app(undefined, { active: false, nextStep: "build" }))).body.task.swResume).toBe(true);
+    expect((await get(ID, app(undefined, { active: true, nextStep: "build" }))).body.task.swResume).toBe(false);
+    // A guided change idle at clarify has asked nothing yet: there is no Inbox entry, so Resume runs the step.
+    expect((await get(ID, app(undefined, { active: false, nextStep: "clarify" }))).body.task.swResume).toBe(true);
+    expect((await get(ID, app(undefined, { nextStep: "build" }))).body.task.swResume).toBe(false);
   });
 });

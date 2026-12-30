@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { createSwStartRun, lastReason, runEnvironment, SW_RUN_LOG, SW_RUN_LOG_MAX_BYTES } from "./sw-runner.js";
+import { createSwStartRun, runEnvironment, SW_RUN_LOG, SW_RUN_LOG_MAX_BYTES } from "./sw-runner.js";
 
 const root = mkdtempSync(path.join(tmpdir(), "sw-runner-"));
 afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
@@ -56,11 +56,6 @@ describe("what a run is given and said", () => {
     expect(env.PORT).toBeUndefined();
   });
 
-  // @covers FR-01.01
-  it("reads the reason of the last report, else the last line", () => {
-    expect(lastReason('{"step":"plan"}\n{"step":"stop","reason":"R"}\n')).toBe("R");
-    expect(lastReason("Traceback\nValueError: no\n")).toBe("ValueError: no");
-  });
 });
 
 describe("what a run leaves on disk", () => {

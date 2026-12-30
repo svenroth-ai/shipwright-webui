@@ -13,6 +13,7 @@ import { Hono, type Context, type Next } from "hono";
 import { getConfig } from "../../config.js";
 import { isSwProject, readSwSnapshot, swTaskCards, type SwTaskCard } from "../../core/sw-board.js";
 import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-change-reader.js";
+import { swCurrentTask } from "../../core/sw-current-task.js";
 import type { SwDocuments } from "../../core/sw-documents.js";
 import { swLastRunFailure, swRunFolder } from "../../core/sw-last-run.js";
 import { buildSwMissionContext, SW_SPEC_DOCUMENT_ID } from "../../core/sw-mission.js";
@@ -90,10 +91,13 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
     }
     const bound = bind(id);
     if (!bound) return c.json({ error: "Task not found" }, 404);
-    const { project, changeId, task } = bound;
+    const { project, changeId } = bound;
 
-    if (sub === "") return c.json({ task });
-    if (sub === "transcript") return c.json({ status: "missing", task });
+    if (sub === "" || sub === "transcript") {
+      // The header reads the change as the feed does, so the page does not contradict itself.
+      const current = swCurrentTask(bound, (deps.changes ?? getSharedSwChangeReader()).read(project.path, changeId));
+      return c.json(sub === "" ? { task: current } : { status: "missing", task: current });
+    }
     if (sub === "session-info") return c.json({ status: "missing" });
     if (sub === "answers") return c.json({ answers: [] });
     if (sub === "mission-context") {
@@ -105,7 +109,8 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
         change?.run_active === false && change.delivery?.status !== "delivered"
           ? swLastRunFailure(swRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, changeId), (change.steps ?? []).map((s) => s.time))
           : null;
-      const lastRun = failed ? `The last run stopped: ${failed}\n${swRunAgain(changeId)}` : null;
+      // While it stands on a stop a new loop would only stop again.
+      const lastRun = failed && change?.next_step !== "stop" ? `${failed}\n${swRunAgain(changeId)}` : failed;
       const context = buildSwMissionContext(changeId, snapshot, { available: Boolean(text?.body), error: text?.error }, lastRun);
       if (text === null) context.record.pending = true;
       return c.json({ status: "ok", context });

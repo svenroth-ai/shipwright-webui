@@ -11,3 +11,6 @@ console.log("[build] copied src/config -> dist/config");
 // never sees it as an input either.
 cpSync("src/vendor", "dist/vendor", { recursive: true });
 console.log("[build] copied src/vendor -> dist/vendor");
+// The detached processes of a Shipwright 2.0 run; spawned by path (core/sw-runner.ts).
+cpSync("src/core/sw-runner-main.mjs", "dist/core/sw-runner-main.mjs");
+console.log("[build] copied src/core/sw-runner-main.mjs");

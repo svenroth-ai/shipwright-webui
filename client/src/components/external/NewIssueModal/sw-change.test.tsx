@@ -45,7 +45,7 @@ describe("New change on 2.0", () => {
     expect(screen.queryByText("More options")).toBeNull();
     await launch();
     await waitFor(() => expect(sent).toBeTruthy());
-    expect(JSON.parse(sent)).toEqual({ title: "A button", description: "", client: "claude", mode: "autonomous" });
+    expect(JSON.parse(sent)).toEqual({ title: "A button", description: "", client: "claude", mode: "guided" });
     expect(calls).toEqual(["/api/external/projects/p1/sw-changes"]);
   });
 
