@@ -1,17 +1,10 @@
 import { randomUUID } from "node:crypto";
+import type { ChatMeta } from "./chat-types.js";
 import type { CliEvent, CliToolResult } from "./chat-protocol.js";
 
 const statuses = ["connected", "pending", "failed", "needs-auth", "disabled", "unknown"] as const;
-type Service = { name: string; status: typeof statuses[number] };
-export interface ToolAccess {
-  restricted: boolean;
-  tools?: string[];
-  services?: Service[];
-  skills?: string[];
-  plugins?: string[];
-  last?: { name: string; outcome: "requested" | "denied" | "succeeded" | "failed" };
-  partial?: boolean;
-}
+export type ToolAccess = NonNullable<ChatMeta["toolAccess"]>;
+type Service = NonNullable<ToolAccess["services"]>[number];
 
 const label = (s: unknown): s is string =>
   typeof s === "string" && /^[\p{L}\p{N}_][\p{L}\p{N}_.: -]{0,95}$/u.test(s) && !s.includes("..");
