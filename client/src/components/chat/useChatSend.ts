@@ -224,5 +224,6 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when readiness or what it compares against changes
   }, [sendable, items, draft.text, draft.uploading, taskId]);
 
-  return { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed: unconfirmed !== null, waiting: armed.waiting, cancelWaiting: armed.drop, problem, setProblem, endedNote, setEndedNote, act, send };
+  const managedSubmission = managed ? pending ?? (unchanged ? unconfirmed : null) : null;
+  return { managedSubmission, connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed: unconfirmed !== null, waiting: armed.waiting, cancelWaiting: armed.drop, problem, setProblem, endedNote, setEndedNote, act, send };
 }

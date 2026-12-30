@@ -119,6 +119,14 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   useForgetLostSelection(state.ready, items, older.pages);
   const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, assistantOptions:conversation?.choices?.selection, onManagedRefusal:onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
+  const bound = chat.managedSubmission?.assistantOptions;
+  const policy = conversation?.choices;
+  const unavailable = bound && (!policy?.models.includes(bound.model) || !policy.modes.includes(bound.mode));
+  const shown = conversation && chat.managedSubmission ? {
+    ...conversation,
+    model: "Original default",
+    choices: bound ? { models:[bound.model], modes:[bound.mode], selection:bound, onChange:()=>{} } : undefined,
+  } : conversation;
   const takeBack = useTakeBack({ taskId, sock, draft, blocked: pending !== null || chat.hasUnconfirmed || waiting });
   const permission = useMemo(() => pendingPermission(items), [items]);
 
@@ -195,16 +203,18 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
           </ChatNotice>
         )}
         {permission && <ChatPermissionCard item={permission} ready={ready} onDecide={(id, decision, remember) => act({ type: "permission", id, decision, ...(remember ? { remember: true } : {}) })} />}
+        {unavailable && !pending && <ChatNotice level="warn" testId="chat-retry-unavailable">The original model or mode is unavailable. Check the conversation before editing your message to start a new turn.</ChatNotice>}
         <ChatComposer
+          choicesLocked={!!chat.managedSubmission}
           draft={draft}
           dictationScope={taskId}
           dictationActive={active && !closedTask && !creatorInputDisabled}
           creator={creator}
-          conversation={conversation}
+          conversation={shown}
           meta={state.meta}
           commands={state.commands}
           ready={ready && !closedTask}
-          canSubmit={!closedTask && (!controlled || (ready && !creatorInputDisabled && (!managed || status !== "running" && status !== "starting")))}
+          canSubmit={!unavailable && !closedTask && (!controlled || (ready && !creatorInputDisabled && (!managed || status !== "running" && status !== "starting")))}
           sending={pending !== null || holdUnconfirmed || waiting}
           focusKey={takeBack.focusKey}
           onSend={send}

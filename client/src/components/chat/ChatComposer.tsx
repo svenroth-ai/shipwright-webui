@@ -38,6 +38,7 @@ interface Props {
   /** The snapshot of the current socket was applied AND the socket is open: gates the pills. */
   ready: boolean;
   /** Send and Enter act: also while the chat reconnects, where the send waits (S-a). Absent: the same as `ready`. */
+  choicesLocked?: boolean;
   canSubmit?: boolean;
   /** A message is on its way and the server has not confirmed it yet. */
   sending: boolean;
@@ -50,7 +51,7 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatComposer({ draft, creator = false, conversation, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
+export function ChatComposer({ draft, creator = false, conversation, choicesLocked = false, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
   const files = useRef<HTMLInputElement | null>(null);
   const status = meta?.status ?? "idle";
   const running = status === "running";
@@ -105,7 +106,7 @@ export function ChatComposer({ draft, creator = false, conversation, dictationSc
           </div>
         )}
     </>}
-    actions={conversation ? conversation.choices ? <ChatChips managed={conversation.choices} meta={meta} disabled={!ready || running || starting || sending} onModel={onModel} onMode={onMode}/> : <span className="chat-pill" aria-label="Assistant model">{conversation.model || meta?.model || "Assistant model"}</span> : <>
+    actions={conversation ? conversation.choices ? <ChatChips managed={conversation.choices} meta={meta} disabled={choicesLocked || !ready || running || starting || sending} onModel={onModel} onMode={onMode}/> : <span className="chat-pill" aria-label="Assistant model">{conversation.model || meta?.model || "Assistant model"}</span> : <>
           <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
           <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={16} aria-hidden="true" /></button>
           <ChatChips meta={meta} disabled={!ready || running || starting} onModel={onModel} onMode={onMode} />

@@ -31,6 +31,58 @@ const typeAndSend = (text: string) => {
 
 beforeEach(() => { sent.length = 0; vi.clearAllMocks(); });
 
+describe("managed retries",()=>{
+  const original={model:"claude-sonnet-5-6",mode:"dontAsk" as const};
+  const changed={model:"claude-haiku-5-5",mode:"plan" as const};
+  const clientId="114560b1-32ab-4281-a921-123456789abc";
+  const recovery={clientId,text:"Review",assistantOptions:original};
+  const conversation={assistantId:"editor",assistantName:"Editor",choices:{
+    models:[original.model,changed.model],modes:[original.mode,changed.mode],selection:changed,onChange:vi.fn(),
+  }};
+  // @covers FR-01.88
+  it("shows and locks the exact pair on an uncertain retry, allowing a different selection on edits",()=>{
+    setSock({state:state()});
+    render(<ChatPane {...props} conversation={conversation} creatorRecovery={recovery} creatorInitialDraft="Review"/>);
+    const model=screen.getByTestId("chat-chip-model"),mode=screen.getByTestId("chat-chip-mode");
+    expect(model).toHaveAccessibleName("Model: Sonnet 5.6");
+    expect(mode).toHaveAccessibleName("Permission mode: Discuss only");
+    expect(model).toBeDisabled();
+    expect(mode).toBeDisabled();
+    const edit=(value:string)=>fireEvent.change(screen.getByTestId("chat-input"),{target:{value}});
+    edit("Review again");
+    expect(model).toBeEnabled();
+    expect(mode).toBeEnabled();
+    expect(model).toHaveAccessibleName("Model: Haiku 5.5");
+    expect(mode).toHaveAccessibleName("Permission mode: Plan mode");
+    edit("Review");
+    expect(mode).toBeDisabled();
+    expect(sent).toHaveLength(0);
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(sent).toEqual([{type:"send",text:"Review",clientId,assistantOptions:original}]);
+  });
+  // @covers FR-01.88
+  it("blocks a revoked retry and gives edited text a new id and current choices",()=>{
+    setSock({state:state()});
+    const limited={...conversation,choices:{...conversation.choices,models:[changed.model]}};
+    render(<ChatPane {...props} conversation={limited} creatorRecovery={recovery} creatorInitialDraft="Review"/>);
+    expect(screen.getByTestId("chat-retry-unavailable")).toBeVisible();
+    expect(screen.getByTestId("chat-send")).toBeDisabled();
+    expect(sent).toHaveLength(0);
+    typeAndSend("Edited");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({type:"send",text:"Edited",assistantOptions:changed});
+    expect(lastClientId()).not.toBe(clientId);
+  });
+  // @covers FR-01.88
+  it("retains an omitted selection on a legacy retry",()=>{
+    setSock({state:state()});
+    render(<ChatPane {...props} conversation={conversation} creatorRecovery={{clientId,text:"Review"}} creatorInitialDraft="Review"/>);
+    expect(screen.getByText("Original default")).toBeVisible();
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(sent).toEqual([{type:"send",text:"Review",clientId}]);
+  });
+});
+
 describe("a send is acknowledged by its own id (R-5)", () => {
   // @covers FR-01.86
   it("another socket sending the same text does not acknowledge this send (R-5)", () => {
