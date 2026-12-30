@@ -91,7 +91,7 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
     }
     const bound = bind(id);
     if (!bound) return c.json({ error: "Task not found" }, 404);
-    const { project, changeId, task } = bound;
+    const { project, changeId } = bound;
 
     if (sub === "" || sub === "transcript") {
       // The header reads the change as the feed does, so the page does not contradict itself.

@@ -10,6 +10,8 @@ import path from "node:path";
 import { ORDERLY_EXITS, SW_RUN_EXIT, SW_RUN_LOG } from "./sw-runner.js";
 
 const TAIL_BYTES = 8 * 1024;
+/** How far back a long report line is read; twice the size the log is emptied at. */
+const LINE_MAX_BYTES = 512 * 1024;
 const MAX_REASON = 500;
 /** A run younger than this without `exit.json` may only be starting. */
 export const SW_RUN_GRACE_MS = 15_000;
@@ -21,12 +23,13 @@ export function swCleanText(text: string): string {
   return text.replace(ESCAPES, "").replace(CONTROLS, " ").trim().slice(0, MAX_REASON);
 }
 
-/** The `reason` of the last report `sw` printed as JSON; a line that is no report says nothing. */
+/** The `reason` of the last report `sw` printed as JSON (`step` and `reason`); any other line says nothing. */
 export function swReportedReason(output: string): string | null {
   const last = output.trim().split("\n").pop()?.trim() ?? "";
   try {
-    const reason = (JSON.parse(last) as { reason?: unknown }).reason;
-    return typeof reason === "string" && swCleanText(reason) ? swCleanText(reason) : null;
+    const { step, reason } = JSON.parse(last) as { step?: unknown; reason?: unknown };
+    // The client's errors share the log: only a report of `sw` names a step.
+    return typeof step === "string" && typeof reason === "string" && swCleanText(reason) ? swCleanText(reason) : null;
   } catch {
     return null;
   }
@@ -37,13 +40,17 @@ export function swRunFolder(dataDir: string, projectId: string, changeId: string
   return path.join(dataDir, "sw-runs", path.basename(projectId), changeId);
 }
 
+/** The end of the log, reaching back to the start of its last line. */
 function tail(file: string): string {
   const fd = openSync(file, "r");
   try {
     const { size } = fstatSync(fd);
-    const buffer = Buffer.alloc(Math.min(size, TAIL_BYTES));
-    const read = readSync(fd, buffer, 0, buffer.length, size - buffer.length);
-    return buffer.toString("utf-8", 0, read);
+    for (let length = TAIL_BYTES; ; length *= 4) {
+      const buffer = Buffer.alloc(Math.min(size, length));
+      const read = readSync(fd, buffer, 0, buffer.length, size - buffer.length);
+      const text = buffer.toString("utf-8", 0, read);
+      if (buffer.length === size || length >= LINE_MAX_BYTES || text.trimEnd().includes("\n")) return text;
+    }
   } finally {
     closeSync(fd);
   }

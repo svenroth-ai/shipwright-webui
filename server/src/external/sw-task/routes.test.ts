@@ -164,6 +164,8 @@ describe("the header of a change's task page", () => {
   it("offers Resume for an idle change and not for a running one", async () => {
     expect((await get(ID, app(undefined, { active: false, nextStep: "build" }))).body.task.swResume).toBe(true);
     expect((await get(ID, app(undefined, { active: true, nextStep: "build" }))).body.task.swResume).toBe(false);
-    expect((await get(ID, app(undefined, { active: false, nextStep: "clarify" }))).body.task.swResume).toBe(false);
+    // A guided change idle at clarify has asked nothing yet: there is no Inbox entry, so Resume runs the step.
+    expect((await get(ID, app(undefined, { active: false, nextStep: "clarify" }))).body.task.swResume).toBe(true);
+    expect((await get(ID, app(undefined, { nextStep: "build" }))).body.task.swResume).toBe(false);
   });
 });

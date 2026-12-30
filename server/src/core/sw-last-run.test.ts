@@ -24,6 +24,9 @@ describe("what is said about the last run", () => {
   it("takes only the reason of sw's report, without control characters, else the exit code", () => {
     expect(swReportedReason('{"step":"plan"}\n{"step":"stop","reason":"R"}\n')).toBe("R");
     expect(swReportedReason("Traceback\nValueError: secret\n")).toBeNull();
+    expect(swReportedReason('{"level":"error","reason":"from the client"}\n')).toBeNull();
+    const long = runs({ code: 2 }, `first\n${JSON.stringify({ step: "stop", reason: "y".repeat(40_000) })}\n`);
+    expect(swLastRunFailure(long, [], later)).toBe(`The last run stopped: ${"y".repeat(500)}`);
     expect(swCleanText("\u001b[31mred\u001b[0m\u0007 a\u202eb\u001b]0;title\u0007")).toBe("red  a b");
     expect(swCleanText("x".repeat(900))).toHaveLength(500);
     expect(swLastRunFailure(runs({ code: 1 }, "Traceback\n"), [], later)).toBe("The last run stopped: The run ended with exit code 1.");

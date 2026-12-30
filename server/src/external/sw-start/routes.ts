@@ -90,13 +90,20 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     running.add(key);
     try {
       const runs = swRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, changeId);
+      const reasonOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 2000);
+      let read: SwChangeDetail;
+      try {
+        read = await readChange(project.path, changeId);
+      } catch (err) {
+        return c.json({ error: reasonOf(err) }, 409);
+      }
       let failure: string | null = null;
       try {
-        await continueSwChange(project.path, runs, await readChange(project.path, changeId), deps);
+        await continueSwChange(project.path, runs, read, deps);
       } catch (err) {
-        failure = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
+        failure = reasonOf(err);
         // Nothing was written: the answer is the reason alone.
-        if (err instanceof SwNotContinued && !failure.includes("not known")) return c.json({ error: failure }, 409);
+        if (err instanceof SwNotContinued) return c.json({ error: failure }, 409);
       }
       // What the task page showed is old now: it gets this read, else it reads again.
       const changes = deps.changes ?? getSharedSwChangeReader();

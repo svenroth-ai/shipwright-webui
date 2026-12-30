@@ -103,7 +103,7 @@ describe("POST .../sw-changes/:changeId/continue", () => {
       getProjectById: () => project as never, spawn, startRun, adder: { add }, changes, dataDir: "/data", hasEntry: () => true, ...over,
     });
     const res = await app.request("/api/external/projects/p1/sw-changes/a-button/continue", { method: "POST" });
-    return { res, add, replace, startRun };
+    return { res, add, replace, startRun, spawn };
   };
 
   // @covers FR-01.01
@@ -120,5 +120,55 @@ describe("POST .../sw-changes/:changeId/continue", () => {
     const { res, startRun } = await resume({}, { run_active: true });
     expect([res.status, await res.json()]).toEqual([409, { error: "A run is already working on this change." }]);
     expect(startRun).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.01
+  it.each(["unknown", "unavailable"])("leaves a stop of kind %s alone and shows sw's text", async (kind) => {
+    const { res, startRun, spawn } = await resume({}, { next_step: "stop", question: { answer_kind: kind, question: "Which colour?", unavailable: "Why it stays" } });
+    expect([res.status, await res.json()]).toEqual([409, { error: "Why it stays" }]);
+    expect(startRun).not.toHaveBeenCalled();
+    expect(spawn.mock.calls.some(([, args]) => args.includes("resume"))).toBe(false);
+  });
+
+  // @covers FR-01.01
+  it("neither resumes nor starts when liveness is unknown", async () => {
+    const stop = { next_step: "stop", question: { answer_kind: "resume", question: "failed" }, run_active: null };
+    const { res, startRun, spawn } = await resume({}, stop);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toContain("cannot tell here whether a run is working");
+    expect(startRun).not.toHaveBeenCalled();
+    expect(spawn.mock.calls.some(([, args]) => args.includes("resume"))).toBe(false);
+  });
+
+  // @covers FR-01.01
+  it("reads once when the first read fails", async () => {
+    const spawn = vi.fn<CliChildSpawnFn>(async () => answer('{"step":"stop","reason":"No record"}', 2));
+    const app = createSwStartRouter({ getProjectById: () => project as never, spawn, dataDir: "/data", hasEntry: () => true });
+    const res = await app.request("/api/external/projects/p1/sw-changes/a-button/continue", { method: "POST" });
+    expect([res.status, await res.json()]).toEqual([409, { error: "No record" }]);
+    expect(spawn).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.01
+  it("continues once when two requests arrive together", async () => {
+    let release = () => {};
+    const startRun = vi.fn(() => new Promise<{ error: null }>((resolve) => (release = () => resolve({ error: null }))));
+    const spawn = vi.fn<CliChildSpawnFn>(async (command) =>
+      command === "git"
+        ? answer("worktree /p/w\nbranch refs/heads/change/a-button\n")
+        : answer(JSON.stringify({ ...change, run_active: false })),
+    );
+    const app = createSwStartRouter({
+      getProjectById: () => project as never, spawn, startRun, adder: { add: vi.fn() },
+      changes: { expire: vi.fn(), replace: vi.fn() }, dataDir: "/data", hasEntry: () => true,
+    });
+    const post = () => app.request("/api/external/projects/p1/sw-changes/a-button/continue", { method: "POST" });
+    const first = post();
+    const second = await post();
+    expect(second.status).toBe(409);
+    await vi.waitFor(() => expect(startRun).toHaveBeenCalled());
+    release();
+    expect((await first).status).toBe(200);
+    expect(startRun).toHaveBeenCalledTimes(1);
   });
 });
