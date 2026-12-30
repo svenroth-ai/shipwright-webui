@@ -17,7 +17,7 @@
  */
 
 import { ChevronRight, Pencil } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { readWidthClass } from "../../../lib/widthClass";
 import { EditDialogFrame } from "./AssistantEditDialog";
@@ -76,6 +76,10 @@ export function AssistantLearnedLine({ line, disabled, pending, error, onEdit, o
   // Choose once per edit so rotating the phone keeps both the draft and the caret.
   const [mode, setMode] = useState<"view" | "edit" | "sheet" | "remove">("view");
   const [draft, setDraft] = useState(words ?? "");
+  const inline = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (mode === "edit") inline.current?.scrollIntoView?.({ block: "center" });
+  }, [mode]);
   useEffect(() => {
     if (savedNonce > 0) setMode("view");
   }, [savedNonce]);
@@ -123,7 +127,7 @@ export function AssistantLearnedLine({ line, disabled, pending, error, onEdit, o
         </EditDialogFrame>
       )}
       {mode === "edit" ? (
-        <div className="flex min-w-0 flex-col gap-2">
+        <div ref={inline} className="flex min-w-0 flex-col gap-2">
           {field}
           <div className="org-actions">{actions}</div>
         </div>

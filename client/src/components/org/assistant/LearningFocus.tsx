@@ -63,7 +63,7 @@ function FocusEditor({ view, close }: { view: AssistantPageView; close: () => vo
   </EditDialogFrame>;
 
   return (
-    <EditDialogFrame fit title="Learning focus" testId="learning-focus-dialog" onClose={cancel}
+    <EditDialogFrame fit fullSheet title="Learning focus" testId="learning-focus-dialog" onClose={cancel}
       footer={<SaveButtons onCancel={cancel} pending={save.isPending} onSave={accept}
         disabled={locked || invalid || value.trim() === original} label={draft === null ? "Save focus" : "Accept and save"} />}>
       <p>What patterns should this assistant learn from? This priority leaves its job and permissions unchanged.</p>

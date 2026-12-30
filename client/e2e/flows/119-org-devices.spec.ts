@@ -186,6 +186,7 @@ test.describe("org on phone, tablet and desktop", () => {
         const focus = page.getByLabel("New focus");
         await focus.fill("Learn how to prioritise accessibility issues in new product briefs.");
         expect((await focus.boundingBox())!.height).toBeGreaterThan(150);
+        await expect(page.getByRole("button",{name:"Save focus",exact:true})).toBeInViewport({ratio:1});
         await page.screenshot({animations:"disabled",path:info.outputPath(width+"-focus-field.png")});
         await page.getByRole("dialog").getByRole("button",{name:"Cancel",exact:true}).click();
         await page.getByTestId("edit-focus").scrollIntoViewIfNeeded();

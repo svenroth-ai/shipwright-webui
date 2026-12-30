@@ -83,6 +83,7 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
         const cancel = page.getByTestId("assistant-learned-cancel-1");
         await edit.click();
         await expect(input).toHaveValue(words);
+        await expect(save).toBeInViewport({ratio:1});
         await input.focus();
         await expect(input).toHaveAccessibleName("Learning");
         await expect(input).toHaveCSS("font-size", "16px");
