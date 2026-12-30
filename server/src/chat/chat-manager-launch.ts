@@ -46,7 +46,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void {
     spawned = { mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model ?? (e.session.hasModelSelection ? null : plan.defaultModel ?? null) };
     const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, ...spawned, extraAddDirs: central ? [dir] : [] })];
     proc = new ChatProcess(deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: deps.env() }, {
-      onLine: (line) => { if (e.proc === proc && !e.session.isEnded) p.onLine(e, line); },
+      onLine: (line) => { if (e.proc === proc) p.onLine(e, line); },
       onOversize: (bytes) => e.session.noteUnknown("line over the size limit", `${bytes} bytes`),
       onExit: (info) => p.onExit(e, info),
       onFault: (err) => p.onFault(e, err),
