@@ -68,6 +68,7 @@ export interface StartPlan {
   /** Set when the installed CLI differs from the verified one and is not newer (E-17): a warning; a newer one says nothing. */
   unverifiedCli: string | null;
   /** Settings `chatDefaultMode` (E-12), or undefined; the mode chosen in the message field wins over it. */
+  defaultModel?: string;
   defaultMode?: string;
 }
 
@@ -105,7 +106,8 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
   if (!cli.ok) throw new ChatRefusal("cli_not_found", cli.reason);
   const verdict = verdictOf(cli);
   if (verdict.kind === "unsupported") throw new ChatRefusal("chat_cli_unsupported", verdict.reason);
-  const defaultMode = await deps.chatDefaultMode?.().catch(() => undefined);
+  const prefs = await deps.chatDefaults?.();
+  const defaultMode = prefs?.mode ?? await deps.chatDefaultMode?.().catch(() => undefined);
   // E-12: a hand-edited settings file never reaches the argv unchecked.
-  return { task, cwd, cli, sessionExists: found !== null, unverifiedCli: verdict.kind === "unverified" ? verdict.raw : null, ...(isChatMode(defaultMode) ? { defaultMode } : {}) };
+  return { task, cwd, cli, ...(prefs?.model ? {defaultModel:prefs.model}:{}), sessionExists: found !== null, unverifiedCli: verdict.kind === "unverified" ? verdict.raw : null, ...(isChatMode(defaultMode) ? { defaultMode } : {}) };
 }

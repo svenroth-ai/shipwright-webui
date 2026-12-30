@@ -53,7 +53,7 @@ export class ChatLifecycle {
   /** Chats of this server life whose process ended by itself and which keep their entry. */
   private readonly resting = new Set<string>();
   /** Mode and model from before the restart, until the chat has a process again. */
-  private readonly restored = new Map<string, { mode: ChatMode; model: string | null }>();
+  private readonly restored = new Map<string, { mode?: ChatMode; model?: string | null }>();
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private closed = false;
   /** The turns a restart cut off that are still to be continued (chat-continue.ts). */
@@ -75,7 +75,9 @@ export class ChatLifecycle {
   /** Mode or model chosen while the chat has no process: it replaces what the record would bring back. */
   chose(taskId: string, part: { mode?: string; model?: string | null }): void {
     const was = this.restored.get(taskId);
-    if (was) this.restored.set(taskId, { ...was, ...part } as typeof was); // the frame handler has checked both
+    // A socket can detach before the first message. Keep only the validated
+    // selection, never a child, transcript, or runnable record for an empty draft.
+    this.restored.set(taskId, { ...was, ...part } as {mode?:ChatMode;model?:string|null});
     this.record?.patch(taskId, part);
   }
 
@@ -83,8 +85,8 @@ export class ChatLifecycle {
   applyRestored(taskId: string, session: ChatSession): void {
     const was = this.restored.get(taskId);
     if (!was) return;
-    session.storeStartValue("mode", was.mode);
-    if (was.model === null) return;
+    if (was.mode) session.storeStartValue("mode", was.mode);
+    if (was.model === undefined) return;
     try { session.storeStartValue("model", was.model); } catch { /* not a model name: the default model */ }
   }
 

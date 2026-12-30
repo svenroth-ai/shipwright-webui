@@ -69,7 +69,7 @@ export function ChatComposer({ draft, creator = false, conversation, choicesLock
   const showStop = running || starting;
 
   const listId = `${useId()}-cmds`;
-  const slash = useSlashSuggest(draft.text, conversation ? [] : commands);
+  const slash = useSlashSuggest(draft.text, conversation && (!conversation.choices || conversation.choices.selection.mode==="dontAsk") ? [] : commands);
   const pick = (command:ChatCommand) => {
     draft.setText(pickedText(command));
     files.current?.closest(".chat-box")?.querySelector("textarea")?.focus();

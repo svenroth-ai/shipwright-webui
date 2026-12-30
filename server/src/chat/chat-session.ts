@@ -49,6 +49,8 @@ export class ChatSession {
   readonly st = new SessionStatus(() => this.emit({ type: "status", meta: this.meta() }), () => this.now(), () => this.status === "running");
   private status: ChatStatus = "idle";
   private model: string | null = null;
+  private selectedModel = false;
+  get hasModelSelection(): boolean { return this.selectedModel; }
   private mode: ChatMode | null = null;
   private sessionId: string | null = null;
   private endedReason: ChatEndReason | undefined;
@@ -270,7 +272,7 @@ export class ChatSession {
   storeStartValue(kind: "mode" | "model", raw: string | null): void {
     if (this.status === "starting") throw new ChatRefusal("turn_running", `the ${kind} changes between turns`);
     if (kind === "mode") this.mode = ChatSession.checkMode(raw ?? "");
-    else this.model = raw === null ? null : ChatSession.checkModel(raw); // null clears the stored start model: the process starts without a model argument (E-17)
+    else { this.model = raw === null ? null : ChatSession.checkModel(raw); this.selectedModel = true; } // null clears the stored start model: the process starts without a model argument (E-17)
     this.emit({ type: "status", meta: this.meta() });
   }
 

@@ -14,12 +14,21 @@ export const isConversationKey = (key: string) => key.startsWith(ID_PREFIX) && U
 const sameScope = (a: ConversationScope, b: ConversationScope) => a.assistantId === b.assistantId && a.contextId === b.contextId && a.contextRevision === b.contextRevision;
 interface Binding { token:string; id: string; scope: ConversationScope; read?: ConversationRead; active?: { turnId: string; launch: TurnLaunch; receipt?: ConversationResult }; touched: number }
 export interface ConversationResult { status: "completed" | "interrupted"; reply: string; costUsd: number | null; sessionCostUsd?: number }
-export interface ConversationOptions { leadsRoot: string; leadwrightCheckoutRoot?: string; run?: typeof runLeadwrightOperatorCli; holder: ChatDeps["sessionHeld"]; isLive: (key: string) => boolean; attached: (key: string) => boolean }
+export interface ConversationOptions { defaults?:ChatDeps["chatDefaults"]; leadsRoot: string; leadwrightCheckoutRoot?: string; run?: typeof runLeadwrightOperatorCli; holder: ChatDeps["sessionHeld"]; isLive: (key: string) => boolean; attached: (key: string) => boolean }
 
 /** A conversation is an operator subject, never a task in the SDK store. No executable policy comes from the browser. */
 export class AssistantConversationRuntime {
   private readonly bindings = new Map<string, Binding>();
   constructor(private readonly opts: ConversationOptions) {}
+  defaults() { return this.opts.defaults?.(); }
+  async currentAuthorization(key:string):Promise<boolean> {
+    const binding=this.bindings.get(key), active=binding?.active;
+    if (!binding || !active) return false;
+    const read=await this.load(binding.id);
+    return !!read && !read.stale && binding.active===active && read.sessionId===active.launch.sessionId &&
+      read.policyHash===active.launch.policyHash && read.turns.at(-1)?.turnId===active.turnId &&
+      read.conversation.status==="running" && sameScope(read.conversation,binding.scope);
+  }
   async invoke(chat: object): Promise<LeadwrightCliOutcome> {
     const choices=("action" in chat && chat.action==="options") || "options" in chat;
     const models=choices || ("action" in chat && chat.action==="begin") ? knownModels() : [];
@@ -99,7 +108,7 @@ export class AssistantConversationRuntime {
   }
   async begin(key: string, turnId: string, text: string, ownPid?:number, options?:import("./chat-types.js").AssistantOptions): Promise<TurnLaunch | null> {
     const binding = this.bindings.get(key);
-    if (!binding || binding.active || !UUID.test(turnId) || !text.trim() || text.length > 32000 || text.trimStart().startsWith("/")) throw new ChatRefusal("invalid_frame", "Send a normal message after the previous turn finishes.");
+    if (!binding || binding.active || !UUID.test(turnId) || !text.trim() || text.length > 32000 || ((!options || options.mode==="dontAsk") && text.trimStart().startsWith("/"))) throw new ChatRefusal("invalid_frame", "Send a normal message after the previous turn finishes.");
     // A new binding has revision zero. For existing sessions only skip a second
     // read when begin can pin the fresh holder check to this exact session.
     const read = binding.read && !binding.read.guardedResume ? await this.load(binding.id) : binding.read;

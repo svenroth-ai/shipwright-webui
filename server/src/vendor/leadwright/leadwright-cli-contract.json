@@ -211,6 +211,10 @@
             "type": "number",
             "const": 1
           },
+          "assistantChatToolsVersion": {
+            "type": "number",
+            "const": 1
+          },
           "commands": {
             "type": "array",
             "items": {
@@ -259,7 +263,10 @@
                       "type": "string",
                       "enum": [
                         "dontAsk",
-                        "plan"
+                        "plan",
+                        "default",
+                        "acceptEdits",
+                        "auto"
                       ]
                     }
                   },
@@ -1239,7 +1246,10 @@
                         "type": "string",
                         "enum": [
                           "dontAsk",
-                          "plan"
+                          "plan",
+                          "default",
+                          "acceptEdits",
+                          "auto"
                         ]
                       },
                       "guardedResume": {

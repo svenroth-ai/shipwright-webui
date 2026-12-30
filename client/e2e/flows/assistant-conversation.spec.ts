@@ -8,7 +8,7 @@ const root=guardedLeadsRoot();
 const id="114560b1-32ab-4281-a921-123456789abc";
 const at="2026-12-28T08:00:00Z";
 const contextId="214560b1-32ab-4281-a921-123456789abc";
-const sizes=[[390,844],[820,1180],[1440,900]] as const;
+const sizes=[[320,740],[390,844],[820,1180],[1440,900]] as const;
 for(const [width,height] of sizes){
  test.describe("Assistant conversation at "+width,{tag:["@FR-01.86","@FR-01.87","@FR-01.88"]},()=>{
   test.use({viewport:{width,height}});
@@ -34,7 +34,7 @@ for(const [width,height] of sizes){
    await page.route("**/api/org/skill-creator",route=>route.fulfill({json:{drafts:[]}}));
    await page.route("**/api/settings/dictation",route=>route.fulfill({json:{data:{settings:{enabled:true,provider:"local",model:"turbo",inputLanguage:"de",outputLanguage:"de-CH",mode:"verbatim",instructions:"",terms:[],corrections:[]},ready:true,revision:"synthetic",issue:null}}}));
    const sent:unknown[]=[];
-   await page.route("**/api/org/assistant-chats/options/designer",route=>route.fulfill({json:{models:["claude-sonnet-5-6","claude-opus-5-6","claude-haiku-5-5"],modes:["dontAsk","plan"],defaultModel:"claude-sonnet-5-6",defaultMode:"dontAsk"}}));
+   await page.route("**/api/org/assistant-chats/options/designer",route=>route.fulfill({json:{models:["claude-sonnet-5-6","claude-opus-5-6","claude-haiku-5-5"],modes:["default","acceptEdits","auto","plan","dontAsk"],defaultModel:"claude-sonnet-5-6",defaultMode:"auto"}}));
    await page.routeWebSocket("**/api/org/assistant-chats/*/ws*",socket=>{
     socket.send(JSON.stringify({type:"snapshot",seq:1,meta:{taskId:id,status:"idle",model:null,mode:null,sessionId:null,unknownLines:0},items:[{kind:"user",id:"user",text:history[0].text,ts:Date.parse(at)},{kind:"assistant_text",id:"answer",text:history[0].reply,done:true}]}));
     socket.onMessage(message=>{
@@ -69,6 +69,7 @@ for(const [width,height] of sizes){
    await expect(page.getByRole("region",{name:"Work updates"})).toContainText("Completed");
    await expect(page.getByText(/Keep the primary action prominent/)).toBeVisible();
    await expect(page.getByText("Context: Studio masterclass")).toBeVisible();
+   await expect(page.getByTestId("chat-chip-mode")).toHaveAttribute("aria-label",/Auto/);
    await page.screenshot({path:testInfo.outputPath("chat.png"),fullPage:true});
    await page.getByTestId("chat-chip-model").click();
    await expect(page.getByTestId("chat-menu-model")).toBeVisible();
@@ -76,9 +77,12 @@ for(const [width,height] of sizes){
    await page.screenshot({path:testInfo.outputPath("model.png")});
    await page.getByRole("menuitem",{name:/Haiku/}).click();
    await page.getByTestId("chat-chip-mode").click();
-   await expect(page.getByTestId("chat-menu-mode-item")).toHaveCount(2);
+   await expect(page.getByTestId("chat-menu-mode-item")).toHaveCount(5);
    await page.screenshot({path:testInfo.outputPath("permission.png")});
    await page.getByRole("menuitem",{name:/Plan mode/}).click();
+   await page.reload();
+   await expect(page.getByTestId("chat-chip-mode")).toHaveAttribute("aria-label",/Plan mode/);
+   await expect(page.getByTestId("chat-chip-model")).toHaveAttribute("aria-label",/Haiku/);
    await page.getByRole("textbox",{name:"Message UX Designer"}).fill("Review the synthetic accessibility checklist.");
    await page.getByRole("button",{name:"Send",exact:true}).click();
    await expect.poll(()=>sent.length).toBe(1);

@@ -10,6 +10,7 @@ import { answerCliOutcome } from "../core/leadwright-cli-answer.js";
 import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
 import type { SkillWriteRouteDeps } from "./org-skill-write.js";
 import { orgWriteGuard } from "./org-write-guard.js";
+import { assistantDefaults } from "../chat/chat-defaults.js";
 import { assistantOptionsReply, parseBrowserRequest, viewReply, UUID, type ConversationScope } from "./org-assistant-chat-contract.js";
 
 const PREFIX = "/api/org/assistant-chats";
@@ -34,7 +35,8 @@ export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps
     if (result?.kind==="transport_failed" && result.missingFeature==="assistantChatOptions")
       return c.json({error:"assistant_chat_options_unsupported"},503);
     const options=result?.kind==="ok" ? assistantOptionsReply(result.reply.chat) : null;
-    return options ? c.json(options) : c.json({error:"assistant_options_unavailable"},503);
+    const prefs=await runtime?.conversations.defaults();
+    return options ? c.json(prefs ? assistantDefaults(options,prefs) : options) : c.json({error:"assistant_options_unavailable"},503);
   });
   app.post(PREFIX,guard,async c => {
     const runtime = assistantConversationRuntime();

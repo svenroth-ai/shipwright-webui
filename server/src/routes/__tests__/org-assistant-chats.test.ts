@@ -116,6 +116,33 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect((await f.post({action:"archive",conversationId:f.id,revision:4,archived:true})).status).toBe(200);
     expect(f.manager.isLive(key)).toBe(false);expect(f.fake.tasks.size).toBe(1);expect(f.fake.launched).toEqual([]);att();
   });
+  it.each(["default","auto","acceptEdits","plan"] as const)("uses normal %s permissions and checks current access on approval",async mode=>{
+    const f=fixture(), key=await f.runtime.bind(f.id,f.scope);
+    Object.assign(f.launch,{tools:"native",maxUsd:mode==="auto" ? null : 0.5});
+    const att=await f.manager.attachWhenReady(key,()=>undefined);
+    const model="claude-sonnet-5-6";
+    const frame={type:"send" as const,clientId:randomUUID(),text:"Review",assistantOptions:{model,mode}};
+    expect(await f.manager.handle(key,frame,att.session)).toBeNull();
+    const args=f.fake.calls[0].argv;
+    expect(args).toEqual(expect.arrayContaining(["--permission-prompt-tool","stdio","--append-system-prompt-file"]));
+    expect(args.includes("--max-budget-usd")).toBe(mode!=="auto");
+    for(const flag of ["--tools","--max-turns","--disallowedTools","--strict-mcp-config","--setting-sources","--settings","--safe-mode","--restricted","--disable-slash-commands","--dangerously-skip-permissions"])
+      expect(args).not.toContain(flag);
+    const child=f.fake.children[0];
+    child.line(initLine({model,permissionMode:mode,session_id:f.launch.sessionId,tools:["Bash","mcp__fixture__sample"]}));
+    const ask=(id:string)=>child.line({type:"control_request",request_id:id,request:{subtype:"can_use_tool",tool_name:"mcp__fixture__sample",input:{value:1}}});
+    ask("one");
+    const decide=(id:string,decision:"allow"|"deny")=>f.manager.handle(key,{type:"permission",id:"req:"+id,decision},att.session);
+    expect(await decide("one","allow")).toBeNull();
+    expect(await decide("one","allow")).not.toBeNull();
+    ask("two");
+    f.setData({...f.read()!,stale:true});
+    expect(await decide("two","allow")).toMatchObject({code:"session_ended"});
+    expect(await decide("two","deny")).toBeNull();
+    expect(child.sentAll.filter(frame=>frame.type==="control_response")).toHaveLength(2);
+    att();
+  });
+
   it("projects only operator choices and replaces a warm child before a changed selection",async()=>{
     const f=fixture(), key=await f.runtime.bind(f.id,f.scope);
     const menu=await f.app.request("/api/org/assistant-chats/options/designer",{headers});
@@ -126,7 +153,7 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect((await f.app.request("/api/org/assistant-chats/options/missing",{headers})).status).toBe(503);
     const att=await f.manager.attachWhenReady(key,()=>undefined);
     const message=(options:object)=>parseClientFrame(JSON.stringify({type:"send",clientId:randomUUID(),text:"Review",assistantOptions:options}));
-    for (const bad of [{model,mode:"auto"},{model:"--injected",mode:"plan"},{model,mode:"plan",tools:["Read"]}])
+    for (const bad of [{model,mode:"bypassPermissions"},{model:"--injected",mode:"plan"},{model,mode:"plan",tools:["Read"]}])
       expect(()=>message(bad)).toThrow();
     const send=(mode:string)=>f.manager.handle(key,message({model,mode}),att.session);
     expect(await f.manager.handle(key,message({model:"claude-revoked",mode:"plan"}),att.session)).toMatchObject({code:"assistant_options_refused"});

@@ -1,24 +1,32 @@
 import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CHAT_FIXED_FLAGS } from "./chat-argv.js";
+import { buildChatArgv, CHAT_FIXED_FLAGS } from "./chat-argv.js";
 import { ChatProcess } from "./chat-process.js";
 import { randomUUID } from "node:crypto";
 import { readModels } from "./chat-models.js";
 import { encodeInitialize, parseCliLine } from "./chat-protocol.js";
 import { ChatRefusal } from "./chat-types.js";
-import type { Entry } from "./chat-manager-entry.js";
+import { writeLine, type Entry } from "./chat-manager-entry.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { AssistantConversationRuntime, ConversationResult } from "./assistant-conversation.js";
-import type { TurnLaunch } from "../routes/org-assistant-chat-contract.js";
+import { type TurnLaunch } from "../routes/org-assistant-chat-contract.js";
 
 export function managedChatArgv(launch: TurnLaunch, promptFile: string): string[] {
+  const limits = [...(launch.maxUsd === null ? [] : ["--max-budget-usd", String(launch.maxUsd)]), "--append-system-prompt-file", promptFile];
+  if (launch.native && launch.mode && launch.mode !== "dontAsk") {
+    return [...buildChatArgv({
+      task: {sessionUuid: launch.sessionId, cwd: launch.cwd, title: "Assistant conversation", pluginDirs: []},
+      sessionExists: launch.resume, mode: launch.mode, model: launch.model,
+    }), ...limits];
+  }
+  // Legacy hosts and explicit discussion-only turns cannot acquire tools.
   return [...CHAT_FIXED_FLAGS, "--safe-mode", "--model", launch.model,
     "--permission-mode", launch.mode ?? "dontAsk", "--tools", "", "--disallowedTools", "*", "--no-chrome",
     "--strict-mcp-config", "--mcp-config", JSON.stringify({mcpServers:{}}), "--setting-sources", "",
     "--disable-slash-commands", "--settings", JSON.stringify({disableAllHooks:true,enabledPlugins:{},autoUpdates:false}),
-    "--max-budget-usd", String(launch.maxUsd), "--max-turns", "1", "--system-prompt-snapshot", "off",
-    launch.resume ? "--resume" : "--session-id", launch.sessionId, "--append-system-prompt-file", promptFile];
+    "--max-turns", "1", "--system-prompt-snapshot", "off",
+    launch.resume ? "--resume" : "--session-id", launch.sessionId, ...limits];
 }
 
 const interrupted = (): ConversationResult => ({status:"interrupted",reply:"",costUsd:null});
@@ -27,7 +35,7 @@ interface Ports { deps: ChatDeps; runtime: AssistantConversationRuntime; settled
 /** Never send a changed model or permission selection to an idle child with the old flags. */
 export async function retireChangedProcess(entry: Entry, next: TurnLaunch): Promise<void> {
   const warm=entry.managedWarm, proc=entry.proc;
-  if (!proc || proc.hasExited || warm?.available && warm.model===next.model && warm.mode===next.mode) return;
+  if (!proc || proc.hasExited || warm?.available && warm.model===next.model && warm.mode===next.mode && warm.native===next.native && warm.maxUsd===next.maxUsd) return;
   if (warm) warm.available=false;
   proc.kill();
   for (let i=0; i<100 && !proc.hasExited; i++) await new Promise(resolve=>setTimeout(resolve,50));
@@ -57,8 +65,11 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
   try {
     writeFileSync(promptFile, launch.appendSystemPrompt, { mode:0o600, flag:"wx" });
     entry.session.boundSessionId = launch.sessionId;
-    const env: NodeJS.ProcessEnv = { ...deps.env(), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
-    // An inherited variable requesting continuation must never replay an interrupted operator message.
+    const env = { ...deps.env() };
+    if (!launch.native) {
+      env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS = "1";
+      env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
+    }
     delete env.CLAUDE_CODE_RESUME_INTERRUPTED_TURN;
     proc = new ChatProcess(deps.spawn,cli.file,[...cli.prefix,...managedChatArgv(launch,promptFile)], {cwd:launch.cwd,env}, {
       onLine(line) {
@@ -73,7 +84,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
         if (launch.mode) {
           if (event.kind==="init") {
             confirmed=event.model===launch.model && event.permissionMode===launch.mode && event.sessionId===launch.sessionId;
-            rejected=!confirmed;
+            rejected = !confirmed || (!launch.native && !!event.tools?.length);
           } else if (event.kind==="mode_status") rejected=event.permissionMode!==launch.mode;
           else if (!confirmed && (event.kind==="stream" || event.kind==="assistant" || event.kind==="result")) rejected=true;
           if (rejected) {
@@ -84,6 +95,9 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
             return;
           }
         }
+        if (event.kind==="permission_request" && (!confirmed || !currentTurn || !launch.native)) {
+          rejected=true; result=interrupted(); proc.kill(); return;
+        }
         const signal = entry.session.feed(event);
         entry.lastActivity = deps.now();
         if (signal) { if(currentTurn) result ??= interrupted(); proc.kill(); return; }
@@ -92,7 +106,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
         result = {status:!event.isError && reply.length <= 200000 ? "completed" : "interrupted", reply:reply.length <= 200000 ? reply : "", costUsd:null, ...(event.costUsd !== null && Number.isFinite(event.costUsd) && event.costUsd >= 0 && !event.isError ? {sessionCostUsd:event.costUsd} : {})};
         entry.session.setStatus("running"); // keep the next send disabled while exit and durable settlement are pending
         const total = result.sessionCostUsd;
-        const keepWarm = result.status==="completed" && total!==undefined && initialCost!==undefined && cumulative!==undefined && total>=cumulative && total-initialCost<launch.maxUsd*0.8;
+        const keepWarm = result.status==="completed" && total!==undefined && initialCost!==undefined && cumulative!==undefined && total>=cumulative && (launch.maxUsd===null || total-initialCost<launch.maxUsd*0.8);
         cumulative=total;
         if(keepWarm && entry.managedWarm) {
           currentTurn=false;
@@ -122,7 +136,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
       },
     });
     entry.proc = proc;
-    entry.managedWarm={model:launch.model,mode:launch.mode,
+    entry.managedWarm={native:launch.native,maxUsd:launch.maxUsd,model:launch.model,mode:launch.mode,
       available:false,
       send(next,text,id){
         if(!entry.managedWarm?.available || next.sessionId!==launch.sessionId || next.policyHash!==launch.policyHash || !next.resume || next.sessionCostUsd!==cumulative || proc.hasExited || entry.cancelled) {
@@ -136,7 +150,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
         proc.write(entry.session.addUserMessage(text,[],id));
       },
     };
-    proc.write(encodeInitialize(catalogueRequest));
+    proc.write(launch.native ? entry.session.requestCommands() : encodeInitialize(catalogueRequest));
     proc.write(entry.session.addUserMessage(text,[],turnId));
   } catch (err) {
     if (entry.proc && !entry.proc.hasExited) { entry.proc.kill(); return; }

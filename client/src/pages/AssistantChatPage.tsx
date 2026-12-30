@@ -7,7 +7,7 @@ import { useOrgChart } from "../hooks/useOrgChart";
 import { useShowOrg } from "../hooks/useShowOrg";
 import { assistantChatId, assistantChatKey, archiveAssistantChat, listAssistantChats, readAssistantChat, readAssistantChatOptions, renameAssistantChat, refreshAssistantChat, recoverAssistantChat, type AssistantChatSummary, type AssistantChatContext } from "../lib/assistantChatApi";
 import { SegmentedControl } from "../components/common/SegmentedControl";
-import type { AssistantOptions } from "../types/chatWire";
+import { isChatMode, type AssistantOptions } from "../types/chatWire";
 import { FormDialog } from "../components/common/FormDialog";
 import { CreatorDraftChooser } from "../components/wizard/AssistantWizard/CreatorDraftChooser";
 import { ContextEditor, ConversationWork, ConversationWorkUpdates } from "./AssistantChatWork";
@@ -41,7 +41,7 @@ function optionKey(id:string) { return "assistant-chat-options:" + id; }
 function savedOptions(id:string):AssistantOptions | undefined {
   try {
     const value=JSON.parse(sessionStorage.getItem(optionKey(id)) ?? "null");
-    if(value && typeof value.model==="string" && (value.mode==="dontAsk"||value.mode==="plan")) return value;
+    if(value && typeof value.model==="string" && (value.mode==="dontAsk"||isChatMode(value.mode))) return value;
   } catch { /* defaults come from current assistant policy */ }
   return undefined;
 }
@@ -197,6 +197,7 @@ export default function AssistantChatPage() {
         {contextChanged && <div className="assistant-chat-context" role="alert">Guidance or access has changed. Review the current context and start a new Claude session in this conversation. <button className="btn-secondary" type="button" disabled={recovery.isPending || running || chat?.archived} onClick={() => recovery.mutate("refresh")}>Update guidance</button></div>}
         {chat?.status === "running" && !running && read.data && <div className="assistant-chat-context"><button type="button" className="btn-secondary" disabled={recovery.isPending} onClick={() => recovery.mutate("recover")}>Recover interrupted turn</button></div>}
         {recovery.isError && <p className="assistant-chat-context" role="alert">Could not verify that the conversation is safe to update. Wait for the previous turn to finish and try again.</p>}
+        {policy?.adjusted && !remembered && <div className="assistant-chat-context" role="status">Your chat defaults are unavailable here. Check the permitted model and mode before sending.</div>}
         {settings.isError && <div className="assistant-chat-context" role="alert">Could not verify model and permission choices. <button type="button" onClick={()=>void settings.refetch()}>Check again</button></div>}
         {unavailableOptions && <div className="assistant-chat-context" role="alert">This runtime cannot verify your saved model choice. Reconnect to an updated runtime to continue with those settings.</div>}
         {staleOptions && <div className="assistant-chat-context" role="alert">The previous model or permission choice is no longer available. Select an available choice before sending. <button type="button" onClick={()=>{if(selection)choices?.onChange(selection);}}>Use current default</button></div>}

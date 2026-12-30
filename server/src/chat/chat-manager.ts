@@ -8,6 +8,7 @@
  * A start registers its `starting` entry before its first await and re-checks the
  * pty state synchronously right before the spawn (the two race windows of E-6).
  */
+import { assertNotClear } from "./chat-clear-check.js";
 import { retireChangedProcess, spawnManagedTurn } from "./managed-chat-turn.js";
 import { isConversationKey, type ConversationResult } from "./assistant-conversation.js";
 import { checkStart, realCwdOf, type StartPlan } from "./chat-checks.js";
@@ -86,7 +87,17 @@ export class ChatManager {
   async attachWhenReady(taskId: string, listener: FrameListener, onDiscard?: () => void): Promise<(() => void) & { session: ChatSession }> {
     for (;;) {
       const e = this.entry(taskId);
-      await e.history.fresh();
+      const [prefs] = await Promise.all([
+        !isConversationKey(taskId) && !isLiveEntry(e) ? this.deps.chatDefaults?.() : undefined,
+        e.history.fresh(),
+      ]);
+      if (prefs && !isLiveEntry(e) && !e.session.isEnded) {
+        const meta=e.session.meta();
+        if (!meta.mode) e.session.storeStartValue("mode",prefs.mode);
+        if (!meta.model && !e.session.hasModelSelection && prefs.model) e.session.storeStartValue("model",prefs.model);
+        if (prefs.unavailable && !e.session.getItem("chat-default-unavailable"))
+          e.session.add({kind:"notice",id:"chat-default-unavailable",level:"warn",text:"A configured chat default is unavailable. Check the model and mode before sending."});
+      }
       if (this.entries.get(taskId) === e) return this.attach(taskId, listener, onDiscard); // synchronous after the check: no gap
     }
   }
@@ -137,7 +148,15 @@ export class ChatManager {
     const reg = this.entries.get(taskId);
     if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply); // a session the registry no longer holds creates nothing: the socket must reconnect
     const e = this.entry(taskId);
-    if (isConversationKey(taskId)) return this.handleManaged(e,frame);
+    if (isConversationKey(taskId)) {
+      if (frame.type !== "permission" && frame.type !== "answer" && frame.type !== "plan") return this.handleManaged(e,frame);
+      const proc = e.proc;
+      if (!proc || !e.managedWarm?.native || e.managedWarm.available) return new ChatRefusal("invalid_frame");
+      const deny = frame.type !== "answer" && frame.decision === "deny";
+      if (!deny && !await this.deps.assistantConversations?.currentAuthorization(taskId).catch(() => false))
+        return new ChatRefusal("session_ended","Access changed. Stop the turn and review the conversation.");
+      if (e.proc !== proc || proc.hasExited || e.cancelled || e.managedWarm.available) return new ChatRefusal("session_ended");
+    }
     e.lastActivity = this.deps.now();
     if (frame.type === "send") e.pendingSends = (e.pendingSends ?? 0) + 1; // until the message is in the session or the send failed
     const cold = e.proc === null || e.proc.hasExited;
@@ -174,10 +193,10 @@ export class ChatManager {
       if (e.proc && !e.proc.hasExited) this.kill(e);
       return null;
     }
-    if (frame.type !== "send" || !frame.clientId || frame.images?.length || frame.creator) return new ChatRefusal("invalid_frame", "This assistant conversation accepts only messages and Stop.");
+    if (frame.type !== "send" || !frame.clientId || frame.images?.length || frame.creator) return new ChatRefusal("invalid_frame", "This assistant conversation accepts only messages, tool decisions and Stop.");
     if (e.session.hasAccepted(frame.clientId)) return runtime.acceptedText(e.taskId,frame.clientId)===frame.text ? null : new ChatRefusal("invalid_frame","This message ID was already used for different text.");
     if (e.managedSettling || e.starting || e.proc && !e.proc.hasExited && !e.managedWarm?.available) return new ChatRefusal("turn_running", "Wait for the current turn to finish.");
-    try { requireRoom(this.entries.values(), e.taskId, this.deps.maxProcesses); } catch (error) { return error instanceof ChatRefusal ? error : new ChatRefusal("too_many_chats"); }
+    try { assertNotClear(frame.text,e.session.cmds.clearNames); requireRoom(this.entries.values(), e.taskId, this.deps.maxProcesses); } catch (error) { return error instanceof ChatRefusal ? error : new ChatRefusal("too_many_chats"); }
     e.cancelled = false;
     e.kills = 0;
     e.killNoticed = false;
