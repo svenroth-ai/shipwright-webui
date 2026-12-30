@@ -1,6 +1,5 @@
 /*
- * external/inbox/_cache.ts — per-session inbox derive cache + negative-result
- * cache. Extracted from the historical routes.ts during the C2 split.
+ * external/inbox/_cache.ts — per-session inbox derive cache. Extracted from the historical routes.ts during the C2 split.
  *
  * Iterate 3 remediation — Phase A4 (BUG 3 fix, 2026-04-20).
  *
@@ -60,23 +59,7 @@ export interface InboxDeriveCacheEntry {
 
 export const inboxDeriveCache = new Map<string, InboxDeriveCacheEntry>();
 
-/**
- * Negative-result cache for `findByUuid` misses (Phase A4). Sessions
- * that haven't materialized on disk yet (e.g. `awaiting_external_start`
- * tasks where the user hasn't pasted the launch command) previously
- * triggered a full readdir scan across every subdirectory of
- * `~/.claude/projects` on EVERY inbox call — the dominant latency
- * source (60+ sessions × 216 subdir scans).
- *
- * With a short TTL we skip the scan for sessions we recently confirmed
- * don't exist. The TTL is intentionally short so launch → discovery
- * still converges quickly (~15 s worst case).
- */
-export const NEGATIVE_RESULT_TTL_MS = 15_000;
-export const inboxNegativeCache = new Map<string, number>();
-
-/** Test helper — drops the per-session inbox caches. */
+/** Test helper — drops the per-session inbox cache. */
 export function clearInboxDeriveCache(): void {
   inboxDeriveCache.clear();
-  inboxNegativeCache.clear();
 }

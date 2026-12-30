@@ -1,0 +1,123 @@
+/*
+ * external/sw-start/routes.ts — POST /api/external/projects/:id/sw-changes:
+ * "New change" of a Shipwright 2.0 project. One start per change at a time.
+ * The change that was started is read on its own and put into the project's
+ * snapshot, so its card and task page exist when the answer arrives.
+ * POST .../sw-changes/:changeId/continue is "Resume" on its task page.
+ */
+import { Hono } from "hono";
+
+import { getConfig } from "../../config.js";
+import { hasSwEntry } from "../../core/shipwright-version.js";
+import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
+import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
+import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
+import { continueSwChange, SwNotContinued } from "../../core/sw-continue.js";
+import { swRunFolder } from "../../core/sw-last-run.js";
+import { parseSwStartRequest, startSwChange, swChangeId, SwRunFailed, SwStartUnknown, type SwStartDeps } from "../../core/sw-start.js";
+import { checkSwStatus } from "../../core/sw-status-parse.js";
+import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder } from "../../core/sw-status-reader.js";
+import type { ExternalRouteProjectView } from "../_shared/helpers.js";
+
+export interface SwStartRouterDeps extends SwStartDeps {
+  getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
+  adder?: SwStatusAdder;
+  changes?: Pick<SwChangeReader, "expire" | "replace">;
+  dataDir?: string;
+  hasEntry?: (projectPath: string) => boolean;
+}
+
+export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
+  const app = new Hono();
+  const running = new Set<string>();
+
+  /** Reads one change now and puts it into the project's snapshot; the single change passes the list's field checks. */
+  const readChange = async (projectPath: string, changeId: string): Promise<SwChangeDetail> => {
+    const spawn = deps.spawn ?? defaultCliChildSpawn;
+    const stdout = await runSw(projectPath, ["-m", "sw", "status", changeId, "--json"], "status command", spawn, SW_STATUS_TIMEOUT_MS);
+    const change = parseSwChange(stdout, changeId);
+    checkSwStatus({ schema_version: SW_STATUS_SCHEMA_VERSION, changes: [change] });
+    return change;
+  };
+  const show = (projectPath: string, change: SwChangeDetail): void => {
+    (deps.adder ?? getSharedSwStatusReader()).add(projectPath, change as unknown as SwChange);
+  };
+
+  app.post("/api/external/projects/:id/sw-changes", async (c) => {
+    const project = deps.getProjectById?.(c.req.param("id"));
+    if (!project?.path || !isSwProject(project)) return c.json({ error: "Not a Shipwright 2.0 project" }, 404);
+    if (!(deps.hasEntry ?? hasSwEntry)(project.path)) return c.json({ error: SW_MISSING_REASON }, 409);
+    const request = parseSwStartRequest(await c.req.json().catch(() => null));
+    if (!request) return c.json({ error: "Give a title, and keep title and description short." }, 400);
+    const changeId = swChangeId(request.title);
+    if (!changeId) return c.json({ error: "Give the change a title with letters or digits." }, 400);
+
+    const key = `${project.id}\n${changeId}`;
+    if (running.has(key)) return c.json({ error: "This change is already being started." }, 409);
+    running.add(key);
+    try {
+      const data = deps.dataDir ?? getConfig().registryDir;
+      let failure: string | null = null;
+      try {
+        await startSwChange(project.path, swRunFolder(data, project.id, changeId), changeId, request, deps);
+      } catch (err) {
+        const error = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
+        if (!(err instanceof SwRunFailed || err instanceof SwStartUnknown)) return c.json({ error }, 409);
+        failure = error;
+      }
+      // The change exists from here on (or may, after a cut-off start), whatever its run does.
+      try {
+        show(project.path, await readChange(project.path, changeId));
+      } catch {
+        // The next full read shows it.
+      }
+      if (failure) return c.json({ error: failure, changeId }, 409);
+      return c.json({ changeId, taskId: `sw:${project.id}:${changeId}` }, 201);
+    } finally {
+      running.delete(key);
+    }
+  });
+  app.post("/api/external/projects/:id/sw-changes/:changeId/continue", async (c) => {
+    const project = deps.getProjectById?.(c.req.param("id"));
+    const changeId = c.req.param("changeId");
+    if (!project?.path || !isSwProject(project) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(changeId)) {
+      return c.json({ error: "Not a change of a Shipwright 2.0 project" }, 404);
+    }
+    if (!(deps.hasEntry ?? hasSwEntry)(project.path)) return c.json({ error: SW_MISSING_REASON }, 409);
+
+    const key = `${project.id}\n${changeId}`;
+    if (running.has(key)) return c.json({ error: "This change is already being continued." }, 409);
+    running.add(key);
+    try {
+      const runs = swRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, changeId);
+      const reasonOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 2000);
+      let read: SwChangeDetail;
+      try {
+        read = await readChange(project.path, changeId);
+      } catch (err) {
+        return c.json({ error: reasonOf(err) }, 409);
+      }
+      let failure: string | null = null;
+      try {
+        await continueSwChange(project.path, runs, read, deps);
+      } catch (err) {
+        failure = reasonOf(err);
+        // Nothing was written: the answer is the reason alone.
+        if (err instanceof SwNotContinued) return c.json({ error: failure }, 409);
+      }
+      // What the task page showed is old now: it gets this read, else it reads again.
+      const changes = deps.changes ?? getSharedSwChangeReader();
+      try {
+        const current = await readChange(project.path, changeId);
+        changes.replace(project.path, current);
+        show(project.path, current);
+      } catch {
+        changes.expire(project.path, changeId);
+      }
+      return failure ? c.json({ error: failure }, 409) : c.json({ changeId });
+    } finally {
+      running.delete(key);
+    }
+  });
+  return app;
+}

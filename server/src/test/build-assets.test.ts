@@ -55,6 +55,8 @@ const srcVendorFile = resolve(
 const distVendorDir = resolve(serverRoot, "dist", "vendor");
 const distVendorFile = resolve(distVendorDir, "leadwright", "claim-record-lock-contract.json");
 
+const distRunnerFile = resolve(serverRoot, "dist", "core", "sw-runner-main.mjs");
+
 describe("production dist/ build includes runtime non-TS assets", () => {
   let copyResult: SpawnSyncReturns<string>;
 
@@ -65,6 +67,7 @@ describe("production dist/ build includes runtime non-TS assets", () => {
     // when absent.
     rmSync(distConfigDir, { recursive: true, force: true });
     rmSync(distVendorDir, { recursive: true, force: true });
+    rmSync(distRunnerFile, { force: true });
     // Run the real production copy artifact. cwd = serverRoot because
     // copy-assets.mjs resolves "src/config" / "dist/config" relative to
     // the process cwd (the same cwd `npm run build` uses).
@@ -111,5 +114,9 @@ describe("production dist/ build includes runtime non-TS assets", () => {
     const src = JSON.parse(readFileSync(srcVendorFile, "utf-8"));
     const dist = JSON.parse(readFileSync(distVendorFile, "utf-8"));
     expect(dist).toEqual(src);
+  });
+
+  it("the runner of a Shipwright 2.0 run lands next to core/sw-runner.js, which spawns it by path", () => {
+    expect(existsSync(distRunnerFile)).toBe(true);
   });
 });

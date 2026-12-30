@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-30-sw-inbox-one-decision",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T07:50:03.714672+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T08:03:55.498558+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 1,
+      "findings": [
+        {
+          "severity": "low",
+          "category": "correctness",
+          "file": "server/src/external/inbox/_sw-answer.ts",
+          "line": 94,
+          "finding": "Non-blocking. A changed decision id proves that the id is taken, not that the decision is fully recorded. sw's free_decision_id also skips a decision file that merely exists on disk, so a write killed between writing the file and committing it, or before attaching it to the change, also yields a new id. The user is then told 'already recorded, resume the change', although resume may not work yet. Refusing the second send is still the right behaviour; only the wording is too certain.",
+          "suggestion": "When before.unsureId is set, use softer wording, for example: 'An earlier answer to this question was at least partly recorded. Check the change, then resume it with: python -m sw resume <id>'.",
+          "source": "code-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-30T08:00:20.586123+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "be002d6d1f59be819c322a3eeecd16539f1e9db9",
+      "reviewer_notes": "Assistant items: the added effect only stores `next` on the failure record. `failure`, which useItemDecision uses, is computed as before, so I see no behaviour change there. Method: static review only; I ran no tests and no external LLM review. I read fixes.diff in full and the resulting _sw-answer.ts, useSwDecision.ts, heldDecision.ts and the run section of sw-decide.ts in the worktree. I did not re-read review2.diff, and I did not verify the worktree HEAD against the pin. As in the first round, conventions.md has no shipwright:architecture-rules block, so no declared rules were checked.",
+      "payload_sha256": "df3fd6b666acc276336618adf568c148bffbde95ac2549da2e13c21524936482",
+      "payload_reviewed_commit": "be002d6d1f59be819c322a3eeecd16539f1e9db9"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "completed",
+      "findings_count": 4,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "hidden coupling",
+          "file": "client/src/lib/heldDecision.ts (effect setting `next`, `lingeringFailure`); client/src/pages/inbox/useSwDecision.ts (`failure`)",
+          "line": null,
+          "finding": "Claim under doubt: lingeringFailure only carries a refusal over the one revision that the re-read after it brought — `next` is the first later revision EVER seen, not the one from the re-read after the failure; nothing bounds it in time or by the entry leaving the list. The failure is stored per entryKey, and a change's confirmation always has the same taskId (`swq:<project>:change:<id>`). Scenario: (1) Approve f1, the reply is lost or `outcomeUnknown`. (2) The write was in fact recorded, so the entry leaves the list; SwInboxRow unmounts, but holds.failed keeps the failure with next undefined. (3) Later the same change asks for a new confirmation, f9, while the operator is still on the Inbox page. (4) `stored.next === undefined` returns the old failure, then the effect sets next = f9, so f9 permanently shows 'Couldn't approve - Failed to fetch' although f9 was never sent and f1 was recorded. The same happens without unmounting when f1 is refused, stays listed unchanged, and f2 arrives much later. It clears only on a new send, a third revision or leaving the page. Stops have it too: a non-`recorded` failure on question 1 shows on question 2, because the sameQuestion filter applies only to `recorded`. Display only: nothing wrong is sent.",
+          "suggestion": "Let a failure linger only for plain refusals (not swErrorMayHaveRun), and only onto the revision seen in the first successful list read after the failure; drop it when that read shows the old revision or no entry. Add a test: failure, entry absent in one read, new fingerprint appears, no error shown.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "medium",
+          "category": "concurrency & ordering",
+          "file": "server/src/external/inbox/_sw-answer.ts (observe, recorded); server/src/external/inbox/routes.ts:98-99",
+          "line": null,
+          "finding": "Claim under doubt: An answer is recorded no second time when an unfinished write turns out to be recorded — The `unsureId` guard lives in the `recorded` map, and observe() deletes the entry on any Inbox GET (polled every 3 s) whose rows lack the question. A missing row does not prove the stop was resolved: in shipwright2.0 tools/sw_status.py, open_entry() catches read errors, sets `unavailable` and leaves `question` null, so one successful export with this change unreadable removes the row. A write killed at 180 s is a likely moment for a damaged or half-written worktree. Sequence: decide is killed after the decision is recorded, guard set; one export has the change unavailable, observe() drops the guard; the change becomes readable, still stopped, and free_decision_id offers `-answer-1`; the operator answers the same question again. The fresh status check passes because the new id matches, and a second decision is recorded. A server restart after the timeout loses the in-memory guard in the same way. The new test never calls observe() between the attempts. I did not reproduce the unreadable state; it follows from reading the code. The observe() rule existed before for `recorded`, but this change now relies on it for the damaged-write case.",
+          "suggestion": "Drop the guard only when the snapshot has the change, readable (`unavailable` null), without that question, or when the change is gone or delivered. Test it with an unavailable snapshot in between. Either fix the restart case or accept it in writing.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "concurrency & ordering",
+          "file": "server/src/external/inbox/_sw-answer.ts:113-115; client/src/pages/inbox/useSwDecision.ts (onDecided)",
+          "line": null,
+          "finding": "Claim under doubt: A confirmed decision leaves the list and does not come back as open — This is the SUCCESS path, not the accepted hold-ending read. After a successful write the route ignores the result of `readAgain(project.path, reader)` and returns ok:true even when the read did not finish within 60 s (status reads are queued across projects and may take up to 180 s each), or when it failed and the old status was kept. The client drops the row, onSettled immediately re-reads the old snapshot, and the row returns with Approve enabled and no error. A second click is stopped by the fresh server read, but reads 'Couldn't approve - This question has changed since it was shown', although the approval is recorded. No double write.",
+          "suggestion": "Suppress the approved decisionId/fingerprint from the Inbox until a status read that started after the write has finished, or accept it in writing as part of the known snapshot staleness.",
+          "source": "doubt-reviewer"
+        },
+        {
+          "severity": "low",
+          "category": "boundary & contract",
+          "file": "client/src/pages/inbox/useSwDecision.ts (`prefix`)",
+          "line": null,
+          "finding": "Claim under doubt: The error text states the outcome honestly — For a lost reply or `outcomeUnknown`, the prefix is still 'Couldn't approve - ' (or 'Couldn't send your answer - '). The operator reads 'Couldn't approve - The sw decide command did not finish ... It is not known what was recorded', or 'Couldn't approve - Failed to fetch', next to 'Checking whether it was decided'. The first half claims a failure the code does not know.",
+          "suggestion": "Use a neutral prefix when swErrorMayHaveRun(error) is true, e.g. 'No confirmation received - '.",
+          "source": "doubt-reviewer"
+        }
+      ],
+      "provider": null,
+      "completed_at": "2026-12-30T08:03:54.759949+00:00",
+      "disposition": "Doubt 1 fixed: a refusal lingers only onto the revision its own re-read showed, with a test. Doubt 2 accepted: the guard is in memory and follows the existing resume-failed rule; a second record needs a timeout, an unreadable export and a second deliberate send; a durable guard belongs in sw. Doubt 3 accepted: known snapshot staleness, no double write. Doubt 4 fixed: neutral prefix when the reply may have run.",
+      "recorded_by": "doubt-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "6d2ed2ebc634c2b27e7a75f50de1c5f3c665eef3",
+      "payload_sha256": "6aba2c627b145ac20be7233f4480304beea06de3717643fb07b682f5d5ff6678",
+      "payload_reviewed_commit": "6d2ed2ebc634c2b27e7a75f50de1c5f3c665eef3"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T08:03:57.264023+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T07:51:34.371386+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "fc9a58a2e737ad9148cab970ec92f2efc250feb4",
+      "ac_verdicts": [
+        {
+          "ac": "item-1",
+          "verdict": "matches",
+          "diff_location": "client/src/pages/inbox/SwInboxRow.tsx:23",
+          "reason": "The same Approve action feeds the menu and swipe through RowCard's actions, and the hover-zone button and details panel use the same per-entry mutation key, so all places disable while one tap is being recorded.",
+          "weakens": false
+        },
+        {
+          "ac": "item-2",
+          "verdict": "matches",
+          "diff_location": "client/src/lib/heldDecision.ts:90",
+          "reason": "The hold is stored per entry and ends only on a successful list read later than the lost reply; row, menu, swipe and details all use `blocked`, and recheck only invalidates the list, never sends.",
+          "weakens": false
+        },
+        {
+          "ac": "item-3",
+          "verdict": "matches",
+          "diff_location": "server/src/core/sw-decide.ts:58",
+          "reason": "The exported fingerprint is carried through the client action, checked against the current export and passed to sw as confirmation_fingerprint; a refusal is shown in the row foot or the open details, and onSettled re-reads the Inbox.",
+          "weakens": false
+        }
+      ],
+      "payload_sha256": "5cc4ba4b5eb28f24e103f2c86654875683556b4f5495f57a59243b2c4fa42deb",
+      "payload_reviewed_commit": "fc9a58a2e737ad9148cab970ec92f2efc250feb4"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T08:03:56.076557+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T08:03:56.736872+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

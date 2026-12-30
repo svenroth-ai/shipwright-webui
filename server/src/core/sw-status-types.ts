@@ -1,0 +1,36 @@
+/* The shapes of `sw status --json`, as far as the WebUI reads them (checked by core/sw-status-parse.ts). */
+export interface SwChange {
+  id: string;
+  intent: string | null;
+  next_step: string | null;
+  reason: string | null;
+  stop: string | null;
+  open_decisions: string[] | null;
+  delivery: { status: string; date: string | null; revision: string | null } | null;
+  unavailable: string | null;
+}
+
+export interface SwCampaignMember {
+  id: string;
+  intent: string;
+  depends_on: string[];
+  state: "delivered" | "under way" | "waits" | "can start now";
+  stop: string | null;
+  unavailable: string | null;
+}
+
+export interface SwCampaign {
+  id: string;
+  reason: string | null;
+  changes: SwCampaignMember[];
+}
+
+export interface SwStatus {
+  schema_version: number;
+  changes: SwChange[];
+  /** Open triage findings and unreadable records; checked entry by entry (core/sw-triage.ts). */
+  open_findings?: unknown[];
+  /** The day `due` was computed. */
+  findings_evaluated_on?: string;
+  campaigns?: SwCampaign[];
+}

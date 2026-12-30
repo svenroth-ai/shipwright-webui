@@ -1,0 +1,1 @@
+- "New change" in a Shipwright 2.0 project now creates the change with `sw start` and runs it with `sw loop`, which keeps running when the WebUI server restarts.

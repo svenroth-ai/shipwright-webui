@@ -22,7 +22,6 @@ import { AlertCircle, FileQuestion, FileText } from "lucide-react";
 import {
   CLIENT_FILE_TEXT_MAX_BYTES,
   FileTooLargeError,
-  fetchFileText,
   ApiError,
 } from "../../lib/externalApi";
 import { MarkdownRenderer } from "./SmartViewer/MarkdownRenderer";
@@ -37,7 +36,7 @@ import { useDocNavigation, type DocNavigation } from "./SmartViewer/useDocNaviga
 import { OutsideProjectHeader } from "./SmartViewer/OutsideProjectHeader";
 import { TooLargeNotice } from "./SmartViewer/TooLargeNotice";
 import { useEditorHost } from "./SmartViewer/EditorHost";
-import { fetchSessionFileText } from "../../lib/sessionFileApi";
+import { readViewerText } from "../../lib/readViewerText";
 
 export type SmartViewerKind = "markdown" | "code" | "text" | "image" | "video" | "mermaid" | "html" | "unknown";
 
@@ -192,14 +191,10 @@ function TextFileViewer({ projectId, nav, kind, ext, popOut, sessionTaskId, line
   useEffect(() => {
     let cancelled = false;
     setState({ status: "loading" });
-    (sessionTaskId
-      ? fetchSessionFileText(sessionTaskId, nav.effectivePath)
-      : fetchFileText(projectId, nav.effectivePath)
-    )
-      .then((res) => {
-        if (cancelled) return;
-        setState({ status: "ok", text: res.text, size: res.size });
-      })
+    const show = (res: { text: string; size: number }) => {
+      if (!cancelled) setState({ status: "ok", text: res.text, size: res.size });
+    };
+    readViewerText(projectId, sessionTaskId, nav.effectivePath, show, () => cancelled)
       .catch((err: unknown) => {
         if (cancelled) return;
         if (err instanceof FileTooLargeError) {

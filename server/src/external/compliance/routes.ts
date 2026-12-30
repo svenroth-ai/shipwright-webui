@@ -46,7 +46,7 @@ export interface ComplianceRouterDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
   readCompliance?: (projectPath: string) => Promise<ComplianceReadResult>;
   readIntentReport?: (projectPath: string) => Promise<IntentReportReadResult>;
-  swDocuments?: Pick<SwDocuments, "read">;
+  swDocuments?: Pick<SwDocuments, "read"> & Partial<Pick<SwDocuments, "failure">>;
 }
 
 export function createComplianceRouter(deps: ComplianceRouterDeps): Hono {
@@ -57,9 +57,12 @@ export function createComplianceRouter(deps: ComplianceRouterDeps): Hono {
   const intentReader =
     deps.readIntentReport ?? ((p: string) => defaultReadIntentReport(p));
 
-  const swGrade = async (projectPath: string): Promise<ComplianceReadResult> => {
+  const swGrade = async (projectPath: string): Promise<ComplianceReadResult & { refreshError?: string }> => {
     try {
-      return parseSwGrade(await (deps.swDocuments ?? getSharedSwDocuments()).read(projectPath, SW_GRADE_ARGS, true));
+      const documents = deps.swDocuments ?? getSharedSwDocuments();
+      const result = parseSwGrade(await documents.read(projectPath, SW_GRADE_ARGS, true));
+      const refreshError = documents.failure?.(projectPath, SW_GRADE_ARGS);
+      return refreshError ? { ...result, refreshError } : result;
     } catch (err) {
       return { status: "invalid", reason: (err as Error).message };
     }
@@ -77,7 +80,8 @@ export function createComplianceRouter(deps: ComplianceRouterDeps): Hono {
 
     const result = await (isSwProject(project) ? swGrade(project.path) : reader(project.path));
     if (result.status === "ok") {
-      return c.json({ status: "ok", ...result.data });
+      const refreshError = "refreshError" in result ? result.refreshError : undefined;
+      return c.json({ status: "ok", ...result.data, ...(refreshError ? { refreshError } : {}) });
     }
     if (result.status === "missing") {
       return c.json({ status: "missing" });

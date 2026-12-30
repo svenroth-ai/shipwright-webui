@@ -27,11 +27,16 @@ test.describe('Inbox phone swipe actions', { tag: ['@FR-01.38'] }, () => {
     });
     expect(natural).toBeGreaterThan(limit);
     await page.setViewportSize({ width: 320, height: viewport.height });
-    // Let the observer settle, but require the actual panel to follow the strip.
-    await expect.poll(() => strip.evaluate(el => {
-      const panel = el.parentElement!.getBoundingClientRect();
-      return Math.abs(panel.width - el.getBoundingClientRect().width);
-    })).toBeLessThan(1);
+    // The row narrows before the cap (a container unit) and the observer catch up:
+    // right after the resize, panel and strip can still agree at their old width.
+    // Wait for a cap below the earlier one (fully old geometry fits its own cap),
+    // for the strip to fit it AND for the panel to follow the strip.
+    await expect.poll(() => strip.evaluate((el, earlier) => {
+      const panel = el.parentElement!.getBoundingClientRect().width;
+      const strip = el.getBoundingClientRect().width;
+      const narrowed = el.closest('.swipe-row')!.getBoundingClientRect().width * 2 / 3;
+      return narrowed < earlier && strip <= narrowed && Math.abs(panel - strip) < 1;
+    }, limit)).toBe(true);
     await expectCompactReveal(row);
     expect(sent).toEqual([]);
   });

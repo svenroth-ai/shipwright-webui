@@ -10,14 +10,19 @@
 
 import { Hono, type Context, type Next } from "hono";
 
+import { getConfig } from "../../config.js";
 import { isSwProject, readSwSnapshot, swTaskCards, type SwTaskCard } from "../../core/sw-board.js";
 import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-change-reader.js";
+import { swCurrentTask } from "../../core/sw-current-task.js";
 import type { SwDocuments } from "../../core/sw-documents.js";
+import { swLastRunFailure, swRunFolder } from "../../core/sw-last-run.js";
 import { buildSwMissionContext, SW_SPEC_DOCUMENT_ID } from "../../core/sw-mission.js";
 import { createSwSpecReader, type SwSpecReader } from "../../core/sw-spec-reader.js";
+import { swRunAgain } from "../../core/sw-start.js";
 import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
+import { createSwStartRouter } from "../sw-start/routes.js";
 
 export const SW_READ_ONLY_REASON =
   "This is a Shipwright 2.0 change. Its task page only shows it; answer its questions in the Inbox and do everything else with the sw command in its project.";
@@ -27,10 +32,10 @@ export interface SwTaskRouterDeps {
   status?: SwStatusReader;
   changes?: SwChangeReader;
   documents?: SwDocuments;
+  /** Where the runs of this server are kept; the server's data folder. */
+  dataDir?: string;
   hasEntry?: (projectPath: string) => boolean;
 }
-
-let sharedSpecs: SwSpecReader | null = null;
 
 /** `sw:<project>:<change>`; a key starting with ":" is a notice card, not a change. */
 export function parseSwTaskId(id: string): { projectId: string; changeId: string } | null {
@@ -47,7 +52,7 @@ interface Bound {
 export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
   const app = new Hono();
   const hasEntry = deps.hasEntry ?? hasSwEntry;
-  const specs = deps.documents ? createSwSpecReader({ documents: deps.documents }) : (sharedSpecs ??= createSwSpecReader());
+  const specs: SwSpecReader = createSwSpecReader({ documents: deps.documents });
 
   /** The change as its board card, from the shared project snapshot; a change the snapshot does not list is unknown. */
   const bind = (taskId: string): Bound | null => {
@@ -86,16 +91,27 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
     }
     const bound = bind(id);
     if (!bound) return c.json({ error: "Task not found" }, 404);
-    const { project, changeId, task } = bound;
+    const { project, changeId } = bound;
 
-    if (sub === "") return c.json({ task });
-    if (sub === "transcript") return c.json({ status: "missing", task });
+    if (sub === "" || sub === "transcript") {
+      // The header reads the change as the feed does, so the page does not contradict itself.
+      const current = swCurrentTask(bound, (deps.changes ?? getSharedSwChangeReader()).read(project.path, changeId));
+      return c.json(sub === "" ? { task: current } : { status: "missing", task: current });
+    }
     if (sub === "session-info") return c.json({ status: "missing" });
     if (sub === "answers") return c.json({ answers: [] });
     if (sub === "mission-context") {
       const snapshot = (deps.changes ?? getSharedSwChangeReader()).read(project.path, changeId);
       const text = specs.read(project.path, changeId).value;
-      const context = buildSwMissionContext(changeId, snapshot, { available: Boolean(text?.body), error: text?.error });
+      // A run of this server that ended early left its reason only in its own folder.
+      const change = snapshot.change;
+      const failed =
+        change?.run_active === false && change.delivery?.status !== "delivered"
+          ? swLastRunFailure(swRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, changeId), (change.steps ?? []).map((s) => s.time))
+          : null;
+      // While it stands on a stop a new loop would only stop again.
+      const lastRun = failed && change?.next_step !== "stop" ? `${failed}\n${swRunAgain(changeId)}` : failed;
+      const context = buildSwMissionContext(changeId, snapshot, { available: Boolean(text?.body), error: text?.error }, lastRun);
       if (text === null) context.record.pending = true;
       return c.json({ status: "ok", context });
     }
@@ -111,5 +127,7 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
 
   app.use("/api/external/tasks/:id", handle);
   app.use("/api/external/tasks/:id/*", handle);
+  // "New change": the one write a 2.0 project has here; it is not a task route.
+  app.route("/", createSwStartRouter({ getProjectById: deps.getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir }));
   return app;
 }

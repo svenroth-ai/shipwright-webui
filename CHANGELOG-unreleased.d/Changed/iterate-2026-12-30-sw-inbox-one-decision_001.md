@@ -1,0 +1,1 @@
+A Shipwright 2.0 confirmation can be approved from the Inbox row, its three-dot menu and its swipe, not only from the details; after a lost reply the buttons stay held until the Inbox has been read again, and an out-of-date text is refused with the reason shown.

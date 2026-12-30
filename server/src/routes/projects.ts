@@ -17,9 +17,9 @@ import { projectDataDir } from "../core/project-data-dir.js";
 import { dataStatus, migrateProjectData } from "../core/project-data-migrate.js";
 import { clearActionsCacheForRecord } from "../core/project-actions-loader.js";
 import { hasSwEntry, hasValidVersionSetting } from "../core/shipwright-version.js";
-import { primeSwStatus } from "../core/sw-prime.js";
+import { getSharedSwPrimer, primeSwStatus } from "../core/sw-prime.js";
 import { isSwProject } from "../core/sw-board.js";
-import { getSharedSwStatusReader, type SwStatusPrimer } from "../core/sw-status-reader.js";
+import type { SwStatusPrimer } from "../core/sw-status-reader.js";
 
 export interface ProjectRouteDeps {
   existsSync: (path: string) => boolean;
@@ -67,9 +67,13 @@ export function createProjectRoutes(
    * don't exercise the cascade.
    */
   onProjectDeleted?: (projectId: string) => number | Promise<number>,
-  swPrimer: SwStatusPrimer = getSharedSwStatusReader(), // test seam
+  swPrimer: SwStatusPrimer = getSharedSwPrimer(), // test seam
 ): Hono {
   const app = new Hono();
+  // Two projects may name one folder: what was kept for it stays while one of them is 2.0.
+  const dropSwResults = (path: string) => {
+    if (!projectManager.getAll().some((p) => isSwProject(p) && p.path === path)) swPrimer.forget(path);
+  };
 
   app.get("/api/projects", (c) => c.json({ data: projectManager.getAll() }));
 
@@ -143,7 +147,7 @@ export function createProjectRoutes(
     const updated = projectManager.update(c.req.param("id"), body);
     if (!updated) throw new AppError("Project not found", 404);
     // Only a change of version or folder asks for an early read; a new name or colour does not.
-    if (beforeSw && (!isSwProject(updated) || updated.path !== beforeSw)) swPrimer.forget(beforeSw);
+    if (beforeSw && (!isSwProject(updated) || updated.path !== beforeSw)) dropSwResults(beforeSw);
     if (body.settings?.shipwrightVersion === "2.0" || typeof body.path === "string") {
       primeSwStatus(projectManager, updated, swPrimer);
     }
@@ -175,7 +179,7 @@ export function createProjectRoutes(
     // skipped in that case (the throw short-circuits to the error handler).
     const removed = projectManager.getById?.(id);
     projectManager.delete(id);
-    if (removed && isSwProject(removed)) swPrimer.forget(removed.path);
+    if (removed && isSwProject(removed)) dropSwResults(removed.path);
     // iterate-2026-07-06-project-delete-cascades-tasks — cascade-remove the
     // project's tasks so no orphaned "Unassigned" bucket survives. Without
     // this the tasks keep a dangling projectId and the projects list keeps

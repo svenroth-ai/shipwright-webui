@@ -1,8 +1,9 @@
 /*
  * What a Shipwright 2.0 project waits for, as Inbox entries: every change with a
  * confirmation card or a stop question, and the findings that need a decision or
- * are due (all other findings appear only in Triage). A confirmation and a stop
- * that a decision answers carry an `action` (core/sw-decide.ts runs it).
+ * are due (all other findings appear only in Triage). A confirmation, a stop that
+ * a decision answers and a stop that only needs resuming carry an `action`
+ * (core/sw-decide.ts runs it).
  */
 import { createHash } from "node:crypto";
 
@@ -11,8 +12,9 @@ import type { SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
 
 /** What the operator may do with an entry: only what `sw` can record, with the values that were shown. */
 export type SwInboxAction =
-  | { type: "confirm"; decisionId: string; digest: string; shown: string }
-  | { type: "answer"; decisionId: string; question: string };
+  | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
+  | { type: "answer"; decisionId: string; question: string }
+  | { type: "resume"; question: string };
 
 export interface SwInboxEntry {
   kind: "sw_question";
@@ -42,7 +44,9 @@ export function swConfirmAction(card: Record<string, unknown>): SwInboxAction | 
   if (text(card.unavailable) || !decisionId || !digest || !text(card.proposal)) return null;
   // The digest covers the commitments, not the whole text on screen: bind that too.
   const shown = createHash("sha256").update(JSON.stringify([card.question, card.answer, card.proposal])).digest("hex");
-  return { type: "confirm", decisionId, digest, shown };
+  // `sw` compares this with the text it shows at the time of the write; an export without it has no such check.
+  const fingerprint = text(card.confirmation_fingerprint);
+  return { type: "confirm", decisionId, digest, shown, ...(fingerprint ? { fingerprint } : {}) };
 }
 
 /** The decision a stop takes, complete enough for `sw decide`. */
@@ -62,6 +66,12 @@ function entry(projectId: string, key: string, refId: string, title: string, bod
   return { kind: "sw_question", taskId: id, sessionUuid: id, taskTitle: refId, projectId, refId, title, text: body };
 }
 
+/** A stop that only needs resuming: nothing is decided, `sw resume` continues the change. */
+export function swStopResume(card: Record<string, unknown>): Extract<SwInboxAction, { type: "resume" }> | null {
+  const question = text(card.question);
+  return card.answer_kind === "resume" && !text(card.unavailable) && question ? { type: "resume", question } : null;
+}
+
 /** The row of a stopped change. `decision` answers it with a decision; every other kind says why it waits. */
 function stopEntry(projectId: string, changeId: string, card: Record<string, unknown>): SwInboxEntry | null {
   const question = text(card.question) ?? `${changeId}: stopped`;
@@ -72,13 +82,14 @@ function stopEntry(projectId: string, changeId: string, card: Record<string, unk
     `**Stopped:** ${question}`,
     answered && "It needs a decision to continue.",
     answered && affected.length > 0 && `Affected: ${affected.join(", ")}`,
-    card.answer_kind === "resume" && "A step failed repeatedly. No decision is needed; resume the change to continue.",
+    card.answer_kind === "resume" &&
+      "A step failed repeatedly. No decision is needed. Resume clears the stop; work continues only when a run is started.",
     text(card.unavailable) && `**Cannot be answered:** ${text(card.unavailable)}`,
     !answered && card.answer_kind !== "resume" && !text(card.unavailable) && "How to answer it is not reported.",
   ]);
   const stop = !answered ? "other" : decision.type === "product" ? "product" : "decision";
   const asks = swStopDecision(card);
-  const action: SwInboxAction | undefined = asks ? { type: "answer", decisionId: asks.id, question: asks.question } : undefined;
+  const action: SwInboxAction | null = asks ? { type: "answer", decisionId: asks.id, question: asks.question } : swStopResume(card);
   return { ...entry(projectId, `stop:${changeId}`, changeId, question, body), stop, ...(action ? { action } : {}) };
 }
 

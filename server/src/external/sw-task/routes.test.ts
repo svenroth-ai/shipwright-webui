@@ -1,5 +1,9 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 import type { SwDocuments } from "../../core/sw-documents.js";
 import type { SwSnapshot } from "../../core/sw-status-reader.js";
@@ -8,15 +12,39 @@ import { createSwTaskRouter, parseSwTaskId } from "./routes.js";
 const ID = "sw:p1:invented-change";
 const change = { id: "invented-change", intent: "Invented", next_step: "plan", reason: null, stop: null, open_decisions: null, delivery: null, unavailable: null };
 
-function app(snapshot: SwSnapshot = { status: { schema_version: 1, changes: [change] }, error: null }) {
-  const documents = { text: async (_p: string, id: string) => (id === "change:invented-change" ? "## Why" : null) } as unknown as SwDocuments;
+function app(
+  snapshot: SwSnapshot = { status: { schema_version: 1, changes: [change] }, error: null },
+  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string } = {},
+) {
+  const read = new Map<string, string | null>();
+  const documents = {
+    text: async (_p: string, id: string) => {
+      const body = await Promise.resolve(id === "change:invented-change" ? "## Why" : null);
+      read.set(id, body);
+      return body;
+    },
+    peek: (_p: string, id: string) => (read.has(id) ? { body: read.get(id) ?? null } : null),
+  } as unknown as SwDocuments;
   const router = createSwTaskRouter({
     getProjectById: (id) =>
       id === "p1" || id === "old"
         ? { id, name: id, path: "/p", settings: { shipwrightVersion: id === "p1" ? "2.0" : "1.0" } }
         : undefined,
     status: { read: () => snapshot },
-    changes: { read: () => ({ change: { schema_version: 1, id: "invented-change", intent: "Invented" }, error: null }) },
+    changes: {
+      read: () => ({
+        change: {
+          schema_version: 1,
+          id: "invented-change",
+          intent: "Invented",
+          run_active: run.active,
+          next_step: run.nextStep,
+          steps: run.stepTime ? [{ time: run.stepTime, step: "plan" }] : [],
+        },
+        error: null,
+      }),
+    },
+    dataDir: run.dataDir,
     documents,
     hasEntry: () => true,
   });
@@ -79,5 +107,65 @@ describe("the task page routes of a 2.0 change", () => {
     expect(body.task).toMatchObject({ taskId: ID, title: "invented-change", state: "idle", swPending: true });
     const failed = await get(ID, app({ status: null, error: "The status command failed." }));
     expect(failed.body.task.readOnlyNote).toContain("The status command failed.");
+  });
+});
+
+describe("a run of this server that ended early", () => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), "sw-last-run-"));
+  afterAll(() => rmSync(dataDir, { recursive: true, force: true }));
+  const put = (stamp: string, exit: unknown, log = "") => {
+    const folder = path.join(dataDir, "sw-runs", "p1", "invented-change", stamp);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, "output.log"), log);
+    if (exit) writeFileSync(path.join(folder, "exit.json"), JSON.stringify(exit));
+  };
+  const notes = async (run: Parameters<typeof app>[1]) => {
+    const { body } = await get(`${ID}/mission-context`, app(undefined, { dataDir, ...run }));
+    return body.context.record.feed.cards.filter((c: { kind: string }) => c.kind === "note").map((c: { text: string }) => c.text).join("|");
+  };
+
+  // @covers FR-01.01
+  it("is named on the task page of an idle change, with how to run it again", async () => {
+    put("2026-01-01", { code: 2, endedAt: "2026-01-01T10:00:00Z" }, '{"step":"stop","reason":"Claude session did not start"}\n');
+    const text = await notes({ active: false });
+    expect(text).toContain("The last run stopped: Claude session did not start");
+    expect(text).toContain("python -m sw loop invented-change");
+    expect(await notes({ active: true })).not.toContain("The last run stopped");
+    expect(await notes({ active: false, stepTime: "2026-01-02T00:00:00Z" })).not.toContain("The last run stopped");
+  });
+
+  // @covers FR-01.01
+  it("is silent when the newest run works or ended in order", async () => {
+    put("2026-01-02", null);
+    expect(await notes({ active: false })).not.toContain("The last run stopped");
+    put("2026-01-03", { code: 4 });
+    expect(await notes({ active: false })).not.toContain("The last run stopped");
+  });
+});
+
+describe("New change through the task page router", () => {
+  // @covers FR-01.01
+  it("is mounted there", async () => {
+    const res = await app().request("/api/external/projects/p1/sw-changes", { method: "POST", body: "{}" });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("the header of a change's task page", () => {
+  // @covers FR-01.01
+  it("follows the same export as the feed, not the older project snapshot", async () => {
+    const stale: SwSnapshot = { status: { schema_version: 1, changes: [{ ...change, next_step: "build" }] }, error: null };
+    const page = app(stale, { active: false, nextStep: "stop" });
+    const { body } = await get(ID, page);
+    expect(body.task).toMatchObject({ state: "idle", taskStateId: "blocked" });
+  });
+
+  // @covers FR-01.01
+  it("offers Resume for an idle change and not for a running one", async () => {
+    expect((await get(ID, app(undefined, { active: false, nextStep: "build" }))).body.task.swResume).toBe(true);
+    expect((await get(ID, app(undefined, { active: true, nextStep: "build" }))).body.task.swResume).toBe(false);
+    // A guided change idle at clarify has asked nothing yet: there is no Inbox entry, so Resume runs the step.
+    expect((await get(ID, app(undefined, { active: false, nextStep: "clarify" }))).body.task.swResume).toBe(true);
+    expect((await get(ID, app(undefined, { nextStep: "build" }))).body.task.swResume).toBe(false);
   });
 });

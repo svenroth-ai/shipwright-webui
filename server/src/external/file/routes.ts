@@ -25,7 +25,7 @@ import { extname, basename } from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import { shipwrightVersionOf } from "../../core/shipwright-version.js";
-import { getSharedSwDocuments, swDocId, type SwDocuments } from "../../core/sw-documents.js";
+import { getSharedSwDocuments, swDocId, swDocumentArgs, type SwDocuments } from "../../core/sw-documents.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import {
   FILE_MAX_BYTES,
@@ -63,7 +63,22 @@ export function createFileRouter(deps: FileRouterDeps): Hono {
     if (documentId !== null) {
       let text: string | null;
       try {
-        text = await (deps.swDocuments ?? getSharedSwDocuments()).text(project.path, documentId);
+        const documents = deps.swDocuments ?? getSharedSwDocuments();
+        text = await documents.text(project.path, documentId);
+        if (text !== null) {
+          const args = swDocumentArgs(documentId);
+          // A recorded failure is not repeated: the outcome of a run that ends now is the answer. A viewer
+          // that waited for a run (`after=refresh`) is answered from that one.
+          if (documents.failure(project.path, args) !== null && c.req.query("after") !== "refresh") {
+            text = await documents.again(project.path, documentId);
+          }
+          // While a run goes on the viewer asks again; a failed one says why instead of the older text.
+          if (documents.running(project.path, args)) c.header("X-Sw-Refreshing", "1");
+          else {
+            const failed = documents.failure(project.path, args);
+            if (failed !== null) return c.json({ error: failed }, 502);
+          }
+        }
       } catch (err) {
         return c.json({ error: (err as Error).message }, 502);
       }
