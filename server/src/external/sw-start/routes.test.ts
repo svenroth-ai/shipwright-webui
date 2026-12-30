@@ -1,0 +1,75 @@
+import { describe, expect, it, vi } from "vitest";
+
+import type { CliChildSpawnFn } from "../../core/cli-child-spawn.js";
+import { createSwStartRouter, type SwStartRouterDeps } from "./routes.js";
+
+const project = { id: "p1", path: "/p", settings: { shipwrightVersion: "2.0" as const } };
+const answer = (stdout: string, code = 0) => ({ code, stdout, stderr: "" });
+const change = { schema_version: 1, id: "a-button", intent: "A button", next_step: "plan", reason: null, stop: null, open_decisions: [], delivery: null, unavailable: null };
+
+function setup(over: Partial<SwStartRouterDeps> = {}) {
+  const spawn = vi.fn<CliChildSpawnFn>(async (_c, args) =>
+    args.includes("start") ? answer('{"worktree":"/p/w"}') : answer(JSON.stringify(change)),
+  );
+  const add = vi.fn();
+  const startRun = vi.fn(async () => ({ error: null as string | null }));
+  const app = createSwStartRouter({
+    getProjectById: (id) => (id === "p1" ? (project as never) : id === "old" ? ({ id, path: "/o" } as never) : undefined),
+    spawn, startRun, adder: { add }, dataDir: "/data", hasEntry: () => true, ...over,
+  });
+  const post = (id = "p1", body: unknown = { title: "A button", client: "claude", mode: "autonomous" }) =>
+    app.request(`/api/external/projects/${id}/sw-changes`, { method: "POST", body: JSON.stringify(body) });
+  return { post, spawn, add, startRun };
+}
+
+describe("POST .../sw-changes", () => {
+  // @covers FR-01.01
+  it("starts the change and puts it into the snapshot before answering", async () => {
+    const { post, add } = setup();
+    const res = await post();
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ changeId: "a-button", taskId: "sw:p1:a-button" });
+    expect(add).toHaveBeenCalledWith("/p", expect.objectContaining({ id: "a-button" }));
+  });
+
+  // @covers FR-01.01
+  it("runs nothing for a 1.0 project, a folder without sw or a bad request", async () => {
+    const { post, spawn } = setup();
+    expect((await post("old")).status).toBe(404);
+    expect((await post("p1", { title: "!!!", client: "claude", mode: "guided" })).status).toBe(400);
+    expect((await setup({ hasEntry: () => false, spawn }).post()).status).toBe(409);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.01
+  it("answers a refusal of sw in its own words and reads nothing", async () => {
+    const spawn = vi.fn<CliChildSpawnFn>(async () => answer('{"step":"stop","reason":"Commit pending changes"}', 2));
+    const { post, add } = setup({ spawn });
+    const res = await post();
+    expect([res.status, await res.json()]).toEqual([409, { error: "Commit pending changes" }]);
+    expect(add).not.toHaveBeenCalled();
+    expect(spawn).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.01
+  it("shows the change whose run stopped at once, with why", async () => {
+    const { post, add } = setup({ startRun: async () => ({ error: "no model" }) });
+    const res = await post();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ changeId: "a-button", error: expect.stringContaining("no model") });
+    expect(add).toHaveBeenCalled();
+  });
+
+  // @covers FR-01.01
+  it("starts one change once while the first click is still working", async () => {
+    let release = () => {};
+    const startRun = vi.fn(() => new Promise<{ error: null }>((resolve) => (release = () => resolve({ error: null }))));
+    const { post } = setup({ startRun });
+    const first = post();
+    await vi.waitFor(() => expect(startRun).toHaveBeenCalled());
+    expect((await post()).status).toBe(409);
+    release();
+    expect((await first).status).toBe(201);
+    expect(startRun).toHaveBeenCalledTimes(1);
+  });
+});

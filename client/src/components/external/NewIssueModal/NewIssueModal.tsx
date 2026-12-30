@@ -73,6 +73,7 @@ export function NewIssueModal(props: NewIssueModalProps) {
       submitting={form.submitting}
       error={form.error}
       onSubmit={form.onSubmit}
+      swChange={form.mode === "new-iterate" && form.selectedProject?.settings?.shipwrightVersion === "2.0"}
     >
       {body}
     </ModalShell>

@@ -144,6 +144,14 @@ export interface SwStatusRefresher {
   refresh(projectPath: string): Promise<void>;
 }
 
+export interface SwStatusAdder {
+  /**
+   * Puts one change, read on its own, into the snapshot and reads the project again. A full read that
+   * started before this call cannot take it out.
+   */
+  add(projectPath: string, change: SwChange): void;
+}
+
 export interface SwStatusPrimer {
   /**
    * Starts a read before anyone asks, e.g. at server start. It waits its turn
@@ -161,7 +169,7 @@ export interface SwStatusPrimer {
  */
 export function createSwStatusReader(
   opts: { run?: SwRun; now?: () => number; pauseMs?: number; store?: SwStatusStore } = {},
-): SwStatusReader & SwStatusPrimer & SwStatusRefresher {
+): SwStatusReader & SwStatusPrimer & SwStatusRefresher & SwStatusAdder {
   const run = opts.run ?? ((cwd: string) => runSwStatus(cwd));
   const now = opts.now ?? Date.now;
   const pauseMs = opts.pauseMs ?? SW_STATUS_PAUSE_MS;
@@ -172,7 +180,12 @@ export function createSwStatusReader(
     took: number;
     askedAt: number;
     wanted?: () => boolean;
+    added?: { at: number; change: SwChange }[];
   };
+  const withAdded = (status: SwStatus, added: SwChange[]): SwStatus => ({
+    ...status,
+    changes: [...status.changes.filter((c) => !added.some((a) => a.id === c.id)), ...added],
+  });
   const entries = new Map<string, Entry>();
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -218,7 +231,9 @@ export function createSwStatusReader(
         return;
       }
       try {
-        current.status = parseSwStatus(await run(projectPath));
+        const read = parseSwStatus(await run(projectPath));
+        current.added = current.added?.filter((a) => a.at > started);
+        current.status = current.added?.length ? withAdded(read, current.added.map((a) => a.change)) : read;
         current.error = null;
         current.readAt = new Date(started).toISOString();
       } catch (err) {
@@ -248,6 +263,13 @@ export function createSwStatusReader(
       // Queued behind a running read on purpose: that one may have started before the write.
       await schedule(projectPath, current, true);
     },
+    add(projectPath, change) {
+      const current = entryFor(projectPath);
+      (current.added ??= []).push({ at: now(), change });
+      if (current.status) current.status = withAdded(current.status, [change]);
+      current.askedAt = now();
+      void schedule(projectPath, current, true);
+    },
     prime(projectPath, wanted) {
       const current = entryFor(projectPath);
       current.wanted = wanted;
@@ -262,10 +284,10 @@ export function createSwStatusReader(
   };
 }
 
-let shared: (SwStatusReader & SwStatusPrimer & SwStatusRefresher) | null = null;
+let shared: ReturnType<typeof createSwStatusReader> | null = null;
 
 /** One cache for every endpoint of this server. */
-export function getSharedSwStatusReader(): SwStatusReader & SwStatusPrimer & SwStatusRefresher {
+export function getSharedSwStatusReader(): ReturnType<typeof createSwStatusReader> {
   shared ??= createSwStatusReader({ store: createSwStatusStore() });
   return shared;
 }

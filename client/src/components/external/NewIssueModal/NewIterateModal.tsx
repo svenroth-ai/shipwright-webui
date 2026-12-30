@@ -59,6 +59,7 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
           autonomy={form.autonomy}
           setAutonomy={form.setAutonomy}
           runtime={form.runtime}
+          swChange={form.selectedProject?.settings?.shipwrightVersion === "2.0"}
         />
       )}
 
@@ -83,6 +84,8 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
         setAdvancedOpen={form.setAdvancedOpen}
       />
 
+      {/* Its models, parameters and command preview are those of 1.0; 2.0 reads the project's own configuration. */}
+      {form.selectedProject?.settings?.shipwrightVersion !== "2.0" && (
       <MoreOptionsDisclosure
         open={form.moreOptionsOpen}
         onToggle={() => form.setMoreOptionsOpen((v) => !v)}
@@ -145,6 +148,7 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
           />
         </FieldLabel>
       </MoreOptionsDisclosure>
+      )}
     </>
   );
 }

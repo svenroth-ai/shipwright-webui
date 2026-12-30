@@ -147,6 +147,10 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
       return failLaunch(parseResult.error, parseResult.status);
     }
     const parsed = parseResult;
+    // A 2.0 project starts changes through sw (external/sw-start); the 1.0 iterate is never started in it.
+    if (!dryRunPeek && !body.resume && parsed.actionId === "new-iterate" && getProjectById?.(task.projectId)?.settings?.shipwrightVersion === "2.0") {
+      return failLaunch({ error: "This project is set to Shipwright 2.0. Start the change with New change.", code: "shipwright_2_project" }, 409);
+    }
 
     // FR-01.34 / FR-01.36 / webui-pipeline-convergence W2 — campaignSlug,
     // campaignStep and masterRun are each their own launch intent, mutually
