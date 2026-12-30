@@ -15,6 +15,10 @@ export interface SwCampaignMember {
   intent: string;
   depends_on: string[];
   state: "delivered" | "under way" | "waits" | "can start now";
+  /** The predecessors not yet on main; an older export names none. */
+  missing_predecessors?: string[];
+  /** Why the member stands: its stop, or "Without a worktree" for a change that only has a branch. */
+  reason?: string | null;
   stop: string | null;
   unavailable: string | null;
 }

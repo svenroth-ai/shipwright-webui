@@ -1,0 +1,163 @@
+{
+  "campaigns": [
+    {
+      "slug": "export-feature",
+      "intent": "",
+      "branchStrategy": null,
+      "expandsTriage": null,
+      "status": "active",
+      "provenance": {
+        "statusSource": "status_json",
+        "degraded": false,
+        "statusJsonState": "ok",
+        "campaignMdUnreadable": false
+      },
+      "steps": [
+        {
+          "id": "shipped",
+          "slug": "shipped",
+          "title": "Intent of shipped",
+          "statusSource": "status_json",
+          "specPath": null,
+          "commit": null,
+          "branch": null,
+          "planFirst": false,
+          "dependsOn": [],
+          "delivered": true,
+          "status": "complete",
+          "card": {
+            "state": "done"
+          },
+          "taskId": "sw:p1:shipped"
+        },
+        {
+          "id": "running",
+          "slug": "running",
+          "title": "Intent of running",
+          "statusSource": "status_json",
+          "specPath": null,
+          "commit": null,
+          "branch": null,
+          "planFirst": false,
+          "dependsOn": [],
+          "delivered": false,
+          "status": "in_progress",
+          "card": {
+            "state": "active"
+          },
+          "taskId": "sw:p1:running"
+        },
+        {
+          "id": "idle",
+          "slug": "idle",
+          "title": "Intent of idle",
+          "statusSource": "status_json",
+          "specPath": null,
+          "commit": null,
+          "branch": null,
+          "planFirst": false,
+          "dependsOn": [],
+          "delivered": false,
+          "status": "pending",
+          "card": {
+            "state": "idle"
+          },
+          "taskId": "sw:p1:idle"
+        },
+        {
+          "id": "asks",
+          "slug": "asks",
+          "title": "Intent of asks",
+          "statusSource": "status_json",
+          "specPath": null,
+          "commit": null,
+          "branch": null,
+          "planFirst": false,
+          "dependsOn": [],
+          "delivered": false,
+          "status": "pending",
+          "card": {
+            "state": "idle",
+            "taskStateId": "waiting"
+          },
+          "taskId": "sw:p1:asks"
+        },
+        {
+          "id": "broken",
+          "slug": "broken",
+          "title": "Intent of broken",
+          "statusSource": "status_json",
+          "specPath": null,
+          "commit": null,
+          "branch": null,
+          "planFirst": false,
+          "dependsOn": [],
+          "delivered": false,
+          "status": "failed",
+          "card": {
+            "state": "idle",
+            "taskStateId": "blocked"
+          },
+          "taskId": "sw:p1:broken",
+          "note": "The change record cannot be read\nReview rejected three times"
+        },
+        {
+          "id": "branch-only",
+          "slug": "branch-only",
+          "title": "Intent of branch-only",
+          "statusSource": "status_json",
+          "specPath": null,
+          "commit": null,
+          "branch": null,
+          "planFirst": false,
+          "dependsOn": [],
+          "delivered": false,
+          "status": "pending",
+          "note": "Without a worktree"
+        },
+        {
+          "id": "ready",
+          "slug": "ready",
+          "title": "Intent of ready",
+          "statusSource": "status_json",
+          "specPath": null,
+          "commit": null,
+          "branch": null,
+          "planFirst": false,
+          "dependsOn": [],
+          "delivered": false,
+          "status": "pending",
+          "swState": "ready"
+        },
+        {
+          "id": "waits",
+          "slug": "waits",
+          "title": "Intent of waits",
+          "statusSource": "status_json",
+          "specPath": null,
+          "commit": null,
+          "branch": null,
+          "planFirst": false,
+          "dependsOn": [
+            "shipped",
+            "running"
+          ],
+          "delivered": false,
+          "status": "pending",
+          "swState": "waiting",
+          "waitsFor": [
+            "running"
+          ]
+        }
+      ],
+      "done": 1,
+      "total": 8,
+      "nextPending": {
+        "id": "ready",
+        "specPath": null
+      },
+      "readOnly": true,
+      "dismissed": false
+    }
+  ]
+}
