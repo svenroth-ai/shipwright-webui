@@ -45,6 +45,7 @@ import { MissionLeftPanel } from "./MissionLeftPanel";
 import { OperationCard } from "./OperationCard";
 import { MissionActivityFeed } from "./MissionActivityFeed";
 import { MissionChatMiddle } from "./MissionChatMiddle";
+import { SwChatPlace } from "../TaskCenterPane";
 import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 import { MissionDetailView, detailLabel, resolveDetail } from "./MissionDetailView";
 import { AgentsDock } from "./AgentsDock";
@@ -193,7 +194,9 @@ export function MissionBody({ task, transcriptContent, transcriptTruncated, onOp
     <MissionActivityFeed feed={model.feed} onArtifactClick={openDoc} onSubrunnerClick={(id) => agents.openFor(id) || openDoc(`subrunner:${id}`)} canOpenAgent={agents.canOpen} commitArtifact={commitArtifact} task={task} visible={feedShown} />
   );
   // FR-01.86: a task shown as a chat shows that chat here (see missionMiddle); every other view keeps today's markup.
-  const middle = taskView === "chat" && !phone ? <MissionChatMiddle task={task} view={taskView} isDesignGate={isDesignGate} shown={feedShown} fallback={feedOrGate} /> : feedOrGate;
+  // A Shipwright 2.0 change has its own frame (SwChatPlace), on every layout.
+  const middle = isReadOnlyTask(task) ? <SwChatPlace task={task} shown={feedShown} fallback={feedOrGate} />
+    : taskView === "chat" && !phone ? <MissionChatMiddle task={task} view={taskView} isDesignGate={isDesignGate} shown={feedShown} fallback={feedOrGate} /> : feedOrGate;
 
   return (
     // `flex flex-col` (not a bare block) is load-bearing: `.mc-body` is

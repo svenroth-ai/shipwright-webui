@@ -1,0 +1,46 @@
+{
+ "section": "iterate-2026-12-30-sw-chat-view",
+ "reviewed_commit": "ceb83c906f6fe333e82b88a7906e7fa4b25a506f",
+ "review": [
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "server/src/core/sw-chat.ts",
+   "line": 67,
+   "finding": "A step that crashed or was killed was listed as finished.",
+   "suggestion": "An announcement no result followed is dropped; a broken run is named."
+  },
+  {
+   "severity": "medium",
+   "category": "correctness",
+   "file": "client/src/components/chat/SwChatPane.tsx",
+   "line": 37,
+   "finding": "A typed answer was lost when the frame was briefly empty.",
+   "suggestion": "The last frame stays while the change is re-read."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/core/sw-chat.ts",
+   "line": 89,
+   "finding": "A later failed status read was not said.",
+   "suggestion": "Warning line added."
+  },
+  {
+   "severity": "low",
+   "category": "performance",
+   "file": "server/src/core/sw-chat.ts",
+   "line": 80,
+   "finding": "Ended logs are re-read on every poll.",
+   "suggestion": "Cache them."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "client/src/components/external/TaskCenterPane.tsx",
+   "line": 50,
+   "finding": "No unit test for SwChatPlace.",
+   "suggestion": "Added."
+  }
+ ]
+}

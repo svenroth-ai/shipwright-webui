@@ -73,6 +73,7 @@ describe("the task page routes of a 2.0 change", () => {
     expect((await get(ID)).body.task).toMatchObject({ taskId: ID, title: "invented-change", readOnly: true });
     expect((await get(`${ID}/transcript`)).body.status).toBe("missing");
     expect((await get(`${ID}/session-info`)).body).toEqual({ status: "missing" });
+    expect((await get(`${ID}/sw-chat`)).body).toEqual({ items: [{ kind: "notice", id: "sw-no-steps", level: "info", text: "No steps reported" }], entries: [] });
     expect((await get(`${ID}/answers`)).body).toEqual({ answers: [] });
     const probe = await app().request(`/api/external/tasks/${ID}/session-file/probe`, { method: "POST", body: JSON.stringify({ paths: ["a.md"] }) });
     expect(await probe.json()).toEqual({ results: [{ openable: false, reason: "not_found" }] });
@@ -191,6 +192,10 @@ describe("a requested stop and an idle clarify on the task page", () => {
     const stops = createSwStopRequests();
     stops.remember("/p", "invented-change", "The stop takes effect after the current step: x", null);
     expect(await note(app(undefined, { active: true, nextStep: "build", stops }))).toContain("after the current step");
+    // Asked once: the page offers no second "Stop run", and the chat frame says what the feed says.
+    const asked = app(undefined, { active: true, nextStep: "build", stops });
+    expect((await get(ID, asked)).body.task.swStop).toBe(false);
+    expect(JSON.stringify((await get(`${ID}/sw-chat`, asked)).body.items)).toContain("after the current step");
     expect((await get(ID, app(undefined, { active: true, nextStep: "build" }))).body.task.swStop).toBe(true);
     expect((await get(ID, app(undefined, { active: false, nextStep: "build" }))).body.task.swStop).toBe(false);
     expect(await note(app(undefined, { active: false, nextStep: "build", stops }))).not.toContain("after the current step");

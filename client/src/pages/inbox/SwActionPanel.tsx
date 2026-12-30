@@ -22,7 +22,7 @@ export const SW_REREAD_MS = 1500;
  * pointer. `changed`: it is not the text these details opened with. `fresh`: it
  * swapped just now, so a tap already on its way must not approve it.
  */
-function useSwappedProposal(shown: string) {
+export function useSwappedProposal(shown: string) {
   const [opened] = useState(shown);
   const [armed, setArmed] = useState(shown);
   useEffect(() => {
@@ -33,12 +33,39 @@ function useSwappedProposal(shown: string) {
   return { changed: shown !== opened, fresh: shown !== armed };
 }
 
-export function SwActionPanel({ item, itemKey }: { item: SwQuestionInboxItem; itemKey: string }) {
+/** The answer field and its button: the Inbox's light ground, or the chat's dark card. */
+const ANSWER_LOOK = {
+  inbox: {
+    field: "mt-3 w-full resize-y rounded-[8px] border border-[var(--color-border)] bg-white px-2.5 py-2 text-[13px] text-[var(--color-text)] pointer-coarse:text-[16px]",
+    button: "btn-primary",
+    notes: "light",
+    error: "text-err",
+  },
+  chat: {
+    field: "chat-other !h-auto w-full resize-y py-2 pointer-coarse:text-[16px]",
+    button: "chat-btn chat-btn-primary",
+    notes: "chat",
+    error: "text-[var(--chat-err)] [overflow-wrap:anywhere]",
+  },
+} as const;
+
+interface Props {
+  item: SwQuestionInboxItem;
+  itemKey: string;
+  look?: keyof typeof ANSWER_LOOK;
+  onSent?: () => void;
+}
+
+export function SwActionPanel({ item, itemKey, look = "inbox", onSent }: Props) {
+  const style = ANSWER_LOOK[look];
   const qc = useQueryClient();
   const action = item.action;
   const draftKey = `sw:${item.taskId}:${action?.type === "answer" ? action.question : ""}`;
   const [text, setText] = useDraft(draftKey, "");
-  const decision = useSwDecision(item, () => dropDraft(qc, draftKey));
+  const decision = useSwDecision(item, () => {
+    dropDraft(qc, draftKey);
+    onSent?.();
+  });
   const proposal = useSwappedProposal(action?.type === "confirm" ? `${swRevision(action)} ${action.shown}` : "");
   if (!action) return null;
   const { pending: sending, recorded } = decision;
@@ -46,7 +73,7 @@ export function SwActionPanel({ item, itemKey }: { item: SwQuestionInboxItem; it
   const notes = (
     <>
       {decision.errorText !== null && (
-        <p role="alert" data-testid={`inbox-sw-error-${itemKey}`} className="mt-1.5 text-xs text-err whitespace-pre-wrap">
+        <p role="alert" data-testid={`inbox-sw-error-${itemKey}`} className={`mt-1.5 text-xs whitespace-pre-wrap ${style.error}`}>
           {decision.errorText}
         </p>
       )}
@@ -55,7 +82,7 @@ export function SwActionPanel({ item, itemKey }: { item: SwQuestionInboxItem; it
         error={null}
         held={decision.held}
         onRecheck={decision.recheck}
-        tone="light"
+        tone={style.notes}
         testIdBase={`inbox-sw-decision-${itemKey}`}
       />
     </>
@@ -86,14 +113,14 @@ export function SwActionPanel({ item, itemKey }: { item: SwQuestionInboxItem; it
         placeholder="Type your answer…"
         rows={3}
         maxLength={ANSWER_MAX_LENGTH}
-        className="mt-3 w-full resize-y rounded-[8px] border border-[var(--color-border)] bg-white px-2.5 py-2 text-[13px] text-[var(--color-text)] pointer-coarse:text-[16px]"
+        className={style.field}
         style={{ fontFamily: "inherit" }}
       />
       {notes}
       <div className="mt-2.5 flex items-center justify-end gap-2">
         <button
           type="button"
-          className="btn-primary"
+          className={style.button}
           data-testid={`inbox-sw-send-${itemKey}`}
           disabled={!text.trim() || blocked || recorded}
           onClick={() => !blocked && !recorded && text.trim() && decision.send({ ...action, answer: text.trim() })}

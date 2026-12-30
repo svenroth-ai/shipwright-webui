@@ -25,7 +25,14 @@ if (mode === "launch") {
   // The command appends on its own handle; after the file is emptied it goes on at the new end.
   setInterval(() => {
     try {
-      if (fs.statSync(file).size > LOG_MAX_BYTES) fs.truncateSync(file, 0);
+      if (fs.statSync(file).size > LOG_MAX_BYTES) {
+        fs.truncateSync(file, 0);
+        try {
+          fs.writeFileSync(path.join(folder, "emptied"), "", { mode: 0o600 }); // the reader says earlier lines are gone
+        } catch {
+          // no marker: the log is emptied all the same
+        }
+      }
     } catch {
       // the next round
     }

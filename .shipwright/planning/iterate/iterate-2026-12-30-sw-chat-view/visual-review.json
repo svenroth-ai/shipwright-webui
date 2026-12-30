@@ -1,0 +1,100 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-30-sw-chat-view",
+    "revision": "69d279e3877515b46bee4f2c66fb9cda2e4447dbbe62f38cdedd9f372355fa76",
+    "screens": [
+      {
+        "id": "chat-question",
+        "route": "/tasks/sw%3A22222222-2222-4222-8222-222222222222%3Aask-colour",
+        "state": "open question",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "bde01ef7682bc2b4a052859d6716102e66a33f4f5743cfa9cc8fe0da08945480",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "0f73b98eb7a9ce6bb94d0f050366de9c41dd57336c2e566834fae838fd9178c2",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-confirm",
+        "route": "/tasks/sw%3A22222222-2222-4222-8222-222222222222%3Aopen",
+        "state": "wording confirmation",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "1ddcc69651bdeb61c82ca4ac4250897a0cab7db2280c4eed33dbba3477740c82",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "5a5ba6f52fa53524c2ba285e334cbf8cffc7fe6ef252401cd493c4c235457634",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "chat-steps",
+        "route": "/tasks/sw%3A11111111-1111-4111-8111-111111111111%3Aask-colour",
+        "state": "step lines of stopped runs",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "b628020828f694864bd14e83673990c94ed4cba9c236406301e1e97fa5e02e61",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "184304f57c00a598794cc33c9ac67b2cda79dd5385ea0969ddf5ad3fc219882e",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "e197fc4276c706c3334e1bdb1e802350d2b5da6907f5d804f0db0e89f2f7cdbe",
+    "verdict": "approve",
+    "scope": "Six bundle shots cover the frame without composer, step lines, 'No steps reported', open question, confirmation and stop. No designs exist. The refused answer is seen only in two supplements outside the digest; its error is legible on the dark ground. Not seen in any image: the changed-proposal note and the held 'Check again' line; code gives both the --chat-muted tone.",
+    "screens": {
+      "chat-question": {
+        "desktop": {
+          "layout": "Three step lines, then the question card in the centre column. No clipping or horizontal overflow, no composer.",
+          "usability": "Question, input and Send answer are visible without scrolling. A refusal is legible under the card and the typed answer is kept. The placeholder 'Other...' reads oddly when no options are offered."
+        },
+        "phone": {
+          "layout": "Stage card above the chat frame; step lines wrap and the question card fits 390 px. No overflow.",
+          "usability": "Input and Send answer are visible in the first viewport and large enough to tap."
+        }
+      },
+      "chat-confirm": {
+        "desktop": {
+          "layout": "'No steps reported', then the 'To confirm' card with clear heading order. No clipping. The left rail still shows a loading line outside the chat frame; not blocking.",
+          "usability": "The wording is readable above one full-width Approve button."
+        },
+        "phone": {
+          "layout": "The whole card fits at 390 px. The gap above Approve is tighter than on desktop; cosmetic.",
+          "usability": "Wording is legible and Approve is easy to tap."
+        }
+      },
+      "chat-steps": {
+        "desktop": {
+          "layout": "Step lines and the stop line in one feed style, wrapped inside the column.",
+          "usability": "Legible; Resume is prominent in the header. The stop reads twice (feed line and state line)."
+        },
+        "phone": {
+          "layout": "All lines wrap and fit. No overflow.",
+          "usability": "Legible; Resume is an icon-only button in the header, large enough to tap."
+        }
+      }
+    }
+  }
+}

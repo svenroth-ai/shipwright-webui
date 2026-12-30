@@ -1,0 +1,130 @@
+/*
+ * sw-chat.ts — what the chat frame of a Shipwright 2.0 change shows: one line per
+ * step of the runs this server started (their output.log), and the change's open
+ * question, confirmation and stop as the Inbox lists them. No session stands
+ * behind it and nothing is run for it.
+ */
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+
+import type { ChatItem } from "../chat/chat-types.js";
+import type { SwChangeDetail, SwChangeSnapshot } from "./sw-change-reader.js";
+import { swProjectQuestions, type SwInboxEntry } from "./sw-inbox.js";
+import { swReportedLine, swRunTail, swStandingRunFailure } from "./sw-last-run.js";
+import { SW_RUN_EMPTIED, SW_RUN_EXIT } from "./sw-runner.js";
+import type { SwStatus } from "./sw-status-reader.js";
+
+export const SW_NO_STEPS = "No steps reported";
+/** The words of the Mission feed, whose place the frame takes. */
+export const SW_EARLIER = "Earlier activity is not shown.";
+export const SW_UNREAD_RECORDS = "Some records of this change could not be read.";
+const MAX_RUNS = 5;
+const MAX_LINES = 200;
+
+export interface SwChatFrame {
+  items: Array<Extract<ChatItem, { kind: "notice" }>>;
+  entries: SwInboxEntry[];
+  /** The step a run works on now; absent: none is known to. */
+  working?: string;
+}
+
+interface Line {
+  id: string;
+  step: string;
+  reason: string;
+  /** The run broke down or was killed on it. */
+  open?: boolean;
+}
+
+const capital = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1);
+/** These say how a run ended; every other line announces a step that is about to run, or its result (guided). */
+const RESULTS = new Set(["stop", "Delivered"]);
+
+/** `exit.json` of a run; null while it works, or when it was killed. */
+function exitRecord(folder: string): { code: number | null } | null {
+  try {
+    const { code } = JSON.parse(readFileSync(path.join(folder, SW_RUN_EXIT), "utf-8")) as { code?: number | null };
+    return { code: code ?? null };
+  } catch {
+    return null;
+  }
+}
+
+function reports(folder: string, run: string): Line[] {
+  let text: string;
+  try {
+    text = swRunTail(folder);
+  } catch {
+    return []; // no log
+  }
+  return text.split("\n").flatMap((raw, index) => {
+    const report = swReportedLine(raw);
+    return report ? [{ id: `${run}:${index}`, ...report }] : [];
+  });
+}
+
+/** One run's steps, one line each. `latest`: it may still be working; `working` is then the step it is on. */
+function runLines(folder: string, run: string, latest: boolean, change: SwChangeDetail): { lines: Line[]; working?: Line } {
+  const all = reports(folder, run);
+  const ended = exitRecord(folder);
+  // Handed back (4: guided; 3: a review someone else records), the last step was announced and never run. A reviewer
+  // that was unavailable reports under its step (3): that report stays.
+  const last = all.at(-1);
+  if (last && !RESULTS.has(last.step) && (ended?.code === 4 || (ended?.code === 3 && all.at(-2)?.step !== last.step))) all.pop();
+
+  // A stop keeps its own line: it usually follows a step that was finished.
+  const lines: Line[] = [];
+  for (const line of all) {
+    const before = lines.at(-1);
+    if (before?.step === line.step && !RESULTS.has(line.step)) lines[lines.length - 1] = { ...before, reason: line.reason };
+    else lines.push(line);
+  }
+
+  const tail = lines.at(-1);
+  if (!tail || RESULTS.has(tail.step) || [0, 2, 3, 4].includes(ended?.code ?? -1)) return { lines };
+  if (!ended && latest && change.run_active !== false) {
+    // Working, or nobody knows: either way it is not finished.
+    lines.pop();
+    return { lines, ...(change.run_active === true ? { working: tail } : {}) };
+  }
+  tail.open = true; // the run broke down or was killed on it
+  return { lines };
+}
+
+function stepLines(runs: string, change: SwChangeDetail): { lines: Line[]; working?: Line; cut: boolean } {
+  let names: string[];
+  try {
+    names = readdirSync(runs).sort();
+  } catch {
+    return { lines: [], cut: false }; // no run was started here
+  }
+  const shown = names.slice(-MAX_RUNS);
+  const read = shown.map((name, i) => runLines(path.join(runs, name), name, i === shown.length - 1, change));
+  const lines = read.flatMap((run) => run.lines);
+  const cut = names.length > MAX_RUNS || lines.length > MAX_LINES || shown.some((name) => existsSync(path.join(runs, name, SW_RUN_EMPTIED)));
+  return { lines: lines.slice(-MAX_LINES), working: read.at(-1)?.working, cut };
+}
+
+const words = (line: Line): string => `${capital(line.step)}${line.open ? " (not finished)" : ""}: ${line.reason}`;
+const notice = (id: string, level: "info" | "warn" | "error", text: string): SwChatFrame["items"][number] => ({ kind: "notice", id, level, text });
+
+/** No items at all: the change is not read yet. `stopping`: sw's answer to a stop that waits for the current step. */
+export function swChatFrame(projectId: string, { change, error }: SwChangeSnapshot, runs: string, stopping: string | null = null): SwChatFrame {
+  if (!change) {
+    return { items: error ? [notice("sw-unread", "error", `Shipwright 2.0 status could not be read: ${error}`)] : [], entries: [] };
+  }
+  const { lines, working, cut } = stepLines(runs, change);
+  const items = lines.map((line) => notice(line.id, "info", words(line)));
+  if (cut) items.unshift(notice("sw-earlier", "info", SW_EARLIER));
+  if (!items.length) items.push(notice("sw-no-steps", "info", SW_NO_STEPS));
+  const status = { schema_version: 1, changes: [change] } as unknown as SwStatus;
+  const entries = swProjectQuestions(projectId, { status, error: null }).filter((entry) => entry.refId === change.id);
+  // Where a card below says why the change holds, the last run is not reported a second time.
+  const warnings = [
+    ["sw-records", change.detail_diagnostics?.length ? SW_UNREAD_RECORDS : null],
+    ["sw-read-failed", error ? `The last read failed: ${error}` : null],
+    ["sw-last-run", stopping ?? (entries.length ? null : swStandingRunFailure(runs, change))],
+  ] as const;
+  for (const [id, text] of warnings) if (text) items.push(notice(id, "warn", text));
+  return { items, entries, ...(working ? { working: words(working) } : {}) };
+}

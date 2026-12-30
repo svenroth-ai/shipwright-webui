@@ -1,0 +1,20 @@
+/*
+ * What the chat frame of a Shipwright 2.0 change shows (server `core/sw-chat.ts`):
+ * step lines, and the change's open entries as the Inbox lists them.
+ */
+import { EXTERNAL_API, httpJson } from "./externalApi";
+import type { SwQuestionInboxItem } from "./inboxItemTypes";
+import type { ChatItem } from "../types/chatWire";
+
+export interface SwChatFrame {
+  items: ChatItem[];
+  /** The step a run works on now. */
+  working?: string;
+  entries: SwQuestionInboxItem[];
+}
+
+export const swChatKey = (taskId: string) => ["sw-chat", taskId] as const;
+
+export function fetchSwChatFrame(taskId: string): Promise<SwChatFrame> {
+  return httpJson<SwChatFrame>(`${EXTERNAL_API}/tasks/${encodeURIComponent(taskId)}/sw-chat`);
+}

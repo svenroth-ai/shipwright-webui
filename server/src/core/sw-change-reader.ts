@@ -41,6 +41,8 @@ export interface SwChangeDetail {
   id: string;
   intent?: string | null;
   next_step?: string | null;
+  /** "guided": a run does one step and hands back. */
+  mode?: string | null;
   open_decisions?: string[] | null;
   /** Whether a loop works on the change now; null or absent: unknown. */
   run_active?: boolean | null;
