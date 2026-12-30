@@ -28,6 +28,7 @@ import { parseMissionIntent, parseTerminalFocusIntent } from "../lib/taskDeepLin
 import { useTerminalFocusHotkey } from "../hooks/useTerminalFocusHotkey";
 import { useTaskDetailLayout } from "../hooks/useTaskDetailLayout";
 import { useTaskDetailTabs } from "../hooks/useTaskDetailTabs";
+import { isSwTaskId } from "../lib/swBoard";
 import { PhoneTaskTabs } from "../components/external/PhoneTaskTabs";
 import type { RightSegment } from "../components/external/compactPane";
 
@@ -61,7 +62,9 @@ function TaskDetailPageBody() {
   const location = useLocation();
   const navigate = useNavigate();
   const { data: task, error } = useExternalTask(taskId);
-  const transcript = useTaskTranscript(taskId ?? null);
+  // A Shipwright 2.0 change is only shown: the Mission view, with no transcript, terminal or files behind it.
+  const sw = isSwTaskId(taskId);
+  const transcript = useTaskTranscript(sw ? null : (taskId ?? null));
   const [activePath, setActivePath] = useState<string | null>(null);
   const [viewerRequest, setViewerRequest] = useState<{ target: ViewerTarget; nonce: number } | null>(null);
   const [rightSegment, setRightSegment] = useState<RightSegment>("info");
@@ -70,8 +73,9 @@ function TaskDetailPageBody() {
   // Wide: Mission | Files & Terminal. Phone: Mission | Terminal | Files | Info.
   // Files & Terminal stays the mount-default (CI smoke gate, auto-launch).
   const tabs = useTaskDetailTabs(phone, taskId);
-  const { missionTab, setMissionTab, showTerminal, showLinkedMission, setActivePane } = tabs;
-  const taskView = useTaskView(task, showTerminal); // decided once per mount and task (FR-01.86, E-9, E-10); showTerminal is the tab that holds the chat (E-14)
+  const { setMissionTab, showTerminal, showLinkedMission, setActivePane } = tabs;
+  const missionTab = sw ? "mission" : tabs.missionTab; // shown, never saved: the next 1.0 task opens as before
+  const taskView = useTaskView(sw ? undefined : task, showTerminal); // decided once per mount and task (FR-01.86, E-9, E-10); showTerminal is the tab that holds the chat (E-14)
   const terminalRef = useRef<EmbeddedTerminalHandle | null>(null);
   // Phone and tablet: once shown, Mission stays mounted (hidden), so turning
   // the device or switching tabs keeps its opened documents.
@@ -282,7 +286,7 @@ function TaskDetailPageBody() {
     showTerminal();
     requestAnimationFrame(() => terminalRef.current?.focus());
   }, [showTerminal]);
-  useTerminalFocusHotkey({ focusTerminal });
+  useTerminalFocusHotkey({ focusTerminal, enabled: !sw });
   const terminalActive = tabs.workspaceShown && (!phone || tabs.activePane === "center");
   const handleSelect = useCallback((path: string) => {
     setViewerRequest((prev) => ({ target: { path, outside: false }, nonce: (prev?.nonce ?? 0) + 1 }));
@@ -334,9 +338,15 @@ function TaskDetailPageBody() {
           button (A13, MissionTabRow). Files & Terminal stays the mount-default so
           the terminal / auto-launch / CI smoke gate stay byte-stable. */}
       {phone ? (
-        <PhoneTaskTabs taskId={task.taskId} value={tabs.phoneTab} onChange={tabs.selectPhoneTab} onHidden={tabs.fallBackToFiles} />
+        <PhoneTaskTabs
+          taskId={task.taskId}
+          value={sw ? (tabs.infoOpen ? "info" : "mission") : tabs.phoneTab}
+          onChange={sw ? (tab) => (tab === "info" ? tabs.openInfo() : showLinkedMission()) : tabs.selectPhoneTab}
+          onHidden={tabs.fallBackToFiles}
+          missionOnly={sw}
+        />
       ) : (
-        <MissionTabRow value={missionTab} onChange={setMissionTab} onHidden={tabs.fallBackToFiles} taskId={task.taskId} />
+        <MissionTabRow value={missionTab} onChange={sw ? showLinkedMission : setMissionTab} onHidden={tabs.fallBackToFiles} taskId={task.taskId} missionOnly={sw} />
       )}
       {/* Mission tab — the three equal-height glass cards (A13, MissionBody).
           With a mouse mounted only when selected. On a phone the same
@@ -346,7 +356,7 @@ function TaskDetailPageBody() {
           key={task.taskId}
           task={task}
           transcriptContent={transcript.content} transcriptTruncated={transcript.truncated}
-          onOpenDocument={() => setMissionTab("files")}
+          onOpenDocument={() => { if (!sw) setMissionTab("files"); }}
           phoneView={phone ? (tabs.infoOpen ? "info" : "mission") : undefined}
           onPhoneInfo={phone ? tabs.openInfo : undefined}
           shown={missionShown}
@@ -354,7 +364,7 @@ function TaskDetailPageBody() {
       ) : null}
       {/* Files & Terminal — always mounted (hidden) so the terminal WS survives a
           tab flip. Inset to line up with the tab control + Mission body (2026-07-17). */}
-      <div className={!tabs.workspaceShown ? "hidden" : phone ? "min-h-0 flex-1" : "min-h-0 flex-1 px-0 pt-1 pb-0 md:px-4 md:pt-3 md:pb-4 lg:px-8 lg:pt-4 lg:pb-[22px]"}>
+      {!sw && <div className={!tabs.workspaceShown ? "hidden" : phone ? "min-h-0 flex-1" : "min-h-0 flex-1 px-0 pt-1 pb-0 md:px-4 md:pt-3 md:pb-4 lg:px-8 lg:pt-4 lg:pb-[22px]"}>
         <TaskDetailThreePane
           activePane={tabs.activePane}
           viewerRequestKey={viewerRequest?.nonce ?? 0}
@@ -386,7 +396,7 @@ function TaskDetailPageBody() {
             />
           }
         />
-      </div>
+      </div>}
     </div>
     </TaskViewContext.Provider>
     </ChatAppearanceProvider>

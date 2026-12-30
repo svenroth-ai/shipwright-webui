@@ -161,3 +161,14 @@ describe("MissionTopRow — lossless HeaderMenu", () => {
     expect(screen.getByTestId("task-detail-menu-reopen")).toBeInTheDocument();
   });
 });
+
+describe("MissionTopRow for a Shipwright 2.0 change", () => {
+  // @covers FR-01.66
+  it("offers no start, menu or rename and no start time", () => {
+    missionStateMock.mockReturnValue("live");
+    renderRow({ ...makeTask({ taskId: "sw:p1:invented", title: "invented", state: "idle", createdAt: "" }), readOnly: true } as ExternalTask);
+    expect(screen.getByTestId("task-title-display").tagName).toBe("SPAN");
+    expect(screen.getByTestId("task-detail-actions").querySelector("button")).toBeNull();
+    expect(screen.getByTestId("task-detail-subline").textContent).not.toContain("Started");
+  });
+});

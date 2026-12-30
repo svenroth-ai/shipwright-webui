@@ -46,9 +46,11 @@ interface Props {
    * Terminal. Optional so existing callers/tests render unchanged.
    */
   taskId?: string | null;
+  /** A Shipwright 2.0 change has no terminal and no files: Mission alone. */
+  missionOnly?: boolean;
 }
 
-export function MissionTabRow({ value, onChange, onHidden, taskId }: Props) {
+export function MissionTabRow({ value, onChange, onHidden, taskId, missionOnly }: Props) {
   const context = useMissionContext(taskId);
   const standaloneView = useStandaloneView();
   const TABS = tabsFor(useTaskViewContext().view === "chat");
@@ -74,13 +76,13 @@ export function MissionTabRow({ value, onChange, onHidden, taskId }: Props) {
       data-testid="mission-tabrow"
     >
       <MissionSegmented
-        options={hideMission ? TABS.filter((t) => t.value !== "mission") : TABS}
+        options={hideMission ? TABS.filter((t) => t.value !== "mission") : missionOnly ? TABS.filter((t) => t.value === "mission") : TABS}
         value={value}
         onChange={onChange}
         ariaLabel="Task detail view"
       />
       <span className="grow" aria-hidden="true" />
-      {taskId && !phone ? <WatchedByControl key={taskId} taskId={taskId} placement="row" /> : null}
+      {taskId && !phone && !missionOnly ? <WatchedByControl key={taskId} taskId={taskId} placement="row" /> : null}
       {!standaloneView && (
       <Link
         to={SHIPS_LOG_ROUTE}

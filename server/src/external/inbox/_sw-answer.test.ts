@@ -120,6 +120,13 @@ describe("POST /api/external/inbox/sw/:projectId/:changeId", () => {
     expect(run).toHaveBeenCalledTimes(2);
   });
 
+  // @covers FR-01.66
+  it("has the task page read the change anew after a write", async () => {
+    const expire = vi.fn();
+    await app({ swChanges: { expire }, swRunCommands: vi.fn(async () => {}) }).post();
+    expect(expire).toHaveBeenCalledWith(expect.any(String), "one");
+  });
+
   // @covers FR-01.04
   it("reads the status once before the write", async () => {
     const read = vi.fn(() => ({ status, error: null }));

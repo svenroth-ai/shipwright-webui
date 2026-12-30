@@ -38,6 +38,7 @@ import {
 import { deriveActivityFeed, type ActivityFeed } from "../lib/missionActivityFeed";
 import type { MissionContext } from "../lib/missionContextApi";
 import { deriveRecordNodes, type MissionState, type RecordNodeView } from "../lib/recordNodes";
+import { swRecordOf } from "../lib/swMissionRecord";
 import { useCampaigns } from "./useCampaigns";
 import { useMissionState } from "./useMissionState";
 import { useRunDetail } from "./useRunData";
@@ -239,16 +240,10 @@ export function useMissionLive(
     [slug, campaignsQuery.data],
   );
 
-  return useMemo(
-    () =>
-      deriveMissionLive({
-        missionState,
-        run,
-        transcript,
-        taskTitle: task?.title ?? null,
-        campaign,
-        feed,
-      }),
-    [missionState, run, transcript, task?.title, campaign, feed],
-  );
+  const record = swRecordOf(stageOptions?.context);
+  return useMemo(() => {
+    const model = deriveMissionLive({ missionState, run, transcript, taskTitle: task?.title ?? null, campaign, feed });
+    // A Shipwright 2.0 change has no transcript; the server says what it recorded.
+    return record ? { ...model, businessSummary: record.summary, stage: record.stage, stageActivity: null, feed: record.feed } : model;
+  }, [missionState, run, transcript, task?.title, campaign, feed, record]);
 }

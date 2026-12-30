@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import type { ExternalTask } from "../../../lib/externalApi";
 import { formatRelativeTime } from "../../../lib/formatTime";
 import { TaskCardPhaseBadge } from "../TaskCardPhaseBadge";
+import { isReadOnlyTask } from "../../../lib/swBoard";
 import { resolveTaskPhase } from "../../../lib/phaseStyle";
 
 interface Props {
@@ -25,7 +26,7 @@ interface Props {
 }
 
 export function MissionMetaLine({ task, startedAt, lastEventAt, modelName, trailing }: Props) {
-  const phase = resolveTaskPhase(task);
+  const phase = isReadOnlyTask(task) ? null : resolveTaskPhase(task); // no badge for it, so no divider either
 
   return (
     <div
@@ -38,10 +39,12 @@ export function MissionMetaLine({ task, startedAt, lastEventAt, modelName, trail
           <span aria-hidden="true" className="inline-block h-[10px] w-px bg-[var(--color-border,#e0dbd4)]" />
         </>
       )}
-      <span>
-        Started {formatRelativeTime(startedAt)}
-        {lastEventAt ? ` · last event ${formatRelativeTime(lastEventAt)}` : ""}
-      </span>
+      {startedAt && (
+        <span>
+          Started {formatRelativeTime(startedAt)}
+          {lastEventAt ? ` · last event ${formatRelativeTime(lastEventAt)}` : ""}
+        </span>
+      )}
       {modelName && (
         <>
           <span aria-hidden="true" className="inline-block h-[10px] w-px bg-[var(--color-border,#e0dbd4)]" />

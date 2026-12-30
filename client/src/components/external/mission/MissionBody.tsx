@@ -40,6 +40,7 @@ import {
   usesContextRail,
   visibleArtifacts,
 } from "../../../lib/missionArtifacts";
+import { isReadOnlyTask } from "../../../lib/swBoard";
 import { MissionLeftPanel } from "./MissionLeftPanel";
 import { OperationCard } from "./OperationCard";
 import { MissionActivityFeed } from "./MissionActivityFeed";
@@ -248,7 +249,7 @@ export function MissionBody({ task, transcriptContent, transcriptTruncated, onOp
           />
         </div>
       </div>
-      <AgentsDock task={task} controller={agents} />
+      {!isReadOnlyTask(task) && <AgentsDock task={task} controller={agents} />}
     </div>
     </FileOpenContext.Provider>
   );

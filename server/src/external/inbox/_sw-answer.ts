@@ -23,6 +23,7 @@ import {
   type SwStatusReader,
   type SwStatusRefresher,
 } from "../../core/sw-status-reader.js";
+import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-change-reader.js";
 
 /** How long the answer waits for the status read after the write; the read itself goes on. */
 export const SW_REFRESH_WAIT_MS = 60_000;
@@ -34,6 +35,7 @@ export interface SwAnswerRouterDeps {
   operatorGuard?: MiddlewareHandler;
   swReader?: SwStatusReader & Partial<SwStatusRefresher>;
   swRunCommands?: SwRunCommands;
+  swChanges?: Pick<SwChangeReader, "expire">;
 }
 
 /** Reads the status again and waits for it, at most `waitMs`; false: it did not finish. */
@@ -96,6 +98,7 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
         const error = `${what} with: python -m sw resume ${changeId}`;
         return c.json({ error, recorded: true }, 409);
       }
+      const expireChange = () => (deps.swChanges ?? getSharedSwChangeReader()).expire(project.path, changeId);
       try {
         await run(project.path, changeId, plan.commands);
       } catch (err) {
@@ -104,13 +107,15 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
         if (err instanceof SwOutcomeUnknown && request.type === "answer") {
           recorded.set(key, { projectId, changeId, question: request.question, unsureId: request.decisionId });
         }
+        expireChange();
         await readAgain(project.path, reader); // the refusal may follow a partial change
         const error = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
         const unknown = err instanceof SwOutcomeUnknown ? { outcomeUnknown: true } : {};
         return c.json({ error, ...(half ? { recorded: true } : {}), ...unknown }, 409);
       }
       recorded.delete(key);
-      // Inbox, Board and task page read the same snapshot: answer once it shows the new state.
+      expireChange(); // the task page reads its change on its own
+      // Inbox and Board read the same snapshot: answer once it shows the new state.
       await readAgain(project.path, reader);
       return c.json({ ok: true });
     } finally {

@@ -1,0 +1,184 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-30-sw-task-page",
+    "revision": "869360f5881f4f7a84cae5e5d30abb756668824028f5576c3e309b7cdcb1055f",
+    "screens": [
+      {
+        "id": "sw-delivered",
+        "route": "/tasks/sw%3Areal%3Aworktree-setup-is-retried",
+        "state": "sw-delivered",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "4e2c1650b2f890cd5cbb8207ea7dd0e2ac22563b4a05bb29035341e1038f679f",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "068eda762dd0d915810402ee7e17bd47face098ed4e1a62e50e0e2d5ba23cc8e",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "sw-stopped",
+        "route": "/tasks/sw%3Areal%3Aone-change-exports-its-course",
+        "state": "sw-stopped",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "28dbc99b8d446fa61b5674cd6e14d8554c72204c052de9b0a5d34bfdf9ade628",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "42cd761b49d8328b7623a40012cb81fa82e4b87c6cc20c3954fb56dffd1bb252",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "sw-open",
+        "route": "/tasks/sw%3Areal%3Atest-run-warns-of-slow-starts",
+        "state": "sw-open",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "6899684c1749f18a0d6df1caafc6139239925b7feeda672fd4e78b0a942c6700",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "1c7d28ce6ab1cff683879e749fafd601fa99b04b8995685357007a9f5ffda4bf",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "sw-info",
+        "route": "/tasks/sw%3Areal%3Aone-change-exports-its-course",
+        "state": "sw-info",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "2fd93982fab2eeec0627abec4927d25b237fc558f3f28e986705fbc1448b2498",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "88a167cbcf26c364a7075e10df7ad1de2799e4066a3e09daafbe9185eeaaecfb",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "sw-review",
+        "route": "/tasks/sw%3Areal%3Aone-change-exports-its-course",
+        "state": "sw-review",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "664c009409a92fce3871c9f074d8737e96901d30b50d90fbe89dbf1896d48f91",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "f45ab284da249440880f90c130ebff51b65621ec24daa31615f1bec5a3a65683",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "sw-spec",
+        "route": "/tasks/sw%3Areal%3Aone-change-exports-its-course",
+        "state": "sw-spec",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "ac64af639b24afff29eb9703c700558bd1a764fc3c79e56f040dec9f6f2f1445",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "4fc8e5f3e497bf7d2ee1d52bca98bcffd059cf6dc902f3a5f818b486ec281d39",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "4c4a15dca13196bdedb29b5b16766c79614c880f88d04dbc95c1d3262622a94e",
+    "verdict": "approve",
+    "scope": "All 12 shots viewed. Delivered, stopped and open changes cover the feed, stage and header variants; sw-info, sw-review and sw-spec close the earlier gaps (phone Info tab, findings, change text). The misleading session message is gone. No start, edit, chat, terminal or files shown. No design is referenced. Board cards, whose look is unchanged at rest, and the brief reading and read-error states are not pictured; the diff has tests for them.",
+    "screens": {
+      "sw-delivered": {
+        "desktop": {
+          "layout": "Three columns as on the 1.0 page: summary, feed, Info. No horizontal overflow.",
+          "usability": "Done pill, stages and merged result card are clear."
+        },
+        "phone": {
+          "layout": "Title, two tabs, stage card and feed fit 390 px.",
+          "usability": "Only Mission and Info are offered."
+        }
+      },
+      "sw-stopped": {
+        "desktop": {
+          "layout": "Blocked pill on a second header line, no overlap.",
+          "usability": "Stopped, the rejected review and the open question are readable."
+        },
+        "phone": {
+          "layout": "Long question wraps inside the card.",
+          "usability": "The open question is visible on opening."
+        }
+      },
+      "sw-open": {
+        "desktop": {
+          "layout": "Long intent fills the left column; the artifact list is below the fold.",
+          "usability": "In progress and Test as current stage are clear."
+        },
+        "phone": {
+          "layout": "Stage grid and feed fit the width.",
+          "usability": "Current stage is highlighted."
+        }
+      },
+      "sw-info": {
+        "desktop": {
+          "layout": "Cards aligned, long path shortened.",
+          "usability": "Info and Viewer only; no session message."
+        },
+        "phone": {
+          "layout": "Cards stack without overflow.",
+          "usability": "Summary, Spec and Review come first."
+        }
+      },
+      "sw-review": {
+        "desktop": {
+          "layout": "Review opens in the Viewer column.",
+          "usability": "Findings with verdicts are readable."
+        },
+        "phone": {
+          "layout": "Findings use the full width.",
+          "usability": "Back link and close are visible."
+        }
+      },
+      "sw-spec": {
+        "desktop": {
+          "layout": "Change text renders with headings.",
+          "usability": "Readable by scrolling."
+        },
+        "phone": {
+          "layout": "Text fits the width.",
+          "usability": "Back link and close are visible."
+        }
+      }
+    }
+  }
+}

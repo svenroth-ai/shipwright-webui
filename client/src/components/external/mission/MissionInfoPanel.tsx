@@ -22,6 +22,7 @@ import type { MissionAgents } from "../../../hooks/useMissionAgents";
 import { AgentsPill } from "./AgentsPill";
 import { RemoteControlRow } from "./RemoteControlRow";
 import { ViewRow } from "./ViewRow";
+import { isReadOnlyTask } from "../../../lib/swBoard";
 import { MissionInfoOutputs } from "./MissionInfoOutputs";
 
 interface Props {
@@ -76,7 +77,7 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
           Session info could not be refreshed{info ? " (showing the last known values)" : ""}. Use Refresh to try again.
         </p>
       ) : null}
-      {missing ? (
+      {missing && !isReadOnlyTask(task) ? (
         <p className="env-empty" data-testid="env-missing">
           No session recorded yet. Info appears once the session has started.
         </p>
@@ -113,7 +114,7 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
             )}
           </Row>
         )}
-        <ViewRow />
+        {!isReadOnlyTask(task) && <ViewRow />}
         {agents ? <AgentsPill controller={agents} /> : null}
       </section>
 

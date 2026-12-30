@@ -14,7 +14,7 @@ import { taskLastModifiedMs } from "../../lib/taskSort";
 import { groupByColumn } from "./boardGrouping";
 import { orderPhoneList, type PhoneListSort } from "./phoneListSort";
 import { iconClass, StatePill, stateIcon } from "./taskCardState";
-import { isReadOnlyTask } from "../../lib/swBoard";
+import { isReadOnlyTask, opensTaskPage } from "../../lib/swBoard";
 import { useTaskActions } from "./useTaskActions";
 import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
 import { TaskStateBadge } from "./TaskStateBadge";
@@ -31,12 +31,13 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
   const navigate = useNavigate();
   const { menu, primary, dialogs } = useTaskActions(task);
   const readOnly = isReadOnlyTask(task);
-  // A read-only row holds no control that opens nothing.
-  const OpenArea = readOnly ? "span" : "button";
+  // A card without a task page holds no control that opens nothing.
+  const opens = opensTaskPage(task);
+  const OpenArea = opens ? "button" : "span";
   const Icon = stateIcon(task.state);
   const stamp = taskLastModifiedMs(task);
   const open = () => {
-    if (!readOnly) navigate(`/tasks/${task.taskId}`);
+    if (opens) navigate(`/tasks/${task.taskId}`);
   };
 
   return (
@@ -44,7 +45,7 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
       {/* The row takes a tap and the list keys; the one button inside it that opens
           the task sits beside Launch and the menu, never around them. */}
       <div
-        tabIndex={readOnly ? undefined : -1}
+        tabIndex={opens ? -1 : undefined}
         className="phone-list-row"
         onClick={open}
         onKeyDown={(ev) => {
@@ -55,9 +56,9 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
         }}
         data-testid={`task-list-row-${task.taskId}`}
         data-task-state={task.state}
-        data-nav-item={readOnly ? undefined : true}
+        data-nav-item={opens ? true : undefined}
       >
-        <OpenArea type={readOnly ? undefined : "button"} className="phone-list-open no-touch-halo" data-testid={`task-list-open-${task.taskId}`}>
+        <OpenArea type={opens ? "button" : undefined} className="phone-list-open no-touch-halo" data-testid={`task-list-open-${task.taskId}`}>
           <Icon className={iconClass(task.state)} size={20} aria-hidden="true" />
           <span className="phone-list-main">
             <span className="phone-list-title" data-testid={`task-list-title-${task.taskId}`}>{task.title}</span>

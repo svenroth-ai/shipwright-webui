@@ -2,11 +2,21 @@
  * swBoard.ts — the board's side of Shipwright 2.0 projects. The server answers
  * their changes as read-only cards (`?changes=only`, mirror of
  * `server/src/core/sw-board.ts`): no session stands behind them, so they offer
- * no menu, no launch, no drag and no task page.
+ * no menu, no launch and no drag, and their task page only shows.
  */
 import { EXTERNAL_API, httpJson, type ExternalTask } from "./externalApi";
 
 type MaybeReadOnly = { readOnly?: boolean; readOnlyNote?: string };
+
+/** A read-only change has a task page; a card that stands for the project (key ":...") has none. */
+export function opensTaskPage(task: ExternalTask): boolean {
+  return !isReadOnlyTask(task) || !task.taskId.includes("::");
+}
+
+/** The task id alone says it: known before the task has loaded. */
+export function isSwTaskId(taskId: string | null | undefined): boolean {
+  return Boolean(taskId?.startsWith("sw:"));
+}
 
 export function isReadOnlyTask(task: ExternalTask): boolean {
   return (task as ExternalTask & MaybeReadOnly).readOnly === true;

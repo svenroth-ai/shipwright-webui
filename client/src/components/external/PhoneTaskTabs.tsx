@@ -25,9 +25,11 @@ interface Props {
   onChange: (tab: PhoneTaskTab) => void;
   /** The Mission tab is hidden while selected: show Files, saving nothing. */
   onHidden: () => void;
+  /** A Shipwright 2.0 change has no terminal and no files: Mission and Info. */
+  missionOnly?: boolean;
 }
 
-export function PhoneTaskTabs({ taskId, value, onChange, onHidden }: Props) {
+export function PhoneTaskTabs({ taskId, value, onChange, onHidden, missionOnly }: Props) {
   // Same rule as MissionTabRow: hide Mission only on an explicit "no".
   const chat = useTaskViewContext().view === "chat";
   const hideMission = useMissionContext(taskId).data?.missionTabVisible === false;
@@ -38,13 +40,13 @@ export function PhoneTaskTabs({ taskId, value, onChange, onHidden }: Props) {
   return (
     <div className="task-phone-tabs" data-testid="phone-task-tabs">
       <SegmentedControl
-        options={(hideMission ? TABS.filter((t) => t.value !== "mission") : TABS).map((t) => (chat && t.value === "terminal" ? { ...t, label: "Chat" } : t))}
+        options={(hideMission ? TABS.filter((t) => t.value !== "mission") : missionOnly ? TABS.filter((t) => t.value === "mission" || t.value === "info") : TABS).map((t) => (chat && t.value === "terminal" ? { ...t, label: "Chat" } : t))}
         value={value}
         onChange={onChange}
         label="Task views"
         tone="dark"
       />
-      <TerminalExpandButton />
+      {!missionOnly && <TerminalExpandButton />}
     </div>
   );
 }

@@ -280,4 +280,47 @@ test.describe("1.0 services by Shipwright version", () => {
     await page.getByText("CAP-02", { exact: true }).click();
     await expect(page.getByTestId("smart-viewer-error")).toContainText("Invented reason for the gap");
   });
+
+  // @covers FR-01.66
+  test("opens a 2.0 change card as a read-only task page", async ({ page, request }) => {
+    writeStatus([], [{ id: "invented-change", intent: "Invented intent", next_step: "plan", reason: null, stop: null, open_decisions: null, delivery: null, unavailable: null }]);
+    const one = {
+      schema_version: 1, id: "invented-change", intent: "Invented intent", next_step: "plan",
+      steps: [{ time: "2026-01-01T10:00:00Z", step: "start", result: "created" }, { time: "2026-01-01T10:01:00Z", step: "review-plan", result: "recorded" }],
+      reviews: [{ step: "review-plan", verdict: "approved", findings: [{ blocking: false, text: "Invented note" }], reviewer_model: "model-x" }],
+      question: { question: "Keep the invented limit?" },
+    };
+    const catalogue = { schema_version: 1, documents: [{ id: "change:invented-change", group: "changes", label: "invented-change" }] };
+    writeFileSync(path.join(repo, "sw.py"), [
+      "import sys",
+      `if sys.argv[1] == "status" and len(sys.argv) > 3: print(${JSON.stringify(JSON.stringify(one))})`,
+      `elif sys.argv[1] == "status": print(${JSON.stringify(JSON.stringify({ schema_version: 1, changes: [{ id: "invented-change", intent: "Invented intent", next_step: "plan", delivery: null }] }))})`,
+      `elif sys.argv[1] == "show" and sys.argv[2] == "--documents": print(${JSON.stringify(JSON.stringify(catalogue))})`,
+      `else: print("## Invented why")`,
+      "",
+    ].join("\n"));
+    await request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
+    await page.goto(`/?projectId=${projectId}`);
+    await page.getByTestId(`task-card-link-sw:${projectId}:invented-change`).click({ timeout: 30_000 });
+    await expect(page.getByTestId("task-detail-page")).toBeVisible();
+    await expect(page.getByTestId("mission-summary")).toHaveText("Invented intent", { timeout: 30_000 });
+    await expect(page.getByTestId("mission-activity-feed")).toContainText("Start: created");
+    await expect(page.getByTestId("mission-tab-files")).toHaveCount(0);
+    await expect(page.getByTestId("chat-composer")).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: "Session info" }).getByText("Folders", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("mission-activity-feed")).toContainText("Open question: Keep the invented limit?");
+    const rail = page.getByTestId("record-rail");
+    await rail.getByText("Review", { exact: true }).click();
+    await expect(page.getByTestId("artifact-review-row")).toContainText("Plan review");
+    await page.getByTestId("artifact-link-spec").click({ timeout: 30_000 });
+    await expect(page.getByText("Invented why")).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload(); // as a phone opens it: no document left open in the Viewer
+    await expect(page.getByTestId("phone-task-tabs")).toBeVisible();
+    await expect(page.getByTestId("pane-tab-terminal")).toHaveCount(0);
+    await page.getByTestId("pane-tab-info").click();
+    await expect(page.getByTestId("mission-summary")).toHaveText("Invented intent");
+    const refused = await request.post(`/api/external/tasks/sw:${projectId}:invented-change/launch`, { data: {} });
+    expect(refused.status()).toBe(409);
+  });
 });
