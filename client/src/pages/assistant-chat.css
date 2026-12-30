@@ -68,3 +68,8 @@
 .assistant-chat-section h2 { color:#242321; font-size:15px; font-weight:650; margin-bottom:5px; }
 .assistant-chat-section p { margin:6px 0; }
 .assistant-chat-section a { display:inline-flex; max-width:100%; white-space:normal; }
+.assistant-chat-work-updates { display: grid; gap: 10px; margin: 14px auto; width: min(100%, 900px); padding: 0 12px; }
+.assistant-chat-work-updates article { background: #fff; color: #292522; border: 1px solid #d6d1ca; border-radius: 9px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
+.assistant-chat-work-updates article > div { display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: baseline; }
+.assistant-chat-work-updates article > div span { color: #67605a; font-size: 12px; }
+.assistant-chat-work-updates article p { margin: 7px 0; }

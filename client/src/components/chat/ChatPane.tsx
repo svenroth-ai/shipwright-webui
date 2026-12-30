@@ -44,6 +44,7 @@ export interface ChatPaneProps {
   creatorRecovery?: { text: string; clientId: string };
   creatorInputDisabled?: boolean;
   creatorPrompt?: React.ReactNode;
+  conversationWork?: React.ReactNode;
   taskState: string;
   /** The pane is visible (another tab of the page may hide it). */
   active: boolean;
@@ -88,7 +89,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId, creator, conversation);
   const managed = conversation !== undefined;
   const controlled = creator || managed;
@@ -158,6 +159,8 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
         ready={ready}
         active={active}
         place={place}
+        conversationScrollKey={conversation ? taskId : undefined}
+        conversationWork={conversationWork}
         livePlace={livePlace}
         emptyHint={emptyHint}
         previews={previews}

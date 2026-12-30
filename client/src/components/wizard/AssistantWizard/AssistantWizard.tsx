@@ -8,8 +8,8 @@
 import { useReducer, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { readCreatorSetup,type AssistantCreatorSetup } from "../../../lib/skillCreatorApi";
-import { useQuery } from "@tanstack/react-query";
+import { readCreatorSetup,saveCreatorSetup,type AssistantCreatorSetup } from "../../../lib/skillCreatorApi";
+import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
 import { useOrgChart } from "../../../hooks/useOrgChart";
 import { daemonStatusLabel, useDaemonStatus } from "../../org/OrgDaemonControls";
 import { NO_OBSERVATION } from "../../org/ObservationSourceFields";
@@ -21,6 +21,7 @@ import { SkillCheckStep } from "./SkillCheckStep";
 import { SkillStep, type ExistingAssistant } from "./SkillStep";
 import { WatcherWizard } from "./WatcherWizard";
 import { WakeStep } from "./WakeStep";
+import { creatorWizardSnapshot,restoreCreatorWizard } from "./creatorWizardDraft";
 import { INITIAL_STATE, assistantWizardReducer, deriveRows } from "./assistantWizardState";
 import { useCreateAssistant } from "./useAssistantWizardQueries";
 import "./assistant-wizard.css";
@@ -30,6 +31,17 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
   const navigate=useNavigate();
   const setup=useQuery({queryKey:["assistant-creator-setup",draftId],queryFn:()=>readCreatorSetup(draftId!),enabled:!!draftId,retry:false});
   const [sources, setSources] = useState(NO_OBSERVATION);
+  const queryClient = useQueryClient();
+  const [setupRevision,setSetupRevision]=useState<number>();
+  const [setupSnapshot,setSetupSnapshot]=useState<AssistantCreatorSetup>();
+  const [progressStatus,setProgressStatus]=useState<string>();
+  const saveProgress=useMutation({
+    mutationFn: (value:AssistantCreatorSetup) => saveCreatorSetup(draftId!,setupRevision!,value),
+    onSuccess: result => {
+      queryClient.setQueryData(["assistant-creator-setup",draftId],result);
+      setSetupSnapshot(result.setup);setSetupRevision(result.setupRevision);setProgressStatus("Setup progress saved.");
+    },
+  });
   const chart = useOrgChart();
   // With leadwright.json absent (first assistant) the chart read is a 404: no assistants yet.
   const assistants: ExistingAssistant[] = Object.entries(chart.data?.leads ?? {}).map(([id, l]) => ({ id, name: l.name, skill: l.skill }));
@@ -39,12 +51,20 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
   const [watcher, setWatcher] = useState(false);
   const [creator, setCreator] = useState<{ base?: string } | null>(draftId||resumeLegacy?{}:null);
 
-  function applySetup(value:AssistantCreatorSetup) {
+  function applySetup(value:AssistantCreatorSetup, restoreSkill=true) {
     // The ordinary wizard still validates the selected skill, stage, roots and budget.
-    if(value.name) dispatch({t:"setName",name:value.name});
-    dispatch({t:"set",patch:{...(value.purpose?{purpose:value.purpose}:{}),...(value.outputName?{outputName:value.outputName}:{})}});
+    setSetupSnapshot(value);setSetupRevision(setup.data?.setupRevision ?? 0);
+    const restored=restoreCreatorWizard(value);
+    dispatch({t:"set",patch:restored.answers});
+    if(value.name!==undefined) dispatch({t:"setName",name:value.name});
+    if(value.id) dispatch({t:"setId",id:value.id});
+    dispatch({t:"set",patch:{...(value.purpose?{purpose:value.purpose}:{}),...(value.outputName?{outputName:value.outputName}:{}),
+      ...(value.stage?{stage:value.stage}:{}),...(value.approver==="you"||value.approver==="superior"?{approver:value.approver}:{}),
+      ...(assistants.some(item=>item.id===value.reportsTo)?{reportsTo:value.reportsTo!}:{})}});
     if(value.mode==="watcher") {setWatcher(true);onWatcherMode?.(true);return;}
+    if(restored.sources)setSources(restored.sources);
     setCreator(null);
+    if(restoreSkill && restored.answers.skillChoice)dispatch({t:"next"});
   }
 
   if (create.isSuccess) {
@@ -74,7 +94,7 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
   }
 
   if (watcher) {
-    return <div className="watcher-host" data-testid="lead-setup-wizard" data-first-assistant={firstAssistant ? "true" : undefined}><WatcherWizard assistants={assistants} create={create} back={() => {
+    return <div className="watcher-host" data-testid="lead-setup-wizard" data-first-assistant={firstAssistant ? "true" : undefined}><WatcherWizard assistants={assistants} create={create} initialSetup={setupSnapshot} saveDraft={draftId&&setupRevision!==undefined ? (value)=>{setProgressStatus(undefined);saveProgress.mutate(value);} : undefined} savingDraft={saveProgress.isPending} draftStatus={saveProgress.isError?"Could not save setup progress. Your current form stays open.":progressStatus} back={() => {
       create.reset();
       setWatcher(false);
       onWatcherMode?.(false);
@@ -99,7 +119,7 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
       body = creator ? <CreatorChat base={creator.base} draftId={draftId} assistantSetup={!!draftId} onContinueSetup={applySetup}
         back={() => { if(draftId) navigate("/chat"); else if (creator.base) setCreator(null); else dispatch({ t: "back" }); }}
         useSkill={(folder, intent) => {
-          if(setup.data?.setup) applySetup(setup.data.setup);
+          if(setup.data?.setup) applySetup(setup.data.setup,false);
           dispatch({ t: "pickSkill", choice: { kind: "folder", folder } });
           dispatch({ t: "set", patch: { purpose: intent } });
           dispatch({ t: "next" });
@@ -129,6 +149,12 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
     <div className={state.step === 0 ? "wz !grid-cols-1 mx-auto max-w-3xl" : "wz"} data-testid="lead-setup-wizard" data-first-assistant={firstAssistant ? "true" : undefined}>
       {body}
       {state.step > 0 && !(state.step === 1 && creator) && <FlightPlanRail leadwright rows={deriveRows(a)} />}
+      {draftId && setupRevision!==undefined && !creator && <div className="org-card">
+        <button type="button" className="btn-outline" disabled={saveProgress.isPending||create.isPending} onClick={()=>{
+          setProgressStatus(undefined);saveProgress.mutate(creatorWizardSnapshot(setupSnapshot,a,sources));
+        }}>Save setup progress</button>
+        {saveProgress.isError?<p role="alert">Could not save this setup. The current form stays open. Reopen the saved draft if another tab changed it.</p>:progressStatus?<p role="status">{progressStatus}</p>:null}
+      </div>}
     </div>
   );
 }

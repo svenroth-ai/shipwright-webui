@@ -32,6 +32,7 @@ for(const [width,height] of sizes){
     return route.fulfill({json:{conversation,context,contextHistory:[context],stale:false,turns:history,work:[work],targets:["writer"]}});
    });
    await page.route("**/api/org/skill-creator",route=>route.fulfill({json:{drafts:[]}}));
+   await page.route("**/api/settings/dictation",route=>route.fulfill({json:{data:{settings:{enabled:true,provider:"local",model:"turbo",inputLanguage:"de",outputLanguage:"de-CH",mode:"verbatim",instructions:"",terms:[],corrections:[]},ready:true,revision:"synthetic",issue:null}}}));
    await page.routeWebSocket("**/api/org/assistant-chats/*/ws*",socket=>{
     socket.send(JSON.stringify({type:"snapshot",seq:1,meta:{taskId:id,status:"idle",model:null,mode:null,sessionId:null,unknownLines:0},items:[{kind:"user",id:"user",text:history[0].text,ts:Date.parse(at)},{kind:"assistant_text",id:"answer",text:history[0].reply,done:true}]}));
     socket.onMessage(message=>{if(JSON.parse(String(message)).type==="ping")socket.send(JSON.stringify({type:"pong"}));});
@@ -42,6 +43,8 @@ for(const [width,height] of sizes){
    await page.screenshot({path:testInfo.outputPath("chats.png"),fullPage:true});
    await page.getByRole("button",{name:/Design the learning experience/}).click();
    await expect(page.getByTestId("chat-pane")).toBeVisible();
+   await expect(page.getByRole("button",{name:"Dictate message"})).toBeVisible();
+   await expect(page.getByRole("region",{name:"Work updates"})).toContainText("Completed");
    await expect(page.getByText(/Keep the primary action prominent/)).toBeVisible();
    await expect(page.getByText("Context: Studio masterclass")).toBeVisible();
    await page.screenshot({path:testInfo.outputPath("chat.png"),fullPage:true});
@@ -49,13 +52,14 @@ for(const [width,height] of sizes){
    const assignment=page.getByRole("dialog",{name:"Assign work"});
    await expect(assignment.getByRole("textbox",{name:"Assignment",exact:true})).toHaveValue(history[0].text);
    await assignment.getByLabel("Assign to").selectOption("writer");
+   await assignment.getByLabel("Use a conversation message").selectOption(`${history[0].turnId}:reply`);
+   await expect(assignment.getByRole("textbox",{name:"Assignment",exact:true})).toHaveValue(history[0].reply);
    await assignment.getByRole("textbox",{name:"Assignment",exact:true}).fill("A precise editable assignment");
    await expect(assignment.getByRole("button",{name:"Confirm assignment"})).toBeEnabled();
    await page.keyboard.press("Escape");
    await expect(assignment).not.toBeVisible();
    await page.getByRole("button",{name:"Close details"}).click();
-   await page.getByRole("button",{name:"Open conversation details"}).click();
-   await page.getByRole("button",{name:"View approved result"}).click();
+   await page.getByRole("region",{name:"Work updates"}).getByRole("button",{name:"View approved result"}).click();
    await expect(page.getByTestId("document-markdown")).toContainText("90 minutes");
    await page.screenshot({path:testInfo.outputPath("viewer.png"),fullPage:true});
    await page.goto("/");
@@ -63,6 +67,10 @@ for(const [width,height] of sizes){
    await expect(page.getByTestId("assistant-assignment-card-synthetic-work")).toBeVisible();
    await expect(page.getByTestId("assistant-assignment-card-synthetic-work").getByRole("button")).toHaveCount(0);
    await page.screenshot({path:testInfo.outputPath("board.png"),fullPage:true});
+   await page.goto("/inbox");
+   await expect(page.getByRole("heading",{name:/^Inbox/})).toBeVisible();
+   await expect(page.getByText("Your inbox is clear")).toBeVisible();
+   await page.screenshot({path:testInfo.outputPath("inbox.png"),fullPage:true});
   });
  });
 }

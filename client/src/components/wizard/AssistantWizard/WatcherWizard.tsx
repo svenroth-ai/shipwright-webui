@@ -2,7 +2,7 @@ import { useReducer, useState } from "react";
 import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { useOrgOnboardingStatus } from "../../../hooks/useOrgOnboardingStatus";
 import { NO_OBSERVATION } from "../../org/ObservationSourceFields";
-import { INITIAL_STATE, assistantWizardReducer, pathLines, type AssistantWizardAnswers } from "./assistantWizardState";
+import { INITIAL_STATE, assistantWizardReducer, pathLines, slugify, type AssistantWizardAnswers } from "./assistantWizardState";
 import { PlaceStep } from "./PlaceStep";
 import type { ExistingAssistant } from "./SkillStep";
 import type { useCreateAssistant } from "./useAssistantWizardQueries";
@@ -10,6 +10,8 @@ import { AssistantFormGroup } from "../../org/assistant/AssistantFormGroup";
 import { WatcherFrame } from "./WatcherFrame";
 import { WatcherSources, clientNames, clients, selectedSourceCount } from "./WatcherSources";
 import { RootsFields } from "./wizardFields";
+import { creatorWizardSnapshot,restoreCreatorWizard } from "./creatorWizardDraft";
+import type { AssistantCreatorSetup } from "../../../lib/skillCreatorApi";
 
 const defaultLearning = { learnFromMe: true, followWork: false };
 const learningOptions = [
@@ -17,19 +19,24 @@ const learningOptions = [
   ["followWork", "Follow the work", "Track what the agents report, including when I don’t reply."],
 ] as const;
 
-export function WatcherWizard({ assistants, create, back }: {
+export function WatcherWizard({ assistants, create, back, initialSetup, saveDraft, savingDraft, draftStatus }: {
   assistants: ExistingAssistant[];
   create: ReturnType<typeof useCreateAssistant>;
   back: () => void;
+  initialSetup?: AssistantCreatorSetup;
+  saveDraft?: (value:AssistantCreatorSetup)=>void; savingDraft?:boolean; draftStatus?:string;
 }) {
-  const [sources, setSources] = useState(NO_OBSERVATION);
-  const [focus, setFocus] = useState("");
+  const restored=restoreCreatorWizard(initialSetup);
+  const [sources, setSources] = useState(restored.sources??NO_OBSERVATION);
+  const [focus, setFocus] = useState(restored.focus??initialSetup?.observation?.replace(/[\r\n]+/g," ").slice(0,500) ?? "");
   const [step, setStep] = useState(0);
   const [historyPending, setHistoryPending] = useState(false);
   const [scopeChange, setScopeChange] = useState<Partial<AssistantWizardAnswers>>();
   const [state, dispatch] = useReducer(assistantWizardReducer, {
     ...INITIAL_STATE,
-    answers: { ...INITIAL_STATE.answers, stage: "watches", outputName: "Observations", checkedSkill: "leadwright-observer" },
+    answers: { ...INITIAL_STATE.answers, ...restored.answers, stage: "watches", outputName: "Observations", checkedSkill: "leadwright-observer",
+      name: initialSetup?.name ?? restored.answers.name ?? "", id: initialSetup?.id ?? restored.answers.id ?? slugify(initialSetup?.name ?? ""),
+      reportsTo: assistants.some(item=>item.id===initialSetup?.reportsTo)?initialSetup!.reportsTo!:null },
   });
   const readRoots = pathLines(state.answers.readRoots);
   const { protectedReadRoots } = state.answers;
@@ -45,7 +52,8 @@ export function WatcherWizard({ assistants, create, back }: {
   const setup = useOrgOnboardingStatus();
   const available = !setup.isError && setup.data?.setup === "ready" && setup.data.watcherReady === true;
 
-  if (step === 2) return <PlaceStep answers={state.answers} dispatch={dispatch} assistants={assistants} taskStatus={undefined}
+  const draftControl=saveDraft&&<div className="org-card"><button type="button" className="btn-outline" disabled={savingDraft||create.isPending||historyPending||!!scopeChange} onClick={()=>saveDraft(creatorWizardSnapshot(initialSetup,state.answers,sources,focus))}>Save setup progress</button>{draftStatus&&<p role="status">{draftStatus}</p>}</div>;
+  if (step === 2) return <><PlaceStep answers={state.answers} dispatch={dispatch} assistants={assistants} taskStatus={undefined}
     create={create} sources={sources} setSources={setSources} watcher={{
       focus, validFocus: /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u.test(focus), back: () => setStep(1), count,
       learning: <>
@@ -64,16 +72,16 @@ export function WatcherWizard({ assistants, create, back }: {
         <input id="watcher-focus" className="org-control" maxLength={500} value={focus}
           onChange={(event) => setFocus(event.target.value)} placeholder="For example, how I review releases" />
       </>,
-    }} />;
+    }} />{draftControl}</>;
 
-  if (step === 1) return <WatcherFrame step={1} testId="watcher-sources" title="What should the watcher observe?"
+  if (step === 1) return <><WatcherFrame step={1} testId="watcher-sources" title="What should the watcher observe?"
     hint="Choose the sessions it can learn from." back={() => setStep(0)} next={() => setStep(2)}
     disabled={!available || !selectionCount || historyPending} count={count}
     blocker={historyPending ? "Apply the selected observation start or keep the current start." : "Choose at least one session or project."}>
     <WatcherSources folders={{ readRoots, protectedReadRoots }} value={sources} set={setSources} onHistoryPending={setHistoryPending} historyReady={setup.data?.historyReady === true} />
-  </WatcherFrame>;
+  </WatcherFrame>{draftControl}</>;
 
-  return <WatcherFrame step={0} testId="watcher-access" title="Which folders can it read?"
+  return <><WatcherFrame step={0} testId="watcher-access" title="Which folders can it read?"
     hint="Choose the folders this watcher can access." back={back} next={() => setStep(1)}
     disabled={!available || !readRoots.length || scopeChange !== undefined} count={`${readRoots.length} ${readRoots.length === 1 ? "folder" : "folders"}`}
     blocker={!available ? setup.isPending ? "Checking whether Watcher setup is available…" :
@@ -89,5 +97,5 @@ export function WatcherWizard({ assistants, create, back }: {
         setSources(NO_OBSERVATION);
         setScopeChange(undefined);
       }} />
-  </WatcherFrame>;
+  </WatcherFrame>{draftControl}</>;
 }
