@@ -9,11 +9,21 @@ import { createContext, useContext, type ReactNode } from "react";
 import { AGENT_HREF_PREFIX } from "../../lib/remarkAgentLinks";
 import { CodeCopyButton } from "./CodeCopyButton";
 import { useFileTarget } from "./FileOpenContext";
+import { MermaidRenderer } from "./SmartViewer/MermaidRenderer";
 import { MarkdownLink } from "./MarkdownText";
 
 export const ChatMarkdownContext = createContext(false);
 /** The Markdown source being rendered: the label after the fence is read from it (an auto-detected language is not a label). */
 export const ChatSourceContext = createContext("");
+/**
+ * Where the text is not Claude's own session (a 2.0 change's chat frame): a Mermaid fence stays a code block.
+ * Mermaid loads what a source names (an image node, a label's picture, a style's address) while it draws.
+ */
+export const ChatNoDiagramsContext = createContext(false);
+
+export function ChatMermaid({ className, text }: { className: string; text: string }) {
+  return useContext(ChatNoDiagramsContext) ? <code className={className}>{text}</code> : <MermaidRenderer text={text} />;
+}
 
 /** The word after the opening fence at `offset` ("" when the fence is bare). Plain string work, no pattern. */
 export function fenceLabel(source: string, offset: number | undefined): string {
@@ -33,7 +43,8 @@ export function ChatPre(props: { children?: ReactNode; node?: HastNode }) {
   const code = props.node?.children?.[0];
   const raw = code?.properties?.className;
   const classes = Array.isArray(raw) ? raw.map(String) : [];
-  if (classes.includes("language-mermaid")) return <pre>{props.children}</pre>;
+  const drawn = !useContext(ChatNoDiagramsContext);
+  if (drawn && classes.includes("language-mermaid")) return <pre>{props.children}</pre>;
   const lang = fenceLabel(source, props.node?.position?.start?.offset);
   return (
     <div className="chat-codeblock" data-testid="chat-codeblock">

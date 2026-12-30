@@ -98,6 +98,12 @@ describe("the chat frame of a 2.0 change", () => {
     expect(frame.items.map((i) => i.text)).toEqual([SW_NO_STEPS, SW_UNREAD_RECORDS, "The last read failed: boom", "Stops after this step."]);
   });
 
+  it("says that no steps are reported only where the author said nothing either", () => {
+    const turns = { error: null, entries: [{ number: 1, step: "plan", kind: "message" as const, text: "Hello" }] };
+    const items = swChatFrame("p1", { change: change(), error: null }, path.join(root, "absent"), null, turns).items;
+    expect(items.map((item) => (item.kind === "tool" ? item.name : item.text))).toEqual(["Plan:", "Hello"]);
+  });
+
   it("says so when no run was started here, and still lists what the change asks", () => {
     const asked = change({
       question: { question: "Which colour?", answer_kind: "decision", decision: { id: "d1", question: "Which colour?", type: "product", affected: ["a"] } },

@@ -13,7 +13,7 @@ describe("the author's entries in the chat frame", () => {
       { number: 4, step: "implement", kind: "tool", tool: "Bash" },
       { number: 5, step: "plan", kind: "message", text: "Planned again" },
     ] }, "Earlier gone");
-    expect(shown(items)).toEqual(["Plan", "Plan written", "Implement", "tool Read chat.css", "tool Bash -", "Plan", "Planned again"]);
+    expect(shown(items)).toEqual(["Plan:", "Plan written", "Implement:", "tool Read chat.css", "tool Bash -", "Plan:", "Planned again"]);
     expect(items[3]).toMatchObject({ status: "done", resultMissing: true, input: {} });
   });
 
@@ -22,6 +22,13 @@ describe("the author's entries in the chat frame", () => {
       { number: 7, step: "test", kind: "message", text: "a" },
       { number: 9, step: "test", kind: "message", text: "b" },
     ] }, "Earlier gone");
-    expect(shown(items)).toEqual(["Earlier gone", "Test", "a", "Earlier gone", "b", "Author output could not be read: boom"]);
+    expect(shown(items)).toEqual(["Earlier gone", "Test:", "a", "Earlier gone", "b", "Author output could not be read: boom"]);
+  });
+
+  it("keeps the ids of what stays as the window moves on", () => {
+    const tool = (number: number) => ({ number, step: "plan", kind: "tool" as const, tool: "Read", group: 1 });
+    const ids = (from: number) => swTurnItems({ error: null, entries: [tool(from), tool(from + 1), tool(from + 2)] }, "Earlier gone").map((i) => i.id);
+    expect(ids(5)).toEqual(["sw-turn-earlier", "sw-turn-step-first", "sw-turn-1", "sw-turn-6", "sw-turn-7"]);
+    expect(ids(6)).toEqual(["sw-turn-earlier", "sw-turn-step-first", "sw-turn-1", "sw-turn-7", "sw-turn-8"]);
   });
 });

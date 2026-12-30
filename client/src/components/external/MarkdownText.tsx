@@ -17,7 +17,8 @@ import ReactMarkdown, { defaultUrlTransform, type Options as MarkdownOptions } f
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 
-import { ChatImage, ChatLink, ChatMarkdownContext, ChatPre, ChatSourceContext } from "./chatMarkdown";
+import { ChatImage, ChatLink, ChatMarkdownContext, ChatMermaid, ChatPre, ChatSourceContext } from "./chatMarkdown";
+import { MarkdownBoundary, rehypeDepthLimit } from "./MarkdownBoundary";
 
 export { ChatMarkdownContext };
 import { MermaidRenderer } from "./SmartViewer/MermaidRenderer";
@@ -40,7 +41,7 @@ const MAX_LINE_LENGTH = 2000;
 // 1 Hz — hence the permanent flicker users observed. Hoisting the
 // plugins to module scope is the cheapest way to freeze their identity.
 const REMARK_PLUGINS = [remarkGfm];
-const REHYPE_PLUGINS = [[rehypeHighlight, { detect: true, ignoreMissing: true }]] as const;
+const REHYPE_PLUGINS = [rehypeDepthLimit, [rehypeHighlight, { detect: true, ignoreMissing: true }]] as const;
 
 interface Props {
   text: string;
@@ -161,7 +162,7 @@ const COMPONENTS_FOR_CHAT = {
     const { className, children, node: _node, ...rest } = props;
     const fenced = typeof className === "string" && className.split(" ").some((c) => c.startsWith("language-"));
     if (!fenced) return <InlineCode {...rest}>{children}</InlineCode>;
-    if (className.split(" ").includes("language-mermaid")) return <MermaidRenderer text={childrenToString(children)} />;
+    if (className.split(" ").includes("language-mermaid")) return <ChatMermaid className={className} text={childrenToString(children)} />;
     return <code className={className}>{children}</code>;
   },
   pre: ChatPre,
@@ -169,7 +170,16 @@ const COMPONENTS_FOR_CHAT = {
   a: ChatLink,
 };
 
-export function MarkdownText({ text, tableWrap = false }: Props) {
+/** One text as Markdown. Text the renderer fails on is shown plain: it must not take the page with it. */
+export function MarkdownText(props: Props) {
+  return (
+    <MarkdownBoundary text={props.text}>
+      <MarkdownBody {...props} />
+    </MarkdownBoundary>
+  );
+}
+
+function MarkdownBody({ text, tableWrap = false }: Props) {
   const inChat = useContext(ChatMarkdownContext);
   // Memoize the capped text so identical input produces the same string
   // reference across re-renders. capLineLengths builds a new string only

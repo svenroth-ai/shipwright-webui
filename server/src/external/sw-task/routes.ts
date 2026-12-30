@@ -131,7 +131,7 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       const stopping = snapshot.change ? stops.read(project.path ?? "", snapshot.change, swNewestRun(runs)) : null;
       // Only for a change that could be read: it says whether a run works.
       const turns = snapshot.change
-        ? (deps.turns ?? getSharedSwTurnReader()).read(project.path!, changeId, snapshot.change.run_active === true)
+        ? (deps.turns ?? getSharedSwTurnReader()).read(project.path!, changeId, snapshot.change.run_active === true, snapshot.change.last_activity)
         : undefined;
       return c.json(swChatFrame(project.id, snapshot, runs, stopping, turns));
     }

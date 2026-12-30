@@ -98,6 +98,8 @@ interface Props {
   older?: OlderPages;
   /** What Claude Code says it is doing now; the status line shows it when no tool or thinking step is running. */
   activity?: string | null;
+  /** Changes when content came that neither the number of items nor the last text shows. */
+  revision?: string;
   /** Claude is compacting the conversation: the status line says so (R-6). */
   compacting?: boolean;
   /** The conversation was read from the session file and ends in a turn that was cut off. */
@@ -111,12 +113,12 @@ interface Props {
   onPlan: (id: string, decision: "approve" | "keep_planning") => void;
 }
 
-export function ChatFeed({ items, running, loading, ready, active, place, conversationScrollKey, conversationWork, livePlace, emptyHint, previews, older, activity, compacting, interrupted, turnStartedAt, clockSkew, background, onAnswer, onPlan }: Props) {
+export function ChatFeed({ items, running, loading, ready, active, place, conversationScrollKey, conversationWork, livePlace, emptyHint, previews, older, activity, compacting, interrupted, turnStartedAt, clockSkew, background, revision, onAnswer, onPlan }: Props) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildFeed(items), [items]);
   const lastItem = items[items.length - 1];
   const tail = lastItem && "text" in lastItem ? lastItem.text.length : 0;
-  const { isAtBottom, scrollToBottom, detach } = useAutoScroll(scroller, `${items.length * 1_000_000 + tail}:${rows.filter((r) => r.type === "sent").length}`); // sent files arrive after their step
+  const { isAtBottom, scrollToBottom, detach } = useAutoScroll(scroller, `${items.length * 1_000_000 + tail}:${rows.filter((r) => r.type === "sent").length}:${revision ?? ""}`, revision !== undefined); // sent files arrive after their step
   const wasAtBottom = useRef(true);
   if (active) wasAtBottom.current = isAtBottom;
   const detached = useRef(false); // the reader left the end by useAutoScroll's own rule: a switch never snaps them back

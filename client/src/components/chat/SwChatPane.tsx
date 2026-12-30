@@ -19,6 +19,7 @@ import { ConversationSurface } from "../common/ConversationSurface";
 import { DecisionNotes } from "../common/DecisionNotes";
 import type { ChatItem } from "../../types/chatWire";
 import { inputField } from "./chatToolSummary";
+import { ChatNoDiagramsContext } from "../external/chatMarkdown";
 import { ChatFeed } from "./ChatFeed";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { useImagePreviews } from "./chatImages";
@@ -40,25 +41,30 @@ export function SwChatPane({ taskId, active, appearance }: Props) {
   if (frame.data?.items.length) last.current = frame.data;
   const data = last.current;
   const items = useMemo(() => data?.items.map(withTarget) ?? [], [data]);
+  // The kept window can move on with as many rows as before: the newest one's id says that something came.
+  const newest = [...items].reverse().find((item) => item.kind !== "notice")?.id;
   return (
     <ConversationSurface testId="chat-pane" appearance={appearance}>
       {!data ? (
         frame.isError ? <p className="chat-empty" role="alert">{frame.error.message}</p> : <CenteredChatLoading text="Loading chat…" />
       ) : (
-        <ChatFeed
-          items={items}
-          running={Boolean(data.working)}
-          activity={data.working}
-          ready
-          active={active}
-          previews={previews}
-          conversationWork={data.entries.map((entry) => (
-            // A new question or proposal is a new card: nothing typed for the old one survives.
-            <SwEntry key={`${entry.taskId}:${entry.action?.type === "confirm" ? "confirm" : swRevision(entry.action)}`} entry={entry} client={client} taskId={taskId} />
-          ))}
-          onAnswer={() => undefined}
-          onPlan={() => undefined}
-        />
+        <ChatNoDiagramsContext.Provider value={true}>
+          <ChatFeed
+            items={items}
+            revision={newest}
+            running={Boolean(data.working)}
+            activity={data.working}
+            ready
+            active={active}
+            previews={previews}
+            conversationWork={data.entries.map((entry) => (
+              // A new question or proposal is a new card: nothing typed for the old one survives.
+              <SwEntry key={`${entry.taskId}:${entry.action?.type === "confirm" ? "confirm" : swRevision(entry.action)}`} entry={entry} client={client} taskId={taskId} />
+            ))}
+            onAnswer={() => undefined}
+            onPlan={() => undefined}
+          />
+        </ChatNoDiagramsContext.Provider>
       )}
     </ConversationSurface>
   );

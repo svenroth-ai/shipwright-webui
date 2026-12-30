@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { swTurnItems, type SwChatItem } from "./sw-chat-turns.js";
+import { swStepName, swTurnItems, type SwChatItem } from "./sw-chat-turns.js";
 import type { SwChangeDetail, SwChangeSnapshot } from "./sw-change-reader.js";
 import { swProjectQuestions, type SwInboxEntry } from "./sw-inbox.js";
 import type { SwTurns } from "./sw-turns.js";
@@ -37,7 +37,6 @@ interface Line {
   open?: boolean;
 }
 
-const capital = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1);
 /** These say how a run ended; every other line announces a step that is about to run, or its result (guided). */
 const RESULTS = new Set(["stop", "Delivered"]);
 
@@ -106,7 +105,8 @@ function stepLines(runs: string, change: SwChangeDetail): { lines: Line[]; worki
   return { lines: lines.slice(-MAX_LINES), working: read.at(-1)?.working, cut };
 }
 
-const words = (line: Line): string => `${capital(line.step)}${line.open ? " (not finished)" : ""}: ${line.reason}`;
+const words = (line: Line): string =>
+  `${line.open ? swStepName(line.step).replace(/:$/, " (not finished):") : swStepName(line.step)} ${line.reason}`;
 const notice = (id: string, level: "info" | "warn" | "error", text: string): SwChatItem => ({ kind: "notice", id, level, text });
 
 /** No items at all: the change is not read yet. `stopping`: sw's answer to a stop that waits for the current step. */
@@ -123,7 +123,7 @@ export function swChatFrame(
   const { lines, working, cut } = stepLines(runs, change);
   const items: SwChatItem[] = lines.map((line) => notice(line.id, "info", words(line)));
   if (cut) items.unshift(notice("sw-earlier", "info", SW_EARLIER));
-  if (!items.length) items.push(notice("sw-no-steps", "info", SW_NO_STEPS));
+  if (!items.length && !turns.entries.some((entry) => entry.kind !== "other")) items.push(notice("sw-no-steps", "info", SW_NO_STEPS));
   items.push(...swTurnItems(turns, SW_EARLIER));
   const status = { schema_version: 1, changes: [change] } as unknown as SwStatus;
   const entries = swProjectQuestions(projectId, { status, error: null }).filter((entry) => entry.refId === change.id);

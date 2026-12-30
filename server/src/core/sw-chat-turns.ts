@@ -12,23 +12,32 @@ export type SwChatItem =
   /** `target`: the frame puts it where the chat shows a tool's file or command. */
   | (Extract<ChatItem, { kind: "tool" }> & { target?: string });
 
+/** A step's name as the step lines write it: "Implement:". */
+export const swStepName = (step: string): string => `${step.charAt(0).toUpperCase()}${step.slice(1)}:`;
+
+/**
+ * The ids stay as the kept window moves on: an entry is named by its number, a group of tool steps by the number
+ * its first step had, and what stands first in the block has a fixed id. So the reader keeps place and open group.
+ */
 export function swTurnItems({ entries, error }: SwTurns, earlier: string): SwChatItem[] {
   const items: SwChatItem[] = [];
   let step: string | null = null;
   let previous = 0;
   for (const entry of entries) {
-    if (entry.number !== previous + 1) items.push({ kind: "notice", id: `sw-turn-gap-${entry.number}`, level: "info", text: earlier });
+    if (entry.number !== previous + 1) {
+      items.push({ kind: "notice", id: items.length ? `sw-turn-gap-${entry.number}` : "sw-turn-earlier", level: "info", text: earlier });
+    }
     previous = entry.number;
     if (entry.kind === "other") continue;
     if (entry.step !== step) {
+      const first = step === null;
       step = entry.step;
-      const name = step.charAt(0).toUpperCase() + step.slice(1);
-      items.push({ kind: "notice", id: `sw-turn-step-${entry.number}`, level: "info", text: name });
+      items.push({ kind: "notice", id: first ? "sw-turn-step-first" : `sw-turn-step-${entry.number}`, level: "info", text: swStepName(step) });
     }
-    const id = `sw-turn-${entry.number}`;
     if (entry.kind === "message") {
-      items.push({ kind: "assistant_text", id, text: entry.text!, done: true, ...(entry.truncated ? { truncated: true } : {}) });
+      items.push({ kind: "assistant_text", id: `sw-turn-${entry.number}`, text: entry.text!, done: true, ...(entry.truncated ? { truncated: true } : {}) });
     } else {
+      const id = `sw-turn-${items.at(-1)?.kind === "tool" ? entry.number : (entry.group ?? entry.number)}`;
       // No result is exported: the step detail says so instead of showing an empty one.
       const tool = { kind: "tool" as const, id, name: entry.tool!, input: {}, status: "done" as const, resultMissing: true };
       items.push(entry.target ? { ...tool, target: entry.target } : tool);

@@ -8,28 +8,27 @@ import { hasSwEntry } from "./shipwright-version.js";
 import { getSharedSwDocuments } from "./sw-documents.js";
 import { removeOldSwStatusFolder } from "./sw-kept-store.js";
 import { getSharedSwStatusReader, type SwStatusPrimer } from "./sw-status-reader.js";
+import { getSharedSwTurnReader } from "./sw-turns.js";
 
 export interface SwPrimeProjects {
   getAll(): SwProject[];
   getById(id: string): SwProject | undefined;
 }
 
-/** Status and documents together. */
-export function combineSwPrimers(status: SwStatusPrimer, documents: SwStatusPrimer): SwStatusPrimer {
+/** Status, documents and the kept author output together. */
+export function combineSwPrimers(...primers: Array<Partial<SwStatusPrimer> & Pick<SwStatusPrimer, "forget">>): SwStatusPrimer {
   return {
     prime(projectPath, wanted) {
-      status.prime(projectPath, wanted);
-      documents.prime(projectPath, wanted);
+      for (const primer of primers) primer.prime?.(projectPath, wanted);
     },
     forget(projectPath) {
-      status.forget(projectPath);
-      documents.forget(projectPath);
+      for (const primer of primers) primer.forget(projectPath);
     },
   };
 }
 
 export const getSharedSwPrimer = (): SwStatusPrimer =>
-  combineSwPrimers(getSharedSwStatusReader(), getSharedSwDocuments());
+  combineSwPrimers(getSharedSwStatusReader(), getSharedSwDocuments(), getSharedSwTurnReader());
 
 export function primeSwStatus(
   projects: SwPrimeProjects,
