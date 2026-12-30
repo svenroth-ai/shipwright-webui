@@ -37,6 +37,11 @@ describe("Start campaign of a 2.0 campaign", () => {
     expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)).toEqual({ members: ["a", "b"] });
   });
 
+  it("names the client the run would use, without promising a review", () => {
+    show(campaign({ swStartable: true, swClient: "codex" }));
+    expect(button()).toHaveAttribute("title", "Launch every remaining sub-iterate, unattended, with Codex");
+  });
+
   it("shows a refusal in the server's words", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Campaign first is already running" }), { status: 409 })));
     show(campaign({ swStartable: true }));

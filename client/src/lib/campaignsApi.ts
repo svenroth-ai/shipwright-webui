@@ -102,12 +102,14 @@ export interface Campaign {
    *  behind the "show dismissed" toggle. Optional for deploy-skew safety. Mirror
    *  of `server/src/core/campaign-store.ts`. */
   dismissed?: boolean;
-  /** A Shipwright 2.0 campaign: shown, but the WebUI starts and launches
-   *  nothing for it. */
+  /** A Shipwright 2.0 campaign: no status to set and no per-step launch;
+   *  "Start campaign" runs `sw campaign`. */
   readOnly?: boolean;
   /** 2.0 only: a `sw campaign` run may be started now. */
   swStartable?: boolean;
-  /** 2.0 only: why it cannot be told whether one is working. */
+  /** 2.0 only: the client that run would use. */
+  swClient?: "claude" | "codex";
+  /** 2.0 only: why the last run failed, or why it cannot be told whether one is working. */
   swNote?: string;
 }
 

@@ -63,7 +63,11 @@ export function SwCampaignStartButton({
             disabled={!projectId || pending}
             data-testid={`${prefix}campaign-start-${campaign.slug}`}
             className={look}
-            title={projectId ? "Review and launch every remaining sub-iterate, unattended" : "No project resolved"}
+            title={
+              projectId
+                ? `Launch every remaining sub-iterate, unattended, with ${campaign.swClient === "codex" ? "Codex" : "Claude"}`
+                : "No project resolved"
+            }
           >
             <Flag size={14} aria-hidden="true" />
             {pending ? "Starting…" : "Start campaign"}

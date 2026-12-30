@@ -1,23 +1,26 @@
 /*
  * campaign-start.ts — POST /api/external/projects/:id/sw-campaigns/:campaignId/start,
- * "Start campaign" of a Shipwright 2.0 project. The status is read now, not from
- * the snapshot: the campaign must still have the members that were shown and no
- * run of its own. After the start it is read again, so the answer follows what
- * `sw` then reports.
+ * "Start campaign" of a Shipwright 2.0 project. The campaign is checked against
+ * the kept snapshot: it must still have the members that were shown. No read is
+ * waited for before the start; `sw` takes its own lock and refuses a second
+ * driver in its words. After the start the status is read again, so the answer
+ * follows what `sw` then reports.
  */
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-
 import type { Hono, MiddlewareHandler } from "hono";
 
 import { getConfig } from "../../config.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
-import { runSwCampaign, SW_CAMPAIGN_ID_RE, swCampaignStartRefusal, swDefaultClient } from "../../core/sw-campaign.js";
+import {
+  runSwCampaign,
+  savedSwSettings,
+  SW_CAMPAIGN_ID_RE,
+  swCampaignRunFolder,
+  swCampaignStartRefusal,
+  swDefaultClient,
+} from "../../core/sw-campaign.js";
 import { getSharedSwStatusReader, type SwStatusReader, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import type { SwStartDeps } from "../../core/sw-start.js";
-import { readGlobalSettings } from "../../core/settings-reader.js";
 import type { GlobalSettings } from "../../types/settings.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import { swBusyKey } from "./continue-change.js";
@@ -35,12 +38,6 @@ export interface SwCampaignStartDeps extends SwStartDeps {
 const sameMembers = (shown: unknown, ids: string[]): boolean =>
   Array.isArray(shown) && shown.length === ids.length && ids.every((id) => shown.includes(id));
 
-const savedSettings = (): Promise<GlobalSettings> =>
-  readGlobalSettings(path.join(getConfig().registryDir, "settings.json"), {
-    readFile: (file, encoding) => readFile(file, encoding as BufferEncoding),
-    existsSync,
-  });
-
 export function registerSwCampaignStart(app: Hono, guard: MiddlewareHandler, running: Set<string>, deps: SwCampaignStartDeps): void {
   app.post("/api/external/projects/:id/sw-campaigns/:campaignId/start", guard, async (c) => {
     const project = deps.getProjectById?.(c.req.param("id") ?? "");
@@ -56,20 +53,18 @@ export function registerSwCampaignStart(app: Hono, guard: MiddlewareHandler, run
     running.add(key);
     try {
       const reader = deps.campaigns ?? getSharedSwStatusReader();
-      await reader.refresh(project.path);
       const { status, error: unread } = reader.read(project.path);
-      if (unread || !status) return c.json({ error: `Shipwright 2.0 status could not be read: ${unread ?? "no answer"}` }, 409);
+      if (!status) return c.json({ error: `Shipwright 2.0 status could not be read: ${unread ?? "no answer yet"}` }, 409);
       const campaign = status.campaigns?.find((one) => one.id === campaignId);
       if (!campaign || !sameMembers(body?.members, campaign.changes.map((m) => m.id))) {
         return c.json({ error: SW_CAMPAIGN_CHANGED }, 409);
       }
-      const refused = swCampaignStartRefusal(campaign);
+      const client = swDefaultClient(await (deps.settings ?? savedSwSettings)());
+      const refused = swCampaignStartRefusal(campaign, client);
       if (refused) return c.json({ error: refused }, 409);
 
-      const data = deps.dataDir ?? getConfig().registryDir;
-      const settings = await (deps.settings ?? savedSettings)();
-      const runs = path.join(data, "sw-campaign-runs", path.basename(project.id), campaignId);
-      const { error } = await runSwCampaign(project.path, runs, campaignId, swDefaultClient(settings), deps);
+      const runs = swCampaignRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, campaignId);
+      const { error } = await runSwCampaign(project.path, runs, campaignId, client, deps);
       await reader.refresh(project.path);
       return error ? c.json({ error }, 409) : c.json({ campaignId });
     } finally {

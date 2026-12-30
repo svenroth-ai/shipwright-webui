@@ -96,10 +96,15 @@ describe("what the manager writes", () => {
     const s = setup(40);
     await s.say();
     s.h.children[0]!.line(initLine());
+    // The grace runs on a fake clock: reading the file takes longer than the grace on a loaded host.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     s.h.children[0]!.emitExit(1);
-    // Read from memory, before any timer can run: reading the file takes longer than the grace on a loaded host.
+    await vi.advanceTimersByTimeAsync(39);
     expect(Object.keys(s.record.snapshot().chats)).toEqual(["t1"]);
-    await vi.waitFor(async () => expect(await s.stored()).toEqual({}));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(s.record.snapshot().chats).toEqual({});
+    vi.useRealTimers();
+    expect(await s.stored()).toEqual({});
   });
 
   it("keeps the entry when the server shuts down, also for exits seen during the shutdown", async () => { // @covers FR-01.86

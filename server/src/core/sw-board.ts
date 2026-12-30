@@ -14,7 +14,7 @@
 
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import type { Campaign, CampaignStep, CampaignStepStatus } from "./campaign-types.js";
-import { swCampaignRun } from "./sw-campaign.js";
+import { swCampaignRun, type SwClient } from "./sw-campaign.js";
 import { hasSwEntry, shipwrightVersionOf } from "./shipwright-version.js";
 import { getSharedSwBoardStore, type SwBoardStore } from "./sw-board-store.js";
 import type { SwCampaign, SwCampaignMember, SwChange, SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
@@ -206,7 +206,13 @@ function memberFacts(
   };
 }
 
-function campaignView(campaign: SwCampaign, changes: Map<string, ExportedChange>, projectId: string): Campaign & { readOnly: true } {
+/** What the server itself knows of a campaign's runs (core/sw-campaign.ts). */
+export interface SwCampaignRuns {
+  client: SwClient;
+  failure: (campaignId: string) => string | null;
+}
+
+function campaignView(campaign: SwCampaign, changes: Map<string, ExportedChange>, projectId: string, runs: SwCampaignRuns): Campaign & { readOnly: true } {
   const delivered = new Set(campaign.changes.filter((m) => m.state === "delivered").map((m) => m.id));
   const steps: CampaignStep[] = campaign.changes.map((member) => ({
     id: member.id,
@@ -236,7 +242,7 @@ function campaignView(campaign: SwCampaign, changes: Map<string, ExportedChange>
     total: steps.length,
     nextPending: next ? { id: next.id, specPath: null } : null,
     readOnly: true,
-    ...swCampaignRun(campaign),
+    ...swCampaignRun(campaign, runs.client, () => runs.failure(campaign.id)),
   };
 }
 
@@ -253,7 +259,11 @@ export function swCardsFor(projects: SwProject[], reader: SwStatusReader): SwTas
 }
 
 /** Campaigns with a readable plan; an unreadable one is a card (`swTaskCards`). */
-export function swCampaigns(snapshot: SwSnapshot, projectId: string): Array<Campaign & { readOnly: true }> {
+export function swCampaigns(
+  snapshot: SwSnapshot,
+  projectId: string,
+  runs: SwCampaignRuns = { client: "claude", failure: () => null },
+): Array<Campaign & { readOnly: true }> {
   const changes = new Map<string, ExportedChange>((snapshot.status?.changes ?? []).map((c) => [c.id, c]));
-  return (snapshot.status?.campaigns ?? []).filter((c) => !c.reason).map((c) => campaignView(c, changes, projectId));
+  return (snapshot.status?.campaigns ?? []).filter((c) => !c.reason).map((c) => campaignView(c, changes, projectId, runs));
 }

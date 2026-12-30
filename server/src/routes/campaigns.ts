@@ -44,6 +44,7 @@ import {
 import { applyLoopOverlay } from "../core/campaign-loop-overlay.js";
 import { isSwProject, readSwSnapshot, swCampaigns, type SwProject } from "../core/sw-board.js";
 import { getSharedSwStatusReader, type SwStatusReader } from "../core/sw-status-reader.js";
+import { swCampaignRuns } from "../core/sw-campaign.js";
 import { createCampaignReadinessRoutes } from "./campaigns-readiness.js";
 import {
   getDefaultDismissedStore,
@@ -107,7 +108,7 @@ export function createCampaignsRoutes(deps: CampaignRoutesDeps): Hono {
     return campaigns;
   }
 
-  app.get("/api/campaigns/:projectId", (c) => {
+  app.get("/api/campaigns/:projectId", async (c) => {
     const projectId = c.req.param("projectId");
     const project = deps.getProjectById(projectId);
     if (!project || project.synthesized) {
@@ -117,7 +118,8 @@ export function createCampaignsRoutes(deps: CampaignRoutesDeps): Hono {
     if (isSwProject(project)) {
       let campaigns: Campaign[] = [];
       try {
-        campaigns = swCampaigns(readSwSnapshot(project, deps.swReader ?? getSharedSwStatusReader()), projectId);
+        const snapshot = readSwSnapshot(project, deps.swReader ?? getSharedSwStatusReader());
+        campaigns = swCampaigns(snapshot, projectId, await swCampaignRuns(projectId));
       } catch (err) {
         console.warn(JSON.stringify({ level: "warn", message: "2.0 campaigns not shown", projectId, error: String(err).slice(0, 200) }));
       }

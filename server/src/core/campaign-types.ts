@@ -136,7 +136,9 @@ export interface Campaign {
   attachedRun?: boolean;
   /** 2.0 only: a `sw campaign` run may be started now. */
   swStartable?: boolean;
-  /** 2.0 only: why it cannot be told whether one is working. */
+  /** 2.0 only: the client that run would use. */
+  swClient?: "claude" | "codex";
+  /** 2.0 only: why the last run failed, or why it cannot be told whether one is working. */
   swNote?: string;
   /** Reconstructed purely from tracked events.jsonl when the campaign dir is absent (a clone): completed subs only, total==done, specPath null. Set by `core/campaign-events.ts`. */
   derivedFromEvents?: boolean;

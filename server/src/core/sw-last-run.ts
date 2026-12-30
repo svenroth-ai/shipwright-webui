@@ -56,8 +56,11 @@ function tail(file: string): string {
   }
 }
 
-/** Why the run in this folder failed; null while it works, after an orderly end or when nothing is known. */
-export function swRunOutcome(folder: string): { error: string | null; endedAt: string | null } | null {
+/**
+ * Why the run in this folder failed; null while it works, after an orderly end or when nothing is known.
+ * `lastWords`: without a report line, the last line of the log says it (`sw campaign` ends with a table).
+ */
+export function swRunOutcome(folder: string, lastWords = false): { error: string | null; endedAt: string | null } | null {
   let ended: { code?: number | null; error?: string; endedAt?: string };
   try {
     ended = JSON.parse(readFileSync(path.join(folder, SW_RUN_EXIT), "utf-8")) as typeof ended;
@@ -68,7 +71,8 @@ export function swRunOutcome(folder: string): { error: string | null; endedAt: s
   if (typeof ended.code === "number" && ORDERLY_EXITS.includes(ended.code)) return { error: null, endedAt };
   let reason = swCleanText(ended.error ?? "");
   try {
-    reason ||= swReportedReason(tail(path.join(folder, SW_RUN_LOG))) ?? "";
+    const log = tail(path.join(folder, SW_RUN_LOG));
+    reason ||= swReportedReason(log) ?? (lastWords ? swCleanText(log.trimEnd().split("\n").pop() ?? "") : "");
   } catch {
     // no log: the exit code says it
   }
