@@ -1,5 +1,5 @@
 {
-  "unattended": true,
+  "unattended": false,
   "resolved_items": [
     {
       "kind": "add",
@@ -16,6 +16,18 @@
       ],
       "decided_by": "code",
       "confirmed": false
+    },
+    {
+      "kind": "change",
+      "ac": "FR-01.01.AC13",
+      "owner_fr": "FR-01.01",
+      "old_text": "Given a project set to Shipwright 2.0, when the Task Board is shown, then each change of that project appears as a card whose existing status says whether it is delivered, the agent works, the operator's decision is needed, or a check blocks it, and the card offers no menu, launch, drag or task page.",
+      "new_text": "Given a project set to Shipwright 2.0, when the Task Board is shown, then each change of that project appears as a card whose existing status says whether it is delivered, the agent works, the operator's decision is needed, or a check blocks it.",
+      "files": [
+        "client/src/components/external/TaskCard.tsx"
+      ],
+      "decided_by": "operator",
+      "confirmed": true
     }
   ],
   "ac_decisions": [
@@ -27,12 +39,21 @@
       "answered_via": "none",
       "decided_by": "code",
       "confirmed": false
+    },
+    {
+      "ac": "FR-01.01.AC13",
+      "mode": "asked",
+      "answer": "yes",
+      "kind": "change",
+      "answered_via": "operator",
+      "decided_by": "operator",
+      "confirmed": true
     }
   ],
   "counts": {
-    "total": 1,
+    "total": 2,
     "auto": 1,
-    "asked": 0,
+    "asked": 1,
     "exempt": 0,
     "restore": 0,
     "unchanged": 0,
@@ -43,12 +64,12 @@
   },
   "status": "ok",
   "ac_mode": {
-    "mode": "auto",
-    "source": "default (unattended)"
+    "mode": "ask",
+    "source": "--ac-mode"
   },
   "run_id": "iterate-2026-12-30-sw-task-page",
   "bind_id": "iterate-2026-12-30-sw-task-page",
-  "exemption_check": "tested against the current diff (34 file(s), 6 not observable)",
+  "exemption_check": "tested against the current diff (41 file(s), 10 not observable)",
   "surface": {
     "observable": true,
     "files": [
@@ -60,6 +81,7 @@
       "client/src/components/external/TaskList.tsx",
       "client/src/components/external/mission/MissionBody.tsx",
       "client/src/components/external/mission/MissionInfoPanel.tsx",
+      "client/src/components/external/mission/MissionInfoSidebar.tsx",
       "client/src/components/external/mission/MissionMetaLine.tsx",
       "client/src/components/external/mission/MissionTabRow.tsx",
       "client/src/components/external/mission/MissionTopRow.test.tsx",
@@ -77,10 +99,12 @@
       "server/src/core/sw-change-reader.ts",
       "server/src/core/sw-mission.test.ts",
       "server/src/core/sw-mission.ts",
-      "server/src/external/routes.ts",
+      "server/src/core/sw-spec-reader.test.ts",
+      "server/src/core/sw-spec-reader.ts",
       "server/src/external/sw-task/routes.test.ts",
-      "server/src/external/sw-task/routes.ts"
+      "server/src/external/sw-task/routes.ts",
+      "server/src/external/tasks/routes.ts"
     ],
-    "ignored": 6
+    "ignored": 10
   }
 }
