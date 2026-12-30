@@ -18,6 +18,7 @@ import { useSwipe } from "../common/useSwipe";
 import { BoardFilterSheet } from "./BoardFilterSheet";
 import { groupByColumn } from "./boardGrouping";
 import type { PhoneListSort } from "./phoneListSort";
+import { AssistantAssignmentCard, assignmentColumn } from "./AssistantAssignmentCard";
 import { PhoneTaskList } from "./PhoneTaskList";
 import { TaskBoardBody } from "./TaskBoardBody";
 import { TaskCard } from "./TaskCard";
@@ -42,6 +43,7 @@ type Props = ComponentProps<typeof TaskBoardBody> & {
 export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
   const [column, setColumnState] = useState<BoardColumn>(readColumn);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const assignments = body.assignments ?? [];
   const columns = useMemo(() => groupByColumn(body.filteredTasks), [body.filteredTasks]);
   const lanes = useBoardLanePrefs();
   const [sort, setSort] = useState<PhoneListSort>("updated-desc");
@@ -55,7 +57,7 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
     }
   };
 
-  const ready = !body.isLoading && !body.tasksError && !body.noFilterMatches && body.projectFiltered.length > 0;
+  const ready = !body.isLoading && !body.tasksError && !body.noFilterMatches && (body.projectFiltered.length > 0 || assignments.length > 0);
   const showColumn = ready && body.view === "board";
 
   const swipe = useSwipe({
@@ -97,7 +99,7 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
               value: c,
               label: (
                 <>
-                  {LABEL[c]} <span className="phone-board-count">{body.isLoading ? "–" : columns[c].length}</span>
+                  {LABEL[c]} <span className="phone-board-count">{body.isLoading ? "–" : columns[c].length + assignments.filter(work=>assignmentColumn(work)===c).length}</span>
                 </>
               ),
             }))}
@@ -136,15 +138,16 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
           style={swipe.style}
           {...swipe.handlers}
         >
-          {columns[column].length === 0 && (
+          {columns[column].length === 0 && !assignments.some(work=>assignmentColumn(work)===column) && (
             <div className="phone-board-none">{narrowed ? "No tasks match" : "Nothing here yet"}</div>
           )}
+          {assignments.filter(work=>assignmentColumn(work)===column).map(work=><AssistantAssignmentCard key={work.id} work={work}/>)}
           {columns[column].map((t) => (
             <TaskCard key={t.taskId} task={t} />
           ))}
         </section>
       ) : ready ? (
-        <PhoneTaskList tasks={body.filteredTasks} labels={LABEL} sort={sort} />
+        <PhoneTaskList assignments={assignments} tasks={body.filteredTasks} labels={LABEL} sort={sort} />
       ) : (
         <TaskBoardBody {...body} />
       )}

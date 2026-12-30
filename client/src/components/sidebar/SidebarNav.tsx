@@ -1,4 +1,4 @@
-import { LayoutDashboard, FolderOpen, Inbox, Settings, Menu, Activity, Triangle, Users, PanelLeftClose, Search } from 'lucide-react';
+import { LayoutDashboard, FolderOpen, Inbox, Settings, Menu, Activity, Triangle, Users, PanelLeftClose, Search, MessagesSquare } from 'lucide-react';
 import { SidebarNavItem } from './SidebarNavItem';
 import { InboxBadge } from './InboxBadge';
 import { useConnection } from '../../hooks/useOnline';
@@ -90,6 +90,7 @@ export function SidebarNav({ inboxCount, inboxProblem = false, triageCount }: Si
           </button>
         )}
         <SidebarNavItem icon={LayoutDashboard} label="Task Board" short="Board" to="/" collapsed={railed} />
+        {showOrg && <SidebarNavItem icon={MessagesSquare} label="Chat" to="/chat" collapsed={railed} />}
         <SidebarNavItem icon={FolderOpen} label="Projects" to="/projects" collapsed={railed} />
         {showOrg && (
           <SidebarNavItem icon={Users} label="Org" to="/org" collapsed={railed} />

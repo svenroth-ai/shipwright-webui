@@ -81,10 +81,13 @@ export async function fetchLearningList(id: string): Promise<LearningListView> {
   return (await r.json()) as LearningListView;
 }
 
-export async function reconcileLearnings(id: string): Promise<{ promoted: number; pending: number; tooLong: number }> {
-  const r = await fetch(learningsUrl(id, "reconcile"), { ...JSON_POST, body: "{}" });
+export interface ContextLearningApproval { decisionId: string; learningDigest: string; contextId: string; revision: number }
+export interface ContextLearningReview extends ContextLearningApproval { text: string }
+export interface LearningRecovery { promoted: number; pending: number; tooLong: number; contextReviews?: ContextLearningReview[] }
+export async function reconcileLearnings(id: string, reconfirm?: ContextLearningApproval): Promise<LearningRecovery> {
+  const r = await fetch(learningsUrl(id, "reconcile"), { ...JSON_POST, body: JSON.stringify(reconfirm ? { reconfirm } : {}) });
   if (!r.ok) throw await decodeApiError(r);
-  return await r.json() as { promoted: number; pending: number; tooLong: number };
+  return await r.json() as LearningRecovery;
 }
 
 /** `POST /api/org/leads/:id/learnings/fold` — folds exactly the list the operator saw (`listHash`). */

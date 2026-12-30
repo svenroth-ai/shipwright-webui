@@ -6,6 +6,7 @@
  * triage trg-0f040744 finding 1 — the load-error branch is the reason this
  * chain grew past the file's headroom in the first place.
  */
+import type { AssistantChatWork } from "../../lib/assistantChatApi";
 import { BoardSkeleton } from "./BoardSkeleton";
 import type { ExternalTask } from "../../lib/externalApi";
 import type { TaskBoardView } from "./ViewToggle";
@@ -25,6 +26,7 @@ interface TaskBoardBodyProps {
    *  to decide the A07 zero-tasks empty state, distinct from `noFilterMatches`. */
   projectFiltered: ExternalTask[];
   filteredTasks: ExternalTask[];
+  assignments?: AssistantChatWork[];
   onCreate: () => void;
   /** False until the plain-session action is available (CTA disabled, not dead). */
   canCreate?: boolean;
@@ -39,6 +41,7 @@ export function TaskBoardBody({
   view,
   projectFiltered,
   filteredTasks,
+  assignments = [],
   onCreate,
   canCreate = true,
 }: TaskBoardBodyProps) {
@@ -75,13 +78,13 @@ export function TaskBoardBody({
     return (
       <div className="sb-on-dark flex-1 min-h-0 overflow-y-auto [overscroll-behavior-y:contain]" data-testid="task-list-scroller">
         <div className="page-container board-end-gap w-full pt-6 pb-8">
-          <TaskList tasks={filteredTasks} />
+          <TaskList tasks={filteredTasks} assignments={assignments} />
         </div>
       </div>
     );
   }
 
-  if (projectFiltered.length === 0) {
+  if (projectFiltered.length === 0 && assignments.length === 0) {
     // A07 teaching empty state (zero tasks). A08 (FR-01.51): its CTA opens
     // the guided Intent Wizard — direct/expert create stays in the header
     // split button.
@@ -90,5 +93,5 @@ export function TaskBoardBody({
 
   // iterate-2026-06-17 — grid + grouping + drag-and-drop extracted to
   // TaskBoardColumns; grouping is by boardColumn (decoupled from state).
-  return <TaskBoardColumns tasks={filteredTasks} />;
+  return <TaskBoardColumns tasks={filteredTasks} assignments={assignments} />;
 }

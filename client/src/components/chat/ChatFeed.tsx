@@ -36,6 +36,20 @@ interface ReadingPosition { atEnd: boolean; anchor: string | null; offset: numbe
 const END_PX = 64;
 const KEEP_PX = 24;
 
+function savedPosition(key: string | undefined): ReadingPosition | null {
+  if (!key) return null;
+  try {
+    const value = JSON.parse(sessionStorage.getItem(`assistant-chat-scroll:${key}`) ?? "null");
+    if (!value || typeof value.atEnd !== "boolean" || (value.anchor !== null && typeof value.anchor !== "string") ||
+        !Number.isFinite(value.offset) || !Number.isFinite(value.top)) return null;
+    return value;
+  } catch { return null; }
+}
+function rememberPosition(key: string | undefined, position: ReadingPosition): void {
+  if (!key) return;
+  try { sessionStorage.setItem(`assistant-chat-scroll:${key}`, JSON.stringify(position)); } catch { /* local reading position is optional */ }
+}
+
 /** The reading position of a visible scroller: at the end, else the first message in view and where it sits. */
 function readPosition(el: HTMLElement, detached: boolean): ReadingPosition | null {
   if (el.clientHeight === 0) return null; // hidden: whatever it says now is not the reader's position
@@ -73,6 +87,8 @@ interface Props {
   active: boolean;
   /** Where the pane is shown now ("home" or "mission"); a change restores the reading position. */
   place?: string;
+  conversationScrollKey?: string;
+  conversationWork?: React.ReactNode;
   /** The place right now. After a move the first render still carries the old `place`: nothing is recorded until they agree again. */
   livePlace?: () => string;
   /** What the empty conversation says; the default invites a first question (E-16). */
@@ -95,7 +111,7 @@ interface Props {
   onPlan: (id: string, decision: "approve" | "keep_planning") => void;
 }
 
-export function ChatFeed({ items, running, loading, ready, active, place, livePlace, emptyHint, previews, older, activity, compacting, interrupted, turnStartedAt, clockSkew, background, onAnswer, onPlan }: Props) {
+export function ChatFeed({ items, running, loading, ready, active, place, conversationScrollKey, conversationWork, livePlace, emptyHint, previews, older, activity, compacting, interrupted, turnStartedAt, clockSkew, background, onAnswer, onPlan }: Props) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const rows = useMemo(() => buildFeed(items), [items]);
   const lastItem = items[items.length - 1];
@@ -123,6 +139,16 @@ export function ChatFeed({ items, running, loading, ready, active, place, livePl
   follows.current = active && !detached.current;
   useEndOnShrink(scroller, () => follows.current, () => toEnd.current()); // the keyboard or a taller message field must not cover the last message
   const position = useRef<ReadingPosition>({ atEnd: true, anchor: null, offset: 0, top: 0 });
+  const awaitingRestore = useRef(!!conversationScrollKey);
+  useLayoutEffect(() => {
+    if (!awaitingRestore.current || !ready || !active || !scroller.current || !rows.length) return;
+    awaitingRestore.current = false;
+    const saved = savedPosition(conversationScrollKey);
+    if (!saved) return;
+    position.current = saved;
+    if (!saved.atEnd) { leaveEnd(); wasAtBottom.current = false; }
+    restorePosition(scroller.current, saved);
+  }, [ready, active, rows.length, conversationScrollKey]);
   const now = useRef({ active, place, livePlace }); // read by the scroll listener, which outlives a render
   now.current = { active, place, livePlace };
   const record = useRef((): void => {
@@ -131,7 +157,7 @@ export function ChatFeed({ items, running, loading, ready, active, place, livePl
     // Just moved (the browser may have reset the offset) and not yet restored: what the scroller says now is not the reader's position.
     if (at.livePlace && at.livePlace() !== at.place) return;
     const pos = el && at.active ? readPosition(el, detached.current) : null;
-    if (pos) position.current = pos;
+    if (pos && !awaitingRestore.current) { position.current = pos; rememberPosition(conversationScrollKey, pos); }
   }).current;
   useEffect(() => { // while active: on every scroll, and after the content changed
     const el = scroller.current;
@@ -177,6 +203,7 @@ export function ChatFeed({ items, running, loading, ready, active, place, livePl
               <ChatRow row={r} running={running} ready={ready} previews={previews} onAnswer={onAnswer} onPlan={onPlan} />
             </div>
           ))}
+          {conversationWork}
           {interrupted && !running && <div className="chat-notice-line" data-testid="chat-turn-interrupted">This turn was interrupted</div>}
     </ConversationFeed>
     </ChatReadyContext.Provider>

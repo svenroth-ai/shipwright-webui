@@ -78,7 +78,7 @@ export function CommandCenter() {
     () =>
       buildCommands({
         destinations: getNavDestinations().filter(
-          (d) => (d.id !== "org" || showOrg) && !(standaloneView && STANDALONE_HIDDEN_DESTINATION_IDS.includes(d.id)),
+          (d) => ((d.id !== "org" && d.id !== "chat") || showOrg) && !(standaloneView && STANDALONE_HIDDEN_DESTINATION_IDS.includes(d.id)),
         ),
         navigate,
         projects: realProjects.map((p) => ({ id: p.id, name: p.name })),

@@ -63,6 +63,10 @@ export interface DecisionAuditFacts {
   edited?: boolean;
   /** Countersign only: the structured evidence pointer (session, file line or journal event; never free text or a quote). */
   evidence?: EvidencePointer | null;
+  /** Hash of the exact approved learning and operator note. */
+  learningDigest?: string;
+  recommendation?: string;
+  destination?: string;
 }
 
 /** One line, bounded: an operator note can never forge a second JSONL line. */
@@ -180,7 +184,7 @@ export function ensureDecisionAudit(deps: DecisionAuditDeps, f: DecisionAuditFac
         decisionKey: f.decisionKey,
         ...(f.kind === "decision_rejected"
           ? { reason: f.reason ?? null, ...(f.supersededAdr !== undefined ? { supersededAdr: f.supersededAdr } : {}) }
-          : { adr: f.adr ?? null, edit: f.edited ? "edited" : "approved_as_proposed", evidence: f.evidence ?? null }),
+          : { adr: f.adr ?? null, edit: f.edited ? "edited" : "approved_as_proposed", evidence: f.evidence ?? null, ...(f.learningDigest ? { learningDigest:f.learningDigest, recommendation:f.recommendation, destination:f.destination } : {}) }),
       },
     });
   } catch (err) {

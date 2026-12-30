@@ -86,7 +86,19 @@ export function registerOrgWriteActions(app: Hono, deps: OrgWriteActionsDeps): v
     // `handleCountersignRequest` owns the `lstatSync`/`withDecisionsLock`
     // defaulting itself, same rationale as `handleReleaseRequest` above.
     const result = await handleCountersignRequest(
-      { leadsRoot, lstatSync: deps.lstatSync, withDecisionsLock: deps.withDecisionsLock },
+      { leadsRoot, lstatSync: deps.lstatSync, withDecisionsLock: deps.withDecisionsLock, validateLearningContext: async (leadId,context) => {
+        let permitted = false;
+        if (!deps.operatorGuard || !deps.leadwrightCheckoutRoot) return false;
+        await deps.operatorGuard(c,async()=>{
+          const outcome = await (deps.runOperatorCli ?? runLeadwrightOperatorCli)(deps.leadwrightCheckoutRoot,["assistant","chat"],{
+            leadsRoot,requiredCommandUsage:"assistant chat --stdin",requiredAssistantChatVersion:1,input:{chat:{action:"list",assistantId:leadId}},
+          });
+          if (outcome.kind !== "ok") return;
+          const reply = outcome.reply.chat as {contexts?: {contextId?:unknown;revision?:unknown;assistantIds?:unknown}[]} | undefined;
+          permitted = Array.isArray(reply?.contexts) && reply.contexts.some(item=>item.contextId===context.contextId && item.revision===context.revision && Array.isArray(item.assistantIds) && item.assistantIds.includes(leadId));
+        });
+        return permitted;
+      } },
       body,
     );
     if (result.status === 200 && result.body.learning === true && deps.operatorGuard && deps.leadwrightCheckoutRoot) {

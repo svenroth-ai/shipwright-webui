@@ -44,7 +44,8 @@ import { DocumentMarkdown } from "../../external/SmartViewer/DocumentMarkdown";
 import { SkillEvolutionButton } from "./SkillEvolution";
 import { LearningImprovement } from "./SkillImprovement";
 import { LearningSkillButton } from "./LearningSkill";
-import { reconcileLearnings } from "../../../lib/learningsApi";
+import { reconcileLearnings, type ContextLearningApproval } from "../../../lib/learningsApi";
+import { listAssistantChats, assistantChatKey } from "../../../lib/assistantChatApi";
 import { AssistantLearnedLine, LearningSource, learningLineWords } from "./AssistantLearnedLine";
 import { Sheet, SheetNote } from "./assistantBits";
 
@@ -99,19 +100,21 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
   const [lineDone, setLineDone] = useState<string | null>(null);
   const recoveredFor = useRef<string | null>(null);
   const recovery = useMutation({
-    mutationFn: () => reconcileLearnings(id),
+    mutationFn: (approval?: ContextLearningApproval) => approval ? reconcileLearnings(id, approval) : reconcileLearnings(id),
     retry: false,
     onSuccess: async (reply) => {
       if (reply.promoted > 0) {
-        await Promise.all([qc.invalidateQueries({ queryKey: learningKeys.all(id) }), qc.invalidateQueries({ queryKey: learningKeys.reminders }), qc.invalidateQueries({ queryKey: ["org", "shared-doc", "sharedprofile.md"] }), qc.invalidateQueries({ queryKey: ["org", "principal"] })]);
+        await Promise.all([qc.invalidateQueries({ queryKey: learningKeys.all(id) }), qc.invalidateQueries({ queryKey: learningKeys.reminders }), qc.invalidateQueries({ queryKey: ["org", "shared-doc", "sharedprofile.md"] }), qc.invalidateQueries({ queryKey: ["org", "principal"] }), qc.invalidateQueries({ queryKey: assistantChatKey })]);
       }
     },
   });
   const recover = recovery.mutate;
+  const contextReviews = recovery.data?.contextReviews ?? [];
+  const contexts = useQuery({ queryKey: [...assistantChatKey, "list", "", false], queryFn: () => listAssistantChats("", false), enabled: contextReviews.length > 0, retry: false });
   useEffect(() => {
     if (!list.isSuccess || recoveredFor.current === id) return;
     recoveredFor.current = id;
-    recover();
+    recover(undefined);
   }, [id, list.isSuccess, recover]);
   // Successful saves per line number: closes that line's editor (also when Leadwright kept the same hash).
   const [saves, setSaves] = useState<Record<number, number>>({});
@@ -229,11 +232,23 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
         <span>{skill ? "Records your review without changing the skill or approving code." : "Records your review. You can create a skill from confirmed learnings later."}</span>
       </div>}
       {recovery.isPending && <p role="status" className="org-row org-meta">Checking confirmed learnings…</p>}
+      {contextReviews.map(review => {
+        const context = contexts.data?.contexts.find(item => item.contextId === review.contextId && item.revision === review.revision && item.assistantIds.includes(id));
+        return <div key={review.decisionId} className="org-row org-form">
+          <p><strong>Review changed context</strong></p>
+          <p>{review.text}</p>
+          <p>{context ? `Apply to the current version of ${context.name}?` : "The selected context has changed again or is unavailable. Retry recovery to check its current version."}</p>
+          <button type="button" className="btn-outline" disabled={!idle || !context} onClick={() => {
+            const { decisionId, learningDigest, contextId, revision } = review;
+            recover({ decisionId, learningDigest, contextId, revision });
+          }}>Confirm for this context</button>
+        </div>;
+      })}
       {(recovery.isError || (recovery.data?.pending ?? 0) > 0) && <div className="org-row org-form" role="status">
         <p>{(recovery.data?.tooLong ?? 0) > 0
           ? `${recovery.data?.tooLong} confirmed learning(s) are too long to recover. Check the decision log and shorten the rule or its note before recovering again.`
-          : "Some confirmed learnings could not be recovered."}</p>
-        <button type="button" className="btn-outline btn-row-level" disabled={!idle} onClick={() => recover()}>Retry recovery</button>
+          : contextReviews.length ? "Review the changed context before applying its learning." : "Some confirmed learnings could not be recovered."}</p>
+        <button type="button" className="btn-outline btn-row-level" disabled={!idle} onClick={() => recover(undefined)}>Retry recovery</button>
       </div>}
       {(fold.isError || done !== null) && (
         <p

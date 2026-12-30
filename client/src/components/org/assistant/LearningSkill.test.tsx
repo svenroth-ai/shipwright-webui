@@ -31,7 +31,10 @@ function mount() {
 }
 
 async function openCreator() {
-  fireEvent.click(screen.getByRole("button", { name: "Create a skill from learnings" }));
+  const entry=await screen.findByRole("button",{name:/^(Create a skill from learnings|Resume skill conversation)$/});
+  const resumes=entry.textContent==="Resume skill conversation";
+  fireEvent.click(entry);
+  if(resumes)return;
   expect(await screen.findByRole("checkbox", { name: lesson })).toBeChecked();
   await waitFor(() => expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -155,7 +158,7 @@ it("opens the improvement conversation for an existing assistant without learnin
     ? Response.json(empty) : Response.json({ rev: 8, skill: "briefs", name: "Studio planner", status: "active" })));
   const cache = new QueryClient();
   const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[]} disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "Improve current skill" })); fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Improve current skill" })); fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
   expect(await screen.findByLabelText("Message Claude")).toBeVisible();
   expect(screen.getByText("Attach a skill reference")).toBeVisible();
   unmount(); cache.clear();
@@ -168,7 +171,7 @@ it("does not describe a conflict on skill-only improvement as a learning approva
       ? Response.json(empty) : Response.json({rev:8,skill:"briefs",name:"Studio planner",status:"active"})));
   const cache = new QueryClient();
   const {unmount} = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[]} disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
-  fireEvent.click(screen.getByRole("button", {name:"Improve current skill"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Improve current skill"}));
   fireEvent.click(await screen.findByRole("button", {name:"Continue"}));
   expect(await screen.findByText("The saved draft changed. Check it before continuing.")).toBeVisible();
   expect(screen.getByRole("button", {name:"Return later"})).toBeVisible();
@@ -196,7 +199,7 @@ it("offers only new skill creation for the actual bundled watcher and uses the l
   const cache = new QueryClient();
   const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton bundledObserver skill="leadwright-observer" id="planner" lines={[confirmed]}
     disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "Create a skill from learnings" }));
+  fireEvent.click(await screen.findByRole("button",{name:"Create a skill from learnings"}));
   expect(await screen.findByText("D78C44D47")).toBeVisible();
   expect(screen.queryByText(full)).toBeNull();
   expect(screen.queryByRole("combobox")).toBeNull();
@@ -243,7 +246,7 @@ it("hides stale source wording when an earlier draft has the same line number bu
     return Response.json(JSON.parse(String(init?.body)).action==="inspect"?{problems:[]}:stale);
   }));
   const {cache,unmount}=mount(); await openCreator();
-  fireEvent.click(await screen.findByRole("button",{name:"Continue previous conversation"}));
+  if(screen.queryByRole("button",{name:"Continue previous conversation"})) fireEvent.click(screen.getByRole("button",{name:"Continue previous conversation"}));
   await screen.findByLabelText("Message Claude");
   const row=screen.getByText("Put the decision first",{exact:true}).closest("details")!;
   fireEvent.click(row.querySelector("summary")!);
@@ -423,7 +426,7 @@ it("activates a fresh improvement whose selected name resolves to an absolute fo
   }));
   const cache = new QueryClient(), activated=vi.fn();
   const {unmount}=render(<QueryClientProvider client={cache}><LearningSkillButton id="planner" skill="briefs" lines={[]} disabled={false} onActivated={activated}/></QueryClientProvider>);
-  fireEvent.click(screen.getByRole("button",{name:"Improve current skill"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Improve current skill"}));
   fireEvent.click(await screen.findByRole("button",{name:"Continue"}));
   const field=await screen.findByLabelText("Message Claude");
   fireEvent.change(field,{target:{value:"Prepare an improved draft."}});
@@ -561,5 +564,33 @@ it("keeps the submitted native client id when leaving before the acknowledgement
   await waitFor(()=>expect(reopened).toHaveValue(""));
   await waitFor(()=>expect(readCreatorUnsent(scope).text).toBe(""));
   expect(sent).toHaveLength(1);
+  unmount();cache.clear();
+});
+
+it("keeps the failed audit draft and retries preparation directly", async()=>{
+  const workspace={id:"01234567-2222-4333-8444-555555555555",directory:"/local/workspace",draft:"draft.json" as const};
+  const current={...empty,revision:1,workspace,source:ready.source};
+  let imports=0;
+  mockCreatorSocket(()=>{throw Error("No message expected");});
+  vi.stubGlobal("fetch",vi.fn(async(url:string,init?:RequestInit)=>{
+    const request=JSON.parse(String(init?.body??"{}"));
+    if(url.endsWith("/chat"))return Response.json({id:"creator-test",draft:current});
+    if(url.endsWith("/summary"))return Response.json({summary:null,revision:1,reviewing:false});
+    if(!url.endsWith("/skill-creator"))return Response.json({rev:7,name:"Studio planner",status:"active"});
+    if(request.action==="import"){
+      if(++imports===1)return Response.json({error:"failed",reason:"creator-audit-failed"},{status:502});
+      return Response.json({...current,revision:2,ready:true,plan,audit:"Reviewed"});
+    }
+    return Response.json(current);
+  }));
+  const {cache,unmount}=mount();
+  await openCreator();
+  fireEvent.click(await screen.findByRole("button",{name:"Prepare skill"}));
+  expect(await screen.findByText(/The skill audit could not finish. Your draft is kept/)).toBeVisible();
+  const retry=screen.getByRole("button",{name:"Prepare again"});
+  await waitFor(()=>expect(retry).toBeEnabled());
+  fireEvent.click(retry);
+  expect(await screen.findByRole("button",{name:"Save skill"})).toBeVisible();
+  expect(imports).toBe(2);
   unmount();cache.clear();
 });

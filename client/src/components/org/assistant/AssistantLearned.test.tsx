@@ -10,9 +10,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantLearned, foldErrorText } from "./AssistantLearned";
-import { fetchLearningList, foldLearnings, reconcileLearnings, learningKeys, type LearningListView } from "../../../lib/learningsApi";
+import { fetchLearningList, foldLearnings, reconcileLearnings, learningKeys, type LearningListView, type LearningRecovery } from "../../../lib/learningsApi";
 import { fetchLeadLearnings } from "../../../lib/orgApi";
 import { ApiError } from "../../../lib/externalApi";
+import { listAssistantChats } from "../../../lib/assistantChatApi";
+vi.mock("../../../lib/assistantChatApi", async (importOriginal) => ({ ...await importOriginal<typeof import("../../../lib/assistantChatApi")>(), listAssistantChats: vi.fn() }));
 
 vi.mock("../../../lib/learningsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../lib/learningsApi")>();
@@ -38,7 +40,7 @@ function view(folded: boolean, count = 5): LearningListView {
   };
 }
 
-function renderLearned(recoveryResult = Promise.resolve({ promoted: 0, pending: 0, tooLong: 0 })) {
+function renderLearned(recoveryResult: Promise<LearningRecovery> = Promise.resolve({ promoted: 0, pending: 0, tooLong: 0 })) {
   vi.mocked(reconcileLearnings).mockReturnValue(recoveryResult);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(qc, "invalidateQueries");
@@ -55,6 +57,21 @@ afterEach(() => {
 });
 
 describe("AssistantLearned — Mark as reviewed (WU 10)", () => {
+  it("requires a fresh explicit approval for a changed product context", async () => {
+    const contextId = "114560b1-32ab-4281-a921-123456789abc";
+    const approval = { decisionId: "D1", learningDigest: "a".repeat(64), contextId, revision: 3 };
+    const context = { contextId, name: "Synthetic product", revision: 3, brief: "", assistantIds: ["planner"], references: [] };
+    list.mockResolvedValue(view(false, 0));
+    vi.mocked(listAssistantChats).mockResolvedValue({ conversations: [], contexts: [context] });
+    renderLearned(Promise.resolve({ promoted: 0, pending: 1, tooLong: 0, contextReviews: [{ ...approval, text: "Use a clear label." }] }));
+    expect(await screen.findByText("Apply to the current version of Synthetic product?")).toBeVisible();
+    expect(reconcileLearnings).toHaveBeenCalledTimes(1);
+    vi.mocked(reconcileLearnings).mockResolvedValue({ promoted: 1, pending: 0, tooLong: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm for this context" }));
+    await waitFor(() => expect(reconcileLearnings).toHaveBeenLastCalledWith("planner", approval));
+    await waitFor(() => expect(screen.queryByText("Review changed context")).toBeNull());
+  });
+
   it("recovers missing confirmed records once on open and only offers another attempt if recovery fails", async () => {
     list.mockResolvedValueOnce(view(false, 0)).mockResolvedValue(view(false, 1));
     const rejected = Promise.reject(new Error("fixture unavailable"));

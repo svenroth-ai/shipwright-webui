@@ -118,7 +118,8 @@ export class ChatSession {
   }
 
   /** A separately persisted, operator-owned conversation provides an authoritative transcript. */
-  replaceTranscript(items: ChatItem[]): void {
+  replaceTranscript(items: ChatItem[],older?:OlderCursor): void {
+    this.older=older??null;
     for (const old of this.items.splice(0)) { this.byId.delete(old.id); this.budget.drop(old.id); }
     for (const item of items) this.add(item, true);
     this.seeded = items.length;

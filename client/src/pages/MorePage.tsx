@@ -3,7 +3,7 @@
  * for (FR-01.38). Reachable at any width, linked from the phone only. The band
  * on top names the app and the versions Diagnostics reports.
  */
-import { Activity, Search, Settings, Smartphone, Users } from "lucide-react";
+import { Activity, Search, Settings, Smartphone, Users, FolderOpen } from "lucide-react";
 import { useState } from "react";
 
 import { InstallAppSheet } from "../components/common/InstallAppSheet";
@@ -34,6 +34,7 @@ export default function MorePage() {
   const [stepsOpen, setStepsOpen] = useState(false);
 
   const workspace: NavListItem[] = [
+    ...(showOrg ? [{ id: "projects", label: "Projects", icon: FolderOpen, to: "/projects", meta: "Your projects" }] : []),
     ...(showOrg ? [{ id: "org", label: "Org", icon: Users, to: "/org", meta: "Your assistants and what they did" }] : []),
     {
       id: "diagnostics",

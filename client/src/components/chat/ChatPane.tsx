@@ -25,12 +25,13 @@ import { useChatDraft } from "./useChatDraft";
 import { WAITING_TEXT } from "./useArmedSend";
 import { LOST_TEXT, WAIT_TEXT, stopTerminal, useChatSend } from "./useChatSend";
 import { TakeBackContext, useTakeBack } from "./useTakeBack";
-import { useChatSocket } from "./useChatSocket";
+import { useChatSocket, type AssistantConversationScope } from "./useChatSocket";
 
 export interface ChatPaneProps {
   taskId: string;
   /** Explicitly scoped, operator-only skill creation chat. */
   creator?: boolean;
+  conversation?: AssistantConversationScope & { assistantName: string; model?: string };
   creatorInsert?: { text: string; key: number };
   onCreatorInserted?: () => void;
   onCreatorActivity?: (running: boolean, revision?: number, needsRefresh?: boolean, activity?: string | null) => void;
@@ -43,6 +44,7 @@ export interface ChatPaneProps {
   creatorRecovery?: { text: string; clientId: string };
   creatorInputDisabled?: boolean;
   creatorPrompt?: React.ReactNode;
+  conversationWork?: React.ReactNode;
   taskState: string;
   /** The pane is visible (another tab of the page may hide it). */
   active: boolean;
@@ -87,10 +89,12 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
-  const sock = useChatSocket(taskId, creator);
+function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+  const sock = useChatSocket(taskId, creator, conversation);
+  const managed = conversation !== undefined;
+  const controlled = creator || managed;
   const { state } = sock;
-  const prefix = creator ? "/api/org/skill-creator/chat" : "/api/chat";
+  const prefix = managed ? "/api/org/assistant-chats" : creator ? "/api/org/skill-creator/chat" : "/api/chat";
   const previews = useImagePreviews(taskId, prefix);
   const draft = useChatDraft(taskId, previews, creatorInitialDraft);
   const items = useMemo(() => {
@@ -111,14 +115,14 @@ function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCr
   }, [creatorInsert]);
   const older = useOlderPages(taskId, state.olderBefore, state.olderToken, prefix);
   useForgetLostSelection(state.ready, items, older.pages);
-  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, onCreatorSent, onCreatorSubmitted, creatorRecovery });
+  const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, onCreatorSent, onCreatorSubmitted, creatorRecovery });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
   const takeBack = useTakeBack({ taskId, sock, draft, blocked: pending !== null || chat.hasUnconfirmed || waiting });
   const permission = useMemo(() => pendingPermission(items), [items]);
 
   useEffect(() => {
-    if (creator) onCreatorActivity?.(status === "running" || status === "starting", state.meta?.creatorRevision, state.meta?.creatorNeedsRefresh, state.meta?.activity);
-  }, [creator, onCreatorActivity, status, state.meta?.creatorRevision, state.meta?.creatorNeedsRefresh, state.meta?.activity]);
+    if (controlled) onCreatorActivity?.(status === "running" || status === "starting", state.meta?.creatorRevision, state.meta?.creatorNeedsRefresh, state.meta?.activity);
+  }, [controlled, onCreatorActivity, status, state.meta?.creatorRevision, state.meta?.creatorNeedsRefresh, state.meta?.activity]);
 
   useEffect(() => {
     if (creatorReconciledText !== undefined) draft.setText(current => current === creatorReconciledText ? "" : current);
@@ -127,8 +131,8 @@ function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCr
   }, [creatorReconciledText]);
 
   useEffect(() => {
-    if (creator) onCreatorDraft?.(draft.text);
-  }, [creator, onCreatorDraft, draft.text]);
+    if (controlled) onCreatorDraft?.(draft.text);
+  }, [controlled, onCreatorDraft, draft.text]);
 
   if (sock.connection === "refused" && sock.refusal) {
     return (
@@ -147,7 +151,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCr
 
   return (
     <ConversationSurface testId="chat-pane" status={status} appearance={appearance}>
-      <TakeBackContext.Provider value={takeBack.api}>
+      <TakeBackContext.Provider value={managed ? null : takeBack.api}>
       <ChatFeed
         items={items}
         running={status === "running"}
@@ -155,6 +159,8 @@ function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCr
         ready={ready}
         active={active}
         place={place}
+        conversationScrollKey={conversation ? taskId : undefined}
+        conversationWork={conversationWork}
         livePlace={livePlace}
         emptyHint={emptyHint}
         previews={previews}
@@ -171,7 +177,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCr
       </TakeBackContext.Provider>
       <ConversationDock task>
         {creatorPrompt}
-        {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect.{!hasUnconfirmed && " A message you send now goes out once the chat is back."}</ChatNotice>}
+        {!connected && everConnected.current && <ChatNotice level="warn" testId="chat-disconnected">Connection lost. Trying to reconnect.{!hasUnconfirmed && (managed ? " Your text stays here until you send again." : " A message you send now goes out once the chat is back.")}</ChatNotice>}
         {closedTask && <ChatNotice testId="chat-task-done">{errorText("task_done")}</ChatNotice>}
         {endedNote && <ChatNotice testId="chat-ended" onDismiss={() => setEndedNote(null)}>{endedNote}</ChatNotice>}
         {takeBack.imagesNote && <ChatNotice testId="chat-take-back-images" onDismiss={takeBack.dismissImagesNote}>{takeBack.imagesNote}</ChatNotice>}
@@ -192,10 +198,11 @@ function ChatPaneInner({ taskId, taskState, creator = false, creatorInsert, onCr
           dictationScope={taskId}
           dictationActive={active && !closedTask && !creatorInputDisabled}
           creator={creator}
+          conversation={conversation}
           meta={state.meta}
           commands={state.commands}
           ready={ready && !closedTask}
-          canSubmit={!closedTask && (!creator || (ready && !creatorInputDisabled))}
+          canSubmit={!closedTask && (!controlled || (ready && !creatorInputDisabled && (!managed || status !== "running" && status !== "starting")))}
           sending={pending !== null || holdUnconfirmed || waiting}
           focusKey={takeBack.focusKey}
           onSend={send}

@@ -54,7 +54,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type {
   ActionDefinition,
@@ -86,6 +86,7 @@ import { PipelineLaneCard } from "../components/external/PipelineLaneCard";
 import { CampaignsLane } from "../components/external/CampaignsLane";
 import { ContinuePipelineModal } from "../components/external/ContinuePipelineModal";
 import { resolveRunMode } from "../lib/run-config-v2";
+import { assistantChatKey, listAssistantWork } from "../lib/assistantChatApi";
 import { UNASSIGNED_PROJECT_ID } from "../lib/projectIds";
 
 /** Synthetic action id used by the "Continue Pipeline" entry. Routed
@@ -239,6 +240,14 @@ export default function TaskBoardPage() {
   // instance ClaimFilterToggle/LeadTagFilterToolbarGroup already call) — no
   // extra fetch.
   const claimFilterOrgPresence = useOrgChartPresence();
+  const work = useQuery({queryKey:[...assistantChatKey,"board"],queryFn:listAssistantWork,enabled:claimFilterOrgPresence==="present",retry:false,refetchInterval:30_000});
+  const assignments = (work.data?.work ?? []).filter(item =>
+    (!item.taskId || !tasks.some(task=>task.taskId===item.taskId)) &&
+    ["open","working","returned","closed","revoked"].includes(item.status) &&
+    (activeProjectId === null || activeProjectId === UNASSIGNED_PROJECT_ID) &&
+    !filters.statusFilter.size && !filters.taskStateFilter.size && !filters.leadTagFilter.size && !filters.tagFilter.size && !filters.claimFilter &&
+    filters.search.trim().toLowerCase().split(/\s+/).every(term=>item.brief.toLowerCase().includes(term))
+  );
   useEffect(() => {
     if (claimFilterOrgPresence === "absent" && claimFilter) clearClaimFilter();
   }, [claimFilterOrgPresence, claimFilter, clearClaimFilter]);
@@ -300,7 +309,8 @@ export default function TaskBoardPage() {
     isLoading,
     tasksError,
     onRetryTasks: () => void refetchTasks(),
-    noFilterMatches,
+    noFilterMatches:noFilterMatches && assignments.length === 0,
+    assignments,
     onClearFilters: clearAllFilters,
     view,
     projectFiltered,

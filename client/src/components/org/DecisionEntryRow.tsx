@@ -99,7 +99,7 @@ export function DecisionEntryRow({
     labelId={labelId}
     compactLearning={compactLearning}
     showOriginal={!settled && !pending && !locked}
-    lineSlot={showEditor ? <DecisionLineEditor rowKey={rowKey} value={typed} original={original ?? ""} disabled={pending} learning={learning} compactLearning={compactLearning}
+    lineSlot={showEditor ? <DecisionLineEditor rowKey={rowKey} leadId={entry.leadId} value={typed} original={original ?? ""} disabled={pending} learning={learning} compactLearning={compactLearning}
       onChange={(text) => setDraft(text === original && draft?.saved === undefined
         ? undefined : { digest, text, saved: draft?.saved })}
       onSave={() => save(false)} onApprove={() => save(true)} onCancel={cancel} />

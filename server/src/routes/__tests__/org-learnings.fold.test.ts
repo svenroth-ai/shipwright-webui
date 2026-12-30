@@ -161,3 +161,21 @@ describe("GET /api/org/learning-fold-reminders — the Inbox's fold reminder", (
     expect((await createOrgApiRouter({ leadsRoot, honoHost: "127.0.0.1" }).request("/api/org/org-chart")).status).toBe(200);
   });
 });
+describe("confirmed context learning recovery",()=>{
+  it("requires exact digest and current revision and projects safe review entries",async()=>{
+    write();
+    const reconfirm={decisionId:"D1234",learningDigest:"a".repeat(64),contextId:"00000000-0000-4000-8000-000000000001",revision:3};
+    const review={...reconfirm,text:"Use readable headings"};
+    const run=vi.fn<typeof runLeadwrightOperatorCli>().mockResolvedValue({kind:"ok",reply:{contractVersion:2,ok:true,command:"learning reconcile",id:"planner",promoted:0,pending:1,tooLong:0,contextReviews:[review]}});
+    const hono=new Hono();
+    registerLearningFoldRoute(hono,{leadsRoot,honoHost:"127.0.0.1",leadwrightCheckoutRoot:CHECKOUT,operatorGuard:createOperatorRouteGuard({policy:resolveTrustedOrigins({}),audit:()=>undefined}),runOperatorCli:run});
+    const post=(body:unknown)=>hono.request("/api/org/leads/planner/learnings/reconcile",{method:"POST",headers:BROWSER,body:JSON.stringify(body)});
+    expect(await (await post({})).json()).toEqual({promoted:0,pending:1,tooLong:0,contextReviews:[review]});
+    expect((await post({reconfirm:{...reconfirm,revision:0}})).status).toBe(400);
+    expect((await post({reconfirm:{...reconfirm,learningDigest:"bad"}})).status).toBe(400);
+    expect((await post({reconfirm})).status).toBe(200);
+    expect(run).toHaveBeenLastCalledWith(CHECKOUT,["learning","reconcile","planner","--stdin"],expect.objectContaining({requiredAssistantChatVersion:1,input:{reconfirm}}));
+    run.mockResolvedValue({kind:"ok",reply:{contractVersion:2,ok:true,command:"learning reconcile",id:"planner",promoted:0,pending:1,tooLong:0,contextReviews:[{...review,text:42}]}});
+    expect((await post({})).status).toBe(502);
+  });
+});

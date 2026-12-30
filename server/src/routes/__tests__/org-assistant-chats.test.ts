@@ -1,0 +1,148 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Hono } from "hono";
+import type { Context } from "hono";
+import type { WSEvents } from "hono/ws";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AssistantConversationRuntime, installAssistantConversations } from "../../chat/assistant-conversation.js";
+import { ChatManager } from "../../chat/chat-manager.js";
+import { harness } from "../../chat/chat-test-deps.js";
+import { initLine, resultLine } from "../../chat/chat-fake-child.js";
+import { installChatRuntime } from "../../chat/chat-registry.js";
+import type { LeadwrightCliOutcome,runLeadwrightOperatorCli } from "../../core/leadwright-cli-client.js";
+import { leadwrightStateDoc,makeAssistant,writeLeadwrightState } from "../../test/leadwright-state-fixture.js";
+import type { ConversationRead, ConversationSummary, Turn } from "../org-assistant-chat-contract.js";
+import { registerAssistantChatRoutes } from "../org-assistant-chats.js";
+
+const at="2026-12-29T12:00:00Z";
+const ok=(chat:unknown):LeadwrightCliOutcome=>({kind:"ok",reply:{contractVersion:1,ok:true,command:"assistant chat",chat:structuredClone(chat)}});
+const missing:LeadwrightCliOutcome={kind:"refused",exit:"notFound",reply:{contractVersion:1,ok:false,command:"assistant chat",error:{code:"not-found",message:"Fixture not present"}}};
+const headers={"content-type":"application/json",origin:"http://localhost"};
+const cleanup:(()=>void)[]=[];
+afterEach(()=>{for(const dispose of cleanup.splice(0))dispose();installAssistantConversations(undefined);});
+
+function fixture() {
+  const root=realpathSync(mkdtempSync(path.join(os.tmpdir(),"chat-ci-")));
+  const sessionId=randomUUID(), id=randomUUID(), cwd=path.join(root,".assistant-chats","sessions",sessionId);
+  mkdirSync(cwd,{recursive:true});
+  writeLeadwrightState(root,leadwrightStateDoc({designer:makeAssistant("designer"),writer:makeAssistant("writer")}));
+  const fake=harness();
+  let data:ConversationRead|undefined;
+  let held=false, failSettle=false;
+  const scope={assistantId:"designer"};
+  const launch={sessionId,sessionCostUsd:0,resume:false,cwd,policyHash:"a".repeat(64),model:"sonnet",appendSystemPrompt:"Synthetic guidance",maxUsd:0.5,missingReferences:[],tools:[]};
+  const summary=(revision=1,status:ConversationSummary["status"]="idle"):ConversationSummary=>({conversationId:id,...scope,revision,title:"Synthetic",archived:false,updatedAt:at,status});
+  const requestLog:Record<string,unknown>[]=[];
+  const run:typeof runLeadwrightOperatorCli=vi.fn(async(_checkout,_args,opts)=>{
+    const req=opts?.input?.chat as Record<string,unknown>;
+    requestLog.push(req);
+    if(req.action==="read") return data?ok(data):missing;
+    if(req.action==="begin"){
+      const turn:Turn={turnId:String(req.turnId),text:String(req.text),status:"running",at};
+      const conversation=summary((data?.conversation.revision??0)+1,"running");
+      const nextLaunch={...launch,resume:!!data,sessionCostUsd:data?.sessionCostUsd??0};
+      data={conversation,turns:[...(data?.turns??[]),turn],contextHistory:[],work:[],targets:["writer"],sessionId,cwd,policyHash:launch.policyHash,sessionCostUsd:nextLaunch.sessionCostUsd,stale:false};
+      return ok({conversation,turn,launch:nextLaunch,repeated:false});
+    }
+    if(req.action==="settle"){
+      if(failSettle)return {kind:"not_configured"};
+      const turn=data!.turns.at(-1)!;
+      turn.status=req.status as Turn["status"];turn.reply=String(req.reply??"");
+      data!.conversation=summary(data!.conversation.revision+1,turn.status==="interrupted"?"interrupted":"idle");
+      if(typeof req.sessionCostUsd==="number")data!.sessionCostUsd=req.sessionCostUsd;
+      return ok({conversation:data!.conversation,turn});
+    }
+    if(req.action==="list")return ok({conversations:data?[data.conversation]:[],contexts:[]});
+    if(req.action==="board"||req.action==="assign")return ok({conversation:data?.conversation,work:[]});
+    if(req.action==="rename"||req.action==="archive"||req.action==="refresh")return ok({conversation:{...data?.conversation,title:req.title??"Synthetic",archived:req.archived??false}});
+    return {kind:"not_configured"};
+  });
+  let manager!:ChatManager;
+  const runtime=new AssistantConversationRuntime({leadsRoot:root,run,holder:async()=>held,isLive:key=>manager.isLive(key),attached:key=>(manager.sessionOf(key)?.listenerCount??0)>0});
+  manager=new ChatManager({...fake.deps,assistantConversations:runtime});
+  cleanup.push(()=>{manager.killAll();rmSync(fake.cwd,{recursive:true,force:true});rmSync(root,{recursive:true,force:true,maxRetries:4,retryDelay:50});});
+  const app=new Hono();
+  installAssistantConversations({conversations:runtime,manager});
+  installChatRuntime({isLive:key=>manager.isLive(key),endTask:(key,reason)=>manager.endTask(key,reason),originAllows:()=>true});
+  let ws:WSEvents|undefined;
+  const upgrade=(factory:(c:Context)=>WSEvents|Promise<WSEvents>)=>async(c:Context)=>{ws=await factory(c);return c.json({upgraded:true});};
+  registerAssistantChatRoutes(app,{honoHost:"127.0.0.1",leadsRoot:root,leadwrightCheckoutRoot:undefined,operatorGuard:async(_c,next)=>next()},upgrade as never);
+  const post=(body:unknown,suffix="")=>app.request("/api/org/assistant-chats"+suffix,{method:"POST",headers,body:JSON.stringify(body)});
+  return {id,root,cwd,fake,manager,runtime,scope,summary,launch,app,post,requestLog,read:()=>data,setData:(value:ConversationRead)=>{data=value},setHeld:(value:boolean)=>{held=value},failSettle:(value:boolean)=>{failSettle=value},ws:()=>ws};
+}
+
+// @covers FR-01.88
+describe("scoped conversation routes and managed chat with a deterministic CLI and child",()=>{
+  it("admits one turn, rejects duplicate text changes, keeps a verified warm child, and never creates a task",async()=>{
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope);
+    expect(f.runtime.has(key)).toBe(true);expect(f.runtime.history(key).items).toEqual([]);
+    expect(f.runtime.verifyCwd(f.launch)).toBe(true);expect(f.runtime.verifyCwd({...f.launch,cwd:f.root})).toBe(false);
+    const token=f.runtime.token(key),att=await f.manager.attachWhenReady(key,()=>undefined);
+    const turn=randomUUID(), send=(clientId:string,text:string)=>f.manager.handle(key,{type:"send",clientId,text},att.session);
+    expect(await send(turn,"Synthetic question")).toBeNull();
+    expect(f.fake.children).toHaveLength(1);
+    expect(f.fake.calls[0].argv).toContain("--strict-mcp-config");
+    expect(f.fake.calls[0].argv).not.toContain("--add-dir");
+    expect((await send(randomUUID(),"Competing turn"))?.code).toBe("turn_running");
+    expect((await send(turn,"Changed question"))?.code).toBe("invalid_frame");
+    expect(await send(turn,"Synthetic question")).toBeNull();
+    expect(await f.runtime.bind(f.id,f.scope)).toBe(key);expect(f.runtime.token(key)).toBe(token);
+    await expect(f.runtime.bind(f.id,{assistantId:"writer"})).rejects.toMatchObject({code:"invalid_frame"});
+    f.fake.children[0].line(initLine({session_id:f.launch.sessionId,permissionMode:"dontAsk"}));
+    f.fake.children[0].line(resultLine({result:"First answer",total_cost_usd:0.03}));
+    await expect.poll(()=>att.session.meta().status).toBe("idle");
+    expect(f.read()?.turns[0]).toMatchObject({turnId:turn,status:"completed",reply:"First answer"});
+    expect(await send(randomUUID(),"Follow-up")).toBeNull();
+    expect(f.fake.children).toHaveLength(1);
+    f.fake.children[0].line(resultLine({result:"Second answer",total_cost_usd:0.07}));
+    await expect.poll(()=>att.session.meta().status).toBe("idle");
+    expect(f.runtime.history(key).items).toHaveLength(4);
+    expect((await f.post({action:"read",conversationId:f.id})).status).toBe(200);
+    expect(await (await f.post({action:"list"})).json()).toMatchObject({conversations:[{conversationId:f.id}]});
+    expect((await f.post({action:"board"})).status).toBe(200);
+    expect((await f.post({action:"assign",conversationId:f.id,requestId:randomUUID(),revision:4,target:"writer",brief:"Explicit work"})).status).toBe(200);
+    expect((await f.post({action:"archive",conversationId:f.id,revision:4,archived:true})).status).toBe(200);
+    expect(f.manager.isLive(key)).toBe(false);expect(f.fake.tasks.size).toBe(1);expect(f.fake.launched).toEqual([]);att();
+  });
+  it("refuses failed authority, protects interrupted receipts and bounds history pages",async()=>{
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope);
+    await expect(f.runtime.bind(randomUUID(),{assistantId:"absent"})).rejects.toMatchObject({code:"assistant_task"});
+    await expect(f.runtime.begin(key,randomUUID(),"/wrong")).rejects.toMatchObject({code:"invalid_frame"});
+    await expect(f.runtime.begin(key,"bad","question")).rejects.toMatchObject({code:"invalid_frame"});
+    const turnId=randomUUID();
+    const launch=await f.runtime.begin(key,turnId,"Question");expect(launch?.sessionId).toBe(f.launch.sessionId);
+    expect(await f.runtime.settle(key,{status:"completed",reply:"Answer",costUsd:null,sessionCostUsd:0.01})).toBe(true);
+    expect(await f.runtime.begin(key,turnId,"Question")).toBeNull();
+    f.setHeld(true);await expect(f.runtime.begin(key,randomUUID(),"new")).rejects.toMatchObject({code:"session_maybe_live_elsewhere"});f.setHeld(false);
+    f.setData({...f.read()!,stale:true});await expect(f.runtime.begin(key,randomUUID(),"new")).rejects.toMatchObject({code:"session_ended"});
+    f.setData({...f.read()!,stale:false,conversation:f.summary(5,"running"),turns:[{turnId:randomUUID(),status:"running",text:"Pending",at}]});
+    expect(await f.runtime.recover(f.id,4)).toBeNull();
+    expect((await f.post({revision:5},`/${f.id}/recover`)).status).toBe(200);
+    const turns=Array.from({length:35},()=>({turnId:randomUUID(),status:"completed" as const,text:"Synthetic",at,reply:"x".repeat(100000)}));
+    f.setData({...f.read()!,conversation:f.summary(8),turns});
+    await f.runtime.bind(f.id,f.scope);
+    const page=f.runtime.history(key);expect(page.older).toBeDefined();
+    expect((await f.post({before:page.older!.before,token:"b".repeat(64)},`/${f.id}/older`)).status).toBe(409);
+    expect((await f.post(page.older,`/${f.id}/older`)).status).toBe(200);
+    expect((await f.post({before:0,token:"x"},`/${f.id}/older`)).status).toBe(400);
+    expect((await f.post({action:"begin",conversationId:f.id})).status).toBe(400);
+    expect((await f.app.request(`/api/org/assistant-chats/${f.id}/ws?assistantId=designer`,{headers})).status).toBe(200);
+    expect(f.ws()).toBeDefined();
+    expect((await f.app.request(`/api/org/assistant-chats/${f.id}/ws?assistantId=designer&contextRevision=5`,{headers})).status).toBe(400);
+    expect((await f.app.request(`/api/org/assistant-chats/${f.id}/ws?assistantId=writer`,{headers})).status).toBe(409);
+  });
+  it("settles a cancelled or refused spawn as interrupted and leaves recovery possible",async()=>{
+    const f=fixture(),key=await f.runtime.bind(f.id,f.scope),att=await f.manager.attachWhenReady(key,()=>undefined);
+    f.fake.state.trusted=false;
+    expect((await f.manager.handle(key,{type:"send",text:"No access",clientId:randomUUID()},att.session))?.code).toBe("folder_not_trusted");
+    await expect.poll(()=>f.read()?.conversation.status).toBe("interrupted");
+    f.fake.state.trusted=true;
+    expect(await f.manager.handle(key,{type:"send",text:"Retry explicitly",clientId:randomUUID()},att.session)).toBeNull();
+    f.failSettle(true);f.fake.children[0].emitExit(1);
+    await expect.poll(()=>att.session.meta().status).toBe("idle");
+    expect(f.read()?.conversation.status).toBe("running");
+    f.failSettle(false);expect(await f.runtime.recover(f.id,f.read()!.conversation.revision)).not.toBeNull();att();
+  });
+});

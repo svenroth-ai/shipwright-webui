@@ -3,6 +3,8 @@
  * (campaign shadow-proposals-webui, W4). Only this line goes to the decisions log; the
  * original wording is not kept and quotes are never copied. Plain text only.
  */
+import { useQuery } from "@tanstack/react-query";
+import { assistantChatKey, listAssistantChats } from "../../lib/assistantChatApi";
 import { useEffect, useRef } from "react";
 
 import { normalizeLine } from "../../lib/orgProposedGrammar";
@@ -11,6 +13,7 @@ import { LearningLabelView } from "./LearningLabelView";
 
 export function DecisionLineEditor({
   rowKey,
+  leadId,
   value,
   original,
   disabled,
@@ -22,6 +25,7 @@ export function DecisionLineEditor({
   onCancel,
 }: {
   rowKey: string;
+  leadId?: string;
   value: string;
   /** The line as the lead proposed it, for "Use the original". */
   original: string;
@@ -41,12 +45,25 @@ export function DecisionLineEditor({
     ? /^learning \([^()]*\): /i.exec(normalizeLine(original))?.[0] : undefined;
   const prefix = rawPrefix ?? canonicalPrefix ?? "";
   const shownOriginal = rawPrefix ? original.slice(rawPrefix.length) : canonicalPrefix && originalLabel?.ok ? originalLabel.label.rule : original;
-  const shownValue = value === original ? shownOriginal : prefix && value.startsWith(prefix) ? value.slice(prefix.length) : value;
+  const selected = learning ? parseLearningLabel(normalizeLine(value)) : undefined;
+  const selectedLabel = selected?.ok ? selected.label : undefined;
+  const activePrefix = selected?.ok && selected.labelled ? /^learning\s+\([^()]*\):\s+/i.exec(value)?.[0] ?? prefix : prefix;
+  const shownValue = value === original ? shownOriginal : activePrefix && value.startsWith(activePrefix) ? value.slice(activePrefix.length) : value;
+  const contexts = useQuery({queryKey:[...assistantChatKey,"learning-contexts",leadId],queryFn:()=>listAssistantChats(),enabled:!!leadId&&learning,retry:false});
+  const eligible = contexts.data?.contexts.filter(context=>context.assistantIds.includes(leadId ?? "")) ?? [];
+  const destination = selectedLabel?.context ? `context ${selectedLabel.context.contextId}@${selectedLabel.context.revision}` : selectedLabel?.scope ?? "lead";
+  function changeDestination(next: string) {
+    if (!selectedLabel) return;
+    const reach = next === "lead" ? "this lead" : next === "all" ? "all leads" : next;
+    const pinned = selectedLabel.pinned ? ", pinned" : "";
+    const replaces = selectedLabel.replaces && next === destination ? `, replaces ${selectedLabel.replaces}` : "";
+    onChange(`Learning (${reach}, importance ${selectedLabel.importance}${pinned}${replaces}): ${shownValue}`);
+  }
   const label = !learning ? "Line for the decisions log" : validLearning ? "What should the assistant learn?" : "Repair the learning format";
   const reserved = validLearning && !prefix && /^learning \(/i.test(normalizeLine(shownValue));
   const canSave = !disabled && !reserved && normalizeLine(shownValue) !== "";
   function changeWords(words: string) {
-    onChange(words === shownOriginal ? original : prefix + words);
+    onChange(words === shownOriginal && activePrefix === prefix ? original : activePrefix + words);
   }
 
   const id = `org-proposed-edit-${rowKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
@@ -63,7 +80,7 @@ export function DecisionLineEditor({
         id={id}
         value={shownValue}
         rows={4}
-        maxLength={Math.max(0, 2000 - prefix.length)}
+        maxLength={Math.max(0, 2000 - activePrefix.length)}
         disabled={disabled}
         aria-describedby={hintId}
         onChange={(e) => changeWords(e.target.value)}
@@ -74,10 +91,22 @@ export function DecisionLineEditor({
         Write in your own words. Save draft keeps your edits until you reload or close this tab. Save and approve logs your wording.
       </p>
       {reserved && <p role="alert" className="org-meta">Enter the learning in your own words. The scope is shown separately.</p>}
+      {learning && selectedLabel && leadId && (
+        <label className="grid gap-1">
+          <span className="font-semibold">Where should this learning apply?</span>
+          <select className="org-control" value={destination} disabled={disabled} onChange={event=>changeDestination(event.target.value)}>
+            <option value="lead">This assistant's skill</option>
+            <option value="all">Shared profile · all assistants</option>
+            {eligible.map(context=><option key={context.contextId} value={`context ${context.contextId}@${context.revision}`}>{context.name} · {context.assistantIds.length} assistants</option>)}
+            {destination.startsWith("context ") && !eligible.some(context=>destination===`context ${context.contextId}@${context.revision}`) && <option value={destination}>Selected context changed or unavailable</option>}
+          </select>
+          <small>Choose a skill for transferable guidance, a context for product-specific guidance, or the shared profile for all assistants.</small>
+        </label>
+      )}
       {learning && (
         <div className="flex flex-col gap-0.5">
           {!compactLearning && <span className="org-meta">Learning scope and priority</span>}
-          <LearningLabelView compactMeta={compactLearning} line={validLearning ? original : value} testId={`org-decisions-proposed-edit-learning-${rowKey}`} showRule={false} />
+          <LearningLabelView compactMeta={compactLearning} line={validLearning ? value : original} testId={`org-decisions-proposed-edit-learning-${rowKey}`} showRule={false} />
         </div>
       )}
       <div className="flex flex-wrap gap-2">

@@ -13,6 +13,7 @@
   ],
   "commands": {
     "contract": "read, no file touched; contractVersion, secretsContractVersion and this command list, for a caller to check before its first write",
+    "assistant chat --stdin": "operator only; manage scoped conversations and reserve or settle a chat turn",
     "daemon status": "reads whether the configured local organisation daemon is running, stopped or unknown",
     "daemon start --stdin": "operator only; start the configured standalone daemon if confirmed stopped",
     "daemon stop --stdin": "operator only; request cooperative stop of this organisation's managed daemon",
@@ -50,7 +51,7 @@
     "reference read <name> <sha256>": "active task assistant only; read its assigned SKILL.md guidance at the pinned location and version",
     "state update <id> --group shared-skills --if-match <rev> --stdin": "operator only; replace change.sharedSkills with up to eight {name,sha256} references from skill shared. [] removes all",
     "skill refine-focus --stdin": "Operator only. Send focus with text and up to three turns of question and answer. Returns question or draft and costUsd. No write. USD 0.50 estimate cap per call.",
-    "skill creator --stdin": "Operator only. Send creator with action read, turn (revision, message, optional base or source on the first turn), save or discard (revision), or activate (revision, assistantRevision). Use nativeTurn with mode chat for conversation and mode build for explicit synthesis and audit. Use library for personal skill names and reference choices, librarySkill for read-only context. Only confirm a pending chat action at its exact revision. Use restart true only after restartRequired, researchTopic only to confirm the current candidate. Cancel with action cancel and the pre-turn revision. Source binds one assistant and its confirmed learning line/hash references. Activate checks the saved learning-based skill and assigns it to that same assistant. Base is a skill name or approved absolute skill folder. Use documents for names only, or grantDocument with an absolute existing Markdown target and confirm true. Reference append and restore previews use name, mode and revision. Approve the returned token separately. Explicit public research adds one USD 0.50 request. Each explicit turn uses a USD 0.50 estimate cap plus up to USD 0.50 for auditing a ready draft. A verified audit is required for save. Saving creates a separate skill under the managed Organization folder. Discard does not remove saved files.",
+    "skill creator --stdin": "Operator only. Optional creator.draftId scopes an independent draft. Omit it for the original draft. Use listDrafts, setupRead and revision-checked setupSave for inert assistant setup. Send creator with action read, turn (revision, message, optional base or source on the first turn), save or discard (revision), or activate (revision, assistantRevision). Use nativeTurn with mode chat for conversation and mode build for explicit synthesis and audit. Use library for personal skill names and reference choices, librarySkill for read-only context. Only confirm a pending chat action at its exact revision. Use restart true only after restartRequired, researchTopic only to confirm the current candidate. Cancel with action cancel and the pre-turn revision. Source binds one assistant and its confirmed learning line/hash references. Activate checks the saved learning-based skill and assigns it to that same assistant. Base is a skill name or approved absolute skill folder. Use documents for names only, or grantDocument with an absolute existing Markdown target and confirm true. Reference append and restore previews use name, mode and revision. Approve the returned token separately. Explicit public research adds one USD 0.50 request. Each explicit turn uses a USD 0.50 estimate cap plus up to USD 0.50 for auditing a ready draft. A verified audit is required for save. Saving creates a separate skill under the managed Organization folder. Discard does not remove saved files.",
     "step run <name> <input>": "An active proposing or acting task can run a named pure transformation of its own skill on one quoted text argument. No tools or file access.",
     "skill evolve <id> --stdin": "Operator only. Send evolution with action status, prepare (line, hash), activate or rollback (token). The draft and its required prompt audit each use up to USD 0.50 of the assistant's estimated budget. A changed assistant revision invalidates approval to activate a draft. Activation changes the source for all users of this skill.",
     "skill evolve <id> --stdin (consolidation)": "Operator only. Uses skill evolve with consolidation-status, consolidation-prepare, consolidation-activate or consolidation-rollback. Applies audited skill guidance only in managed sessions.",
@@ -74,7 +75,7 @@
     "learning remove <id> --line <n> --if-match <hash>": "operator only; removes that line; a line that changed since it was listed is a conflict carrying the current lines",
     "learning fold <id> --if-match <listHash>": "operator only; every line not folded yet counts as folded from now on (the lines stay in the file; folding them into the skill goes through the skill check); the open learning_fold item is approved",
     "work start <lead> --text <brief> --key <request>": "lead only, start a run and assign its creation step",
-    "work submit <run> --ref <file> [--type <slug>] [--text <check>]": "lead only, submit the checked version",
+    "work submit <run> --ref <file> [--type <slug>] [--text <check>]": "submit the checked plan version or, without a plan, the assignee’s exact chat return using its assignment ID",
     "work delegate <assignee> --key <request> --text <brief> [--id <parent>]": "delegate an assignment through authorised delivery",
     "work update <assignment> <progress|failed|return|note|revise|close> --key <request> --text <text> [--ref <file>]": "advance an assignment; a return names its own file",
     "work show <assistant> --stdin": "operator with --stdin or own assistant session; current work and reviews",
@@ -182,6 +183,10 @@
             "type": "number",
             "const": 1
           },
+          "creatorDraftsVersion": {
+            "type": "number",
+            "const": 1
+          },
           "outputVersion": {
             "type": "number",
             "const": 1
@@ -198,6 +203,10 @@
             "type": "number",
             "const": 1
           },
+          "assistantChatVersion": {
+            "type": "number",
+            "const": 1
+          },
           "commands": {
             "type": "array",
             "items": {
@@ -211,6 +220,1322 @@
           "command",
           "secretsContractVersion",
           "commands"
+        ],
+        "additionalProperties": {}
+      },
+      {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "command": {
+            "type": "string",
+            "const": "assistant chat"
+          },
+          "chat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "outputId": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "markdown"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "outputId",
+                  "name",
+                  "format",
+                  "text",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "work": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "conversationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "parent": {
+                          "type": "string"
+                        },
+                        "owner": {
+                          "type": "string",
+                          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                        },
+                        "assignee": {
+                          "type": "string",
+                          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                        },
+                        "brief": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "proposed",
+                            "refused",
+                            "open",
+                            "working",
+                            "returned",
+                            "closed",
+                            "revoked"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        "itemId": {
+                          "type": "string"
+                        },
+                        "approvedOutputId": {
+                          "type": "string"
+                        },
+                        "proposedOutputId": {
+                          "type": "string"
+                        },
+                        "outputId": {
+                          "type": "string"
+                        },
+                        "taskId": {
+                          "type": "string"
+                        },
+                        "progress": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "conversationId",
+                        "requestId",
+                        "id",
+                        "owner",
+                        "assignee",
+                        "brief",
+                        "status",
+                        "at",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "work"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "conversation": {
+                    "type": "object",
+                    "properties": {
+                      "conversationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "assistantId": {
+                        "type": "string",
+                        "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                      },
+                      "contextId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "contextRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\p{Cc}]+$"
+                      },
+                      "archived": {
+                        "type": "boolean"
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "idle",
+                          "running",
+                          "interrupted"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "conversationId",
+                      "revision",
+                      "assistantId",
+                      "title",
+                      "archived",
+                      "updatedAt",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "work": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "conversationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "parent": {
+                          "type": "string"
+                        },
+                        "owner": {
+                          "type": "string",
+                          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                        },
+                        "assignee": {
+                          "type": "string",
+                          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                        },
+                        "brief": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "proposed",
+                            "refused",
+                            "open",
+                            "working",
+                            "returned",
+                            "closed",
+                            "revoked"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        "itemId": {
+                          "type": "string"
+                        },
+                        "approvedOutputId": {
+                          "type": "string"
+                        },
+                        "proposedOutputId": {
+                          "type": "string"
+                        },
+                        "outputId": {
+                          "type": "string"
+                        },
+                        "taskId": {
+                          "type": "string"
+                        },
+                        "progress": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "conversationId",
+                        "requestId",
+                        "id",
+                        "owner",
+                        "assignee",
+                        "brief",
+                        "status",
+                        "at",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "conversation",
+                  "work"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "conversations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "conversationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "assistantId": {
+                          "type": "string",
+                          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                        },
+                        "contextId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "contextRevision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^[^\\p{Cc}]+$"
+                        },
+                        "archived": {
+                          "type": "boolean"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "idle",
+                            "running",
+                            "interrupted"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "conversationId",
+                        "revision",
+                        "assistantId",
+                        "title",
+                        "archived",
+                        "updatedAt",
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "contexts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "contextId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^[^\\p{Cc}]+$"
+                        },
+                        "brief": {
+                          "type": "string",
+                          "maxLength": 6000
+                        },
+                        "assistantIds": {
+                          "minItems": 1,
+                          "maxItems": 64,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                          }
+                        },
+                        "references": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 240,
+                            "pattern": "^(?:[\\p{L}\\p{N}_ -]+\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
+                          }
+                        },
+                        "learnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "decisionId": {
+                                "type": "string"
+                              },
+                              "assistantId": {
+                                "type": "string",
+                                "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1200
+                              }
+                            },
+                            "required": [
+                              "decisionId",
+                              "assistantId",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "contextId",
+                        "revision",
+                        "name",
+                        "brief",
+                        "assistantIds",
+                        "references"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "conversations",
+                  "contexts"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "conversation": {
+                    "type": "object",
+                    "properties": {
+                      "conversationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "assistantId": {
+                        "type": "string",
+                        "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                      },
+                      "contextId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "contextRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\p{Cc}]+$"
+                      },
+                      "archived": {
+                        "type": "boolean"
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "idle",
+                          "running",
+                          "interrupted"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "conversationId",
+                      "revision",
+                      "assistantId",
+                      "title",
+                      "archived",
+                      "updatedAt",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                  },
+                  "sessionCostUsd": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "policyHash": {
+                    "type": "string"
+                  },
+                  "turns": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "turnId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32000
+                        },
+                        "contextRevision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "running",
+                            "completed",
+                            "interrupted"
+                          ]
+                        },
+                        "reply": {
+                          "type": "string",
+                          "maxLength": 200000
+                        }
+                      },
+                      "required": [
+                        "turnId",
+                        "text",
+                        "at",
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "stale": {
+                    "type": "boolean"
+                  },
+                  "context": {
+                    "type": "object",
+                    "properties": {
+                      "contextId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\p{Cc}]+$"
+                      },
+                      "brief": {
+                        "type": "string",
+                        "maxLength": 6000
+                      },
+                      "assistantIds": {
+                        "minItems": 1,
+                        "maxItems": 64,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                        }
+                      },
+                      "references": {
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 240,
+                          "pattern": "^(?:[\\p{L}\\p{N}_ -]+\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
+                        }
+                      },
+                      "learnings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "decisionId": {
+                              "type": "string"
+                            },
+                            "assistantId": {
+                              "type": "string",
+                              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1200
+                            }
+                          },
+                          "required": [
+                            "decisionId",
+                            "assistantId",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "contextId",
+                      "revision",
+                      "name",
+                      "brief",
+                      "assistantIds",
+                      "references"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "contextHistory": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "contextId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^[^\\p{Cc}]+$"
+                        },
+                        "brief": {
+                          "type": "string",
+                          "maxLength": 6000
+                        },
+                        "assistantIds": {
+                          "minItems": 1,
+                          "maxItems": 64,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                          }
+                        },
+                        "references": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 240,
+                            "pattern": "^(?:[\\p{L}\\p{N}_ -]+\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
+                          }
+                        },
+                        "learnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "decisionId": {
+                                "type": "string"
+                              },
+                              "assistantId": {
+                                "type": "string",
+                                "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1200
+                              }
+                            },
+                            "required": [
+                              "decisionId",
+                              "assistantId",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "contextId",
+                        "revision",
+                        "name",
+                        "brief",
+                        "assistantIds",
+                        "references"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "work": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "conversationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "requestId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "parent": {
+                          "type": "string"
+                        },
+                        "owner": {
+                          "type": "string",
+                          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                        },
+                        "assignee": {
+                          "type": "string",
+                          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                        },
+                        "brief": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "proposed",
+                            "refused",
+                            "open",
+                            "working",
+                            "returned",
+                            "closed",
+                            "revoked"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        "itemId": {
+                          "type": "string"
+                        },
+                        "approvedOutputId": {
+                          "type": "string"
+                        },
+                        "proposedOutputId": {
+                          "type": "string"
+                        },
+                        "outputId": {
+                          "type": "string"
+                        },
+                        "taskId": {
+                          "type": "string"
+                        },
+                        "progress": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "conversationId",
+                        "requestId",
+                        "id",
+                        "owner",
+                        "assignee",
+                        "brief",
+                        "status",
+                        "at",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "targets": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                    }
+                  }
+                },
+                "required": [
+                  "conversation",
+                  "sessionId",
+                  "cwd",
+                  "policyHash",
+                  "turns",
+                  "stale",
+                  "contextHistory",
+                  "work",
+                  "targets"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "conversation": {
+                    "type": "object",
+                    "properties": {
+                      "conversationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "assistantId": {
+                        "type": "string",
+                        "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                      },
+                      "contextId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "contextRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\p{Cc}]+$"
+                      },
+                      "archived": {
+                        "type": "boolean"
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "idle",
+                          "running",
+                          "interrupted"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "conversationId",
+                      "revision",
+                      "assistantId",
+                      "title",
+                      "archived",
+                      "updatedAt",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "turn": {
+                    "type": "object",
+                    "properties": {
+                      "turnId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32000
+                      },
+                      "contextRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "running",
+                          "completed",
+                          "interrupted"
+                        ]
+                      },
+                      "reply": {
+                        "type": "string",
+                        "maxLength": 200000
+                      }
+                    },
+                    "required": [
+                      "turnId",
+                      "text",
+                      "at",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "repeated": {
+                    "type": "boolean"
+                  },
+                  "launch": {
+                    "type": "object",
+                    "properties": {
+                      "sessionId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "sessionCostUsd": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "policyHash": {
+                        "type": "string"
+                      },
+                      "resume": {
+                        "type": "boolean"
+                      },
+                      "cwd": {
+                        "type": "string"
+                      },
+                      "model": {
+                        "type": "string"
+                      },
+                      "appendSystemPrompt": {
+                        "type": "string"
+                      },
+                      "tools": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "maxUsd": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "missingReferences": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 240,
+                          "pattern": "^(?:[\\p{L}\\p{N}_ -]+\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
+                        }
+                      }
+                    },
+                    "required": [
+                      "sessionId",
+                      "policyHash",
+                      "resume",
+                      "cwd",
+                      "model",
+                      "appendSystemPrompt",
+                      "tools",
+                      "maxUsd",
+                      "missingReferences"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "conversation",
+                  "turn",
+                  "repeated"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "conversation": {
+                    "type": "object",
+                    "properties": {
+                      "conversationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "assistantId": {
+                        "type": "string",
+                        "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                      },
+                      "contextId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "contextRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\p{Cc}]+$"
+                      },
+                      "archived": {
+                        "type": "boolean"
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "idle",
+                          "running",
+                          "interrupted"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "conversationId",
+                      "revision",
+                      "assistantId",
+                      "title",
+                      "archived",
+                      "updatedAt",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "turn": {
+                    "type": "object",
+                    "properties": {
+                      "turnId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32000
+                      },
+                      "contextRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "running",
+                          "completed",
+                          "interrupted"
+                        ]
+                      },
+                      "reply": {
+                        "type": "string",
+                        "maxLength": 200000
+                      }
+                    },
+                    "required": [
+                      "turnId",
+                      "text",
+                      "at",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "conversation",
+                  "turn"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "conversation": {
+                    "type": "object",
+                    "properties": {
+                      "conversationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "assistantId": {
+                        "type": "string",
+                        "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                      },
+                      "contextId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "contextRevision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\p{Cc}]+$"
+                      },
+                      "archived": {
+                        "type": "boolean"
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "idle",
+                          "running",
+                          "interrupted"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "conversationId",
+                      "revision",
+                      "assistantId",
+                      "title",
+                      "archived",
+                      "updatedAt",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "conversation"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "context": {
+                    "type": "object",
+                    "properties": {
+                      "contextId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\p{Cc}]+$"
+                      },
+                      "brief": {
+                        "type": "string",
+                        "maxLength": 6000
+                      },
+                      "assistantIds": {
+                        "minItems": 1,
+                        "maxItems": 64,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                        }
+                      },
+                      "references": {
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 240,
+                          "pattern": "^(?:[\\p{L}\\p{N}_ -]+\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
+                        }
+                      },
+                      "learnings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "decisionId": {
+                              "type": "string"
+                            },
+                            "assistantId": {
+                              "type": "string",
+                              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1200
+                            }
+                          },
+                          "required": [
+                            "decisionId",
+                            "assistantId",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "contextId",
+                      "revision",
+                      "name",
+                      "brief",
+                      "assistantIds",
+                      "references"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "context"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "contractVersion",
+          "ok",
+          "command",
+          "chat"
         ],
         "additionalProperties": {}
       },
@@ -2784,6 +4109,189 @@
               {
                 "type": "object",
                 "properties": {
+                  "sourceDrafts": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "drafts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "draftId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "setupRevision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "workspaceId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "savedSkill": {
+                          "type": "string"
+                        },
+                        "sourceAssistantId": {
+                          "type": "string"
+                        },
+                        "learningCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "draftId",
+                        "revision",
+                        "setupRevision",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "sourceDrafts",
+                  "drafts"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "draftId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                  },
+                  "setupRevision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "setup": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "id": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "purpose": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "context": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "permissions": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "observation": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "outputName": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "approver": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "reportsTo": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "skill": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "stage": {
+                            "type": "string",
+                            "enum": [
+                              "watches",
+                              "proposes",
+                              "acts"
+                            ]
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "assistant",
+                              "watcher",
+                              "skill",
+                              "improve",
+                              "learnings"
+                            ]
+                          },
+                          "contextId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                          },
+                          "contextRevision": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "wizard": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "draftId",
+                  "setupRevision",
+                  "setup"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
                   "steps": {
                     "maxItems": 8,
                     "type": "array",
@@ -4656,6 +6164,46 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "contextReviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "decisionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "learningDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "contextId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1200
+                }
+              },
+              "required": [
+                "decisionId",
+                "learningDigest",
+                "contextId",
+                "revision",
+                "text"
+              ],
+              "additionalProperties": false
+            }
           },
           "changed": {
             "type": "boolean"

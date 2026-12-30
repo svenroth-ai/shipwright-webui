@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatItem } from "../../types/chatWire";
 
-const auto = vi.hoisted(() => ({ toEnd: vi.fn() }));
+const auto = vi.hoisted(() => ({ toEnd: vi.fn(), detach: vi.fn() }));
 // A new function on every render, as the real hook returns one.
-vi.mock("../../hooks/useAutoScroll", () => ({ useAutoScroll: () => ({ isAtBottom: true, scrollToBottom: () => auto.toEnd(), detach: () => undefined }) }));
+vi.mock("../../hooks/useAutoScroll", () => ({ useAutoScroll: () => ({ isAtBottom: true, scrollToBottom: () => auto.toEnd(), detach: auto.detach }) }));
 
 import { ChatFeed } from "./ChatFeed";
 
@@ -30,9 +30,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
   observers.length = 0;
   auto.toEnd.mockClear();
+  auto.detach.mockClear();
+  sessionStorage.removeItem("assistant-chat-scroll:test-conversation");
+  vi.restoreAllMocks();
 });
 
 describe("ChatFeed following the end", () => {
+  it("restores only the saved conversation position after its messages return", () => {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+    sessionStorage.setItem("assistant-chat-scroll:test-conversation", JSON.stringify({atEnd: false, anchor: null, offset: 0, top: 42}));
+    const view = render(<ChatFeed items={[]} running={false} ready={false} active conversationScrollKey="test-conversation" previews={previews} onAnswer={noop} onPlan={noop} />);
+    expect(auto.detach).not.toHaveBeenCalled();
+    view.rerender(<ChatFeed items={text("restored conversation")} running={false} ready active conversationScrollKey="test-conversation" previews={previews} onAnswer={noop} onPlan={noop} />);
+    expect(auto.detach).toHaveBeenCalledOnce();
+    expect(view.getByTestId("chat-feed").scrollTop).toBe(42);
+    view.unmount();
+    auto.detach.mockClear();
+    render(<ChatFeed items={text("another conversation")} running={false} ready active conversationScrollKey="other" previews={previews} onAnswer={noop} onPlan={noop} />);
+    expect(auto.detach).not.toHaveBeenCalled();
+  });
   // @covers FR-01.86
   it("goes to the end when the conversation loses height (the phone keyboard), while it is active", () => {
     vi.stubGlobal("ResizeObserver", FakeObserver);
