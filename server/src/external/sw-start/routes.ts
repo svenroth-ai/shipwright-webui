@@ -7,7 +7,7 @@
  * POST .../sw-changes/preview gives the command as text; it runs nothing.
  * POST .../sw-changes/:changeId/continue is "Resume" on its task page,
  * POST .../sw-changes/:changeId/stop its "Stop run".
- * Every one of them sits behind the operator-route guard and is refused when no
+ * Start, continue and stop sit behind the operator-route guard and are refused when no
  * guard is wired.
  */
 import { Hono, type Context, type MiddlewareHandler } from "hono";
@@ -49,7 +49,7 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
   const guard: MiddlewareHandler = async (c, next) =>
     deps.operatorGuard ? deps.operatorGuard(c, next) : c.json({ error: "operator_route_unavailable" }, 503);
 
-  app.post("/api/external/projects/:id/sw-changes/preview", guard, async (c) => {
+  app.post("/api/external/projects/:id/sw-changes/preview", async (c) => {
     const project = deps.getProjectById?.(c.req.param("id"));
     if (!project?.path || !isSwProject(project)) return c.json({ error: "Not a Shipwright 2.0 project" }, 404);
     return c.json({ command: swStartPreview(await c.req.json().catch(() => null)) });

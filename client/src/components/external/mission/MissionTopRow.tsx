@@ -258,7 +258,7 @@ export function MissionTopRow({ task, modelName }: Props) {
       )}
 
       {ctaError && (
-        <span role="alert" className="absolute z-10 right-6 top-full mt-1 rounded bg-[var(--color-error,#DC2626)]/10 px-2 py-0.5 text-[12px]" style={{ color: "var(--color-error, #DC2626)" }} data-testid="task-detail-cta-error">
+        <span role="alert" className={`absolute z-10 right-6 top-full mt-1 rounded px-2 py-0.5 text-[12px] ${readOnly ? "w-max max-w-[min(32rem,calc(100%-3rem))] bg-white shadow" : "bg-[var(--color-error,#DC2626)]/10"}`} style={{ color: "var(--color-error, #DC2626)" }} data-testid="task-detail-cta-error">
           {ctaError}
         </span>
       )}

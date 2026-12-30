@@ -28,7 +28,7 @@ const STATUS = {
       delivery: { status: "delivered", date: "2026-12-20T10:00:00+01:00", revision: "abc1234def" },
     }),
     change("building-the-test-view"),
-    change("needs-an-answer", { next_step: "clarify" }),
+    change("needs-an-answer", { next_step: "clarify", question: { question: "Which way?", answer_kind: "decision" } }),
     change("blocked-by-a-check", { next_step: "stop", stop: "Review rejected", reason: "Review rejected" }),
   ],
   campaigns: [
@@ -75,8 +75,9 @@ test.describe("Board of a Shipwright 2.0 project", () => {
     await expect(card("blocked-by-a-check").getByRole("button")).toHaveCount(0);
 
     await card("building-the-test-view").click();
-    await expect(page).toHaveURL(new RegExp(`projectId=${projectId}`));
-    await expect(page).not.toHaveURL(/\/tasks\//);
+    // A 2.0 card opens the change's task page.
+    await expect(page).toHaveURL(new RegExp(`/tasks/sw:${projectId}:building-the-test-view$`));
+    await page.goto(`/?view=board&projectId=${projectId}`);
 
     const lane = page.getByTestId("task-board-campaigns-lane");
     await expect(lane).toContainText("first-campaign");

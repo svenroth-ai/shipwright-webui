@@ -1,4 +1,6 @@
 /** "New change" of a Shipwright 2.0 project: the server runs `sw start` and `sw loop`. */
+import { swRefusalWords } from "./swRefusal";
+
 export interface SwBoardFields {
   priority?: "P0" | "P1" | "P2" | "P3";
   domain?: string;
@@ -24,6 +26,12 @@ export class SwStartError extends Error {
   }
 }
 
+interface Refusal { error?: string; reason?: string }
+
+/** The server's sentence; the guard's code is put in words. */
+const saidBy = (res: Response, answer: Refusal | null): string =>
+  swRefusalWords(answer?.error, answer?.reason) ?? answer?.error ?? `HTTP ${res.status}`;
+
 const changesUrl = (projectId: string) => `/api/external/projects/${encodeURIComponent(projectId)}/sw-changes`;
 
 async function postStart(projectId: string, body: SwStartBody | { draftTaskId: string }): Promise<{ changeId: string; taskId: string }> {
@@ -32,8 +40,8 @@ async function postStart(projectId: string, body: SwStartBody | { draftTaskId: s
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const answer = (await res.json().catch(() => null)) as { changeId?: string; taskId?: string; error?: string } | null;
-  if (!res.ok || !answer?.taskId || !answer.changeId) throw new SwStartError(answer?.error ?? `HTTP ${res.status}`, answer?.taskId);
+  const answer = (await res.json().catch(() => null)) as (Refusal & { changeId?: string; taskId?: string }) | null;
+  if (!res.ok || !answer?.taskId || !answer.changeId) throw new SwStartError(saidBy(res, answer), answer?.taskId);
   return { changeId: answer.changeId, taskId: answer.taskId };
 }
 
@@ -60,8 +68,7 @@ export async function continueSwChange(projectId: string, changeId: string): Pro
     method: "POST",
   });
   if (res.ok) return;
-  const answer = (await res.json().catch(() => null)) as { error?: string } | null;
-  throw new Error(answer?.error ?? `HTTP ${res.status}`);
+  throw new Error(saidBy(res, (await res.json().catch(() => null)) as Refusal | null));
 }
 
 /** "Stop run": `sw` finishes the current step and holds. Resolves with sw's sentence. */
@@ -69,7 +76,7 @@ export async function stopSwRun(projectId: string, changeId: string): Promise<st
   const res = await fetch(`/api/external/projects/${encodeURIComponent(projectId)}/sw-changes/${encodeURIComponent(changeId)}/stop`, {
     method: "POST",
   });
-  const answer = (await res.json().catch(() => null)) as { message?: string | null; error?: string } | null;
-  if (!res.ok) throw new Error(answer?.error ?? `HTTP ${res.status}`);
+  const answer = (await res.json().catch(() => null)) as (Refusal & { message?: string | null }) | null;
+  if (!res.ok) throw new Error(saidBy(res, answer));
   return answer?.message ?? "The stop is recorded.";
 }
