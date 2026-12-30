@@ -25,7 +25,7 @@ import type { SwRecordContext } from "../lib/swMissionRecord";
 /** 10 s — fast enough that Finalize lands without a manual refresh, cheap enough to poll. */
 export const MISSION_CONTEXT_POLL_MS = 10_000;
 
-const contextKey = (taskId: string | null | undefined) =>
+export const contextKey = (taskId: string | null | undefined) =>
   ["mission-context", taskId ?? "__none__"] as const;
 
 const documentKey = (taskId: string | null | undefined, documentId: string | null | undefined) =>

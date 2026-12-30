@@ -1,0 +1,1 @@
+A Shipwright 2.0 confirmation is approved only where its proposal is shown: the Inbox row, its three-dot menu and its swipe now offer Review, which opens the details. A stop that only needs resuming offers Resume in the row, the menu, the swipe and the details.

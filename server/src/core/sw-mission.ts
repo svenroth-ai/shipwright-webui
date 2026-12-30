@@ -6,7 +6,7 @@
  * not say stays in the view's own empty state.
  */
 
-import type { ArtifactDescriptor, MissionContext, ReviewRow } from "./mission-context/types.js";
+import type { ArtifactDescriptor, MissionContext } from "./mission-context/types.js";
 import type { SwChangeDetail, SwChangeSnapshot, SwStep } from "./sw-change-reader.js";
 import { swReviewRows, text } from "./sw-review-rows.js";
 
@@ -146,7 +146,8 @@ function commitArtifact(change: SwChangeDetail): ArtifactDescriptor | null {
       commit: text(delivery.revision) || null,
       message: text(change.intent) || null,
       prNumber: Number.isFinite(pr) ? pr : null,
-      prUrl: null,
+      // The existing link; anything but a web address is not offered as one.
+      prUrl: /^https?:\/\//.test(text(delivery.pull_request_url)) ? text(delivery.pull_request_url) : null,
       merge: "merged",
     },
   };
@@ -188,13 +189,14 @@ function closingCards(change: SwChangeDetail, commit: ArtifactDescriptor | null)
 function outcomeOf(change: SwChangeDetail): string {
   if (change.delivery?.status === "delivered") return "Completed run";
   if (change.next_step === "stop") return "Stopped";
-  return "In progress";
+  return change.run_active === false ? "Idle" : "In progress";
 }
 
 export function buildSwMissionContext(
   changeId: string,
   snapshot: SwChangeSnapshot,
   spec: { available: boolean; error?: string },
+  lastRun: string | null = null,
 ): SwMissionContext {
   const change = snapshot.change;
   const base = { schemaVersion: 1 as const, scenario: "iterate" as const, missionTabVisible: true, runId: null, tests: null };
@@ -248,19 +250,21 @@ export function buildSwMissionContext(
   const lastReview = [...cards].reverse().find((c) => c.kind === "review");
   if (lastReview && reviews.length) lastReview.artifact = "review";
   if (snapshot.error) cards.push({ kind: "note", text: `The last read failed: ${snapshot.error}`, commands: [] });
+  if (lastRun) cards.push({ kind: "note", text: lastRun, commands: [] });
   const start = change.steps?.find((s) => s.time)?.time;
 
+  const outcome = outcomeOf(change);
   return {
     ...base,
-    runLive: outcomeOf(change) === "In progress",
+    runLive: outcome === "In progress",
     servesFrId: requirementIds(change)[0] ?? null,
-    sourceRev: `sw:${changeId}:${change.steps?.length ?? 0}:${change.next_step ?? ""}`,
+    sourceRev: `sw:${changeId}:${change.steps?.length ?? 0}:${change.next_step ?? ""}:${outcome}:${lastRun ?? ""}`,
     artifacts,
     record: {
       pending: false,
       summary: text(change.intent) || changeId,
       stage: swStage(change),
-      feed: { outcome: outcomeOf(change), cards, ...(start ? { sessionStartTimestamp: start } : {}) },
+      feed: { outcome, cards, ...(start ? { sessionStartTimestamp: start } : {}) },
     },
   };
 }

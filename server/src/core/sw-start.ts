@@ -1,0 +1,106 @@
+/*
+ * sw-start.ts — "New change" of a Shipwright 2.0 project: `sw start` in the
+ * project folder, then `sw loop` in the new worktree (core/sw-runner.ts).
+ * A refusal of `sw` comes back in its own words and nothing is retried.
+ */
+import path from "node:path";
+
+import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
+import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
+import { createSwStartRun, type SwStartRun } from "./sw-runner.js";
+import { runSw } from "./sw-status-reader.js";
+
+export const SW_INTENT_MAX_CHARS = 8_000;
+const SLUG_MAX_CHARS = 60;
+
+export interface SwStartRequest {
+  title: string;
+  description: string;
+  client: "claude" | "codex";
+  mode: "autonomous" | "guided";
+}
+
+export function parseSwStartRequest(body: unknown): SwStartRequest | null {
+  const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+  const { title, description = "", client, mode } = b;
+  if (typeof title !== "string" || !title.trim() || typeof description !== "string") return null;
+  if (client !== "claude" && client !== "codex") return null;
+  if (mode !== "autonomous" && mode !== "guided") return null;
+  if (title.length + description.length > SW_INTENT_MAX_CHARS) return null;
+  return { title: title.trim(), description: description.trim(), client, mode };
+}
+
+/** The record ID of a title; empty when the title has no letter or digit. */
+export function swChangeId(title: string): string {
+  const ascii = title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return ascii.replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, SLUG_MAX_CHARS).replace(/-+$/, "");
+}
+
+/** The sentence given to `sw start`, after `--` so that a leading dash is not read as an option. */
+export function swIntent({ title, description }: SwStartRequest): string {
+  return description ? `${title}\n\n${description}` : title;
+}
+
+/** The change exists, but its run did not start or ended at once. */
+export class SwRunFailed extends Error {}
+
+/** `sw start` was cut off: a branch or working copy may exist, so this is not a refusal. */
+export class SwStartUnknown extends Error {}
+
+export const swRunAgain = (changeId: string): string => `Run it again in its working copy with: python -m sw loop ${changeId}`;
+
+export interface SwStartDeps {
+  spawn?: CliChildSpawnFn;
+  startRun?: SwStartRun;
+  now?: () => number;
+}
+
+/** Creates the change and starts its loop; `runFolder` holds the runs of this change (core/sw-last-run.ts). */
+export async function startSwChange(
+  projectPath: string,
+  runFolder: string,
+  changeId: string,
+  request: SwStartRequest,
+  deps: SwStartDeps = {},
+): Promise<void> {
+  const spawn = deps.spawn ?? defaultCliChildSpawn;
+  let cutOff = false;
+  const watched: CliChildSpawnFn = async (...args) => {
+    const result = await spawn(...args);
+    cutOff = result.spawnError === "timeout";
+    return result;
+  };
+  try {
+    await runSw(
+      projectPath,
+      ["-m", "sw", "--mode", request.mode, "--client", request.client, "start", changeId, "--", swIntent(request)],
+      "start command",
+      watched,
+      SW_WRITE_TIMEOUT_MS,
+    );
+  } catch (err) {
+    if (!cutOff) throw err;
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new SwStartUnknown(`${reason} It is not known what was recorded; check the change before starting it again.`);
+  }
+  let error: string | null;
+  try {
+    const worktree = await swChangeFolder(projectPath, changeId, spawn);
+    if (worktree === projectPath) throw new Error("Its working copy was not found.");
+    ({ error } = await runSwLoop(worktree, runFolder, changeId, deps));
+  } catch (err) {
+    error = err instanceof Error ? err.message : String(err);
+  }
+  if (error) throw new SwRunFailed(`The change "${changeId}" was created, but its run stopped at once: ${error}\n${swRunAgain(changeId)}`);
+}
+
+/** Starts `sw loop` for a change in its worktree, detached; resolves with why it did not work. */
+export function runSwLoop(worktree: string, runFolder: string, changeId: string, deps: SwStartDeps = {}): Promise<{ error: string | null }> {
+  const stamp = new Date((deps.now ?? Date.now)()).toISOString().replace(/[:.]/g, "-");
+  return (deps.startRun ?? createSwStartRun())({
+    worktree,
+    folder: path.join(runFolder, stamp),
+    command: process.platform === "win32" ? "python" : "python3",
+    args: ["-m", "sw", "loop", changeId],
+  });
+}

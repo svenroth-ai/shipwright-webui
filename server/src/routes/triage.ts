@@ -17,8 +17,8 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 
-import type { ExternalTask } from "../core/sdk-sessions-store.js";
-import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
+import type { ExternalTask, SdkSessionsStore } from "../core/sdk-sessions-store.js";
+import { droppingReminderDue } from "../core/reminder-due-cache.js";
 import type { TriagePromoteResponse } from "../types/triage.js";
 
 import { resolveTriagePath } from "../core/triage-paths.js";
@@ -129,7 +129,7 @@ export interface TriageRoutesDeps {
 
 export function createTriageRoutes(deps: TriageRoutesDeps): Hono {
   const app = triageApp(deps);
-  const writeTriage = deps.runTriageCli ?? runTriageCli;
+  const writeTriage = droppingReminderDue(deps.runTriageCli ?? runTriageCli);
   const writeAvailability = deps.triageWriteAvailability ?? triageWriteAvailability;
   const availabilityTtlMs = deps.triageWriteAvailabilityTtlMs ?? TRIAGE_WRITE_AVAILABILITY_TTL_MS;
   let cachedAvailability: { at: number; value: TriageWriteAvailability } | null = null;

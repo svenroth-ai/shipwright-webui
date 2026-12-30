@@ -1,0 +1,58 @@
+{
+  "unattended": true,
+  "resolved_items": [
+    {
+      "kind": "add",
+      "owner_fr": "FR-01.01",
+      "new_text": "Given a project set to Shipwright 2.0, when a change is shown on the board or its task page, then its short name, last activity, running state and pull request link are those Shipwright 2.0 reports, each where 1.0 shows it, and a change that no run works on does not appear as running",
+      "files": [
+        "server/src/core/sw-board.ts",
+        "server/src/core/sw-mission.ts"
+      ],
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "ac_decisions": [
+    {
+      "ac": "FR-01.01.new",
+      "mode": "auto",
+      "answer": "auto",
+      "kind": "add",
+      "answered_via": "none",
+      "decided_by": "code",
+      "confirmed": false
+    }
+  ],
+  "counts": {
+    "total": 1,
+    "auto": 1,
+    "asked": 0,
+    "exempt": 0,
+    "restore": 0,
+    "unchanged": 0,
+    "answered_inline": 0,
+    "unconfirmed": 0,
+    "exempt_share": 0.0,
+    "restore_share": 0.0
+  },
+  "status": "ok",
+  "ac_mode": {
+    "mode": "auto",
+    "source": "default (unattended)"
+  },
+  "run_id": "iterate-2026-12-30-sw-export-fields",
+  "bind_id": "iterate-2026-12-30-sw-export-fields",
+  "exemption_check": "tested against the current diff (8 file(s), 3 not observable)",
+  "surface": {
+    "observable": true,
+    "files": [
+      "server/src/core/sw-board.test.ts",
+      "server/src/core/sw-board.ts",
+      "server/src/core/sw-change-reader.ts",
+      "server/src/core/sw-mission.test.ts",
+      "server/src/core/sw-mission.ts"
+    ],
+    "ignored": 3
+  }
+}

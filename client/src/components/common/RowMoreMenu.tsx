@@ -22,6 +22,8 @@ export interface RowAction {
   swipeLabel?: string;
   /** Red in the menu: the entry leaves the list. */
   danger?: boolean;
+  /** It opens the entry's details: the menu then drops its general "Open details". */
+  opensDetails?: boolean;
 }
 
 interface Props {

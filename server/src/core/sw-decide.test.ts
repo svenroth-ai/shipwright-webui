@@ -35,7 +35,7 @@ describe("Shipwright 2.0 Inbox answers", () => {
     expect(Object.fromEntries(rows.map((r) => [r.refId, r.action]))).toEqual({
       one: { type: "confirm", decisionId: "one-clarify", digest: "abc", shown },
       two: { type: "answer", decisionId: "two-answer", question: "Which way?" },
-      three: undefined,
+      three: { type: "resume", question: "Failed" },
       four: undefined,
     });
   });
@@ -54,6 +54,23 @@ describe("Shipwright 2.0 Inbox answers", () => {
     if (!("commands" in plan)) throw new Error(plan.refused);
     expect(plan.commands.map((c) => c.args[2])).toEqual(["decide", "resume"]);
     expect(JSON.parse(plan.commands[0].input!)).toEqual({ ...asks, answer: "Left." });
+  });
+
+  // @covers FR-01.04
+  it("only resumes a stop that needs no decision, and only the one that was shown", () => {
+    const resume = parseSwAnswerRequest({ type: "resume", question: "Failed" })!;
+    expect(swAnswerCommands(status, "three", resume)).toEqual({ commands: [{ args: ["-m", "sw", "resume", "three"] }] });
+    expect(swAnswerCommands(status, "three", { type: "resume", question: "Another failure" })).toHaveProperty("refused");
+    expect(swAnswerCommands(status, "two", { type: "resume", question: "Which way?" })).toHaveProperty("refused");
+    expect(parseSwAnswerRequest({ type: "resume" })).toBeNull();
+  });
+
+  // @covers FR-01.04
+  it("says that a killed resume may or may not have resumed", async () => {
+    const spawn = spawner({ resume: { code: 124, stdout: "", stderr: "", spawnError: "timeout" } });
+    await expect(createSwRunCommands(spawn)("C:/p", "three", [{ args: ["-m", "sw", "resume", "three"] }])).rejects.toThrow(
+      "did not finish within 180 seconds. It is not known whether it resumed.",
+    );
   });
 
   // @covers FR-01.04

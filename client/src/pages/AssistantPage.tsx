@@ -23,7 +23,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
-import { useForgetDecisionFailuresOnLeave } from "../components/assistant-items/useItemDecision";
+import { useForgetDecisionFailuresOnLeave } from "../lib/heldDecision";
 import { PageHead } from "../components/common/PageHead";
 import { DetailProvider } from "../components/common/detailSelection";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";

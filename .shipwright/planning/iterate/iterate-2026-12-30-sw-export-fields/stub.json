@@ -1,0 +1,5 @@
+{
+ "goal": "Board cards and the task page of a Shipwright 2.0 change use the short name, last activity, running state and pull request link the status export now carries.",
+ "reason": "The export carries these fields since 30 December 2026; the WebUI showed the change id and guessed the running state.",
+ "ref": "iterate-2026-12-30-sw-export-fields"
+}

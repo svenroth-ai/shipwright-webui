@@ -35,6 +35,7 @@ import { RemoveProjectDialog } from "../components/external/RemoveProjectDialog"
 import { PageHead } from "../components/common/PageHead";
 import { DensityToggle } from "../components/command/DensityToggle";
 import { ProjectLogCard } from "../components/external/ProjectLogCard";
+import { SwRefreshingLine } from "../components/common/SwRefreshingLine";
 import { ListLoadErrorState } from "../components/common/ListLoadErrorState";
 import { getProjectColor } from "../lib/projectColor";
 import type { RunsResponse } from "../lib/runDataApi";
@@ -154,6 +155,7 @@ export default function ProjectsPage() {
       <div className="flex flex-1 flex-col overflow-y-auto [&>*]:shrink-0">
         <div className={compact ? "board-stone projects-ground" : "contents"}>
           <div className="page-container projects-container w-full">
+            <SwRefreshingLine grade className="mb-3 mt-3" />
             {isLoading ? (
               <Skeleton rows={4} kind="tile" className="log-gallery" label="Loading projects" testId="projects-skeleton" />
             ) : projectsError ? (

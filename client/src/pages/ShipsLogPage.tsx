@@ -17,6 +17,7 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import { PageHead } from "../components/common/PageHead";
 import { useProjects } from "../hooks/useProjects";
+import { SwRefreshingLine } from "../components/common/SwRefreshingLine";
 import { useProjectFilter } from "../hooks/useProjectFilter";
 import { useProjectRuns } from "../hooks/useRunData";
 import { useTabletTools, useWidthClass } from "../hooks/useWidthClass";
@@ -160,6 +161,7 @@ export default function ShipsLogPage() {
                   recognising this as a registered scroll owner (code-reviewer
                   LOW, this iterate). */}
               <div className="sl-main flex-1 overflow-y-auto min-h-0">
+                <SwRefreshingLine projectId={project.id} documents />
                 <CaptainsDrawer projectId={project.id} sw={project.settings?.shipwrightVersion === "2.0"} />
                 <div className="sl-next">
                   <div className="sl-lead">Start the next change — a new iterate on this project</div>

@@ -80,7 +80,7 @@ describe("GET due", () => {
   });
 
   // @covers FR-01.04
-  it("the all-projects read is shared while in flight and the CLI children are capped at 3 across requests", async () => {
+  it("each project's read is shared while in flight and the CLI children are capped at 3 across requests", async () => {
     let active = 0;
     let peak = 0;
     let calls = 0;
@@ -96,7 +96,7 @@ describe("GET due", () => {
     });
     const [r1, r2, r3] = await Promise.all([a.request("/api/reminders/due"), a.request("/api/reminders/due"), a.request("/api/reminders/p1/due")]);
     expect([r1.status, r2.status, r3.status]).toEqual([200, 200, 200]);
-    expect(calls).toBe(9); // one shared all-projects run (8) + one per-project read
+    expect(calls).toBe(8); // all three share each project's one in-flight run
     expect(peak).toBeLessThanOrEqual(3);
   });
 
@@ -265,5 +265,17 @@ describe("POST done / snooze / add", () => {
     expect((await post("/api/reminders/p1/done", "{nope", true)).status).toBe(400);
     expect((await post("/api/reminders/nope/done", { id: "rem-aabbccdd" })).status).toBe(404);
     expect(writes).toHaveLength(0);
+  });
+});
+
+describe("cached due answers and writes", () => {
+  it("a change made through the WebUI is read fresh on the next request", async () => {
+    let n = 0;
+    const { a, post } = app({ due: async () => okDue({ on: `2026-11-${10 + n++}` }) });
+    const read = async () => (await (await a.request("/api/reminders/p1/due")).json()).on;
+    expect(await read()).toBe("2026-11-10");
+    expect(await read()).toBe("2026-11-10");
+    await post("/api/reminders/p1/done", { id: "rem-1" });
+    expect(await read()).toBe("2026-11-11");
   });
 });

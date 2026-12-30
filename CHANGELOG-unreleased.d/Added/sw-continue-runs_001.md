@@ -1,0 +1,1 @@
+- A Shipwright 2.0 change can be resumed on its task page: a stop that needs no decision is resumed and a new run is started. The page now says when a run was killed, and its header agrees with its feed.

@@ -13,6 +13,7 @@ import { useDetailSelection } from "../../components/common/detailSelection";
 import type { ExternalTask, InboxItem } from "../../lib/externalApi";
 import { InboxDetailDialog } from "./InboxDetailDialog";
 import { InboxRow } from "./InboxRow";
+import { SwInboxRow } from "./SwInboxRow";
 import { inboxRowModel } from "./inboxRowModel";
 import { useAskDismiss } from "./useAskDismiss";
 
@@ -70,18 +71,20 @@ export function InboxCard({
   const model = useMemo(() => inboxRowModel(item), [item]);
   const askDismiss = useAskDismiss(item);
 
+  const row = {
+    itemKey,
+    rowId: inboxRowId(item.sessionUuid, itemKey),
+    sessionUuid: model.refId ?? item.sessionUuid,
+    model,
+    task,
+    selected: open,
+    onOpen: () => setOpen(true),
+    askDismiss,
+  };
+
   return (
     <>
-      <InboxRow
-        itemKey={itemKey}
-        rowId={inboxRowId(item.sessionUuid, itemKey)}
-        sessionUuid={model.refId ?? item.sessionUuid}
-        model={model}
-        task={task}
-        selected={open}
-        onOpen={() => setOpen(true)}
-        askDismiss={askDismiss}
-      />
+      {item.kind === "sw_question" ? <SwInboxRow {...row} item={item} /> : <InboxRow {...row} />}
       {item.kind === "ask_tool" && (
         <span data-testid={`inbox-item-${item.toolUseId}`} style={{ display: "none" }} aria-hidden="true" />
       )}

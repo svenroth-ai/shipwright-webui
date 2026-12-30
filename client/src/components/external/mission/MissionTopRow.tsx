@@ -20,7 +20,7 @@ import type { ExternalTask } from "../../../lib/externalApi";
 import { useProjects } from "../../../hooks/useProjects";
 import { useDeleteExternalTask } from "../../../hooks/useExternalTasks";
 import { ctaFor } from "../../../lib/headerCta";
-import { isReadOnlyTask } from "../../../lib/swBoard";
+import { isReadOnlyTask, swResumable } from "../../../lib/swBoard";
 import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
 import { useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
 import { useWidthClass } from "../../../hooks/useWidthClass";
@@ -82,7 +82,7 @@ export function MissionTopRow({ task, modelName }: Props) {
   // A Shipwright 2.0 change is only shown: no start, menu, rename or move, and no start time (the card's date is the delivery).
   const readOnly = isReadOnlyTask(task);
   const view = useTaskViewContext().view;
-  const cta = readOnly ? "none" : ctaFor(task, view === "chat");
+  const cta = readOnly ? (swResumable(task) ? "resume" : "none") : ctaFor(task, view === "chat");
   const isLaunchFailure = task.state === "launch_failed" || task.state === "jsonl_missing";
 
   // Clear stale ctaError on CTA-mode flip (guarded so initial mount is a no-op).
