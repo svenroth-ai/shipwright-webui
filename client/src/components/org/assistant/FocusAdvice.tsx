@@ -7,15 +7,16 @@ import type { AssistantPageView } from "../../../lib/assistantApi";
 import { useAssistantChatChoices } from "../../../hooks/useAssistantChatChoices";
 
 export function beginFocusAdvice(view: AssistantPageView, text: string): string {
-  const key = `assistant-focus-conversation:${view.id}:${view.rev}:${text}`;
+  const key = `assistant-focus-conversation:${view.id}`;
   try {
-    const previous = sessionStorage.getItem(key);
-    if (previous && /^[a-f0-9-]{36}$/.test(previous)) return previous;
+    const previous = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (previous?.rev === view.rev && previous.text === text &&
+        typeof previous.id === "string" && /^[a-f0-9-]{36}$/.test(previous.id)) return previous.id;
   } catch { /* The new conversation still works in this editor. */ }
   const id = assistantChatId();
   saveDraft(id, "Help me refine my learning focus." + (text ? "\nCurrent idea: " + text : "") +
     "\nAsk me any useful questions. When we agree, suggest a concise, single-line focus of at most 500 characters.");
-  try { sessionStorage.setItem(key, id); } catch { /* Keep the conversation within this editor. */ }
+  try { sessionStorage.setItem(key, JSON.stringify({rev:view.rev,text,id})); } catch { /* Keep the conversation within this editor. */ }
   return id;
 }
 
@@ -39,7 +40,7 @@ export function FocusAdvice({ view, conversationId, onUse, onGuided }: {
     </div>;
   }
   return <>
-    <p className="aw-muted">Use your assistant’s normal budget and permissions. Resume in Chat any time. The focus changes only when you save it.</p>
+    <p className="aw-muted focus-advice-help">Use your assistant’s normal budget and permissions. Resume in Chat any time. The focus changes only when you save it.</p>
     {policy.adjusted && !remembered && <p role="status">Your chat defaults are unavailable here. Check the permitted choices before sending.</p>}
     {staleOptions && <div role="alert">The previous model or permission choice is no longer available.
       <button type="button" className="btn-outline" onClick={()=>{if(selection)choices?.onChange(selection);}}>Use current default</button>

@@ -67,6 +67,7 @@ export function ChatToolAccess({ ready, meta, items }: { ready: boolean; meta: C
             {evidence.partial && <p>Discovery information is incomplete.</p>}
             {evidence.services?.length ? <section aria-label="Service connections">
               <h3>Service connections</h3>
+              <p>Last reported by Claude.</p>
               <ul>{evidence.services.map(service=><li key={service.name}><span>{service.name}</span><span>{serviceStatus[service.status] ?? "Unknown"}</span></li>)}</ul>
               {evidence.services.some(service=>service.status==="needs-auth") && <p>Sign in through Claude Code on the host before trying an affected service again.</p>}
             </section> : <p>Service connection details have not been reported.</p>}

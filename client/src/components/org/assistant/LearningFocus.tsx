@@ -56,7 +56,7 @@ function FocusEditor({ view, close }: { view: AssistantPageView; close: () => vo
     }
   }
 
-  if (advice && !conflict) return <EditDialogFrame fit title="Refine learning focus" testId="focus-advice-dialog" onClose={cancel}
+  if (advice && !conflict) return <EditDialogFrame fit fullSheet title="Refine learning focus" testId="focus-advice-dialog" onClose={cancel}
     footer={<button type="button" className="btn-outline" onClick={()=>setAdvice(null)}>Back to focus</button>}>
     <FocusAdvice view={base} conversationId={advice}
       onUse={reply=>{setDraft(reply);setAdvice(null);}} onGuided={()=>{setGuided(true);setAdvice(null);}}/>

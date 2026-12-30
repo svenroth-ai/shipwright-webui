@@ -49,11 +49,15 @@ describe("Learning focus", () => {
     fireEvent.click(screen.getByRole("button",{name:"Back to focus"}));
     fireEvent.change(screen.getByLabelText("New focus"),{target:{value:"Check release dates"}});
     click("Help me refine");
-    expect(await screen.findByTestId("focus-native-pane")).not.toHaveAttribute("data-id",id);
+    const changed = await screen.findByTestId("focus-native-pane");
+    expect(changed).not.toHaveAttribute("data-id",id);
+    const changedId=changed.getAttribute("data-id");
+    expect(JSON.parse(sessionStorage.getItem("assistant-focus-conversation:planner")!))
+      .toEqual({id:changedId,rev:4,text:"Check release dates"});
+    expect(Object.keys(sessionStorage).some(key=>key.includes("Check release dates"))).toBe(false);
     fireEvent.click(screen.getByRole("button",{name:"Back to focus"}));
-    fireEvent.change(screen.getByLabelText("New focus"),{target:{value:"Release notes"}});
     click("Help me refine");
-    expect(await screen.findByTestId("focus-native-pane")).toHaveAttribute("data-id",id);
+    expect(await screen.findByTestId("focus-native-pane")).toHaveAttribute("data-id",changedId);
     fireEvent.click(screen.getByRole("button",{name:"Use reply as focus"}));
     expect(await screen.findByLabelText("Suggested focus (editable)")).toHaveValue("Check plain language.");
     expect(posts(calls)).toEqual([]);

@@ -257,8 +257,19 @@ for(const [width,height] of sizes){
     if (width <= 390) {
       await page.setViewportSize({width,height:480});
       await advice.getByTestId("chat-input").focus();
-      await expect(advice.getByTestId("chat-input")).toBeInViewport();
-      await expect(advice.getByRole("button",{name:"Back to focus"})).toBeInViewport();
+      for (const control of [
+        advice.getByTestId("chat-input"), advice.getByTestId("chat-send"),
+        advice.getByTestId("chat-chip-model"), advice.getByTestId("chat-chip-mode"),
+        advice.getByRole("button",{name:"Back to focus"}), advice.getByRole("button",{name:"Use reply as focus"}),
+        advice.getByText("Notice how I shorten form labels.",{exact:true}),
+      ]) {
+        await expect(control).toBeInViewport({ratio:0.95});
+        expect(await control.evaluate(el=>{
+          const box=el.getBoundingClientRect();
+          const hit=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
+          return el===hit || !!hit && el.contains(hit);
+        })).toBe(true);
+      }
       await page.screenshot({path:info.outputPath("focus-short.png")});
       await page.setViewportSize({width,height});
     }

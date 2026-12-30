@@ -16,6 +16,7 @@ describe("current process tool evidence",()=>{
     const ui=render(<ChatToolAccess ready meta={{...meta,toolAccess:access}} items={[user,failed]}/>);
     fireEvent.click(screen.getByText("Tools"));
     expect(screen.getByRole("region",{name:"Service connections"})).toHaveTextContent("Sign-in required");
+    expect(screen.getByRole("region",{name:"Service connections"})).toHaveTextContent("Last reported by Claude.");
     expect(screen.getByRole("region",{name:"Reported tools"})).toHaveTextContent("mcp__fixture__sample");
     expect(screen.getByRole("region",{name:"Reported skills"})).toHaveTextContent("fixture-skill");
     expect(screen.getByRole("region",{name:"Reported plugins"})).toHaveTextContent("fixture-plugin");

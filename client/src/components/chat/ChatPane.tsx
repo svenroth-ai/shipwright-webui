@@ -222,8 +222,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
       </TakeBackContext.Provider>
       <ConversationDock task>
         {creatorPrompt}
-        {suggestion && !creatorInputDisabled && <div className="chat-notice">
-          <span className="chat-notice-text">Use this reply as an editable proposal.</span>
+        {suggestion && !creatorInputDisabled && <div className="chat-focus-suggestion">
           <button type="button" className="chat-notice-btn" onClick={() => onUseSuggestion?.(suggestion)}>Use reply as focus</button>
         </div>}
         <ChatToolAccess ready={ready} meta={state.meta} items={items} />

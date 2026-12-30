@@ -1364,7 +1364,7 @@ damaged to salvage safely it is left untouched: restore it from a
 
 ### Tools in an interactive chat
 
-Open **Tools** above the message box to inspect the current Claude process's reported tools, service connections, skills and last tool call. Access to a specific target depends on the tool, current mode and account rights. In Discuss only mode, external and local tools are restricted. If discovery has not been reported, the list is unknown or incomplete. Native Claude Artifact access depends on the current Claude process and account. A Claude Docs error leaves Artifact access unverified. When you supplied an Artifact link, an applicable failure offers **Open in Claude**.
+Open **Tools** above the message box to inspect the current Claude process's reported tools, last reported service connections, skills and last tool call. Access to a specific target depends on the tool, current mode and account rights. In Discuss only mode, external and local tools are restricted. If discovery has not been reported, the list is unknown or incomplete. Native Claude Artifact access depends on the current Claude process and account. A Claude Docs error leaves Artifact access unverified. When you supplied an Artifact link, an applicable failure offers **Open in Claude**.
 
 If an earlier model or permission choice was not confirmed, review the current selection before sending. A reconnect does not replay an unconfirmed change or grant.
 
