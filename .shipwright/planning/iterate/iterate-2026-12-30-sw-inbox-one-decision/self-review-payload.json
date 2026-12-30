@@ -1,0 +1,10 @@
+{"items":[
+{"name":"Spec Compliance","verdict":"pass","note":"Shared hold module, 2.0 Approve in row, menu, swipe and details, fingerprint with digest fallback; Resume is held for an operator answer and not built."},
+{"name":"Error Handling","verdict":"pass","note":"Refusal is shown and the list re-read; a lost reply or unfinished command holds the buttons until a list read succeeds."},
+{"name":"Security Basics","verdict":"pass","note":"The fingerprint is compared server side against a fresh status read and passed to sw as data, not through a shell."},
+{"name":"Test Quality","verdict":"pass","note":"Tests assert visible behaviour and posted requests, with refusal and lost-reply paths."},
+{"name":"Performance Basics","verdict":"pass","note":"No new polling or extra reads; the decision hook replaces the previous mutation."},
+{"name":"Naming & Structure","verdict":"pass","note":"All new files under 300 lines; InboxPage was already above and only its import changed."},
+{"name":"Affected Boundaries","verdict":"pass","note":"Status export to server to client and back: pass-through test for fingerprint; manual run against a stub sw CLI logged the value."},
+{"name":"Test Hygiene Probe","verdict":"pass","note":"Probe run over the changed tests."}
+]}

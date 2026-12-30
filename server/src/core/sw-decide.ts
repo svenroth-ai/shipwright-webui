@@ -16,7 +16,7 @@ export const SW_ANSWER_MAX_CHARS = 10_000;
 export const SW_CHANGE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 
 export type SwAnswerRequest =
-  | { type: "confirm"; decisionId: string; digest: string; shown: string }
+  | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
   | { type: "answer"; decisionId: string; question: string; answer: string };
 
 export interface SwCommand {
@@ -30,7 +30,8 @@ export function parseSwAnswerRequest(body: unknown): SwAnswerRequest | null {
   const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
   if (!str(b.decisionId)) return null;
   if (b.type === "confirm" && str(b.digest) && str(b.shown)) {
-    return { type: "confirm", decisionId: b.decisionId, digest: b.digest, shown: b.shown };
+    const fingerprint = str(b.fingerprint) ? { fingerprint: b.fingerprint } : {};
+    return { type: "confirm", decisionId: b.decisionId, digest: b.digest, shown: b.shown, ...fingerprint };
   }
   if (b.type === "answer" && str(b.question) && str(b.answer) && b.answer.length <= SW_ANSWER_MAX_CHARS) {
     return { type: "answer", decisionId: b.decisionId, question: b.question, answer: b.answer.trim() };
@@ -53,7 +54,9 @@ export function swAnswerCommands(
     const offered = swConfirmAction(card);
     if (offered?.type !== "confirm") return changed;
     if (offered.decisionId !== request.decisionId || offered.digest !== request.digest || offered.shown !== request.shown) return changed;
-    return { commands: [decide({ id: request.decisionId, delta_digest: request.digest, confirmation: true })] };
+    if (offered.fingerprint !== request.fingerprint) return changed;
+    const seen = request.fingerprint ? { confirmation_fingerprint: request.fingerprint } : {};
+    return { commands: [decide({ id: request.decisionId, delta_digest: request.digest, confirmation: true, ...seen })] };
   }
   const asks = swStopDecision(card);
   if (!asks || asks.id !== request.decisionId || asks.question !== request.question) return changed;
@@ -85,22 +88,31 @@ export async function swChangeFolder(projectPath: string, changeId: string, spaw
 /** The decision is recorded and only `resume` failed: it must not be answered a second time. */
 export class SwResumeFailed extends Error {}
 
+/** The first write did not finish: it may or may not be recorded. */
+export class SwOutcomeUnknown extends Error {}
+
 export type SwRunCommands = (projectPath: string, changeId: string, commands: SwCommand[]) => Promise<void>;
 
 /** Runs the commands in order and stops at the first refusal. */
 export function createSwRunCommands(spawn: CliChildSpawnFn = defaultCliChildSpawn): SwRunCommands {
   return async (projectPath, changeId, commands) => {
     const folder = await swChangeFolder(projectPath, changeId, spawn);
+    let unfinished = false;
+    const watched: CliChildSpawnFn = async (...args) => {
+      const result = await spawn(...args);
+      unfinished = result.spawnError === "timeout";
+      return result;
+    };
     for (const [index, command] of commands.entries()) {
       try {
-        await runSw(folder, command.args, `sw ${command.args[2]} command`, spawn, SW_WRITE_TIMEOUT_MS, command.input);
+        await runSw(folder, command.args, `sw ${command.args[2]} command`, watched, SW_WRITE_TIMEOUT_MS, command.input);
       } catch (err) {
         let reason = err instanceof Error ? err.message : String(err);
         // A killed write may have got half way: this is not a refusal.
-        if (reason.includes("did not finish")) {
+        if (unfinished) {
           reason += index === 0 ? " It is not known what was recorded; check the change before answering again." : " It is not known whether it resumed.";
         }
-        if (index === 0) throw new Error(reason);
+        if (index === 0) throw unfinished ? new SwOutcomeUnknown(reason) : new Error(reason);
         throw new SwResumeFailed(
           `The decision is recorded, but resuming the change failed: ${reason}\nResume it with: python -m sw resume ${changeId}`,
         );

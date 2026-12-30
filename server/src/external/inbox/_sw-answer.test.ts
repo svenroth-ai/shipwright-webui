@@ -8,7 +8,7 @@ import path from "node:path";
 import type { MiddlewareHandler } from "hono";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { SwResumeFailed } from "../../core/sw-decide.js";
+import { createSwRunCommands, SwOutcomeUnknown, SwResumeFailed } from "../../core/sw-decide.js";
 import { swConfirmAction } from "../../core/sw-inbox.js";
 import type { SwStatus } from "../../core/sw-status-reader.js";
 import { createSwAnswerRouter, type SwAnswerRouterDeps } from "./_sw-answer.js";
@@ -147,5 +147,56 @@ describe("POST /api/external/inbox/sw/:projectId/:changeId", () => {
     expect((await post()).status).toBe(409);
     done();
     expect((await first).status).toBe(200);
+  });
+
+  // @covers FR-01.04
+  it("passes the fingerprint of the shown text to sw, and only when the export has one", async () => {
+    const marked = { ...card, confirmation_fingerprint: "f1" };
+    const swReader = { read: () => ({ status: { schema_version: 1, changes: [{ id: "one", confirmation: marked }] } as unknown as SwStatus, error: null }), refresh: async () => {} };
+    const run = vi.fn(async (..._args: unknown[]) => {});
+    const { post } = app({ swReader, swRunCommands: run });
+    expect((await post(undefined, body)).status).toBe(409); // shown before the export carried it
+    expect((await post(undefined, { ...swConfirmAction(marked)!, fingerprint: "f0" })).status).toBe(409);
+    expect((await post(undefined, swConfirmAction(marked))).status).toBe(200);
+    const input = (calls: unknown[][]) => JSON.parse((calls[0][2] as Array<{ input: string }>)[0].input);
+    expect(input(run.mock.calls)).toEqual({ id: "d", delta_digest: "abc", confirmation: true, confirmation_fingerprint: "f1" });
+    const plain = app({ swRunCommands: run });
+    run.mockClear();
+    await plain.post();
+    expect(input(run.mock.calls)).toEqual({ id: "d", delta_digest: "abc", confirmation: true });
+  });
+
+  // @covers FR-01.04
+  it("records an answer no second time when an unfinished write turns out to be recorded", async () => {
+    const asks = (id: string) => ({
+      ...status,
+      changes: [{ id: "two", question: { ...stop("Which way?"), decision: { ...stop("Which way?").decision, id } } }],
+    }) as unknown as SwStatus;
+    for (const [nextId, runs] of [["two-answer", 2], ["two-answer-2", 1]] as const) {
+      let current = asks("two-answer");
+      const run = vi.fn(async () => {
+        current = asks(nextId);
+        throw new SwOutcomeUnknown("did not finish");
+      });
+      const { post } = app({ swReader: { read: () => ({ status: current, error: null }), refresh: async () => {} }, swRunCommands: run });
+      await post("/api/external/inbox/sw/sw/two", answer);
+      const again = await post("/api/external/inbox/sw/sw/two", { ...answer, decisionId: nextId });
+      expect(again.status).toBe(409);
+      expect(run).toHaveBeenCalledTimes(runs);
+      if (runs === 1) expect(await again.json()).toMatchObject({ recorded: true });
+    }
+  });
+
+  // @covers FR-01.04
+  it("says so when a write did not finish", async () => {
+    const run = vi.fn(async () => {
+      throw new SwOutcomeUnknown("did not finish");
+    });
+    expect(await (await app({ swRunCommands: run }).post()).json()).toEqual({ error: "did not finish", outcomeUnknown: true });
+    const spawn = vi.fn(async (command: string) =>
+      command === "git"
+        ? { code: 0, stdout: "", stderr: "", spawnError: null, timedOut: false }
+        : { code: 124, stdout: "", stderr: "", spawnError: "timeout", timedOut: true });
+    await expect(createSwRunCommands(spawn as never)(dir, "one", [{ args: ["-m", "sw", "decide", "one"] }])).rejects.toBeInstanceOf(SwOutcomeUnknown);
   });
 });
