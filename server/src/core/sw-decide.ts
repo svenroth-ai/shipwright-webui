@@ -97,7 +97,9 @@ export function createSwRunCommands(spawn: CliChildSpawnFn = defaultCliChildSpaw
       } catch (err) {
         let reason = err instanceof Error ? err.message : String(err);
         // A killed write may have got half way: this is not a refusal.
-        if (reason.includes("did not finish")) reason += " It is not known what was recorded; check the change before answering again.";
+        if (reason.includes("did not finish")) {
+          reason += index === 0 ? " It is not known what was recorded; check the change before answering again." : " It is not known whether it resumed.";
+        }
         if (index === 0) throw new Error(reason);
         throw new SwResumeFailed(
           `The decision is recorded, but resuming the change failed: ${reason}\nResume it with: python -m sw resume ${changeId}`,

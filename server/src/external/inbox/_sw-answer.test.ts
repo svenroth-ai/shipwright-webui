@@ -44,8 +44,8 @@ function app(over: Partial<SwAnswerRouterDeps> = {}) {
     ...over,
   });
   const post = (url = "/api/external/inbox/sw/sw/one", payload: unknown = body) =>
-    router.request(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
-  return { post, run, refresh };
+    router.app.request(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+  return { post, run, refresh, observe: router.observe };
 }
 
 describe("POST /api/external/inbox/sw/:projectId/:changeId", () => {
@@ -103,6 +103,32 @@ describe("POST /api/external/inbox/sw/:projectId/:changeId", () => {
     const second = await post("/api/external/inbox/sw/sw/two", answer);
     expect([second.status, await second.json()]).toEqual([409, expect.objectContaining({ recorded: true })]);
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.04
+  it("forgets a recorded question once the Inbox no longer lists it", async () => {
+    const run = vi.fn(async () => {
+      throw new SwResumeFailed("x");
+    });
+    const { post, observe } = app({ swRunCommands: run });
+    await post("/api/external/inbox/sw/sw/two", answer);
+    observe([{ projectId: "sw", refId: "two", title: "Which way?" }]);
+    await post("/api/external/inbox/sw/sw/two", answer);
+    expect(run).toHaveBeenCalledTimes(1);
+    observe([]);
+    await post("/api/external/inbox/sw/sw/two", answer);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  // @covers FR-01.04
+  it("reads the status once before the write", async () => {
+    const read = vi.fn(() => ({ status, error: null }));
+    const refresh = vi.fn(async () => {});
+    const run = vi.fn(async () => {
+      expect([refresh.mock.calls.length, read.mock.calls.length]).toEqual([1, 1]);
+    });
+    await app({ swReader: { read, refresh }, swRunCommands: run }).post();
+    expect(run).toHaveBeenCalled();
   });
 
   // @covers FR-01.04

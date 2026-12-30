@@ -73,6 +73,8 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
   const app = new Hono();
   const { store, watcher, ptyManager, codexWatcher, assistantNotices } = deps;
 
+  const swAnswers = createSwAnswerRouter(deps); // the answers of 2.0 questions
+
   app.get("/api/external/inbox", async (c) => {
     const { entries, storeDirty } = await deriveInboxFromJsonl({
       store,
@@ -93,10 +95,12 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
     const listed = new Set(entries.map((e) => e.taskId));
     if (assistantNotices) entries.push(...assistantNotices().filter((n) => !(n.kind === "assistant_session" && n.noticeKind === "waiting" && listed.has(n.taskId))));
     if (storeDirty) await store.persist();
-    return c.json({ items: [...entries, ...swInboxEntries(deps, deps.swReader ?? getSharedSwStatusReader())] });
+    const swRows = swInboxEntries(deps, deps.swReader ?? getSharedSwStatusReader());
+    swAnswers.observe(swRows);
+    return c.json({ items: [...entries, ...swRows] });
   });
 
-  app.route("/", createSwAnswerRouter(deps)); // the answers of 2.0 questions
+  app.route("/", swAnswers.app);
 
   app.post("/api/external/inbox/:toolUseId/dismiss", async (c) => {
     const toolUseId = c.req.param("toolUseId");

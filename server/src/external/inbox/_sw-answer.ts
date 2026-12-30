@@ -6,7 +6,8 @@
  */
 import { Hono, type MiddlewareHandler } from "hono";
 
-import { isSwProject, readSwSnapshot, SW_MISSING_REASON, type SwProject } from "../../core/sw-board.js";
+import { isSwProject, SW_MISSING_REASON, type SwProject } from "../../core/sw-board.js";
+import { hasSwEntry } from "../../core/shipwright-version.js";
 import {
   createSwRunCommands,
   parseSwAnswerRequest,
@@ -17,13 +18,15 @@ import {
 } from "../../core/sw-decide.js";
 import {
   getSharedSwStatusReader,
-  type SwSnapshot,
+  SW_STATUS_TIMEOUT_MS,
   type SwStatusReader,
   type SwStatusRefresher,
 } from "../../core/sw-status-reader.js";
 
-/** How long the answer waits for a status read; the read itself goes on. */
+/** How long the answer waits for the status read after the write; the read itself goes on. */
 export const SW_REFRESH_WAIT_MS = 60_000;
+/** Before the write the read must finish, so its own time limit plus its place in the queue. */
+export const SW_CHECK_WAIT_MS = SW_STATUS_TIMEOUT_MS + 60_000;
 
 export interface SwAnswerRouterDeps {
   getProjectById?: (id: string) => object | undefined;
@@ -32,23 +35,29 @@ export interface SwAnswerRouterDeps {
   swRunCommands?: SwRunCommands;
 }
 
-/** Reads the status again and waits for it, at most `SW_REFRESH_WAIT_MS`; false: it did not finish. */
-async function readAgain(path: string, reader: SwAnswerRouterDeps["swReader"]): Promise<boolean> {
+/** Reads the status again and waits for it, at most `waitMs`; false: it did not finish. */
+async function readAgain(path: string, reader: SwAnswerRouterDeps["swReader"], waitMs = SW_REFRESH_WAIT_MS): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const done = await Promise.race([
     Promise.resolve(reader?.refresh?.(path)).then(() => true),
-    new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(false), SW_REFRESH_WAIT_MS))),
+    new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(false), waitMs))),
   ]);
   clearTimeout(timer);
   return done;
 }
 
-export function createSwAnswerRouter(deps: SwAnswerRouterDeps): Hono {
+export interface SwAnswerRouter {
+  app: Hono;
+  /** The Inbox rows just built: a recorded question that is gone no longer blocks a later one. */
+  observe(rows: Array<{ projectId: string; refId: string; title: string }>): void;
+}
+
+export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
   const app = new Hono();
   const run = deps.swRunCommands ?? createSwRunCommands();
   const running = new Set<string>();
   /** Changes whose decision is recorded while `resume` failed: the answered question. */
-  const recorded = new Map<string, string>();
+  const recorded = new Map<string, { projectId: string; changeId: string; question: string }>();
   const guard: MiddlewareHandler = async (c, next) =>
     deps.operatorGuard ? deps.operatorGuard(c, next) : c.json({ error: "operator_route_unavailable" }, 503);
 
@@ -65,17 +74,18 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): Hono {
     try {
       const reader = deps.swReader ?? getSharedSwStatusReader();
       // Without sw.py nothing is run, not even a status read.
-      let snapshot: SwSnapshot = readSwSnapshot(project, reader);
-      if (snapshot.error === SW_MISSING_REASON) return c.json({ error: SW_MISSING_REASON }, 409);
+      if (!hasSwEntry(project.path)) return c.json({ error: SW_MISSING_REASON }, 409);
       // Checked against the state now, not the one the Inbox last read: `sw` itself does not check which stop an answer is for.
-      if (!(await readAgain(project.path, reader))) return c.json({ error: "The status could not be read in time. Try again." }, 409);
-      snapshot = readSwSnapshot(project, reader);
+      if (!(await readAgain(project.path, reader, SW_CHECK_WAIT_MS))) {
+        return c.json({ error: "The status could not be read in time. Try again." }, 409);
+      }
+      const snapshot = reader.read(project.path);
       if (!snapshot.status || snapshot.error) {
         return c.json({ error: snapshot.error ?? "The status is not read yet. Try again." }, 409);
       }
       const plan = swAnswerCommands(snapshot.status, changeId, request);
       if ("refused" in plan) return c.json({ error: plan.refused }, 409);
-      if (request.type === "answer" && recorded.get(key) === request.question) {
+      if (request.type === "answer" && recorded.get(key)?.question === request.question) {
         const error = `The decision for this question is already recorded. Resume the change with: python -m sw resume ${changeId}`;
         return c.json({ error, recorded: true }, 409);
       }
@@ -83,7 +93,7 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): Hono {
         await run(project.path, changeId, plan.commands);
       } catch (err) {
         const half = err instanceof SwResumeFailed && request.type === "answer";
-        if (half) recorded.set(key, request.question);
+        if (half) recorded.set(key, { projectId, changeId, question: request.question });
         await readAgain(project.path, reader); // the refusal may follow a partial change
         const error = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
         return c.json({ error, ...(half ? { recorded: true } : {}) }, 409);
@@ -96,5 +106,13 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): Hono {
       running.delete(key);
     }
   });
-  return app;
+  return {
+    app,
+    observe(rows) {
+      for (const [key, r] of recorded) {
+        const listed = rows.some((row) => row.projectId === r.projectId && row.refId === r.changeId && row.title === r.question);
+        if (!listed) recorded.delete(key);
+      }
+    },
+  };
 }

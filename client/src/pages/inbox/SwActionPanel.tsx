@@ -31,7 +31,11 @@ export function SwActionPanel({ item, itemKey }: { item: SwQuestionInboxItem; it
   });
   if (!action) return null;
   const sending = mutation.isPending || sendingElsewhere;
-  const recorded = mutation.error instanceof SwAnswerError && mutation.error.recorded;
+  const sent = mutation.variables;
+  // Only for the question it was about: the open details can move on to the next one.
+  const recorded =
+    mutation.error instanceof SwAnswerError && mutation.error.recorded &&
+    sent?.type === "answer" && action?.type === "answer" && sent.question === action.question;
   const error = mutation.isError && (
     <p role="alert" data-testid={`inbox-sw-error-${itemKey}`} className="mt-1.5 text-xs text-err whitespace-pre-wrap">
       {recorded ? "" : action.type === "confirm" ? "Couldn't approve — " : "Couldn't send your answer — "}
