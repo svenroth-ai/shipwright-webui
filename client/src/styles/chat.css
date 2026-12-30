@@ -52,6 +52,7 @@
 :is(.chat-text, .chat-plan-body) .markdown-body hr { border-color: var(--chat-line-strong); }
 .chat-notice-line { margin: 4px 0 14px; padding: 8px 12px; border: 1px dashed var(--chat-line-strong); border-radius: 10px; font-size: 14px; color: var(--chat-muted); overflow-wrap: anywhere; }
 .chat-notice-line a { color: var(--chat-link); text-underline-offset: 3px; }
+.chat-notice-line[data-testid="sw-chat-stop"] { white-space: pre-wrap; } /* the reason of a 2.0 stop keeps its lines */
 .chat-notice-line svg { display: inline-block; vertical-align: -2px; margin-right: 6px; }
 .chat-notice-line[data-level="error"] { color: var(--chat-err); border-color: var(--chat-err-line); background: var(--chat-err-tint); }
 .chat-working { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0; font-size: 12px; color: var(--chat-muted); } /* the status line: sign, the step (one line, cut with an ellipsis), the time */
@@ -128,7 +129,7 @@
 .chat-btn-quiet { flex: 1 1 100%; font-weight: 500; color: var(--chat-muted); border-style: dashed; }
 .chat-btn-quiet2 { font-weight: 500; }
 .chat-q { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.chat-q-text { padding: 0; font-size: 16px; font-weight: 600; color: var(--chat-ink); }
+.chat-q-text { padding: 0; max-width: 100%; font-size: 16px; font-weight: 600; color: var(--chat-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-opts { display: grid; gap: 6px; }
 .chat-opt { display: flex; align-items: flex-start; gap: 10px; min-height: 36px; padding: 8px 12px; border: 1px solid var(--chat-line-strong); border-radius: 10px; background: var(--chat-card); color: var(--chat-body); text-align: left; }
 .chat-opt[data-chosen] { border-color: var(--chat-accent); background: var(--chat-accent-tint); color: var(--chat-ink); }

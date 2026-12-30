@@ -10,14 +10,14 @@ import { useRef } from "react";
 import { useExternalTask } from "../../hooks/useExternalTasks";
 import { fetchSwChatFrame, swChatKey } from "../../lib/swChatApi";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
-import { useSwappedProposal } from "../../pages/inbox/SwActionPanel";
+import type { SwInboxAction } from "../../lib/swInboxApi";
+import { SwActionPanel, useSwappedProposal } from "../../pages/inbox/SwActionPanel";
 import { swRevision, useSwDecision } from "../../pages/inbox/useSwDecision";
 import { CenteredChatLoading } from "../common/ChatLoading";
 import { ConversationSurface } from "../common/ConversationSurface";
 import { DecisionNotes } from "../common/DecisionNotes";
 import { ChatFeed } from "./ChatFeed";
 import { ChatPlanCard } from "./ChatPlanCard";
-import { ChatQuestionCard } from "./ChatQuestionCard";
 import { useImagePreviews } from "./chatImages";
 
 const POLL_MS = 3_000;
@@ -43,7 +43,8 @@ export function SwChatPane({ taskId, active, appearance }: Props) {
       ) : (
         <ChatFeed
           items={data.items}
-          running={false}
+          running={Boolean(data.working)}
+          activity={data.working}
           ready
           active={active}
           previews={previews}
@@ -65,34 +66,39 @@ function SwEntry({ entry, client, taskId }: { entry: SwQuestionInboxItem; client
   const qc = useQueryClient();
   const action = entry.action;
   const reread = () => void qc.invalidateQueries({ queryKey: swChatKey(taskId) });
-  const decision = useSwDecision(entry, reread);
-  const proposal = useSwappedProposal(action?.type === "confirm" ? `${swRevision(action)} ${action.shown}` : "");
-
   // A stop that only needs resuming is the header's "Resume"; an entry without an action cannot be answered.
   if (!action || action.type === "resume") {
     // The reason alone: "Resume" is in the header of this page.
     const text = action ? `Stopped: ${action.question}` : plain(entry.text);
     return <div className="chat-notice-line" data-level="warn" data-testid="sw-chat-stop">{text}</div>;
   }
-  const ready = !decision.blocked && !proposal.fresh && !decision.recorded;
+  if (action.type === "confirm") return <SwConfirm entry={entry} action={action} onSent={reread} />;
+  // The Inbox's own answer field (length limit, kept draft) in the chat's question card.
+  const affected = entry.text.split("\n").find((part) => part.startsWith("Affected: "));
   return (
     <div className="chat-row flex-col" data-testid="sw-chat-entry">
-      {action.type === "answer" ? (
-        <ChatQuestionCard
-          item={{ kind: "question", id: entry.taskId, state: "pending", questions: [{ question: action.question, options: [] }] }}
-          ready={ready}
-          eyebrow={`${client} asks`}
-          onAnswer={(_id, answers) => decision.send({ ...action, answer: answers[action.question] ?? "" })}
-        />
-      ) : (
-        <ChatPlanCard
-          item={{ kind: "plan", id: entry.taskId, state: "pending", plan: entry.text, input: {} }}
-          ready={ready}
-          eyebrow="To confirm"
-          approveOnly
-          onDecide={() => decision.send(action)}
-        />
-      )}
+      <div className="chat-card chat-question" role="group" aria-label={`${client} asks`} data-testid="chat-question-card">
+        <div className="chat-eyebrow">{`${client} asks`}</div>
+        <p className="chat-q-text m-0">{action.question}</p>
+        {affected && <p className="chat-card-desc">{affected}</p>}
+        <SwActionPanel item={entry} itemKey={entry.taskId} look="chat" onSent={reread} />
+      </div>
+    </div>
+  );
+}
+
+function SwConfirm({ entry, action, onSent }: { entry: SwQuestionInboxItem; action: Extract<SwInboxAction, { type: "confirm" }>; onSent: () => void }) {
+  const decision = useSwDecision(entry, onSent);
+  const proposal = useSwappedProposal(`${swRevision(action)} ${action.shown}`);
+  return (
+    <div className="chat-row flex-col" data-testid="sw-chat-entry">
+      <ChatPlanCard
+        item={{ kind: "plan", id: entry.taskId, state: "pending", plan: entry.text, input: {} }}
+        ready={!decision.blocked && !proposal.fresh && !decision.recorded}
+        eyebrow="To confirm"
+        approveOnly
+        onDecide={() => decision.send(action)}
+      />
       <DecisionNotes
         note={proposal.changed ? "The proposal has changed." : null}
         error={decision.errorText}

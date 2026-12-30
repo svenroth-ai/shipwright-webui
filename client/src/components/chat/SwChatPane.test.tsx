@@ -47,9 +47,18 @@ describe("the chat frame of a 2.0 change", () => {
     expect(await screen.findByText("Plan: Write the plan")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId("chat-question-card")).toHaveTextContent("Codex asks"));
     expect(screen.queryByRole("textbox", { name: /message/i })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByTestId("chat-question-other"), { target: { value: "Blue" } });
-    fireEvent.click(screen.getByTestId("chat-question-send"));
+    fireEvent.change(screen.getByTestId("inbox-sw-answer-input-swq:p:stop:one"), { target: { value: "Blue" } });
+    fireEvent.click(screen.getByTestId("inbox-sw-send-swq:p:stop:one"));
     await waitFor(() => expect(posts).toEqual([["/api/external/inbox/sw/p/one", { type: "answer", decisionId: "d", question: "Which colour?", answer: "Blue" }]]));
+  });
+
+  // @covers FR-01.86
+  it("asks with the Inbox's own field: its limit, its affected line, and the step a run works on", async () => {
+    const action = { type: "answer" as const, decisionId: "d", question: "Which colour?" };
+    show({ items: [line], working: "Implement: Build it", entries: [entry("swq:p:stop:one", { text: "**Stopped:** Which colour?\n\nAffected: FR-01.01", action })] });
+    expect(await screen.findByTestId("inbox-sw-answer-input-swq:p:stop:one")).toHaveAttribute("maxlength", "10000");
+    expect(screen.getByTestId("chat-question-card")).toHaveTextContent("Affected: FR-01.01");
+    expect(screen.getByTestId("chat-pane")).toHaveTextContent("Implement: Build it");
   });
 
   // @covers FR-01.86
@@ -68,8 +77,8 @@ describe("the chat frame of a 2.0 change", () => {
   it("shows the refusal when the question shown is no longer the current one", async () => {
     show({ items: [line], entries: [entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } })] });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "The question changed. Read it again." }), { status: 409 })));
-    fireEvent.change(await screen.findByTestId("chat-question-other"), { target: { value: "Blue" } });
-    fireEvent.click(screen.getByTestId("chat-question-send"));
+    fireEvent.change(await screen.findByTestId("inbox-sw-answer-input-swq:p:stop:one"), { target: { value: "Blue" } });
+    fireEvent.click(screen.getByTestId("inbox-sw-send-swq:p:stop:one"));
     expect(await screen.findByText(/The question changed/)).toBeInTheDocument();
   });
 
@@ -85,12 +94,11 @@ describe("the chat frame of a 2.0 change", () => {
   it("keeps the card and what is typed while the change is read again", async () => {
     const asked = entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } });
     show({ items: [line], entries: [asked] });
-    fireEvent.change(await screen.findByTestId("chat-question-other"), { target: { value: "Blue" } });
-    vi.mocked(fetchSwChatFrame).mockResolvedValue({ items: [], entries: [] });
-    fireEvent.click(screen.getByTestId("chat-question-send")); // the answer re-reads the frame
-    await waitFor(() => expect(fetchSwChatFrame).toHaveBeenCalledTimes(2));
-    expect(screen.getByTestId("chat-question-other")).toHaveValue("Blue");
-  });
+    fireEvent.change(await screen.findByTestId("inbox-sw-answer-input-swq:p:stop:one"), { target: { value: "Blue" } });
+    vi.mocked(fetchSwChatFrame).mockResolvedValue({ items: [], entries: [] }); // the next poll finds it not read yet
+    await waitFor(() => expect(fetchSwChatFrame).toHaveBeenCalledTimes(2), { timeout: 6_000 });
+    expect(screen.getByTestId("inbox-sw-answer-input-swq:p:stop:one")).toHaveValue("Blue");
+  }, 10_000);
 
   // @covers FR-01.86
   it("says why it stopped where nothing is answered here", async () => {

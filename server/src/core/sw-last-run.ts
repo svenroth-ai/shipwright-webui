@@ -7,6 +7,7 @@
 import { closeSync, fstatSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import path from "node:path";
 
+import type { SwChangeDetail } from "./sw-change-reader.js";
 import { ORDERLY_EXITS, SW_RUN_EXIT, SW_RUN_LOG } from "./sw-runner.js";
 
 const TAIL_BYTES = 8 * 1024;
@@ -129,4 +130,14 @@ export function swLastRunFailure(runs: string, stepTimes: Array<string | undefin
   if (!outcome.error) return null;
   const ended = Date.parse(outcome.endedAt ?? "");
   return stepTimes.some((time) => Date.parse(time ?? "") > ended) ? null : `The last run stopped: ${outcome.error}`;
+}
+
+/**
+ * The run failure that still stands: only where no run is active (a working one may be silent for long) and the
+ * change is not delivered (the loop gives up waiting while the merge may still happen). The feed and the chat
+ * frame of a change ask here, so both say it in the same cases.
+ */
+export function swStandingRunFailure(runs: string, change: SwChangeDetail): string | null {
+  if (change.run_active !== false || change.delivery?.status === "delivered") return null;
+  return swLastRunFailure(runs, (change.steps ?? []).map((step) => step.time ?? undefined));
 }

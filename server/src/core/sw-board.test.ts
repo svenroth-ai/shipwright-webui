@@ -19,6 +19,13 @@ describe("2.0 changes as task cards", () => {
   });
 
   // @covers FR-01.01
+  it("takes the card's runtime from the export's client", () => {
+    const runtime = (client: string | null | undefined) =>
+      swTaskCards(project, { status: { ...STATUS, changes: [{ ...STATUS.changes[0]!, client }] }, error: null }).find((c) => c.taskId === `sw:p1:${STATUS.changes[0]!.id}`)!.runtime;
+    expect([runtime("codex"), runtime("claude"), runtime(null), runtime(undefined)]).toEqual(["codex", "claude", "claude", "claude"]);
+  });
+
+  // @covers FR-01.01
   it("is read-only, namespaced and carries the delivered revision", () => {
     expect(cards().every((c) => c.readOnly && c.taskId.startsWith("sw:p1:"))).toBe(true);
     expect(card("shipped")).toMatchObject({ sessionUuid: "abc1234def", createdAt: "2026-12-20T10:00:00+01:00" });

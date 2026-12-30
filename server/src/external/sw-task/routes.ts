@@ -16,7 +16,7 @@ import { isSwProject, readSwSnapshot, swTaskCards, type SwTaskCard } from "../..
 import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { swCurrentTask } from "../../core/sw-current-task.js";
 import type { SwDocuments } from "../../core/sw-documents.js";
-import { swLastRunFailure, swNewestRun, swRunFolder } from "../../core/sw-last-run.js";
+import { swStandingRunFailure, swNewestRun, swRunFolder } from "../../core/sw-last-run.js";
 import { buildSwMissionContext, SW_SPEC_DOCUMENT_ID } from "../../core/sw-mission.js";
 import { createSwSpecReader, type SwSpecReader } from "../../core/sw-spec-reader.js";
 import { swRunAgain } from "../../core/sw-start.js";
@@ -118,13 +118,16 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       // The header reads the change as the feed does, so the page does not contradict itself.
       const snapshot = (deps.changes ?? getSharedSwChangeReader()).read(project.path, changeId);
       // Any read may be the one that shows a remembered stop as over.
-      if (snapshot.change) stops.read(project.path ?? "", snapshot.change, swNewestRun(swRunFolder(dataDir(), project.id, changeId)));
+      const stopping = snapshot.change ? stops.read(project.path ?? "", snapshot.change, swNewestRun(swRunFolder(dataDir(), project.id, changeId))) : null;
       const current = swCurrentTask(bound, snapshot);
+      if (stopping) current.swStop = false; // asked once: sw holds after the step it works on
       return c.json(sub === "" ? { task: current } : { status: "missing", task: current });
     }
     if (sub === "sw-chat") {
       const snapshot = (deps.changes ?? getSharedSwChangeReader()).read(project.path, changeId);
-      return c.json(swChatFrame(project.id, snapshot, swRunFolder(dataDir(), project.id, changeId)));
+      const runs = swRunFolder(dataDir(), project.id, changeId);
+      const stopping = snapshot.change ? stops.read(project.path ?? "", snapshot.change, swNewestRun(runs)) : null;
+      return c.json(swChatFrame(project.id, snapshot, runs, stopping));
     }
     if (sub === "session-info") return c.json({ status: "missing" });
     if (sub === "answers") return c.json({ answers: [] });
@@ -134,10 +137,7 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       // A run of this server that ended early left its reason only in its own folder.
       const change = snapshot.change;
       const runs = swRunFolder(dataDir(), project.id, changeId);
-      const failed =
-        change?.run_active === false && change.delivery?.status !== "delivered"
-          ? swLastRunFailure(runs, (change.steps ?? []).map((s) => s.time))
-          : null;
+      const failed = change ? swStandingRunFailure(runs, change) : null;
       // While it stands on a stop a new loop would only stop again.
       const lastRun = failed && change?.next_step !== "stop" ? `${failed}\n${swRunAgain(changeId)}` : failed;
       const stopping = change ? stops.read(project.path ?? "", change, swNewestRun(runs)) : null;

@@ -7,7 +7,7 @@
 const LOOK = {
   dark: { note: "text-[12px] text-white/75", error: "inbox-row-error" },
   light: { note: "text-[12px] text-[var(--muted)]", error: "text-[12px] text-[var(--err)]" },
-  chat: { note: "text-[12px] text-[var(--chat-muted)]", error: "text-[12px] text-[var(--chat-err)]" },
+  chat: { note: "text-[12px] text-[var(--chat-muted)]", error: "text-[12px] text-[var(--chat-err)] whitespace-pre-wrap [overflow-wrap:anywhere]" },
 } as const;
 
 interface Props {

@@ -8,6 +8,8 @@ import type { ChatItem } from "../types/chatWire";
 
 export interface SwChatFrame {
   items: ChatItem[];
+  /** The step a run works on now. */
+  working?: string;
   entries: SwQuestionInboxItem[];
 }
 

@@ -5,73 +5,104 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import type { SwChangeDetail } from "./sw-change-reader.js";
-import { SW_NO_STEPS, swChatFrame } from "./sw-chat.js";
+import { SW_EARLIER, SW_NO_STEPS, SW_UNREAD_RECORDS, swChatFrame } from "./sw-chat.js";
 
 const root = mkdtempSync(path.join(tmpdir(), "sw-chat-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const report = (step: string, reason: string) => JSON.stringify({ step, reason });
 
-function runs(name: string, folders: Array<{ lines: string[]; ended?: boolean; code?: number }>): string {
+/** Run folders in the order given; `code`: the run ended with it, absent: no exit record. */
+function runs(name: string, folders: Array<{ lines: string[]; code?: number | null; emptied?: boolean }>): string {
   const dir = path.join(root, name);
-  folders.forEach(({ lines, ended, code = 2 }, i) => {
+  folders.forEach(({ lines, code, emptied }, i) => {
     const folder = path.join(dir, `2026-01-0${i + 1}T00-00-00-000Z`);
     mkdirSync(folder, { recursive: true });
     writeFileSync(path.join(folder, "output.log"), `${lines.join("\n")}\n`);
-    if (ended) writeFileSync(path.join(folder, "exit.json"), JSON.stringify({ code }));
+    if (code !== undefined) writeFileSync(path.join(folder, "exit.json"), JSON.stringify({ code }));
+    if (emptied) writeFileSync(path.join(folder, "emptied"), "");
   });
   return dir;
 }
 
 const change = (extra: object = {}) =>
   ({ schema_version: 1, id: "one", run_active: false, ...extra }) as unknown as SwChangeDetail;
-const frameOf = (c: SwChangeDetail | null, dir: string, error: string | null = null) => swChatFrame("p1", { change: c, error }, dir);
+const frameOf = (c: SwChangeDetail | null, dir: string, error: string | null = null, stopping: string | null = null) =>
+  swChatFrame("p1", { change: c, error }, dir, stopping);
 const texts = (dir: string, c = change()) => frameOf(c, dir).items.map((i) => i.text);
 
 describe("the chat frame of a 2.0 change", () => {
   // @covers FR-01.86
-  it("has one line per step of the runs started here, oldest first, and skips what is no report", () => {
+  it("has one line per step, oldest run first, and one for attempts in a row", () => {
     const dir = runs("two", [
-      { lines: [report("plan", "Write the plan"), "client noise", "{not json", report("stop", "A question")], ended: true },
-      { lines: [report("implement", "Build it"), report("wait", "Checks"), report("wait", "Checks"), report("Delivered", "Merged")], ended: true, code: 0 },
+      { lines: [report("plan", "Write the plan"), "client noise", "{not json", report("implement", "Build it"), report("implement", "Build it"), report("implement", "Build it"), report("test", "Run them"), report("Delivered", "Merged")], code: 0 },
+      { lines: [report("wait", "Checks"), report("wait", "Checks"), report("Delivered", "Merged")], code: 0 },
     ]);
-    expect(texts(dir)).toEqual(["Plan: Write the plan", "Stop: A question", "Implement: Build it", "Wait: Checks", "Delivered: Merged"]);
+    expect(texts(dir)).toEqual(["Plan: Write the plan", "Implement: Build it", "Test: Run them", "Delivered: Merged", "Wait: Checks", "Delivered: Merged"]);
   });
 
   // @covers FR-01.86
-  it("leaves out a step that was announced and never finished: working, broken down or killed", () => {
+  it("shows a step the run stopped on as not finished, with the stop's reason", () => {
+    const dir = runs("stopped", [{ lines: [report("plan", "Write the plan"), report("implement", "Build it"), report("stop", "The client did not start")], code: 2 }]);
+    expect(texts(dir).slice(0, 2)).toEqual(["Plan: Write the plan", "Implement (not finished): The client did not start"]);
+    expect(texts(dir, change({ next_step: "stop" }))).not.toContain("Stop: The client did not start");
+  });
+
+  // @covers FR-01.86
+  it("names the step a run works on apart, and claims nothing where that is unknown", () => {
+    const dir = runs("working", [{ lines: [report("plan", "Write the plan"), report("implement", "Build it")] }]);
+    const working = frameOf(change({ run_active: true }), dir);
+    expect(working.items.map((i) => i.text)).toEqual(["Plan: Write the plan"]);
+    expect(working.working).toBe("Implement: Build it");
+    const unknown = frameOf(change({ run_active: null }), dir);
+    expect(unknown.items.map((i) => i.text)).toEqual(["Plan: Write the plan"]);
+    expect(unknown.working).toBeUndefined();
+  });
+
+  // @covers FR-01.86
+  it("shows the step of a run that broke down or was killed as not finished", () => {
     const lines = [report("plan", "Write the plan"), report("implement", "Build it")];
-    expect(texts(runs("working", [{ lines }]), change({ run_active: true }))).toEqual(["Plan: Write the plan"]);
-    const crashed = texts(runs("crashed", [{ lines, ended: true, code: 1 }]));
-    expect(crashed[0]).toBe("Plan: Write the plan");
-    expect(crashed).not.toContain("Implement: Build it");
+    const crashed = texts(runs("crashed", [{ lines, code: 1 }]));
+    expect(crashed.slice(0, 2)).toEqual(["Plan: Write the plan", "Implement (not finished): Build it"]);
     expect(crashed.at(-1)).toMatch(/^The last run stopped: /);
+    expect(texts(runs("killed", [{ lines }]))[1]).toBe("Implement (not finished): Build it");
   });
 
   // @covers FR-01.86
-  it("says when the last read failed and the frame is older", () => {
-    expect(frameOf(change(), path.join(root, "absent"), "boom").items.map((i) => i.text)).toEqual([SW_NO_STEPS, "The last read failed: boom"]);
+  it("says nothing about a failed last run where the change is delivered or a run may be working", () => {
+    const dir = runs("late", [{ lines: [report("wait", "Checks"), report("stop", "Wait timed out")], code: 2 }]);
+    expect(texts(dir).at(-1)).toBe("The last run stopped: Wait timed out");
+    for (const quiet of [{ delivery: { status: "delivered" } }, { run_active: null }, { run_active: true }]) {
+      expect(texts(dir, change(quiet))).toEqual(["Wait (not finished): Wait timed out"]);
+    }
   });
 
   // @covers FR-01.86
-  it("gives a guided run one line per finished step: its result, and not the step it only announced", () => {
+  it("gives a guided run one line per step: its result, and not the step it only announced", () => {
     const dir = runs("guided", [
-      { lines: [report("plan", "Write the plan"), report("plan", "verified"), report("implement", "Build it")], ended: true, code: 4 },
-      { lines: [report("implement", "Build it"), report("implement", "failed: red"), report("implement", "Build it")], ended: true, code: 4 },
-      { lines: [report("test", "Run them"), report("test", "passed"), report("review-approval", "Someone approves")], ended: true, code: 3 },
+      { lines: [report("plan", "Write the plan"), report("plan", "verified"), report("implement", "Build it")], code: 4 },
+      { lines: [report("implement", "Build it"), report("implement", "failed: red"), report("implement", "Build it")], code: 4 },
+      { lines: [report("test", "Run them"), report("test", "passed"), report("review-approval", "Someone approves")], code: 3 },
+      { lines: [report("deliver", "Publish it"), report("deliver", "published"), report("deliver", "auto-merge requested"), report("wait", "Checks")], code: 4 },
+      { lines: [report("review-plan", "Review it"), report("review-plan", "Reviewer unavailable: none")], code: 3 },
     ]);
-    expect(texts(dir, change({ mode: "guided" }))).toEqual(["Plan: verified", "Implement: failed: red", "Test: passed"]);
+    expect(texts(dir, change({ mode: "guided" }))).toEqual([
+      "Plan: verified", "Implement: failed: red", "Test: passed", "Deliver: auto-merge requested", "Review-plan: Reviewer unavailable: none",
+    ]);
   });
 
   // @covers FR-01.86
-  it("keeps one line for a guided delivery and the reason of a reviewer that was unavailable", () => {
-    const dir = runs("guided-more", [
-      { lines: [report("deliver", "Publish it"), report("deliver", "published"), report("deliver", "auto-merge requested"), report("wait", "Checks")], ended: true, code: 4 },
-      { lines: [report("review-plan", "Review it"), report("review-plan", "Reviewer unavailable: none")], ended: true, code: 3 },
-    ]);
-    const lines = ["Deliver: auto-merge requested", "Review-plan: Reviewer unavailable: none"];
-    expect(texts(dir, change({ mode: "guided" }))).toEqual(lines);
-    expect(texts(dir, change({ mode: "autonomous" })).at(-1)).toBe(lines[1]);
+  it("says that earlier lines are gone once a log was emptied or older runs are left out", () => {
+    const one = { lines: [report("plan", "Write the plan"), report("Delivered", "Merged")], code: 0 };
+    expect(texts(runs("emptied", [{ ...one, emptied: true }]))[0]).toBe(SW_EARLIER);
+    expect(texts(runs("six", [one, one, one, one, one, one]))[0]).toBe(SW_EARLIER);
+    expect(texts(runs("whole", [one]))[0]).toBe("Plan: Write the plan");
+  });
+
+  // @covers FR-01.86
+  it("carries a requested stop, a failed read and unreadable records", () => {
+    const frame = frameOf(change({ run_active: true, detail_diagnostics: [{}] }), path.join(root, "absent"), "boom", "Stops after this step.");
+    expect(frame.items.map((i) => i.text)).toEqual([SW_NO_STEPS, SW_UNREAD_RECORDS, "The last read failed: boom", "Stops after this step."]);
   });
 
   // @covers FR-01.86

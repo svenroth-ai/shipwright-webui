@@ -391,8 +391,8 @@ test.describe("1.0 services by Shipwright version", () => {
       await expect(card).toContainText("Codex asks");
       await expect(page.getByTestId("chat-composer")).toHaveCount(0);
       await page.screenshot({ path: "../.shipwright/runtime/chat-2-question.png" });
-      await page.getByTestId("chat-question-other").fill("The left way.");
-      await page.getByTestId("chat-question-send").click();
+      await page.getByTestId(`inbox-sw-answer-input-swq:${projectId}:stop:invented-change`).fill("The left way.");
+      await page.getByTestId(`inbox-sw-send-swq:${projectId}:stop:invented-change`).click();
       await expect(card).toHaveCount(0, { timeout: 30_000 });
       expect(JSON.parse(readFileSync(path.join(repo, "decided"), "utf8"))).toEqual({ ...asks, answer: "The left way." });
     } finally {

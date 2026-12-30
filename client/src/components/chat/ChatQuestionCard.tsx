@@ -16,8 +16,6 @@ interface Props {
   item: Question;
   ready: boolean;
   onAnswer: (id: string, answers: Record<string, string>) => void;
-  /** Who asks, when it is not the chat's own Claude. */
-  eyebrow?: string;
 }
 
 interface Pick { chosen: string[]; other: string }
@@ -30,7 +28,7 @@ export function answerOf(multi: boolean, pick: Pick): string | null {
   return all.length > 0 ? all.join(", ") : null;
 }
 
-export function ChatQuestionCard({ item, ready, onAnswer, eyebrow = "Claude asks" }: Props) {
+export function ChatQuestionCard({ item, ready, onAnswer }: Props) {
   // State by POSITION: two questions may carry the same text; only the wire answers are keyed by the text.
   const uid = useId();
   const groups = useRef<Record<number, HTMLDivElement | null>>({});
@@ -45,8 +43,8 @@ export function ChatQuestionCard({ item, ready, onAnswer, eyebrow = "Claude asks
     else answers[q.question] = a;
   }
   return (
-    <div className="chat-card chat-question" role="group" aria-label={eyebrow} data-testid="chat-question-card">
-      <div className="chat-eyebrow">{eyebrow}</div>
+    <div className="chat-card chat-question" role="group" aria-label="Claude asks" data-testid="chat-question-card">
+      <div className="chat-eyebrow">Claude asks</div>
       {item.remote && <ChatRemoteLabel />}
       {item.questions.map((q, qi) => {
         const multi = q.multiSelect === true;
