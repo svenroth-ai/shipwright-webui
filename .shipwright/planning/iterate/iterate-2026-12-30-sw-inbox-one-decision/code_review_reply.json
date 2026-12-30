@@ -4,15 +4,24 @@
   "reviewed_commit": "be002d6d1f59be819c322a3eeecd16539f1e9db9",
   "review_type": "full-review",
   "verdict": "pass",
+  "previous_findings": [
+    { "id": 1, "status": "fixed", "reason": "An unfinished answer is remembered with its decision id. The same question under a different id is refused with recorded: true; under the same id a retry is allowed. A later resume failure overwrites the entry and a success deletes it. The new route test covers both cases." },
+    { "id": 2, "status": "accepted, not fixed", "reason": "This is the alternative I offered. The comment in useSwDecision states that the hold is not proof and that the server lock plus the fresh status read are the guard. The remaining effect is a button enabled too early, followed by a refusal; I see no double write." },
+    { "id": 3, "status": "fixed", "reason": "lingeringFailure survives one later revision only, and a 'recorded' failure shows only on its own question. The test with a third revision covers the drop." },
+    { "id": 4, "status": "fixed for timeouts", "reason": "The classification now comes from spawnError === 'timeout', not from the message text. A child ended by a crash or an external kill is still reported as a plain refusal; accepted as a known low-severity gap." },
+    { "id": 5, "status": "fixed", "reason": "Both guard 503 codes are in REFUSED_BEFORE_RUN." },
+    { "id": 6, "status": "fixed", "reason": "There is now a plain 409 test with an unreadable list, and a direct test of swErrorMayHaveRun." },
+    { "id": 7, "status": "fixed", "reason": "Only a confirmation is dropped from the cached list, so the details of an answered stop stay open. No test in the fix diff covers this." }
+  ],
   "review": [
     {
       "severity": "low",
       "category": "correctness",
       "file": "server/src/external/inbox/_sw-answer.ts",
       "line": 94,
-      "finding": "Non-blocking. A changed decision id proves that the id is taken, not that the decision is fully recorded, so 'already recorded' is too certain for an unfinished write. Refusing the second send is still right.",
-      "suggestion": "Use softer wording when the earlier write did not finish."
+      "finding": "Non-blocking. A changed decision id proves that the id is taken, not that the decision is fully recorded. sw's free_decision_id also skips a decision file that merely exists on disk, so a write killed between writing the file and committing it, or before attaching it to the change, also yields a new id. The user is then told 'already recorded, resume the change', although resume may not work yet. Refusing the second send is still the right behaviour; only the wording is too certain.",
+      "suggestion": "When before.unsureId is set, use softer wording, for example: 'An earlier answer to this question was at least partly recorded. Check the change, then resume it with: python -m sw resume <id>'."
     }
   ],
-  "notes": "Second round. Seven findings of the first round: fixed, except the hold on a stale status snapshot, accepted and recorded as a comment (the server lock and fresh status read are the guard); a child ended by a crash or external kill is still reported as a plain refusal. Static review only."
+  "notes": "Assistant items: the added effect only stores `next` on the failure record. `failure`, which useItemDecision uses, is computed as before, so I see no behaviour change there. Method: static review only; I ran no tests and no external LLM review. I read fixes.diff in full and the resulting _sw-answer.ts, useSwDecision.ts, heldDecision.ts and the run section of sw-decide.ts in the worktree. I did not re-read review2.diff, and I did not verify the worktree HEAD against the pin. As in the first round, conventions.md has no shipwright:architecture-rules block, so no declared rules were checked."
 }

@@ -30,6 +30,10 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
     revOf: swRevision,
     send: (answer) => sendSwAnswer(item.projectId, item.refId, answer),
     mayHaveRun: swErrorMayHaveRun,
+    revAfter: (qc) => {
+      const listed = qc.getQueryData<InboxItem[]>(INBOX_QUERY_KEY)?.find((i) => i.taskId === item.taskId);
+      return listed?.kind === "sw_question" ? swRevision(listed.action) : undefined;
+    },
     onDecided: (qc, sent) => {
       onSent?.();
       // An answered stop can ask its next question under the same entry: the open details stay.
@@ -43,7 +47,9 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
   // "Recorded, resume it" is about the answered question only.
   const sameQuestion = lingering?.sent.type === "answer" && item.action?.type === "answer" && lingering.sent.question === item.action.question;
   const failure = recordedOnly && !sameQuestion ? null : lingering;
-  const prefix = recordedOnly ? "" : item.action?.type === "confirm" ? "Couldn't approve — " : "Couldn't send your answer — ";
+  const failed = item.action?.type === "confirm" ? "Couldn't approve — " : "Couldn't send your answer — ";
+  // A reply that may have run is not known to have failed.
+  const prefix = recordedOnly || failure === null ? "" : swErrorMayHaveRun(failure.error) ? "No confirmation received — " : failed;
   return {
     pending: decide.pending,
     held: decide.held && !decide.pending,

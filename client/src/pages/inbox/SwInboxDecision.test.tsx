@@ -148,6 +148,19 @@ describe("a Shipwright 2.0 confirmation in the Inbox", () => {
     await waitFor(() => expect(screen.queryByTestId(`inbox-row-decision-${KEY}-error`)).toBeNull());
   });
 
+  it("does not carry a refusal to a confirmation that appears after the entry was gone", async () => {
+    const { read } = renderInbox(json(409, { error: "refused" }));
+    const button = await rowButton();
+    vi.mocked(listInbox).mockResolvedValue([]);
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByTestId(`inbox-row-approve-${KEY}`)).toBeNull());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 5))));
+    vi.mocked(listInbox).mockResolvedValue([entry({ ...confirm, fingerprint: "f9" })]);
+    await read();
+    expect(await rowButton()).toBeEnabled();
+    expect(screen.queryByTestId(`inbox-row-decision-${KEY}-error`)).toBeNull();
+  });
+
   it("counts only a reply that may have run as such", () => {
     const at = (status: number, code = "", unknown = false) => new SwAnswerError("x", status, false, unknown, code);
     expect([new TypeError("x"), at(409, "", true), at(502)].map(swErrorMayHaveRun)).toEqual([true, true, true]);

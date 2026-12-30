@@ -19,7 +19,7 @@ export interface DecisionFailure<V, R> {
   sent: V;
   rev: R;
   shown: R;
-  /** The first later revision seen: what the re-read after the failure brought. */
+  /** After a plain refusal: what the re-read it caused showed (`revAfter`). */
   next?: R;
 }
 
@@ -69,11 +69,13 @@ interface Options<V, R> {
   mayHaveRun: (error: Error) => boolean;
   /** The server confirmed it: take the entry out of the cached list now. */
   onDecided: (qc: QueryClient, sent: V) => void;
+  /** The entry's revision in the list just read; undefined when it is not listed. Lets a plain refusal stay over it. */
+  revAfter?: (qc: QueryClient) => R | undefined;
   /** What else to read again, besides the list. */
   alsoRead?: readonly QueryKey[];
 }
 
-export function useHeldDecision<V, R>({ entryKey, mutationKey, listKey, rev, revOf, send, mayHaveRun, onDecided, alsoRead = [] }: Options<V, R>) {
+export function useHeldDecision<V, R>({ entryKey, mutationKey, listKey, rev, revOf, send, mayHaveRun, onDecided, revAfter, alsoRead = [] }: Options<V, R>) {
   const qc = useQueryClient();
   const holds = holdsOf(qc);
   const subscribe = useCallback(
@@ -95,12 +97,6 @@ export function useHeldDecision<V, R>({ entryKey, mutationKey, listKey, rev, rev
     if (heldAt !== null && listReadAt > heldAt) setHeld(holds, entryKey, null);
   }, [holds, heldAt, listReadAt, entryKey]);
 
-  useEffect(() => {
-    if (stored !== null && stored.next === undefined && rev !== stored.rev && rev !== stored.shown) {
-      setFailed(holds, entryKey, { ...stored, next: rev });
-    }
-  }, [holds, stored, rev, entryKey]);
-
   const decidingElsewhere = useIsMutating({ mutationKey }) > 0;
   const decide = useMutation<unknown, Error, V>({
     mutationKey,
@@ -115,7 +111,11 @@ export function useHeldDecision<V, R>({ entryKey, mutationKey, listKey, rev, rev
       if (mayHaveRun(error)) setHeld(holds, entryKey, Date.now());
     },
     // Read again before the buttons come back, also after a failure: a lost reply may have decided the entry anyway.
-    onSettled: () => Promise.all([listKey, ...alsoRead].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+    onSettled: async (_result, error) => {
+      await Promise.all([listKey, ...alsoRead].map((queryKey) => qc.invalidateQueries({ queryKey })));
+      const failed = holds.failed.get(entryKey);
+      if (error && !mayHaveRun(error) && revAfter && failed?.error === error) setFailed(holds, entryKey, { ...failed, next: revAfter(qc) });
+    },
   });
 
   return {
@@ -123,9 +123,8 @@ export function useHeldDecision<V, R>({ entryKey, mutationKey, listKey, rev, rev
     held,
     /** What this button set sent last. */
     sent: decide.variables,
-    /** As `failure`, but still there over the one revision the re-read after it brought. */
-    lingeringFailure:
-      stored !== null && (stored.next === undefined || [stored.rev, stored.shown, stored.next].includes(rev)) ? stored : null,
+    /** As `failure`, and also over the revision the re-read after a plain refusal brought. */
+    lingeringFailure: stored !== null && [stored.rev, stored.shown, stored.next].includes(rev) ? stored : null,
     /** A failure belongs to the revisions it happened between: a later one starts clean. */
     failure: stored !== null && (stored.rev === rev || stored.shown === rev) ? stored : null,
     reset: () => {
