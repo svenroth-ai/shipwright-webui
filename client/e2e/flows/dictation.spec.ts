@@ -83,6 +83,76 @@ for (const [width,height] of [[390,844],[820,1180],[1024,768],[1180,820],[1440,9
       });
     });
     // @covers FR-01.86
+    test("Send finishes dictation and submits one complete chat frame", async ({page,request},info) => {
+      const frames: {type:string;text?:string;clientId?:string}[] = [];
+      page.on("websocket", socket => {
+        if (!/\/api\/chat\/[^/]+\/ws/.test(socket.url())) return;
+        socket.on("framesent", ({payload}) => {
+          try {
+            const frame = JSON.parse(String(payload));
+            if (frame.type === "send") frames.push(frame);
+          } catch { /* ignore non-JSON transport frames */ }
+        });
+      });
+      await simulateRecording(page);
+      await page.route("**/api/settings/dictation", route => route.fulfill({json:{data:{settings,ready:true,revision:"synthetic",issue:null}}}));
+      let finish!: () => void;
+      let delay = new Promise<void>(resolve => { finish = resolve; });
+      let uploads = 0;
+      await page.route("**/api/dictation", async route => {
+        uploads++;
+        await delay;
+        await route.fulfill({json:{data:{text:"Please check the current draft."}}});
+      });
+      await withTaskFiles(page,request,"Synthetic finish and send",async taskId => {
+        await openChat(page,taskId);
+        const input = page.getByTestId("chat-input");
+        const send = page.getByTestId("chat-send");
+        const audioOnly = width === 390;
+        if (!audioOnly) {
+          await input.fill("Before after");
+          await input.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(6,6));
+        } else {
+          await expect(send).toBeDisabled();
+        }
+        await page.getByRole("button",{name:"Dictate message"}).click();
+        await expect(page.getByRole("button",{name:"Stop recording"})).toBeVisible();
+        await expect(send).toBeEnabled();
+        await page.screenshot({path:info.outputPath("send-recording.png")});
+        await send.click();
+        await expect(page.getByText("Transcribing before sending…")).toBeVisible();
+        await expect(send).toBeDisabled();
+        expect(frames).toHaveLength(0);
+        if (!audioOnly) await input.press("Enter");
+        await page.screenshot({path:info.outputPath("send-transcribing.png")});
+        finish();
+        const complete = audioOnly ? "Please check the current draft." : "Before Please check the current draft. after";
+        await expect.poll(()=>frames.map(frame=>frame.text)).toEqual([complete]);
+        expect(uploads).toBe(1);
+        await expect(input).toHaveValue("");
+        await expect(page.getByText(complete,{exact:true})).toBeVisible();
+        await page.screenshot({path:info.outputPath("send-complete.png")});
+
+        await expect(page.getByTestId("chat-pane")).toHaveAttribute("data-status","idle", {timeout:30_000});
+        delay = new Promise<void>(resolve => { finish = resolve; });
+        await input.fill("Review this draft");
+        await page.getByRole("button",{name:"Dictate message"}).click();
+        await expect(page.getByRole("button",{name:"Stop recording"})).toBeVisible();
+        await send.click();
+        await expect(page.getByText("Transcribing before sending…")).toBeVisible();
+        await input.fill("Changed after Send");
+        await expect(page.getByText("Transcribing…",{exact:true})).toBeVisible();
+        finish();
+        const revised = "Changed after Send Please check the current draft.";
+        await expect(input).toHaveValue(revised);
+        expect(frames.map(frame=>frame.text)).toEqual([complete]);
+        await page.screenshot({path:info.outputPath("send-edited-unsent.png")});
+        await send.click();
+        await expect.poll(()=>frames.map(frame=>frame.text)).toEqual([complete,revised]);
+        expect(uploads).toBe(2);
+      });
+    });
+    // @covers FR-01.86
     test("local comparison records once, displays model results and never saves automatically",async({page},info)=>{
       const parakeet="parakeet-tdt-0.6b-v3",qwen="qwen3-asr-1.7b";
       const localModels=["turbo",parakeet,qwen].map(model=>({model,installed:true,issue:null}));
