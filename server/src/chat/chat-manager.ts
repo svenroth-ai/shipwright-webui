@@ -1,5 +1,5 @@
 /*
- * chat-manager.ts — one chat per task: the session, its child process, who is
+ * chat-manager.ts â€” one chat per task: the session, its child process, who is
  * attached (FR-01.86, AC-2, AC-6, AC-8, AC-10, E-5, E-6, E-10, E-11, E-12).
  *
  * The one-writer rule (DO-NOT #5) is held here for the chat side: `isLive` is true
@@ -304,7 +304,6 @@ export class ChatManager {
   }
 
   private async start(e: Entry, opts: StartOpts = {}): Promise<void> {
-    await e.history.pending; // the session file is only read, and the read is over before a child exists (AC-6)
     const wasEnded = e.session.isEnded;
     const creator = this.deps.isCreatorTask?.(e.taskId) === true;
     const priorReason = e.session.meta().endedReason;
@@ -314,6 +313,7 @@ export class ChatManager {
       // (an ended session leaves `ended` straight into `starting`; any other goes `idle` -> `starting`).
       if (wasEnded) e.session.revive("starting");
       else e.session.setStatus("starting");
+      await e.history.pending; // the session file is only read, and the read is over before a child exists (AC-6)
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
       if (opts.needsConversation && !plan.sessionExists) throw new ChatRefusal("no_conversation", "there is no earlier conversation to resume");
       await this.lifecycle.continues.prepare(this.deps, e, opts);

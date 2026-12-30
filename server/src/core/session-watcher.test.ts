@@ -26,6 +26,26 @@ describe("SessionWatcher.findByUuid", () => {
     try { rmSync(projectsDir, { recursive: true, force: true }); } catch { /* ignore */ }
   });
 
+  it("overlaps project checks in bounded batches and preserves discovery order", async () => {
+    const names = Array.from({ length: 40 }, (_, i) => String(i));
+    let busy = 0, peak = 0, visited = 0;
+    const watcher = new SessionWatcher({
+      projectsDir,
+      stat: async () => ({ mtimeMs: 1, size: 2, isDirectory: () => true }),
+      readdir: async p => {
+        if (p === projectsDir) return names;
+        visited++;
+        peak = Math.max(peak, ++busy);
+        if (path.basename(p) === "0") await new Promise(resolve => setTimeout(resolve, 10));
+        busy--;
+        return [UUID + ".jsonl"];
+      },
+    });
+    expect((await watcher.findByUuid(UUID))?.encodedCwd).toBe("0");
+    expect(peak).toBeGreaterThan(1);
+    expect(visited).toBeLessThanOrEqual(12);
+  });
+
   it("finds the JSONL by filename match", async () => {
     const encoded = path.join(projectsDir, "encodedA");
     mkdirSync(encoded, { recursive: true });

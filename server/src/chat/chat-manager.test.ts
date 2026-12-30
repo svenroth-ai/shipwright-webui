@@ -44,6 +44,27 @@ describe("start (AC-2, E-1, E-2, E-3)", () => {
     expect(h.children[0]?.sent[0]).toMatchObject({ type: "user", message: { content: "hello" } });
   });
 
+  it("signals starting during history but checks again for another writer before spawning", async () => {
+    const h = harness();
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let calls = 0;
+    h.deps.findSession = async () => {
+      if (++calls === 1) { await gate; return null; }
+      return { mtimeMs: h.state.clock, sizeBytes: 42 };
+    };
+    const mgr = new ChatManager(h.deps);
+    const frames: ChatServerFrame[] = [];
+    mgr.attach("t1", frame => frames.push(frame));
+    const send = sendAs(mgr, "t1", { type: "send", text: "hello" });
+    await tick();
+    expect(frames).toContainEqual(expect.objectContaining({ type: "status", meta: expect.objectContaining({ status: "starting" }) }));
+    expect(h.children).toHaveLength(0);
+    release();
+    expect(await send).toMatchObject({ code: "session_maybe_live_elsewhere" });
+    expect(h.children).toHaveLength(0);
+  });
+
   it("two sends racing each other start one child (single flight)", async () => { // @covers FR-01.86
     const { h, mgr } = setup();
     await Promise.all([sendAs(mgr, "t1", { type: "send", text: "a" }), sendAs(mgr, "t1", { type: "send", text: "b" })]);
