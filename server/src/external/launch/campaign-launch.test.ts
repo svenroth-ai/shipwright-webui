@@ -43,7 +43,11 @@ describe("launching New campaign", () => {
     expect(branch("1.0")).toMatchObject({ status: 400, error: { error: "unknown_action_id" } });
   });
 
-  it("gives Codex the same instruction", async () => {
+  it("has no character in the pointer that a shell reads as its own", () => {
+    expect(CAMPAIGN_POINTER).not.toMatch(/["`$]/);
+  });
+
+  it("gives Codex the same instruction first, without the 1.0 session defaults", async () => {
     const out = await applyRuntimeChokepoint({
       task: { ...task, runtime: "codex" },
       parsed,
@@ -54,7 +58,7 @@ describe("launching New campaign", () => {
       checkCodexCliAvailable: async () => true,
     } as unknown as Parameters<typeof applyRuntimeChokepoint>[0]);
     if ("error" in out) throw new Error("not launched");
-    expect(out.commands.posix).toContain("Plan a campaign for the operator");
-    expect(out.commands.posix).toContain("CSV and PDF");
+    expect(out.commands.posix).toContain(`'${CAMPAIGN_POINTER}\n\nExports\n\nCSV and PDF'`);
+    expect(out.commands.posix).not.toContain("review cascade");
   });
 });

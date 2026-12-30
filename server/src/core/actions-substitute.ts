@@ -42,7 +42,7 @@
  *   `--plugin-dir <escaped>` pairs.
  */
 
-import { CAMPAIGN_ACTION_ID, campaignPrompt } from "./sw-actions.js";
+import { campaignPrompt } from "./sw-actions.js";
 import { qPs, qCmd, qPosix, toPosixPath, buildCdPrefix } from "./launcher.js";
 import type { ResolvedParam } from "../types/action-schema.js";
 import { slugifyTitle, shortTaskId } from "./task-slug.js";
@@ -77,6 +77,8 @@ export interface SubstitutionContext {
    * a mismatch.
    */
   allowedPhaseIds: Set<string>;
+  /** The launch is the built-in "New campaign" of a 2.0 project: its prompt is the action's own instruction. */
+  campaign?: boolean;
   /**
    * The action id being substituted — used only for error reporting
    * (so InvalidPlaceholderError can surface actionId alongside the
@@ -213,7 +215,6 @@ export const BUILTIN_INITIAL_PROMPT_ACTIONS: ReadonlySet<string> = new Set([
   "new-task",
   "new-iterate",
   "new-pipeline",
-  CAMPAIGN_ACTION_ID,
 ]);
 
 // Allowlist for a custom action's `slash_command` (leading-slash skill token,
@@ -270,7 +271,7 @@ export function initialPromptText(ctx: SubstitutionContext): string {
     throw new UnknownPhaseError(ctx.task.phase);
   }
   // A campaign planning session runs no skill: its instruction is the action's own sentence.
-  if (ctx.actionId === CAMPAIGN_ACTION_ID) return flattenDescription(campaignPrompt(ctx.task.title, ctx.task.description));
+  if (ctx.campaign) return flattenDescription(campaignPrompt(ctx.task.title, ctx.task.description));
   const slash = buildSlashCommand(ctx.actionId, ctx.task.phase, ctx.slashCommand);
   if (!slash) throw new UnknownActionError(ctx.actionId);
   let inner = slash;
@@ -395,7 +396,7 @@ function substituteOne(
         composed = `Pipeline: ${title}`;
       } else if (ctx.actionId === "new-iterate") {
         composed = `Iterate: ${title}`;
-      } else if (ctx.actionId === CAMPAIGN_ACTION_ID) {
+      } else if (ctx.campaign) {
         composed = `Campaign: ${title}`;
       } else if (ctx.actionId === "new-task") {
         const label = ctx.task.phase_label.trim();

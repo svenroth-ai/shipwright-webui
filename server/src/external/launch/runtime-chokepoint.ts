@@ -15,6 +15,7 @@
  */
 
 import { CAMPAIGN_ACTION_ID, campaignPrompt } from "../../core/sw-actions.js";
+import { isSwProject } from "../../core/sw-board.js";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -258,15 +259,18 @@ export async function applyRuntimeChokepoint(args: {
   const hasAgentsMd = Boolean(
     project?.path && existsSync(path.join(project.path, "AGENTS.md")),
   );
+  // "New campaign" of a 2.0 project: its instruction comes first and alone, without the 1.0 session defaults.
+  const campaign = parsed.actionId === CAMPAIGN_ACTION_ID && project !== undefined && isSwProject(project);
   const codexCommands = buildCodexCommands({
     cwd: task.cwd,
     autonomy: parsed.autonomy ?? task.autonomy ?? "guided",
     resume,
     threadId: task.threadId,
     phase: parsed.phase ?? task.phase,
-    description: parsed.actionId === CAMPAIGN_ACTION_ID
+    description: campaign
       ? campaignPrompt(task.title, parsed.description ?? task.description)
       : parsed.description ?? task.description,
+    instructionOnly: campaign,
     hasAgentsMd,
     implementationModel: parsed.codexImplementationModel,
     planReviewModel: parsed.codexPlanReviewModel,

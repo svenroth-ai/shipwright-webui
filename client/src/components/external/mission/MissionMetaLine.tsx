@@ -13,8 +13,7 @@ import type { ReactNode } from "react";
 import type { ExternalTask } from "../../../lib/externalApi";
 import { formatRelativeTime } from "../../../lib/formatTime";
 import { TaskCardPhaseBadge } from "../TaskCardPhaseBadge";
-import { isReadOnlyTask } from "../../../lib/swBoard";
-import { resolveTaskPhase } from "../../../lib/phaseStyle";
+import { useTaskPhase } from "../../../hooks/useTaskPhase";
 
 interface Props {
   task: ExternalTask;
@@ -26,7 +25,7 @@ interface Props {
 }
 
 export function MissionMetaLine({ task, startedAt, lastEventAt, modelName, trailing }: Props) {
-  const phase = isReadOnlyTask(task) ? null : resolveTaskPhase(task); // no badge for it, so no divider either
+  const phase = useTaskPhase(task); // no badge for it, so no divider either
 
   return (
     <div

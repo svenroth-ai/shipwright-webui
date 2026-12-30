@@ -58,6 +58,8 @@ const DEFAULT_VISUAL: ActionVisual = {
   subtitle: "",
 };
 
-export function actionVisual(id: string): ActionVisual {
+/** `campaign`: the built-in "New campaign"; a project's own action with that id keeps the neutral look. */
+export function actionVisual(id: string, campaign?: boolean): ActionVisual {
+  if (id === "new-campaign" && !campaign) return DEFAULT_VISUAL;
   return ACTION_VISUALS[id] ?? DEFAULT_VISUAL;
 }

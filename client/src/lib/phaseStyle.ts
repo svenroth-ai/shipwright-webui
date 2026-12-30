@@ -111,9 +111,9 @@ export function resolveTaskPhase(task: {
   phase?: string | null;
   phaseLabel?: string | null;
   title?: string | null;
-}): { id: string; label: string; source: "task" | "action-default" | "title-fallback" } | null {
+}, { campaignAction = true }: { campaignAction?: boolean } = {}): { id: string; label: string; source: "task" | "action-default" | "title-fallback" } | null {
   if (task.actionId === "new-plain") return null;
-  if (task.actionId === "new-campaign") return { id: "campaign", label: "Campaign planning", source: "action-default" };
+  if (campaignAction && task.actionId === "new-campaign") return { id: "campaign", label: "Campaign planning", source: "action-default" };
   const id = task.phase?.trim();
   const label = task.phaseLabel?.trim();
   if (id) {

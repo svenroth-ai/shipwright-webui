@@ -2,7 +2,9 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { actionVisual } from "../createActionVisuals";
 import { makeFetchMock, PLAIN_ACTION, renderModal } from "./__testFixtures";
+import { resolveMode } from "./palette";
 
 afterEach(() => {
   cleanup();
@@ -10,7 +12,7 @@ afterEach(() => {
 });
 
 const SW_PROJECT = { id: "p1", name: "two", path: "/two", settings: { shipwrightVersion: "2.0" } };
-const CAMPAIGN_ACTION = { ...PLAIN_ACTION, id: "new-campaign", label: "New campaign", modal_fields: ["title", "description"] };
+const CAMPAIGN_ACTION = { ...PLAIN_ACTION, id: "new-campaign", campaign: true, label: "New campaign", modal_fields: ["title", "description"] };
 
 function open() {
   const captured = { create: { body: "" }, launch: { body: "" } };
@@ -42,7 +44,7 @@ describe("New campaign on 2.0", () => {
   // @covers FR-01.01
   it("shows the New change dialog without autonomy and More options", () => {
     open();
-    expect(screen.getByRole("dialog").textContent).toContain("New campaign");
+    expect(screen.getByRole("dialog").textContent).toContain("New Campaign");
     expect(screen.getByRole("dialog").textContent).toContain("Launch starts a session that plans it with you.");
     expect(screen.queryByRole("radio", { name: /guided/i })).toBeNull();
     expect(screen.queryByTestId("new-issue-more-options-toggle")).toBeNull();
@@ -74,5 +76,15 @@ describe("New campaign on 2.0", () => {
     await waitFor(() => expect(captured.create.body).toBeTruthy());
     expect(JSON.parse(captured.create.body)).toMatchObject({ actionId: "new-campaign", description: TYPED });
     expect(captured.launch.body).toBe("");
+  });
+});
+
+// @covers FR-01.01
+describe("a project's own action called new-campaign", () => {
+  it("is an ordinary custom action, not the built-in one", () => {
+    expect(resolveMode({ id: "new-campaign" })).toBe("generic");
+    expect(resolveMode({ id: "new-campaign", campaign: true })).toBe("new-campaign");
+    expect(actionVisual("new-campaign").subtitle).toBe("");
+    expect(actionVisual("new-campaign", true).subtitle).not.toBe("");
   });
 });

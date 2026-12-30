@@ -130,7 +130,7 @@ export function CreateMenuSplitButton({
                 the escape hatch. */}
             <GuidedWizardSection />
             {(plainOverflow ? [...actions, plainOverflow] : actions).map((a) => {
-              const v = actionVisual(a.id);
+              const v = actionVisual(a.id, a.campaign);
               const Icon = v.icon;
               // Subtitle: prefer the mockup-locked copy; fall back to whatever
               // the server-provided action description is (keeps custom

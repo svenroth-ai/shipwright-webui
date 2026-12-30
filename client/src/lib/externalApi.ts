@@ -521,6 +521,8 @@ export interface ActionDefinition {
   slash_command?: string;
   modal_fields?: string[];
   runtime_default?: "claude" | "codex";
+  /** true: the built-in "New campaign" of a 2.0 project. */
+  campaign?: boolean;
   /** Phase-independent CLI parameters (new-iterate / new-pipeline). */
   parameters?: RenderableParamSchema[];
   /** Phase-bound CLI parameters keyed by phase id (new-task). */

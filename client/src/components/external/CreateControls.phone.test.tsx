@@ -30,7 +30,7 @@ const ACTIONS: ActionDefinition[] = [
 ];
 const SW_ACTIONS: ActionDefinition[] = [
   { id: "new-iterate", label: "New change", kind: "external_launch", command_template: "x" },
-  { id: "new-campaign", label: "New campaign", kind: "external_launch", command_template: "p" },
+  { id: "new-campaign", campaign: true, label: "New campaign", kind: "external_launch", command_template: "p" },
   { id: "new-plain", label: "Plain Claude", kind: "external_launch", command_template: "p" },
 ];
 const PROJECT: Project = { id: "p1", name: "Webui", path: "/p1", profile: "x", status: "active", lastActive: "2026-06-01", createdAt: "2026-01-01" };

@@ -110,6 +110,7 @@ export function applyActionSubstitutionBranch(args: {
     pluginDirs: task.pluginDirs,
     allowedPhaseIds,
     actionId: parsed.actionId,
+    campaign: isSwProject(project) && "campaign" in action && action.campaign === true,
     // iterate-2026-06-11-custom-action-slash-command — a custom action's
     // declared slash command, so {task.initial_prompt} fuses slash +
     // description into ONE positional. Undefined for builtin ids (ignored).

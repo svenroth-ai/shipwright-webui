@@ -60,12 +60,12 @@ export const PALETTE: Record<Mode, ModePalette> = {
   },
 };
 
-export function resolveMode(action: Pick<ActionDefinition, "id"> | null): Mode {
+export function resolveMode(action: Pick<ActionDefinition, "id" | "campaign"> | null): Mode {
   if (!action) return "new-task";
   if (action.id === "new-task") return "new-task";
   if (action.id === "new-pipeline") return "new-pipeline";
   if (action.id === "new-iterate") return "new-iterate";
-  if (action.id === "new-campaign") return "new-campaign";
+  if (action.id === "new-campaign" && action.campaign) return "new-campaign";
   if (action.id === "new-plain") return "new-plain";
   return "generic";
 }
@@ -85,7 +85,7 @@ export function modeHeading(
 ): string {
   if (mode === "new-pipeline") return "New Pipeline";
   if (mode === "new-iterate") return action?.label === "New change" ? "New Change" : "New Iterate";
-  if (mode === "new-campaign") return "New campaign";
+  if (mode === "new-campaign") return "New Campaign";
   if (mode === "new-plain") return "Plain Claude";
   if (mode === "generic") return action?.runtime_default ? action.label : action ? `New ${action.label}` : "New Action";
   return "New Task";
