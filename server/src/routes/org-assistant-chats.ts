@@ -53,6 +53,8 @@ export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps
       }
     }
     const outcome = await runtime.conversations.invoke(request);
+    if (outcome.kind==="ok" && (request.action==="rename" || request.action==="archive" || request.action==="refresh"))
+      runtime.conversations.invalidateRevision(request.conversationId);
     const result = answerCliOutcome(c,outcome,["assistant","chat"],reply=>viewReply(reply.chat,request),{checkId:false,privateInput:true,write:request.action!=="list"&&request.action!=="read"&&request.action!=="board"&&request.action!=="preview",tag:"org-assistant-chat"});
     return result.ok ? c.json(result.value,200,{"Cache-Control":"no-store"}) : result.response;
   });
