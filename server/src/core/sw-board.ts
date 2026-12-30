@@ -26,7 +26,8 @@ export interface SwProject {
   settings?: Pick<ProjectSettings, "shipwrightVersion"> & { color?: string };
 }
 
-export type SwTaskCard = ExternalTask & { readOnly: true; readOnlyNote?: string };
+/** `statusReadAt`: when the status behind the card was read (its age). */
+export type SwTaskCard = ExternalTask & { readOnly: true; readOnlyNote?: string; statusReadAt?: string };
 
 export function isSwProject(project: SwProject): boolean {
   return shipwrightVersionOf(project.settings) === "2.0";
@@ -151,7 +152,9 @@ export function swTaskCards(project: SwProject, snapshot: SwSnapshot): SwTaskCar
   for (const campaign of status.campaigns ?? []) {
     if (campaign.reason) notices.push(noticeCard(project, `campaign:${campaign.id}`, campaign.reason, true));
   }
-  return [...notices, ...status.changes.map((change) => changeCard(project, change))];
+  const cards = [...notices, ...status.changes.map((change) => changeCard(project, change))];
+  const { readAt } = snapshot;
+  return readAt ? cards.map((c) => ({ ...c, statusReadAt: readAt })) : cards;
 }
 
 function stepStatus(member: SwCampaignMember, idle: boolean): CampaignStepStatus {

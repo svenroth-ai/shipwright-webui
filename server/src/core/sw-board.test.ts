@@ -107,3 +107,13 @@ describe("what the export says about a change", () => {
     expect([step(true), step(null), step(false)]).toEqual(["in_progress", "in_progress", "pending"]);
   });
 });
+
+describe("age of the shown status", () => {
+  // @covers FR-01.01
+  it("is served with every card of the status it came from", () => {
+    const readAt = "2026-12-30T08:00:00.000Z";
+    const shown = swTaskCards(project, { status: STATUS, error: null, readAt });
+    expect(shown.every((c) => c.statusReadAt === readAt)).toBe(true);
+    expect(cards().some((c) => c.statusReadAt)).toBe(false);
+  });
+});
