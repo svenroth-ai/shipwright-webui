@@ -2473,6 +2473,7 @@ write surface; gated, path-guarded, and concurrency-safe.
 - (E) Given an approved linked output, when the operator opens its preview, then only the current verified file version appears and a changed or unavailable version is refused.
 - (E) Given a learning proposal, when the operator changes its wording or destination and confirms, then the final scope and evidence remain bound to that decision.
 - (E) Given no assistants or an existing creator draft, when the operator enters Assistant Creator, then the conversation and setup draft can be resumed or a separate draft selected, with explicit creation through the existing wizard.
+- (E) Given an existing assistant, when the operator starts an improvement or a skill from confirmed personal learnings through Chat or its profile, then a separate scoped draft retains its exact selection and can reopen through either entry without replacing earlier drafts. Saving a prepared skill requires separate explicit activation.
 
 ## Quality Requirements
 

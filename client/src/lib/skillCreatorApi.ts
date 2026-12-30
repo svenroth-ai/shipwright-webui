@@ -38,8 +38,8 @@ type DraftAction = { action: "read" } | { action: "discard" | "save"; revision: 
 export type DraftRequest = DraftAction & {draftId?:string};
 export type LearningProblem = { line: number; reason: string };
 export function skillDraft(request: DraftRequest): Promise<SkillDraft>;
-export function skillDraft(request: { action: "inspect"; source: CreatorLearningSource }): Promise<{ problems: LearningProblem[] }>;
-export async function skillDraft(request: DraftRequest | { action: "inspect"; source: CreatorLearningSource }) {
+export function skillDraft(request: { action: "inspect"; source: CreatorLearningSource; draftId?:string }): Promise<{ problems: LearningProblem[] }>;
+export async function skillDraft(request: DraftRequest | { action: "inspect"; source: CreatorLearningSource; draftId?:string }) {
   const response = await fetch(ORG_API + "/skill-creator", {
     method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
   });
@@ -57,19 +57,19 @@ export async function previousVersion(assistantId: string, skill: string, assist
 }
 
 export type AmendmentMode = "append" | "restore";
-export async function referenceChange(revision: number, name: string, mode: AmendmentMode, approval?: string) {
+export async function referenceChange(revision: number, name: string, mode: AmendmentMode, approval?: string, draftId?:string) {
   const response = await fetch(ORG_API + "/skill-creator", {
     method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "reference", revision, name, mode, ...(approval ? { approval } : {}) }),
+    body: JSON.stringify({ action: "reference", revision, name, mode, ...(approval ? { approval } : {}), ...(draftId?{draftId}:{}) }),
   });
   if (!response.ok) throw await decodeApiError(response);
   return await response.json() as { target: string; before: string; after: string; token: string; written: boolean };
 }
 
-export async function creatorDocuments(target?: string) {
+export async function creatorDocuments(target?: string,draftId?:string) {
   const response = await fetch(ORG_API + "/skill-creator", {
     method:"POST", cache:"no-store", headers:{ "Content-Type":"application/json" },
-    body:JSON.stringify(target ? { action:"grantDocument", target, confirm:true } : { action:"documents" }),
+    body:JSON.stringify({...(target ? { action:"grantDocument", target, confirm:true } : { action:"documents" }),...(draftId?{draftId}:{})}),
   });
   if (!response.ok) throw await decodeApiError(response);
   return await response.json() as { documents:string[]; added?:string };
@@ -115,12 +115,22 @@ export async function creatorWorkspaceSummary(id: string): Promise<{ summary: Cr
   return value;
 }
 
-export interface AssistantCreatorDraft {draftId:string|null;revision:number;setupRevision:number;title:string;workspaceId?:string}
+export type SkillCreatorEntryMode = "improve" | "learnings";
+export interface AssistantCreatorDraft {draftId:string|null;revision:number;setupRevision:number;title:string;workspaceId?:string;sourceAssistantId?:string;learningCount?:number;savedSkill?:string}
 async function setupRequest<T>(request:object):Promise<T> {
   const response=await fetch(ORG_API+"/skill-creator",{method:"POST",cache:"no-store",headers:{"content-type":"application/json"},body:JSON.stringify(request)});
   if(!response.ok) throw await decodeApiError(response);
   return await response.json();
 }
-export const listCreatorDrafts = ()=>setupRequest<{drafts:AssistantCreatorDraft[]}>({action:"listDrafts"});
+export function skillCreatorEntry(id:string,draftId:string|null,mode:SkillCreatorEntryMode):string {
+  return "/org/assistants/"+encodeURIComponent(id)+"/creator/"+(draftId??"legacy")+"?mode="+mode;
+}
+export function creatorDraftLabel(draft:AssistantCreatorDraft,assistantName?:string):string {
+  if (!draft.sourceAssistantId) return draft.title || "Saved creator conversation";
+  const count=draft.learningCount??0;
+  const title=draft.title===draft.sourceAssistantId ? assistantName || "Saved draft" : draft.title;
+  return count===0 ? "Resume improvement · "+title : "Resume skill · "+count+" learning"+(count===1?"":"s")+" · "+title;
+}
+export const listCreatorDrafts = ()=>setupRequest<{drafts:AssistantCreatorDraft[];sourceDrafts?:true}>({action:"listDrafts"});
 export const readCreatorSetup = (draftId:string)=>setupRequest<{draftId:string;setupRevision:number;setup:AssistantCreatorSetup|null}>({action:"setupRead",draftId});
 export const saveCreatorSetup = (draftId:string,setupRevision:number,setup:AssistantCreatorSetup)=>setupRequest<{draftId:string;setupRevision:number;setup:AssistantCreatorSetup}>({action:"setupSave",draftId,setupRevision,setup});

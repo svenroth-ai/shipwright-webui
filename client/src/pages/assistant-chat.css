@@ -97,3 +97,8 @@
 .assistant-chat-result-document { margin:12px; background:#fffdf9; padding:clamp(16px,3vw,30px); border:1px solid #d6d1ca; border-radius:7px; overflow-wrap:anywhere; }
 .assistant-chat-result-document .markdown-body,
 .assistant-chat-result-document .markdown-body :is(h1, h2, h3, h4, h5, h6, strong, b, p, li) { color:#242321; }
+
+.creator-draft-choices { display:grid; gap:10px; padding:6px 0 8px; }
+.creator-draft-choices > p { margin:0; }
+.creator-draft-choices .creator-draft-row { display:flex; align-items:center; width:100%; min-height:44px; padding:10px 12px; border:1px solid #d8d4ce; border-radius:8px; background:#fff; color:#242321; overflow-wrap:anywhere; text-align:left; }
+.creator-draft-choices .creator-draft-row:hover { background:#eeece7; }

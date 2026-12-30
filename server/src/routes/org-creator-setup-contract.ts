@@ -1,3 +1,4 @@
+import { LEAD_ID_RE } from "../external/org/_helpers.js";
 import { UUID } from "./org-assistant-chat-contract.js";
 import { record, rev } from "./org-skill-creator-contract.js";
 
@@ -36,12 +37,16 @@ export function creatorSetupReply(raw:unknown,request:SetupRequest):unknown|null
   if (!record(raw)) return null;
   if (request.action==="listDrafts") {
     if (!Array.isArray(raw.drafts) || raw.drafts.length>128) return null;
+    if (raw.sourceDrafts !== undefined && raw.sourceDrafts !== true) return null;
     const drafts = [];
     for(const item of raw.drafts) {
       if(!record(item) || !(item.draftId===null || typeof item.draftId==="string"&&UUID.test(item.draftId)) || !rev(item.revision) || !rev(item.setupRevision) || typeof item.title!=="string" || item.title.length>120 || !(item.workspaceId===undefined || typeof item.workspaceId==="string"&&UUID.test(item.workspaceId))) return null;
-      drafts.push({draftId:item.draftId,revision:item.revision,setupRevision:item.setupRevision,title:item.title,workspaceId:item.workspaceId});
+      const hasSource = item.sourceAssistantId !== undefined || item.learningCount !== undefined;
+      if (hasSource && (typeof item.sourceAssistantId !== "string" || !LEAD_ID_RE.test(item.sourceAssistantId) || !rev(item.learningCount) || (item.learningCount as number)>4096)) return null;
+      if (item.savedSkill !== undefined && (!hasSource || typeof item.savedSkill !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(item.savedSkill))) return null;
+      drafts.push({draftId:item.draftId,revision:item.revision,setupRevision:item.setupRevision,title:item.title,workspaceId:item.workspaceId,...(hasSource?{sourceAssistantId:item.sourceAssistantId,learningCount:item.learningCount}:{}),...(typeof item.savedSkill==="string"?{savedSkill:item.savedSkill}:{})});
     }
-    return {drafts};
+    return {drafts,...(raw.sourceDrafts===true?{sourceDrafts:true}:{})};
   }
   if(raw.draftId!==request.draftId || !rev(raw.setupRevision)) return null;
   const setup = raw.setup===null ? null : creatorSetup(raw.setup);

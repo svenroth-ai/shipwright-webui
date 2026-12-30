@@ -614,3 +614,6 @@ suggested setup in Skill overview, save it, and continue in the existing
 assistant wizard. Use **Save setup progress** to preserve the current form and resume it from the same creator conversation. On return, review the selected access and sources and repeat the skill check where applicable. The familiar skill check, permissions, observation
 sources, budget and final creation controls remain in effect. Saving a
 setup does not create an assistant or authorize work.
+
+
+In Assistant Creator, choose an existing assistant to improve its skill or create a skill from its confirmed personal learnings. The same skill conversation is available from Chat and that assistant's page. Each new conversation has a separate saved draft, even for the same assistant; the selected skill and learning revisions remain bound to the conversation. Open earlier drafts by their listed links. Saving a prepared skill keeps the current skill in use until you explicitly confirm Use skill. If the audit cannot finish, return to the same draft and try Prepare skill again.

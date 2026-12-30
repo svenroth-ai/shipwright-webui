@@ -31,3 +31,9 @@ describe("assistant creator setup contract", () => {
     expect(creatorSetupReply(null,{action:"setupRead",draftId:id})).toBeNull();
   });
 });
+it("projects only checked assistant-bound catalogue metadata and version marker",()=>{
+  const request={action:"listDrafts" as const};
+  const draft={draftId:id,revision:1,setupRevision:0,title:"Draft",sourceAssistantId:"planner",learningCount:4096,savedSkill:"design-brief",privatePath:"never"};
+  expect(creatorSetupReply({sourceDrafts:true,drafts:[draft]},request)).toEqual({sourceDrafts:true,drafts:[{draftId:id,revision:1,setupRevision:0,title:"Draft",sourceAssistantId:"planner",learningCount:4096,savedSkill:"design-brief",workspaceId:undefined}]});
+  for(const changed of [{...draft,learningCount:4097},{...draft,sourceAssistantId:"../private"},{...draft,savedSkill:"../private"},{...draft,learningCount:undefined}])expect(creatorSetupReply({sourceDrafts:true,drafts:[changed]},request)).toBeNull();
+});
