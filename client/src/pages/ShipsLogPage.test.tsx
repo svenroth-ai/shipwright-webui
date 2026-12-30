@@ -28,6 +28,7 @@ const projectsMock =
 const runsMock = vi.fn<() => { data: RunsResponse | undefined }>();
 const setActiveProjectId = vi.fn();
 
+vi.mock("../hooks/useSwFreshness", () => ({ useSwFreshness: () => undefined }));
 vi.mock("../hooks/useProjects", () => ({ useProjects: () => projectsMock() }));
 vi.mock("../hooks/useRunData", () => ({ useProjectRuns: () => runsMock() }));
 vi.mock("../hooks/useIntentReport", () => ({ useIntentReport: () => ({ data: undefined }) }));

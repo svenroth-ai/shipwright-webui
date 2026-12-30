@@ -17,9 +17,9 @@ import { projectDataDir } from "../core/project-data-dir.js";
 import { dataStatus, migrateProjectData } from "../core/project-data-migrate.js";
 import { clearActionsCacheForRecord } from "../core/project-actions-loader.js";
 import { hasSwEntry, hasValidVersionSetting } from "../core/shipwright-version.js";
-import { primeSwStatus } from "../core/sw-prime.js";
+import { getSharedSwPrimer, primeSwStatus } from "../core/sw-prime.js";
 import { isSwProject } from "../core/sw-board.js";
-import { getSharedSwStatusReader, type SwStatusPrimer } from "../core/sw-status-reader.js";
+import type { SwStatusPrimer } from "../core/sw-status-reader.js";
 
 export interface ProjectRouteDeps {
   existsSync: (path: string) => boolean;
@@ -67,7 +67,7 @@ export function createProjectRoutes(
    * don't exercise the cascade.
    */
   onProjectDeleted?: (projectId: string) => number | Promise<number>,
-  swPrimer: SwStatusPrimer = getSharedSwStatusReader(), // test seam
+  swPrimer: SwStatusPrimer = getSharedSwPrimer(), // test seam
 ): Hono {
   const app = new Hono();
 

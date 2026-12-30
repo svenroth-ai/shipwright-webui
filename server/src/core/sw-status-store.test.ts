@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSwStatusReader } from "./sw-status-reader.js";
 import { createSwStatusStore } from "./sw-status-store.js";
 import { STATUS } from "./sw-status.fixtures.js";
@@ -69,5 +69,31 @@ describe("kept status snapshot", () => {
     const reader = createSwStatusReader({ run: async () => OK, store: createSwStatusStore(path.join(blocked, "sub")) });
     await reader.refresh("/p");
     expect(reader.read("/p")).toMatchObject({ status: STATUS, error: null });
+  });
+
+  it("says the kept snapshot is served until the first read ends, and drops the file when forgotten", async () => {
+    await createSwStatusStore(dir).save("/p", STATUS, AT);
+    let finish: (v: string) => void = () => {};
+    const reader = createSwStatusReader({ run: () => new Promise((r) => (finish = r)), store: createSwStatusStore(dir) });
+    expect(reader.kept("/p")).toBe(true);
+    const done = reader.refresh("/p");
+    await new Promise((r) => setImmediate(r));
+    expect(reader.kept("/p")).toBe(true);
+    finish(OK);
+    await done;
+    expect(reader.kept("/p")).toBe(false);
+    reader.forget("/p");
+    await vi.waitFor(() => expect(readdirSync(dir)).toEqual([]));
+  });
+
+  it("writes nothing back for a project forgotten while it was read", async () => {
+    let finish: (v: string) => void = () => {};
+    const reader = createSwStatusReader({ run: () => new Promise((r) => (finish = r)), store: createSwStatusStore(dir) });
+    const done = reader.refresh("/p");
+    await new Promise((r) => setImmediate(r));
+    reader.forget("/p");
+    finish(OK);
+    await done;
+    expect(readdirSync(dir)).toEqual([]);
   });
 });

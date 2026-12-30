@@ -43,6 +43,7 @@ import { createPreviewRouter } from "./preview/routes.js";
 import { createActionsRouter } from "./actions/routes.js";
 import { createTreeRouter } from "./tree/routes.js";
 import { createShipsLogDocsRouter } from "./shipslog-docs/routes.js";
+import { createSwFreshnessRouter } from "./sw-freshness/routes.js";
 import { createFileRouter } from "./file/routes.js";
 import { createFileExistsRouter } from "./file/exists-routes.js";
 import { createMediaRouter } from "./media/routes.js";
@@ -113,11 +114,9 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
 
   const app = new Hono();
 
-  // -------------------------------------------------------------------------
   // Mounted sub-routers (C2 split). Order is structurally irrelevant
   // (Hono dispatches by exact method+path), but reads top-to-bottom
   // from the most-trafficked endpoints down to the project-scoped ones.
-  // -------------------------------------------------------------------------
   app.route(
     "/",
     createTasksRouter({
@@ -207,6 +206,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
   // iterate-2026-08-31-shipslog-documents-panel — curated Requirements/Iterate/Agent-Docs/Compliance links for the Ship's-Log Documents panel.
   app.route("/", createShipsLogDocsRouter({ getProjectById }));
   app.route("/", createFileRouter({ getProjectById }));
+  app.route("/", createSwFreshnessRouter({ getProjectById, getKnownProjectIds }));
   // Batched existence check so the Triage file viewer links only real paths.
   app.route("/", createFileExistsRouter({ getProjectById }));
   // Range-capable video streaming (SmartViewer <video> pane) — separate from /file: createReadStream + 206, no 5 MB cap.

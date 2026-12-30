@@ -6,11 +6,11 @@
  *
  * One file per project folder, replaced as a whole (no read-modify-write), so
  * no lock is needed: with two servers the last read wins. A file is keyed by
- * the folder and stays when the project is removed or set back to 1.0.
+ * the folder and deleted when the project is removed or set back to 1.0.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 
 import { writeTextAtomic } from "./atomic-text-write.js";
@@ -20,6 +20,7 @@ export interface SwStatusStore {
   /** The kept snapshot, unchecked (the reader checks the status); null without a usable file. */
   load(projectPath: string): { status: unknown; readAt: string } | null;
   save(projectPath: string, status: unknown, readAt: string): Promise<void>;
+  remove(projectPath: string): Promise<void>;
 }
 
 export function createSwStatusStore(dir?: string): SwStatusStore {
@@ -45,6 +46,13 @@ export function createSwStatusStore(dir?: string): SwStatusStore {
         await writeTextAtomic(fileFor(projectPath), JSON.stringify({ projectPath, readAt, status }));
       } catch (err) {
         console.warn(`Shipwright 2.0 status snapshot not kept: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    async remove(projectPath) {
+      try {
+        await rm(fileFor(projectPath), { force: true });
+      } catch (err) {
+        console.warn(`Shipwright 2.0 status snapshot not removed: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
   };

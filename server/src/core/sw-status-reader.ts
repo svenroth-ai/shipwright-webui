@@ -139,6 +139,11 @@ export interface SwStatusReader {
   read(projectPath: string, board?: boolean): SwSnapshot;
 }
 
+export interface SwStatusFreshness {
+  /** True while a snapshot from before the server start is served and its first read has not ended. */
+  kept(projectPath: string): boolean;
+}
+
 export interface SwStatusRefresher {
   /** Reads again now, whatever the pause says (e.g. after a write through `sw`); resolves when that read finished. */
   refresh(projectPath: string): Promise<void>;
@@ -161,7 +166,7 @@ export interface SwStatusPrimer {
  */
 export function createSwStatusReader(
   opts: { run?: SwRun; now?: () => number; pauseMs?: number; store?: SwStatusStore } = {},
-): SwStatusReader & SwStatusPrimer & SwStatusRefresher {
+): SwStatusReader & SwStatusPrimer & SwStatusRefresher & SwStatusFreshness {
   const run = opts.run ?? ((cwd: string) => runSwStatus(cwd));
   const now = opts.now ?? Date.now;
   const pauseMs = opts.pauseMs ?? SW_STATUS_PAUSE_MS;
@@ -172,6 +177,7 @@ export function createSwStatusReader(
     took: number;
     askedAt: number;
     wanted?: () => boolean;
+    forgotten?: boolean;
   };
   const entries = new Map<string, Entry>();
   let queue: Promise<unknown> = Promise.resolve();
@@ -213,7 +219,7 @@ export function createSwStatusReader(
     current.running = true;
     queue = queue.then(async () => {
       const started = now();
-      if (!forced && !stillWanted(current, started)) {
+      if (current.forgotten || (!forced && !stillWanted(current, started))) {
         current.running = false;
         return;
       }
@@ -229,7 +235,10 @@ export function createSwStatusReader(
       current.took = current.finishedAt - started;
       // After the bookkeeping, so a slow disk neither lengthens `took` nor the pause; still in the queue, so
       // two saves of one project keep their order.
-      if (!current.error && current.status && current.readAt) await opts.store?.save(projectPath, current.status, current.readAt);
+      if (current.forgotten || current.error || !current.status || !current.readAt) return;
+      await opts.store?.save(projectPath, current.status, current.readAt);
+      // Forgotten while it was written.
+      if (current.forgotten) await opts.store?.remove(projectPath);
     });
     return queue;
   };
@@ -253,19 +262,24 @@ export function createSwStatusReader(
       current.wanted = wanted;
       if (!current.running) schedule(projectPath, current);
     },
+    kept(projectPath) {
+      const current = entryFor(projectPath);
+      return current.status !== null && current.finishedAt === null;
+    },
     forget(projectPath) {
       const current = entries.get(projectPath);
-      if (!current) return;
-      current.askedAt = -Infinity;
-      current.wanted = undefined;
+      if (current) current.forgotten = true;
+      entries.delete(projectPath);
+      void opts.store?.remove(projectPath);
     },
   };
 }
 
-let shared: (SwStatusReader & SwStatusPrimer & SwStatusRefresher) | null = null;
+type SharedSwStatusReader = SwStatusReader & SwStatusPrimer & SwStatusRefresher & SwStatusFreshness;
+let shared: SharedSwStatusReader | null = null;
 
 /** One cache for every endpoint of this server. */
-export function getSharedSwStatusReader(): SwStatusReader & SwStatusPrimer & SwStatusRefresher {
+export function getSharedSwStatusReader(): SharedSwStatusReader {
   shared ??= createSwStatusReader({ store: createSwStatusStore() });
   return shared;
 }
