@@ -28,7 +28,7 @@ export async function sendListJson(c: Context, payload: unknown): Promise<Respon
   c.header("Vary", "Accept-Encoding", { append: true });
   if (c.req.header("if-none-match")?.split(",").some((t) => t.trim() === etag)) return c.body(null, 304);
   c.header("Content-Type", "application/json");
-  const gzipOk = /\bgzip\b/.test(c.req.header("accept-encoding") ?? "");
+  const gzipOk = /\bgzip\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/.test(c.req.header("accept-encoding") ?? "");
   if (!gzipOk || json.length < MIN_COMPRESS_BYTES) return c.body(json, 200);
   let bytes = compressed.get(etag);
   if (!bytes) {

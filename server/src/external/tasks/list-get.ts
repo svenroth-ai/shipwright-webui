@@ -69,6 +69,7 @@ export function registerTasksListGet(
     const locs = await locations.locate(
       filtered.map((t) => t.sessionUuid),
       filtered.filter((t) => (t.state !== "done" && t.state !== "draft") || ptyManager.get(t.taskId) !== undefined).map((t) => t.sessionUuid),
+      new Map(filtered.filter((t) => ptyManager.get(t.taskId) !== undefined).map((t) => [t.sessionUuid, t.cwd])),
     );
     const tasks = filtered.map((t) =>
       withLiveJsonlMtime(

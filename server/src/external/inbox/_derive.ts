@@ -6,8 +6,6 @@
  * Discriminated union: `ask_tool` > `terminal_prompt` > `text_question`.
  */
 
-import { stat } from "node:fs/promises";
-
 import { SessionWatcher } from "../../core/session-watcher.js";
 import { parseSessionJsonl } from "../../core/session-parser.js";
 import {
@@ -57,10 +55,8 @@ export async function deriveInboxFromJsonl(args: {
       .join(",");
     const cached = inboxDeriveCache.get(task.sessionUuid);
 
-    // Warm-path fastpath (Phase A4): avoid the full findByUuid readdir
-    // scan over every subdir of ~/.claude/projects by stat-ing the
-    // previously resolved path directly.
-    if (cached && (await tryWarmHit(task, cached, dismissedKey, out))) {
+    // Warm path (Phase A4): an unchanged file is not read again.
+    if (cached && tryWarmHit(task, cached, dismissedKey, out, locations.get(task.sessionUuid.toLowerCase())?.mtimeMs)) {
       continue;
     }
 
@@ -231,19 +227,13 @@ export function appendTerminalPrompts(
  * Helper for `deriveInboxFromJsonl`: returns true if the cached entries
  * were emitted (warm-hit), false to fall through to the cold path.
  */
-async function tryWarmHit(
+function tryWarmHit(
   task: ExternalTask,
   cached: InboxDeriveCacheEntry,
   dismissedKey: string,
   out: AggregatedEntry[],
-): Promise<boolean> {
-  let currentMtime: number | null = null;
-  try {
-    const s = await stat(cached.resolvedPath);
-    currentMtime = s.mtimeMs;
-  } catch {
-    return false;
-  }
+  currentMtime: number | undefined, // the index has just stat-ed every open session
+): boolean {
   if (currentMtime !== cached.mtimeMs || cached.dismissedKey !== dismissedKey) {
     return false;
   }

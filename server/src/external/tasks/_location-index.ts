@@ -12,13 +12,17 @@
  *     A new or long-quiet file therefore shows up one or two polls later.
  *   - a walk is only AWAITED when there is nothing to answer from: the first
  *     call, or a call asking for many sessions never walked for.
- * A vanished file is dropped by the `stat` or the next walk. Keys are session
+ * A task with a live terminal and no file is looked for where Claude would put
+ * it, on every call, and keeps the walk at the short interval.
+ * A vanished file is dropped by the `stat` or the next walk; a file that could
+ * not be read keeps its last answer. Keys are session
  * UUIDs, so an answer can never belong to another task.
  */
 
 import { stat } from "node:fs/promises";
+import path from "node:path";
 
-import type { JsonlLocation, SessionWatcher } from "../../core/session-watcher.js";
+import { PROJECTS_DIR, type JsonlLocation, type SessionWatcher } from "../../core/session-watcher.js";
 
 export const WALK_EVERY_MS = 10_000;
 export const MISSING_WALK_EVERY_MS = 2_000;
@@ -39,10 +43,16 @@ export class SessionLocationIndex {
   constructor(
     private readonly watcher: Pick<SessionWatcher, "findManyByUuid">,
     private readonly now: () => number = Date.now,
+    private readonly projectsDir: string = PROJECTS_DIR,
   ) {}
 
   /** Keys of the answer are LOWERCASE uuids; a session without a file is absent. */
-  async locate(uuids: Iterable<string>, hot: Iterable<string> = []): Promise<Map<string, JsonlLocation>> {
+  async locate(
+    uuids: Iterable<string>,
+    hot: Iterable<string> = [],
+    /** Sessions with a live terminal, uuid to working directory. */
+    live: ReadonlyMap<string, string> = new Map(),
+  ): Promise<Map<string, JsonlLocation>> {
     const asked = Array.from(uuids, (u) => u.toLowerCase());
     for (const u of asked) this.wanted.add(u);
     const uncovered = () => asked.filter((u) => !this.covered.has(u)).length;
@@ -68,6 +78,11 @@ export class SessionLocationIndex {
     );
 
     let expecting = false;
+    for (const [uuid, cwd] of live) {
+      const u = uuid.toLowerCase();
+      if (!this.locations.has(u)) await this.probe(u, cwd);
+      if (!this.locations.has(u)) expecting = true;
+    }
     for (const u of hotSet) {
       if (this.locations.has(u)) this.missingSince.delete(u);
       else {
@@ -87,16 +102,32 @@ export class SessionLocationIndex {
     return out;
   }
 
+  /** One `stat` where Claude names the folder after the directory; a miss is left to the walk. */
+  private async probe(uuid: string, cwd: string): Promise<void> {
+    const encodedCwd = cwd.replace(/[^a-zA-Z0-9]/g, "-");
+    const file = path.join(this.projectsDir, encodedCwd, `${uuid}.jsonl`);
+    try {
+      const s = await stat(file);
+      this.locations.set(uuid, { path: file, encodedCwd, mtimeMs: s.mtimeMs, sizeBytes: s.size });
+    } catch {
+      /* not there (yet) */
+    }
+  }
+
   /** One walk at a time; never rejects (the next call simply tries again). */
   private walk(): Promise<void> {
     this.inflight ??= (async () => {
       const set = new Set(this.wanted);
+      const unread: string[] = [];
+      // Under a path the walk could not read, "not found" means nothing.
+      const hidden = (loc: JsonlLocation) => unread.some((p) => loc.path === p || loc.path.startsWith(p + path.sep));
       try {
-        const found = await this.watcher.findManyByUuid(set);
+        const found = await this.watcher.findManyByUuid(set, (p) => unread.push(p));
         for (const u of set) {
           const loc = found.get(u);
+          const last = this.locations.get(u);
           if (loc) this.locations.set(u, loc);
-          else this.locations.delete(u);
+          else if (last && !hidden(last)) this.locations.delete(u);
           this.covered.add(u);
         }
       } catch (err) {

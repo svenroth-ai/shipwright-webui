@@ -30,6 +30,8 @@ describe("sendListJson", () => {
     const gz = await a.request("/l", { headers: { "accept-encoding": "gzip, br" } });
     expect(gz.headers.get("content-encoding")).toBe("gzip");
     expect(JSON.parse(gunzipSync(Buffer.from(await gz.arrayBuffer())).toString())).toEqual(state);
+    const refused = await a.request("/l", { headers: { "accept-encoding": "gzip;q=0, br" } });
+    expect(refused.headers.get("content-encoding")).toBeNull();
     const plain = await a.request("/l");
     expect(plain.headers.get("content-encoding")).toBeNull();
     expect(await plain.json()).toEqual(state);

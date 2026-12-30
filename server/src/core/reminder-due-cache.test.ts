@@ -23,6 +23,7 @@ function harness(storeKey = (_p: string) => "s1") {
       return state.fail ? { kind: "failed", reason: "x" } : ok(`${p}#${n}`, storeKey(p));
     },
     sourceStamp: async () => state.stamp,
+    storeStamp: async () => "",
     now: () => state.now,
   });
   return { state, cache };
@@ -102,12 +103,48 @@ describe("reminder due cache", () => {
     expect(on(await cache.read("p"))).toBe("p#2");
   });
 
-  it("a failure is not served from the cache", async () => {
+  it("a failure is served at once as a failure and retried in the background", async () => {
     const { state, cache } = harness();
     state.fail = true;
     expect(on(await cache.read("p"))).toBe("failed");
     state.fail = false;
-    expect(on(await cache.read("p"))).toBe("p#2");
+    expect(on(await cache.read("p"))).toBe("failed");
+    expect(state.calls).toBe(1);
+    state.now += MIN_REFRESH_GAP_MS;
+    state.gate = new Promise<void>(() => {}); // the retry hangs; the reader must not
+    expect(on(await cache.read("p"))).toBe("failed");
+    expect(state.calls).toBe(2);
+  });
+
+  it("a background refresh that fails after a good answer is shown, and recovers", async () => {
+    const { state, cache } = harness();
+    await cache.read("p");
+    state.fail = true;
+    state.now += MAX_AGE_MS;
+    expect(on(await cache.read("p"))).toBe("p#1");
+    await flush();
+    expect(on(await cache.read("p"))).toBe("failed");
+    state.fail = false;
+    state.now += MIN_REFRESH_GAP_MS;
+    await cache.read("p");
+    await flush();
+    expect(on(await cache.read("p"))).toBe("p#3");
+  });
+
+  it("an outside change during the first read is not lost", async () => {
+    const { state, cache } = harness();
+    let open!: () => void;
+    state.gate = new Promise<void>((r) => (open = r));
+    const first = cache.read("p");
+    await flush();
+    state.stamp = "b"; // changed after the stamp, while the CLI runs
+    open();
+    await first;
+    state.gate = null;
+    state.now += MIN_REFRESH_GAP_MS;
+    await cache.sweep();
+    await flush();
+    expect(state.calls).toBe(2);
   });
 });
 

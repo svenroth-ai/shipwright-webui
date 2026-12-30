@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { JsonlLocation } from "../../core/session-watcher.js";
-import { SessionLocationIndex, MISSING_WALK_EVERY_MS, NEW_SESSION_TOLERANCE, WALK_EVERY_MS } from "./_location-index.js";
+import { SessionWatcher } from "../../core/session-watcher.js";
+import { EXPECTING_FILE_MS, SessionLocationIndex, MISSING_WALK_EVERY_MS, NEW_SESSION_TOLERANCE, WALK_EVERY_MS } from "./_location-index.js";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const dirs: string[] = [];
@@ -83,5 +84,66 @@ describe("SessionLocationIndex", () => {
     many.forEach((u) => add(u));
     expect((await index.locate(many)).size).toBe(many.length);
     expect(state.walks).toBe(2);
+  });
+});
+
+describe("SessionLocationIndex, late and unreadable files", () => {
+  it("a live terminal's file is served on the very next call, long after the expecting window", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "live-"));
+    dirs.push(root);
+    let now = Date.now();
+    const index = new SessionLocationIndex({ findManyByUuid: async () => new Map() }, () => now, root);
+    const live = new Map([["a", "C:\\work\\my.app"]]);
+    await index.locate(["a"], ["a"], live);
+    now += EXPECTING_FILE_MS * 5;
+    mkdirSync(path.join(root, "C--work-my-app"));
+    writeFileSync(path.join(root, "C--work-my-app", "a.jsonl"), "x\n");
+    expect((await index.locate(["a"], ["a"], live)).get("a")?.sizeBytes).toBe(2);
+  });
+
+  it("a live terminal keeps the short walk interval when the file is elsewhere", async () => {
+    const { index, state, add } = harness();
+    const live = new Map([["a", "/nowhere"]]);
+    await index.locate(["a"], ["a"], live);
+    state.now += EXPECTING_FILE_MS * 5;
+    await index.locate(["a"], ["a"], live);
+    await flush();
+    add("a");
+    state.now += MISSING_WALK_EVERY_MS;
+    await index.locate(["a"], ["a"], live);
+    await flush();
+    expect((await index.locate(["a"], ["a"], live)).size).toBe(1);
+  });
+
+  it("keeps the last location when the walk could not read it, drops it when it is gone", async () => {
+    let fail: string | null = null;
+    let gone = false;
+    const root = path.join("root", "projects");
+    const sub = path.join(root, "c");
+    const err = (code: string) => Object.assign(new Error(code), { code });
+    const watcher = new SessionWatcher({
+      projectsDir: root,
+      readdir: async (p) => {
+        if (fail === p) throw err("EBUSY");
+        return p === root ? ["c"] : gone ? [] : ["a.jsonl"];
+      },
+      stat: async () => ({ mtimeMs: 1, size: 2, isDirectory: () => true }),
+    });
+    let now = Date.now();
+    const index = new SessionLocationIndex(watcher, () => now);
+    const again = async () => {
+      now += WALK_EVERY_MS;
+      await index.locate(["a"]);
+      await flush();
+      return (await index.locate(["a"])).size;
+    };
+    expect((await index.locate(["a"])).size).toBe(1);
+    fail = sub;
+    expect(await again()).toBe(1);
+    fail = root;
+    expect(await again()).toBe(1);
+    fail = null;
+    gone = true;
+    expect(await again()).toBe(0);
   });
 });
