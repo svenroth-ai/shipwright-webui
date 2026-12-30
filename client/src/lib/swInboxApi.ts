@@ -3,10 +3,17 @@
  * through `sw` (server `external/inbox/_sw-answer.ts`).
  */
 export type SwInboxAction =
-  | { type: "confirm"; decisionId: string; digest: string }
+  | { type: "confirm"; decisionId: string; digest: string; shown: string }
   | { type: "answer"; decisionId: string; question: string };
 
 export type SwAnswer = Extract<SwInboxAction, { type: "confirm" }> | (Extract<SwInboxAction, { type: "answer" }> & { answer: string });
+
+export class SwAnswerError extends Error {
+  /** True: the decision is recorded and only resuming failed, so it must not be sent again. */
+  constructor(message: string, readonly recorded = false) {
+    super(message);
+  }
+}
 
 /** Rejects with the server's own sentence, so a refusal of `sw` reads as `sw` worded it. */
 export async function sendSwAnswer(projectId: string, changeId: string, answer: SwAnswer): Promise<void> {
@@ -16,7 +23,7 @@ export async function sendSwAnswer(projectId: string, changeId: string, answer: 
     body: JSON.stringify(answer),
   });
   if (r.ok) return;
-  const body = (await r.json().catch(() => null)) as { error?: unknown; reason?: unknown } | null;
+  const body = (await r.json().catch(() => null)) as { error?: unknown; reason?: unknown; recorded?: unknown } | null;
   const reason = [body?.error, body?.reason].filter((v) => typeof v === "string").join(": ");
-  throw new Error(reason || `HTTP ${r.status}`);
+  throw new SwAnswerError(reason || `HTTP ${r.status}`, body?.recorded === true);
 }

@@ -16,7 +16,7 @@ export const SW_ANSWER_MAX_CHARS = 10_000;
 export const SW_CHANGE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 
 export type SwAnswerRequest =
-  | { type: "confirm"; decisionId: string; digest: string }
+  | { type: "confirm"; decisionId: string; digest: string; shown: string }
   | { type: "answer"; decisionId: string; question: string; answer: string };
 
 export interface SwCommand {
@@ -29,7 +29,9 @@ const str = (v: unknown): v is string => typeof v === "string" && v.trim().lengt
 export function parseSwAnswerRequest(body: unknown): SwAnswerRequest | null {
   const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
   if (!str(b.decisionId)) return null;
-  if (b.type === "confirm" && str(b.digest)) return { type: "confirm", decisionId: b.decisionId, digest: b.digest };
+  if (b.type === "confirm" && str(b.digest) && str(b.shown)) {
+    return { type: "confirm", decisionId: b.decisionId, digest: b.digest, shown: b.shown };
+  }
   if (b.type === "answer" && str(b.question) && str(b.answer) && b.answer.length <= SW_ANSWER_MAX_CHARS) {
     return { type: "answer", decisionId: b.decisionId, question: b.question, answer: b.answer.trim() };
   }
@@ -49,7 +51,8 @@ export function swAnswerCommands(
   const decide = (record: object): SwCommand => ({ args: ["-m", "sw", "decide", changeId], input: JSON.stringify(record) });
   if (request.type === "confirm") {
     const offered = swConfirmAction(card);
-    if (offered?.type !== "confirm" || offered.decisionId !== request.decisionId || offered.digest !== request.digest) return changed;
+    if (offered?.type !== "confirm") return changed;
+    if (offered.decisionId !== request.decisionId || offered.digest !== request.digest || offered.shown !== request.shown) return changed;
     return { commands: [decide({ id: request.decisionId, delta_digest: request.digest, confirmation: true })] };
   }
   const asks = swStopDecision(card);
@@ -79,6 +82,9 @@ export async function swChangeFolder(projectPath: string, changeId: string, spaw
   return projectPath;
 }
 
+/** The decision is recorded and only `resume` failed: it must not be answered a second time. */
+export class SwResumeFailed extends Error {}
+
 export type SwRunCommands = (projectPath: string, changeId: string, commands: SwCommand[]) => Promise<void>;
 
 /** Runs the commands in order and stops at the first refusal. */
@@ -89,8 +95,13 @@ export function createSwRunCommands(spawn: CliChildSpawnFn = defaultCliChildSpaw
       try {
         await runSw(folder, command.args, `sw ${command.args[2]} command`, spawn, SW_WRITE_TIMEOUT_MS, command.input);
       } catch (err) {
-        const reason = err instanceof Error ? err.message : String(err);
-        throw new Error(index === 0 ? reason : `The decision is recorded, but resuming the change failed: ${reason}`);
+        let reason = err instanceof Error ? err.message : String(err);
+        // A killed write may have got half way: this is not a refusal.
+        if (reason.includes("did not finish")) reason += " It is not known what was recorded; check the change before answering again.";
+        if (index === 0) throw new Error(reason);
+        throw new SwResumeFailed(
+          `The decision is recorded, but resuming the change failed: ${reason}\nResume it with: python -m sw resume ${changeId}`,
+        );
       }
     }
   };

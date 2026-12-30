@@ -35,10 +35,10 @@ describe("SwActionPanel", () => {
   // @covers FR-01.04
   it("approves with the decision and digest that were shown", async () => {
     const fetchMock = respond(200, { ok: true });
-    renderPanel(item({ type: "confirm", decisionId: "d", digest: "abc" }));
+    renderPanel(item({ type: "confirm", decisionId: "d", digest: "abc", shown: "h" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(sent(fetchMock)).toEqual(["/api/external/inbox/sw/p/one", { type: "confirm", decisionId: "d", digest: "abc" }]);
+    expect(sent(fetchMock)).toEqual(["/api/external/inbox/sw/p/one", { type: "confirm", decisionId: "d", digest: "abc", shown: "h" }]);
   });
 
   // @covers FR-01.04
@@ -53,6 +53,17 @@ describe("SwActionPanel", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(sent(fetchMock)[1]).toEqual({ type: "answer", decisionId: "a", question: "Which?", answer: "Left." });
     expect(screen.getByLabelText("Your answer")).toHaveValue(" Left. ");
+  });
+
+  // @covers FR-01.04
+  it("locks the answer once the decision is recorded and only resume failed", async () => {
+    respond(409, { error: "The decision is recorded, but resuming the change failed: x", recorded: true });
+    renderPanel(item({ type: "answer", decisionId: "a", question: "Recorded?" }));
+    fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "Left." } });
+    fireEvent.click(screen.getByRole("button", { name: "Send answer" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^The decision is recorded, but resuming/);
+    expect(screen.getByRole("button", { name: "Send answer" })).toBeDisabled();
+    expect(screen.getByLabelText("Your answer")).toHaveAttribute("readonly");
   });
 
   // @covers FR-01.04

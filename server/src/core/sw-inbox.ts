@@ -4,12 +4,14 @@
  * are due (all other findings appear only in Triage). A confirmation and a stop
  * that a decision answers carry an `action` (core/sw-decide.ts runs it).
  */
+import { createHash } from "node:crypto";
+
 import { isSwProject, readSwSnapshot, type SwProject } from "./sw-board.js";
 import type { SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
 
 /** What the operator may do with an entry: only what `sw` can record, with the values that were shown. */
 export type SwInboxAction =
-  | { type: "confirm"; decisionId: string; digest: string }
+  | { type: "confirm"; decisionId: string; digest: string; shown: string }
   | { type: "answer"; decisionId: string; question: string };
 
 export interface SwInboxEntry {
@@ -38,12 +40,14 @@ export function swConfirmAction(card: Record<string, unknown>): SwInboxAction | 
   const decisionId = text(card.decision_id);
   const digest = text(card.delta_digest);
   if (text(card.unavailable) || !decisionId || !digest || !text(card.proposal)) return null;
-  return { type: "confirm", decisionId, digest };
+  // The digest covers the commitments, not the whole text on screen: bind that too.
+  const shown = createHash("sha256").update(JSON.stringify([card.question, card.answer, card.proposal])).digest("hex");
+  return { type: "confirm", decisionId, digest, shown };
 }
 
 /** The decision a stop takes, complete enough for `sw decide`. */
 export function swStopDecision(card: Record<string, unknown>) {
-  const decision = card.answer_kind === "decision" ? obj(card.decision) : null;
+  const decision = card.answer_kind === "decision" && !text(card.unavailable) ? obj(card.decision) : null;
   const id = text(decision?.id);
   const question = text(decision?.question);
   const type = text(decision?.type);

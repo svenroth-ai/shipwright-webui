@@ -94,7 +94,7 @@ function failure(output: string): string | undefined {
   }
 }
 
-/** Runs one reading `sw` command in the project folder; `what` names it in the error sentence. */
+/** Runs one `sw` command in a project or worktree folder, with `input` on stdin if given; `what` names it in the error sentence. */
 export async function runSw(
   cwd: string,
   args: readonly string[],
@@ -111,7 +111,7 @@ export async function runSw(
     maxChars: MAX_OUTPUT_CHARS,
     env: {
       ...process.env,
-      // Reading must leave the project alone: no __pycache__ files, no index
+      // A command leaves nothing behind it did not mean to write: no __pycache__ files, no index
       // refresh that could collide with a commit running in a worktree.
       PYTHONDONTWRITEBYTECODE: "1",
       PYTHONIOENCODING: "utf-8",

@@ -6,10 +6,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CliChildSpawnFn, CliChildSpawnResult } from "./cli-child-spawn.js";
 import { createSwRunCommands, parseSwAnswerRequest, swAnswerCommands } from "./sw-decide.js";
-import { swProjectQuestions } from "./sw-inbox.js";
+import { swConfirmAction, swProjectQuestions } from "./sw-inbox.js";
 import type { SwStatus } from "./sw-status-reader.js";
 
 const card = { decision_id: "one-clarify", question: "Right?", answer: "Yes.", proposal: "# Change: one", delta_digest: "abc", unavailable: null };
+const { shown } = swConfirmAction(card) as { shown: string };
+const confirm = { type: "confirm", decisionId: "one-clarify", digest: "abc", shown } as const;
 const asks = { id: "two-answer", question: "Which way?", type: "engineering", affected: ["FR-01.01"] };
 const status = {
   schema_version: 1,
@@ -31,7 +33,7 @@ describe("Shipwright 2.0 Inbox answers", () => {
   it("offers an action only for what sw can record", () => {
     const rows = swProjectQuestions("p", { status, error: null });
     expect(Object.fromEntries(rows.map((r) => [r.refId, r.action]))).toEqual({
-      one: { type: "confirm", decisionId: "one-clarify", digest: "abc" },
+      one: { type: "confirm", decisionId: "one-clarify", digest: "abc", shown },
       two: { type: "answer", decisionId: "two-answer", question: "Which way?" },
       three: undefined,
       four: undefined,
@@ -40,7 +42,7 @@ describe("Shipwright 2.0 Inbox answers", () => {
 
   // @covers FR-01.04
   it("confirms with exactly the shown decision and digest", () => {
-    const plan = swAnswerCommands(status, "one", { type: "confirm", decisionId: "one-clarify", digest: "abc" });
+    const plan = swAnswerCommands(status, "one", confirm);
     expect(plan).toEqual({
       commands: [{ args: ["-m", "sw", "decide", "one"], input: '{"id":"one-clarify","delta_digest":"abc","confirmation":true}' }],
     });
@@ -57,21 +59,37 @@ describe("Shipwright 2.0 Inbox answers", () => {
   // @covers FR-01.04
   it("refuses what the export no longer offers", () => {
     for (const [id, request] of [
-      ["one", { type: "confirm", decisionId: "one-clarify", digest: "old" }],
-      ["four", { type: "confirm", decisionId: "one-clarify", digest: "abc" }],
+      ["one", { ...confirm, digest: "old" }],
+      ["one", { ...confirm, shown: "another text" }],
+      ["four", confirm],
       ["two", { type: "answer", decisionId: "two-answer", question: "Another?", answer: "x" }],
       ["three", { type: "answer", decisionId: "x", question: "Failed", answer: "x" }],
-      ["gone", { type: "confirm", decisionId: "one-clarify", digest: "abc" }],
+      ["gone", confirm],
     ] as const) {
       expect(swAnswerCommands(status, id, request)).toHaveProperty("refused");
     }
   });
 
   // @covers FR-01.04
+  it("keeps an unavailable stop read only and binds Approve to the shown text", () => {
+    const unavailable = { question: "Which way?", answer_kind: "decision", decision: asks, unavailable: "Blocked." };
+    expect(swProjectQuestions("p", { status: { schema_version: 1, changes: [{ id: "x", question: unavailable }] } as never, error: null })[0].action).toBeUndefined();
+    expect((swConfirmAction({ ...card, proposal: "# Change: one, reworded" }) as { shown: string }).shown).not.toBe(shown);
+  });
+
+  // @covers FR-01.04
+  it("says that a killed write has an unknown outcome", async () => {
+    const spawn = spawner({ decide: { code: 124, stdout: "", stderr: "", spawnError: "timeout" } });
+    await expect(createSwRunCommands(spawn)("C:/p", "one", [{ args: ["-m", "sw", "decide", "one"], input: "{}" }])).rejects.toThrow(
+      "did not finish within 180 seconds. It is not known what was recorded",
+    );
+  });
+
+  // @covers FR-01.04
   it("accepts only a complete request", () => {
     expect(parseSwAnswerRequest({ type: "answer", decisionId: "a", question: "q", answer: "  " })).toBeNull();
     expect(parseSwAnswerRequest({ type: "answer", decisionId: "a", question: "q", answer: "x".repeat(10_001) })).toBeNull();
-    expect(parseSwAnswerRequest({ type: "confirm", decisionId: "a" })).toBeNull();
+    expect(parseSwAnswerRequest({ type: "confirm", decisionId: "a", digest: "d" })).toBeNull();
     expect(parseSwAnswerRequest(null)).toBeNull();
   });
 

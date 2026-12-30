@@ -7,7 +7,7 @@ import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-quer
 import { Check } from "lucide-react";
 
 import { INBOX_QUERY_KEY } from "../../hooks/inboxQueryKey";
-import { sendSwAnswer, type SwAnswer } from "../../lib/swInboxApi";
+import { sendSwAnswer, SwAnswerError, type SwAnswer } from "../../lib/swInboxApi";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
 import { dropDraft, useDraft } from "../../lib/useDraft";
 
@@ -31,9 +31,11 @@ export function SwActionPanel({ item, itemKey }: { item: SwQuestionInboxItem; it
   });
   if (!action) return null;
   const sending = mutation.isPending || sendingElsewhere;
+  const recorded = mutation.error instanceof SwAnswerError && mutation.error.recorded;
   const error = mutation.isError && (
     <p role="alert" data-testid={`inbox-sw-error-${itemKey}`} className="mt-1.5 text-xs text-err whitespace-pre-wrap">
-      {action.type === "confirm" ? "Couldn't approve" : "Couldn't send your answer"} — {mutation.error.message}
+      {recorded ? "" : action.type === "confirm" ? "Couldn't approve — " : "Couldn't send your answer — "}
+      {mutation.error.message}
     </p>
   );
 
@@ -55,7 +57,7 @@ export function SwActionPanel({ item, itemKey }: { item: SwQuestionInboxItem; it
       <textarea
         data-testid={`inbox-sw-answer-input-${itemKey}`}
         value={text}
-        readOnly={sending}
+        readOnly={sending || recorded}
         onChange={(e) => setText(e.target.value)}
         aria-label="Your answer"
         placeholder="Type your answer…"
@@ -70,8 +72,8 @@ export function SwActionPanel({ item, itemKey }: { item: SwQuestionInboxItem; it
           type="button"
           className="btn-primary"
           data-testid={`inbox-sw-send-${itemKey}`}
-          disabled={!text.trim() || sending}
-          onClick={() => !sending && text.trim() && mutation.mutate({ ...action, answer: text.trim() })}
+          disabled={!text.trim() || sending || recorded}
+          onClick={() => !sending && !recorded && text.trim() && mutation.mutate({ ...action, answer: text.trim() })}
         >
           {sending ? "Sending…" : "Send answer"}
         </button>

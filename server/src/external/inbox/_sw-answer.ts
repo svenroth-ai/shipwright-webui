@@ -6,17 +6,23 @@
  */
 import { Hono, type MiddlewareHandler } from "hono";
 
-import { isSwProject, type SwProject } from "../../core/sw-board.js";
+import { isSwProject, readSwSnapshot, SW_MISSING_REASON, type SwProject } from "../../core/sw-board.js";
 import {
   createSwRunCommands,
   parseSwAnswerRequest,
   SW_CHANGE_ID,
   swAnswerCommands,
+  SwResumeFailed,
   type SwRunCommands,
 } from "../../core/sw-decide.js";
-import { getSharedSwStatusReader, type SwStatusReader, type SwStatusRefresher } from "../../core/sw-status-reader.js";
+import {
+  getSharedSwStatusReader,
+  type SwSnapshot,
+  type SwStatusReader,
+  type SwStatusRefresher,
+} from "../../core/sw-status-reader.js";
 
-/** How long the answer waits for the status to be read again; the read itself goes on. */
+/** How long the answer waits for a status read; the read itself goes on. */
 export const SW_REFRESH_WAIT_MS = 60_000;
 
 export interface SwAnswerRouterDeps {
@@ -26,10 +32,23 @@ export interface SwAnswerRouterDeps {
   swRunCommands?: SwRunCommands;
 }
 
+/** Reads the status again and waits for it, at most `SW_REFRESH_WAIT_MS`; false: it did not finish. */
+async function readAgain(path: string, reader: SwAnswerRouterDeps["swReader"]): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const done = await Promise.race([
+    Promise.resolve(reader?.refresh?.(path)).then(() => true),
+    new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(false), SW_REFRESH_WAIT_MS))),
+  ]);
+  clearTimeout(timer);
+  return done;
+}
+
 export function createSwAnswerRouter(deps: SwAnswerRouterDeps): Hono {
   const app = new Hono();
   const run = deps.swRunCommands ?? createSwRunCommands();
   const running = new Set<string>();
+  /** Changes whose decision is recorded while `resume` failed: the answered question. */
+  const recorded = new Map<string, string>();
   const guard: MiddlewareHandler = async (c, next) =>
     deps.operatorGuard ? deps.operatorGuard(c, next) : c.json({ error: "operator_route_unavailable" }, 503);
 
@@ -45,21 +64,33 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): Hono {
     running.add(key);
     try {
       const reader = deps.swReader ?? getSharedSwStatusReader();
-      const plan = swAnswerCommands(reader.read(project.path).status, changeId, request);
+      // Without sw.py nothing is run, not even a status read.
+      let snapshot: SwSnapshot = readSwSnapshot(project, reader);
+      if (snapshot.error === SW_MISSING_REASON) return c.json({ error: SW_MISSING_REASON }, 409);
+      // Checked against the state now, not the one the Inbox last read: `sw` itself does not check which stop an answer is for.
+      if (!(await readAgain(project.path, reader))) return c.json({ error: "The status could not be read in time. Try again." }, 409);
+      snapshot = readSwSnapshot(project, reader);
+      if (!snapshot.status || snapshot.error) {
+        return c.json({ error: snapshot.error ?? "The status is not read yet. Try again." }, 409);
+      }
+      const plan = swAnswerCommands(snapshot.status, changeId, request);
       if ("refused" in plan) return c.json({ error: plan.refused }, 409);
+      if (request.type === "answer" && recorded.get(key) === request.question) {
+        const error = `The decision for this question is already recorded. Resume the change with: python -m sw resume ${changeId}`;
+        return c.json({ error, recorded: true }, 409);
+      }
       try {
         await run(project.path, changeId, plan.commands);
       } catch (err) {
-        void reader.refresh?.(project.path); // the refusal may follow a partial change, e.g. a recorded decision
-        return c.json({ error: (err instanceof Error ? err.message : String(err)).slice(0, 2000) }, 409);
+        const half = err instanceof SwResumeFailed && request.type === "answer";
+        if (half) recorded.set(key, request.question);
+        await readAgain(project.path, reader); // the refusal may follow a partial change
+        const error = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
+        return c.json({ error, ...(half ? { recorded: true } : {}) }, 409);
       }
+      recorded.delete(key);
       // Inbox, Board and task page read the same snapshot: answer once it shows the new state.
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([
-        reader.refresh?.(project.path),
-        new Promise((resolve) => (timer = setTimeout(resolve, SW_REFRESH_WAIT_MS))),
-      ]);
-      clearTimeout(timer);
+      await readAgain(project.path, reader);
       return c.json({ ok: true });
     } finally {
       running.delete(key);

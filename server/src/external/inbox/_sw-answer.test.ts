@@ -8,6 +8,8 @@ import path from "node:path";
 import type { MiddlewareHandler } from "hono";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
+import { SwResumeFailed } from "../../core/sw-decide.js";
+import { swConfirmAction } from "../../core/sw-inbox.js";
 import type { SwStatus } from "../../core/sw-status-reader.js";
 import { createSwAnswerRouter, type SwAnswerRouterDeps } from "./_sw-answer.js";
 
@@ -19,12 +21,17 @@ const projects: Record<string, object> = {
   sw: { id: "sw", path: dir, settings: { shipwrightVersion: "2.0" } },
   old: { id: "old", path: dir, settings: {} },
 };
-const status = {
-  schema_version: 1,
-  changes: [{ id: "one", confirmation: { decision_id: "d", proposal: "p", delta_digest: "abc", unavailable: null } }],
-} as unknown as SwStatus;
+const card = { decision_id: "d", proposal: "p", delta_digest: "abc", unavailable: null };
+const stop = (question: string) => ({
+  question, answer_kind: "decision", unavailable: null,
+  decision: { id: "two-answer", question, type: "engineering", affected: ["FR-01.01"] },
+});
+const statusWith = (question: string) =>
+  ({ schema_version: 1, changes: [{ id: "one", confirmation: card }, { id: "two", question: stop(question) }] }) as unknown as SwStatus;
+const status = statusWith("Which way?");
 const pass: MiddlewareHandler = (_c, next) => next();
-const body = { type: "confirm", decisionId: "d", digest: "abc" };
+const body = swConfirmAction(card)!;
+const answer = { type: "answer", decisionId: "two-answer", question: "Which way?", answer: "Left." };
 
 function app(over: Partial<SwAnswerRouterDeps> = {}) {
   const refresh = vi.fn(async () => {});
@@ -71,6 +78,31 @@ describe("POST /api/external/inbox/sw/:projectId/:changeId", () => {
     expect((await post("/api/external/inbox/sw/sw/--help")).status).toBe(400);
     expect(run).not.toHaveBeenCalled();
     expect(unguarded.run).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.04
+  it("checks an answer against the status read now, not the one that was shown", async () => {
+    let current = status;
+    const swReader = { read: () => ({ status: current, error: null }), refresh: async () => void (current = statusWith("Another stop?")) };
+    const { post, run } = app({ swReader });
+    expect((await post("/api/external/inbox/sw/sw/two", answer)).status).toBe(409);
+    const failed = app({ swReader: { read: () => ({ status, error: "boom" }), refresh: async () => {} } });
+    expect((await failed.post("/api/external/inbox/sw/sw/two", answer)).status).toBe(409);
+    expect(run).not.toHaveBeenCalled();
+    expect(failed.run).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.04
+  it("never records a second decision when only resume failed", async () => {
+    const run = vi.fn(async () => {
+      throw new SwResumeFailed("The decision is recorded, but resuming the change failed: x");
+    });
+    const { post } = app({ swRunCommands: run });
+    const first = await post("/api/external/inbox/sw/sw/two", answer);
+    expect(await first.json()).toMatchObject({ recorded: true });
+    const second = await post("/api/external/inbox/sw/sw/two", answer);
+    expect([second.status, await second.json()]).toEqual([409, expect.objectContaining({ recorded: true })]);
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   // @covers FR-01.04
