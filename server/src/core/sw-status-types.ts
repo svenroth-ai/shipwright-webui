@@ -26,6 +26,8 @@ export interface SwCampaignMember {
 export interface SwCampaign {
   id: string;
   reason: string | null;
+  /** Whether a `sw campaign` run holds it; null when that cannot be told, absent from an older core. */
+  run_active?: boolean | null;
   changes: SwCampaignMember[];
 }
 

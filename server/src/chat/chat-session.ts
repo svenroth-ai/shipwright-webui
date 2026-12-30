@@ -16,7 +16,8 @@ import { CHAT_LIMITS, clipBytes } from "./chat-limits.js";
 import { assertNotClear } from "./chat-clear-check.js";
 import { CommandState } from "./chat-command-state.js";
 import { UserMessages } from "./chat-user-messages.js";
-import { encodeInitialize, type CliEvent } from "./chat-protocol.js";
+import { SessionTools } from "./chat-tool-access.js";
+import { encodeInitialize, encodeMcpStatus, type CliEvent } from "./chat-protocol.js";
 import { ChatControls, type ControlKind } from "./chat-session-controls.js";
 import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
 import { CliEventReducer, type SessionSignal } from "./chat-reducer.js";
@@ -30,6 +31,10 @@ type Without<T, K extends string> = T extends unknown ? Omit<T, K> : never;
 type FrameBody = Without<Exclude<ChatServerFrame, { type: "error" }>, "seq">;
 
 export class ChatSession {
+  readonly tools = new SessionTools(() => this.emitStatus());
+  bindTools(restricted: boolean, write: (line: string) => void) {
+    this.tools.reset(restricted, id => write(encodeMcpStatus(id)));
+  }
   readonly items: ChatItem[] = [];
   private readonly byId = new Map<string, ChatItem>();
   private readonly listeners = new Set<FrameListener>();
@@ -64,7 +69,7 @@ export class ChatSession {
 
   // ---- meta, frames --------------------------------------------------------------------------
   meta(): ChatMeta {
-    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...(this.msgs.takeBack.unsupported ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
+    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...this.tools.meta(), ...(this.msgs.takeBack.unsupported ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
   }
 
   get currentSeq(): number { return this.seq; }
@@ -306,6 +311,7 @@ export class ChatSession {
     for (const p of stoppedTaskPatches(this.items)) this.patch(p.id, p.patch); // a task cannot outlive its session
     this.reducer.endSession();
     this.st.endSession();
+    this.tools.reset();
     this.endedReason = reason;
     if (detail) this.addNotice(detail, reason === "closed" || reason === "task_closed" || reason === "stopped" || reason === "server_shutdown" || reason === "idle_timeout" || reason === "made_room" || reason === "task_taken" ? "info" : "error");
     this.status = "ended";

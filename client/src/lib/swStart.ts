@@ -71,6 +71,17 @@ export async function continueSwChange(projectId: string, changeId: string): Pro
   throw new Error(saidBy(res, (await res.json().catch(() => null)) as Refusal | null));
 }
 
+/** "Start campaign" of a 2.0 project: `sw campaign`, for the members that are shown. */
+export async function startSwCampaign(projectId: string, campaignId: string, members: string[]): Promise<void> {
+  const res = await fetch(`/api/external/projects/${encodeURIComponent(projectId)}/sw-campaigns/${encodeURIComponent(campaignId)}/start`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ members }),
+  });
+  if (res.ok) return;
+  throw new Error(saidBy(res, (await res.json().catch(() => null)) as Refusal | null));
+}
+
 /** "Stop run": `sw` finishes the current step and holds. Resolves with sw's sentence. */
 export async function stopSwRun(projectId: string, changeId: string): Promise<string> {
   const res = await fetch(`/api/external/projects/${encodeURIComponent(projectId)}/sw-changes/${encodeURIComponent(changeId)}/stop`, {

@@ -7,6 +7,7 @@
  * POST .../sw-changes/preview gives the command as text; it runs nothing.
  * POST .../sw-changes/:changeId/continue is "Resume" on its task page,
  * POST .../sw-changes/:changeId/stop its "Stop run".
+ * "Start campaign" is registered here too (campaign-start.ts).
  * Start, continue and stop sit behind the operator-route guard and are refused when no
  * guard is wired.
  */
@@ -25,9 +26,10 @@ import { parseSwStartRequest, startSwChange, swChangeId, swStartPreview, SwRunFa
 import { getSharedSwStatusReader } from "../../core/sw-status-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import { checkClaimHolderGate } from "../launch/claim-holder-gate.js";
+import { registerSwCampaignStart, type SwCampaignStartDeps } from "./campaign-start.js";
 import { createSwContinue, swBusy, swBusyKey, swReasonOf, type SwContinueDeps } from "./continue-change.js";
 
-export interface SwStartRouterDeps extends SwContinueDeps {
+export interface SwStartRouterDeps extends SwContinueDeps, Pick<SwCampaignStartDeps, "campaigns" | "settings"> {
   operatorGuard?: MiddlewareHandler;
   /** The changes being written to; shared with the Inbox answer route. */
   busy?: Set<string>;
@@ -48,6 +50,8 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
   const { readChange, show, readAgain, continueChange } = createSwContinue(deps);
   const guard: MiddlewareHandler = async (c, next) =>
     deps.operatorGuard ? deps.operatorGuard(c, next) : c.json({ error: "operator_route_unavailable" }, 503);
+
+  registerSwCampaignStart(app, guard, running, deps);
 
   app.post("/api/external/projects/:id/sw-changes/preview", async (c) => {
     const project = deps.getProjectById?.(c.req.param("id"));

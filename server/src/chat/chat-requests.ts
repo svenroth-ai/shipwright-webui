@@ -32,6 +32,7 @@ export function decidePermission(s: ChatSession, id: string, decision: "allow" |
   const { input, suggestions } = item; // copies first: the patch below can trigger the eviction pass that stubs this very item
   if (decision === "deny") {
     const msg = message?.trim() || DENIED;
+    s.tools.denied(id, item.toolName);
     s.patch(id, { state: "denied", message: msg });
     return encodeDeny(rawId(id), msg);
   }

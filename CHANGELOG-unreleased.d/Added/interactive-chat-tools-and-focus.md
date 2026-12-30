@@ -1,0 +1,1 @@
+Interactive Claude chats show the current session's reported tools, service connection reports and observed call outcomes. Learning focus can be refined in the shared chat with the assistant's normal permission and model choices, then explicitly returned as an editable proposal. Reconnecting with an unconfirmed or changed pre-start choice requires operator review.

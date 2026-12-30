@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { isChatMode, type ChatClientFrame, type ChatMeta, type ChatMode } from "../../types/chatWire";
-import { hasLiveProcess } from "./chatModelMode";
+import { hasLiveProcess, pillModel } from "./chatModelMode";
 
 type Choice = { model?: string | null; mode?: ChatMode };
 type Setting = Extract<ChatClientFrame, {type:"set_model"|"set_mode"}>;
@@ -22,30 +22,51 @@ function store(key:string, value:Choice) {
   } catch { /* A connected session still remembers its selection. */ }
 }
 
-// A phone may suspend the tab before a chip change reaches the socket.
-// Store only unacknowledged settings. Never replay a message or change a live process.
+function differences(choice:Choice, meta:ChatMeta):Choice {
+  return {
+    ...(choice.model!==undefined && (choice.model===null ? meta.model!==null : pillModel(choice.model,meta.models)!==pillModel(meta.model,meta.models)) ? {model:choice.model} : {}),
+    ...(choice.mode && choice.mode!==meta.mode ? {mode:choice.mode} : {}),
+  };
+}
+
+// The server confirms a prelaunch selection. Keep an unacknowledged choice
+// in the originating tab, but never silently replay it into a new socket:
+// another tab may have changed the same conversation in the meantime.
 export function usePrelaunchChoice(id:string, ready:boolean, meta:ChatMeta|null, act:(frame:ChatClientFrame)=>void) {
   const key = "chat:prelaunch:" + id;
-  const restored = useRef<string|null>(null);
-  useEffect(() => {
-    if (!ready || !meta) { restored.current=null; return; }
-    if (hasLiveProcess(meta)) { store(key,{}); return; }
-    const choice=pending(key);
-    if (choice.mode===meta.mode) delete choice.mode;
-    if (choice.model===meta.model) delete choice.model;
-    store(key,choice);
-    if (restored.current===key) return;
-    restored.current=key;
-    if (choice.model!==undefined) act({type:"set_model",model:choice.model});
-    if (choice.mode) act({type:"set_mode",mode:choice.mode});
-  }, [act,key,ready,meta]);
-  return (frame:Setting) => {
-    if (ready && !hasLiveProcess(meta)) {
-      const choice=pending(key);
-      if (frame.type==="set_model") choice.model=frame.model;
-      else if (isChatMode(frame.mode)) choice.mode=frame.mode;
-      store(key,choice);
+  const [, update] = useState(0);
+  const choice = pending(key);
+  const outstanding = ready && meta ? differences(choice,meta) : choice;
+  const notConfirmed = Object.keys(outstanding).length>0;
+  const canApply = ready && !!meta && !hasLiveProcess(meta) && meta.status!=="starting" && meta.status!=="running";
+  function keep(value:Choice) {
+    store(key,value);
+    update(current=>current+1);
+  }
+  useEffect(()=>{
+    // A cold acknowledgement only confirms the current server's memory.
+    // Keep the explicit choice through reload or a server restart until the
+    // process confirms it. Another tab's different choice requires consent.
+    if (!ready || !meta || !hasLiveProcess(meta) || !Object.keys(choice).length) return;
+    const remaining=differences(choice,meta);
+    if(Object.keys(remaining).length===Object.keys(choice).length) return;
+    store(key,remaining);
+    update(current=>current+1);
+  },[key,ready,meta]);
+
+  function choose(frame:Setting) {
+    if (canApply) {
+      const value=pending(key);
+      if(frame.type==="set_model")value.model=frame.model;
+      else if(isChatMode(frame.mode))value.mode=frame.mode;
+      keep(value);
     }
     act(frame);
-  };
+  }
+  function apply() {
+    if(!canApply)return;
+    if(outstanding.model!==undefined)act({type:"set_model", model:outstanding.model});
+    if(outstanding.mode)act({type:"set_mode", mode:outstanding.mode});
+  }
+  return {choose,apply,discard:()=>keep({}),notConfirmed,canApply};
 }

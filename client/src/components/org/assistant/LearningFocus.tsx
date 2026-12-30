@@ -4,6 +4,7 @@ import type { AssistantPageView } from "../../../lib/assistantApi";
 import { editErrorText, isConflict, refineFocus } from "../../../lib/assistantEditApi";
 import { EditDialogFrame, SaveButtons, useSaveSettings } from "./AssistantEditDialog";
 import { ProfileRowContent } from "./assistantBits";
+import { beginFocusAdvice, FocusAdvice } from "./FocusAdvice";
 import { ScanEye } from "lucide-react";
 
 export function LearningFocus({ view }: { view: AssistantPageView }) {
@@ -27,10 +28,12 @@ function FocusEditor({ view, close }: { view: AssistantPageView; close: () => vo
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [cost, setCost] = useState(0);
+  const [advice, setAdvice] = useState<string | null>(null);
+  const [guided, setGuided] = useState(false);
   const save = useSaveSettings(base.id);
   const conflict = base.rev !== view.rev || (save.isError && isConflict(save.error));
   const value = draft ?? text;
-  const invalid = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
+  const invalid = value.length > 500 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
   const locked = busy || save.isPending || conflict;
   const cancel = () => { if (!save.isPending) close(); };
   const accept = () => save.mutate({ group: "focus", rev: base.rev, change: { watcherFocus: value.trim() } }, { onSuccess: close });
@@ -53,6 +56,12 @@ function FocusEditor({ view, close }: { view: AssistantPageView; close: () => vo
     }
   }
 
+  if (advice && !conflict) return <EditDialogFrame fit fullSheet title="Refine learning focus" testId="focus-advice-dialog" onClose={cancel}
+    footer={<button type="button" className="btn-outline" onClick={()=>setAdvice(null)}>Back to focus</button>}>
+    <FocusAdvice view={base} conversationId={advice}
+      onUse={reply=>{setDraft(reply);setAdvice(null);}} onGuided={()=>{setGuided(true);setAdvice(null);}}/>
+  </EditDialogFrame>;
+
   return (
     <EditDialogFrame fit title="Learning focus" testId="learning-focus-dialog" onClose={cancel}
       footer={<SaveButtons onCancel={cancel} pending={save.isPending} onSave={accept}
@@ -67,9 +76,14 @@ function FocusEditor({ view, close }: { view: AssistantPageView; close: () => vo
           if (draft !== null) setDraft(e.target.value);
           else { setText(e.target.value); setTurns([]); setQuestion(""); setAnswer(""); }
         }} />
-      <p className="aw-muted">{invalid ? "Use a single line without control characters." : "Up to 500 characters. Leave blank to clear."}</p>
+      <p className="aw-muted">{invalid ? "Use a single line of up to 500 characters without control characters." : "Up to 500 characters. Leave blank to clear."}</p>
       {draft === null ? (
         <>
+          <button type="button" className="btn-outline btn-row-level self-start" disabled={locked || invalid}
+            onClick={()=>setAdvice(beginFocusAdvice(base,text))}>Help me refine</button>
+          {!guided && <button type="button" className="btn-outline btn-row-level self-start" disabled={locked || invalid}
+            onClick={()=>setGuided(true)}>Use guided questions</button>}
+          {guided && <>
           <p className="aw-muted">Claude uses your focus and up to three answers. Each request uses your Claude account, outside the assistant budget. Estimated cap of $0.50 per request.</p>
           {turns.map((turn, i) => <p className="[overflow-wrap:anywhere]" key={i}>{turn.question} {turn.answer}</p>)}
           {question && <>
@@ -78,8 +92,9 @@ function FocusEditor({ view, close }: { view: AssistantPageView; close: () => vo
           </>}
           <button type="button" className="btn-outline btn-row-level self-start" onClick={ask}
             disabled={locked || invalid || (!!question && !answer.trim())}>
-            {busy ? "Asking Claude…" : question ? "Send answer" : "Help me refine"}
+            {busy ? "Asking Claude…" : question ? "Send answer" : "Ask Claude"}
           </button>
+          </>}
         </>
       ) : <button type="button" className="btn-outline btn-row-level self-start" disabled={locked}
         onClick={() => { setDraft(null); setTurns([]); }}>Use my version</button>}

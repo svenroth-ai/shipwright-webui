@@ -88,6 +88,34 @@ test.describe("chat pane", () => {
     });
   });
 
+  test("another tab cannot silently replay prelaunch settings or grant permissions", { tag:["@FR-01.86"] }, async ({page,request,context},info)=>{
+    await withTask(request,"Two synthetic chat tabs",true,async id=>{
+      await open(page,id);
+      await page.getByTestId("chat-chip-mode").click();
+      await page.getByRole("menuitem",{name:/Plan mode/i}).click();
+      await expect(page.getByTestId("chat-chip-mode")).toHaveAttribute("aria-label",/Plan mode/i);
+      await page.getByTestId("chat-input").fill("Keep this separate draft");
+      const other=await context.newPage();
+      try {
+        await open(other,id);
+        await expect(other.getByTestId("chat-chip-mode")).toHaveAttribute("aria-label",/Plan mode/i);
+        await other.getByTestId("chat-chip-mode").click();
+        await other.getByRole("menuitem",{name:/Ask before edits/i}).click();
+        await expect(page.getByTestId("chat-chip-mode")).toHaveAttribute("aria-label",/Ask before edits/i);
+        await expect(page.getByTestId("chat-choice-unconfirmed")).toBeVisible();
+        await expect(page.getByTestId("chat-send")).toBeDisabled();
+        await expect(page.getByTestId("chat-input")).toHaveValue("Keep this separate draft");
+        await expect(other.getByTestId("chat-chip-mode")).toHaveAttribute("aria-label",/Ask before edits/i);
+        await expect(other.getByTestId("chat-user")).toHaveCount(0);
+        await page.screenshot({path:info.outputPath("cross-tab-choice.png")});
+        await page.getByRole("button",{name:"Use current"}).click();
+        await expect(page.getByTestId("chat-send")).toBeEnabled();
+        await expect(page.getByTestId("chat-user")).toHaveCount(0);
+      } finally {await other.close();}
+    });
+  });
+
+
   // @covers FR-01.86
   test("a conversation: reply with code and copy, activity line, permission card, question card", async ({ page, request }) => {
     test.setTimeout(120_000);
