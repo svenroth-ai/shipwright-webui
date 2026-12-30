@@ -81,21 +81,33 @@ test.describe("New-assistant wizard", () => {
       await delayed;
       await route.fulfill({json:{drafts:[],sourceDrafts:true}});
     });
-    await page.goto("/org");
-    await expect(page.getByTestId("org-new-lead-button")).toBeVisible();
-    await page.getByTestId("org-new-lead-button").click();
+    // Force a cold, slow lazy route so the old wizard remains mounted when its
+    // catalogue request completes, even though the browser has already left.
+    let releaseOrg!:()=>void;
+    const orgLoading=new Promise<void>(resolve=>{releaseOrg=resolve;});
+    let orgRequested!:()=>void;
+    const orgChunk=new Promise<void>(resolve=>{orgRequested=resolve;});
+    await page.route(/\/assets\/OrgPage-[^/]+\.js$/,async route=>{
+      orgRequested();
+      await orgLoading;
+      await route.continue();
+    });
+    await page.goto("/org/new-lead");
     await page.getByRole("button",{name:/Create a new skill/}).click();
     await requested;
     try {
       await expect(page.getByText("Opening a new Creator conversation…")).toBeVisible();
       await page.getByRole("button",{name:"Back to Org"}).click();
       await expect(page).toHaveURL(/\/org$/);
+      await orgChunk;
       const response=page.waitForResponse(r=>r.url().endsWith("/api/org/skill-creator"));
       release();
       await response;
+      releaseOrg();
       await expect(page.getByTestId("org-new-lead-button")).toBeVisible();
       await expect(page).toHaveURL(/\/org$/);
-    } finally {release();}
+      await expect(page.getByRole("dialog",{name:"Assistant Creator"})).toHaveCount(0);
+    } finally {release();releaseOrg();}
   });
 
   // @covers FR-01.73

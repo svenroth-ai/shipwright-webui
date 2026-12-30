@@ -127,13 +127,21 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
           return;
         }
         if (mode === "new") {
-          if (startScopedCreator) startCreator.mutate(undefined, {
-            onSuccess: () => navigate("/org/new-lead?draft="+assistantChatId(), {replace:true,state:{from:"/org/new-lead"}}),
-            onError: error => {
-              if (error instanceof ApiError && error.code === "creator_drafts_unsupported") startLegacyCreator();
-            },
-          });
-          else startLegacyCreator();
+          if (startScopedCreator) {
+            // A lazy destination can leave the wizard mounted after browser history has
+            // already moved. Only the exact history entry that requested this read may open a draft.
+            const address = window.location.href;
+            const historyKey = window.history.state?.key;
+            const stillHere = () => window.location.href === address && window.history.state?.key === historyKey;
+            startCreator.mutate(undefined, {
+              onSuccess: () => {
+                if (stillHere()) navigate("/org/new-lead?draft="+assistantChatId(), {replace:true,state:{from:"/org/new-lead"}});
+              },
+              onError: error => {
+                if (stillHere() && error instanceof ApiError && error.code === "creator_drafts_unsupported") startLegacyCreator();
+              },
+            });
+          } else startLegacyCreator();
           return;
         }
         setCreator(null);
