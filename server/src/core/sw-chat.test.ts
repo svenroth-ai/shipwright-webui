@@ -1,0 +1,65 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { afterAll, describe, expect, it } from "vitest";
+
+import type { SwChangeDetail } from "./sw-change-reader.js";
+import { SW_NO_STEPS, swChatFrame } from "./sw-chat.js";
+
+const root = mkdtempSync(path.join(tmpdir(), "sw-chat-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const report = (step: string, reason: string) => JSON.stringify({ step, reason });
+
+function runs(name: string, folders: Array<{ lines: string[]; ended?: boolean }>): string {
+  const dir = path.join(root, name);
+  folders.forEach(({ lines, ended }, i) => {
+    const folder = path.join(dir, `2026-01-0${i + 1}T00-00-00-000Z`);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, "output.log"), `${lines.join("\n")}\n`);
+    if (ended) writeFileSync(path.join(folder, "exit.json"), JSON.stringify({ code: 2 }));
+  });
+  return dir;
+}
+
+const change = (extra: object = {}) =>
+  ({ schema_version: 1, id: "one", run_active: false, ...extra }) as unknown as SwChangeDetail;
+const frameOf = (c: SwChangeDetail | null, dir: string, error: string | null = null) => swChatFrame("p1", { change: c, error }, dir);
+const texts = (dir: string, c = change()) => frameOf(c, dir).items.map((i) => i.text);
+
+describe("the chat frame of a 2.0 change", () => {
+  // @covers FR-01.86
+  it("has one line per step of the runs started here, oldest first, and skips what is no report", () => {
+    const dir = runs("two", [
+      { lines: [report("plan", "Write the plan"), "client noise", "{not json", report("stop", "A question")], ended: true },
+      { lines: [report("implement", "Build it"), report("wait", "Checks"), report("wait", "Checks"), report("Delivered", "Merged")], ended: true },
+    ]);
+    expect(texts(dir)).toEqual(["Plan: Write the plan", "Stop: A question", "Implement: Build it", "Wait: Checks", "Delivered: Merged"]);
+  });
+
+  // @covers FR-01.86
+  it("leaves out the step a run is still working on", () => {
+    const dir = runs("working", [{ lines: [report("plan", "Write the plan"), report("implement", "Build it")] }]);
+    expect(texts(dir, change({ run_active: true }))).toEqual(["Plan: Write the plan"]);
+    expect(texts(dir, change({ run_active: false }))).toEqual(["Plan: Write the plan", "Implement: Build it"]);
+  });
+
+  // @covers FR-01.86
+  it("says so when no run was started here, and still lists what the change asks", () => {
+    const asked = change({
+      question: { question: "Which colour?", answer_kind: "decision", decision: { id: "d1", question: "Which colour?", type: "product", affected: ["a"] } },
+      confirmation: { question: "Right?", answer: "Yes", proposal: "Do it", decision_id: "d2", delta_digest: "abc", confirmation_fingerprint: "f" },
+    });
+    const frame = frameOf(asked, path.join(root, "absent"));
+    expect(frame.items.map((i) => i.text)).toEqual([SW_NO_STEPS]);
+    expect(frame.entries.map((e) => e.action?.type)).toEqual(["answer", "confirm"]);
+    expect(frame.entries[0]).toMatchObject({ projectId: "p1", refId: "one" });
+  });
+
+  // @covers FR-01.86
+  it("is empty while the change is not read yet, and says why when it cannot be", () => {
+    expect(frameOf(null, root)).toEqual({ items: [], entries: [] });
+    expect(frameOf(null, root, "boom").items.map((i) => i.text)).toEqual(["Shipwright 2.0 status could not be read: boom"]);
+  });
+});

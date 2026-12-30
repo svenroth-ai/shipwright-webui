@@ -22,7 +22,7 @@ export const SW_REREAD_MS = 1500;
  * pointer. `changed`: it is not the text these details opened with. `fresh`: it
  * swapped just now, so a tap already on its way must not approve it.
  */
-function useSwappedProposal(shown: string) {
+export function useSwappedProposal(shown: string) {
   const [opened] = useState(shown);
   const [armed, setArmed] = useState(shown);
   useEffect(() => {

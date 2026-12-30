@@ -20,6 +20,8 @@ import { StepSelectionProvider } from "../external/stepDetailSlot";
 import { useForgetLostSelection } from "./useForgetLostSelection";
 import { pendingPermission } from "./chatGroups";
 import { useImagePreviews } from "./chatImages";
+import { SwChatPane } from "./SwChatPane";
+import { isSwTaskId } from "../../lib/swBoard";
 import { useOlderPages } from "./useOlderPages";
 import { ChatAppearanceContext, useSharedChatAppearance } from "../../hooks/useChatAppearance";
 import { errorText } from "../../lib/chatRefusalText";
@@ -86,7 +88,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   const appearance = useSharedChatAppearance();
   return (
     <ChatAppearanceContext.Provider value={appearance}>
-      <ChatPaneInner {...props} appearance={appearance} />
+      {isSwTaskId(props.taskId) ? <SwChatPane taskId={props.taskId} active={props.active} appearance={appearance} /> : <ChatPaneInner {...props} appearance={appearance} />}
     </ChatAppearanceContext.Provider>
   );
 }

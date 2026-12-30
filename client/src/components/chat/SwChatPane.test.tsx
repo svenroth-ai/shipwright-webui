@@ -1,0 +1,82 @@
+/*
+ * The chat frame of a Shipwright 2.0 change: step lines, the question and the
+ * confirmation as the chat's cards, answered the Inbox's way. Invented changes only.
+ */
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { getTask } from "../../lib/externalApi";
+import { fetchSwChatFrame, type SwChatFrame } from "../../lib/swChatApi";
+import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
+import { ChatPane } from "./ChatPane";
+
+vi.mock("../../lib/externalApi", async (orig) => ({ ...(await orig<typeof import("../../lib/externalApi")>()), getTask: vi.fn() }));
+vi.mock("../../lib/swChatApi", async (orig) => ({ ...(await orig<typeof import("../../lib/swChatApi")>()), fetchSwChatFrame: vi.fn() }));
+
+const entry = (key: string, extra: Partial<SwQuestionInboxItem>): SwQuestionInboxItem => ({
+  kind: "sw_question", taskId: key, sessionUuid: key, taskTitle: "one", projectId: "p", refId: "one", title: "t", text: "body", ...extra,
+});
+const line = { kind: "notice" as const, id: "l1", level: "info" as const, text: "Plan: Write the plan" };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.mocked(fetchSwChatFrame).mockReset();
+});
+
+function show(frame: SwChatFrame, runtime = "codex") {
+  vi.mocked(getTask).mockResolvedValue({ taskId: "sw:p:one", runtime } as never);
+  vi.mocked(fetchSwChatFrame).mockResolvedValue(frame);
+  const posts: Array<[string, unknown]> = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    posts.push([url, JSON.parse(String(init?.body))]);
+    return new Response("{}", { status: 200 });
+  }));
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ChatPane taskId="sw:p:one" taskState="idle" active onUnsupported={() => undefined} />
+    </QueryClientProvider>,
+  );
+  return posts;
+}
+
+describe("the chat frame of a 2.0 change", () => {
+  // @covers FR-01.86
+  it("shows the step lines, asks in the client's name and sends the answer the Inbox's way, with no message field", async () => {
+    const posts = show({ items: [line], entries: [entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } })] });
+    expect(await screen.findByText("Plan: Write the plan")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("chat-question-card")).toHaveTextContent("Codex asks"));
+    expect(screen.queryByRole("textbox", { name: /message/i })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("chat-question-other"), { target: { value: "Blue" } });
+    fireEvent.click(screen.getByTestId("chat-question-send"));
+    await waitFor(() => expect(posts).toEqual([["/api/external/inbox/sw/p/one", { type: "answer", decisionId: "d", question: "Which colour?", answer: "Blue" }]]));
+  });
+
+  // @covers FR-01.86
+  it("offers a confirmation with Approve alone and sends exactly what was shown", async () => {
+    const action = { type: "confirm" as const, decisionId: "d", digest: "abc", shown: "h", fingerprint: "f" };
+    const posts = show({ items: [line], entries: [entry("swq:p:change:one", { text: "**Question:** Right?", action })] }, "claude");
+    const card = await screen.findByTestId("chat-plan-card");
+    expect(card).toHaveTextContent("To confirm");
+    expect(card).toHaveTextContent("Right?");
+    expect(screen.queryByTestId("chat-plan-keep")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("chat-plan-approve"));
+    await waitFor(() => expect(posts).toEqual([["/api/external/inbox/sw/p/one", action]]));
+  });
+
+  // @covers FR-01.86
+  it("waits while the change is not read yet", async () => {
+    show({ items: [], entries: [] });
+    await waitFor(() => expect(fetchSwChatFrame).toHaveBeenCalled());
+    expect(screen.getByText("Loading chat…")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-empty")).not.toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
+  it("says why it stopped where nothing is answered here", async () => {
+    show({ items: [line], entries: [entry("swq:p:stop:one", { text: "**Stopped:** Test failed\n\nNo decision is needed.", action: { type: "resume", question: "Test failed" } })] });
+    expect(await screen.findByTestId("sw-chat-stop")).toHaveTextContent(/^Stopped: Test failed$/);
+    expect(screen.queryByTestId("chat-question-card")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("chat-plan-card")).not.toBeInTheDocument();
+  });
+});

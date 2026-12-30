@@ -1,0 +1,1 @@
+- Shipwright 2.0: with the task view set to chat, the task page of a change shows the chat frame: the steps your runs reported, and the open question, wording confirmation or stop, answered right there.

@@ -25,14 +25,23 @@ export function swCleanText(text: string): string {
 
 /** The `reason` of the last report `sw` printed as JSON (`step` and `reason`); any other line says nothing. */
 export function swReportedReason(output: string): string | null {
-  const last = output.trim().split("\n").pop()?.trim() ?? "";
+  return swReportedLine(output.trim().split("\n").pop() ?? "")?.reason ?? null;
+}
+
+/** One report line of `sw` (`step` and `reason`); null for any other line, as the client's errors share the log. */
+export function swReportedLine(line: string): { step: string; reason: string } | null {
   try {
-    const { step, reason } = JSON.parse(last) as { step?: unknown; reason?: unknown };
-    // The client's errors share the log: only a report of `sw` names a step.
-    return typeof step === "string" && typeof reason === "string" && swCleanText(reason) ? swCleanText(reason) : null;
+    const { step, reason } = JSON.parse(line.trim()) as { step?: unknown; reason?: unknown };
+    if (typeof step !== "string" || typeof reason !== "string" || !swCleanText(reason)) return null;
+    return { step: swCleanText(step), reason: swCleanText(reason) };
   } catch {
     return null;
   }
+}
+
+/** The log of a run; the runner empties it at 256 KB, so it is read whole. */
+export function swRunTail(folder: string): string {
+  return tail(path.join(folder, SW_RUN_LOG), true);
 }
 
 /** The runs of one change, below the server's data folder; `changeId` is a checked identifier. */
@@ -41,11 +50,11 @@ export function swRunFolder(dataDir: string, projectId: string, changeId: string
 }
 
 /** The end of the log, reaching back to the start of its last line. */
-function tail(file: string): string {
+function tail(file: string, whole = false): string {
   const fd = openSync(file, "r");
   try {
     const { size } = fstatSync(fd);
-    for (let length = TAIL_BYTES; ; length *= 4) {
+    for (let length = whole ? LINE_MAX_BYTES : TAIL_BYTES; ; length *= 4) {
       const buffer = Buffer.alloc(Math.min(size, length));
       const read = readSync(fd, buffer, 0, buffer.length, size - buffer.length);
       const text = buffer.toString("utf-8", 0, read);

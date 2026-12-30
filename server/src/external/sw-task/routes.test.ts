@@ -73,6 +73,7 @@ describe("the task page routes of a 2.0 change", () => {
     expect((await get(ID)).body.task).toMatchObject({ taskId: ID, title: "invented-change", readOnly: true });
     expect((await get(`${ID}/transcript`)).body.status).toBe("missing");
     expect((await get(`${ID}/session-info`)).body).toEqual({ status: "missing" });
+    expect((await get(`${ID}/sw-chat`)).body).toEqual({ items: [{ kind: "notice", id: "sw-no-steps", level: "info", text: "No steps reported" }], entries: [] });
     expect((await get(`${ID}/answers`)).body).toEqual({ answers: [] });
     const probe = await app().request(`/api/external/tasks/${ID}/session-file/probe`, { method: "POST", body: JSON.stringify({ paths: ["a.md"] }) });
     expect(await probe.json()).toEqual({ results: [{ openable: false, reason: "not_found" }] });

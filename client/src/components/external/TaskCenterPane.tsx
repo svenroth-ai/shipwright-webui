@@ -10,7 +10,7 @@ import { CenteredChatLoading } from "../common/ChatLoading";
  * The chat is created ONCE, here, and portalled into the one container of chatSlot.tsx; the container
  * sits in this card's (empty) home box or, while the Mission tab shows it, in the Mission middle.
  */
-import { Suspense, lazy, useCallback, useRef, useState, type ComponentProps, type Ref } from "react";
+import { Suspense, lazy, useCallback, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 
 import { useTaskViewContext } from "../../contexts/TaskViewContext";
@@ -18,6 +18,7 @@ import { ChatAppearanceContext, useSharedChatAppearance } from "../../hooks/useC
 import type { ExternalTask } from "../../lib/externalApi";
 import { emptyChatHint, SW_DRAFT_HINT } from "../../lib/taskViewMode";
 import { useIsSwDraft } from "../../hooks/useSwDraft";
+import { useSettings } from "../../hooks/useSettings";
 import { useActiveChatPlace, useChatSlotContainer, useChatSlotPlace, useLiveChatPlace } from "./chatSlot";
 import { useTerminalNotices } from "./TerminalNotices";
 import { FocusModeToggle } from "./FocusModeToggle";
@@ -40,6 +41,25 @@ interface Props {
   terminalRef: Ref<EmbeddedTerminalHandle>;
   onReadyChange: TerminalProps["onReadyChange"];
   fileLinks: TerminalProps["fileLinks"];
+}
+
+/**
+ * The chat frame of a Shipwright 2.0 change, with the task view setting on chat: no terminal and no "Chat" tab stand beside
+ * it, so it sits where the Mission tab shows a chat, on every layout. The page decides no view for such a change.
+ */
+export function SwChatPlace({ task, shown, fallback }: { task: ExternalTask; shown: boolean; fallback: ReactNode }) {
+  const asChat = useSettings().data?.taskView === "chat";
+  const appearance = useSharedChatAppearance(asChat);
+  if (!asChat) return <>{fallback}</>;
+  return (
+    <section className="ft-card ft-term mc-chat-place" data-testid="mission-chat-place" data-chat-appearance={appearance}>
+      <div className="relative min-h-0 flex-1" data-testid="mission-chat-box">
+        <Suspense fallback={<CenteredChatLoading text="Loading chat…" />}>
+          <ChatPane taskId={task.taskId} taskState={task.state} active={shown} onUnsupported={() => undefined} />
+        </Suspense>
+      </div>
+    </section>
+  );
 }
 
 export function TaskCenterPane({ task, phone, active, terminalRef, onReadyChange, fileLinks }: Props) {

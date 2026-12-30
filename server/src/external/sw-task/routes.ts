@@ -11,6 +11,7 @@
 import { Hono, type Context, type Next } from "hono";
 
 import { getConfig } from "../../config.js";
+import { swChatFrame } from "../../core/sw-chat.js";
 import { isSwProject, readSwSnapshot, swTaskCards, type SwTaskCard } from "../../core/sw-board.js";
 import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { swCurrentTask } from "../../core/sw-current-task.js";
@@ -119,6 +120,10 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       if (snapshot.change) stops.read(project.path ?? "", snapshot.change, swNewestRun(swRunFolder(dataDir(), project.id, changeId)));
       const current = swCurrentTask(bound, snapshot);
       return c.json(sub === "" ? { task: current } : { status: "missing", task: current });
+    }
+    if (sub === "sw-chat") {
+      const snapshot = (deps.changes ?? getSharedSwChangeReader()).read(project.path, changeId);
+      return c.json(swChatFrame(project.id, snapshot, swRunFolder(dataDir(), project.id, changeId)));
     }
     if (sub === "session-info") return c.json({ status: "missing" });
     if (sub === "answers") return c.json({ answers: [] });
