@@ -7,9 +7,10 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import type { ChatItem } from "../chat/chat-types.js";
+import { swTurnItems, type SwChatItem } from "./sw-chat-turns.js";
 import type { SwChangeDetail, SwChangeSnapshot } from "./sw-change-reader.js";
 import { swProjectQuestions, type SwInboxEntry } from "./sw-inbox.js";
+import type { SwTurns } from "./sw-turns.js";
 import { swReportedLine, swRunTail, swStandingRunFailure } from "./sw-last-run.js";
 import { SW_RUN_EMPTIED, SW_RUN_EXIT } from "./sw-runner.js";
 import type { SwStatus } from "./sw-status-reader.js";
@@ -22,7 +23,7 @@ const MAX_RUNS = 5;
 const MAX_LINES = 200;
 
 export interface SwChatFrame {
-  items: Array<Extract<ChatItem, { kind: "notice" }>>;
+  items: SwChatItem[];
   entries: SwInboxEntry[];
   /** The step a run works on now; absent: none is known to. */
   working?: string;
@@ -106,17 +107,24 @@ function stepLines(runs: string, change: SwChangeDetail): { lines: Line[]; worki
 }
 
 const words = (line: Line): string => `${capital(line.step)}${line.open ? " (not finished)" : ""}: ${line.reason}`;
-const notice = (id: string, level: "info" | "warn" | "error", text: string): SwChatFrame["items"][number] => ({ kind: "notice", id, level, text });
+const notice = (id: string, level: "info" | "warn" | "error", text: string): SwChatItem => ({ kind: "notice", id, level, text });
 
 /** No items at all: the change is not read yet. `stopping`: sw's answer to a stop that waits for the current step. */
-export function swChatFrame(projectId: string, { change, error }: SwChangeSnapshot, runs: string, stopping: string | null = null): SwChatFrame {
+export function swChatFrame(
+  projectId: string,
+  { change, error }: SwChangeSnapshot,
+  runs: string,
+  stopping: string | null = null,
+  turns: SwTurns = { entries: [], error: null },
+): SwChatFrame {
   if (!change) {
     return { items: error ? [notice("sw-unread", "error", `Shipwright 2.0 status could not be read: ${error}`)] : [], entries: [] };
   }
   const { lines, working, cut } = stepLines(runs, change);
-  const items = lines.map((line) => notice(line.id, "info", words(line)));
+  const items: SwChatItem[] = lines.map((line) => notice(line.id, "info", words(line)));
   if (cut) items.unshift(notice("sw-earlier", "info", SW_EARLIER));
   if (!items.length) items.push(notice("sw-no-steps", "info", SW_NO_STEPS));
+  items.push(...swTurnItems(turns, SW_EARLIER));
   const status = { schema_version: 1, changes: [change] } as unknown as SwStatus;
   const entries = swProjectQuestions(projectId, { status, error: null }).filter((entry) => entry.refId === change.id);
   // Where a card below says why the change holds, the last run is not reported a second time.

@@ -373,6 +373,7 @@ test.describe("1.0 services by Shipwright version", () => {
       `change = json.loads(${JSON.stringify(JSON.stringify(change))})`,
       "if sys.argv[1] == 'decide': open('decided', 'w').write(sys.stdin.read())",
       "elif sys.argv[1] == 'resume': pass",
+      "elif sys.argv[1] == 'turn-output': print(json.dumps(dict(gap=False, entries=[] if sys.argv[-1] != '0' else [dict(number=1, step='clarify', client='codex', kind='message', text='An invented reply.')])))",
       "elif sys.argv[1] == 'status':",
       "    if os.path.exists('decided'): change.pop('question')",
       "    print(json.dumps(dict(change, schema_version=1) if len(sys.argv) > 3 else dict(schema_version=1, changes=[change])))",
@@ -389,6 +390,7 @@ test.describe("1.0 services by Shipwright version", () => {
       await expect(card).toContainText("Which invented way?", { timeout: 30_000 });
       await expect(card).toContainText("Codex asks");
       await expect(page.getByTestId("chat-composer")).toHaveCount(0);
+      await expect(page.getByTestId("chat-pane")).toContainText("An invented reply.", { timeout: 30_000 });
       await page.screenshot({ path: "../.shipwright/runtime/chat-2-question.png" });
       await page.getByTestId(`inbox-sw-answer-input-swq:${projectId}:stop:invented-change`).fill("The left way.");
       await page.getByTestId(`inbox-sw-send-swq:${projectId}:stop:invented-change`).click();

@@ -59,6 +59,16 @@ describe("the chat frame of a 2.0 change", () => {
     expect(screen.getByTestId("chat-pane")).toHaveTextContent("Implement: Build it");
   });
 
+  it("shows what the author said and ran with the chat's own rows", async () => {
+    show({ entries: [], items: [
+      { kind: "assistant_text", id: "sw-turn-1", text: "**Done**, see ![a](https://example.invalid/a.png)", done: true },
+      { kind: "tool", id: "sw-turn-2", name: "Read", input: {}, status: "done", resultMissing: true, target: "src/chat.css" },
+    ] });
+    await waitFor(() => expect(screen.getByTestId("chat-pane")).toHaveTextContent("Done, see a"));
+    expect(screen.getByTestId("chat-pane")).toHaveTextContent("Read chat.css");
+    expect(screen.getByTestId("chat-pane").querySelector("img")).toBeNull();
+  });
+
   it("offers a confirmation with Approve alone and sends exactly what was shown", async () => {
     const action = { type: "confirm" as const, decisionId: "d", digest: "abc", shown: "h", fingerprint: "f" };
     const posts = show({ items: [line], entries: [entry("swq:p:change:one", { text: "**Question:** Right?", action })] }, "claude");

@@ -22,6 +22,7 @@ import { createSwSpecReader, type SwSpecReader } from "../../core/sw-spec-reader
 import { swRunAgain } from "../../core/sw-start.js";
 import type { SwStartRun } from "../../core/sw-runner.js";
 import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
+import { getSharedSwTurnReader, type SwTurnReader } from "../../core/sw-turns.js";
 import { getSharedSwStatusReader, type SwStatusReader, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
@@ -37,6 +38,7 @@ export interface SwTaskRouterDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
   status?: SwStatusReader;
   changes?: SwChangeReader;
+  turns?: SwTurnReader;
   documents?: SwDocuments;
   /** Where the runs of this server are kept; the server's data folder. */
   dataDir?: string;
@@ -127,7 +129,11 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       const snapshot = (deps.changes ?? getSharedSwChangeReader()).read(project.path, changeId);
       const runs = swRunFolder(dataDir(), project.id, changeId);
       const stopping = snapshot.change ? stops.read(project.path ?? "", snapshot.change, swNewestRun(runs)) : null;
-      return c.json(swChatFrame(project.id, snapshot, runs, stopping));
+      // Only for a change that could be read: it says whether a run works.
+      const turns = snapshot.change
+        ? (deps.turns ?? getSharedSwTurnReader()).read(project.path!, changeId, snapshot.change.run_active === true)
+        : undefined;
+      return c.json(swChatFrame(project.id, snapshot, runs, stopping, turns));
     }
     if (sub === "session-info") return c.json({ status: "missing" });
     if (sub === "answers") return c.json({ answers: [] });

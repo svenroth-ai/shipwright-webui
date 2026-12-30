@@ -1,14 +1,15 @@
 /*
- * SwChatPane — the chat frame of a Shipwright 2.0 change: one line per step, then
- * its open question, confirmation and stop as the chat's own cards. No session
+ * SwChatPane — the chat frame of a Shipwright 2.0 change: one line per step, what
+ * the author said and ran in its last turns (the chat's own reply and step rows),
+ * then the open question, confirmation and stop as the chat's own cards. No session
  * stands behind it, so it has no message field. Answering goes the Inbox's way
  * (`useSwDecision`); "Stop run" and "Resume" stay in the header.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 
 import { useExternalTask } from "../../hooks/useExternalTasks";
-import { fetchSwChatFrame, swChatKey } from "../../lib/swChatApi";
+import { fetchSwChatFrame, swChatKey, type SwChatItem } from "../../lib/swChatApi";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
 import type { SwInboxAction } from "../../lib/swInboxApi";
 import { SwActionPanel, useSwappedProposal } from "../../pages/inbox/SwActionPanel";
@@ -16,6 +17,8 @@ import { swRevision, useSwDecision } from "../../pages/inbox/useSwDecision";
 import { CenteredChatLoading } from "../common/ChatLoading";
 import { ConversationSurface } from "../common/ConversationSurface";
 import { DecisionNotes } from "../common/DecisionNotes";
+import type { ChatItem } from "../../types/chatWire";
+import { inputField } from "./chatToolSummary";
 import { ChatFeed } from "./ChatFeed";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { useImagePreviews } from "./chatImages";
@@ -36,13 +39,14 @@ export function SwChatPane({ taskId, active, appearance }: Props) {
   const last = useRef(frame.data);
   if (frame.data?.items.length) last.current = frame.data;
   const data = last.current;
+  const items = useMemo(() => data?.items.map(withTarget) ?? [], [data]);
   return (
     <ConversationSurface testId="chat-pane" appearance={appearance}>
       {!data ? (
         frame.isError ? <p className="chat-empty" role="alert">{frame.error.message}</p> : <CenteredChatLoading text="Loading chat…" />
       ) : (
         <ChatFeed
-          items={data.items}
+          items={items}
           running={Boolean(data.working)}
           activity={data.working}
           ready
@@ -58,6 +62,12 @@ export function SwChatPane({ taskId, active, appearance }: Props) {
       )}
     </ConversationSurface>
   );
+}
+
+/** A tool's target goes where this chat reads the file or command of that tool. */
+function withTarget(item: SwChatItem): ChatItem {
+  if (item.kind !== "tool" || !item.target) return item;
+  return { ...item, input: { [inputField(item.name) || "target"]: item.target } };
 }
 
 const plain = (markdown: string): string => markdown.replace(/\*\*/g, "");
