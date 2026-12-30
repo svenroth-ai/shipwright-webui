@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-30-sw-inbox-one-decision",
+    "revision": "1d8b10a73de41ecf21ae436e1ef2277b46eb9b58f59b912cd0963c8f52b8a2bb",
+    "screens": [
+      {
+        "id": "inbox-list",
+        "route": "/inbox",
+        "state": "two confirmations and one stop",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "747a0b7465dd2fdc5d95da01689f9328fa52ec5b5e94b813da7efd8dbd60b0e6",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "b1af0c4ca8a74d8498dfd8db55e07e89319e34c1b70933af78e743c1110dd928",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "inbox-details",
+        "route": "/inbox",
+        "state": "confirmation details open",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "421de64e07f7bbaef5bedf3be3fec8719405768e7549ef9990b0b1a0a26a1375",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "8a265b7e8af8f659d591c08f3065c625bbe6950d7ec8a65f3346af9228094b3b",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "b26702ec826411466aee16c252eb1b43b0c1f1b5fcb69aa835113b02e6372959",
+    "verdict": "approve",
+    "scope": "All four Approve places seen: row, menu, swipe, details. Bundle shots cover list and details; extras in the same folder, not bound by the digest: extra-desktop-row-hover, extra-desktop-approving, extra-desktop-refused-foot, extra-phone-menu (retaken), extra-phone-swipe, extra-phone-refused-foot. Not seen: the held line after a lost reply (component tests only; same component as the refusal line) and a refusal in the open details. No design exists.",
+    "screens": {
+      "inbox-list": {
+        "desktop": {
+          "layout": "Three rows, chip and title left, id right; no clipping or horizontal overflow. On hover Approve sits between title and id without moving either. The refusal line adds about 9 px to the row. Minor: the id of the stop row (red) sits about 48 px further left than the ids of the two confirmations.",
+          "usability": "At rest no Approve shows, as the owner's rule asks; on hover it is a high-contrast button. While sending it reads Approving... and is dimmed. After a refusal the reason is legible under the title and Approve is offered again. The stop row has no Approve, as planned."
+        },
+        "phone": {
+          "layout": "Titles wrap to two lines, ids below, three dots right; no horizontal overflow at 390 px. The refusal wraps inside its card. The settled menu sheet shows Open details, Approve and Cancel in full. In the swiped row the title is cut at the right edge, which is expected while the card is shifted.",
+          "usability": "Approve is reachable in two taps through the three dots and by swipe, where it is a large labelled area. The refusal stays readable without opening the row or its menu."
+        }
+      },
+      "inbox-details": {
+        "desktop": {
+          "layout": "Panel beside the list, selected row marked; question, proposed answer, criterion, project and reference in clear order. No clipping or overflow; list ids move below the titles in the narrower column.",
+          "usability": "Approve is the only filled button in the panel, right-aligned below the proposal it confirms and visible without scrolling. Text is legible."
+        },
+        "phone": {
+          "layout": "Sheet with handle and close button; the heading wraps to two lines, the facts are stacked. No clipping or horizontal overflow at 390 px.",
+          "usability": "Approve is visible without scrolling, below the full proposal, about 44 px high and high in contrast. Close is reachable at the top right."
+        }
+      }
+    }
+  }
+}
