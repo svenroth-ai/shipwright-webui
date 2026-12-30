@@ -1,1 +1,1 @@
-In a Shipwright 2.0 project, text is shown without drawing diagrams or loading images: an image is a link, a diagram its source.
+A deeply nested document is shown plain instead of taking the page with it; in a 2.0 chat an opened step stays when old steps drop out.

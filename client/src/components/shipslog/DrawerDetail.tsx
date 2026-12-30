@@ -5,7 +5,6 @@
  * record, which also carries the CI security section.
  */
 
-import { InertForProject } from "../external/inertContent";
 import { useState } from "react";
 
 import { useProjectRuns } from "../../hooks/useRunData";
@@ -76,17 +75,15 @@ export function DrawerDetail({ projectId, data }: { projectId: string; data: Com
         Full control record
       </button>
 
-      <InertForProject projectId={projectId}>
-        <ComplianceDetailModal
-          open={record}
-          onOpenChange={setRecord}
-          grade={grade}
-          score={score}
-          generatedAt={generatedAt}
-          controlVerdictMarkdown={controlVerdictMarkdown}
-          ciSecurityMarkdown={ciSecurityMarkdown}
-        />
-      </InertForProject>
+      <ComplianceDetailModal
+        open={record}
+        onOpenChange={setRecord}
+        grade={grade}
+        score={score}
+        generatedAt={generatedAt}
+        controlVerdictMarkdown={controlVerdictMarkdown}
+        ciSecurityMarkdown={ciSecurityMarkdown}
+      />
     </div>
   );
 }

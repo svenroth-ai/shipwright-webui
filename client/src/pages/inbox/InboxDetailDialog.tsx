@@ -15,7 +15,6 @@ import { ExternalLink } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { DetailFrame } from "../../components/common/DetailFrame";
-import { InertContentContext } from "../../components/external/inertContent";
 import { MarkdownText } from "../../components/external/MarkdownText";
 import type { ExternalTask, InboxItem } from "../../lib/externalApi";
 import { formatRelativeTime } from "../../lib/formatTime";
@@ -61,7 +60,6 @@ export function InboxDetailDialog({ open, onOpenChange, item, itemKey, model, ta
       <div className="detail-section">
         <div className="detail-label">{model.textLabel}</div>
         <div className="detail-text" data-testid={`inbox-question-text-${itemKey}`}>
-          <InertContentContext.Provider value={item.kind === "sw_question"}>
           {model.asks.length > 0 ? (
             model.asks.map((ask, pi) => (
               <div key={pi} className={pi > 0 ? "detail-ask-next" : undefined}>
@@ -86,7 +84,6 @@ export function InboxDetailDialog({ open, onOpenChange, item, itemKey, model, ta
           ) : (
             <div className="whitespace-pre-wrap">{model.text}</div>
           )}
-          </InertContentContext.Provider>
         </div>
       </div>
 

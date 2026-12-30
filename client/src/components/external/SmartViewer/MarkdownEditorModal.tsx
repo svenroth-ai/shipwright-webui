@@ -8,7 +8,6 @@
 import { useMemo } from "react";
 
 import { loadMarkdownForEdit, saveMarkdown } from "../../../lib/markdownFileApi";
-import { useInertProject } from "../inertContent";
 import { MarkdownEditorDialog } from "./MarkdownEditorDialog";
 import type { EditorSource } from "./editorSource";
 
@@ -23,19 +22,17 @@ interface Props {
 }
 
 export function MarkdownEditorModal({ open, onOpenChange, projectId, path, onSaved }: Props) {
-  // A 2.0 project's file is edited as text: the rich editor draws diagrams and loads images.
-  const inert = useInertProject(projectId);
   const source = useMemo<EditorSource<unknown>>(
     () => ({
       title: path,
-      mode: inert ? "raw" : "rich",
+      mode: "rich",
       load: async () => {
         const res = await loadMarkdownForEdit(projectId, path);
         return { text: res.text, version: res.fingerprint };
       },
       save: (text, version) => saveMarkdown(projectId, path, text, version),
     }),
-    [projectId, path, inert],
+    [projectId, path],
   );
   return <MarkdownEditorDialog open={open} onOpenChange={onOpenChange} source={source} onSaved={onSaved} />;
 }

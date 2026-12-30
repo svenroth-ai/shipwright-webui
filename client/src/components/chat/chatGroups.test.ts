@@ -51,3 +51,12 @@ describe("buildFeed", () => {
     expect(buildFeed([text("x", "", false)])).toEqual([]);
   });
 });
+
+describe("a 2.0 group of tool steps", () => {
+  it("keeps its key when its first step left the kept window", () => {
+    const step = (n: number, first: boolean): ChatItem => ({ ...tool(`sw-turn-${n}`), ...(first && { groupKey: "sw-turn-group-1" }) });
+    const keys = (from: number) => buildFeed([step(from, true), step(from + 1, false)]).map((r) => r.key);
+    expect(keys(5)).toEqual(["sw-turn-group-1"]);
+    expect(keys(6)).toEqual(keys(5));
+  });
+});

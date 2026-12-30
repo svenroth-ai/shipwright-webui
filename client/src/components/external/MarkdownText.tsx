@@ -17,10 +17,11 @@ import ReactMarkdown, { defaultUrlTransform, type Options as MarkdownOptions } f
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 
-import { ChatImage, ChatLink, ChatMarkdownContext, ChatMermaid, ChatPre, ChatSourceContext, MarkdownImage } from "./chatMarkdown";
+import { ChatImage, ChatLink, ChatMarkdownContext, ChatMermaid, ChatPre, ChatSourceContext } from "./chatMarkdown";
 import { MarkdownBoundary, rehypeDepthLimit } from "./MarkdownBoundary";
 
 export { ChatMarkdownContext };
+import { MermaidRenderer } from "./SmartViewer/MermaidRenderer";
 import { FileChip } from "./FileChip";
 import { useFileOpen, useFileTarget } from "./FileOpenContext";
 import { parseFileRef } from "../../lib/viewerTarget";
@@ -76,7 +77,7 @@ const REACT_MARKDOWN_COMPONENTS = {
     // path already uses — users who never open a mermaid document
     // still don't pay the ~609 KB mermaid cost).
     if (/\blanguage-mermaid\b/.test(className!)) {
-      return <ChatMermaid className={className!} text={text} />;
+      return <MermaidRenderer text={text} />;
     }
     return (
       <FencedCodeBlock className={className} {...rest}>
@@ -93,7 +94,6 @@ const REACT_MARKDOWN_COMPONENTS = {
     const { node: _node, ...rest } = props;
     return <MarkdownLink {...rest} />;
   },
-  img: MarkdownImage,
 };
 
 // react-markdown blanks hrefs with unknown schemes (`C:/x.md`, `file:///x.md`); keep the ones

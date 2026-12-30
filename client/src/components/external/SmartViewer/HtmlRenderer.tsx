@@ -30,7 +30,6 @@ import { ExternalLink } from "lucide-react";
 
 import { fileUrl } from "../../../lib/externalApi";
 import { sessionFileUrl } from "../../../lib/sessionFileApi";
-import { useInertContent } from "../inertContent";
 import { CodeRenderer } from "./CodeRenderer";
 import { ANCHOR_NAV_SCRIPT } from "./htmlAnchorNav";
 import { createResourceLoader } from "./htmlResourceLoader";
@@ -41,19 +40,14 @@ const CSP =
   "font-src data: https://fonts.gstatic.com; img-src data: blob: https:; media-src data: blob:; " +
   "connect-src 'none'; form-action 'none'";
 
-/** For a 2.0 project: the same page with nothing loaded from another host. */
-const INERT_CSP =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
-  "font-src data:; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'";
-
 /** Prepends the CSP meta + `<base target=_blank>` so they precede any author markup. */
-export function buildHtmlSrcDoc(text: string, inert = false): string {
+export function buildHtmlSrcDoc(text: string): string {
   // A doctype must stay FIRST or the iframe falls into quirks mode; it carries
   // no script, so emitting it ahead of the CSP is safe.
   const doctype = /^\uFEFF?\s*<!doctype[^>]*>/i.exec(text);
   if (doctype) text = text.slice(doctype[0].length);
   const head = (doctype ? doctype[0].replace(/^\uFEFF?\s*/, "") : "") +
-    `<meta http-equiv="Content-Security-Policy" content="${inert ? INERT_CSP : CSP}">` +
+    `<meta http-equiv="Content-Security-Policy" content="${CSP}">` +
     `<base target="_blank">` +
     ANCHOR_NAV_SCRIPT;
   return head + text;
@@ -71,7 +65,6 @@ interface Props {
 }
 
 export function HtmlRenderer({ text, projectId, sessionTaskId, path, onPopOut }: Props) {
-  const inert = useInertContent();
   const [mode, setMode] = useState<"preview" | "source">("preview");
   const [inlined, setInlined] = useState<{
     scope: string;
@@ -105,8 +98,8 @@ export function HtmlRenderer({ text, projectId, sessionTaskId, path, onPopOut }:
   const sameTarget = inlined?.scope === scope && inlined?.path === path;
   const showFrame = !wantsInline || sameTarget;
   const srcDoc = useMemo(
-    () => buildHtmlSrcDoc(wantsInline && sameTarget && inlined ? inlined.html : text, inert),
-    [text, inlined, wantsInline, sameTarget, inert],
+    () => buildHtmlSrcDoc(wantsInline && sameTarget && inlined ? inlined.html : text),
+    [text, inlined, wantsInline, sameTarget],
   );
 
   const tab = (value: "preview" | "source", label: string) => (

@@ -32,7 +32,6 @@ import { ImageRenderer } from "./SmartViewer/ImageRenderer";
 import { VideoRenderer } from "./SmartViewer/VideoRenderer";
 import { HtmlRenderer } from "./SmartViewer/HtmlRenderer";
 import { MermaidRenderer } from "./SmartViewer/MermaidRenderer";
-import { InertForProject, useInertContent } from "./inertContent";
 import { useDocNavigation, type DocNavigation } from "./SmartViewer/useDocNavigation";
 import { OutsideProjectHeader } from "./SmartViewer/OutsideProjectHeader";
 import { TooLargeNotice } from "./SmartViewer/TooLargeNotice";
@@ -82,11 +81,7 @@ interface Props {
   focusKey?: number;
 }
 
-export function SmartViewer(props: Props) {
-  return <InertForProject projectId={props.projectId}><SmartViewerScoped {...props} /></InertForProject>;
-}
-
-function SmartViewerScoped({ projectId, path: selectedPath, popOut = true, sessionTaskId, line, focusKey }: Props) {
+export function SmartViewer({ projectId, path: selectedPath, popOut = true, sessionTaskId, line, focusKey }: Props) {
   // Cross-file navigation lives HERE, above the renderer dispatch: following a link changes the
   // file, so the renderer kind (markdown / code / image / unsupported) and the outside-file header
   // must follow the navigated path, not the one the parent selected.
@@ -182,7 +177,6 @@ function TextFileViewer({ projectId, nav, kind, ext, popOut, sessionTaskId, line
   const swDocument = nav.effectivePath.startsWith("sw-document:");
   const scopedProjectId = sessionTaskId || swDocument ? undefined : projectId;
   const followLink = swDocument ? () => {} : nav.navigateToDoc;
-  const inert = useInertContent();
   const [popoutOpen, setPopoutOpen] = useState(false);
   // Bumped after a successful in-app markdown edit so the preview re-fetches.
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -260,7 +254,7 @@ function TextFileViewer({ projectId, nav, kind, ext, popOut, sessionTaskId, line
     if (kind === "markdown") return <MarkdownRenderer text={state.text} onDocLinkClick={followLink} scrollToFragment={nav.fragment} onPopOut={popOut ? () => setPopoutOpen(true) : undefined} projectId={scopedProjectId} sessionTaskId={sessionTaskId} path={nav.effectivePath} onSaved={() => setReloadNonce((n) => n + 1)} />;
     if (kind === "code") return <CodeRenderer text={state.text} extension={ext} line={line} focusKey={focusKey} />;
     if (kind === "html") return <HtmlRenderer text={state.text} projectId={scopedProjectId} sessionTaskId={sessionTaskId} path={nav.effectivePath} onPopOut={popOut ? () => setPopoutOpen(true) : undefined} />;
-    if (kind === "mermaid" && !inert) return <MermaidRenderer text={state.text} />;
+    if (kind === "mermaid") return <MermaidRenderer text={state.text} />;
     return <TextRenderer text={state.text} line={line} focusKey={focusKey} />;
   })();
 
