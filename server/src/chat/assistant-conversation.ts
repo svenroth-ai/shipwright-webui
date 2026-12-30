@@ -5,6 +5,7 @@ import { runLeadwrightOperatorCli, type LeadwrightCliOutcome } from "../core/lea
 import { readLeadwrightState } from "../core/leadwright-state-reader.js";
 import { beginReply, readConversation, summary, UUID, type ConversationRead, type ConversationScope, type ConversationSummary, type Turn, type TurnLaunch } from "../routes/org-assistant-chat-contract.js";
 import { ChatRefusal, type ChatItem } from "./chat-types.js";
+import { knownModels } from "./chat-known-models.js";
 import type { ChatDeps } from "./chat-deps.js";
 
 const ID_PREFIX = "assistant-conversation:";
@@ -20,9 +21,18 @@ export class AssistantConversationRuntime {
   private readonly bindings = new Map<string, Binding>();
   constructor(private readonly opts: ConversationOptions) {}
   async invoke(chat: object): Promise<LeadwrightCliOutcome> {
+    const choices=("action" in chat && chat.action==="options") || "options" in chat;
+    const models=choices ? knownModels() : [];
+    // Resolve only the three supported aliases from initialize. A browser never supplies this list.
+    if (models.length) {
+      const catalogue=Object.fromEntries(models.filter(({value,model}) =>
+        ["sonnet","opus","haiku"].includes(value) && model.startsWith("claude-"+value+"-") &&
+        /^claude-[a-z]+-\d{1,2}-\d{1,2}$/.test(model)).map(({value,model})=>[value,model]));
+      chat={...chat,catalogue};
+    }
     return (this.opts.run ?? runLeadwrightOperatorCli)(this.opts.leadwrightCheckoutRoot, ["assistant", "chat"], {
       leadsRoot: this.opts.leadsRoot, input: {chat}, maxOutputBytes:24*1024*1024, requiredCommandUsage:"assistant chat --stdin", requiredAssistantChatVersion:1,
-      ...(("action" in chat && chat.action==="options") || "options" in chat ? {requiredAssistantChatOptionsVersion:1} : {}),
+      ...(choices ? {requiredAssistantChatOptionsVersion:1} : {}),
     });
   }
   private async load(id: string): Promise<ConversationRead | null> {

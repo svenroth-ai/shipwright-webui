@@ -8,6 +8,7 @@ import type { Context } from "hono";
 import type { WSEvents } from "hono/ws";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AssistantConversationRuntime, installAssistantConversations } from "../../chat/assistant-conversation.js";
+import { forgetModels } from "../../chat/chat-known-models.js";
 import { ChatManager } from "../../chat/chat-manager.js";
 import { harness } from "../../chat/chat-test-deps.js";
 import { initLine, resultLine } from "../../chat/chat-fake-child.js";
@@ -132,10 +133,21 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect(f.fake.children).toHaveLength(0);
     expect(await send("dontAsk")).toBeNull();
     const child=f.fake.children[0];
+    cleanup.push(forgetModels);
+    const request=child.sentAll.find(frame=>frame.type==="control_request");
+    expect(request?.request).toEqual({subtype:"initialize"});
+    const catalogue={sonnet:"claude-sonnet-5-6",opus:"claude-opus-5-6",haiku:"claude-haiku-5-5"};
+    child.line({type:"control_response",response:{subtype:"success",request_id:request?.request_id,response:{models:[
+      ...Object.entries(catalogue).map(([value,resolvedModel])=>({value,resolvedModel})),
+      {value:"default",resolvedModel:catalogue.opus},{value:"custom",resolvedModel:"arbitrary"},
+    ]}}});
+    await f.app.request("/api/org/assistant-chats/options/designer",{headers});
+    expect(f.requestLog.at(-1)).toEqual({action:"options",assistantId:"designer",catalogue});
     child.line(initLine({model,permissionMode:"dontAsk",session_id:f.launch.sessionId}));
     child.line(resultLine({result:"Answer",total_cost_usd:0.02}));
     await expect.poll(()=>att.session.meta().status).toBe("idle");
     expect(await send("plan")).toBeNull();
+    expect(f.requestLog.at(-1)).toMatchObject({action:"begin",catalogue});
     expect(f.fake.children).toHaveLength(2);
     expect(child.sent).toHaveLength(1);
     const args=f.fake.calls[1].argv;
@@ -143,7 +155,14 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect(args[args.indexOf("--permission-mode")+1]).toBe("plan");
     expect(args[args.indexOf("--tools")+1]).toBe("");
     expect(args).toContain("--resume");
-    f.fake.children[1].line(initLine({model:"wrong",permissionMode:"plan",session_id:f.launch.sessionId}));
+    f.fake.children[1].line(initLine({model,permissionMode:"plan",session_id:f.launch.sessionId}));
+    f.fake.children[1].line(resultLine({result:"Plan",total_cost_usd:0.04}));
+    await expect.poll(()=>att.session.meta().status).toBe("idle");
+    expect(await f.manager.handle(key,message({model:catalogue.opus,mode:"plan"}),att.session)).toBeNull();
+    expect(f.fake.children).toHaveLength(3);
+    const changed=f.fake.calls[2].argv;
+    expect(changed[changed.indexOf("--model")+1]).toBe(catalogue.opus);
+    f.fake.children[2].line(initLine({model:"wrong",permissionMode:"plan",session_id:f.launch.sessionId}));
     await expect.poll(()=>f.read()?.conversation.status).toBe("interrupted");
     att();
   });

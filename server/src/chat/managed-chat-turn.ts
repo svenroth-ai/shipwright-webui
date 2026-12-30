@@ -3,7 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { CHAT_FIXED_FLAGS } from "./chat-argv.js";
 import { ChatProcess } from "./chat-process.js";
-import { parseCliLine } from "./chat-protocol.js";
+import { randomUUID } from "node:crypto";
+import { readModels } from "./chat-models.js";
+import { encodeInitialize, parseCliLine } from "./chat-protocol.js";
 import { ChatRefusal } from "./chat-types.js";
 import type { Entry } from "./chat-manager-entry.js";
 import type { ChatDeps } from "./chat-deps.js";
@@ -43,6 +45,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
   const promptFile = path.join(folder,"prompt.txt");
   const cleanup = () => { try { unlinkSync(promptFile); } catch { /* already removed */ } try { rmdirSync(folder); } catch { /* empty folder only */ } };
   let result: ConversationResult | undefined;
+  const catalogueRequest=randomUUID();
   let currentTurn = true;
   const initialCost = launch.sessionCostUsd;
   let cumulative = initialCost;
@@ -58,6 +61,12 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
     proc = new ChatProcess(deps.spawn,cli.file,[...cli.prefix,...managedChatArgv(launch,promptFile)], {cwd:launch.cwd,env}, {
       onLine(line) {
         const event = parseCliLine(line);
+        if (event.kind==="control_response" && event.requestId===catalogueRequest) {
+          // Managed conversations use the model list only, never the CLI command menu.
+          const models=event.ok && readModels(event.response);
+          if (models) entry.session.st.setModels(models);
+          return;
+        }
         if (launch.mode && event.kind==="init" && (event.model!==launch.model || event.permissionMode!==launch.mode)) {
           entry.session.add({kind:"notice",id:"choice-"+turnId,text:"Claude did not confirm the selected model and mode. Check the conversation before retrying.",level:"warn"});
           result=interrupted();
@@ -115,6 +124,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
         proc.write(entry.session.addUserMessage(text,[],id));
       },
     };
+    proc.write(encodeInitialize(catalogueRequest));
     proc.write(entry.session.addUserMessage(text,[],turnId));
   } catch (err) {
     if (entry.proc && !entry.proc.hasExited) { entry.proc.kill(); return; }
