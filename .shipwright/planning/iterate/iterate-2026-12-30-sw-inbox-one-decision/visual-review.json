@@ -2,7 +2,7 @@
   "capture": {
     "schema_version": 1,
     "run_id": "iterate-2026-12-30-sw-inbox-one-decision",
-    "revision": "1d8b10a73de41ecf21ae436e1ef2277b46eb9b58f59b912cd0963c8f52b8a2bb",
+    "revision": "2acbc59231ab5593f46124029fdc9380615760a701f04ef1bb4c95ae8070f8e5",
     "screens": [
       {
         "id": "inbox-list",
@@ -30,7 +30,7 @@
         "shots": {
           "desktop": {
             "width": 1440,
-            "built": "421de64e07f7bbaef5bedf3be3fec8719405768e7549ef9990b0b1a0a26a1375",
+            "built": "3146c6c78a5aea47f9d8d96486fd4efdc6f4dc7d5955c736d06951e16ef02c1a",
             "console_errors": 0
           },
           "phone": {
@@ -43,18 +43,18 @@
     ]
   },
   "review": {
-    "digest": "b26702ec826411466aee16c252eb1b43b0c1f1b5fcb69aa835113b02e6372959",
+    "digest": "c39312c1a40a5167e502656dcfa86427c676d65beef70e9e4a6ef426c61b0906",
     "verdict": "approve",
-    "scope": "All four Approve places seen: row, menu, swipe, details. Bundle shots cover list and details; extras in the same folder, not bound by the digest: extra-desktop-row-hover, extra-desktop-approving, extra-desktop-refused-foot, extra-phone-menu (retaken), extra-phone-swipe, extra-phone-refused-foot. Not seen: the held line after a lost reply (component tests only; same component as the refusal line) and a refusal in the open details. No design exists.",
+    "scope": "Four new shots reviewed; three have the same hash as in the approved bundle, the desktop details look the same. Hover, approving, menu, swipe and refusal were not retaken: they rest on the extra-* files in capture-vhbf8ngv, taken before the merge and not bound by this digest. SwInboxRow is unchanged; that the rest of the Inbox UI is too is the author's statement. Held line: component tests only. The merged task page is another change, not reviewed. No design exists.",
     "screens": {
       "inbox-list": {
         "desktop": {
-          "layout": "Three rows, chip and title left, id right; no clipping or horizontal overflow. On hover Approve sits between title and id without moving either. The refusal line adds about 9 px to the row. Minor: the id of the stop row (red) sits about 48 px further left than the ids of the two confirmations.",
-          "usability": "At rest no Approve shows, as the owner's rule asks; on hover it is a high-contrast button. While sending it reads Approving... and is dimmed. After a refusal the reason is legible under the title and Approve is offered again. The stop row has no Approve, as planned."
+          "layout": "Three rows, chip and title left, id right; no clipping or horizontal overflow. Minor: the id of the stop row (red) sits about 48 px further left than the ids of the two confirmations.",
+          "usability": "At rest no Approve shows, as the owner's rule asks. In the earlier extras it appears on hover as a high-contrast button, reads Approving... while sending, and a refusal is legible under the title. The stop row has no Approve, as planned."
         },
         "phone": {
-          "layout": "Titles wrap to two lines, ids below, three dots right; no horizontal overflow at 390 px. The refusal wraps inside its card. The settled menu sheet shows Open details, Approve and Cancel in full. In the swiped row the title is cut at the right edge, which is expected while the card is shifted.",
-          "usability": "Approve is reachable in two taps through the three dots and by swipe, where it is a large labelled area. The refusal stays readable without opening the row or its menu."
+          "layout": "Titles wrap to two lines, ids below, three dots right; no clipping or horizontal overflow at 390 px. Bottom navigation does not cover the rows.",
+          "usability": "The three dots are visible on every row. In the earlier extras they open a sheet with Open details, Approve and Cancel in full view, and a swipe shows a large labelled Approve."
         }
       },
       "inbox-details": {
