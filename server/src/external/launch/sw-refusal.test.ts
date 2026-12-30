@@ -46,3 +46,37 @@ describe("resume and 1.0", () => {
     expect(await code(app("1.0"), { resume: true })).not.toBe("shipwright_2_project");
   });
 });
+
+describe("every 1.0 launch in a 2.0 project", () => {
+  const launch = async (version: "1.0" | "2.0", over: Record<string, unknown>, body: unknown = {}) => {
+    const row = { ...task, actionId: undefined, ...over };
+    const store = { get: () => row, refreshRowFromDisk: async () => row, list: () => [row] };
+    const router = createLaunchRouter({
+      store: store as never,
+      ptyManager: { get: () => undefined },
+      getProjectById: () => ({ id: "p1", path: "/p", settings: { shipwrightVersion: version } }) as never,
+      runConfigReader: async () => ({ status: "missing" }) as never,
+    });
+    return code(new Hono().route("/", router), body);
+  };
+
+  // @covers FR-01.01
+  it("is refused for any action and phase", async () => {
+    const asks: Array<[Record<string, unknown>, unknown]> = [
+      [{ actionId: "new-task", phase: "security" }, {}],
+      [{ actionId: "new-pipeline" }, {}],
+      [{ actionId: "my-custom-action" }, {}],
+      [{}, { phase: "build" }],
+      [{}, { campaignSlug: "x" }],
+      [{ actionId: "new-plain" }, { masterRun: true }],
+    ];
+    for (const [over, body] of asks) expect(await launch("2.0", over, body)).toBe("shipwright_2_project");
+  });
+
+  // @covers FR-01.01
+  it("leaves plain sessions and 1.0 projects alone", async () => {
+    expect(await launch("2.0", { actionId: "new-plain" })).not.toBe("shipwright_2_project");
+    expect(await launch("2.0", {})).not.toBe("shipwright_2_project");
+    expect(await launch("1.0", { actionId: "new-task", phase: "security" })).not.toBe("shipwright_2_project");
+  });
+});

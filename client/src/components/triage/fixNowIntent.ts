@@ -73,7 +73,8 @@ export function buildFixNowIntent(
   }
   const isSecurity = isSecuritySource(item);
   // A project that does not offer New task takes the security fix as a change.
-  const asTask = isSecurity && catalog.actions.find((a) => a.id === "new-task")?.offered !== false;
+  // A 2.0 finding is never a 1.0 task, whatever a cached action list still says.
+  const asTask = !item.sw && isSecurity && catalog.actions.find((a) => a.id === "new-task")?.offered !== false;
   const targetActionId = asTask ? "new-task" : "new-iterate";
   const action = catalog.actions.find((a) => a.id === targetActionId);
   if (!action) {

@@ -19,12 +19,13 @@ import { sharedSwStopRequests, stopSwRun, SwNotStopped, type SwStopRequests } fr
 import { swRunFolder, swNewestRun } from "../../core/sw-last-run.js";
 import { parseSwStartRequest, startSwChange, swChangeId, SwRunFailed, SwStartUnknown, type SwStartDeps } from "../../core/sw-start.js";
 import { checkSwStatus } from "../../core/sw-status-parse.js";
-import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder } from "../../core/sw-status-reader.js";
+import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 
 export interface SwStartRouterDeps extends SwStartDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
   adder?: SwStatusAdder;
+  refresher?: Pick<SwStatusRefresher, "refresh">;
   stops?: SwStopRequests;
   changes?: Pick<SwChangeReader, "expire" | "replace">;
   dataDir?: string;
@@ -83,8 +84,9 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
       try {
         show(project.path, await readChange(project.path, changeId));
       } catch {
-        // The next full read shows it; until then its task page waits.
+        // Its task page waits, and the status is read again at once.
         deps.unread?.(project.id, changeId);
+        void (deps.refresher ?? getSharedSwStatusReader()).refresh(project.path).catch(() => undefined);
       }
       if (failure) return c.json({ error: failure, changeId }, 409);
       return c.json({ changeId, taskId: `sw:${project.id}:${changeId}` }, 201);

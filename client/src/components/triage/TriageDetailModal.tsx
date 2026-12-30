@@ -215,7 +215,7 @@ export function TriageDetailModal({
           <div className="triage-detail-reason">
             {writeDisabled && (
               <div className="mb-3 p-2 text-xs text-warn bg-warn-tint border border-[var(--warn-line)] rounded" data-testid="triage-write-unavailable">
-                Triage actions are unavailable: {writeDisabledReason}
+                {displayItem.sw ? writeDisabledReason : <>Triage actions are unavailable: {writeDisabledReason}</>}
               </div>
             )}
             {displayItem.sw !== "notice" && (

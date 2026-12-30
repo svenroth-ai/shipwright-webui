@@ -194,3 +194,15 @@ describe("Fix now on a Shipwright 2.0 finding", () => {
     if (result.kind === "ok") expect([result.intent.initialPriority, result.intent.initialDomain]).toEqual([undefined, undefined]);
   });
 });
+
+describe("a 2.0 finding from a source that is a security scan in 1.0", () => {
+  const item = { id: "0123456789abcdef0123", title: "Leak", detail: "", source: "github", sw: "finding", suggestedPriority: "", suggestedDomain: "" } as unknown as TriageItem;
+  const sw: ResolvedProjectActions = { ...catalog, actions: catalog.actions.map((a) => (a.id === "new-task" ? { ...a, offered: false } : a)) };
+
+  // @covers FR-01.01
+  it("never becomes a 1.0 task, with the 2.0 action list or a stale 1.0 one", () => {
+    for (const actions of [sw, catalog]) {
+      expect(buildFixNowIntent(item, actions, "p1")).toMatchObject({ kind: "ok", intent: { action: { id: "new-iterate" }, initialPhaseId: undefined } });
+    }
+  });
+});

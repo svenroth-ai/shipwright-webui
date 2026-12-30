@@ -95,7 +95,7 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByText("Invented 2.0 finding").first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Unreadable record: F-102.json").first()).toBeVisible();
     await expect(page.getByText("Left over from 1.0")).toHaveCount(0);
-    await expect(page.getByTestId("triage-card-fix-now-F-101")).toBeDisabled();
+    await expect(page.getByTestId("triage-card-fix-now-F-101")).toBeEnabled();
     await expect(page.getByTestId("triage-card-promote-F-101")).toBeDisabled();
     await expect(page.locator('[data-testid^="triage-card-"][data-testid*="unreadable:"]')).toHaveCount(0);
     await expect(page.getByTestId("triage-card-dismiss-F-101")).toBeDisabled();

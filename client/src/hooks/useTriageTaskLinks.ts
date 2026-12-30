@@ -10,9 +10,11 @@ import { useQuery } from "@tanstack/react-query";
 
 import { listTasks, type ExternalTask } from "../lib/externalApi";
 import { buildTaskLinks } from "../lib/triageTaskLinks";
-import { useWithSwCards } from "./useSwCards";
+import { listSwLinkedCards } from "../lib/swBoard";
+import { useProjects } from "./useProjects";
 
 const POLL_MS = 5_000;
+const NONE: ExternalTask[] = [];
 
 export function useTriageTaskLinks(poll = false): Map<string, ExternalTask> {
   const q = useQuery<ExternalTask[], Error>({
@@ -24,7 +26,16 @@ export function useTriageTaskLinks(poll = false): Map<string, ExternalTask> {
     // polling page owns freshness (a cold cache still fetches once).
     refetchOnMount: poll,
   });
-  // A 2.0 change is no stored task: the one started by "Fix now" is among the board's 2.0 cards.
-  const tasks = useWithSwCards(q.data);
-  return useMemo(() => buildTaskLinks(tasks), [tasks]);
+  // A 2.0 change is no stored task: those started by "Fix now" are asked for apart. The server
+  // reads only the projects that have such a link, so polling costs nothing without one.
+  const { data: projects } = useProjects();
+  const sw = useQuery<ExternalTask[], Error>({
+    queryKey: ["external-tasks-sw-linked"],
+    queryFn: listSwLinkedCards,
+    enabled: (projects ?? []).some((p) => p.settings?.shipwrightVersion === "2.0"),
+    refetchInterval: poll ? POLL_MS : false,
+    refetchIntervalInBackground: false,
+    refetchOnMount: poll,
+  });
+  return useMemo(() => buildTaskLinks([...(q.data ?? NONE), ...(sw.data ?? NONE)]), [q.data, sw.data]);
 }

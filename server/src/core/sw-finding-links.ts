@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { centralDataRoot } from "./project-data-dir.js";
-import { isSwProject, readSwSnapshot, type SwProject, type SwTaskCard } from "./sw-board.js";
+import { isSwProject, readSwSnapshot, swCardsFor, type SwProject, type SwTaskCard } from "./sw-board.js";
 import type { SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
 
 export const SW_FINDING_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -26,6 +26,8 @@ export interface SwFindingLinks {
   reconcile(projectId: string, isSw: boolean, snapshot?: SwSnapshot): void;
   /** The board's 2.0 cards, each linked one naming its finding as a 1.0 task does. */
   decorate(projects: SwProject[], cards: SwTaskCard[], reader: SwStatusReader): SwTaskCard[];
+  /** The cards of the linked changes alone; a project without a link is not read at all. */
+  linkedCards(projects: SwProject[], reader: SwStatusReader): SwTaskCard[];
 }
 
 /** The open finding IDs; null while the list cannot be trusted to be complete. */
@@ -39,13 +41,35 @@ function openIds(snapshot: SwSnapshot | undefined): Set<string> | null {
 
 export function createSwFindingLinks(file?: string): SwFindingLinks {
   const target = () => file ?? path.join(centralDataRoot(), "sw-finding-links.json");
-  const load = (): Stored => {
+  let said = false;
+  const warnOnce = (text: string): void => {
+    if (!said) console.warn(text);
+    said = true;
+  };
+  /** A missing file is empty. Null: it could not be read, so nothing may be written over it. */
+  const load = (): Stored | null => {
+    let raw: string;
     try {
-      const stored = JSON.parse(readFileSync(target(), "utf-8")) as unknown;
-      return typeof stored === "object" && stored !== null ? (stored as Stored) : {};
-    } catch {
-      return {};
+      raw = readFileSync(target(), "utf-8");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return {};
+      warnOnce(`The links between findings and changes cannot be read and are left as they are: ${(err as Error).message}`);
+      return null;
     }
+    try {
+      const stored = JSON.parse(raw) as unknown;
+      if (typeof stored === "object" && stored !== null && !Array.isArray(stored)) return stored as Stored;
+    } catch {
+      // Damaged: put aside below.
+    }
+    const aside = `${target()}.damaged-${Date.now()}`;
+    try {
+      renameSync(target(), aside);
+    } catch {
+      return null;
+    }
+    warnOnce(`The links between findings and changes were damaged and are kept as ${aside}.`);
+    return {};
   };
   const save = (stored: Stored): void => {
     try {
@@ -59,14 +83,15 @@ export function createSwFindingLinks(file?: string): SwFindingLinks {
   const links: SwFindingLinks = {
     link(projectId, findingId, changeId) {
       const stored = load();
+      if (!stored) return;
       stored[projectId] = { ...stored[projectId], [findingId]: changeId };
       save(stored);
     },
-    of: (projectId) => load()[projectId] ?? {},
+    of: (projectId) => load()?.[projectId] ?? {},
     reconcile(projectId, isSw, snapshot) {
       const stored = load();
-      const mine = stored[projectId];
-      if (!mine) return;
+      const mine = stored?.[projectId];
+      if (!stored || !mine) return;
       const open = isSw ? openIds(snapshot) : new Set<string>();
       if (!open) return;
       const kept = Object.fromEntries(Object.entries(mine).filter(([finding]) => open.has(finding)));
@@ -87,6 +112,12 @@ export function createSwFindingLinks(file?: string): SwFindingLinks {
         for (const [finding, change] of Object.entries(links.of(project.id))) named.set(`sw:${project.id}:${change}`, finding);
       }
       return cards.map((card) => (named.has(card.taskId) ? { ...card, fixNowForTriageId: named.get(card.taskId) } : card));
+    },
+    linkedCards(projects, reader) {
+      for (const project of projects.filter((p) => !isSwProject(p))) links.reconcile(project.id, false);
+      const linked = projects.filter((p) => isSwProject(p) && Object.keys(links.of(p.id)).length > 0);
+      if (linked.length === 0) return [];
+      return links.decorate(linked, swCardsFor(linked, reader), reader).filter((card) => "fixNowForTriageId" in card);
     },
   };
   return links;

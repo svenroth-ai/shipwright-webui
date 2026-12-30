@@ -16,7 +16,7 @@ const change = { id: "invented-change", intent: "Invented", next_step: "plan", r
 
 function app(
   snapshot: SwSnapshot = { status: { schema_version: 1, changes: [change] }, error: null },
-  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string; stops?: SwStopRequests; extra?: object; spawn?: CliChildSpawnFn; startRun?: () => Promise<{ error: null }> } = {},
+  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string; stops?: SwStopRequests; extra?: object; spawn?: CliChildSpawnFn; startRun?: () => Promise<{ error: null }>; refresher?: { refresh: () => Promise<void> } } = {},
 ) {
   const read = new Map<string, string | null>();
   const documents = {
@@ -53,6 +53,7 @@ function app(
     stops: run.stops,
     spawn: run.spawn,
     startRun: run.startRun,
+    refresher: run.refresher ?? { refresh: async () => {} },
     documents,
     hasEntry: () => true,
   });

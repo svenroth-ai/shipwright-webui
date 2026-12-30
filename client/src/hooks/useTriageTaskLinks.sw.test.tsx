@@ -13,7 +13,7 @@ describe("a finding taken up by a 2.0 change", () => {
     const card = { taskId: "sw:p1:fix-it", projectId: "p1", title: "Fix it", state: "active", createdAt: "", readOnly: true, fixNowForTriageId: "F-1" };
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      const body = url.includes("changes=only")
+      const body = url.includes("changes=linked")
         ? { tasks: [card] }
         : url.endsWith("/projects")
           ? { data: [{ id: "p1", name: "two", path: "/two", settings: { shipwrightVersion: "2.0" } }] }

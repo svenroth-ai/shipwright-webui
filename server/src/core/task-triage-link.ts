@@ -23,9 +23,6 @@ export function readPromoteTriageLink(src: Record<string, unknown>) {
   };
 }
 
-/** A finding of a Shipwright 2.0 project: its saved "Fix now" draft keeps the link too. */
-const SW_FINDING_RE = /^[0-9a-f]{20}$/;
-
 export interface TaskTriageLink {
   fixNowForTriageId?: string;
 }
@@ -33,5 +30,5 @@ export interface TaskTriageLink {
 /** Read the link from a create body or a persisted record; malformed → absent. */
 export function readFixNowTriageId(src: Record<string, unknown>): TaskTriageLink {
   const v = src.fixNowForTriageId;
-  return typeof v === "string" && (TRIAGE_ID_RE.test(v) || SW_FINDING_RE.test(v)) ? { fixNowForTriageId: v } : {};
+  return typeof v === "string" && TRIAGE_ID_RE.test(v) ? { fixNowForTriageId: v } : {};
 }

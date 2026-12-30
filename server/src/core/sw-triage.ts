@@ -6,7 +6,7 @@
 import type { TriageItem } from "../types/triage.js";
 import type { SwSnapshot } from "./sw-status-reader.js";
 
-export const SW_READ_ONLY_REASON = "Shipwright 2.0 findings can only be read here.";
+export const SW_READ_ONLY_REASON = "Shipwright 2.0 findings cannot be changed here.";
 
 const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 

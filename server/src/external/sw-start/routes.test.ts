@@ -241,16 +241,17 @@ describe("a start from a finding, and a new change that cannot be read", () => {
   const make = (readable: boolean, refused = false) => {
     const links = { link: vi.fn() };
     const unread = vi.fn();
+    const refresh = vi.fn(async () => {});
     const spawn = vi.fn<CliChildSpawnFn>(async (command, args) => {
       if (command === "git") return answer("worktree /p/w\nbranch refs/heads/change/a-button\n");
       if (args.includes("start")) return refused ? answer('{"step": "stop", "reason": "Commit pending changes"}', 2) : answer("");
       return readable ? answer(JSON.stringify({ ...change, steps: [], reviews: [] })) : answer("broken", 1);
     });
     const router = createSwStartRouter({
-      getProjectById: () => project as never, spawn, startRun: async () => ({ error: null }), links, unread,
+      getProjectById: () => project as never, spawn, startRun: async () => ({ error: null }), links, unread, refresher: { refresh },
       adder: { add: vi.fn() }, dataDir: "/data", hasEntry: () => true,
     });
-    return { router, links, unread };
+    return { router, links, unread, refresh };
   };
   const body = { title: "A button", client: "codex", mode: "guided", findingId: "F-1" };
 
@@ -270,5 +271,6 @@ describe("a start from a finding, and a new change that cannot be read", () => {
     const blind = make(false);
     expect((await post(blind.router, body)).status).toBe(201);
     expect(blind.unread).toHaveBeenCalledWith("p1", "a-button");
+    expect(blind.refresh).toHaveBeenCalledWith("/p");
   });
 });

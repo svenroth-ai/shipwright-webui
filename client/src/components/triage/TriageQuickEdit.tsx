@@ -167,7 +167,7 @@ export function TriageQuickEdit({ projectId, item, iconOnly = false }: Props & {
         <button
           type="button"
           aria-label={current ? `Edit title and severity (currently ${current})` : "Edit title and severity"}
-          title={readOnly ? "This finding can only be read here." : "Edit title and severity"}
+          title={readOnly ? "This finding cannot be edited here." : "Edit title and severity"}
           disabled={readOnly}
           onClick={(e) => e.stopPropagation()}
           data-testid={`triage-quick-edit-trigger-${item.id}`}

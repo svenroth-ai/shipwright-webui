@@ -21,7 +21,7 @@ import { createSwSpecReader, type SwSpecReader } from "../../core/sw-spec-reader
 import { swRunAgain } from "../../core/sw-start.js";
 import type { SwStartRun } from "../../core/sw-runner.js";
 import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
-import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
+import { getSharedSwStatusReader, type SwStatusReader, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { CliChildSpawnFn } from "../../core/cli-child-spawn.js";
@@ -43,6 +43,7 @@ export interface SwTaskRouterDeps {
   /** Handed to the write routes mounted here. */
   spawn?: CliChildSpawnFn;
   startRun?: SwStartRun;
+  refresher?: Pick<SwStatusRefresher, "refresh">;
   hasEntry?: (projectPath: string) => boolean;
 }
 
@@ -150,8 +151,8 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
   app.use("/api/external/tasks/:id", handle);
   app.use("/api/external/tasks/:id/*", handle);
   // "New change": the one write a 2.0 project has here; it is not a task route.
-  const { getProjectById, spawn, startRun, changes } = deps;
+  const { getProjectById, spawn, startRun, refresher, changes } = deps;
   const markUnread = (projectId: string, changeId: string) => void unread.set(`${projectId}:${changeId}`, Date.now() + SW_UNREAD_MS);
-  app.route("/", createSwStartRouter({ getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir, stops, spawn, startRun, changes, unread: markUnread }));
+  app.route("/", createSwStartRouter({ getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir, stops, spawn, startRun, refresher, changes, unread: markUnread }));
   return app;
 }
