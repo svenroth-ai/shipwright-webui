@@ -28,6 +28,7 @@ export const STATUS: SwStatus = {
     change("needs-consent", { next_step: "stop", stop: null, reason: "Confirm the wording", open_decisions: ["FR-01.01/AC1"] }),
     change("blocked-by-a-check", { next_step: "stop", stop: "Review rejected three times", reason: "Review rejected three times" }),
     change("has-findings", { next_step: "fix", reason: "Fix the failing check" }),
+    change("d", { run_active: true } as never),
     change("broken-record", { next_step: null, reason: null, unavailable: "The branch holds no change record" }),
   ],
   campaigns: [
@@ -39,6 +40,7 @@ export const STATUS: SwStatus = {
         { id: "b", intent: "Second", depends_on: ["a"], state: "can start now", stop: null, unavailable: null },
         { id: "c", intent: "Third", depends_on: ["b"], state: "waits", stop: null, unavailable: null },
         { id: "d", intent: "Fourth", depends_on: [], state: "under way", stop: null, unavailable: null },
+        { id: "f", intent: "Sixth", depends_on: [], state: "under way", stop: null, unavailable: null, reason: "Without a worktree" },
         { id: "e", intent: "Fifth", depends_on: [], state: "under way", stop: "Stopped", unavailable: null },
       ],
     },

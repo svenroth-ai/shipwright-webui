@@ -19,6 +19,10 @@
 import { CheckCircle2, Circle, Lock, Play, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import { useTaskStates } from "../../hooks/useTaskStates";
+import { sessionBadgeLabel } from "../../lib/sessionStateLabel";
+import { resolveTaskState } from "../../lib/taskStates";
+
 import type { Campaign, CampaignStep } from "../../lib/campaignsApi";
 import { blockerSentence } from "../../lib/campaignReadinessCopy";
 import { unitFor, type CampaignReadiness, type UnitReadiness } from "../../lib/campaignReadinessApi";
@@ -57,6 +61,12 @@ function kindOf(s: CampaignStep, unit: UnitReadiness | undefined, nextId: string
   }
   if (!unit && nextId && s.id === nextId) return "next";
   return "other";
+}
+
+/** A 2.0 step whose change exists reads what its board card reads: the task state, else the session state. */
+function CardWord({ card }: { card: NonNullable<CampaignStep["card"]> }) {
+  const { data: list } = useTaskStates();
+  return <>{resolveTaskState(card.taskStateId, list)?.label ?? sessionBadgeLabel(card.state)}</>;
 }
 
 /** The state in words. Without a scheduler answer only the next step with
@@ -123,7 +133,7 @@ export function CampaignDagSteps({
             data-unit-state={unit?.state}
           >
             <StepIcon kind={kind} />
-            <span className="font-mono text-[12px] text-[var(--muted)]">{s.id}</span>
+            <span className="min-w-0 break-words font-mono text-[12px] text-[var(--muted)]">{s.id}</span>
             {s.taskId ? (
               <Link to={`/tasks/${s.taskId}`} className="min-w-0 truncate font-medium text-[var(--ink)] hover:underline">{s.title}</Link>
             ) : (
@@ -133,7 +143,7 @@ export function CampaignDagSteps({
               className={!live && (s.status === "failed" || s.status === "escalated") ? "text-[var(--color-error,#dc2626)]" : "text-[var(--muted)]"}
               data-testid={kind === "ready" ? `campaign-unit-ready-${s.id}` : undefined}
             >
-              {live ? "Running" : stateWord(s, kind, depsDone)}
+              {live ? "Running" : s.card ? <CardWord card={s.card} /> : stateWord(s, kind, depsDone)}
             </span>
             {flightState && (
               <span
@@ -144,7 +154,7 @@ export function CampaignDagSteps({
               </span>
             )}
             {deps.length > 0 && (
-              <span className="text-[var(--muted)]" data-testid={`campaign-unit-deps-${s.id}`}>
+              <span className="min-w-0 break-words text-[var(--muted)]" data-testid={`campaign-unit-deps-${s.id}`}>
                 after <span className="font-mono">{deps.join(", ")}</span>
               </span>
             )}
@@ -158,12 +168,12 @@ export function CampaignDagSteps({
               </span>
             )}
             {s.note && (
-              <span data-testid={`campaign-unit-note-${s.id}`} className="basis-full break-words text-[var(--color-warning-text,#b45309)]">
+              <span data-testid={`campaign-unit-note-${s.id}`} className="min-w-0 basis-full whitespace-pre-line break-words text-[var(--color-warning-text,#b45309)]">
                 {s.note}
               </span>
             )}
             {blockers.map((b, i) => (
-              <span key={`${b.id}-${b.reason}-${i}`} data-testid={`campaign-unit-blocker-${s.id}`} className="basis-full text-[var(--color-warning-text,#b45309)]">
+              <span key={`${b.id}-${b.reason}-${i}`} data-testid={`campaign-unit-blocker-${s.id}`} className="min-w-0 basis-full break-words text-[var(--color-warning-text,#b45309)]">
                 {blockerSentence(b)}
               </span>
             ))}

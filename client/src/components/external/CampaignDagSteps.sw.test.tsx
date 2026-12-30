@@ -6,6 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { Campaign, CampaignStep } from "../../lib/campaignsApi";
 import { CampaignDagSteps } from "./CampaignDagSteps";
 
+vi.mock("../../hooks/useTaskStates", () => ({
+  useTaskStates: () => ({ data: [{ id: "blocked", label: "Blocked", color: "red", column: null }] }),
+}));
 vi.mock("../../hooks/useCampaignStepSession", () => ({
   // A left-over 1.0 session with the step's name must not count.
   useCampaignStepSessions: () => () => ({ openTaskId: "old", closed: false, known: true }),
@@ -17,11 +20,11 @@ const step = (id: string, over: Partial<CampaignStep>): CampaignStep => ({
 const campaign = {
   slug: "c", readOnly: true, nextPending: { id: "ready", specPath: null },
   steps: [
-    step("done", { status: "complete", taskId: "sw:p:done" }),
+    step("done", { status: "complete", taskId: "sw:p:done", card: { state: "done" } }),
     step("ready", { swState: "ready" }),
     step("also-ready", { swState: "ready" }),
     step("waits", { swState: "waiting", waitsFor: ["ready", "also-ready"], dependsOn: ["done", "ready", "also-ready"] }),
-    step("stopped", { status: "escalated", note: "Review rejected three times", taskId: "sw:p:stopped" }),
+    step("stopped", { status: "escalated", note: "Review rejected three times", taskId: "sw:p:stopped", card: { state: "idle", taskStateId: "blocked" } }),
   ],
 } as unknown as Campaign;
 
@@ -45,7 +48,7 @@ describe("2.0 campaign steps", () => {
       "waiting for ready to merge",
       "waiting for also-ready to merge",
     ]);
-    expect(row("stopped").textContent).toContain("Escalated");
+    expect(row("stopped").textContent).toContain("Blocked");
     expect(screen.getByTestId("campaign-unit-note-stopped").textContent).toBe("Review rejected three times");
     expect(screen.queryByText("Running")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();

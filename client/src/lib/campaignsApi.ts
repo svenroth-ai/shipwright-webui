@@ -7,6 +7,7 @@
  */
 
 import type { LaunchResult } from "./launchResult";
+import type { ExternalTaskState } from "./externalApi";
 import {
   httpJson,
   EXTERNAL_API,
@@ -57,7 +58,9 @@ export interface CampaignStep {
   swState?: "ready" | "waiting";
   /** 2.0 only: the predecessors a waiting step still needs. */
   waitsFor?: string[];
-  /** 2.0 only: `sw`'s own words on why the step stands. */
+  /** 2.0 only: the state of the step's board card, when its change exists. */
+  card?: { state: ExternalTaskState; taskStateId?: string };
+  /** 2.0 only: `sw`'s own words on why the step stands, one per line. */
   note?: string;
   /** 2.0 only: the task page of the step's change, when the change exists. */
   taskId?: string;
