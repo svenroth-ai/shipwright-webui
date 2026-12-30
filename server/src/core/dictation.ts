@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 
+export const comparisonModels = ["turbo","parakeet-tdt-0.6b-v3","qwen3-asr-1.7b"] as const;
+const models = ["tiny","base","small","medium","large-v3",...comparisonModels] as const;
 export interface DictationSettings {
   enabled: boolean;
   provider: "local" | "openai";
-  model: "tiny" | "base" | "small" | "medium" | "large-v3" | "turbo";
+  model: typeof models[number];
   inputLanguage: "de" | "en";
   outputLanguage: "de" | "de-CH" | "en";
   mode: "verbatim" | "clean" | "professional" | "custom";
@@ -20,7 +22,7 @@ const term = (v: unknown) => typeof v === "string" && v.trim() === v && v.length
 export function settingsOf(input: unknown): DictationSettings | null {
   const s = input as DictationSettings;
   if (!s || Object.keys(s).some(k => !Object.hasOwn(defaults,k)) || typeof s.enabled !== "boolean" ||
-      !["local","openai"].includes(s.provider) || !["tiny","base","small","medium","large-v3","turbo"].includes(s.model) ||
+      !["local","openai"].includes(s.provider) || !models.includes(s.model) ||
       !["de","en"].includes(s.inputLanguage) || !["de","de-CH","en"].includes(s.outputLanguage) ||
       !["verbatim","clean","professional","custom"].includes(s.mode) || typeof s.instructions !== "string" ||
       s.instructions.length > 2000 || (s.mode === "custom" && !s.instructions.trim()) ||
@@ -63,6 +65,9 @@ export function finishText(s: DictationSettings, text: string) {
   return text.trim();
 }
 export interface SpeechProvider {
+  localModels?(): {model:DictationSettings["model"];installed:boolean;issue:string|null}[];
+  warm?(model:DictationSettings["model"]):boolean;
+  release?():void;
   issue(settings: DictationSettings): Promise<string | null>;
   transcribe(settings: DictationSettings, audio: Buffer, format: string, signal: AbortSignal): Promise<string>;
 }

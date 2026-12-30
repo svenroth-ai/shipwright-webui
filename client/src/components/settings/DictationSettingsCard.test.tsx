@@ -125,6 +125,28 @@ it("shows unavailable local installations and stops comparison when the saved re
 });
 
 // @covers FR-01.86
+it("keeps the same sample for retry when the host is busy",async()=>{
+  recordingFixture();
+  const clips: unknown[]=[];
+  vi.stubGlobal("fetch",vi.fn(async(url:string,init?:RequestInit)=>{
+    if(url.includes("/settings/"))return response(localView);
+    clips.push(init?.body);
+    if(clips.length===1)return new Response(JSON.stringify({error:"Busy"}),{status:429});
+    const model=new Headers(init?.headers).get("X-Dictation-Model");
+    return response({model,text:"Done",elapsedMs:230,warm:true});
+  }));
+  render(<DictationSettingsCard active/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Record sample"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Stop recording"}));
+  expect(await screen.findByText(/Retry this recording/)).toBeVisible();
+  expect(clips).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button",{name:"Retry"}));
+  await waitFor(()=>expect(clips).toHaveLength(4));
+  expect(clips[0]).toBeInstanceOf(Blob);
+  expect(new Set(clips).size).toBe(1);
+});
+
+// @covers FR-01.86
 it("aborts on leaving Settings and never requests the next engine",async()=>{
   recordingFixture();
   let resolve!:(value:Response)=>void;

@@ -29,8 +29,9 @@ export function DictationComparison({ view, active, busy, onPendingChange }: {
         if (signal.aborted) return;
         const message = error instanceof Error ? error.message : "Could not compare this model.";
         setResults(previous => ({ ...previous, [model]: { status:"failed", message } }));
-        if (error instanceof DictationComparisonError && [401,403,409].includes(error.status)) {
+        if (error instanceof DictationComparisonError && [401,403,409,429].includes(error.status)) {
           setResults(previous=>Object.fromEntries(Object.entries(previous).map(([key,value])=>[key,value.status==="waiting" ? {status:"stopped"} : value])));
+          if (error.status === 429) throw new Error("Dictation is busy. Retry this recording when the host is free.");
           throw new Error(error.status === 409
             ? "Comparison paused. Discard this recording and check your saved dictation settings before trying again."
             : "Comparison stopped. Access to local dictation was refused. Discard this recording before trying again.");
@@ -54,7 +55,7 @@ export function DictationComparison({ view, active, busy, onPendingChange }: {
 
   return <section className="settings-surface settings-surface--plain dictation-comparison" id="dictation-model-comparison" tabIndex={-1} aria-label="Compare local models">
     <h3 className="m-0 text-sm font-semibold">Compare local models</h3>
-    <p className="text-sm">Record once and compare the installed models on the host. Uses saved spoken language ({view.settings.inputLanguage === "de" ? "German" : "English"}), dictionary and spelling, without translation or editing.</p>
+    <p className="text-sm">Record once and compare the installed models on the host. Whisper and Qwen use {view.settings.inputLanguage === "de" ? "German" : "English"} and dictionary hints. Parakeet detects the language automatically. All results use saved spelling and corrections without translation or editing.</p>
     <p className="text-sm">Times include model loading when needed.</p>
     {reason() && <p className="text-sm" role="status">{reason()}</p>}
     <DictationControl active={active && !busy} comparison={{ready,revision:view.revision,run}} label="comparison sample"
