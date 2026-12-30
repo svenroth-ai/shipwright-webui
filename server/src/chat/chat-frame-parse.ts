@@ -5,7 +5,7 @@
  */
 import { creatorLibrarySelection } from "../core/creator-conversation-contract.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
-import { ChatRefusal, type ChatClientFrame } from "./chat-types.js";
+import { ChatRefusal, type AssistantOptions, type ChatClientFrame } from "./chat-types.js";
 
 const isStr = (v: unknown): v is string => typeof v === "string";
 /** Letters, digits and hyphen only (a client-made id is echoed back and stored). Plain character checks. */
@@ -27,13 +27,18 @@ export function parseClientFrame(raw: string): ChatClientFrame {
       if (!isStr(f.text)) return bad("text");
       if (f.images !== undefined && !(Array.isArray(f.images) && f.images.length <= 10 && f.images.every(isStr))) return bad("images");
       if (f.clientId !== undefined && !(isStr(f.clientId) && f.clientId.length > 0 && f.clientId.length <= 64 && isSafeId(f.clientId))) return bad("clientId");
+      const options = f.assistantOptions;
+      if (options !== undefined && (!isRec(options) || Object.keys(options).length !== 2 ||
+        !isStr(options.model) || !/^claude-[a-z0-9-]{1,90}$/.test(options.model) ||
+        (options.mode !== "dontAsk" && options.mode !== "plan") || f.creator !== undefined))
+        return bad("assistantOptions");
       const creator = f.creator;
       if (creator !== undefined && (!isRec(creator) || !Number.isSafeInteger(creator.revision) || Number(creator.revision) < 0 ||
           Object.keys(creator).some(key => !["revision", "reference", "restart", "librarySkill"].includes(key)) ||
           (creator.reference !== undefined && (!isStr(creator.reference) || !/^[a-z][a-z0-9-]{0,63}\/references\/[a-z0-9][a-z0-9_-]{0,63}\.md$/.test(creator.reference))) ||
           (creator.restart !== undefined && creator.restart !== true) ||
           (creator.librarySkill !== undefined && !creatorLibrarySelection(creator.librarySkill)))) return bad("creator");
-      return { type: "send", text: f.text, ...(f.images ? { images: f.images as string[] } : {}), ...(isStr(f.clientId) ? { clientId: f.clientId } : {}), ...(creator !== undefined ? { creator: creator as Extract<ChatClientFrame, { type: "send" }>["creator"] } : {}) };
+      return { type: "send", text: f.text, ...(options ? {assistantOptions:{model:options.model,mode:options.mode} as AssistantOptions} : {}), ...(f.images ? { images: f.images as string[] } : {}), ...(isStr(f.clientId) ? { clientId: f.clientId } : {}), ...(creator !== undefined ? { creator: creator as Extract<ChatClientFrame, { type: "send" }>["creator"] } : {}) };
     case "permission":
       if (!isStr(f.id) || (f.decision !== "allow" && f.decision !== "deny")) return bad("permission");
       return { type: "permission", id: f.id, decision: f.decision, ...(isStr(f.message) ? { message: f.message } : {}), ...(f.remember === true ? { remember: true } : {}) };

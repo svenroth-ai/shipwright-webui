@@ -5,6 +5,7 @@ import { runLeadwrightOperatorCli, type LeadwrightCliOutcome } from "../core/lea
 import { readLeadwrightState } from "../core/leadwright-state-reader.js";
 import { beginReply, readConversation, summary, UUID, type ConversationRead, type ConversationScope, type ConversationSummary, type Turn, type TurnLaunch } from "../routes/org-assistant-chat-contract.js";
 import { ChatRefusal, type ChatItem } from "./chat-types.js";
+import { knownModels } from "./chat-known-models.js";
 import type { ChatDeps } from "./chat-deps.js";
 
 const ID_PREFIX = "assistant-conversation:";
@@ -20,9 +21,27 @@ export class AssistantConversationRuntime {
   private readonly bindings = new Map<string, Binding>();
   constructor(private readonly opts: ConversationOptions) {}
   async invoke(chat: object): Promise<LeadwrightCliOutcome> {
-    return (this.opts.run ?? runLeadwrightOperatorCli)(this.opts.leadwrightCheckoutRoot, ["assistant", "chat"], {
+    const choices=("action" in chat && chat.action==="options") || "options" in chat;
+    const models=choices || ("action" in chat && chat.action==="begin") ? knownModels() : [];
+    const original=chat;
+    // Resolve only the three supported aliases from initialize. A browser never supplies this list.
+    if (models.length) {
+      const catalogue=Object.fromEntries(models.filter(({value,model}) =>
+        ["sonnet","opus","haiku"].includes(value) && model.startsWith("claude-"+value+"-") &&
+        /^claude-[a-z]+-\d{1,2}-\d{1,2}$/.test(model)).map(({value,model})=>[value,model]));
+      chat={...chat,catalogue};
+    }
+    const dispatch=(chat:object,requireChoices:boolean)=>(this.opts.run ?? runLeadwrightOperatorCli)(this.opts.leadwrightCheckoutRoot, ["assistant", "chat"], {
       leadsRoot: this.opts.leadsRoot, input: {chat}, maxOutputBytes:24*1024*1024, requiredCommandUsage:"assistant chat --stdin", requiredAssistantChatVersion:1,
+      ...(requireChoices ? {requiredAssistantChatOptionsVersion:1} : {}),
     });
+    const outcome=await dispatch(chat,choices || models.length>0);
+    // Only a missing marker before authenticated dispatch proves a legacy CLI.
+    // Never drop a selection, or retry a turn that could have been admitted.
+    if (!choices && models.length && outcome.kind==="transport_failed" && outcome.code==="command_unsupported" &&
+        outcome.missingFeature==="assistantChatOptions" && !outcome.outcomeUnknown)
+      return dispatch(original,false);
+    return outcome;
   }
   private async load(id: string): Promise<ConversationRead | null> {
     const outcome = await this.invoke({action:"read",conversationId:id});
@@ -78,7 +97,7 @@ export class AssistantConversationRuntime {
     if(!read || token!==historyToken(read) || before<1 || before>read.turns.length)return null;
     return historyPage(read,before);
   }
-  async begin(key: string, turnId: string, text: string, ownPid?:number): Promise<TurnLaunch | null> {
+  async begin(key: string, turnId: string, text: string, ownPid?:number, options?:import("./chat-types.js").AssistantOptions): Promise<TurnLaunch | null> {
     const binding = this.bindings.get(key);
     if (!binding || binding.active || !UUID.test(turnId) || !text.trim() || text.length > 32000 || text.trimStart().startsWith("/")) throw new ChatRefusal("invalid_frame", "Send a normal message after the previous turn finishes.");
     // A new binding has revision zero. For existing sessions only skip a second
@@ -96,7 +115,10 @@ export class AssistantConversationRuntime {
     }
     if (current?.status === "running") throw new ChatRefusal("turn_running", "This conversation already has a pending turn. Recover it if it was interrupted.");
     if (read && (await this.opts.holder(key,read.sessionId,ownPid))) throw new ChatRefusal("session_maybe_live_elsewhere", "The Claude session may still be running.");
-    const outcome = await this.invoke({action:"begin",...(expected ? {expected} : {}),conversationId:binding.id,turnId,revision:current?.revision ?? 0,text,...binding.scope,...(current?.status === "interrupted" ? {restart:true} : {})});
+    const outcome = await this.invoke({action:"begin",...(options ? {options} : {}),...(expected ? {expected} : {}),conversationId:binding.id,turnId,revision:current?.revision ?? 0,text,...binding.scope,...(current?.status === "interrupted" ? {restart:true} : {})});
+    if (options && outcome.kind==="refused" && outcome.reply.error?.code==="denied" &&
+        outcome.reply.error.reason==="assistant-options-refused")
+      throw new ChatRefusal("assistant_options_refused","This model is no longer allowed. Review the available choices.");
     // Refresh only on a subsequent explicit send. Never replay an uncertain turn.
     if (outcome.kind==="refused" && outcome.reply.error?.code==="conflict") this.invalidateRevision(binding.id);
     const result = outcome.kind === "ok" ? beginReply(outcome.reply.chat) : null;
