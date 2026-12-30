@@ -6,6 +6,7 @@
  * not say stays in the view's own empty state.
  */
 
+import { swApprovalWait } from "./sw-approval.js";
 import { swCleanText } from "./sw-last-run.js";
 import type { ArtifactDescriptor, MissionContext } from "./mission-context/types.js";
 import type { SwChangeDetail, SwChangeSnapshot } from "./sw-change-reader.js";
@@ -87,6 +88,8 @@ function closingCards(change: SwChangeDetail, commit: ArtifactDescriptor | null)
   const note = (kind: SwFeedCard["kind"], value: string): void => {
     cards.push({ kind, text: value, commands: [] });
   };
+  const approval = swApprovalWait(change);
+  if (approval) note("note", approval);
   const question = text(change.question?.question);
   // A stop that only needs resuming asks nothing: the operator's own stop, or a step that kept failing.
   const resumable = change.next_step === "stop" && change.question?.answer_kind === "resume";
