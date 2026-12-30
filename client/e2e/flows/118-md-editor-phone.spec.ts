@@ -277,6 +277,7 @@ test.describe("assistant SKILL.md on a phone", () => {
   // @covers FR-01.38
   test("full screen, learnings under the text, buttons reachable with the keyboard height", async ({ page }) => {
     await page.goto("/org/assistants/planner");
+    await page.getByRole("button",{name:"View skill",exact:true}).click();
     await page.getByTestId("assistant-skillmd-edit").click();
     await expect(page.getByTestId("md-editor-raw")).toHaveValue(/Content planner/);
     expect(await box(page.getByTestId("markdown-editor-modal"))).toEqual({ x: 0, y: 0, width: 390, height: 844 });

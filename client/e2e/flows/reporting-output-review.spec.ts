@@ -115,8 +115,8 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       if (shots) await page.screenshot({ path: path.join(shots, String(width), "reporting-line.png"), animations: "disabled" });
       await editor.getByRole("button", { name: "Save" }).click();
       await expect(editor).toHaveCount(0);
-      await expect(settings.locator('[data-setting="Reports to"]')).toContainText("You");
-      await expect(settings.locator('[data-setting="Approved by"]')).toContainText("You");
+      await expect(settings.getByRole("button",{name:"Edit reports to"})).toContainText("You");
+      await expect(settings.getByRole("button",{name:"Edit approved by"})).toContainText("You");
     } finally {
       await context.close();
     }

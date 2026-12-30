@@ -132,6 +132,7 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
 
     const card = page.getByTestId("lead-card").first();
     await expect(card).toHaveAttribute("data-lead-id", LEAD_ID);
+    await card.getByRole("button",{name:"Details",exact:true}).click();
 
     // AC-2 — five blocks in fixed order.
     const blocks = await card.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block")));
@@ -158,8 +159,9 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
     await page.getByRole("radio", { name: "List", exact: true }).click();
     const planner = page.locator('[data-testid="lead-card"][data-lead-id="planner"]');
     const writer = page.locator('[data-testid="lead-card"][data-lead-id="writer"]');
-    await expect(planner.getByTestId("lead-stage-status")).toHaveText("Stage: proposes · active");
-    await expect(writer.getByTestId("lead-stage-status")).toHaveText("Stage: acts · inactive");
+    await expect(planner.getByTestId("lead-stage-status")).toHaveText("Proposes");
+    await expect(writer.getByTestId("lead-stage-status")).toHaveText("Acts");
+    await expect(writer.getByTestId("lead-status-badge")).toHaveText("Inactive");
   });
 
   // @covers FR-01.71
@@ -204,6 +206,7 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
     try {
       await page.goto("/org");
       await page.getByRole("radio", {name:"List",exact:true}).click();
+      await page.getByTestId("lead-card").first().getByRole("button",{name:"Details",exact:true}).click();
       const list = page.getByTestId("org-thread-list");
       await expect(list).toBeVisible();
 
@@ -236,6 +239,7 @@ test.describe("Org page — present, one lead (AC-1/AC-2/AC-3/AC-8)", () => {
     await expect(card).toBeVisible();
     await expect(card.getByTestId("lead-charter-edit")).toHaveCount(0);
     await expect(card.getByTestId("lead-card-docs")).not.toContainText("charter.md");
+    await card.getByRole("button",{name:"Details",exact:true}).click();
     await expect(card.getByTestId("lead-learnings-view")).toBeVisible();
     expect(existsSync(charterPath) ? readFileSync(charterPath, "utf8") : null).toBe(before);
   });

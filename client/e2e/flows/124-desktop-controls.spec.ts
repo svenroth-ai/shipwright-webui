@@ -206,6 +206,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         await page.goto("/org");
         await page.getByRole("radio", {name:"List",exact:true}).click();
         await expect(page.getByTestId("org-lead-list")).toBeVisible();
+        await page.getByRole("radio",{name:"Activity",exact:true}).click();
         await capture(page, "org", page.locator('[data-testid="org-activity-button"], [data-testid="org-inventory-link"], [data-testid="org-new-lead-button"]'));
         if (viewport === DESKTOP) {
           await tabTo(page, page.getByTestId("org-activity-button"));
@@ -246,6 +247,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         await page.route("**/api/org/leads/recorder/skill", (route) => route.fulfill({ json: { skill: "recorder", text: "# Recorder\n\nCheck the record.\n", hash: "a".repeat(64) } }));
         await page.goto("/org/assistants/recorder");
         await page.getByRole("radio", { name: "Settings", exact: true }).click();
+        await page.locator("#assistant-skill-details > summary").click();
         await page.getByTestId("assistant-skillmd-edit").click();
         await capture(page, "markdown-edit", page.getByTestId("md-editor-cancel").or(page.getByTestId("md-editor-review")));
       } finally {

@@ -195,6 +195,7 @@ test.describe("assistant SKILL.md on a phone", () => {
   // @covers FR-01.38
   test("raw text: Cancel asks first, and the learnings block shares the inset", async ({ page }) => {
     await page.goto("/org/assistants/planner");
+    await page.getByRole("button",{name:"View skill",exact:true}).click();
     await page.getByTestId("assistant-skillmd-edit").click();
     await expect(page.getByTestId("md-editor-raw")).toHaveValue(/Content planner/);
     const field = (await page.getByTestId("md-editor-raw").boundingBox())!;
