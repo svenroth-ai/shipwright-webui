@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BriefcaseBusiness, Check, ChevronDown, ChevronRight, Ellipsis, MessageSquare, Plus, PanelRight, Search, SquarePen } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, Check, ChevronDown, ChevronRight, Ellipsis, MessageSquare, Plus, PanelRight, Search, SquarePen, X } from "lucide-react";
 import { readDraft, saveDraft, submitted, rememberSubmitted, forgetSubmitted } from "../lib/assistantChatDraft";
 import { useAssistantChatChoices } from "../hooks/useAssistantChatChoices";
 import { ChatPane } from "../components/chat/ChatPane";
@@ -31,6 +32,20 @@ export default function AssistantChatPage() {
   const chart = useOrgChart();
   const assistants = useMemo(() => Object.entries(chart.data?.leads ?? {}).filter(([, lead]) => lead.status === "active"), [chart.data]);
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  function openSearch() {
+    // iOS opens the keyboard only when focus happens within the tap gesture.
+    flushSync(() => setSearchOpen(true));
+    searchInput.current?.focus();
+  }
+  function closeSearch() {
+    setQuery("");
+    setSearchOpen(false);
+    if (searchButton.current?.offsetParent) searchButton.current.focus();
+    else searchInput.current?.focus();
+  }
   const [mode, setMode] = useState<"recent" | "assistants">(requestedAssistant ? "assistants" : "recent");
   const [expanded, setExpanded] = useState<string | null>(requestedAssistant);
   const [archived, setArchived] = useState(false);
@@ -106,11 +121,17 @@ export default function AssistantChatPage() {
     </button>;
   };
 
-  if (!showOrg) return <div className="assistant-chat-list"><h1>Chats</h1><p>Set up Leadwright to chat with your assistants.</p><Link to="/org">Go to Org</Link></div>;
+  if (!showOrg) return <div className="assistant-chat-list assistant-chat-setup"><h1>Chats</h1><p>Set up Leadwright to chat with your assistants.</p><Link to="/org">Go to Org</Link></div>;
   return <div className={`assistant-chat-layout${conversationId ? " has-conversation" : ""}${viewer ? " has-viewer" : ""}`} data-testid="assistant-chat-page">
     <aside className="assistant-chat-list" aria-label="Conversations">
-      <header><h1>Chats</h1><button type="button" className="btn-primary" onClick={() => choose()}><SquarePen size={17} aria-hidden="true"/> New chat</button></header>
-      <label className="assistant-chat-search"><Search size={16} aria-hidden="true"/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search chats" aria-label="Search chats" /></label>
+      <header><h1>Chats</h1><div className="assistant-chat-header-actions">
+        <button ref={searchButton} type="button" className="assistant-chat-search-toggle" aria-label={searchOpen || query ? "Close search" : "Search chats"} aria-expanded={searchOpen || !!query} aria-controls="assistant-chat-search" onClick={() => searchOpen || query ? closeSearch() : openSearch()}><Search size={19} aria-hidden="true"/></button>
+        <button type="button" className="btn-primary" onClick={() => choose()}><SquarePen size={17} aria-hidden="true"/> New chat</button>
+      </div></header>
+      <div id="assistant-chat-search" className={`assistant-chat-search${searchOpen || query ? " is-open" : ""}`}>
+        <Search size={16} aria-hidden="true"/><input ref={searchInput} value={query} onChange={e => setQuery(e.target.value)} onFocus={() => setSearchOpen(true)} onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); closeSearch(); } }} placeholder="Search chats" aria-label="Search chats" />
+        {query && <button type="button" className="assistant-chat-clear-search" aria-label="Clear search" onClick={() => { setQuery(""); searchInput.current?.focus(); }}><X size={16} aria-hidden="true"/></button>}
+      </div>
       <SegmentedControl options={[{value:"recent",label:"Recent"},{value:"assistants",label:"Assistants"}]} value={mode} onChange={setMode} label="View chats" />
       <div className="assistant-chat-list-body">
         <CreatorDraftChooser compact/>

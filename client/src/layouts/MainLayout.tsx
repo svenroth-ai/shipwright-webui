@@ -48,6 +48,7 @@ export function MainLayout() {
   const location = useLocation();
   // A task is a pushed screen on a phone: it has its own back arrow and needs the height.
   const showTabBar = isPhone && !location.pathname.startsWith('/tasks/') && !location.pathname.startsWith('/chat/');
+  const chatOwnsBottomInset = !showTabBar && (location.pathname === '/chat' || location.pathname.startsWith('/chat/'));
   // A21 (FR-01.65): density applies app-wide (data-density) — the list
   // surfaces opt in via `.density-surface`. ONE global j/k list-nav (scoped to
   // the content region, fence-guarded) drives whichever list surface is
@@ -104,7 +105,7 @@ export function MainLayout() {
             shell scroller never scrolls and there is nothing left to spring.
             Ratchets: `src/test/shell-scroll-invariant.test.ts` (source) +
             `e2e/flows/title-bar-full-bleed.spec.ts` (real geometry). */}
-        <SceneBackdrop className={`[overscroll-behavior:contain]${showTabBar ? '' : ' [padding-bottom:env(safe-area-inset-bottom)]'}`}>
+        <SceneBackdrop className={`[overscroll-behavior:contain]${showTabBar ? '' : chatOwnsBottomInset ? ' assistant-chat-safe-area' : ' [padding-bottom:env(safe-area-inset-bottom)]'}`}>
           <Suspense fallback={<RouteFallback />}>
             <Outlet />
           </Suspense>
