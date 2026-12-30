@@ -31,7 +31,7 @@ import {
   type ReminderDueResult,
   type ReminderWriteResult,
 } from "../core/reminder-cli-runner.js";
-import { createReminderDueCache, SWEEP_EVERY_MS } from "../core/reminder-due-cache.js";
+import { comparableStoreKey, createReminderDueCache, SWEEP_EVERY_MS } from "../core/reminder-due-cache.js";
 import type { ReminderDueItem } from "../core/reminder-contract.js";
 import { parseAddBody, parseReminderId, parseSnoozeBody } from "../core/reminder-validation.js";
 
@@ -127,7 +127,9 @@ export function createReminderRoutes(deps: ReminderRoutesDeps): Hono {
   }
 
   const due = createReminderDueCache({ read: (p) => limited(() => runDue(p)) });
-  const readDue = deps.viewDue ? deps.viewDue(due.read) : due.read;
+  const view = deps.viewDue ?? ((read) => read);
+  const readDue = view((p) => due.read(p));
+  const readDueFresh = view((p) => due.read(p, true));
   if (deps.keepWarm) {
     const paths = () => deps.projects.getAll().filter((p) => !p.synthesized).map((p) => p.path);
     setImmediate(() => due.prime(paths()));
@@ -140,11 +142,11 @@ export function createReminderRoutes(deps: ReminderRoutesDeps): Hono {
     await next();
   });
 
-  async function readAll(): Promise<Record<string, unknown>[]> {
+  async function readAll(read = readDue): Promise<Record<string, unknown>[]> {
     const projects = deps.projects.getAll().filter((p) => !p.synthesized);
     const results = await Promise.all(projects.map(async (p) => {
       try {
-        return await readDue(p.path);
+        return await read(p.path);
       } catch {
         return { kind: "failed", reason: "The reminder check failed unexpectedly." } as ReminderDueResult;
       }
@@ -156,7 +158,7 @@ export function createReminderRoutes(deps: ReminderRoutesDeps): Hono {
       const p = projects[i];
       const { body } = dueResponse(r);
       if (r.kind !== "ok" || typeof r.storeKey !== "string") return { projectId: p.id, ...body };
-      const key = process.platform === "win32" ? r.storeKey.toLowerCase().replaceAll("\\", "/") : r.storeKey;
+      const key = comparableStoreKey(r.storeKey);
       const owner = storeOwner.get(key);
       if (owner === undefined) {
         storeOwner.set(key, p.id);
@@ -168,7 +170,9 @@ export function createReminderRoutes(deps: ReminderRoutesDeps): Hono {
   }
 
   // Concurrent callers (tabs, a timer) share each project's in-flight run, in the cache.
-  app.get("/api/reminders/due", async (c) => c.json({ projects: await readAll() }));
+  // `?fresh=1` ("Try again", "Check again"): a kept failure is read again before answering.
+  app.get("/api/reminders/due", async (c) =>
+    c.json({ projects: await readAll(c.req.query("fresh") === "1" ? readDueFresh : readDue) }));
 
   app.get("/api/reminders/:projectId/due", async (c) => {
     const project = deps.projects.getById(c.req.param("projectId"));

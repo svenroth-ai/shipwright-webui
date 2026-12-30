@@ -116,6 +116,37 @@ describe("reminder due cache", () => {
     expect(state.calls).toBe(2);
   });
 
+  it("asked to check again, a kept failure is read before answering; a good answer stays kept", async () => {
+    const { state, cache } = harness();
+    state.fail = true;
+    await cache.read("p");
+    state.fail = false;
+    expect(on(await cache.read("p"))).toBe("failed");
+    expect(on(await cache.read("p", true))).toBe("p#2");
+    expect(on(await cache.read("p", true))).toBe("p#2");
+    expect(state.calls).toBe(2);
+  });
+
+  it("sweep retries a failure although nothing changed on disk", async () => {
+    const { state, cache } = harness();
+    state.fail = true;
+    await cache.read("p");
+    state.fail = false;
+    state.now += MIN_REFRESH_GAP_MS;
+    await cache.sweep();
+    await flush();
+    expect(on(await cache.read("p"))).toBe("p#2");
+  });
+
+  it.runIf(process.platform === "win32")("a write drops every project of one store, however its path was spelled", async () => {
+    const { state, cache } = harness((p) => (p === "p" ? "C:\\Store\\reminders.jsonl" : "c:/store/reminders.jsonl"));
+    await cache.read("p");
+    await cache.read("q");
+    cache.invalidate("p");
+    await cache.read("q");
+    expect(state.calls).toBe(3);
+  });
+
   it("a background refresh that fails after a good answer is shown, and recovers", async () => {
     const { state, cache } = harness();
     await cache.read("p");

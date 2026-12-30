@@ -16,6 +16,7 @@ import { verifyDaemonToken } from "../../core/leadwright-daemon-token.js";
 import { resolveSecretsDir } from "../../core/leadwright-operator-secret.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { createTriageLock } from "../../core/triage-lock.js";
+import { droppingReminderDue } from "../../core/reminder-due-cache.js";
 import { runTriageCli } from "../../core/triage-cli-runner.js";
 import type { PtyManager } from "../../terminal/pty-manager.js";
 import { resolveClaudeExecutable } from "../assistant-start/claude-launch.js";
@@ -79,7 +80,7 @@ export function wireAssistantWork(deps: AssistantWorkWiringDeps) {
     verifyToken: (presented) => verifyDaemonToken(presented),
     claudeExecutable: () => resolveClaudeExecutable(),
     campaignLock: createTriageLock(),
-    promote: runTriageCli,
+    promote: droppingReminderDue(runTriageCli),
     pidAlive,
     onSpawned: (child, key) => void spawned.set(child, key),
     ...deps.overrides,

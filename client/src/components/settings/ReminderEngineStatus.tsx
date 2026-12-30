@@ -7,11 +7,12 @@
  */
 import { useState } from "react";
 
-import { useRemindersDue } from "../../hooks/useReminders";
+import { useRemindersDue, useRemindersRecheck } from "../../hooks/useReminders";
 import { remindersNotSetUp } from "../../lib/remindersApi";
 
 export function ReminderEngineStatus() {
   const q = useRemindersDue();
+  const recheck = useRemindersRecheck();
   const [checking, setChecking] = useState(false);
   if (!remindersNotSetUp(q.data?.projects, q.isError)) return null;
   const repair = q.data?.projects.find((p) => typeof p.repairCommand === "string")?.repairCommand;
@@ -28,7 +29,7 @@ export function ReminderEngineStatus() {
         type="button"
         onClick={() => {
           setChecking(true);
-          void q.refetch({ cancelRefetch: false }).finally(() => setChecking(false));
+          void recheck().finally(() => setChecking(false));
         }}
         disabled={checking}
         data-testid="reminder-engine-recheck"

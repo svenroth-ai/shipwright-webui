@@ -11,7 +11,7 @@
  */
 import { useMemo } from "react";
 
-import { useRemindersDue } from "../../hooks/useReminders";
+import { useRemindersDue, useRemindersRecheck } from "../../hooks/useReminders";
 import { UNASSIGNED_PROJECT_ID } from "../../lib/projectIds";
 import type { Project } from "../../types";
 import { entriesForProject, type ReminderEntry } from "./reminderModel";
@@ -27,10 +27,11 @@ export interface InboxReminders {
 
 export function useInboxReminders(): InboxReminders {
   const q = useRemindersDue();
+  const recheck = useRemindersRecheck();
   const projects = q.data?.projects;
   const entries = useMemo(() => (projects ?? []).flatMap(entriesForProject), [projects]);
   const problems = useMemo(() => reminderProblems(projects, q.isError), [projects, q.isError]);
-  return { entries, problems, isLoading: q.isLoading, refetch: () => void q.refetch({ cancelRefetch: false }) };
+  return { entries, problems, isLoading: q.isLoading, refetch: () => void recheck() };
 }
 
 /** Put each entry into its project's group (creating the group when the project has no session entries). */

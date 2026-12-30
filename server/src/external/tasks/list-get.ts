@@ -20,6 +20,7 @@ import {
   withLiveJsonlMtime,
   withLiveSession,
 } from "../_shared/helpers.js";
+import { isCodexNonCodextenderTask } from "../launch/runtime-chokepoint.js";
 import { sendListJson } from "./_list-response.js";
 import { locationIndexFor } from "./_location-index.js";
 
@@ -66,10 +67,12 @@ export function registerTasksListGet(
     const all = store.list().filter((t) => (t.leadTaskKind === "wake") === wakeOnly && !(wakeOnly && t.state === "done"));
     let filtered = filter ? all.filter((t) => t.projectId === filter) : all;
     if (tagFilter) filtered = filtered.filter((t) => t.tags?.includes(tagFilter));
+    // A Codex task (outside Codextender mode) never writes a Claude transcript: none is awaited for it.
+    const claude = filtered.filter((t) => !isCodexNonCodextenderTask(t));
     const locs = await locations.locate(
       filtered.map((t) => t.sessionUuid),
-      filtered.filter((t) => (t.state !== "done" && t.state !== "draft") || ptyManager.get(t.taskId) !== undefined).map((t) => t.sessionUuid),
-      new Map(filtered.filter((t) => ptyManager.get(t.taskId) !== undefined).map((t) => [t.sessionUuid, t.cwd])),
+      claude.filter((t) => (t.state !== "done" && t.state !== "draft") || ptyManager.get(t.taskId) !== undefined).map((t) => t.sessionUuid),
+      new Map(claude.filter((t) => ptyManager.get(t.taskId) !== undefined).map((t) => [t.sessionUuid, t.cwd])),
     );
     const tasks = filtered.map((t) =>
       withLiveJsonlMtime(

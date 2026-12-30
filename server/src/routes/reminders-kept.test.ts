@@ -52,6 +52,20 @@ describe("kept due answers", () => {
     }
   });
 
+  it("answers ?fresh=1 with a new read instead of the kept failure", async () => {
+    let calls = 0;
+    const project = { id: "proj-a", path: os.tmpdir() };
+    const app = createReminderRoutes({
+      projects: { getAll: () => [project], getById: () => project },
+      runReminderDue: async () => (++calls === 1 ? { kind: "failed", reason: "boom" } : answer(calls)),
+    });
+    const get = async (query = "") => (await (await app.request(`/api/reminders/due${query}`)).json()).projects[0];
+    expect((await get()).state).toBe("failed");
+    expect((await get()).state).toBe("failed");
+    expect((await get("?fresh=1")).on).toBe("read-2");
+    expect((await get()).on).toBe("read-2");
+  });
+
   describe("keepWarm", () => {
     const dirs: string[] = [];
     afterEach(() => {

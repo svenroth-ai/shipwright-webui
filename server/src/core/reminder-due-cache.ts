@@ -30,6 +30,10 @@ const STORE_FILES = ["reminders.jsonl", "triage.jsonl", "triage.outbox.jsonl"];
 const ownDirs = (projectPath: string): string[] =>
   [projectPath, resolveMainCheckout(projectPath)].map((root) => path.join(root, ".shipwright"));
 
+/** One store, however it was spelled: Windows ignores case and slash direction. */
+export const comparableStoreKey = (storeKey: string): string =>
+  process.platform === "win32" ? storeKey.toLowerCase().replaceAll("\\", "/") : storeKey;
+
 const comparable = (dir: string): string =>
   process.platform === "win32" ? path.resolve(dir).toLowerCase() : path.resolve(dir);
 
@@ -155,18 +159,23 @@ export function createReminderDueCache(deps: ReminderDueCacheDeps) {
 
   const invalidate = (projectPath: string): void => {
     epoch++;
-    const store = storeKeyOf(entries.get(projectPath));
+    const comparableKeyOf = (e: Entry | undefined): string | null => {
+      const key = storeKeyOf(e);
+      return key === null ? null : comparableStoreKey(key);
+    };
+    const store = comparableKeyOf(entries.get(projectPath));
     for (const [p, e] of entries) {
-      if (p === projectPath || !store || storeKeyOf(e) === store) entries.delete(p);
+      if (p === projectPath || !store || comparableKeyOf(e) === store) entries.delete(p);
     }
     inflight.clear(); // a run from before the write must not be joined
   };
   invalidators.add(invalidate);
 
   return {
-    async read(projectPath: string): Promise<ReminderDueResult> {
+    /** `fresh`: the operator asked to check again, so a kept failure is not an answer. */
+    async read(projectPath: string, fresh = false): Promise<ReminderDueResult> {
       const e = entries.get(projectPath);
-      if (!e || e.day !== today()) return load(projectPath);
+      if (!e || e.day !== today() || (fresh && e.result.kind !== "ok")) return load(projectPath);
       const age = now() - e.readAt;
       const retry = e.result.kind !== "ok" && age >= MIN_REFRESH_GAP_MS;
       if (retry || age >= MAX_AGE_MS) refresh(projectPath);
@@ -178,10 +187,10 @@ export function createReminderDueCache(deps: ReminderDueCacheDeps) {
     /** After a write through the WebUI: every project reading the same store waits for a fresh answer. */
     invalidate,
 
-    /** Refresh what changed on disk (or with the day) while nobody was asking. */
+    /** Refresh what failed, or changed on disk (or with the day), while nobody was asking. */
     async sweep(): Promise<void> {
       for (const [p, e] of entries) {
-        if (now() - e.readAt >= MIN_REFRESH_GAP_MS && (await outdated(p, e))) refresh(p);
+        if (now() - e.readAt >= MIN_REFRESH_GAP_MS && (e.result.kind !== "ok" || (await outdated(p, e)))) refresh(p);
       }
     },
 
