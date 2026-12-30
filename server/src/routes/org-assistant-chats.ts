@@ -10,7 +10,7 @@ import { answerCliOutcome } from "../core/leadwright-cli-answer.js";
 import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
 import type { SkillWriteRouteDeps } from "./org-skill-write.js";
 import { orgWriteGuard } from "./org-write-guard.js";
-import { parseBrowserRequest, viewReply, UUID, type ConversationScope } from "./org-assistant-chat-contract.js";
+import { assistantOptionsReply, parseBrowserRequest, viewReply, UUID, type ConversationScope } from "./org-assistant-chat-contract.js";
 
 const PREFIX = "/api/org/assistant-chats";
 function requireOlder(raw:object):raw is {before:number;token:string} {
@@ -25,6 +25,17 @@ function selected(assistantId: string | undefined, contextId?: string, rawRevisi
 }
 export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps, upgradeWebSocket?: UpgradeWebSocket<WebSocket,{onError:(err:unknown)=>void}>) {
   const guard = every(hostAllowlist(deps.honoHost),deps.operatorGuard,orgWriteGuard,bodyLimit({maxSize:64*1024,onError:c=>c.json({error:"body_too_large"},413)}));
+  app.get(PREFIX+"/options/:assistantId",hostAllowlist(deps.honoHost),deps.operatorGuard,async c=>{
+    c.header("Cache-Control","no-store");
+    const runtime = assistantConversationRuntime();
+    const assistantId=c.req.param("assistantId");
+    if (!assistantId || !LEAD_ID_RE.test(assistantId)) return c.json({error:"invalid_assistant_chat"},400);
+    const result=await runtime?.conversations.invoke({action:"options",assistantId});
+    if (result?.kind==="transport_failed" && result.missingFeature==="assistantChatOptions")
+      return c.json({error:"assistant_chat_options_unsupported"},503);
+    const options=result?.kind==="ok" ? assistantOptionsReply(result.reply.chat) : null;
+    return options ? c.json(options) : c.json({error:"assistant_options_unavailable"},503);
+  });
   app.post(PREFIX,guard,async c => {
     const runtime = assistantConversationRuntime();
     if (!runtime) return c.json({error:"assistant_chat_unavailable"},503);
@@ -42,6 +53,8 @@ export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps
       }
     }
     const outcome = await runtime.conversations.invoke(request);
+    if (outcome.kind==="ok" && (request.action==="rename" || request.action==="archive" || request.action==="refresh"))
+      runtime.conversations.invalidateRevision(request.conversationId);
     const result = answerCliOutcome(c,outcome,["assistant","chat"],reply=>viewReply(reply.chat,request),{checkId:false,privateInput:true,write:request.action!=="list"&&request.action!=="read"&&request.action!=="board"&&request.action!=="preview",tag:"org-assistant-chat"});
     return result.ok ? c.json(result.value,200,{"Cache-Control":"no-store"}) : result.response;
   });
@@ -69,22 +82,16 @@ export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps
     const scope = selected(c.req.query("assistantId"),c.req.query("contextId"),c.req.query("contextRevision"));
     if (!runtime || !await chatOriginAllows(c)) return c.json({error:"origin_refused"},403);
     if (!UUID.test(id) || !scope) return c.json({error:"invalid_frame",detail:"Invalid conversation identity."},400);
-    try { await runtime.conversations.bind(id,scope); }
+    let key: string;
+    try { key = await runtime.conversations.bind(id,scope); }
     catch { return c.json({error:"session_ended",detail:"Could not verify the conversation. Check the saved chat and try again."},409); }
-    await next();
-  },upgradeWebSocket(async c=> {
-    const runtime = assistantConversationRuntime();
-    const id = c.req.param("id") ?? "";
-    const scope = selected(c.req.query("assistantId"),c.req.query("contextId"),c.req.query("contextRevision"));
-    if (!runtime || !scope || !UUID.test(id)) throw new Error("invalid conversation");
-    const key = await runtime.conversations.bind(id,scope);
     const token = runtime.conversations.token(key);
-    return chatWsEvents({
+    return upgradeWebSocket(async () => chatWsEvents({
       attachWhenReady:runtime.manager.attachWhenReady.bind(runtime.manager),
       handle:(taskId,frame,session,reply)=> {
         if(!token || runtime.conversations.token(key)!==token) return Promise.resolve(new ChatRefusal("session_ended","Conversation guidance changed. Reconnect to continue."));
         return runtime.manager.handle(taskId,frame,session,reply);
       },
-    },key);
-  }));
+    },key))(c,next);
+  });
 }

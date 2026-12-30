@@ -3,7 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { CHAT_FIXED_FLAGS } from "./chat-argv.js";
 import { ChatProcess } from "./chat-process.js";
-import { parseCliLine } from "./chat-protocol.js";
+import { randomUUID } from "node:crypto";
+import { readModels } from "./chat-models.js";
+import { encodeInitialize, parseCliLine } from "./chat-protocol.js";
 import { ChatRefusal } from "./chat-types.js";
 import type { Entry } from "./chat-manager-entry.js";
 import type { ChatDeps } from "./chat-deps.js";
@@ -12,7 +14,7 @@ import type { TurnLaunch } from "../routes/org-assistant-chat-contract.js";
 
 export function managedChatArgv(launch: TurnLaunch, promptFile: string): string[] {
   return [...CHAT_FIXED_FLAGS, "--safe-mode", "--model", launch.model,
-    "--permission-mode", "dontAsk", "--tools", "", "--disallowedTools", "*", "--no-chrome",
+    "--permission-mode", launch.mode ?? "dontAsk", "--tools", "", "--disallowedTools", "*", "--no-chrome",
     "--strict-mcp-config", "--mcp-config", JSON.stringify({mcpServers:{}}), "--setting-sources", "",
     "--disable-slash-commands", "--settings", JSON.stringify({disableAllHooks:true,enabledPlugins:{},autoUpdates:false}),
     "--max-budget-usd", String(launch.maxUsd), "--max-turns", "1", "--system-prompt-snapshot", "off",
@@ -20,7 +22,17 @@ export function managedChatArgv(launch: TurnLaunch, promptFile: string): string[
 }
 
 const interrupted = (): ConversationResult => ({status:"interrupted",reply:"",costUsd:null});
-interface Ports { deps: ChatDeps; runtime: AssistantConversationRuntime; settled: (entry: Entry, result: ConversationResult) => void }
+interface Ports { deps: ChatDeps; runtime: AssistantConversationRuntime; settled: (entry: Entry, result: ConversationResult, warning?:string) => void }
+
+/** Never send a changed model or permission selection to an idle child with the old flags. */
+export async function retireChangedProcess(entry: Entry, next: TurnLaunch): Promise<void> {
+  const warm=entry.managedWarm, proc=entry.proc;
+  if (!proc || proc.hasExited || warm?.available && warm.model===next.model && warm.mode===next.mode) return;
+  if (warm) warm.available=false;
+  proc.kill();
+  for (let i=0; i<100 && !proc.hasExited; i++) await new Promise(resolve=>setTimeout(resolve,50));
+  if (!proc.hasExited || entry.cancelled) throw new ChatRefusal("session_ended","The previous chat process has not closed safely.");
+}
 
 /** Start exactly one reserved Claude turn in the existing manager entry and shared stream reducer. */
 export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch, text: string, turnId: string): void {
@@ -33,7 +45,10 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
   const promptFile = path.join(folder,"prompt.txt");
   const cleanup = () => { try { unlinkSync(promptFile); } catch { /* already removed */ } try { rmdirSync(folder); } catch { /* empty folder only */ } };
   let result: ConversationResult | undefined;
+  const catalogueRequest=randomUUID();
   let currentTurn = true;
+  let confirmed = !launch.mode;
+  let rejected = false;
   const initialCost = launch.sessionCostUsd;
   let cumulative = initialCost;
   let exitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -47,7 +62,28 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
     delete env.CLAUDE_CODE_RESUME_INTERRUPTED_TURN;
     proc = new ChatProcess(deps.spawn,cli.file,[...cli.prefix,...managedChatArgv(launch,promptFile)], {cwd:launch.cwd,env}, {
       onLine(line) {
+        if (rejected) return;
         const event = parseCliLine(line);
+        if (event.kind==="control_response" && event.requestId===catalogueRequest) {
+          // Managed conversations use the model list only, never the CLI command menu.
+          const models=event.ok && readModels(event.response);
+          if (models) entry.session.st.setModels(models);
+          return;
+        }
+        if (launch.mode) {
+          if (event.kind==="init") {
+            confirmed=event.model===launch.model && event.permissionMode===launch.mode && event.sessionId===launch.sessionId;
+            rejected=!confirmed;
+          } else if (event.kind==="mode_status") rejected=event.permissionMode!==launch.mode;
+          else if (!confirmed && (event.kind==="stream" || event.kind==="assistant" || event.kind==="result")) rejected=true;
+          if (rejected) {
+            // Keep the full reservation. Neither output nor a buffered cost from a refused process is authoritative.
+            result=interrupted();
+            if (entry.managedWarm) entry.managedWarm.available=false;
+            proc.kill();
+            return;
+          }
+        }
         const signal = entry.session.feed(event);
         entry.lastActivity = deps.now();
         if (signal) { if(currentTurn) result ??= interrupted(); proc.kill(); return; }
@@ -81,11 +117,12 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
       onFault() { if(currentTurn) result ??= interrupted(); proc.kill(); },
       onExit() {
         clearTimeout(exitTimer); clearTimeout(restingTimer); cleanup(); entry.managedWarm=undefined;
-        if(currentTurn) ports.settled(entry,result ?? interrupted());
+        if(currentTurn) ports.settled(entry,result ?? interrupted(),rejected || !confirmed
+          ? "Claude did not confirm the selected model and mode. Check the available choices before retrying." : undefined);
       },
     });
     entry.proc = proc;
-    entry.managedWarm={
+    entry.managedWarm={model:launch.model,mode:launch.mode,
       available:false,
       send(next,text,id){
         if(!entry.managedWarm?.available || next.sessionId!==launch.sessionId || next.policyHash!==launch.policyHash || !next.resume || next.sessionCostUsd!==cumulative || proc.hasExited || entry.cancelled) {
@@ -99,6 +136,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
         proc.write(entry.session.addUserMessage(text,[],id));
       },
     };
+    proc.write(encodeInitialize(catalogueRequest));
     proc.write(entry.session.addUserMessage(text,[],turnId));
   } catch (err) {
     if (entry.proc && !entry.proc.hasExited) { entry.proc.kill(); return; }

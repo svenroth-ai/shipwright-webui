@@ -12,6 +12,7 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   task_cwd_unresolvable: "The task's folder cannot be found on this computer.",
   origin_refused: "This page is not allowed to open a chat from where it is served.",
   folder_not_trusted: "Claude does not trust this folder yet. Open it once in a terminal with Claude and accept the trust question, then try again.",
+  assistant_options_refused: "This model is no longer allowed. Review the available choices before sending.",
   assistant_task: "This task belongs to an assistant and cannot be shown as a chat.",
   codex_task: "Chat does not run Codex tasks yet.",
   task_done: "This task is closed. Re-open it to chat again.",

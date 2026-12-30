@@ -100,31 +100,30 @@ export class SessionWatcher {
       probe?.readdirFailed(sessionUuid, this.deps.projectsDir);
       return null;
     }
-    for (const sub of subs) {
-      const subPath = path.join(this.deps.projectsDir, sub);
-      try {
-        const s = await readWithRetry(() => this.deps.stat(subPath), ENOENT_FATAL);
-        if (!s.isDirectory()) continue;
-      } catch {
-        continue;
-      }
-      let files: string[];
-      try {
-        files = await readWithRetry(() => this.deps.readdir(subPath), ENOENT_FATAL);
-      } catch {
-        continue;
-      }
-      for (const f of files) {
-        if (f.toLowerCase() !== wanted) continue;
-        const fp = path.join(subPath, f);
+    // Keep first-match order even if a later project answers first. A start must
+    // still see files created or modified since the earlier history lookup.
+    const width = 12;
+    for (let i = 0; i < subs.length; i += width) {
+      const batch = await Promise.all(subs.slice(i, i + width).map(async (sub) => {
+        const dir = path.join(this.deps.projectsDir, sub);
         try {
-          // D06/F24 core fix — retry the matched file's stat (pre-fix a transient EBUSY here read as an authoritative "JSONL missing").
-          const fs = await readWithRetry(() => this.deps.stat(fp), ENOENT_FATAL);
-          probe?.hit(sessionUuid, sub, fs.size);
-          return { path: fp, encodedCwd: sub, mtimeMs: fs.mtimeMs, sizeBytes: fs.size };
+          const info = await readWithRetry(() => this.deps.stat(dir), ENOENT_FATAL);
+          if (!info.isDirectory()) return;
+          const names = await readWithRetry(() => this.deps.readdir(dir), ENOENT_FATAL);
+          const name = names.find((file) => file.toLowerCase() === wanted);
+          if (name) return { sub, file: path.join(dir, name) };
         } catch {
-          return null;
+          // A missing or unreadable project does not hide the remaining ones.
         }
+      }));
+      const match = batch.find((item) => item !== undefined);
+      if (!match) continue;
+      try {
+        const info = await readWithRetry(() => this.deps.stat(match.file), ENOENT_FATAL);
+        probe?.hit(sessionUuid, match.sub, info.size);
+        return { path: match.file, encodedCwd: match.sub, mtimeMs: info.mtimeMs, sizeBytes: info.size };
+      } catch {
+        return null;
       }
     }
     probe?.miss(sessionUuid, subs);

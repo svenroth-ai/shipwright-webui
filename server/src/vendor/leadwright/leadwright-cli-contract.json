@@ -207,6 +207,10 @@
             "type": "number",
             "const": 1
           },
+          "assistantChatOptionsVersion": {
+            "type": "number",
+            "const": 1
+          },
           "commands": {
             "type": "array",
             "items": {
@@ -240,6 +244,41 @@
           },
           "chat": {
             "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "models": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "modes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "dontAsk",
+                        "plan"
+                      ]
+                    }
+                  },
+                  "defaultModel": {
+                    "type": "string"
+                  },
+                  "defaultMode": {
+                    "type": "string",
+                    "const": "dontAsk"
+                  }
+                },
+                "required": [
+                  "models",
+                  "modes",
+                  "defaultModel",
+                  "defaultMode"
+                ],
+                "additionalProperties": false
+              },
               {
                 "type": "object",
                 "properties": {
@@ -746,6 +785,10 @@
                     ],
                     "additionalProperties": false
                   },
+                  "guardedResume": {
+                    "type": "boolean",
+                    "const": true
+                  },
                   "sessionId": {
                     "type": "string",
                     "format": "uuid",
@@ -1192,6 +1235,17 @@
                   "launch": {
                     "type": "object",
                     "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "dontAsk",
+                          "plan"
+                        ]
+                      },
+                      "guardedResume": {
+                        "type": "boolean",
+                        "const": true
+                      },
                       "sessionId": {
                         "type": "string",
                         "format": "uuid",

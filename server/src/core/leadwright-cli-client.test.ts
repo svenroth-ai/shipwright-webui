@@ -173,6 +173,19 @@ describe("runLeadwrightOperatorCli — the operator secret", () => {
 });
 
 // @covers FR-01.84
+it("only identifies genuine pre-options chat runtimes before sending an operator secret",async()=>{
+  for(const marker of [{},{assistantChatOptionsVersion:2}]){
+    const probe=scriptedSpawn([{stdout:{contractVersion:2,ok:true,command:"contract",secretsContractVersion:2,
+      commands:["assistant chat --stdin"],assistantChatVersion:1,...marker},code:0}]);
+    const result=await runLeadwrightOperatorCli(CHECKOUT,["assistant","chat"],{spawn:probe.spawn as never,secretDeps,
+      requiredCommandUsage:"assistant chat --stdin",requiredAssistantChatVersion:1,requiredAssistantChatOptionsVersion:1});
+    expect(result).toMatchObject({kind:"transport_failed",code:"command_unsupported",outcomeUnknown:false});
+    expect("missingFeature" in result).toBe(!("assistantChatOptionsVersion" in marker));
+    expect(probe.calls).toHaveLength(1);
+  }
+});
+
+// @covers FR-01.84
 it("requires the native creator feature and streams complete UTF-8 stderr lines without the operator secret", async () => {
   const old = scriptedSpawn([{ stdout:{contractVersion:2,ok:true,command:"contract",secretsContractVersion:2,commands:["skill creator --stdin"]},code:0 }]);
   expect(await runLeadwrightOperatorCli(CHECKOUT,["skill","creator"],{spawn:old.spawn as never,secretDeps,requiredCommandUsage:"skill creator --stdin",requiredCreatorChatVersion:1})).toMatchObject({kind:"transport_failed",code:"command_unsupported",outcomeUnknown:false});

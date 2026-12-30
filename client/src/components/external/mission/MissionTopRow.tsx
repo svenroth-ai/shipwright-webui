@@ -12,7 +12,7 @@
  * Guards: NO chat composer (DO-NOT #3); Resume auto-executes (DO-NOT #5).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronRight, Maximize2, Minimize2 } from "lucide-react";
 
@@ -20,7 +20,7 @@ import type { ExternalTask } from "../../../lib/externalApi";
 import { useProjects } from "../../../hooks/useProjects";
 import { useDeleteExternalTask } from "../../../hooks/useExternalTasks";
 import { ctaFor } from "../../../lib/headerCta";
-import { isReadOnlyTask, swResumable } from "../../../lib/swBoard";
+import { isReadOnlyTask, swResumable, swStoppable } from "../../../lib/swBoard";
 import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
 import { useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
 import { useWidthClass } from "../../../hooks/useWidthClass";
@@ -34,6 +34,7 @@ import { TaskDescriptionDisclosure } from "../TaskDescriptionDisclosure";
 import { StateBadge, STATE_BADGE_KEYFRAMES } from "../TaskDetailHeader/StateBadge";
 import { LaunchCTA } from "../TaskDetailHeader/LaunchCTA";
 import { ResumeCTA } from "../TaskDetailHeader/ResumeCTA";
+import { useHeaderAlert } from "./useHeaderAlert";
 import { LaunchFailureRecovery } from "../TaskDetailHeader/LaunchFailureRecovery";
 import { TitleEdit } from "../TaskDetailHeader/TitleEdit";
 import { HeaderMenu } from "../TaskDetailHeader/HeaderMenu";
@@ -72,7 +73,7 @@ export function MissionTopRow({ task, modelName }: Props) {
   // never over the terminal where it would cover status messages.
   const [expanded, toggleExpanded] = useTerminalExpanded();
 
-  const [ctaError, setCtaError] = useState<string | null>(null);
+  const { alert: ctaError, onCtaError: setCtaError, onStopError } = useHeaderAlert(task.taskId, task.state);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
@@ -84,11 +85,6 @@ export function MissionTopRow({ task, modelName }: Props) {
   const view = useTaskViewContext().view;
   const cta = readOnly ? (swResumable(task) ? "resume" : "none") : ctaFor(task, view === "chat");
   const isLaunchFailure = task.state === "launch_failed" || task.state === "jsonl_missing";
-
-  // Clear stale ctaError on CTA-mode flip (guarded so initial mount is a no-op).
-  useEffect(() => {
-    setCtaError((prev) => (prev === null ? prev : null));
-  }, [task.state]);
 
   const projectName = useMemo(() => {
     const list = projectsQ.data ?? [];
@@ -140,7 +136,7 @@ export function MissionTopRow({ task, modelName }: Props) {
         <ResumeCTA task={task} onError={setCtaError} iconOnly={narrow} />
       )}
       {missionState !== "designgate" && cta === "terminal" && <OpenTerminalButton taskId={task.taskId} iconOnly={narrow} />}
-      {!readOnly && <HeaderMenu
+      {(!readOnly || swStoppable(task)) && <HeaderMenu
         task={task}
         onOpenEditTask={() => setEditOpen(true)}
         onRename={handleRename}
@@ -149,6 +145,7 @@ export function MissionTopRow({ task, modelName }: Props) {
         onDeleteAsk={() => setConfirmDeleteOpen(true)}
         onToggleDebug={() => setShowDebug((v) => !v)}
         showDebug={showDebug}
+        onStopError={onStopError}
       />}
     </>
   );
