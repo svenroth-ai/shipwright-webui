@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -25,6 +25,7 @@ export function CreatorDraftChooser({ compact = false }: { compact?: boolean }) 
     <section className={compact ? "assistant-chat-section" : "org-card"} aria-label="Assistant Creator">
       {compact ? (
         <button type="button" className="assistant-chat-choose" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+          <span className="assistant-chat-avatar assistant-chat-avatar-creator" aria-hidden="true"><Sparkles size={18}/></span>
           <strong>Assistant Creator</strong>
           <ChevronRight size={16} aria-hidden="true" className={expanded ? "rotate-90" : ""} />
         </button>

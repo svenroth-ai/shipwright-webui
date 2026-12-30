@@ -141,7 +141,7 @@ export default function AssistantChatPage() {
     const lead = assistants.find(([id]) => id === item.assistantId)?.[1];
     const name = lead?.name ?? "Assistant";
     return <button key={item.conversationId} type="button" className="assistant-chat-row" aria-current={conversationId === item.conversationId ? "page" : undefined} onClick={() => open(item)}>
-      <span className="assistant-chat-avatar" aria-hidden="true">{initials(name)}</span>
+      <span className="assistant-chat-avatar" data-stage={lead?.stage} aria-hidden="true">{initials(name)}</span>
       <span className="assistant-chat-row-info"><strong>{item.title}</strong><span>{name}{item.status === "running" ? " · Working" : item.status === "interrupted" ? " · Interrupted" : ""}</span></span>
       <time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
     </button>;
@@ -163,7 +163,7 @@ export default function AssistantChatPage() {
           if (query && !conversations.length && !lead.name.toLowerCase().includes(query.toLowerCase())) return null;
           return <section key={id} className="assistant-chat-section">
             <button type="button" className="assistant-chat-choose" aria-expanded={opened} onClick={() => setExpanded(opened ? null : id)}>
-              <span className="assistant-chat-avatar" aria-hidden="true">{initials(lead.name)}</span>
+              <span className="assistant-chat-avatar" data-stage={lead.stage} aria-hidden="true">{initials(lead.name)}</span>
               <strong>{lead.name}</strong><span aria-label={conversations.length + " conversations"}>{conversations.length}</span>
               {opened ? <ChevronDown size={16} aria-hidden="true"/> : <ChevronRight size={16} aria-hidden="true"/>}
             </button>
@@ -186,7 +186,7 @@ export default function AssistantChatPage() {
       {conversationId && assistantId ? <>
         <header className="assistant-chat-heading">
           <Link className="assistant-chat-tool assistant-chat-back" to="/chat" aria-label="Back to chats"><ArrowLeft size={20}/></Link>
-          <Link className="assistant-chat-identity" to={`/org/assistants/${encodeURIComponent(assistantId)}`} aria-label={`Open ${assistant?.name ?? "assistant"} profile`}><span className="assistant-chat-avatar" aria-hidden="true">{initials(assistant?.name ?? "Assistant")}</span><span><h2>{chat?.title ?? "New conversation"}</h2><small>{assistant?.name ?? "Assistant"}{assistant?.stage ? " · " + assistant.stage[0].toUpperCase() + assistant.stage.slice(1) : ""}</small></span></Link>
+          <Link className="assistant-chat-identity" to={`/org/assistants/${encodeURIComponent(assistantId)}`} aria-label={`Open ${assistant?.name ?? "assistant"} profile`}><span className="assistant-chat-avatar" data-stage={assistant?.stage} aria-hidden="true">{initials(assistant?.name ?? "Assistant")}</span><span><h2 title={chat?.title}>{chat?.title ?? "New conversation"}</h2><small>{assistant?.name ?? "Assistant"}{assistant?.stage ? " · " + assistant.stage[0].toUpperCase() + assistant.stage.slice(1) : ""}</small></span></Link>
           {!!read.data?.targets.length && !read.data.stale && !chat?.archived && <button type="button" className="assistant-chat-tool" aria-label="Assign work from conversation" onClick={()=>{setRequestedPreview(undefined);setViewer(true);setAssignRequest(Date.now());}}><BriefcaseBusiness size={18}/></button>}
           {read.data && <button type="button" className="assistant-chat-tool" aria-label="Open conversation details" aria-expanded={viewer} onClick={() => {setAssignRequest(undefined);setRequestedPreview(undefined);setViewer(v => !v);}}><PanelRight size={19}/></button>}
           {chat && <button type="button" className="assistant-chat-tool" aria-label="Conversation actions" aria-expanded={menu} onClick={() => setMenu(v => !v)}><Ellipsis size={20}/></button>}

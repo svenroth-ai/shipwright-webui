@@ -108,3 +108,24 @@
 .assistant-chat-topic:hover, .assistant-chat-topic[aria-current="page"] { background:#e8e5df; }
 .assistant-chat-group .assistant-chat-topic-new { color:#0e6b60; font-weight:600; }
 .assistant-chat-choose > strong { overflow-wrap:anywhere; min-width:0; }
+
+/* Give the selected conversation and its actual title the strongest emphasis. */
+.assistant-chat-avatar[data-stage="watches"] { background:#e5ded2; color:#6c533a; }
+.assistant-chat-avatar[data-stage="proposes"] { background:#dce7e5; color:#315a53; }
+.assistant-chat-avatar[data-stage="acts"] { background:#dce5ef; color:#3d5878; }
+.assistant-chat-avatar-creator { background:#e8e1d7; color:#675342; }
+.assistant-chat-group .assistant-chat-topic[aria-current="page"] { background:#e0eae6; color:#154c43; font-weight:600; box-shadow: inset 3px 0 #287c70; }
+.assistant-chat-list .assistant-chat-archive-toggle { text-decoration:none; }
+.assistant-chat-list .assistant-chat-archive-toggle:hover { text-decoration:underline; }
+.assistant-chat-heading small { font-size:12px; }
+.assistant-chat-identity h2 { line-height:1.3; }
+@media (max-width:639px) {
+  .assistant-chat-heading .assistant-chat-avatar { display:none; }
+  .assistant-chat-heading .assistant-chat-back { background:none; border:0; }
+  .assistant-chat-heading .assistant-chat-identity { padding-inline:2px; }
+}
+
+@media (max-width:1023px) {
+  .assistant-chat-heading h2 { white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+  .assistant-chat-heading .assistant-chat-identity > span:last-child { flex:1; }
+}
