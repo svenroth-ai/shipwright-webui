@@ -2,11 +2,12 @@
  * InboxRow — one session entry (a question or a notice) as an Inbox row
  * (FR-01.38; compact rows iterate-2026-11-22-w2-inbox-triage-look). Chip and
  * first line of the text; the copyable session id and the age. Actions: answer
- * in the terminal and open the task (a waiting AskUserQuestion adds Dismiss). The full text lives in the details the row
+ * in the terminal and open the task (a waiting AskUserQuestion adds Dismiss; a Shipwright 2.0 confirmation brings its
+ * Approve, SwInboxRow). The full text lives in the details the row
  * opens. The frame (hover zone, three dots, swipe) is the shared RowCard.
  */
 import { ExternalLink, Terminal, X } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { TriageIdCopy } from "../../components/triage/TriageIdCopy";
@@ -30,16 +31,18 @@ interface Props {
   onOpen: () => void;
   /** Only a waiting AskUserQuestion row can be dismissed. */
   askDismiss?: AskDismiss | null;
+  /** A decision the row takes itself: first in the menu, its button in the hover zone, `foot` always visible. */
+  decision?: { action: RowAction; button: ReactNode; foot: ReactNode } | null;
 }
 
-export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = false, onOpen, askDismiss = null }: Props) {
+export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = false, onOpen, askDismiss = null, decision = null }: Props) {
   const navigate = useNavigate();
   const timeAgo = useMemo<string | null>(() => {
     const stamp = task?.launchedAt ?? task?.createdAt;
     return stamp ? formatRelativeTime(stamp) : null;
   }, [task?.launchedAt, task?.createdAt]);
 
-  const actions: RowAction[] = [];
+  const actions: RowAction[] = decision ? [decision.action] : [];
   if (task && model.answeredInTerminal) {
     actions.push({ id: "answer", label: "Answer in the terminal", icon: <Terminal size={18} />, tone: "strong", onSelect: () => navigate(buildTaskTerminalDeepLink(task.taskId)) });
   }
@@ -63,8 +66,11 @@ export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = 
       menuLabel={`Actions for ${model.title}`}
       actions={actions}
       leading={actions.filter((a) => a.id !== "dismiss").slice(0, 1).map((a) => a.id)}
+      foot={decision?.foot}
       zone={
-        task && model.answeredInTerminal ? (
+        decision ? (
+          decision.button
+        ) : task && model.answeredInTerminal ? (
           <InboxResumeButton task={task} idKey={itemKey} />
         ) : (
           task && (

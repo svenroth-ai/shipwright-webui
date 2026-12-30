@@ -11,7 +11,7 @@ import type { SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
 
 /** What the operator may do with an entry: only what `sw` can record, with the values that were shown. */
 export type SwInboxAction =
-  | { type: "confirm"; decisionId: string; digest: string; shown: string }
+  | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
   | { type: "answer"; decisionId: string; question: string };
 
 export interface SwInboxEntry {
@@ -42,7 +42,9 @@ export function swConfirmAction(card: Record<string, unknown>): SwInboxAction | 
   if (text(card.unavailable) || !decisionId || !digest || !text(card.proposal)) return null;
   // The digest covers the commitments, not the whole text on screen: bind that too.
   const shown = createHash("sha256").update(JSON.stringify([card.question, card.answer, card.proposal])).digest("hex");
-  return { type: "confirm", decisionId, digest, shown };
+  // `sw` compares this with the text it shows at the time of the write; an export without it has no such check.
+  const fingerprint = text(card.confirmation_fingerprint);
+  return { type: "confirm", decisionId, digest, shown, ...(fingerprint ? { fingerprint } : {}) };
 }
 
 /** The decision a stop takes, complete enough for `sw decide`. */

@@ -13,6 +13,7 @@ import {
   parseSwAnswerRequest,
   SW_CHANGE_ID,
   swAnswerCommands,
+  SwOutcomeUnknown,
   SwResumeFailed,
   type SwRunCommands,
 } from "../../core/sw-decide.js";
@@ -96,7 +97,8 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
         if (half) recorded.set(key, { projectId, changeId, question: request.question });
         await readAgain(project.path, reader); // the refusal may follow a partial change
         const error = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
-        return c.json({ error, ...(half ? { recorded: true } : {}) }, 409);
+        const unknown = err instanceof SwOutcomeUnknown ? { outcomeUnknown: true } : {};
+        return c.json({ error, ...(half ? { recorded: true } : {}), ...unknown }, 409);
       }
       recorded.delete(key);
       // Inbox, Board and task page read the same snapshot: answer once it shows the new state.
