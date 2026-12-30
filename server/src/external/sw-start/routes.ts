@@ -13,7 +13,7 @@ import { Hono, type Context } from "hono";
 import { getConfig } from "../../config.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
-import { getSharedSwBoardStore, readSwBoardFields, type SwBoardStore } from "../../core/sw-board-store.js";
+import { getSharedSwBoardStore, readSwBoardFields, swBoardFieldsRefusal, type SwBoardStore } from "../../core/sw-board-store.js";
 import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { continueSwChange, SwNotContinued, SwResumeUnknown } from "../../core/sw-continue.js";
@@ -26,6 +26,7 @@ import { parseSwStartRequest, startSwChange, swChangeId, swStartPreview, SwRunFa
 import { checkSwStatus } from "../../core/sw-status-parse.js";
 import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
+import { checkClaimHolderGate } from "../launch/claim-holder-gate.js";
 
 export interface SwStartRouterDeps extends SwStartDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
@@ -39,7 +40,7 @@ export interface SwStartRouterDeps extends SwStartDeps {
   /** A new change that could not be read at once. */
   unread?: (projectId: string, changeId: string) => void;
   /** The saved drafts: read one, and delete it the way a task is deleted. */
-  drafts?: { get(taskId: string): ExternalTask | undefined; remove(taskId: string): Promise<void> };
+  drafts?: { get(taskId: string): ExternalTask | undefined | Promise<ExternalTask | undefined>; remove(taskId: string): Promise<void> };
   board?: Pick<SwBoardStore, "save">;
 }
 
@@ -69,13 +70,19 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     const project = deps.getProjectById?.(c.req.param("id"));
     if (!project?.path || !isSwProject(project)) return c.json({ error: "Not a Shipwright 2.0 project" }, 404);
     if (!(deps.hasEntry ?? hasSwEntry)(project.path)) return c.json({ error: SW_MISSING_REASON }, 409);
-    const body = (await c.req.json().catch(() => null)) as { draftTaskId?: unknown; board?: unknown; findingId?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { draftTaskId?: unknown; board?: unknown; findingId?: unknown; claimToken?: unknown } | null;
     // A draft is started with what is saved, not with what the request says.
     const draftId = typeof body?.draftTaskId === "string" ? body.draftTaskId : null;
-    const draft = draftId ? deps.drafts?.get(draftId) : undefined;
+    const draft = draftId ? await deps.drafts?.get(draftId) : undefined;
     if (draftId && (!draft || draft.projectId !== project.id || !isSwDraft(draft, project))) {
       return c.json({ error: "This draft is no longer there." }, 404);
     }
+    // The launch route's claim rule: a claimed draft is started by its claim holder only.
+    if (draft && !checkClaimHolderGate(draft, typeof body?.claimToken === "string" ? body.claimToken : undefined).allowed) {
+      return c.json({ error: `This draft is claimed by ${draft.claimedBy ?? "someone else"}. It was not started.` }, 409);
+    }
+    const tooLarge = swBoardFieldsRefusal(body?.board);
+    if (tooLarge) return c.json({ error: tooLarge }, 400);
     const request = parseSwStartRequest(
       draft ? { title: draft.title, description: draft.description, client: draft.runtime, mode: draft.autonomy ?? "guided" } : body,
     );

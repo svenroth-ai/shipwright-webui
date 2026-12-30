@@ -61,7 +61,8 @@ export function createTasksRouter(deps: TasksRouterDeps): Hono {
   const app = new Hono();
   // Shipwright 2.0 change ids (`sw:...`) are answered or refused here; this router is mounted before every other task route.
   const drafts = {
-    get: (taskId: string) => deps.store.get(taskId),
+    // Read from disk first, as the launch route does: a claim is written by another process.
+    get: async (taskId: string) => (await deps.store.refreshRowFromDisk(taskId)) ?? deps.store.get(taskId),
     // The ordinary delete, so that a shell or chat opened on the draft's page goes with it.
     remove: async (taskId: string) => {
       const res = await app.request(`/api/external/tasks/${taskId}`, { method: "DELETE" });

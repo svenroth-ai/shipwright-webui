@@ -10,6 +10,7 @@ import path from "node:path";
 
 import { writeTextAtomic } from "./atomic-text-write.js";
 import { centralDataRoot } from "./project-data-dir.js";
+import { MAX_DOMAIN_LEN, MAX_TAG_LEN, MAX_TAGS } from "./triage-validation.js";
 
 export interface SwBoardFields {
   priority?: "P0" | "P1" | "P2" | "P3";
@@ -32,6 +33,18 @@ export function readSwBoardFields(source: unknown): SwBoardFields {
     if (list.length > 0) out[key] = list;
   }
   return out;
+}
+
+/** Why fields sent with a new change are too large, by the limits triage promotion uses; null when they fit. */
+export function swBoardFieldsRefusal(source: unknown): string | null {
+  const { domain = "", tags = [], blockedBy = [] } = readSwBoardFields(source);
+  if (domain.length > MAX_DOMAIN_LEN) return `The area is too long: at most ${MAX_DOMAIN_LEN} characters.`;
+  if (new Set(tags).size > MAX_TAGS) return `Too many tags: at most ${MAX_TAGS}.`;
+  if (tags.some((tag) => tag.length > MAX_TAG_LEN)) return `A tag is too long: at most ${MAX_TAG_LEN} characters.`;
+  if (new Set(blockedBy).size > MAX_TAGS) return `Too many "blocked by" entries: at most ${MAX_TAGS}.`;
+  // An entry is a task id, which is longer than a tag may be.
+  if (blockedBy.some((id) => id.length > MAX_DOMAIN_LEN)) return `A "blocked by" entry is too long: at most ${MAX_DOMAIN_LEN} characters.`;
+  return null;
 }
 
 export interface SwBoardStore {

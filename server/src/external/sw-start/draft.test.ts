@@ -40,6 +40,29 @@ function setup(over: { start?: () => ReturnType<typeof answer>; row?: object; ru
 
 describe("launching a 2.0 draft", () => {
   // @covers FR-01.01
+  it("starts no draft another holder has claimed, but the holder's own", async () => {
+    const claim = { claimToken: "invented-token", claimedBy: "invented-lead", claimedAt: new Date().toISOString() };
+    const other = setup({ row: claim });
+    const res = await other.post({ draftTaskId: "t1" });
+    expect([res.status, await res.json()]).toEqual([409, { error: "This draft is claimed by invented-lead. It was not started." }]);
+    expect(other.spawn).not.toHaveBeenCalled();
+    expect((await setup({ row: claim }).post({ draftTaskId: "t1", claimToken: "invented-token" })).status).toBe(201);
+  });
+
+  // @covers FR-01.01
+  it.each([
+    [{ domain: "a".repeat(201) }, "The area is too long: at most 200 characters."],
+    [{ tags: ["a".repeat(101)] }, "A tag is too long: at most 100 characters."],
+    [{ tags: Array.from({ length: 33 }, (_, i) => `t${i}`) }, "Too many tags: at most 32."],
+    [{ blockedBy: Array.from({ length: 33 }, (_, i) => `t${i}`) }, 'Too many "blocked by" entries: at most 32.'],
+  ])("refuses board fields over the limits before anything runs", async (board, error) => {
+    const { post, spawn } = setup();
+    const res = await post({ title: "A button", description: "", client: "codex", mode: "guided", board });
+    expect([res.status, await res.json()]).toEqual([400, { error }]);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.01
   it("starts what is saved, keeps its board fields under the change and deletes the draft", async () => {
     const { post, spawn, remove, board } = setup();
     const res = await post({ draftTaskId: "t1", title: "ignored", board: { priority: "P3" } });
