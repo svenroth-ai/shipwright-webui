@@ -8,7 +8,7 @@
  * A start registers its `starting` entry before its first await and re-checks the
  * pty state synchronously right before the spawn (the two race windows of E-6).
  */
-import { spawnManagedTurn } from "./managed-chat-turn.js";
+import { retireChangedProcess, spawnManagedTurn } from "./managed-chat-turn.js";
 import { isConversationKey, type ConversationResult } from "./assistant-conversation.js";
 import { checkStart, realCwdOf, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
@@ -130,6 +130,8 @@ export class ChatManager {
 
   /** One client frame. Returns an error code to send back, or null. Never throws. */
   async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession, reply?: FrameContext["reply"]): Promise<ChatRefusal | null> {
+    if (frame.type === "send" && frame.assistantOptions && !isConversationKey(taskId))
+      return new ChatRefusal("invalid_frame","Assistant options belong to an assistant conversation.");
     if (frame.type === "send" && frame.creator) return new ChatRefusal("invalid_frame", "Skill creator options belong to the skill conversation.");
     this.lifecycle.continues.userActed(taskId, frame.type); // the user's send or stop takes a pending continue, refused or not
     const reg = this.entries.get(taskId);
@@ -182,13 +184,17 @@ export class ChatManager {
     e.lastActivity = this.deps.now();
     if (e.session.isEnded) e.session.revive("starting"); else e.session.setStatus("starting");
     const launch = async () => {
-      const policy = await runtime.begin(e.taskId,frame.clientId!,frame.text,e.managedWarm?.available ? e.proc?.pid : undefined);
+      const policy = await runtime.begin(e.taskId,frame.clientId!,frame.text,e.managedWarm?.available ? e.proc?.pid : undefined,frame.assistantOptions);
       if (!policy) { const history=runtime.history(e.taskId); e.session.replaceTranscript(history.items,history.older); e.session.setStatus("idle"); return; }
       try {
+        const options=frame.assistantOptions;
+        if (policy.mode!==options?.mode || (options && policy.model!==options.model))
+          throw new ChatRefusal("session_ended","The selected model or mode could not be verified.");
+        await retireChangedProcess(e,policy);
         if(e.managedWarm?.available && e.proc && !e.proc.hasExited) {
           e.managedWarm.send(policy,frame.text,frame.clientId!);
         } else {
-          spawnManagedTurn({deps:this.deps,runtime,settled:(entry,result) => this.settleManaged(entry,result)},e,policy,frame.text,frame.clientId!);
+          spawnManagedTurn({deps:this.deps,runtime,settled:(entry,result,warning) => this.settleManaged(entry,result,warning)},e,policy,frame.text,frame.clientId!);
         }
         this.reaper.ensure();
       } catch (error) {
@@ -204,12 +210,13 @@ export class ChatManager {
     } finally { e.starting = null; }
   }
 
-  private settleManaged(e: Entry, result: ConversationResult): void {
+  private settleManaged(e: Entry, result: ConversationResult, warning?:string): void {
     if (e.managedSettling) return;
     const runtime = this.deps.assistantConversations!;
     e.managedSettling = runtime.settle(e.taskId,result).then(saved => {
       if (saved) { const history=runtime.history(e.taskId); e.session.replaceTranscript(history.items,history.older); }
-      else { if(e.managedWarm && e.proc && !e.proc.hasExited) this.kill(e); e.session.add({kind:"notice",id:`settlement-${Date.now()}`,text:"The turn ended but its receipt could not be verified. Check the saved conversation before continuing.",level:"warn"}); }
+      if (warning) e.session.add({kind:"notice",id:`choice-${Date.now()}`,text:warning,level:"warn"});
+      if (!saved) { if(e.managedWarm && e.proc && !e.proc.hasExited) this.kill(e); e.session.add({kind:"notice",id:`settlement-${Date.now()}`,text:"The turn ended but its receipt could not be verified. Check the saved conversation before continuing.",level:"warn"}); }
       if (e.session.isEnded) e.session.revive("idle"); else e.session.setStatus("idle");
     }).catch(() => {
       if(e.managedWarm && e.proc && !e.proc.hasExited) this.kill(e);

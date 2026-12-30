@@ -82,7 +82,7 @@ export type LeadwrightCliOutcome =
   /** `outcomeUnknown`: the child ran but gave no usable reply (killed at the
    *  deadline or output cap, or no JSON), so a write may have been applied:
    *  re-read before retrying. */
-  | { kind: "transport_failed"; code: TransportFailure; reason: string; outcomeUnknown: boolean };
+  | { kind: "transport_failed"; code: TransportFailure; missingFeature?: "assistantChatOptions"; reason: string; outcomeUnknown: boolean };
 
 export interface RunLeadwrightCliOptions extends LeadwrightProcessOptions {
   /** Fields of the one stdin object (`record`, `change`, `text`, ...). */
@@ -251,6 +251,7 @@ export interface RunLeadwrightOperatorCliOptions extends RunLeadwrightCliOptions
   requiredOutputVersion?: number;
   requiredWorkPlanVersion?: number;
   requiredAssistantChatVersion?: number;
+  requiredAssistantChatOptionsVersion?: number;
   /** Internal caller cancellation before the authenticated CLI dispatch. */
   beforeDispatch?: () => boolean;
 }
@@ -309,6 +310,13 @@ export async function runLeadwrightOperatorCli(
       options.onClosed?.();
       return { kind: "transport_failed", code: "command_unsupported", reason: "The installed Leadwright CLI does not support this feature.", outcomeUnknown: false };
     }
+  }
+  if (options.requiredAssistantChatOptionsVersion !== undefined &&
+      contract.reply.assistantChatOptionsVersion !== options.requiredAssistantChatOptionsVersion) {
+    options.onClosed?.();
+    return { kind:"transport_failed", code:"command_unsupported", outcomeUnknown:false,
+      ...(Object.hasOwn(contract.reply,"assistantChatOptionsVersion") ? {} : {missingFeature:"assistantChatOptions" as const}),
+      reason:"The installed CLI does not support these assistant conversation options." };
   }
   const secretDeps: OperatorSecretDeps = { ...options.secretDeps };
   if (secretDeps.env === undefined && options.leadsRoot !== undefined) {
