@@ -61,6 +61,7 @@ for(const [width,height] of sizes){
    await page.getByRole("button",{name:"Close details"}).click();
    await page.getByRole("region",{name:"Work updates"}).getByRole("button",{name:"View approved result"}).click();
    await expect(page.getByTestId("document-markdown")).toContainText("90 minutes");
+   await expect(page.getByTestId("document-markdown")).toBeInViewport({ratio:0.8});
    await page.screenshot({path:testInfo.outputPath("viewer.png"),fullPage:true});
    await page.goto("/");
    if(width<640)await page.getByRole("radio",{name:/Done/}).click();

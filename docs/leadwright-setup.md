@@ -591,19 +591,18 @@ against the assistant's current budget and scope. The conversation can
 resume after disconnect or restart. If a turn was interrupted, check its saved
 state before resending. Stop does not discard the conversation.
 
-Discussion alone cannot send an assignment. Open the conversation details,
+Discussion alone cannot send an assignment. Use the assignment icon in Chat or open the conversation details,
 choose **Assign work**, select the permitted recipient and review the exact
-brief. The last eligible message can be used as the brief. Proposes requires
+brief. The last eligible message fills the brief. You can select an earlier message or assistant reply and edit it before confirming. Proposes requires
 the existing approval, and Acts uses the assistant's authorized communication
-and work rules. Projectless assignments appear on the existing Board as
-read-only cards. Review the same decision in the conversation or Inbox;
+and work rules. Accepted work appears on the existing Board, using the linked visible task when one exists or a read-only assignment card. Work updates also appear directly in Chat. Review the same decision in the conversation or Inbox;
 an approved, verified result can be viewed in the conversation's Smart Viewer.
 
 When editing a learning proposal, choose the intended learning destination.
 Personal guidance belongs with the assistant's skill, product-specific
 guidance can be saved in an authorized context, and shared preferences
 can be saved for all assistants. The final wording and destination are
-confirmed together. Personal skill preparation and activation remain explicit.
+confirmed together. If a product context was edited before a pending learning could be applied, open the learnings on the assistant page and explicitly confirm the current context. Personal skill preparation and activation remain explicit.
 
 ## Create an assistant in conversation
 
@@ -612,6 +611,6 @@ Each new conversation has its own saved draft; choose a saved conversation
 to resume. Existing skill creator drafts remain available. Discuss the
 role, purpose, context and expected work with Claude. Review and edit the
 suggested setup in Skill overview, save it, and continue in the existing
-assistant wizard. The familiar skill check, permissions, observation
+assistant wizard. Use **Save setup progress** to preserve the current form and resume it from the same creator conversation. On return, review the selected access and sources and repeat the skill check where applicable. The familiar skill check, permissions, observation
 sources, budget and final creation controls remain in effect. Saving a
 setup does not create an assistant or authorize work.

@@ -216,7 +216,7 @@ export function CreatorChat({ draftId, assistantSetup, onSetupSuggestion, onCont
     else if (d?.folder) setOverview(true);
   }, [mismatch, discard, d?.candidate, d?.restartRequired, d?.folder, d?.revision]);
   const changingPublishedState = change.isPending && change.variables?.action !== "import";
-  const title = learning?.assistantName ?? (effectiveBase ? "Improve skill" : "Create skill");
+  const title = assistantSetup ? "Assistant Creator" : learning?.assistantName ?? (effectiveBase ? "Improve skill" : "Create skill");
   const learningInputs = [count ? `${count} selected learning${count === 1 ? "" : "s"}` : "", learning?.hasLearningFocus ? "learning focus" : ""].filter(Boolean).join(" and ");
   const opening = assistantSetup ? "What would you like your assistant to help you with? Discuss its role, the work context and what it should be allowed to do." : (learningInputs ? `I’ll use your ${learningInputs}. ` : "") + (effectiveBase ? "What would you like to change? The original stays intact." : "What should this skill help you do? You can ask about public research, too.") + " When Claude has drafted the skill, open Skill overview and choose Prepare skill.";
   const retry = async (reconnect = false) => {
