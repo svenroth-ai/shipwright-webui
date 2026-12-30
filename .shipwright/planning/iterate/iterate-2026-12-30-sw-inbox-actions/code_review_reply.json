@@ -1,0 +1,22 @@
+{
+ "section": "iterate-2026-12-30-sw-inbox-actions",
+ "review": [
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/external/inbox/_sw-answer.ts",
+   "line": 103,
+   "finding": "After a successful write a late or failed status read still returns ok while the question stays listed.",
+   "suggestion": "Accepted: cosmetic, a repeat is checked against a fresh status before anything is written."
+  },
+  {
+   "severity": "low",
+   "category": "correctness",
+   "file": "server/src/external/inbox/_sw-answer.ts",
+   "line": 114,
+   "finding": "A recorded question missing for a moment from the Inbox drops the memory (failed resume, computed stop, dirty worktree).",
+   "suggestion": "Accepted: narrow, and the memory is already lost on a server restart."
+  }
+ ],
+ "reviewed_commit": "c45d6136a300b6a3d4704ce2864728c3e2f98766"
+}

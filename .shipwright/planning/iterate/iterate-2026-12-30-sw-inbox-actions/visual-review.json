@@ -1,0 +1,72 @@
+{
+  "capture": {
+    "schema_version": 1,
+    "run_id": "iterate-2026-12-30-sw-inbox-actions",
+    "revision": "2625c02c95706d805c4295dd32ad530e3c9bac3f1a6cbc2c9e2309f1e4fed985",
+    "screens": [
+      {
+        "id": "inbox-sw-approve",
+        "route": "/inbox",
+        "state": "inbox-sw-approve",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "e07faad35fef09b7e7a22522da0733b0935b688521284569f07cb4fb741a2f45",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2f1a72193b44a64be6db892034603524b9c5610d83b1ee73ec37541a68c646bd",
+            "console_errors": 0
+          }
+        }
+      },
+      {
+        "id": "inbox-sw-answer",
+        "route": "/inbox",
+        "state": "inbox-sw-answer",
+        "design": false,
+        "shots": {
+          "desktop": {
+            "width": 1440,
+            "built": "b2f4f01ac50f5b01b373cd9eb1d9c9208e147f1224d61f5a013f8273cdfa3210",
+            "console_errors": 0
+          },
+          "phone": {
+            "width": 390,
+            "built": "2a5731d124dbca103fdebde642bf1b5193b6f1a7894a11bc53f14119c1833672",
+            "console_errors": 0
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "digest": "4425dbfd9f069938f4ffa6244aaebd6915f35ec9df468a2c598954d3cd11bd46",
+    "verdict": "approve",
+    "scope": "The visible diff is the new SwActionPanel in the Inbox details plus its bottom margin. Both variants (confirm: Approve; stopped change: answer box) are captured at 1440 and 390. The refusal text cannot be in the bundle (HTTP 409 is a console error); I saw it in two separate images from before the margin fix: Approve on desktop, answer on phone. Sending and recorded states only change label or disabled state and were not seen. No design exists. The earlier flush-button defect is fixed.",
+    "screens": {
+      "inbox-sw-approve": {
+        "desktop": {
+          "layout": "Shown scrolled to the end of the panel: proposal sections, facts list, then Approve at bottom right with a 20px gap to the panel edge. No clipping of the button and no horizontal overflow; the heading under the sticky header is only scrolled content.",
+          "usability": "Text is legible. Approve is the only filled button in the panel, uses the existing btn-primary look with check icon, and stands below the full proposal. With a long proposal it is reached by scrolling."
+        },
+        "phone": {
+          "layout": "Sheet scrolled to the end: sections, stacked facts and Approve at bottom right, now with a clear gap below. Long path text wraps; no horizontal overflow or cut-off content.",
+          "usability": "Text is legible and the Approve button is about 44px high, fully visible and reachable at the end of the sheet, after the proposal."
+        }
+      },
+      "inbox-sw-answer": {
+        "desktop": {
+          "layout": "Question title, stop reason, facts, full-width answer box and Send answer at bottom right follow in a clear order. Everything fits the panel without scrolling, clipping or overflow.",
+          "usability": "The placeholder names the task. Send answer is visible next to the box and dimmed while the box is empty, matching the lead question controls. Text is legible."
+        },
+        "phone": {
+          "layout": "Title wraps to two lines, facts stack, and the answer box spans the sheet width with Send answer below at the right. No clipping or horizontal overflow.",
+          "usability": "Box and button are visible without scrolling; the button is about 44px high and dimmed while the box is empty. Text is legible."
+        }
+      }
+    }
+  }
+}

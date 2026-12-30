@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec Compliance",
+   "verdict": "pass",
+   "note": "FR-01.04 AC14 and AC15 match the diff; spec review PASS"
+  },
+  {
+   "name": "Error Handling",
+   "verdict": "pass",
+   "note": "Refusals, timeouts and a failed resume are shown in the details, never retried"
+  },
+  {
+   "name": "Security Basics",
+   "verdict": "pass",
+   "note": "Operator guard, change id regex, argv without shell, answer length cap"
+  },
+  {
+   "name": "Test Quality",
+   "verdict": "pass",
+   "note": "Server route and command tests, panel tests, one browser test; fixture run with the real sw"
+  },
+  {
+   "name": "Performance Basics",
+   "verdict": "pass",
+   "note": "One forced status read before the write on the shared queue, one after it"
+  },
+  {
+   "name": "Naming & Structure",
+   "verdict": "pass",
+   "note": "New files sw-decide, _sw-answer, SwActionPanel; no file over the size cap"
+  },
+  {
+   "name": "Affected Boundaries",
+   "verdict": "pass",
+   "note": "The WebUI only calls python -m sw with stdin JSON; it reads no 2.0 file"
+  },
+  {
+   "name": "Visual / UX",
+   "verdict": "pass",
+   "note": "Existing button and textarea classes; bottom room fixed after visual review"
+  }
+ ]
+}
