@@ -161,7 +161,7 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
       const child=f.fake.children[0];
       child.line(initLine({model,permissionMode:"auto",session_id:f.launch.sessionId}));
       child.line(resultLine({result:"Ready",total_cost_usd:1}));
-      await vi.waitFor(()=>expect(f.read()?.conversation.status).toBe("idle"));
+      await vi.waitFor(()=>expect(att.session.meta().status).toBe("idle"));
       f.fake.state.trusted=false;
       expect(await send()).toMatchObject({code:"folder_not_trusted"});
       expect(child.sent).toHaveLength(1);
@@ -182,7 +182,7 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect(await f.manager.handle(key,{type:"plan",id:"req:finish",decision:"approve"},att.session)).toBeNull();
     child.line({type:"system",subtype:"status",permissionMode:"default"});
     child.line(resultLine({result:"Done",total_cost_usd:1.25}));
-    await vi.waitFor(()=>expect(f.read()?.conversation.status).toBe("idle"));
+    await vi.waitFor(()=>expect(att.session.meta().status).toBe("idle"));
     expect(await send()).toBeNull();
     expect(f.fake.children).toHaveLength(2);
     att();
@@ -194,7 +194,7 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     const att=await f.manager.attachWhenReady(key,()=>undefined);
     const prefix="/api/org/assistant-chats/"+f.id;
     const form=new FormData();
-    form.set("image",new File([Uint8Array.from([137,80,78,71,13,10,26,10,1])],"fixture.png",{type:"image/png"}));
+    form.set("image",new File([Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,13])],"fixture.png",{type:"image/png"}));
     const res=await f.app.request(prefix+"/paste-image",{method:"POST",headers:{host:"127.0.0.1","content-length":"500"},body:form});
     expect(res.status).toBe(200);
     const {path:file}=await res.json() as {path:string};
