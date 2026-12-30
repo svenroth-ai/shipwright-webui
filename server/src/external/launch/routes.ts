@@ -148,7 +148,9 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
     }
     const parsed = parseResult;
     // A 2.0 project starts changes through sw (external/sw-start); the 1.0 iterate is never started in it.
-    if (!dryRunPeek && !body.resume && parsed.actionId === "new-iterate" && getProjectById?.(task.projectId)?.settings?.shipwrightVersion === "2.0") {
+    // A resume of a session that never appeared is a fresh start (branch-dispatch.ts) and is refused too.
+    const freshStart = !body.resume || !task.firstJsonlObservedAt;
+    if (!dryRunPeek && freshStart && parsed.actionId === "new-iterate" && getProjectById?.(task.projectId)?.settings?.shipwrightVersion === "2.0") {
       return failLaunch({ error: "This project is set to Shipwright 2.0. Start the change with New change.", code: "shipwright_2_project" }, 409);
     }
 

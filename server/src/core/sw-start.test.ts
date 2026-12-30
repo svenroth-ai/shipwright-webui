@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { CliChildSpawnFn } from "./cli-child-spawn.js";
-import { parseSwStartRequest, startSwChange, swChangeId, swIntent, SwRunFailed } from "./sw-start.js";
+import { parseSwStartRequest, startSwChange, swChangeId, swIntent, SwRunFailed, SwStartUnknown } from "./sw-start.js";
 
 const request = { title: "Ein Knopf für Öl", description: "", client: "codex", mode: "guided" } as const;
-const printed: CliChildSpawnFn = vi.fn(async () => ({ code: 0, stdout: '{"worktree": "/p/.worktrees/a"}\n', stderr: "" }));
+// `sw start`, then git listing the worktree of the new branch.
+const listed = "worktree /p/.worktrees/a\nbranch refs/heads/change/a\n";
+const printed: CliChildSpawnFn = vi.fn(async (command) => ({ code: 0, stdout: command === "git" ? listed : "{}", stderr: "" }));
 
 describe("a new 2.0 change", () => {
   // @covers FR-01.01
@@ -21,14 +23,14 @@ describe("a new 2.0 change", () => {
     for (const bad of [{ title: " " }, { client: "gpt" }, { mode: "auto" }, { title: "a".repeat(9000) }]) {
       expect(parseSwStartRequest({ ...request, ...bad })).toBeNull();
     }
-    expect(swIntent({ ...request, title: "-x", description: "more" })).toBe("x\n\nmore");
+    expect(swIntent({ ...request, title: "-x", description: "more" })).toBe("-x\n\nmore");
   });
 
   // @covers FR-01.01
   it("runs sw start in the project and sw loop in the new worktree", async () => {
     const startRun = vi.fn(async () => ({ error: null }));
     await startSwChange("/p", "/data/p1", "a", request, { spawn: printed, startRun, now: () => 0 });
-    expect(vi.mocked(printed).mock.calls[0][1]).toEqual(["-m", "sw", "--mode", "guided", "--client", "codex", "start", "a", request.title]);
+    expect(vi.mocked(printed).mock.calls[0][1]).toEqual(["-m", "sw", "--mode", "guided", "--client", "codex", "start", "a", "--", request.title]);
     expect(vi.mocked(printed).mock.calls[0][2]).toMatchObject({ cwd: "/p" });
     expect(startRun.mock.calls[0]).toEqual([
       expect.objectContaining({ worktree: "/p/.worktrees/a", args: ["-m", "sw", "loop", "a"], folder: expect.stringContaining("1970-01-01T00-00-00-000Z") }),
@@ -42,5 +44,25 @@ describe("a new 2.0 change", () => {
     await expect(startSwChange("/p", "/d", "a", request, { spawn: refused, startRun })).rejects.toThrow("Change ID already exists: a");
     expect(startRun).not.toHaveBeenCalled();
     await expect(startSwChange("/p", "/d", "a", request, { spawn: printed, startRun })).rejects.toBeInstanceOf(SwRunFailed);
+  });
+});
+
+describe("a start that was cut off or left no working copy", () => {
+  // @covers FR-01.01
+  it("is an unknown outcome on a timeout, not a refusal", async () => {
+    const startRun = vi.fn(async () => ({ error: null }));
+    const slow: CliChildSpawnFn = async () => ({ code: null, stdout: "", stderr: "", spawnError: "timeout" });
+    const started = startSwChange("/p", "/d", "a", request, { spawn: slow, startRun });
+    await expect(started).rejects.toBeInstanceOf(SwStartUnknown);
+    await expect(startSwChange("/p", "/d", "a", request, { spawn: slow, startRun })).rejects.toThrow("It is not known what was recorded");
+    expect(startRun).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.01
+  it("says how to run the change when its run failed or its working copy is missing", async () => {
+    const startRun = vi.fn(async () => ({ error: null }));
+    const none: CliChildSpawnFn = async () => ({ code: 0, stdout: "", stderr: "" });
+    await expect(startSwChange("/p", "/d", "a", request, { spawn: none, startRun })).rejects.toThrow("python -m sw loop a");
+    expect(startRun).not.toHaveBeenCalled();
   });
 });

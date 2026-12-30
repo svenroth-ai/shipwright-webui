@@ -36,25 +36,18 @@ export function swChangeId(title: string): string {
   return ascii.replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, SLUG_MAX_CHARS).replace(/-+$/, "");
 }
 
-/** The sentence given to `sw start`; a leading dash would be read as an option. */
+/** The sentence given to `sw start`, after `--` so that a leading dash is not read as an option. */
 export function swIntent({ title, description }: SwStartRequest): string {
-  return (description ? `${title}\n\n${description}` : title).replace(/^[\s-]+/, "");
-}
-
-function printedWorktree(stdout: string): string | null {
-  for (const line of stdout.split("\n").reverse()) {
-    try {
-      const { worktree } = JSON.parse(line) as { worktree?: unknown };
-      if (typeof worktree === "string" && worktree) return worktree;
-    } catch {
-      // another line
-    }
-  }
-  return null;
+  return description ? `${title}\n\n${description}` : title;
 }
 
 /** The change exists, but its run did not start or ended at once. */
 export class SwRunFailed extends Error {}
+
+/** `sw start` was cut off: a branch or working copy may exist, so this is not a refusal. */
+export class SwStartUnknown extends Error {}
+
+export const swRunAgain = (changeId: string): string => `Run it again in its working copy with: python -m sw loop ${changeId}`;
 
 export interface SwStartDeps {
   spawn?: CliChildSpawnFn;
@@ -62,7 +55,7 @@ export interface SwStartDeps {
   now?: () => number;
 }
 
-/** Creates the change and starts its loop; `runFolder` is this project's folder below the data folder. */
+/** Creates the change and starts its loop; `runFolder` holds the runs of this change (core/sw-last-run.ts). */
 export async function startSwChange(
   projectPath: string,
   runFolder: string,
@@ -71,20 +64,38 @@ export async function startSwChange(
   deps: SwStartDeps = {},
 ): Promise<void> {
   const spawn = deps.spawn ?? defaultCliChildSpawn;
-  const stdout = await runSw(
-    projectPath,
-    ["-m", "sw", "--mode", request.mode, "--client", request.client, "start", changeId, swIntent(request)],
-    "start command",
-    spawn,
-    SW_WRITE_TIMEOUT_MS,
-  );
-  const worktree = printedWorktree(stdout) ?? (await swChangeFolder(projectPath, changeId, spawn));
-  const stamp = new Date((deps.now ?? Date.now)()).toISOString().replace(/[:.]/g, "-");
-  const { error } = await (deps.startRun ?? createSwStartRun())({
-    worktree,
-    folder: path.join(runFolder, changeId, stamp),
-    command: process.platform === "win32" ? "python" : "python3",
-    args: ["-m", "sw", "loop", changeId],
-  });
-  if (error) throw new SwRunFailed(`The change "${changeId}" was created, but its run stopped at once: ${error}`);
+  let cutOff = false;
+  const watched: CliChildSpawnFn = async (...args) => {
+    const result = await spawn(...args);
+    cutOff = result.spawnError === "timeout";
+    return result;
+  };
+  try {
+    await runSw(
+      projectPath,
+      ["-m", "sw", "--mode", request.mode, "--client", request.client, "start", changeId, "--", swIntent(request)],
+      "start command",
+      watched,
+      SW_WRITE_TIMEOUT_MS,
+    );
+  } catch (err) {
+    if (!cutOff) throw err;
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new SwStartUnknown(`${reason} It is not known what was recorded; check the change before starting it again.`);
+  }
+  let error: string | null;
+  try {
+    const worktree = await swChangeFolder(projectPath, changeId, spawn);
+    if (worktree === projectPath) throw new Error("Its working copy was not found.");
+    const stamp = new Date((deps.now ?? Date.now)()).toISOString().replace(/[:.]/g, "-");
+    ({ error } = await (deps.startRun ?? createSwStartRun())({
+      worktree,
+      folder: path.join(runFolder, stamp),
+      command: process.platform === "win32" ? "python" : "python3",
+      args: ["-m", "sw", "loop", changeId],
+    }));
+  } catch (err) {
+    error = err instanceof Error ? err.message : String(err);
+  }
+  if (error) throw new SwRunFailed(`The change "${changeId}" was created, but its run stopped at once: ${error}\n${swRunAgain(changeId)}`);
 }

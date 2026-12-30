@@ -8,9 +8,10 @@ const answer = (stdout: string, code = 0) => ({ code, stdout, stderr: "" });
 const change = { schema_version: 1, id: "a-button", intent: "A button", next_step: "plan", reason: null, stop: null, open_decisions: [], delivery: null, unavailable: null };
 
 function setup(over: Partial<SwStartRouterDeps> = {}) {
-  const spawn = vi.fn<CliChildSpawnFn>(async (_c, args) =>
-    args.includes("start") ? answer('{"worktree":"/p/w"}') : answer(JSON.stringify(change)),
-  );
+  const spawn = vi.fn<CliChildSpawnFn>(async (command, args) => {
+    if (command === "git") return answer("worktree /p/w\nbranch refs/heads/change/a-button\n");
+    return args.includes("start") ? answer("{}") : answer(JSON.stringify(change));
+  });
   const add = vi.fn();
   const startRun = vi.fn(async () => ({ error: null as string | null }));
   const app = createSwStartRouter({
@@ -71,5 +72,19 @@ describe("POST .../sw-changes", () => {
     release();
     expect((await first).status).toBe(201);
     expect(startRun).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a start that did not answer", () => {
+  // @covers FR-01.01
+  it("is reported as unknown and the change is shown if it exists", async () => {
+    const spawn = vi.fn<CliChildSpawnFn>(async (_c, args) =>
+      args.includes("start") ? { code: null, stdout: "", stderr: "", spawnError: "timeout" } : answer(JSON.stringify(change)),
+    );
+    const { post, add } = setup({ spawn });
+    const res = await post();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: expect.stringContaining("It is not known what was recorded") });
+    expect(add).toHaveBeenCalled();
   });
 });

@@ -142,4 +142,6 @@ export interface CreateExternalRoutesArgs {
   assistantWizard?: Hono;
   /** assistant-sessions WU 12 — the watched sessions' tasks and transcripts, for the Inbox's "already answered in the terminal". */
   watchedSessions?: WatchedSessions;
+  /** Production only: read the inbox's and board's slow parts right after server start. */
+  primeOnStart?: boolean;
 }

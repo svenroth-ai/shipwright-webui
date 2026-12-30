@@ -1,13 +1,13 @@
 /*
  * The runner that owns nothing: real detached Node processes, a stand-in for `sw loop`.
  */
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { createSwStartRun, lastReason, runEnvironment, SW_RUN_LOG } from "./sw-runner.js";
+import { createSwStartRun, lastReason, runEnvironment, SW_RUN_LOG, SW_RUN_LOG_MAX_BYTES } from "./sw-runner.js";
 
 const root = mkdtempSync(path.join(tmpdir(), "sw-runner-"));
 afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
@@ -61,4 +61,20 @@ describe("what a run is given and said", () => {
     expect(lastReason('{"step":"plan"}\n{"step":"stop","reason":"R"}\n')).toBe("R");
     expect(lastReason("Traceback\nValueError: no\n")).toBe("ValueError: no");
   });
+});
+
+describe("what a run leaves on disk", () => {
+  // @covers FR-01.01
+  it("empties a log that grows past the cap and goes on writing", async () => {
+    const script = `process.stdout.write("x".repeat(400000)); setTimeout(() => console.log("after"), 1800); setTimeout(() => {}, 2200)`;
+    const { folder, done } = run(script, 2_500);
+    await done;
+    // The run is over before the folder is read and removed.
+    while (!existsSync(path.join(folder, "exit.json"))) await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const log = path.join(folder, SW_RUN_LOG);
+    expect(statSync(log).size).toBeLessThan(SW_RUN_LOG_MAX_BYTES);
+    expect(readFileSync(log, "utf-8")).toContain("after");
+    if (process.platform !== "win32") expect([statSync(folder).mode & 0o777, statSync(log).mode & 0o777]).toEqual([0o700, 0o600]);
+  }, 15_000);
 });

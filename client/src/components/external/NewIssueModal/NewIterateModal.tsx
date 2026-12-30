@@ -59,7 +59,7 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
           autonomy={form.autonomy}
           setAutonomy={form.setAutonomy}
           runtime={form.runtime}
-          swChange={form.selectedProject?.settings?.shipwrightVersion === "2.0"}
+          swChange={form.swChange}
         />
       )}
 

@@ -23,6 +23,7 @@ import { useNavigate } from "react-router-dom";
 
 import { useDetailPanel } from "../hooks/useDetailPanel";
 import { useProjects } from "../hooks/useProjects";
+import { SwRefreshingLine } from "../components/common/SwRefreshingLine";
 import { useProjectFilter } from "../hooks/useProjectFilter";
 import { useAllTriageItems } from "../hooks/useTriage";
 import { useTriageSelection } from "../hooks/useTriageDeepLink";
@@ -157,6 +158,7 @@ export default function TriagePage() {
           <div className="inbox-body flex min-h-0 flex-1">
             <div className="inbox-scroll sb-on-dark min-w-0 flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
               <div className="page-container density-surface inbox-column triage-column">
+                <SwRefreshingLine projectId={scopeId} />
                 {projectsLoading ? (
                   <Skeleton rows={4} label="Loading triage" testId="triage-skeleton" />
                 ) : realProjects.length === 0 ? (

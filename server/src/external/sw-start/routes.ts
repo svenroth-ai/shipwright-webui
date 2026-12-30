@@ -4,8 +4,6 @@
  * The change that was started is read on its own and put into the project's
  * snapshot, so its card and task page exist when the answer arrives.
  */
-import path from "node:path";
-
 import { Hono } from "hono";
 
 import { getConfig } from "../../config.js";
@@ -13,8 +11,10 @@ import { hasSwEntry } from "../../core/shipwright-version.js";
 import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
 import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { parseSwChange } from "../../core/sw-change-reader.js";
-import { parseSwStartRequest, startSwChange, swChangeId, SwRunFailed, type SwStartDeps } from "../../core/sw-start.js";
-import { getSharedSwStatusReader, runSw, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder } from "../../core/sw-status-reader.js";
+import { swRunFolder } from "../../core/sw-last-run.js";
+import { parseSwStartRequest, startSwChange, swChangeId, SwRunFailed, SwStartUnknown, type SwStartDeps } from "../../core/sw-start.js";
+import { checkSwStatus } from "../../core/sw-status-parse.js";
+import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwStatusAdder } from "../../core/sw-status-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 
 export interface SwStartRouterDeps extends SwStartDeps {
@@ -44,17 +44,19 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
       const data = deps.dataDir ?? getConfig().registryDir;
       let failure: string | null = null;
       try {
-        await startSwChange(project.path, path.join(data, "sw-runs", path.basename(project.id)), changeId, request, deps);
+        await startSwChange(project.path, swRunFolder(data, project.id, changeId), changeId, request, deps);
       } catch (err) {
         const error = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
-        if (!(err instanceof SwRunFailed)) return c.json({ error }, 409);
+        if (!(err instanceof SwRunFailed || err instanceof SwStartUnknown)) return c.json({ error }, 409);
         failure = error;
       }
-      // The change exists from here on, whatever its run does.
+      // The change exists from here on (or may, after a cut-off start), whatever its run does.
       try {
         const spawn = deps.spawn ?? defaultCliChildSpawn;
         const stdout = await runSw(project.path, ["-m", "sw", "status", changeId, "--json"], "status command", spawn, SW_STATUS_TIMEOUT_MS);
-        (deps.adder ?? getSharedSwStatusReader()).add(project.path, parseSwChange(stdout, changeId) as unknown as SwChange);
+        // The single change passes the same field checks as the list before it enters the snapshot.
+        const status = checkSwStatus({ schema_version: SW_STATUS_SCHEMA_VERSION, changes: [parseSwChange(stdout, changeId)] });
+        (deps.adder ?? getSharedSwStatusReader()).add(project.path, status.changes[0]);
       } catch {
         // The next full read shows it.
       }

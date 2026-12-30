@@ -142,10 +142,11 @@ export class SessionWatcher {
    * Returns a Map keyed by LOWERCASE uuid. UUIDs with no matching file
    * on disk are simply absent from the result (same as `findByUuid`
    * returning null). An empty input set short-circuits with no walk.
+   * `unread` hears every path that could not be read (anything but ENOENT):
+   * what lies there is unknown, not absent.
    */
-  async findManyByUuid(
-    uuids: Set<string>,
-  ): Promise<Map<string, JsonlLocation>> {
+  async findManyByUuid(uuids: Set<string>, unread?: (p: string) => void): Promise<Map<string, JsonlLocation>> {
+    const failed = (p: string, err: unknown) => void ((err as NodeJS.ErrnoException)?.code !== "ENOENT" && unread?.(p));
     const out = new Map<string, JsonlLocation>();
     // `<uuid>.jsonl` (lowercase) -> uuid (lowercase)
     const wanted = new Map<string, string>();
@@ -158,7 +159,8 @@ export class SessionWatcher {
     let subs: string[];
     try {
       subs = await this.deps.readdir(this.deps.projectsDir);
-    } catch {
+    } catch (err) {
+      failed(this.deps.projectsDir, err);
       return out;
     }
     for (const sub of subs) {
@@ -167,13 +169,15 @@ export class SessionWatcher {
       try {
         const s = await this.deps.stat(subPath);
         if (!s.isDirectory()) continue;
-      } catch {
+      } catch (err) {
+        failed(subPath, err);
         continue;
       }
       let files: string[];
       try {
         files = await this.deps.readdir(subPath);
-      } catch {
+      } catch (err) {
+        failed(subPath, err);
         continue;
       }
       for (const f of files) {
@@ -188,8 +192,8 @@ export class SessionWatcher {
             mtimeMs: fst.mtimeMs,
             sizeBytes: fst.size,
           });
-        } catch {
-          /* unreadable — leave absent, mirrors findByUuid's null path */
+        } catch (err) {
+          failed(fp, err); // left absent, mirrors findByUuid's null path
         }
       }
     }

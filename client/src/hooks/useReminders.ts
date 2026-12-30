@@ -8,7 +8,8 @@
  * whose answer is a problem state contributes nothing to the number, and the
  * Inbox page shows the problem itself (never as "nothing due").
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import {
   fetchRemindersDue,
@@ -26,15 +27,28 @@ export const REMINDERS_KEY = ["reminders-due"] as const;
 /** Due reminders change by the day, not by the second; a focus refetch covers the rest. */
 const POLL_MS = 120_000;
 
+/** Clients whose next read was asked for by the operator ("Try again", "Check again"). */
+const freshNext = new WeakSet<QueryClient>();
+
 export function useRemindersDue() {
+  const qc = useQueryClient();
   return useQuery<RemindersDueResponse>({
     queryKey: REMINDERS_KEY,
-    queryFn: fetchRemindersDue,
+    queryFn: () => fetchRemindersDue(freshNext.delete(qc)),
     refetchInterval: POLL_MS,
     refetchIntervalInBackground: false,
     staleTime: 60_000, // a tab refocus must not start a burst of tool runs (writes invalidate explicitly)
     retry: false,
   });
+}
+
+/** Ask again, past a failure the server still holds; the polls stay as they are. */
+export function useRemindersRecheck(): () => Promise<void> {
+  const qc = useQueryClient();
+  return useCallback(() => {
+    freshNext.add(qc);
+    return qc.refetchQueries({ queryKey: REMINDERS_KEY });
+  }, [qc]);
 }
 
 /** Items the operator has to look at: due reminders + expired parked triage. */

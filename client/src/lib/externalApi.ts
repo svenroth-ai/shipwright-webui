@@ -817,7 +817,7 @@ export function fileUrl(projectId: string, path: string): string {
 export async function fetchFileText(
   projectId: string,
   path: string,
-): Promise<{ text: string; size: number }> {
+): Promise<TextFile> {
   return fetchTextFile(fileUrl(projectId, path));
 }
 
@@ -826,7 +826,7 @@ export async function fetchFileText(
 // -----------------------------------------------------------------------------
 
 import type { RunConfigResponse } from "./run-config-v2";
-import { fetchTextFile } from "./fetchTextFile";
+import { fetchTextFile, type TextFile } from "./fetchTextFile";
 
 /**
  * GET /api/external/projects/:projectId/run-config

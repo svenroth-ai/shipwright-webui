@@ -6,28 +6,36 @@
  * launcher starts the runner detached and exits, so a process-tree kill of the
  * server cannot reach it (as pty-host/host-main.ts does). The runner writes the
  * output of the loop and, at its end, `exit.json` into one folder below the
- * server's data folder; nothing is written into the project.
+ * server's data folder; nothing is written into the project. Folders and files
+ * are the owner's only (0700/0600), and the log is emptied when it grows past
+ * 256 KB, as the terminal host's host.log is.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { buildSpawnEnv } from "../terminal/spawn-env.js";
+import { swRunOutcome } from "./sw-last-run.js";
 
 export const SW_RUN_LOG = "output.log";
 export const SW_RUN_EXIT = "exit.json";
 /** How long a new run is watched before it counts as started. */
 export const SW_RUN_SETTLE_MS = 3_000;
+export const SW_RUN_LOG_MAX_BYTES = 256 * 1024;
 const MAX_REASON = 500;
 /** Loop exits that are not a failure to start: delivered, review pending, one step finished. */
-const ORDERLY_EXITS = [0, 3, 4];
+export const ORDERLY_EXITS = [0, 3, 4];
 
 const RUNNER = `
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const [dir, cwd, command, ...args] = process.argv.slice(1);
-const log = fs.openSync(dir + "/${SW_RUN_LOG}", "a");
-const end = (result) => fs.writeFileSync(dir + "/${SW_RUN_EXIT}", JSON.stringify({ ...result, endedAt: new Date().toISOString() }));
+const file = dir + "/${SW_RUN_LOG}";
+const log = fs.openSync(file, "a", 0o600);
+// The loop appends on its own handle; after the file is emptied it goes on at the new end.
+const cap = () => { try { if (fs.statSync(file).size > ${SW_RUN_LOG_MAX_BYTES}) fs.truncateSync(file, 0); } catch {} };
+setInterval(cap, 1000).unref();
+const end = (result) => fs.writeFileSync(dir + "/${SW_RUN_EXIT}", JSON.stringify({ ...result, endedAt: new Date().toISOString() }), { mode: 0o600 });
 const child = spawn(command, args, { cwd, stdio: ["ignore", log, log], windowsHide: true });
 child.on("error", (error) => end({ code: null, error: error.message }));
 child.on("exit", (code) => end({ code }));
@@ -72,24 +80,11 @@ export function lastReason(output: string): string {
   return last.slice(0, MAX_REASON);
 }
 
-function outcome(folder: string): { error: string | null } | null {
-  let ended: { code?: number | null; error?: string };
-  try {
-    ended = JSON.parse(readFileSync(path.join(folder, SW_RUN_EXIT), "utf-8")) as typeof ended;
-  } catch {
-    return null; // still running, or the file is just being written
-  }
-  if (typeof ended.code === "number" && ORDERLY_EXITS.includes(ended.code)) return { error: null };
-  const log = path.join(folder, SW_RUN_LOG);
-  const reason = ended.error ?? (existsSync(log) ? lastReason(readFileSync(log, "utf-8")) : "");
-  return { error: reason || `The run ended with exit code ${String(ended.code)}.` };
-}
-
 export function createSwStartRun(opts: { settleMs?: number; pollMs?: number; env?: NodeJS.ProcessEnv } = {}): SwStartRun {
   const settleMs = opts.settleMs ?? SW_RUN_SETTLE_MS;
   const pollMs = opts.pollMs ?? 100;
   return async ({ worktree, folder, command, args }) => {
-    mkdirSync(folder, { recursive: true });
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
     const launcher = spawn(process.execPath, ["-e", LAUNCHER, "--", RUNNER, folder, worktree, command, ...args], {
       env: runEnvironment(opts.env ?? process.env),
       detached: true,
@@ -102,8 +97,8 @@ export function createSwStartRun(opts: { settleMs?: number; pollMs?: number; env
     const until = Date.now() + settleMs;
     for (;;) {
       if (failed) return { error: failed };
-      const ended = outcome(folder);
-      if (ended) return ended;
+      const ended = swRunOutcome(folder);
+      if (ended) return { error: ended.error };
       if (Date.now() >= until) break;
       await new Promise((resolve) => setTimeout(resolve, pollMs));
     }

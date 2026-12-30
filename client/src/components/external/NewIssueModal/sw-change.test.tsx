@@ -11,7 +11,7 @@ afterEach(() => {
 
 const SW_PROJECT = { id: "p1", name: "two", path: "/two", settings: { shipwrightVersion: "2.0" } };
 
-function open(post: (url: string, body: string) => Response) {
+function open(post: (url: string, body: string) => Response, action: typeof ITERATE_ACTION = ITERATE_ACTION) {
   const base = makeFetchMock({});
   const calls: string[] = [];
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -20,7 +20,7 @@ function open(post: (url: string, body: string) => Response) {
     if (url.includes("/sw-changes")) return post(url, String(init?.body));
     return base(input as never, init as never);
   }) as unknown as typeof fetch;
-  renderModal({ action: ITERATE_ACTION, onToast: () => {}, projectsOverride: [SW_PROJECT], scopedProjectId: "p1" } as never);
+  renderModal({ action, onToast: () => {}, projectsOverride: [SW_PROJECT], scopedProjectId: "p1" } as never);
   return calls;
 }
 
@@ -45,7 +45,7 @@ describe("New change on 2.0", () => {
     expect(screen.queryByText("More options")).toBeNull();
     await launch();
     await waitFor(() => expect(sent).toBeTruthy());
-    expect(JSON.parse(sent)).toEqual({ title: "A button", description: "", client: "claude", mode: "guided" });
+    expect(JSON.parse(sent)).toEqual({ title: "A button", description: "", client: "claude", mode: "autonomous" });
     expect(calls).toEqual(["/api/external/projects/p1/sw-changes"]);
   });
 
@@ -54,5 +54,35 @@ describe("New change on 2.0", () => {
     open(() => new Response(JSON.stringify({ error: "Commit pending changes" }), { status: 409 }));
     await launch();
     expect((await screen.findByTestId("new-issue-error")).textContent).toContain("Commit pending changes");
+  });
+});
+
+describe("what a 2.0 dialog asks for", () => {
+  // @covers FR-01.01
+  it("sends guided once the user chooses it", async () => {
+    let sent = "";
+    open((_url, body) => {
+      sent = body;
+      return new Response(JSON.stringify({ error: "no" }), { status: 409 });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("radio", { name: /guided/i }));
+    });
+    await launch();
+    await waitFor(() => expect(sent).toBeTruthy());
+    expect(JSON.parse(sent).mode).toBe("guided");
+  });
+
+  // @covers FR-01.01
+  it("neither shows nor requires the action's own parameters", async () => {
+    let sent = "";
+    const required = { ...ITERATE_ACTION, parameters: [{ name: "ticket", label: "Ticket number", type: "string" as const, required: true }] };
+    open((_url, body) => {
+      sent = body;
+      return new Response(JSON.stringify({ error: "no" }), { status: 409 });
+    }, required as never);
+    expect(screen.queryByText("Ticket number")).toBeNull();
+    await launch();
+    await waitFor(() => expect(sent).toBeTruthy());
   });
 });
