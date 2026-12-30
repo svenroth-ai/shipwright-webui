@@ -25,13 +25,38 @@ async function fixture(){
   return {app,dir,put,post,local,openai};
 }
 describe("dictation",()=>{
+  it("shares readiness reads, keeps them out of active inference and distinguishes busy from stale",async()=>{
+    const {app,put,local,post}=await fixture();
+    await put(enabled);
+    local.issue.mockClear();
+    let finish!:()=>void;
+    local.transcribe.mockImplementationOnce(()=>new Promise<string>(resolve=>{finish=()=>resolve("done");}));
+    const recording=post();
+    await vi.waitFor(()=>expect(local.transcribe).toHaveBeenCalledOnce());
+    const read=app.request(prefs);
+    expect((await post()).status).toBe(429);
+    expect(local.issue).toHaveBeenCalledOnce();
+    let ready!:()=>void;
+    local.issue.mockImplementationOnce(()=>new Promise<null>(resolve=>{ready=()=>resolve(null);}));
+    finish();
+    expect((await recording).status).toBe(200);
+    await vi.waitFor(()=>expect(local.issue).toHaveBeenCalledTimes(2));
+    const second=app.request(prefs);
+    expect((await put(enabled)).status).toBe(429);
+    expect((await app.request("/api/dictation/compare",{method:"POST"})).status).toBe(429);
+    ready();
+    for(const result of await Promise.all([read,second])) expect(await result.json()).toMatchObject({data:{ready:true}});
+    expect(local.issue).toHaveBeenCalledTimes(2);
+    expect((await post("stale")).status).toBe(409);
+    expect((await post()).status).toBe(200);
+  });
   it("removes the server key and gates preference reads and recordings",async()=>{
     const {dir}=await fixture();
     const app=new Hono();
     const env={SHIPWRIGHT_DICTATION_OPENAI_KEY:"test-only"};
     prepareDictation(env)(app,dir,{isAllowed:()=>false} as never);
     expect(env).toEqual({});
-    for(const [path,method] of [[prefs,"GET"],[prefs,"PUT"],["/api/dictation","POST"]]){
+    for(const [path,method] of [[prefs,"GET"],[prefs,"PUT"],["/api/dictation","POST"],["/api/dictation/compare","POST"]]){
       expect((await app.request(path,{method})).status).toBe(403);
     }
     const read=await app.request(prefs,{headers:{"Sec-Fetch-Site":"same-origin"}});
@@ -115,6 +140,46 @@ describe("dictation",()=>{
     run.mockRejectedValueOnce(Error("still unavailable"));
     expect(await provider.issue({...enabled,model:"small"})).toContain("cuda");
   });
+  it("compares the same recording locally with saved language and spelling but no editor or write",async()=>{
+    const {app,dir,local,openai,put}=await fixture();
+    const s={...enabled,mode:"professional" as const,outputLanguage:"de-CH" as const};
+    const compare=(model:string,token=revision(s))=>app.request("/api/dictation/compare",{method:"POST",
+      headers:{"content-type":"audio/wav","x-dictation-model":model,"x-dictation-revision":token},body:"fixture"});
+    expect((await compare("turbo")).status).toBe(409);
+    await put(s);
+    expect((await compare("turbo","old")).status).toBe(409);
+    expect((await compare("custom/path")).status).toBe(400);
+    for(const model of ["turbo","parakeet-tdt-0.6b-v3","qwen3-asr-1.7b"]){
+      expect(settingsOf({...s,model})).toBeTruthy();
+      expect(await (await compare(model)).json()).toEqual({data:{text:"Grösse",warm:false,model,elapsedMs:expect.any(Number)}});
+      expect(local.transcribe).toHaveBeenLastCalledWith({...s,model,mode:"verbatim"},Buffer.from("fixture"),"wav",expect.anything());
+    }
+    expect(JSON.parse(await readFile(join(dir,"dictation.json"),"utf8"))).toEqual(s);
+    const cloud={...s,provider:"openai" as const};
+    await put(cloud);
+    expect((await compare("turbo",revision(cloud))).status).toBe(400);
+    expect(openai.transcribe).not.toHaveBeenCalled();
+    expect(local.transcribe).toHaveBeenCalledTimes(3);
+  });
+
+  it("uses a distinct ASR runtime, avoids repeated readiness inference and keeps editing separate",async()=>{
+    const env={SHIPWRIGHT_DICTATION_PYTHON:resolve("python"),SHIPWRIGHT_DICTATION_DEVICE:"cuda",
+      SHIPWRIGHT_DICTATION_ASR_ROOT:resolve("speech"),SHIPWRIGHT_DICTATION_EDITOR:resolve("editor.gguf")};
+    const run=vi.fn(async()=>"test");
+    const provider=localProvider(env,run);
+    const s={...enabled,model:"qwen3-asr-1.7b" as const,outputLanguage:"en" as const};
+    expect(provider.localModels?.().map(m=>m.installed)).toEqual([false,true,true]);
+    expect(await provider.issue(s)).toBeNull();
+    expect(await provider.issue(s)).toBeNull();
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(run).toHaveBeenNthCalledWith(1,expect.stringContaining("venv"),expect.objectContaining({engine:"qwen",probe:true}),expect.anything(),expect.anything());
+    await provider.transcribe(s,Buffer.from("clip"),"mp4",AbortSignal.timeout(500));
+    expect(run).toHaveBeenLastCalledWith(env.SHIPWRIGHT_DICTATION_PYTHON,expect.objectContaining({engine:"editor",probe:false}),Buffer.from("test"),expect.anything());
+    provider.release?.();
+    expect(await provider.issue({...s,model:"parakeet-tdt-0.6b-v3",outputLanguage:"de"})).toBeNull();
+    expect(run).toHaveBeenLastCalledWith(expect.stringContaining("venv"),expect.objectContaining({engine:"parakeet"}),expect.anything(),expect.anything());
+  });
+
   it("uses the fixed OpenAI transcription route, separate editing and no retries",async()=>{
     const request=vi.fn<typeof fetch>();
     const signal=new AbortController().signal;

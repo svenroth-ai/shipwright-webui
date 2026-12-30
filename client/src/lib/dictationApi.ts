@@ -1,9 +1,33 @@
 import { useEffect, useSyncExternalStore } from "react";
 
+export const WHISPER_MODELS = ["tiny", "base", "small", "medium", "large-v3", "turbo"] as const;
+export const COMPARISON_MODELS = ["turbo", "parakeet-tdt-0.6b-v3", "qwen3-asr-1.7b"] as const;
+export type ComparisonModel = typeof COMPARISON_MODELS[number];
+export type LocalDictationModel = typeof WHISPER_MODELS[number] | ComparisonModel;
+export const dictationModelLabel = (model: LocalDictationModel): string => {
+  switch (model) {
+    case "turbo": return "Whisper Turbo";
+    case "parakeet-tdt-0.6b-v3": return "NVIDIA Parakeet TDT 0.6B V3";
+    case "qwen3-asr-1.7b": return "Qwen3-ASR 1.7B";
+    default: return "Whisper " + model;
+  }
+};
+export interface LocalModelReadiness {
+  model: LocalDictationModel;
+  installed: boolean;
+  issue: string | null;
+}
+export interface ComparisonResult {
+  model: ComparisonModel;
+  text: string;
+  elapsedMs: number;
+  warm: boolean;
+}
+
 export interface DictationSettings {
   enabled: boolean;
   provider: "local" | "openai";
-  model: "tiny" | "base" | "small" | "medium" | "large-v3" | "turbo";
+  model: LocalDictationModel;
   inputLanguage: "de" | "en";
   outputLanguage: "de" | "de-CH" | "en";
   mode: "verbatim" | "clean" | "professional" | "custom";
@@ -16,6 +40,7 @@ export interface DictationView {
   ready: boolean;
   issue: string | null;
   revision: string;
+  localModels?: LocalModelReadiness[];
 }
 const endpoint = "/api/settings/dictation";
 let current: DictationView | null = null;
@@ -120,4 +145,37 @@ export async function transcribeDictation(clip: Blob, revision: string, signal: 
   });
   if (response.status === 409) void refreshDictation().catch(() => undefined);
   return (await readResponse<{ text: string }>(response)).text;
+}
+
+export class DictationComparisonError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
+export async function compareDictation(clip: Blob, revision: string, model: ComparisonModel, signal: AbortSignal): Promise<ComparisonResult> {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (signal.aborted) cancel();
+  signal.addEventListener("abort", cancel, { once: true });
+  const timer = setTimeout(cancel, 200_000);
+  try {
+    const response = await fetch("/api/dictation/compare", {
+      method: "POST", body: clip, signal: controller.signal,
+      headers: { "Content-Type": clip.type, "X-Dictation-Revision": revision, "X-Dictation-Model": model },
+    });
+    if (response.status === 409) void refreshDictation().catch(() => undefined);
+    let result: ComparisonResult;
+    try { result = await readResponse<ComparisonResult>(response); }
+    catch (error) {
+      throw new DictationComparisonError(error instanceof Error ? error.message : "Comparison failed.", response.status);
+    }
+    if (result.model !== model || typeof result.text !== "string" || !Number.isFinite(result.elapsedMs) || result.elapsedMs < 0 || typeof result.warm !== "boolean")
+      throw new Error("The model returned an invalid comparison result.");
+    return result;
+  } catch (error) {
+    if (controller.signal.aborted && !signal.aborted) throw new Error("The model took too long. Try a shorter recording.");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  }
 }

@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { open, writeFile, lstat, mkdir, rename, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { join } from "node:path";
-import { defaults, finishText, revision, settingsOf, type DictationSettings, type SpeechProvider } from "../core/dictation.js";
+import { comparisonModels, defaults, finishText, revision, settingsOf, type DictationSettings, type SpeechProvider } from "../core/dictation.js";
 import { localProvider } from "../core/dictation-local.js";
 import { cloudProvider } from "../core/dictation-cloud.js";
 import { writeTextAtomic } from "../core/atomic-text-write.js";
@@ -17,6 +17,7 @@ export function prepareDictation(env: NodeJS.ProcessEnv) {
     const guard = createOperatorRouteGuard({policy,audit:sharedOperatorRouteAudit(directory)});
     app.use(settingsPath,guard);
     app.use("/api/dictation",guard);
+    app.use("/api/dictation/compare",guard);
     app.route("/",createDictationRoutes(directory,{local:localProvider(env),openai}));
   };
 }
@@ -53,7 +54,14 @@ export function createDictationRoutes(directory:string, providers:Record<"local"
 }) {
   const app=new Hono();
   const path=join(directory,"dictation.json");
-  let busy=false;
+  // Share reads and serialize probes with writes. Never queue microphone data.
+  let writing: Promise<void> | undefined;
+  let reading: Promise<Awaited<ReturnType<typeof view>>> | undefined;
+  function beginWrite() {
+    let release!: () => void;
+    writing = new Promise<void>(resolve => { release = resolve; });
+    return () => { writing = undefined; release(); };
+  }
   async function load() {
     // Open first, validate the descriptor and its current name, then read only the bounded snapshot.
     const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)).catch(async (error: NodeJS.ErrnoException) => {
@@ -89,19 +97,23 @@ export function createDictationRoutes(directory:string, providers:Record<"local"
     }
   }
   async function view(settings:DictationSettings) {
-    if (!settings.enabled) return {data:{settings,ready:false,issue:null,revision:revision(settings)}};
-    const issue=await providers[settings.provider].issue(settings);
-    return {data:{settings,ready:!issue,issue,revision:revision(settings)}};
+    const localModels=providers.local.localModels?.();
+    const issue=settings.enabled ? await providers[settings.provider].issue(settings) : null;
+    return {data:{settings,ready:settings.enabled && !issue,issue,revision:revision(settings),localModels}};
   }
   app.get(settingsPath,async c=>{
     c.header("Cache-Control","no-store");
-    try {return c.json(await view(await load()));}
+    try {
+      while (writing) await writing;
+      reading ??= load().then(view).finally(() => { reading = undefined; });
+      return c.json(await reading);
+    }
     catch {return c.json({error:"Cannot read dictation settings."},503);}
   });
   app.put(settingsPath,async c=>{
     c.header("Cache-Control","no-store");
-    if(busy) return c.json({error:"Wait for dictation to finish."},409);
-    busy=true;
+    if(writing || reading) return c.json({error:"Wait for dictation to finish and retry."},429);
+    const release = beginWrite();
     try {
       const bytes=await body(c,settingsLimit);
       if(!bytes) return c.json({error:"Settings are too large."},413);
@@ -111,32 +123,46 @@ export function createDictationRoutes(directory:string, providers:Record<"local"
       await writeTextAtomic(path,JSON.stringify(settings),{
         writeFile:(p,data)=>writeFile(p,data,{mode:0o600,flag:"wx"}),rename,unlink,
       });
+      if(!settings.enabled || settings.provider!=="local") providers.local.release?.();
       return c.json(await view(settings));
     } catch {return c.json({error:"Cannot save dictation settings."},400);}
-    finally {busy=false;}
+    finally {release();}
   });
-  app.post("/api/dictation",async c=>{
+  async function transcribe(c:Context,compare:boolean) {
     c.header("Cache-Control","no-store");
-    if(busy) return c.json({error:"Dictation is busy."},409);
-    busy=true;
+    if(writing || reading) return c.json({error:"Wait for dictation to finish and retry."},429);
+    const release = beginWrite();
     try {
       const settings=await load();
       const token=c.req.header("x-dictation-revision");
       if(!settings.enabled || token!==revision(settings)) return c.json({error:"Refresh dictation settings before recording."},409);
+      const model=comparisonModels.find(id=>id===c.req.header("x-dictation-model"));
+      if(compare && (settings.provider!=="local" || !model))
+        return c.json({error:"Choose an available local comparison model."},400);
       const format=/^audio\/(webm|ogg|mp4|wav)(?:;|$)/i.exec(c.req.header("content-type")??"")?.[1]?.toLowerCase();
       if(!format) return c.json({error:"Unsupported recording format."},415);
       const audio=await body(c,audioLimit);
       if(!audio?.length) return c.json({error:"Record up to 20 MiB of audio."},413);
       const provider=providers[settings.provider];
-      const issue=await provider.issue(settings);
+      // Compare raw recognition, without rewriting or translating any candidate.
+      const selected:DictationSettings=compare && model ? {
+        ...settings,model,mode:"verbatim",instructions:"",
+        outputLanguage:settings.inputLanguage==="de" && settings.outputLanguage==="de-CH" ? "de-CH" : settings.inputLanguage,
+      } : settings;
+      const issue=compare ? provider.localModels?.().find(m=>m.model===model)?.issue : await provider.issue(settings);
       if(issue) return c.json({error:issue},503);
       if(token!==revision(await load())) return c.json({error:"Refresh dictation settings."},409);
-      const signal=AbortSignal.any([c.req.raw.signal,AbortSignal.timeout(120000)]);
-      const text=finishText(settings,await provider.transcribe(settings,audio,format,signal));
+      const signal=AbortSignal.any([c.req.raw.signal,AbortSignal.timeout(compare ? 180000 : 120000)]);
+      const warm=provider.warm?.(selected.model) ?? false;
+      const start=performance.now();
+      const text=finishText(selected,await provider.transcribe(selected,audio,format,signal));
       if(!text) return c.json({error:"No speech detected."},422);
+      if(compare) return c.json({data:{text,model,warm,elapsedMs:Math.round(performance.now()-start)}});
       return c.json({data:{text}});
     } catch {return c.json({error:"Dictation failed. Check the recording and provider settings."},502);}
-    finally {busy=false;}
-  });
+    finally {release();}
+  }
+  app.post("/api/dictation",c=>transcribe(c,false));
+  app.post("/api/dictation/compare",c=>transcribe(c,true));
   return app;
 }
