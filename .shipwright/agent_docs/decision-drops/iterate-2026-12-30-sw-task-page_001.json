@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-30-sw-task-page",
+  "date": "2026-12-30",
+  "section": "FR-01.66",
+  "title": "A 2.0 change opens the existing task page read-only",
+  "context": "Stage 4: the owner follows Shipwright 2.0 changes in the WebUI; its board cards had no page.",
+  "decision": "The task page shows a 2.0 change with Mission and Info alone, fed by python -m sw status <id> and the document command; every write to its task routes is refused.",
+  "consequences": "A second cache per change beside the board snapshot; the Inbox answer expires it.",
+  "rationale": "",
+  "rejected": "A separate 2.0 page; reading 2.0 files in the WebUI.",
+  "commit": "",
+  "architecture_impact": "data-flow",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}
