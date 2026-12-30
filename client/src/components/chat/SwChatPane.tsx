@@ -34,7 +34,7 @@ interface Props {
 
 export function SwChatPane({ taskId, active, appearance }: Props) {
   const client = useExternalTask(taskId).data?.runtime === "codex" ? "Codex" : "Claude";
-  const frame = useQuery({ queryKey: swChatKey(taskId), queryFn: () => fetchSwChatFrame(taskId), refetchInterval: active ? POLL_MS : false });
+  const frame = useQuery({ queryKey: swChatKey(taskId), queryFn: () => fetchSwChatFrame(taskId), refetchInterval: active ? (query) => (query.state.data?.pending ? 1_000 : POLL_MS) : false });
   const previews = useImagePreviews(taskId);
   // "Not read yet" answers with nothing while a change is re-read: the cards, and what is typed in them, stay.
   const last = useRef(frame.data);

@@ -1,6 +1,10 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { createSwChangeReader, parseSwChange, SW_CHANGE_DELIVERED_PAUSE_MS } from "./sw-change-reader.js";
+import { createSwKeptStore } from "./sw-kept-store.js";
 
 const output = (extra: object = {}) => JSON.stringify({ schema_version: 1, id: "one", ...extra });
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -61,5 +65,26 @@ describe("expire", () => {
     await Promise.resolve();
     expect(reader.read("p", "one").change).toBeNull();
     expect(done).toHaveLength(2);
+  });
+});
+
+// @covers FR-01.01
+describe("the change kept across restarts", () => {
+  it("serves it at once after a restart, says so, and forgets it with the project", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "sw-kept-changes-"));
+    const first = createSwChangeReader({ run: async () => output(), store: createSwKeptStore(dir) });
+    first.read("/p", "one");
+    await vi.waitFor(async () => expect(createSwKeptStore(dir).load("/p", ["status", "one", "--json"])).not.toBeNull());
+
+    const restarted = createSwChangeReader({ run: () => new Promise<string>(() => {}), store: createSwKeptStore(dir) });
+    expect(restarted.read("/p", "one").change?.id).toBe("one");
+    expect(restarted.kept("/p", "one")).toBe(true);
+    // Written over: what was kept is not shown again.
+    restarted.expire("/p", "one");
+    expect(restarted.peek("/p", "one")).toBeNull();
+
+    restarted.forget("/p");
+    await vi.waitFor(() => expect(createSwKeptStore(dir).load("/p", ["status", "one", "--json"])).toBeNull());
+    rmSync(dir, { recursive: true, force: true });
   });
 });

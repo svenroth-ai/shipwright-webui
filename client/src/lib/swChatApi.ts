@@ -13,6 +13,8 @@ export interface SwChatFrame {
   /** The step a run works on now. */
   working?: string;
   entries: SwQuestionInboxItem[];
+  /** The change is not read yet. */
+  pending?: boolean;
 }
 
 export const swChatKey = (taskId: string) => ["sw-chat", taskId] as const;

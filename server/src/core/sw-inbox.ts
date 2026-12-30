@@ -7,6 +7,7 @@
  */
 import { createHash } from "node:crypto";
 
+import { swFailureSentence, swIsResuming } from "./sw-late-failures.js";
 import { isSwProject, readSwSnapshot, type SwProject } from "./sw-board.js";
 import type { SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
 
@@ -74,6 +75,7 @@ export function swStopResume(card: Record<string, unknown>): Extract<SwInboxActi
 
 /** The row of a stopped change. `decision` answers it with a decision; every other kind says why it waits. */
 function stopEntry(projectId: string, changeId: string, card: Record<string, unknown>): SwInboxEntry | null {
+  if (swIsResuming(projectId, changeId)) return null;
   const question = text(card.question) ?? `${changeId}: stopped`;
   const decision = obj(card.decision);
   const answered = card.answer_kind === "decision" && decision !== null;
@@ -90,7 +92,9 @@ function stopEntry(projectId: string, changeId: string, card: Record<string, unk
   const stop = !answered ? "other" : decision.type === "product" ? "product" : "decision";
   const asks = swStopDecision(card);
   const action: SwInboxAction | null = asks ? { type: "answer", decisionId: asks.id, question: asks.question } : swStopResume(card);
-  return { ...entry(projectId, `stop:${changeId}`, changeId, question, body), stop, ...(action ? { action } : {}) };
+  const failed = swFailureSentence(projectId, changeId, question);
+  const row = entry(projectId, `stop:${changeId}`, changeId, question, blocks([body, failed]));
+  return { ...row, stop, ...(action ? { action } : {}) };
 }
 
 export function swProjectQuestions(projectId: string, snapshot: SwSnapshot): SwInboxEntry[] {
@@ -144,12 +148,13 @@ interface Deps {
 }
 
 /** The questions of every 2.0 project; one unreadable project never fails the others. */
-export function swInboxEntries(deps: Deps, reader: SwStatusReader): SwInboxEntry[] {
+/** `open`: the Inbox page is showing, so the status is read as often as for the board. */
+export function swInboxEntries(deps: Deps, reader: SwStatusReader, open = false): SwInboxEntry[] {
   return [...(deps.getKnownProjectIds?.() ?? [])].flatMap((id) => {
     const project = deps.getProjectById?.(id) as SwProject | undefined;
     if (!project || !isSwProject(project)) return [];
     try {
-      return swProjectQuestions(id, readSwSnapshot(project, reader));
+      return swProjectQuestions(id, readSwSnapshot(project, reader, undefined, open));
     } catch {
       return [];
     }

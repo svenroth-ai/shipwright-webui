@@ -4,6 +4,7 @@
  * as 2.0. Leaving 2.0 drops what was kept for the project.
  */
 import { isSwProject, type SwProject } from "./sw-board.js";
+import { getSharedSwChangeReader } from "./sw-change-reader.js";
 import { hasSwEntry } from "./shipwright-version.js";
 import { getSharedSwDocuments } from "./sw-documents.js";
 import { removeOldSwStatusFolder } from "./sw-kept-store.js";
@@ -28,7 +29,7 @@ export function combineSwPrimers(...primers: Array<Partial<SwStatusPrimer> & Pic
 }
 
 export const getSharedSwPrimer = (): SwStatusPrimer =>
-  combineSwPrimers(getSharedSwStatusReader(), getSharedSwDocuments(), getSharedSwTurnReader());
+  combineSwPrimers(getSharedSwStatusReader(), getSharedSwDocuments(), getSharedSwTurnReader(), getSharedSwChangeReader());
 
 export function primeSwStatus(
   projects: SwPrimeProjects,

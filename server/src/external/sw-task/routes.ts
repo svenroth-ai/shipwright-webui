@@ -13,7 +13,7 @@ import { Hono, type Context, type Next } from "hono";
 import { getConfig } from "../../config.js";
 import { swChatFrame } from "../../core/sw-chat.js";
 import { isSwProject, readSwSnapshot, swTaskCards, type SwTaskCard } from "../../core/sw-board.js";
-import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-change-reader.js";
+import { getSharedSwChangeReader, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { swCurrentTask } from "../../core/sw-current-task.js";
 import type { SwDocuments } from "../../core/sw-documents.js";
 import { swStandingRunFailure, swNewestRun, swRunFolder } from "../../core/sw-last-run.js";
@@ -27,6 +27,7 @@ import { getSharedSwStatusReader, type SwStatusReader, type SwStatusRefresher } 
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { CliChildSpawnFn } from "../../core/cli-child-spawn.js";
+import { swBusy, swBusyKey } from "../sw-start/continue-change.js";
 import { createSwStartRouter, type SwStartRouterDeps } from "../sw-start/routes.js";
 
 const SW_UNREAD_MS = 5 * 60_000;
@@ -50,6 +51,8 @@ export interface SwTaskRouterDeps {
   hasEntry?: (projectPath: string) => boolean;
   drafts?: SwStartRouterDeps["drafts"];
   operatorGuard?: SwStartRouterDeps["operatorGuard"];
+  /** The changes being written to; shared with the Inbox answer route. */
+  busy?: Set<string>;
 }
 
 /** `sw:<project>:<change>`; a key starting with ":" is a notice card, not a change. */
@@ -122,7 +125,11 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       // Any read may be the one that shows a remembered stop as over.
       const stopping = snapshot.change ? stops.read(project.path ?? "", snapshot.change, swNewestRun(swRunFolder(dataDir(), project.id, changeId))) : null;
       const current = swCurrentTask(bound, snapshot);
+      // The page says it shows the last known values, as the other 2.0 pages do.
+      if ((deps.changes ?? getSharedSwChangeReader()).kept?.(project.path, changeId)) Object.assign(current, { swKept: true });
       if (stopping) current.swStop = false; // asked once: sw holds after the step it works on
+      // "Resume" was answered and `sw` is at it: the change is not idle and is not resumed twice.
+      if ((deps.busy ?? swBusy).has(swBusyKey(project.path, changeId))) Object.assign(current, { swResume: false, state: "active" });
       return c.json(sub === "" ? { task: current } : { status: "missing", task: current });
     }
     if (sub === "sw-chat") {
@@ -133,7 +140,8 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       const turns = snapshot.change
         ? (deps.turns ?? getSharedSwTurnReader()).read(project.path!, changeId, snapshot.change.run_active === true, snapshot.change.last_activity)
         : undefined;
-      return c.json(swChatFrame(project.id, snapshot, runs, stopping, turns));
+      const frame = swChatFrame(project.id, snapshot, runs, stopping, turns);
+      return c.json(!snapshot.change && !snapshot.error ? { ...frame, pending: true } : frame);
     }
     if (sub === "session-info") return c.json({ status: "missing" });
     if (sub === "answers") return c.json({ answers: [] });
@@ -166,6 +174,12 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
   // "New change": the one write a 2.0 project has here; it is not a task route.
   const { getProjectById, spawn, startRun, refresher, changes } = deps;
   const markUnread = (projectId: string, changeId: string) => void unread.set(`${projectId}:${changeId}`, Date.now() + SW_UNREAD_MS);
-  app.route("/", createSwStartRouter({ getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir, stops, spawn, startRun, refresher, changes, drafts: deps.drafts, operatorGuard: deps.operatorGuard, unread: markUnread }));
+  // What a page shows, held: "Resume" is judged on it without waiting for `sw`.
+  const known = (projectPath: string, changeId: string, fromInbox: boolean): SwChangeDetail | null => {
+    const listed = (deps.status ?? getSharedSwStatusReader()).read(projectPath).status?.changes.find((c) => c.id === changeId);
+    const detail = fromInbox ? null : (deps.changes ?? getSharedSwChangeReader()).peek(projectPath, changeId);
+    return detail ?? (listed as unknown as SwChangeDetail | undefined) ?? null;
+  };
+  app.route("/", createSwStartRouter({ known, busy: deps.busy, getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir, stops, spawn, startRun, refresher, changes, drafts: deps.drafts, operatorGuard: deps.operatorGuard, unread: markUnread }));
   return app;
 }

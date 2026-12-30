@@ -47,7 +47,7 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
   const app = new Hono();
   const running = deps.busy ?? swBusy;
   const stops = deps.stops ?? sharedSwStopRequests;
-  const { readChange, show, readAgain, continueChange } = createSwContinue(deps);
+  const { readChange, show, readAgain, continueChange, refusedNow, continueLater } = createSwContinue(deps);
   const guard: MiddlewareHandler = async (c, next) =>
     deps.operatorGuard ? deps.operatorGuard(c, next) : c.json({ error: "operator_route_unavailable" }, 503);
 
@@ -158,12 +158,24 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
 
     const key = swBusyKey(project.path, changeId);
     if (running.has(key)) return c.json({ error: "This change is already being continued or stopped." }, 409);
+    // Held until `sw` is through, so a second click or another tab starts nothing.
     running.add(key);
+    let later = false;
     try {
+      const now = refusedNow(project.path, changeId, question);
+      if (now?.refused) {
+        void readAgain(project.path, changeId).catch(() => undefined);
+        return c.json({ error: now.refused }, 409);
+      }
+      if (now) {
+        later = true;
+        void continueLater(project, changeId, question, now.standing).finally(() => running.delete(key));
+        return c.json({ changeId });
+      }
       const { error, outcomeUnknown } = await continueChange(project, changeId, { question });
       return error ? c.json({ error, ...(outcomeUnknown ? { outcomeUnknown } : {}) }, 409) : c.json({ changeId });
     } finally {
-      running.delete(key);
+      if (!later) running.delete(key);
     }
   });
 

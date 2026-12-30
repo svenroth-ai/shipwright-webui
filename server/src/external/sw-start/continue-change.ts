@@ -7,9 +7,10 @@
 import { getConfig } from "../../config.js";
 import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
-import { continueSwChange, SwNotContinued, SwResumeUnknown, swWhyNothingStarts } from "../../core/sw-continue.js";
+import { continueSwChange, SwNotContinued, SwResumeUnknown, swWhyNotResumable, swWhyNothingStarts } from "../../core/sw-continue.js";
 import { swStopResume } from "../../core/sw-inbox.js";
 import { swRunFolder } from "../../core/sw-last-run.js";
+import { swForgetFailure, swMarkResuming, swRecordRunFailure, swRememberFailure } from "../../core/sw-late-failures.js";
 import type { SwStartDeps } from "../../core/sw-start.js";
 import { checkSwStatus } from "../../core/sw-status-parse.js";
 import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder, type SwStatusRefresher } from "../../core/sw-status-reader.js";
@@ -21,6 +22,11 @@ export interface SwContinueDeps extends SwStartDeps {
   stops?: SwStopRequests;
   changes?: Pick<SwChangeReader, "expire" | "replace">;
   dataDir?: string;
+  /**
+   * The change as the operator was shown it, without reading: the Inbox shows the project's status, the task
+   * page the change. Null or unwired: nothing is held, and the request is checked against a read it waits for.
+   */
+  known?: (projectPath: string, changeId: string, fromInbox: boolean) => SwChangeDetail | null;
 }
 
 /** The changes a write is running on, as `<project path>\0<change id>`. */
@@ -111,5 +117,33 @@ export function createSwContinue(deps: SwContinueDeps) {
     return failed;
   };
 
-  return { readChange, show, readAgain, continueChange };
+  /** Why "Resume" is refused at once, from what is held; undefined: nothing is held. */
+  const refusedNow = (projectPath: string, changeId: string, question?: string): { refused: string | null; standing: string | null } | undefined => {
+    const held = deps.known?.(projectPath, changeId, question !== undefined);
+    // A listing that does not say whether a run works (an older core) cannot be judged on: read first.
+    if (!held || held.run_active === undefined) return undefined;
+    const standing = held.next_step === "stop" && held.question ? (swStopResume(held.question as Record<string, unknown>)?.question ?? null) : null;
+    return { refused: question !== undefined && standing !== question ? SW_STOP_CHANGED : swWhyNotResumable(held), standing };
+  };
+
+  /** `continueChange` after the request was answered: what fails is recorded for the views. */
+  const continueLater = async (project: { id: string; path: string }, changeId: string, question: string | undefined, standing: string | null): Promise<void> => {
+    const runs = swRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, changeId);
+    const since = Date.now();
+    swForgetFailure(project.id, changeId);
+    swMarkResuming(project.id, changeId, true);
+    let error: string | undefined;
+    try {
+      ({ error } = await continueChange(project, changeId, { question }));
+    } catch (err) {
+      error = swReasonOf(err);
+    }
+    if (error) {
+      swRememberFailure(project.id, changeId, standing, error);
+      swRecordRunFailure(runs, since, error);
+    }
+    swMarkResuming(project.id, changeId, false);
+  };
+
+  return { readChange, show, readAgain, continueChange, refusedNow, continueLater };
 }

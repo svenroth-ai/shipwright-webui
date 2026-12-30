@@ -53,7 +53,7 @@ describe("Start campaign of a 2.0 project", () => {
     expect(request.worktree).toBe("/p");
     expect(request.args).toEqual(["-m", "sw", "campaign", "first", "--client", "codex"]);
     expect(request.folder.replace(/\\/g, "/")).toMatch(/^\/data\/sw-campaign-runs\/p1\/first\//);
-    expect(reader.refresh).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(reader.refresh).toHaveBeenCalledTimes(1));
     expect(reader.refresh.mock.invocationCallOrder[0]).toBeGreaterThan(startRun.mock.invocationCallOrder[0]);
   });
 
@@ -83,9 +83,25 @@ describe("Start campaign of a 2.0 project", () => {
     expect(startRun).not.toHaveBeenCalled();
   });
 
-  it("shows a refusal of sw in its words", async () => {
-    const { post, said } = setup(campaign(), { error: "Campaign first is already running" });
-    expect(await said(await post())).toEqual([409, "Campaign first is already running"]);
+  it("answers before the run has settled, and refuses another tab until it has", async () => {
+    let release = () => {};
+    const { post, said, startRun } = setup(campaign());
+    startRun.mockImplementationOnce(() => new Promise((done) => (release = () => done({ error: null }))));
+    expect((await post()).status).toBe(200);
+    expect(await said(await post())).toEqual([409, "This campaign is already being started."]);
+    release();
+    await vi.waitFor(async () => expect((await post()).status).toBe(200));
+    expect(startRun).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps why a run did not start as the campaign's last run note", async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "sw-campaign-"));
+    const { post } = setup(campaign(), { dataDir, error: "python was not found" });
+    expect((await post()).status).toBe(200);
+    const runs = path.join(dataDir, "sw-campaign-runs", "p1", "first");
+    await vi.waitFor(() => expect(swCampaignLastRun(runs)?.ended?.error).toBe("python was not found"));
+    expect(swCampaignRun(campaign(), "claude", { last: swCampaignLastRun(runs), readAt: READ_AT }).swNote).toBe("The last run stopped: python was not found");
+    rmSync(dataDir, { recursive: true, force: true });
   });
 
   it("starts nothing when what is left stands on a stop or waits for one, and says which", async () => {
@@ -99,10 +115,13 @@ describe("Start campaign of a 2.0 project", () => {
   });
 
   it("releases the campaign when startRun throws", async () => {
-    const { post, startRun } = setup(campaign());
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "sw-campaign-"));
+    const { post, startRun } = setup(campaign(), { dataDir });
     startRun.mockRejectedValueOnce(new Error("invented"));
-    expect((await post()).status).toBe(500);
     expect((await post()).status).toBe(200);
+    await vi.waitFor(() => expect(swCampaignLastRun(path.join(dataDir, "sw-campaign-runs", "p1", "first"))?.ended?.error).toBe("invented"));
+    expect((await post()).status).toBe(200);
+    rmSync(dataDir, { recursive: true, force: true });
   });
 
   it("does not wait for the read, nor fail with it", async () => {

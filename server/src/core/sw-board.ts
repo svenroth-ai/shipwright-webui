@@ -159,6 +159,11 @@ function noticeCard(project: SwProject, key: string, title: string, failed: bool
     taskStateId: failed ? "blocked" : undefined,
   });
 }
+/** Stands until the first read of the project ends; the client asks again soon. */
+const readingCard = (project: SwProject): SwTaskCard & { swPending: true } => ({
+  ...noticeCard(project, "status", "Reading the Shipwright 2.0 status…", false),
+  swPending: true,
+});
 
 export function swTaskCards(
   project: SwProject,
@@ -172,7 +177,7 @@ export function swTaskCards(
       snapshot.error === SW_MISSING_REASON ? SW_MISSING_REASON : `Shipwright 2.0 status could not be read: ${snapshot.error}`;
     notices.push(noticeCard(project, "status", reason, true));
   } else if (!snapshot.status) {
-    notices.push(noticeCard(project, "status", "Reading the Shipwright 2.0 status…", false));
+    notices.push(readingCard(project));
   }
   const status = snapshot.status;
   if (!status) return notices;

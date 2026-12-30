@@ -73,7 +73,9 @@ function triageListQuery(projectId: string | undefined, enabled: boolean, poll =
     enabled: Boolean(projectId) && enabled,
     refetchInterval: poll
       ? (query: { state: { data?: TriageListResponse } }) =>
-          query.state.data?.origin.write?.checking === true ? WRITE_AVAILABILITY_RETRY_MS : POLL_MS
+          query.state.data?.origin.write?.checking === true || query.state.data?.items.some((i) => i.sw === "notice" && !i.detail)
+            ? WRITE_AVAILABILITY_RETRY_MS // also 1 s: a 2.0 project that is not read yet
+            : POLL_MS
       : (false as const),
     refetchIntervalInBackground: false,
   };
