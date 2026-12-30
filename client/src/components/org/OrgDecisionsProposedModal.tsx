@@ -27,7 +27,7 @@
  *     closed, instead of vanishing mid-render.
  */
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, FileQuestion, Inbox, Loader2 } from "lucide-react";
 
@@ -46,10 +46,13 @@ import { useDecisionActions, entryKeys } from "./useDecisionActions";
 interface Props {
   open: boolean;
   learningOnly?: boolean;
+  /** Profile reviews use the same rows and decision actions, scoped to one assistant. */
+  assistantId?: string;
+  inline?: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = false }: Props) {
+export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = false, assistantId, inline = false }: Props) {
   const { data: result, isLoading, error, refetch } = useQuery({
     queryKey: learningOnly ? PENDING_LEARNINGS_KEY : ["org", "decisions-proposed"],
     queryFn: learningOnly ? fetchPendingLearnings : fetchProposedDecisions,
@@ -86,26 +89,18 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
   }, [open]);
   if (baseline.current === null && data !== undefined) baseline.current = new Set(keys);
   const rows = allEntries.map((entry, i) => ({ entry, key: keys[i], status: statusFor(keys[i], entry, digests[i]), appeared: baseline.current !== null && !baseline.current.has(keys[i]) }));
-  const visibleRows = rows.filter((r) => r.status.kind !== "rejected");
+  const visibleRows = rows.filter(r => r.status.kind !== "rejected" && (!assistantId || r.entry.leadId === assistantId));
   const liveDigest = new Map(rows.map((r, i) => [r.key, digests[i]]));
   // A settled entry the server has already dropped from its list (the common case) stays pinned here; one still
   // present with the SAME version is already covered by its live row, so it is excluded to avoid rendering it twice.
-  const settledExtras = Object.values(settled).filter((s) => liveDigest.get(s.key) !== s.digest);
+  const settledExtras = Object.values(settled).filter(s => liveDigest.get(s.key) !== s.digest && (!assistantId || s.entry.leadId === assistantId));
 
+  const [expanded, setExpanded] = useState(false);
+  const shownRows = inline && !expanded ? visibleRows.slice(0, 1) : visibleRows;
   const hasPluginReview = learningOnly && (visibleRows.some(({ entry }) => pluginReviewOf(entry) !== null)
     || settledExtras.some(({ entry }) => pluginReviewOf(entry) !== null));
-  return (
-    <OrgViewerDialog leadwrightForm surfaceClassName="decision-review-surface"
-      open={open}
-      onOpenChange={onOpenChange}
-      testId="org-decisions-proposed-modal"
-      closeTestId="org-decisions-proposed-close"
-      title={hasPluginReview ? "Pending proposals" : learningOnly ? "Pending learnings" : "Pending decisions"}
-      subtitle={hasPluginReview ? "Plugin review requests and learning proposals." : learningOnly ? "Learning proposals for your review." : "Review proposed wording and evidence before deciding."}
-      size="max-h-[80vh] w-[min(900px,92vw,var(--safe-w))]"
-      icon={<Inbox size={14} className="shrink-0 text-[var(--color-accent,#857568)]" aria-hidden="true" />}
-    >
-          <div className="min-h-0 flex-1 overflow-auto p-4">
+  const content = (
+    <div className={inline ? "profile-learning-review-body" : "min-h-0 flex-1 overflow-auto p-4"}>
             <div role="status" aria-live="polite" className="text-[12px]" data-testid="org-decisions-proposed-notice">{notice}</div>
             {!error && <SkippedEntriesNotice skipped={result?.skipped} />}
             {isLoading && (
@@ -123,6 +118,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
               <div className="flex h-full flex-col items-center justify-center gap-2 text-[12px]" style={{ color: "var(--color-error, #DC2626)" }} data-testid="org-decisions-proposed-error">
                 <AlertCircle size={20} aria-hidden="true" />
                 <span>{learningOnly ? "Could not load pending proposals." : `Couldn’t load decisions-proposed.md: ${error instanceof Error ? error.message : "unknown error"}`}</span>
+                {inline && <button type="button" className="btn-outline btn-row-level" onClick={()=>void refetch()}>Retry</button>}
               </div>
             )}
             {!isLoading && !error && data !== undefined && visibleRows.length === 0 && settledExtras.length === 0 && (
@@ -133,7 +129,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
             )}
             {!isLoading && !error && data !== undefined && (visibleRows.length > 0 || settledExtras.length > 0) && (
               <ul className="flex flex-col gap-3" data-testid="org-decisions-proposed-list">
-                {visibleRows.map(({ entry, key, status, appeared }) => (
+                {shownRows.map(({ entry, key, status, appeared }) => (
                   <DecisionEntryRow
                     key={key}
                     rowKey={key}
@@ -141,6 +137,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
                     status={status}
                     appeared={appeared}
                     compactLearning={learningOnly}
+                    profileReview={inline}
                     onCountersign={(line, note) => void handleCountersign(key, entry, line, note)}
                     onReject={(reason) => void handleReject(key, entry, reason)}
                     isRepeat={isRepeat(entry)}
@@ -153,6 +150,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
                     entry={s.entry}
                     status={s.status}
                     compactLearning={learningOnly}
+                    profileReview={inline}
                     onCountersign={() => {}}
                     onReject={() => {}}
                     isRepeat={false}
@@ -160,7 +158,25 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
                 ))}
               </ul>
             )}
+            {inline && visibleRows.length > 1 && <button type="button" className="assistant-extra-decisions btn-outline btn-row-level" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded ? "Show first proposal" : `Show ${visibleRows.length - 1} more proposals`}</button>}
           </div>
+  );
+  if (inline) return <section className="org-panel profile-learning-review" aria-label="Review learnings">
+    <div className="org-panel-h"><h2>{hasPluginReview ? "Review proposals" : "Review learnings"}</h2><span className="org-panel-sub">{visibleRows.length} pending</span></div>
+    {content}
+  </section>;
+  return (
+    <OrgViewerDialog leadwrightForm surfaceClassName="decision-review-surface"
+      open={open}
+      onOpenChange={onOpenChange}
+      testId="org-decisions-proposed-modal"
+      closeTestId="org-decisions-proposed-close"
+      title={hasPluginReview ? "Pending proposals" : learningOnly ? "Pending learnings" : "Pending decisions"}
+      subtitle={hasPluginReview ? "Plugin review requests and learning proposals." : learningOnly ? "Learning proposals for your review." : "Review proposed wording and evidence before deciding."}
+      size="max-h-[80vh] w-[min(900px,92vw,var(--safe-w))]"
+      icon={<Inbox size={14} className="shrink-0 text-[var(--color-accent,#857568)]" aria-hidden="true" />}
+    >
+      {content}
     </OrgViewerDialog>
   );
 }

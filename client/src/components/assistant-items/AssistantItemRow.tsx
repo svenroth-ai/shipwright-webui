@@ -7,7 +7,7 @@
  */
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, CornerDownRight, MessageSquare, X } from "lucide-react";
+import { Check, ClipboardCheck, CornerDownRight, MessageSquare, X } from "lucide-react";
 
 import { useDetailHost } from "../common/detailSelection";
 import { RowCard } from "../common/RowCard";
@@ -84,7 +84,10 @@ export function AssistantItemRow({ profile = false, item, onOpen, selected = fal
         actions={actions}
         leading={item.dailyWakeBrake ? ["dismiss"] : ["approve"]}
         zone={<AssistantItemActions item={item} tone={tone} testIdBase={actionsBase} decision={decision} noteId={noteId} onDeclineOpenChange={setZoneDecline} />}
-        main={
+        main={profile ? <div className="assistant-compact-item">
+          <ClipboardCheck size={18} className="assistant-row-icon" aria-hidden="true" />
+          <button type="button" className="assistant-compact-item-title" onClick={onOpen} data-nav-item data-testid={`inbox-assistant-item-title-${key}`}><strong>{item.kind === "message" && item.messageToName ? `Send to ${item.messageToName}?` : itemTitle(item)}</strong><small>{itemChip(item)} · {formatRelativeTime(item.at)}</small></button>
+          </div> : (
           <>
             {pair && (
               <span className="ax-pair-hook" aria-hidden="true" data-testid={`inbox-assistant-item-hook-${key}`}>
@@ -116,13 +119,13 @@ export function AssistantItemRow({ profile = false, item, onOpen, selected = fal
               </p>
             )}
           </>
-        }
-        meta={
+        )}
+        meta={profile ? null : (
           <span className="rowc-age" title={item.at}>
             {formatRelativeTime(item.at)}
           </span>
-        }
-        foot={hasActions(item) ? <ItemDecisionNotes item={item} decision={decision} tone={tone} testIdBase={actionsBase} noteId={noteId} hideError={declineOpen || zoneDecline || selected} /> : null}
+        )}
+        foot={hasActions(item) ? <ItemDecisionNotes item={item} decision={decision} tone={tone} testIdBase={actionsBase} noteId={noteId} hideError={declineOpen || zoneDecline || selected} compact={profile} /> : null}
       />
       <DeclineDialog item={item} decision={decision} testIdBase={`inbox-row-decline-${key}`} open={declineOpen} onOpenChange={setDeclineOpen} />
     </>

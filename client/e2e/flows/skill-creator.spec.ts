@@ -348,6 +348,7 @@ for (const [width, height, touch] of sizes) {
       await page.goto("/org/assistants/planner");
       await page.getByRole("radio",{name:"Learning",exact:true}).click();
       const status = page.getByTestId("assistant-observation-sources");
+      await status.locator(":scope > summary").click();
       await expect(status.getByText("Last scheduled session could not start")).toBeVisible();
       await expect(status.getByText(/confirm trust for that folder/)).toBeVisible();
       await expect(status.getByText("private path")).toHaveCount(0);

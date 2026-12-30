@@ -3,17 +3,14 @@ import { useState } from "react";
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import { editErrorText, isConflict, refineFocus } from "../../../lib/assistantEditApi";
 import { EditDialogFrame, SaveButtons, useSaveSettings } from "./AssistantEditDialog";
-import { EditButton } from "./assistantBits";
+import { ProfileRowContent } from "./assistantBits";
+import { ScanEye } from "lucide-react";
 
 export function LearningFocus({ view }: { view: AssistantPageView }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="org-row assistant-focus">
-      <div className="org-row-main min-w-0 [overflow-wrap:anywhere]">
-        <strong>Learning focus</strong>
-        <p>{view.watcherFocus || "No priority set"}</p>
-      </div>
-      <EditButton ariaLabel="Edit learning focus" testId="edit-focus" onClick={() => setOpen(true)} />
+    <div className="assistant-focus">
+      <button type="button" className="assistant-summary-row" aria-label="Edit learning focus" data-testid="edit-focus" onClick={() => setOpen(true)}><ProfileRowContent icon={ScanEye} title="Learning focus" description={view.watcherFocus || "No priority set"} /></button>
       {open && <FocusEditor view={view} close={() => setOpen(false)} />}
     </div>
   );

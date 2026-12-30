@@ -25,10 +25,11 @@ export function daemonStatusLabel(daemon: DaemonView | undefined): string {
   return "Leadwright status could not be confirmed.";
 }
 
-export function OrgDaemonControls() {
+export function OrgDaemonControls({ compact = false }: { compact?: boolean } = {}) {
   const query = useDaemonStatus();
   const cache = useQueryClient();
   const [confirmStop, setConfirmStop] = useState(false);
+  const [manage, setManage] = useState(false);
   const action = useMutation({
     mutationFn: postDaemonAction,
     onSuccess: (daemon) => cache.setQueryData(DAEMON_STATUS_QUERY_KEY, daemon),
@@ -38,8 +39,7 @@ export function OrgDaemonControls() {
   const running = current?.status === "running";
   useEffect(() => { if (!running) setConfirmStop(false); }, [running]);
   const busy = action.isPending || query.isFetching || current?.transition !== undefined;
-  return (
-    <Sheet title="Leadwright daemon" testId="org-daemon-card">
+  const controls = <>
       <div className="org-row">
         <div className="org-row-main" role="status">{query.isPending || action.isPending ? "Checking Leadwright…" : daemonStatusLabel(current)}</div>
         {current?.status === "stopped" && <button className="btn-outline btn-row-level" type="button" disabled={busy} onClick={() => action.mutate("start")}>Start Leadwright</button>}
@@ -53,6 +53,10 @@ export function OrgDaemonControls() {
         keepLabel="Cancel" confirmLabel="Stop for all assistants" testId="org-daemon-stop"
         onKeep={() => setConfirmStop(false)}
         onConfirm={() => { setConfirmStop(false); if (running) action.mutate("stop"); }} />
-    </Sheet>
-  );
+  </>;
+  if (compact) return <div className="org-daemon-footer" data-testid="org-daemon-card">
+    <div className="org-daemon-compact-row"><span role="status"><i data-running={running} />{query.isPending ? "Checking Leadwright…" : daemonStatusLabel(current)}</span><button type="button" className="org-daemon-manage" aria-expanded={manage} onClick={()=>setManage(value=>!value)}>Manage</button></div>
+    {manage && <div className="org-daemon-manage-body">{controls}</div>}
+  </div>;
+  return <Sheet title="Leadwright daemon" testId="org-daemon-card">{controls}</Sheet>;
 }

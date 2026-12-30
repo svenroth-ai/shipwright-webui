@@ -65,6 +65,7 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   await page.goto("/org/assistants/" + leadId);
   await page.getByRole("radio",{name:"Learning",exact:true}).click();
   const sources = page.getByTestId("assistant-observation-sources");
+  await sources.locator(":scope > summary").click();
   await expect(sources.getByText("Scan completed")).toBeVisible();
   await expect(sources.getByText("Access withdrawn")).toBeVisible();
   await expect(sources.getByText("Last attempt")).toHaveCount(0);

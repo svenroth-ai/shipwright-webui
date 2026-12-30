@@ -5,7 +5,8 @@ import { Link } from "react-router-dom";
 import { useExternalTasks } from "../../../hooks/useExternalTasks";
 import { resolveBoardColumn } from "../../../lib/boardColumnApi";
 import { assistantOwner } from "../../../lib/assistantOwner";
-import { Sheet, SheetNote } from "./assistantBits";
+import { ProfileRowContent, Sheet, SheetNote } from "./assistantBits";
+import { ClipboardList } from "lucide-react";
 import type { ExternalTask } from "../../../lib/externalApi";
 
 export function assignedOpenTasks(tasks: ExternalTask[], id: string) {
@@ -28,23 +29,16 @@ export function AssistantCurrentTasks({ id }: { id: string }) {
     {title:"Assigned",tasks:assigned,work:assignments.filter(item=>item.status==="open")},
     {title:"Blocked",tasks:[],work:assignments.filter(item=>item.status==="revoked")}
   ];
-  return <Sheet title="Current tasks" testId="assistant-current-tasks" bare>
+  return <Sheet title="Current tasks" testId="assistant-current-tasks" bare caption={<Link to="/" className="assistant-summary-link">View board</Link>}>
     {tasks.isLoading && <SheetNote testId="assistant-tasks-loading">Loading tasks…</SheetNote>}
     {tasks.isError && <div role="alert" className="org-row">Could not load current tasks. <button type="button" className="btn-secondary" onClick={() => void tasks.refetch()}>Try again</button></div>}
     {!tasks.isLoading && !tasks.isError && !work.isPending && !work.isError && mine.length === 0 && assignments.length === 0 && <SheetNote testId="assistant-tasks-empty">No current Board tasks.</SheetNote>}
     {work.isError && <div className="org-row" role="status">Assistant assignments could not be loaded. <button type="button" className="btn-secondary" onClick={()=>void work.refetch()}>Try again</button></div>}
-    {rows.map(group => group.tasks.length + group.work.length > 0 && <div key={group.title}>
+    {rows.map(group => group.tasks.length + group.work.length > 0 && <div key={group.title} data-task-group={group.title}>
       <h3 className="assistant-task-group">{group.title} · {group.tasks.length+group.work.length}</h3>
-      {group.tasks.slice(0, 5).map(task => <div key={task.taskId} className="org-row assistant-task-row">
-        <Link className="underline break-words" to={`/tasks/${encodeURIComponent(task.taskId)}`}>{task.title}</Link>
-        <small className="org-muted">{stateLabel[task.state]}</small>
-      </div>)}
-      {group.work.slice(0,Math.max(0,5-group.tasks.length)).map(item=><div key={item.id} className="org-row assistant-task-row">
-        <Link className="underline break-words line-clamp-2" to={`/chat/${encodeURIComponent(item.conversationId)}`}>{item.brief}</Link>
-        <small className="org-muted">{assignmentStatus(item)}</small>
-      </div>)}
+      {group.tasks.slice(0, 5).map(task => <Link key={task.taskId} className="assistant-summary-row assistant-task-row" to={`/tasks/${encodeURIComponent(task.taskId)}`}><ProfileRowContent icon={ClipboardList} title={task.title} end={group.title === "In progress" ? "In progress" : task.state === "draft" ? "Assigned" : stateLabel[task.state]} /></Link>)}
+      {group.work.slice(0,Math.max(0,5-group.tasks.length)).map(item=><Link key={item.id} className="assistant-summary-row assistant-task-row" to={`/chat/${encodeURIComponent(item.conversationId)}`}><ProfileRowContent icon={ClipboardList} title={item.brief} end={assignmentStatus(item)} /></Link>)}
       {group.tasks.length+group.work.length > 5 && <SheetNote testId="assistant-tasks-more">{group.tasks.length+group.work.length-5} more on the Board</SheetNote>}
     </div>)}
-    <div className="org-row"><Link to="/" className="underline">View all tasks on the Board</Link></div>
   </Sheet>;
 }

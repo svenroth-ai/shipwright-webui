@@ -24,7 +24,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { Archive, ChevronRight } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../../../lib/externalApi";
@@ -92,7 +92,7 @@ function RawLearnings({ id, reason }: { id: string; reason: string }) {
   );
 }
 
-export function AssistantLearned({ id, skill, bundledObserver = false }: { id: string; skill?: string; bundledObserver?: boolean }) {
+export function AssistantLearned({ id, skill, bundledObserver = false, showArchive = true }: { id: string; skill?: string; bundledObserver?: boolean; showArchive?: boolean }) {
   const qc = useQueryClient();
   // Each list spawns the CLI: no retry, and a window focus within half a minute reuses the list on screen.
   const list = useQuery({ queryKey: learningKeys.list(id), queryFn: () => fetchLearningList(id), retry: false, staleTime: 30_000 });
@@ -192,21 +192,20 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
             {skill && !bundledObserver && <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={[]} disabled={!idle} onActivated={() => setDone("Skill updated.")} />}</>
       ) : (
         <>
-          <LearningSkillButton bundledObserver={bundledObserver} skill={skill} id={id} lines={activeLines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
-          {skill && data.lines.some((line) => line.valid && !line.folded) && <div className="org-row org-meta">
-            Claude assesses visible learnings within this assistant’s budget and reuses saved assessments. You can still review
-            learnings yourself. Marking a learning reviewed does not approve code.
-          </div>}
+          {bundledObserver ? <LearningSkillButton bundledObserver skill={skill} id={id} lines={activeLines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} /> : <details className="assistant-learning-tools"><summary>Skill improvements <ChevronRight size={16} aria-hidden="true"/></summary>
+            <LearningSkillButton skill={skill} id={id} lines={activeLines} disabled={!idle} onActivated={() => setDone("New skill in use for the next session.")} />
+            {skill && data.lines.some((line) => line.valid && !line.folded) && <p className="org-row org-meta">Claude assesses learnings within this assistant’s budget. Marking a learning reviewed does not approve code.</p>}
+          </details>}
           {!!activeLines.length && <ul className={"org-rows m-0 list-none overflow-y-auto p-0 " + (skill ? "max-h-[min(32rem,65dvh)]" : "max-h-[320px]")}
             data-testid="assistant-learned-list">
             {activeLines.map((line) => (
               <AssistantLearnedLine
                 key={`${line.line}-${line.hash}`}
                 line={line}
-                improvement={skill && line.valid && !line.folded ? <div key={skill} className="grid w-full min-w-0 basis-full gap-2">
-                  <div><SkillEvolutionButton id={id} skill={skill} words={learningLineWords(line.text)} learning={{ line: line.line, hash: line.hash }} /></div>
+                improvement={skill && line.valid && !line.folded ? <details key={skill} className="assistant-learning-tools w-full min-w-0 basis-full">
+                  <summary>Improve using this learning <ChevronRight size={16} aria-hidden="true"/></summary><div><SkillEvolutionButton id={id} skill={skill} words={learningLineWords(line.text)} learning={{ line: line.line, hash: line.hash }} /></div>
                   <LearningImprovement id={id} line={line.line} hash={line.hash} expectedSkill={skill} />
-                </div> : undefined}
+                </details> : undefined}
                 disabled={!idle}
                 pending={changing === line.line}
                 savedNonce={saves[line.line] ?? 0}
@@ -268,22 +267,29 @@ export function AssistantLearned({ id, skill, bundledObserver = false }: { id: s
           {change.isError ? foldErrorText(change.error, change.variables?.verb ?? "save") : lineDone}
         </p>
       )}
-      {!!archivedLines.length && <details className="assistant-learning-archive" data-testid="assistant-learned-archive">
-        <summary>
-          <div className="min-w-0">
-            <strong>Archive ({archivedLines.length})</strong>
-            <p className="org-meta">Already in your active skill.</p>
-          </div>
-          <ChevronRight size={18} aria-hidden="true" />
-        </summary>
-        <ul className="org-rows m-0 list-none p-0">
-          {archivedLines.map(line => <li className="assistant-archive-line" key={`${line.line}-${line.hash}`}>
-            <p>{learningLineWords(line.text) ?? line.text}</p>
-            <LearningSource line={line} />
-          </li>)}
-        </ul>
-        <p className="assistant-archive-note org-meta">Restoring an earlier skill can make these learnings available again.</p>
-      </details>}
+      {showArchive && <AssistantLearningArchive lines={archivedLines} />}
     </Sheet>
   );
+}
+
+
+export function AssistantLearningArchive({ lines }: {lines: LearningLineView[]}) {
+  if (!lines.length) return null;
+  return <details className="assistant-learning-archive" data-testid="assistant-learned-archive">
+    <summary>
+      <Archive size={18} aria-hidden="true" />
+      <div className="min-w-0">
+        <strong>Archive ({lines.length})</strong>
+        <p className="org-meta">Already in your active skill.</p>
+      </div>
+      <ChevronRight size={18} aria-hidden="true" />
+    </summary>
+    <ul className="org-rows m-0 list-none p-0">
+      {lines.map(line => <li className="assistant-archive-line" key={`${line.line}-${line.hash}`}>
+        <p>{learningLineWords(line.text) ?? line.text}</p>
+        <LearningSource line={line} />
+      </li>)}
+    </ul>
+    <p className="assistant-archive-note org-meta">Restoring an earlier skill can make these learnings available again.</p>
+  </details>;
 }

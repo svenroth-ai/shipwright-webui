@@ -20,7 +20,7 @@ describe("Assistant current tasks", () => {
     render(wrapper(<AssistantCurrentTasks id="ux"/>));
     expect(screen.getByText("In progress · 1")).toBeVisible();
     expect(screen.getByText("Assigned · 2")).toBeVisible();
-    expect(screen.getByRole("link",{name:"active"})).toHaveAttribute("href","/tasks/active");
+    expect(screen.getByRole("link",{name:/active.*In progress/})).toHaveAttribute("href","/tasks/active");
     expect(screen.queryByText("other")).toBeNull();
   });
   // @covers FR-01.71
@@ -29,7 +29,7 @@ describe("Assistant current tasks", () => {
     vi.mocked(listAssistantWork).mockResolvedValueOnce({work:[item,{...item,id:"duplicate",taskId:"linked",brief:"Do not duplicate"},{...item,id:"foreign",assignee:"po",brief:"Other assistant"}]});
     vi.mocked(useExternalTasks).mockReturnValue({data:[task("linked")],isLoading:false,isError:false} as unknown as ReturnType<typeof useExternalTasks>);
     render(wrapper(<AssistantCurrentTasks id="ux"/>));
-    expect(await screen.findByRole("link",{name:"Check typography"})).toHaveAttribute("href","/chat/conversation");
+    expect(await screen.findByRole("link",{name:/Check typography/})).toHaveAttribute("href","/chat/conversation");
     expect(screen.queryByText("Do not duplicate")).toBeNull();
     expect(screen.queryByText("Other assistant")).toBeNull();
   });

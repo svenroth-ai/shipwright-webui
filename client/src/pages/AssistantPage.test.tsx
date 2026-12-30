@@ -140,6 +140,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect(screen.getByTestId("assistant-learned")).toBeVisible();
     expect(screen.getByTestId("assistant-doing-now")).not.toBeVisible();
     fireEvent.click(screen.getByRole("radio",{name:"Settings"}));
+    fireEvent.click(document.querySelector("#assistant-skill-details > summary")!);
     expect(screen.getByTestId("assistant-job")).toBeVisible();
     expect(within(screen.getByTestId("assistant-job")).queryByTestId("assistant-skillmd-edit")).toBeNull();
   });
@@ -164,6 +165,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     skill.mockReturnValue(new Promise<string>((r) => (resolve = r)));
     renderPage();
     fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
+    fireEvent.click(document.querySelector("#assistant-skill-details > summary")!);
     const link = await screen.findByTestId("assistant-skill-link");
     expect(link.textContent).toBe("/content-planner");
     expect(screen.queryByText(/Open SKILL\.md/)).toBeNull();
@@ -184,6 +186,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     control.mockReturnValue(new Promise((r) => (resolve = r)));
     renderPage();
     fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
+    fireEvent.click(document.querySelector("#assistant-skill-details > summary")!);
     const section = await screen.findByTestId("assistant-skill-overview");
     expect(await within(section).findByText("Plan the week.")).toBeVisible();
     expect(within(section).getByText("Organise topics.")).toBeVisible();
@@ -202,6 +205,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     setup({ underControl: true });
     renderPage();
     fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
+    fireEvent.click(document.querySelector("#assistant-skill-details > summary")!);
     expect(await screen.findByText("An approved baseline is on file.")).toBeVisible();
     expect(screen.queryByTestId("assistant-control-hint")).toBeNull();
     expect(screen.queryByTestId("assistant-control-ok")).toBeNull();
@@ -245,10 +249,9 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     renderPage();
     const settings = await screen.findByTestId("assistant-settings");
     fireEvent.click(screen.getByRole("radio", { name: "Settings" }));
-    expect(within(settings).getByText("On a schedule (0 8 * * 1-5)")).toBeTruthy();
-    const rows = within(settings).getAllByTestId("assistant-setting");
-    expect(rows.find((row) => row.dataset.setting === "Reports to")).toHaveTextContent("You");
-    expect(rows.find((row) => row.dataset.setting === "Approved by")).toHaveTextContent("You");
+    expect(within(settings).getByText("Weekdays at 08:00")).toBeTruthy();
+    expect(within(settings).getByRole("button", {name: "Edit reports to"})).toHaveTextContent("You");
+    expect(within(settings).getByRole("button", {name: "Edit approved by"})).toHaveTextContent("You");
     expect(within(settings).getByText("Only its own folder")).toBeTruthy();
     expect(within(settings).getByText("$20 per 7 days")).toBeTruthy();
     // Reporting and approval are separate edits. Status changes on its row.
@@ -259,10 +262,13 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect(within(settings).getByTestId("assistant-status-deactivate")).toHaveTextContent("Make inactive");
     expect(within(settings).getByTestId("assistant-status-archive")).toHaveTextContent("Archive…");
     for (const edit of edits) expect((edit as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(within(settings).getByText("Autonomy"));
     expect(within(settings).getAllByRole("radio")).toHaveLength(3);
     expect((screen.getByTestId("assistant-skill-edit") as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByTestId("assistant-title").textContent).toBe("Content planner");
-    expect(screen.getByText(/Reports to you · steers Content writer and Content publisher/)).toBeTruthy();
+    expect(screen.getByTestId("assistant-title")).toHaveTextContent("Content planner");
+    expect(screen.getByText(/Reports to you/)).toBeTruthy();
+    expect(screen.getByText("Content writer")).toBeTruthy();
+    expect(screen.getByText("Content publisher")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Back to Org" })).toBeVisible();
     // WU 14D filled the sheet (its items and actions: AssistantWaiting.test.tsx).
     expect(screen.getByTestId("assistant-waiting")).toBeTruthy();

@@ -250,6 +250,7 @@ describe("OrgPage — presence-state branches", () => {
     mockedThreads.mockReturnValue(threadsQuery());
     renderPage();
 
+    fireEvent.click(await screen.findByRole("radio", {name:"Activity"}));
     await waitFor(() => expect(screen.getByTestId("org-activity-button")).toBeInTheDocument());
     expect(screen.queryByTestId("org-audit-timeline-modal")).toBeNull();
     fireEvent.click(screen.getByTestId("org-activity-button"));

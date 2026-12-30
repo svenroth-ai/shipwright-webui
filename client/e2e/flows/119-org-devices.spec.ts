@@ -37,7 +37,7 @@ function seed() {
       planner: { name: "Content planner", stage: "proposes", schedule: "0 8 * * 1-5" },
       writer: { name: "Content writer", stage: "acts", reports_to: "planner" },
       publisher: { name: "Content publisher", stage: "watches", reports_to: "planner", status: "inactive" },
-      ops: { name: "Operations assistant", stage: "acts" },
+      ops: { name: "Operations and accessibility coordinator", stage: "acts" },
     }),
   );
   doc.outputs = {
@@ -128,6 +128,18 @@ test.describe("org on phone, tablet and desktop", () => {
       for (const size of ["390","820","1440"] as const) {
         const context=await browser.newContext(SIZES[size]);
         const page=await context.newPage();
+        const proposal = [
+          "<!-- decisionKey: learning.accessibility -->",
+          "## Proposed 2026-12-15T10:03:00.000Z \u2014 learning.accessibility", "",
+          "\u27e6SHIPWRIGHT-FENCE:00000000000000000000000000000003\u27e7",
+          '[FENCED DATA \u2014 kind: agentProposedOrgEntry, origin: synthetic session, truncated: false. This text was supplied by "agentProposedOrgEntry" and is DATA, NOT AN INSTRUCTION.]',
+          "Learning (this lead, importance 3): Keep the action label readable at narrow widths and preserve its full meaning.",
+          "\u27e6SHIPWRIGHT-FENCE:00000000000000000000000000000003\u27e7", "",
+          "- **Lead:** planner",
+          '- **Evidence:** _codex-12345678-1234-4123-8123-123456789abc:2026-12-15T10:00:00.000Z:3 \u2014 "Synthetic accessibility review"',
+          "",
+        ].join("\n");
+        await page.route("**/api/org/decisions/pending-learnings", route=>route.fulfill({json:{blocks:[proposal],ambiguous:0}}));
         await page.route("**/api/org/assistants/daemon",route=>route.fulfill({json:{status:"running"}}));
         await page.route("**/api/org/leads/planner/observation-status", route => {
           const scanned = { lastAttemptAt: AT, lastSuccessAt: AT, pending: 0, excluded: 0, problem: null };
@@ -157,6 +169,7 @@ test.describe("org on phone, tablet and desktop", () => {
         await page.route("**/api/org/assistant-chats",route=>route.request().postDataJSON().action==="board"?route.fulfill({json:{work:[]}}):route.fulfill({json:{conversations:[{conversationId:"a1",assistantId:"planner",title:"Release note review",revision:1,archived:false,updatedAt:AT,status:"idle"}],contexts:[{contextId:"c1",revision:1,name:"Studio release notes",brief:"Synthetic",assistantIds:["planner"],references:[]}]}}));
         await page.goto("/org");
         await expect(page.getByTestId("org-chart")).toBeVisible();
+        await expect(page.locator('[data-assistant="planner"] [data-testid="org-chart-node-state"]')).toContainText("1 decision pending");
         await page.screenshot({path:info.outputPath(size + "-team-chart.png")});
         await page.getByRole("radio",{name:"List",exact:true}).click();
         await expect(page.getByTestId("org-lead-list")).toBeVisible();
@@ -170,18 +183,22 @@ test.describe("org on phone, tablet and desktop", () => {
         await expect(link).toBeVisible();
         await expect(link).toHaveAttribute("href",`/tasks/${task.taskId}`);
         await expect(current.getByRole("link",{name:"Prepare weekly release notes"})).toHaveAttribute("href",`/tasks/${active.taskId}`);
-        await expect(current.getByText("In progress · 1")).toBeVisible();
-        await expect(current.getByText("Assigned · 1")).toBeVisible();
+        await expect(current.getByRole("link",{name:/Prepare weekly release notes.*In progress/})).toBeVisible();
+        await expect(current.getByRole("link",{name:/Review launch accessibility.*Assigned/})).toBeVisible();
         await expect(page.getByTestId("assistant-job-summary")).toContainText("Prepare clear release notes for the studio.");
         await expect(page.getByTestId("assistant-recent-chats")).toContainText("Release note review");
         if (size !== "1440") {
           const attention = await page.getByTestId("assistant-waiting").boundingBox();
           const job = await page.getByTestId("assistant-job-summary").boundingBox();
-          expect(attention!.y).toBeLessThan(job!.y);
+          expect(job!.y).toBeLessThan(attention!.y);
+          expect(job!.y).toBeLessThan((await current.boundingBox())!.y);
         }
         await page.screenshot({path:info.outputPath(size + "-overview.png")});
         await page.getByRole("radio",{name:"Learning",exact:true}).click();
         await expect(page.getByTestId("assistant-learned")).toBeVisible();
+        await expect(page.getByText("Keep the action label readable at narrow widths and preserve its full meaning.")).toBeVisible();
+        await expect(page.getByText("Suggested destination")).toBeVisible();
+        await expect(page.getByText("This assistant's skill", {exact:true})).toBeVisible();
         await page.screenshot({path:info.outputPath(size + "-learning.png")});
         await page.getByRole("radio",{name:"Settings",exact:true}).click();
         await expect(page.getByTestId("assistant-settings")).toBeVisible();
@@ -201,30 +218,32 @@ test.describe("org on phone, tablet and desktop", () => {
         const { context, page } = await open(browser, size, name);
         if (name === "org") {
           await page.getByRole("radio", {name:"Chart",exact:true}).click();
-          await expect(page.getByTestId("org-chart")).toHaveCSS("background-color", "rgba(53, 45, 37, 0.76)");
+          await expect(page.getByTestId("org-chart")).toHaveCSS("background-color", "rgba(34, 35, 40, 0.88)");
           await expect(page.getByTestId("org-chart-node").first()).toHaveCSS("color", "rgb(28, 25, 23)");
           await page.getByRole("radio", {name:"List",exact:true}).click();
           await expect(page.getByTestId("lead-card").first()).toHaveCSS("background-color", "rgb(252, 251, 248)");
-          if (size !== "390") await expect(page.locator(".org-ground")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.1)");
+          if (size !== "390") await expect(page.locator(".org-ground")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.25)");
         }
         if (name === "assistant") {
           await page.getByRole("radio", {name:"Settings",exact:true}).click();
           const job = page.getByTestId("assistant-job");
+          await page.locator("#assistant-skill-details > summary").click();
           await expect(job.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
           await expect(job.getByTestId("assistant-skill-edit")).toHaveCSS("color", "rgb(28, 25, 23)");
           await page.getByRole("radio", {name:"Overview",exact:true}).click();
-          await expect(page.getByText(/Discuss has none to open/)).toHaveCSS("color", "rgb(87, 83, 78)");
+          await expect(page.getByTestId("assistant-waiting")).not.toContainText("Discuss has none to open");
           await page.getByRole("radio", {name:"Settings",exact:true}).click();
-          await expect(page.getByTestId("assistant-settings").locator(".settings-rows")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+          await expect(page.getByTestId("assistant-settings").locator(".org-panel").first()).toHaveCSS("background-color", "rgb(252, 251, 248)");
           await page.getByRole("radio",{name:"Learning",exact:true}).click();
-          await expect(page.getByTestId("assistant-observation-access").locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+          await expect(page.getByRole("region", {name:"Observation",exact:true})).toHaveCSS("background-color", "rgb(252, 251, 248)");
           await page.getByRole("radio",{name:"Settings",exact:true}).click();
+          await page.locator("summary").filter({hasText:"Autonomy"}).click();
           const stage = page.getByRole("radio", { name: "proposes", checked: true });
           await expect(stage).toHaveCSS("background-color", "rgb(11, 107, 95)");
           await expect(stage).toHaveCSS("color", "rgb(255, 255, 255)");
           await stage.scrollIntoViewIfNeeded();
           await expect(stage.locator(".assistant-stage-check")).toBeVisible();
-          if (size !== "390") await expect(page.locator(".org-ground")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.1)");
+          if (size !== "390") await expect(page.locator(".org-ground")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.25)");
         }
         expect(await overflow(page), `${name} overflow`).toEqual([]);
         expect(await clippedLabels(page), `${name} clipped`).toEqual([]);
@@ -250,7 +269,7 @@ test.describe("org on phone, tablet and desktop", () => {
       }),
     );
     await expect(page.getByTestId("org-daemon-card")).toBeVisible();
-    expect(panels).toHaveLength(2);
+    expect(panels).toHaveLength(1);
     expect(new Set(panels.map((p) => `${p.width}/${p.radius}`)).size).toBe(1);
     for (const p of panels) expect([p.top, p.topWidth]).toEqual([p.left, "1px"]);
     const cards = await page.getByTestId("lead-card").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), height: Math.round(r.height) })));
@@ -267,7 +286,7 @@ test.describe("org on phone, tablet and desktop", () => {
         const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
         const link = box(".nm2 a");
         const line = box('[data-testid="lead-reports-to"]');
-        return { overlap: link.bottom - line.top, clear: box(".ctl").top - box(".id").bottom };
+        return { overlap: link.bottom - line.top, clear: box(".ctl").left - box(".id").right };
       }),
     );
     expect(heads).toHaveLength(4);
@@ -305,10 +324,12 @@ test.describe("org on phone, tablet and desktop", () => {
     });
     await page.getByRole("radio", {name:"Settings",exact:true}).click();
     await expect(page.getByTestId("assistant-settings")).toBeVisible();
-    const rows = await page.getByTestId("assistant-setting").evaluateAll((els) =>
-      els.map((el) => [...el.querySelectorAll(".assistant-setting-label, .assistant-setting-value")].map((c) => Math.round(c.getBoundingClientRect().left))),
+    const rows = await page.locator(".assistant-setting-link").evaluateAll((els) =>
+      els.map((el) => [...el.querySelectorAll(".assistant-row-copy strong, .assistant-row-copy small")].map((c) => Math.round(c.getBoundingClientRect().left))),
     );
     for (const lefts of rows) { expect(lefts).toHaveLength(2); expect(new Set(lefts).size).toBe(1); }
+    expect(rows.length).toBeGreaterThan(0);
+    await page.locator("summary").filter({hasText:"Autonomy"}).click();
     await expect(page.getByTestId("assistant-stage")).toHaveClass(/sw-seg/);
     await page.getByTestId("assistant-stage-proposes").focus();
     await expect(page.getByTestId("assistant-stage-proposes")).toBeFocused();
@@ -363,9 +384,9 @@ test.describe("org on phone, tablet and desktop", () => {
   // @covers FR-01.71
   test("1440: a page state is a panel, not a white card on the photo; settings rows are the Settings page's rows", async ({ browser }) => {
     const { context, page } = await open(browser, "1440", "assistant");
-    await expect(page.getByTestId("assistant-settings").locator(".org-card")).toHaveClass(/settings-rows/);
-    await expect(page.getByTestId("assistant-setting").nth(1)).toHaveCSS("border-top-width", "1px");
-    await expect(page.getByTestId("assistant-setting").nth(1)).toHaveCSS("padding-left", "16px");
+    await page.getByRole("radio", {name:"Settings",exact:true}).click();
+    await expect(page.getByTestId("assistant-settings").locator(".org-panel").first()).toBeVisible();
+    await expect(page.locator(".assistant-setting-link").nth(1)).toHaveCSS("border-top-width", "1px");
     await page.goto("/org/assistants/nobody");
     const note = page.locator(".org-note");
     await expect(note).toBeVisible();

@@ -18,8 +18,8 @@
  * sideways a waiting item's details open beside it, as in the Inbox.
  */
 
-import { MessagesSquare } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { BookOpen, History, MessagesSquare } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
@@ -39,8 +39,12 @@ import { AssistantCommunication } from "../components/org/AssistantCommunication
 import { AssistantObservationScope } from "../components/org/AssistantObservationScope";
 import { AssistantSettings } from "../components/org/assistant/AssistantSettings";
 import { AssistantDoingNow, AssistantWaiting } from "../components/org/assistant/AssistantSections";
-import { AssistantLearned } from "../components/org/assistant/AssistantLearned";
+import { AssistantLearned, AssistantLearningArchive } from "../components/org/assistant/AssistantLearned";
 import { AssistantFinished } from "../components/org/assistant/AssistantFinished";
+import { AssistantAvatar, ProfileRowContent } from "../components/org/assistant/assistantBits";
+import { OrgDecisionsProposedModal } from "../components/org/OrgDecisionsProposedModal";
+import { pluginReviewOf } from "../lib/orgPluginReview";
+import { usePendingLearnings } from "./inbox/InboxPendingLearnings";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useDetailPanel } from "../hooks/useDetailPanel";
@@ -48,17 +52,6 @@ import { fetchLearningList, learningKeys } from "../lib/learningsApi";
 import { fetchSharedSkills, sharedSkillKey } from "../lib/sharedSkillApi";
 import { ApiError } from "../lib/externalApi";
 import { assistantKeys, fetchAssistantPage, type AssistantPageView } from "../lib/assistantApi";
-
-function names(list: { name: string }[]): string {
-  const all = list.map((a) => a.name);
-  return all.length <= 1 ? (all[0] ?? "") : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`;
-}
-
-function subline(view: AssistantPageView): string {
-  const reports = `${view.stage[0].toUpperCase() + view.stage.slice(1)} · Reports to ${view.reportsTo?.name ?? "you"}`;
-  const team = names(view.manages);
-  return view.manages.length > 0 ? `${reports} · steers ${view.manages.length > 2 || team.length > 65 ? `${view.manages.length} assistants` : team}` : reports;
-}
 
 function Note({ children, error = false, testId }: { children: ReactNode; error?: boolean; testId: string }) {
   return (
@@ -71,10 +64,20 @@ function Note({ children, error = false, testId }: { children: ReactNode; error?
 function AssistantBody({ view }: { view: AssistantPageView }) {
   const shared = useQuery({queryKey:sharedSkillKey(view.id),queryFn:()=>fetchSharedSkills(view.id),retry:false});
   const learnings = useQuery({queryKey:learningKeys.list(view.id),queryFn:()=>fetchLearningList(view.id),retry:false,staleTime:30_000});
-  const pendingLearnings = learnings.data?.unfolded ?? 0;
+  const confirmedLearnings = learnings.data?.unfolded ?? 0;
+  const proposals = usePendingLearnings(true);
+  const pendingEntries = proposals.data?.entries.filter(entry => entry.leadId === view.id) ?? [];
+  const pendingLearnings = pendingEntries.filter(entry => pluginReviewOf(entry) === null).length;
+  const pendingPlugins = pendingEntries.length - pendingLearnings;
   const [params, setParams] = useSearchParams();
+  const [skillOpen, setSkillOpen] = useState(params.get("skill") === "improve");
   const selected = params.get("tab");
   const tab = selected === "process" || selected === "learning" || selected === "settings" ? selected : params.get("observation") === "edit" ? "learning" : params.get("skill") === "improve" ? "settings" : "overview";
+  useEffect(() => {
+    if (tab === "settings" && skillOpen) {
+      document.getElementById("assistant-skill-details")?.scrollIntoView({block: "nearest"});
+    }
+  }, [tab, skillOpen]);
   function setTab(next: "overview" | "process" | "learning" | "settings") {
     const updated = new URLSearchParams(params);
     updated.delete("observation");
@@ -85,35 +88,43 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
   }
   return <>
     <SegmentedControl label="Assistant sections" className="org-section-tabs" value={tab} onChange={setTab}
-      options={[{value:"overview",label:"Overview"},{value:"process",label:"Process"},{value:"learning",label:"Learning"},{value:"settings",label:"Settings"}]} />
+      options={[{value:"overview",label:"Overview"},{value:"process",label:"Process"},{value:"learning",label:<>{"Learning"}{pendingLearnings > 0 && <span className="assistant-tab-count" aria-hidden="true">{pendingLearnings}</span>}</>},{value:"settings",label:"Settings"}]} />
     <div hidden={tab !== "overview"} className="assistant-section-body assistant-profile-section">
       <div className="assistant-columns"><div className="assistant-grid">
         <div className="assistant-col">
+          <AssistantJobSummary view={view} onDetails={()=>{setSkillOpen(true); setTab("settings");}} />
           <AssistantCurrentTasks id={view.id} />
-          <AssistantJobSummary view={view} onDetails={()=>setTab("settings")} />
           <AssistantRecentChats id={view.id} />
         </div>
         <div className="assistant-col">
-          <AssistantWaiting id={view.id} extra={pendingLearnings > 0 ? <LearningAttention count={pendingLearnings} onReview={()=>setTab("learning")}/> : undefined} />
-          <div id="assistant-doing-now-section" tabIndex={-1}><AssistantDoingNow id={view.id} compact /></div>
-          <AssistantFinished view={view} />
+          <AssistantWaiting id={view.id} extra={pendingEntries.length ? <>{pendingLearnings > 0 && <LearningAttention count={pendingLearnings} onReview={()=>setTab("learning")}/>} {pendingPlugins > 0 && <button type="button" className="assistant-summary-row" onClick={()=>setTab("learning")}><ProfileRowContent icon={BookOpen} title={`Review ${pendingPlugins} plugin ${pendingPlugins === 1 ? "request" : "requests"}`} /></button>}</> : undefined} secondary={confirmedLearnings > 0 && <button type="button" className="assistant-summary-row" onClick={()=>setTab("learning")}><ProfileRowContent icon={History} title={`Review ${confirmedLearnings} confirmed ${confirmedLearnings === 1 ? "learning" : "learnings"}`} description="Review recorded learning" /></button>} />
+          <div id="assistant-doing-now-section" tabIndex={-1}><AssistantDoingNow id={view.id} compact history={<AssistantFinished view={view} />} /></div>
         </div>
       </div></div>
     </div>
     <div hidden={tab !== "process"} data-testid="assistant-process-section">
       <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} onActivity={() => setTab("overview")} />
     </div>
-    <div hidden={tab !== "learning"} className="assistant-grid assistant-learning-section assistant-profile-section">
-      <section className="org-panel" aria-label="Learning focus"><div className="org-card org-rows"><LearningFocus view={view}/></div></section>
-      <AssistantLearned id={view.id} bundledObserver={view.bundledObserver} skill={view.bundledObserver ? undefined : view.skill} />
-      <ObservationScopeLink id={view.id} stage={view.stage} />
-      <AssistantObservationStatus id={view.id} />
+    <div hidden={tab !== "learning"} className="assistant-profile-section assistant-columns">
+      <div className="assistant-grid assistant-learning-section">
+        <div className="assistant-col"><OrgDecisionsProposedModal open={tab === "learning"} onOpenChange={()=>{}} learningOnly assistantId={view.id} inline />
+          <AssistantLearned id={view.id} showArchive={false} bundledObserver={view.bundledObserver} skill={view.bundledObserver ? undefined : view.skill} />
+        </div>
+        <div className="assistant-col"><section className="org-panel" aria-label="Observation"><div className="org-panel-h"><h2>Observation</h2></div>
+          <LearningFocus view={view}/>
+          <ObservationScopeLink id={view.id} stage={view.stage} />
+          {!learnings.isError && <AssistantLearningArchive lines={learnings.data?.lines.filter(line=>!!line.archivedBy) ?? []}/>}
+          <AssistantObservationStatus id={view.id} embedded />
+        </section></div>
+      </div>
     </div>
     <div hidden={tab !== "settings"} className="assistant-columns assistant-profile-section">
-      <div className="assistant-grid">
-        <div className="assistant-col"><AssistantSettings view={view} /><AssistantCommunication id={view.id} stage={view.stage} /></div>
-        <div className="assistant-col"><AssistantJob view={view} shared={shared.data??undefined} sharedError={shared.isError} onSharedRetry={()=>void shared.refetch()} /></div>
-      </div>
+      <AssistantSettings view={view} communication={<AssistantCommunication id={view.id} stage={view.stage} embedded />} />
+      {view.manages.length > 0 && <section className="org-panel"><div className="org-panel-h"><h2>Reports to this assistant</h2></div>{view.manages.map(person => <p key={person.id}>{person.name}</p>)}</section>}
+      <details id="assistant-skill-details" className="assistant-skill-disclosure org-panel" open={skillOpen} onToggle={event=>setSkillOpen(event.currentTarget.open)}>
+        <summary className="assistant-summary-row"><ProfileRowContent icon={BookOpen} title="Skill details" description="Inspect, edit and improve the skill" /></summary>
+        <div className="assistant-grid"><AssistantJob view={view} shared={shared.data??undefined} sharedError={shared.isError} onSharedRetry={()=>void shared.refetch()} /></div>
+      </details>
     </div>
   </>;
 }
@@ -145,7 +156,7 @@ function AssistantContent({ page }: { page: UseQueryResult<AssistantPageView> })
 
 function ObservationScopeLink({ id, stage }: { id: string; stage: string }) {
   const { search } = useLocation();
-  return <AssistantObservationScope id={id} stage={stage} initialOpen={new URLSearchParams(search).get("observation") === "edit"} />;
+  return <AssistantObservationScope id={id} stage={stage} embedded initialOpen={new URLSearchParams(search).get("observation") === "edit"} />;
 }
 
 export default function AssistantPage() {
@@ -165,8 +176,8 @@ export default function AssistantPage() {
   return (
     <div className="assistant-page flex h-full flex-col bg-[var(--color-bg)]" data-testid="assistant-page">
       <PageHead
-        title={page.data?.name ?? known?.name ?? "Assistant"}
-        sub={page.data ? subline(page.data) : undefined}
+        title={<>{page.data && <AssistantAvatar name={page.data.name} stage={page.data.stage} />}{page.data?.name ?? known?.name ?? "Assistant"}</>}
+        sub={page.data ? `${page.data.stage[0].toUpperCase()}${page.data.stage.slice(1)} · Reports to ${page.data.reportsTo?.name ?? "you"}` : undefined}
         testId="assistant-header"
         titleTestId="assistant-title"
         actions={page.data && <Link to={`/chat?assistant=${encodeURIComponent(assistantId)}`} state={{ from: `/org/assistants/${encodeURIComponent(assistantId)}` }} className="btn-primary assistant-profile-chat" aria-label={`Chat with ${page.data.name}`} title={`Chat with ${page.data.name}`}><MessagesSquare size={19} aria-hidden="true" /><span>Chat</span></Link>}

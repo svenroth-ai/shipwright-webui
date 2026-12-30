@@ -91,9 +91,11 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
     const settings = page.getByTestId("assistant-settings");
     await expect(settings.getByRole("button", { name: /^Edit / })).toHaveCount(7);
     await expect(page.getByTestId("assistant-skill-edit")).toBeEnabled();
+    await page.locator("summary").filter({hasText:"Autonomy"}).click();
     await page.getByTestId("assistant-stage-acts").click();
     await expect(page.getByTestId("assistant-stage-confirm")).toContainText("act on its own");
     await page.getByTestId("assistant-stage-confirm-no").click();
+    await page.locator("summary").filter({hasText:"Pause or archive"}).click();
     await page.getByTestId("assistant-status-archive").click();
     await expect(page.getByTestId("assistant-status-archive-confirm")).toContainText("Restore is on the Org page");
     await page.getByTestId("assistant-status-archive-no").click();

@@ -5,18 +5,17 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { fetchObservationScope, postObservationScope, type ObservationSources } from "../../lib/assistantWizardApi";
 import { completeObservationChoice, NO_OBSERVATION, ObservationSourceFields } from "./ObservationSourceFields";
 import { CodexSessionRecovery } from "./CodexSessionRecovery";
-import { Sheet } from "./assistant/assistantBits";
+import { ProfileRowContent, Sheet } from "./assistant/assistantBits";
+import { MessagesSquare, RotateCcw } from "lucide-react";
 
-export function AssistantObservationScope({ id, stage, initialOpen = false }: { id: string; stage: string; initialOpen?: boolean }) {
+export function AssistantObservationScope({ id, stage, initialOpen = false, embedded = false }: { id: string; stage: string; initialOpen?: boolean; embedded?: boolean }) {
   const [panel, setPanel] = useState<"access" | "recovery" | null>(initialOpen ? "access" : null);
   const open = panel !== null;
   const current = useQuery({ queryKey: ["org-observation-scope", id], queryFn: () => fetchObservationScope(id), enabled: open, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false });
-  return (
-    <Sheet title="Observation access" testId="assistant-observation-access">
-      <div className={open ? "org-form lw-form-surface lw-task-form rounded-lg p-3" : "org-form"}>
-      {!open && <div className="org-actions">
-        <button type="button" className="btn-outline btn-row-level" onClick={() => setPanel("access")}>Manage observation access</button>
-        <button type="button" className="btn-outline btn-row-level" onClick={() => setPanel("recovery")}>Recover a Codex session</button>
+  const contents = <div className={open ? "org-form lw-form-surface lw-task-form rounded-lg p-3" : "observation-scope-rows"}>
+      {!open && <div className="grid">
+        <button type="button" className="assistant-summary-row" onClick={() => setPanel("access")}><ProfileRowContent icon={MessagesSquare} title="Manage observation access" description="Sessions, projects and history" /></button>
+        <button type="button" className="assistant-summary-row" onClick={() => setPanel("recovery")}><ProfileRowContent icon={RotateCcw} title="Recover a Codex session" /></button>
       </div>}
       {open && current.isPending && <p role="status">Reading the assistant's access…</p>}
       {open && current.isError && <div className="org-actions"><p role="alert">Access could not be read.</p><button type="button" className="btn-outline btn-row-level" onClick={() => void current.refetch()}>Check again</button></div>}
@@ -26,9 +25,8 @@ export function AssistantObservationScope({ id, stage, initialOpen = false }: { 
         <ScopeForm key={current.data.rev} id={id} stage={stage} rev={current.data.rev} current={current.data.sources} refresh={() => void current.refetch()} close={() => setPanel(null)} />}
       {open && (panel === "recovery" || !current.data?.editable) && <div className="org-actions"><button type="button"
         className="btn-outline btn-row-level" onClick={() => setPanel(null)}>Close</button></div>}
-      </div>
-    </Sheet>
-  );
+      </div>;
+  return embedded ? <div data-testid="assistant-observation-access">{contents}</div> : <Sheet title="Observation access" testId="assistant-observation-access">{contents}</Sheet>;
 }
 
 function ScopeForm({ id, stage, rev, current, refresh, close }: {

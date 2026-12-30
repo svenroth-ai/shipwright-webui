@@ -85,6 +85,7 @@ export function ProcessRuns({
   const runs = (work.runs ?? []).filter((row) => row.outputId === outputId);
   const run = runs.find((row) => row.id === selected) ?? runs.at(-1);
   if (!run) return null;
+  const nextStep = run.steps.findIndex(step => step.assistant === run.next && step.status !== "done" && step.status !== "skipped");
   return (
     <section className="work-process-plan">
       <div className="work-section-heading">
@@ -108,19 +109,16 @@ export function ProcessRuns({
           Work needs attention. Review the blocked steps, permissions and current submitted version.
         </p>
       )}
-      {run.next && <p className="work-muted">Next: {nameOf(run.next)}</p>}
+      {run.next && <p className="work-process-next"><strong>Next:</strong> {nameOf(run.next)}</p>}
       <ol className="work-plan-rows">
         {run.steps.map((step, index) => (
-          <li key={index}>
+          <li key={index} data-step-status={step.status} data-next-step={index === nextStep}>
             <span className="work-plan-number" data-done={step.status === "done"}>
               {step.status === "done" ? <Check size={17} strokeWidth={3} /> : index + 1}
             </span>
             <div>
-              <strong>{nameOf(step.assistant)}</strong>
-              <p>
-                {roles[step.role]}
-                {step.assistant !== "you" && <> · {capabilityName(work, step)}</>}
-              </p>
+              <strong>{step.assistant === "you" ? roles[step.role] : capabilityName(work, step)}</strong>
+              <p>{nameOf(step.assistant)}{step.assistant !== "you" && <> · {roles[step.role]}</>}</p>
               <p className="work-muted">{statuses[step.status]}</p>
               {step.itemId && step.status === "waiting" && run.next === "you" && (
                 <Link to="/inbox" className="ax-btn2">

@@ -17,12 +17,13 @@ interface Props {
   noteId: string;
   /** The decline form is open and shows the error itself. */
   hideError: boolean;
+  compact?: boolean;
 }
 
-export function ItemDecisionNotes({ item, decision: d, tone, testIdBase, noteId, hideError }: Props) {
+export function ItemDecisionNotes({ item, decision: d, tone, testIdBase, noteId, hideError, compact = false }: Props) {
   return (
     <DecisionNotes
-      note={unavailableNote(item)}
+      note={unavailableNote(item, !compact)}
       error={d.error !== null && !hideError ? decisionErrorText(d.error) : null}
       held={d.held && !d.pending}
       onRecheck={d.recheck}

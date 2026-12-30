@@ -25,16 +25,17 @@ import { AssistantItemDialog } from "../../assistant-items/AssistantItemDialog";
 import { AssistantItemRow, useOpenAssistantItem } from "../../assistant-items/AssistantItemRow";
 import { useAssistantItems } from "../../assistant-items/useAssistantItems";
 import { NowLine } from "../leadNowDisplay";
-import { Sheet, SheetNote } from "./assistantBits";
+import { ProfileRowContent, Sheet, SheetNote } from "./assistantBits";
+import { Activity, History } from "lucide-react";
 import { AssistantMessages } from "./AssistantMessages";
 import { AssistantWakeNow } from "./AssistantWakeNow";
 
-export function AssistantDoingNow({ id, compact = false }: { id: string; compact?: boolean }) {
+export function AssistantDoingNow({ id, compact = false, history }: { id: string; compact?: boolean; history?: ReactNode }) {
   const roster = useOrgRoster();
   const entry = roster.data?.leads.find((lead) => lead.leadId === id);
   return (
     <Sheet title={compact ? "Activity" : "Doing now"} testId="assistant-doing-now" bare={compact}>
-      <div className="org-row">
+      <div className="org-row assistant-activity-now"><Activity size={18} className="assistant-row-icon" aria-hidden="true"/>
         {roster.isPending ? (
           <span className="org-muted">Loading…</span>
         ) : entry ? (
@@ -49,14 +50,15 @@ export function AssistantDoingNow({ id, compact = false }: { id: string; compact
           </span>
         )}
       </div>
-      {compact ? <details className="assistant-activity-details"><summary className="assistant-summary-row">Activity details</summary>
+      {compact ? <details className="assistant-activity-details"><summary className="assistant-summary-row"><ProfileRowContent icon={Activity} title="Activity details" description="Runs and assistant messages" /></summary>
         <AssistantWakeNow id={id} /><AssistantMessages id={id}/>
       </details> : <><AssistantWakeNow id={id} /><AssistantMessages id={id}/></>}
+      {history && <details className="assistant-activity-details"><summary className="assistant-summary-row"><ProfileRowContent icon={History} title="Earlier activity" description="Completed work and follow-ups" /></summary>{history}</details>}
     </Sheet>
   );
 }
 
-export function AssistantWaiting({ id, extra }: { id: string; extra?: ReactNode }) {
+export function AssistantWaiting({ id, extra, secondary }: { id: string; extra?: ReactNode; secondary?: ReactNode }) {
   const { items, error, isPending, unread } = useAssistantItems();
   const { openId, setOpenId } = useOpenAssistantItem();
   const mine = items.filter((item) => item.assistantId === id);
@@ -73,7 +75,7 @@ export function AssistantWaiting({ id, extra }: { id: string; extra?: ReactNode 
     ) : null;
   if (!note && mine.length === 0) {
     return <Sheet title="Needs your attention" testId="assistant-waiting" bare
-      caption={!extra && <span data-testid="assistant-waiting-none">All caught up</span>}>{extra}</Sheet>;
+      caption={!extra && !secondary && <span data-testid="assistant-waiting-none">All caught up</span>}>{extra}{secondary}</Sheet>;
   }
   return (
     <Sheet title="Needs your attention" testId="assistant-waiting" bare>
@@ -87,6 +89,7 @@ export function AssistantWaiting({ id, extra }: { id: string; extra?: ReactNode 
           ))}
         </div>
       )}
+      {secondary}
       {/* A sibling of the rows: a portaled dialog bubbles React events up the tree, and a row's click would reopen it. */}
       {note === null && open !== undefined && <AssistantItemDialog profile item={open} onClose={() => setOpenId(null)} />}
     </Sheet>

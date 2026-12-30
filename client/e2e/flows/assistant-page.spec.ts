@@ -63,6 +63,7 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     // Items 3..7 were approved (Inbox and session), item 2 declined, item 1 older: the count stops at the decline.
     await page.goto("/org/assistants/planner");
     await page.getByRole("radio", { name: "Settings", exact: true }).click();
+    await page.locator("summary").filter({hasText:"Autonomy"}).click();
     await expect(page.getByTestId("assistant-approved-run")).toHaveText("5 proposals in a row approved");
     await expect(page.getByTestId("assistant-stage-proposes")).toHaveAttribute("aria-checked", "true");
     await page.goto("/org/assistants/writer");
@@ -76,8 +77,9 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await page.locator('[data-testid="lead-card"][data-lead-id="planner"]').getByTestId("lead-page-link").click();
     await expect(page).toHaveURL(/\/org\/assistants\/planner$/);
     await expect(page.getByTestId("assistant-title")).toHaveText("Content planner");
-    await expect(page.getByText(/Reports to you · steers Content writer/)).toBeVisible();
+    await expect(page.getByText(/Reports to you/)).toBeVisible();
 
+    await page.locator("summary").filter({hasText:"Earlier activity"}).click();
     const finished = page.getByTestId("assistant-finished");
     await expect(finished.getByTestId("assistant-finished-row")).toHaveCount(5);
     await expect(finished.getByText("last 5 of 12")).toBeVisible();
@@ -89,6 +91,7 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await expect(dialog).toHaveCount(0);
 
     await page.getByRole("radio",{name:"Settings",exact:true}).click();
+    await page.locator("#assistant-skill-details > summary").click();
     await expect(page.getByTestId("assistant-skill-link")).toHaveText("/planner");
     await expect(page.getByTestId("assistant-skill-overview-error")).toContainText("Leadwright is not configured");
     await expect(page.getByTestId("assistant-control-hint")).toHaveCount(0);

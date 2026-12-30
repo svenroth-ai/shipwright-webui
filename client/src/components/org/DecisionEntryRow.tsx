@@ -3,6 +3,10 @@
  * `OrgDecisionsProposedModal.tsx` to stay under the 300-line convention.
  */
 import { useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { assistantChatKey, listAssistantChats } from "../../lib/assistantChatApi";
+import { parseLearningLabel } from "../../lib/orgLearningLabel";
+import { normalizeLine } from "../../lib/orgProposedGrammar";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
 import type { ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
@@ -35,6 +39,7 @@ export function DecisionEntryRow({
   isRepeat,
   appeared = false,
   compactLearning = false,
+  profileReview = false,
 }: {
   /** Caller's per-row identity key — (timestamp, lead, ordinal among rows sharing that pair; see decisionEntryKeys.ts), so two
    *  entries sharing (timestamp, leadId) (409 duplicate_proposal_identity)
@@ -52,6 +57,7 @@ export function DecisionEntryRow({
   /** The row showed up after the window was opened (a new or rewritten proposal): acknowledge it before deciding. */
   appeared?: boolean;
   compactLearning?: boolean;
+  profileReview?: boolean;
 }) {
   const { draft, setDraft, pending: requestPending } = useDecisionDraft(entry);
   const pending = requestPending || status.kind === "pending";
@@ -78,6 +84,19 @@ export function DecisionEntryRow({
   const readyNote = !review && noteOpen && note.trim() !== "" ? note : undefined;
   const labelId = `org-proposed-label-${rowKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
   const learning = isLearningEntry(entry.block);
+  const selectedLabel = profileReview && learning && original ? parseLearningLabel(normalizeLine(saved ?? original)) : null;
+  const destination = selectedLabel?.ok ? selectedLabel.label : undefined;
+  const contexts = useQuery({
+    queryKey: [...assistantChatKey, "learning-contexts", entry.leadId],
+    queryFn: () => listAssistantChats(),
+    enabled: !!destination?.context,
+    retry: false,
+  });
+  const matchingContext = destination?.context && contexts.data?.contexts.find(context =>
+    context.contextId === destination.context?.contextId && context.revision === destination.context.revision &&
+    context.assistantIds.includes(entry.leadId));
+  const destinationName = destination?.scope === "all" ? "Shared profile" : destination?.scope === "lead"
+    ? "This assistant's skill" : matchingContext?.name ?? "Selected context (check in Edit)";
   function closeEditor() {
     setEditing(false);
     requestAnimationFrame(() => editButton.current?.focus());
@@ -121,7 +140,7 @@ export function DecisionEntryRow({
       aria-label={`Proposal from ${entry.leadId} at ${entry.timestamp}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span id={labelId} className="org-meta mr-auto [overflow-wrap:anywhere]">
+        <span id={labelId} className={profileReview ? "sr-only" : "org-meta mr-auto [overflow-wrap:anywhere]"}>
           <span className="sr-only">Proposal from </span>
           {entry.leadId}<span className="sr-only"> at {entry.timestamp}</span>
         </span>
@@ -135,6 +154,7 @@ export function DecisionEntryRow({
         )}
       </div>
       {detail}
+      {profileReview && destination && !showEditor && !settled && <p className="profile-learning-destination"><strong>{saved === undefined ? "Suggested destination" : "Selected destination"}</strong><span>{destinationName}</span></p>}
       {!settled && <div className={`mt-3 flex flex-wrap items-start gap-2 ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
         {!showEditor && (
           <button

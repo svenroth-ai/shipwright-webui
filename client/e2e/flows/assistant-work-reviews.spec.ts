@@ -408,6 +408,7 @@ for (const [width, height, touch] of [
       await page.screenshot({ path: info.outputPath("work-rules-conflict.png"), animations: "disabled" });
       await editor.getByRole("button", { name: "Cancel" }).click();
       await page.getByRole("radio", {name:"Settings",exact:true}).click();
+      await page.locator("#assistant-skill-details > summary").click();
       await page.getByTestId("assistant-shared-skills-edit").click();
       const sharedEditor = page.getByTestId("shared-skills-editor");
       await expect(sharedEditor.getByText("Source changed", { exact: false })).toBeVisible();
@@ -478,7 +479,8 @@ for (const [width, height, touch] of [
       await expect(page.getByText("Work and reviews could not be loaded.")).toBeVisible();
       await page.screenshot({ path: info.outputPath("work-error.png"), animations: "disabled" });
       await page.getByRole("radio", {name:"Settings",exact:true}).click();
-      await expect(page.getByTestId("assistant-job")).toBeVisible();
+      await expect(page.getByTestId("assistant-settings")).toBeVisible();
+      await expect(page.locator("#assistant-skill-details > summary")).toBeVisible();
       await page.getByRole("radiogroup", {name:"Assistant sections"}).getByRole("radio",{name:"Process"}).click();
       mode = "empty";
       await page.getByTestId("assistant-process-section").getByRole("button", { name: "Try again", exact: true }).click();
@@ -488,6 +490,7 @@ for (const [width, height, touch] of [
       await page.reload();
       await expect(panel.getByText("Ready for work")).toBeVisible();
       await page.getByRole("radio",{name:"Settings",exact:true}).click();
+      await page.locator("#assistant-skill-details > summary").click();
       await expect(page.getByText("Coordinate content and review")).toBeVisible();
       await page.getByRole("radiogroup", {name:"Assistant sections"}).getByRole("radio",{name:"Process"}).click();
       await page.screenshot({

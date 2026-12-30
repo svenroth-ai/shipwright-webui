@@ -19,11 +19,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { History, Moon, Plus } from "lucide-react";
+import { History, List, Moon, Network, Plus } from "lucide-react";
 
 import { SegmentedControl } from "../components/common/SegmentedControl";
 import { PageHead } from "../components/common/PageHead";
-import { OrgChart } from "../components/org/OrgChart";
+import { OrgChart, type TeamActivity } from "../components/org/OrgChart";
 import { OrgDaemonControls } from "../components/org/OrgDaemonControls";
 import { OrgArchivedList } from "../components/org/OrgArchivedList";
 import { OrgSharedDocs } from "../components/org/OrgSharedDocs";
@@ -32,6 +32,15 @@ import { OrgThreadList } from "../components/org/OrgThread";
 import { AuditTimelineModal } from "../components/org/AuditTimelineModal";
 import { OrgOnboarding } from "../components/org/OrgOnboarding";
 import { OrgClaudeTrust } from "../components/org/OrgClaudeTrust";
+import { useQuery } from "@tanstack/react-query";
+import { listTasks } from "../lib/externalApi";
+import { hideWakeTasks } from "../lib/wakeTasks";
+import { resolveBoardColumn } from "../lib/boardColumnApi";
+import { assistantOwner } from "../lib/assistantOwner";
+import { canApprove, canDecline, hasActions } from "../components/assistant-items/assistantItemModel";
+import { useAssistantItems } from "../components/assistant-items/useAssistantItems";
+import { usePendingLearnings } from "./inbox/InboxPendingLearnings";
+import { pluginReviewOf } from "../lib/orgPluginReview";
 import { useOrgChartPresence } from "../hooks/useOrgChartPresence";
 import { useOrgChart } from "../hooks/useOrgChart";
 import { useOrgRoster } from "../hooks/useOrgRoster";
@@ -102,25 +111,25 @@ export default function OrgPage() {
       to="/org/new-lead"
       state={{ from: "/org" }}
       data-testid="org-new-lead-button"
-      className={phone ? "btn-primary btn-primary--icon-only" : "btn-primary"}
-      aria-label={phone ? "New assistant" : undefined}
+      className="btn-primary"
+      aria-label="Create assistant"
     >
       <Plus size={phone ? 20 : 16} aria-hidden="true" />
-      {phone ? null : "New assistant"}
+      Create assistant
     </Link>
   ) : null;
+
+  const teamControl = <SegmentedControl className="org-team-tabs" label="Team view" value={teamView} onChange={value => setChoice("view",value)} options={[{value:"chart",label:<><Network size={15} aria-hidden="true"/> Chart</>},{value:"list",label:<><List size={15} aria-hidden="true"/> List</>}]} />;
 
   return (
     <div className="org-page flex h-full flex-col bg-[var(--color-bg)]" data-testid="org-page">
       <PageHead
-        title="Org"
+        title="Organization"
+        back={phone ? {to:"/more", label:"Back to More"} : undefined}
         testId="org-header"
-        back={phone ? { to: "/more", label: "Back to More" } : undefined}
         actionsClassName="chrome-dark-controls"
         actions={
           <div className="flex items-center gap-2">
-            {phone || tab === "activity" ? null : activity("btn-outline btn-row-level")}
-            {phone || tab === "activity" ? null : lastNight("btn-outline btn-row-level")}
             {newAssistant}
           </div>
         }
@@ -134,12 +143,6 @@ export default function OrgPage() {
       )}
       <div className="org-ground flex-1 overflow-y-auto">
         <div className="page-container org-stack w-full">
-          {phone && present && tab !== "activity" ? (
-            <div className="org-phone-tools flex flex-wrap gap-2" data-testid="org-phone-tools">
-              {activity("btn-outline btn-row-level")}
-              {lastNight("btn-outline btn-row-level")}
-            </div>
-          ) : null}
           {loading && !roster && <p className="org-note" role="status">Loading…</p>}
           {confirmedAbsent && <OrgOnboarding onOrganizationChanged={retry} />}
           {(present || confirmedAbsent) && <OrgClaudeTrust />}
@@ -152,12 +155,11 @@ export default function OrgPage() {
             <OrgLoadError testId="org-roster-error" label="Couldn't load your assistants" error={rosterError.message}
               retry={retry} retrying={retrying} />
           )}
-          {present && <SegmentedControl className="org-section-tabs" label="Organization sections" value={tab} onChange={value => setChoice("tab",value)} options={[{value:"team",label:"Team"},{value:"activity",label:"Activity"},{value:"shared",label:"Shared settings"}]} />}{present && tab === "team" && <OrgDaemonControls />}
+          {present && <SegmentedControl className="org-section-tabs" label="Organization sections" value={tab} onChange={value => setChoice("tab",value)} options={[{value:"team",label:"Team"},{value:"activity",label:"Activity"},{value:"shared",label:"Shared settings"}]} />}
           {present && !roster && !rosterError && !loading && <p className="org-note" role="status">Loading assistants…</p>}
           {(present || roster) && tab === "team" && <>
-            {chart.data && roster && <SegmentedControl className="org-team-tabs" label="Team view" value={teamView} onChange={value => setChoice("view",value)} options={[{value:"chart",label:"Chart"},{value:"list",label:"List"}]} />}
-            {chart.data && (teamView === "chart" || !roster) && <OrgChart chart={chart.data} roster={roster?.leads ?? []} />}
-            {roster && (teamView === "list" || !chart.data) && <OrgPageContent roster={roster} />}
+            {chart.data && (teamView === "chart" || !roster) && <OrgTeamChart chart={chart.data} roster={roster?.leads ?? []} viewControl={roster && teamControl} />}
+            {roster && (teamView === "list" || !chart.data) && <OrgPageContent roster={roster} viewControl={chart.data && teamControl} />}
             {chart.data && <OrgArchivedList />}
           </>}
           {present && tab === "activity" && <section className="org-panel" aria-label="Organization activity"><div className="org-card org-actions p-3">{activity("btn-secondary")}{lastNight("btn-secondary")}</div></section>}
@@ -166,6 +168,32 @@ export default function OrgPage() {
       </div>
     </div>
   );
+}
+
+function OrgTeamChart({ chart, roster, viewControl }: Pick<React.ComponentProps<typeof OrgChart>, "chart" | "roster" | "viewControl">) {
+  const tasks = useQuery({ queryKey: ["external-tasks", null], queryFn: () => listTasks({projectId:null}), select: hideWakeTasks, refetchInterval: 30_000, retry: false });
+  const items = useAssistantItems();
+  const proposals = usePendingLearnings(true);
+  const activity = new Map<string, TeamActivity>();
+  function counts(id: string) {
+    const existing = activity.get(id);
+    if (existing) return existing;
+    const next = {active:0, decisions:0, learnings:0};
+    activity.set(id,next);
+    return next;
+  }
+  if (!tasks.isError) for (const task of tasks.data ?? []) {
+    const owner = assistantOwner(task);
+    if (owner && task.state !== "done" && resolveBoardColumn(task) !== "done" && (task.state === "active" || resolveBoardColumn(task) === "in_progress")) counts(owner.id).active++;
+  }
+  if (!items.error && !items.unread) for (const item of items.items) {
+    if (hasActions(item) && (canApprove(item) || canDecline(item))) counts(item.assistantId).decisions++;
+  }
+  if (!proposals.isError) for (const entry of proposals.data?.entries ?? []) {
+    if (pluginReviewOf(entry)) counts(entry.leadId).decisions++;
+    else counts(entry.leadId).learnings++;
+  }
+  return <OrgChart chart={chart} roster={roster} viewControl={viewControl} activity={activity} footer={<OrgDaemonControls compact />} />;
 }
 
 function OrgLoadError({ testId, label, error, retry, retrying }: {
@@ -181,7 +209,7 @@ function OrgLoadError({ testId, label, error, retry, retrying }: {
   );
 }
 
-function OrgPageContent({ roster }: { roster: LeadsRosterResponse }) {
+function OrgPageContent({ roster, viewControl }: { roster: LeadsRosterResponse; viewControl?: React.ReactNode }) {
   const { data: threads } = useOrgThreads();
 
   const nameOf = new Map(roster.leads.map((l) => [l.leadId, l.name]));
@@ -189,13 +217,14 @@ function OrgPageContent({ roster }: { roster: LeadsRosterResponse }) {
     <>
       <section className="org-panel" aria-labelledby="org-assistants-h">
         <div className="org-panel-h">
-          <h2 id="org-assistants-h">Assistants</h2>
+          <h2 id="org-assistants-h">{roster.leads.length} {roster.leads.length === 1 ? "assistant" : "assistants"}</h2>{viewControl}
         </div>
         <div className="leadlist" data-testid="org-lead-list">
           {roster.leads.map((lead) => (
             <div key={lead.leadId} className="leadwrap">
               <LeadCard
                 lead={lead}
+                compact
                 reportsToName={lead.reportsTo === null ? undefined : nameOf.get(lead.reportsTo)}
                 pageHref={`/org/assistants/${encodeURIComponent(lead.leadId)}`}
                 threads={<OrgThreadList cards={threads?.[lead.leadId]} />}
@@ -203,6 +232,7 @@ function OrgPageContent({ roster }: { roster: LeadsRosterResponse }) {
             </div>
           ))}
         </div>
+        <OrgDaemonControls compact />
       </section>
     </>
   );
