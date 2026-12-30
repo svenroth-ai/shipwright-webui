@@ -5,6 +5,7 @@
  * in the Inbox, never resumed over.
  */
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
+import { swApprovalWait } from "./sw-approval.js";
 import type { SwChangeDetail } from "./sw-change-reader.js";
 import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
 import { swStopResume } from "./sw-inbox.js";
@@ -36,6 +37,9 @@ export function swWhyNotResumable(change: SwChangeDetail): string | null {
   if (change.run_active === true) return "A run is already working on this change.";
   if (change.delivery?.status === "delivered") return "This change is already delivered.";
   if (change.unavailable || !change.next_step) return "Shipwright 2.0 cannot read what this change needs next.";
+  // Running it again stops at once: only the review moves it.
+  const approval = swApprovalWait(change);
+  if (approval) return approval;
   // null or absent: liveness is unknown, and it is not guessed.
   if (change.run_active !== false) {
     return `Shipwright 2.0 cannot tell here whether a run is working on this change. ${swRunAgain(change.id)}`;

@@ -7,7 +7,12 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
+<<<<<<< HEAD
 import { swStepName, swTurnItems, type SwChatItem } from "./sw-chat-turns.js";
+=======
+import type { ChatItem } from "../chat/chat-types.js";
+import { swApprovalWait } from "./sw-approval.js";
+>>>>>>> origin/main
 import type { SwChangeDetail, SwChangeSnapshot } from "./sw-change-reader.js";
 import { swProjectQuestions, type SwInboxEntry } from "./sw-inbox.js";
 import type { SwTurns } from "./sw-turns.js";
@@ -129,6 +134,7 @@ export function swChatFrame(
   const entries = swProjectQuestions(projectId, { status, error: null }).filter((entry) => entry.refId === change.id);
   // Where a card below says why the change holds, the last run is not reported a second time.
   const warnings = [
+    ["sw-approval", swApprovalWait(change)],
     ["sw-records", change.detail_diagnostics?.length ? SW_UNREAD_RECORDS : null],
     ["sw-read-failed", error ? `The last read failed: ${error}` : null],
     ["sw-last-run", stopping ?? (entries.length ? null : swStandingRunFailure(runs, change))],

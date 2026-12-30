@@ -1,0 +1,1 @@
+- Shipwright 2.0: a change at `review-approval` says "Waiting for the written approval review of <head>." on its card, task page and chat frame, and no longer offers "Resume".
