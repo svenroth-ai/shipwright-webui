@@ -104,7 +104,7 @@
 .assistant-chat-group .assistant-chat-topic { display:flex; align-items:center; gap:10px; text-align:left; min-height:44px; padding:9px 12px; border-radius:8px; color:inherit; width:100%; }
 .assistant-chat-topic > svg { flex:none; }
 .assistant-chat-topic > span { flex:1; min-width:0; overflow-wrap:anywhere; }
-.assistant-chat-topic > small { color:#67605a; font-size:11px; }
+.assistant-chat-topic > small { color:#67605a; font-size:12px; }
 .assistant-chat-topic:hover, .assistant-chat-topic[aria-current="page"] { background:#e8e5df; }
 .assistant-chat-group .assistant-chat-topic-new { color:#0e6b60; font-weight:600; }
 .assistant-chat-choose > strong { overflow-wrap:anywhere; min-width:0; }
