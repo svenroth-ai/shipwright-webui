@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import InboxPage from "../InboxPage";
 import { listInbox, type InboxItem } from "../../lib/externalApi";
-import type { SwInboxAction } from "../../lib/swInboxApi";
+import { SwAnswerError, swErrorMayHaveRun, type SwInboxAction } from "../../lib/swInboxApi";
 import { INBOX_QUERY_KEY } from "../../hooks/inboxQueryKey";
 import { installViewport } from "../../test/viewport";
 
@@ -118,12 +118,41 @@ describe("a Shipwright 2.0 confirmation in the Inbox", () => {
     expect(posts()).toHaveLength(1);
   });
 
-  it("holds after a write that did not finish, not after a plain refusal", async () => {
+  it("holds after a write that did not finish", async () => {
     renderInbox(json(409, { error: "The sw decide command did not finish.", outcomeUnknown: true }));
     const button = await rowButton();
     vi.mocked(listInbox).mockRejectedValue(new TypeError("offline"));
     fireEvent.click(button);
     expect(await screen.findByTestId(`inbox-row-decision-${KEY}-held`)).toBeInTheDocument();
+  });
+
+  it("does not hold after a plain refusal, even while the list cannot be read", async () => {
+    renderInbox(json(409, { error: "plan reviews are pending" }));
+    const button = await rowButton();
+    vi.mocked(listInbox).mockRejectedValue(new TypeError("offline"));
+    fireEvent.click(button);
+    expect(await screen.findByTestId(`inbox-row-decision-${KEY}-error`)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId(`inbox-row-approve-${KEY}`)).toBeEnabled());
+    expect(screen.queryByTestId(`inbox-row-decision-${KEY}-held`)).toBeNull();
+  });
+
+  it("drops the reason when the text changes a second time", async () => {
+    const { read } = renderInbox(json(409, { error: "out of date" }));
+    const button = await rowButton();
+    vi.mocked(listInbox).mockResolvedValue([entry({ ...confirm, fingerprint: "f2" })]);
+    fireEvent.click(button);
+    await screen.findByTestId(`inbox-row-decision-${KEY}-error`);
+    await waitFor(() => expect(screen.getByTestId(`inbox-row-approve-${KEY}`)).toBeEnabled());
+    vi.mocked(listInbox).mockResolvedValue([entry({ ...confirm, fingerprint: "f3" })]);
+    await read();
+    await waitFor(() => expect(screen.queryByTestId(`inbox-row-decision-${KEY}-error`)).toBeNull());
+  });
+
+  it("counts only a reply that may have run as such", () => {
+    const at = (status: number, code = "", unknown = false) => new SwAnswerError("x", status, false, unknown, code);
+    expect([new TypeError("x"), at(409, "", true), at(502)].map(swErrorMayHaveRun)).toEqual([true, true, true]);
+    const refused = [at(409), at(503, "operator_route_unavailable"), at(503, "operator_route_audit_unavailable")];
+    expect(refused.map(swErrorMayHaveRun)).toEqual([false, false, false]);
   });
 
   it("shows an out-of-date refusal, reads the list again and keeps the reason over the new text", async () => {

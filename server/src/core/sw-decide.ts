@@ -97,13 +97,18 @@ export type SwRunCommands = (projectPath: string, changeId: string, commands: Sw
 export function createSwRunCommands(spawn: CliChildSpawnFn = defaultCliChildSpawn): SwRunCommands {
   return async (projectPath, changeId, commands) => {
     const folder = await swChangeFolder(projectPath, changeId, spawn);
+    let unfinished = false;
+    const watched: CliChildSpawnFn = async (...args) => {
+      const result = await spawn(...args);
+      unfinished = result.spawnError === "timeout";
+      return result;
+    };
     for (const [index, command] of commands.entries()) {
       try {
-        await runSw(folder, command.args, `sw ${command.args[2]} command`, spawn, SW_WRITE_TIMEOUT_MS, command.input);
+        await runSw(folder, command.args, `sw ${command.args[2]} command`, watched, SW_WRITE_TIMEOUT_MS, command.input);
       } catch (err) {
         let reason = err instanceof Error ? err.message : String(err);
         // A killed write may have got half way: this is not a refusal.
-        const unfinished = reason.includes("did not finish");
         if (unfinished) {
           reason += index === 0 ? " It is not known what was recorded; check the change before answering again." : " It is not known whether it resumed.";
         }

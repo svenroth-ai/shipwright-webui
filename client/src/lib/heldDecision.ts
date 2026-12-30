@@ -19,6 +19,8 @@ export interface DecisionFailure<V, R> {
   sent: V;
   rev: R;
   shown: R;
+  /** The first later revision seen: what the re-read after the failure brought. */
+  next?: R;
 }
 
 /** Per query client (the one that holds the lists): entry key -> when a decision on it may have run unseen. */
@@ -93,6 +95,12 @@ export function useHeldDecision<V, R>({ entryKey, mutationKey, listKey, rev, rev
     if (heldAt !== null && listReadAt > heldAt) setHeld(holds, entryKey, null);
   }, [holds, heldAt, listReadAt, entryKey]);
 
+  useEffect(() => {
+    if (stored !== null && stored.next === undefined && rev !== stored.rev && rev !== stored.shown) {
+      setFailed(holds, entryKey, { ...stored, next: rev });
+    }
+  }, [holds, stored, rev, entryKey]);
+
   const decidingElsewhere = useIsMutating({ mutationKey }) > 0;
   const decide = useMutation<unknown, Error, V>({
     mutationKey,
@@ -115,8 +123,9 @@ export function useHeldDecision<V, R>({ entryKey, mutationKey, listKey, rev, rev
     held,
     /** What this button set sent last. */
     sent: decide.variables,
-    /** The last failure of the entry, whatever revision it shows now. */
-    lastFailure: stored,
+    /** As `failure`, but still there over the one revision the re-read after it brought. */
+    lingeringFailure:
+      stored !== null && (stored.next === undefined || [stored.rev, stored.shown, stored.next].includes(rev)) ? stored : null,
     /** A failure belongs to the revisions it happened between: a later one starts clean. */
     failure: stored !== null && (stored.rev === rev || stored.shown === rev) ? stored : null,
     reset: () => {

@@ -160,6 +160,27 @@ describe("POST /api/external/inbox/sw/:projectId/:changeId", () => {
   });
 
   // @covers FR-01.04
+  it("records an answer no second time when an unfinished write turns out to be recorded", async () => {
+    const asks = (id: string) => ({
+      ...status,
+      changes: [{ id: "two", question: { ...stop("Which way?"), decision: { ...stop("Which way?").decision, id } } }],
+    }) as unknown as SwStatus;
+    for (const [nextId, runs] of [["two-answer", 2], ["two-answer-2", 1]] as const) {
+      let current = asks("two-answer");
+      const run = vi.fn(async () => {
+        current = asks(nextId);
+        throw new SwOutcomeUnknown("did not finish");
+      });
+      const { post } = app({ swReader: { read: () => ({ status: current, error: null }), refresh: async () => {} }, swRunCommands: run });
+      await post("/api/external/inbox/sw/sw/two", answer);
+      const again = await post("/api/external/inbox/sw/sw/two", { ...answer, decisionId: nextId });
+      expect(again.status).toBe(409);
+      expect(run).toHaveBeenCalledTimes(runs);
+      if (runs === 1) expect(await again.json()).toMatchObject({ recorded: true });
+    }
+  });
+
+  // @covers FR-01.04
   it("says so when a write did not finish", async () => {
     const run = vi.fn(async () => {
       throw new SwOutcomeUnknown("did not finish");

@@ -16,6 +16,11 @@ export function swRevision(action: SwInboxAction | SwAnswer | undefined): string
   return action.type === "confirm" ? (action.fingerprint ?? action.digest) : action.question;
 }
 
+/*
+ * A successful list read does not prove the write has ended: the Inbox serves the
+ * server's status snapshot. The guard against recording twice is on the server
+ * (one write per change, a fresh status read before it), not this hold.
+ */
 export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
   const decide = useHeldDecision<SwAnswer, string>({
     entryKey: item.taskId,
@@ -25,14 +30,19 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
     revOf: swRevision,
     send: (answer) => sendSwAnswer(item.projectId, item.refId, answer),
     mayHaveRun: swErrorMayHaveRun,
-    onDecided: (qc) => {
+    onDecided: (qc, sent) => {
       onSent?.();
+      // An answered stop can ask its next question under the same entry: the open details stay.
+      if (sent.type !== "confirm") return;
       dropFromList<InboxItem[]>(qc, INBOX_QUERY_KEY, (old) => old.filter((i) => i.taskId !== item.taskId));
     },
   });
   // A refusal of `sw` stays readable after the re-read brings the changed question: it says why nothing happened.
-  const failure = decide.lastFailure;
-  const recordedOnly = failure !== null && "recorded" in failure.error && failure.error.recorded === true;
+  const lingering = decide.lingeringFailure;
+  const recordedOnly = lingering !== null && "recorded" in lingering.error && lingering.error.recorded === true;
+  // "Recorded, resume it" is about the answered question only.
+  const sameQuestion = lingering?.sent.type === "answer" && item.action?.type === "answer" && lingering.sent.question === item.action.question;
+  const failure = recordedOnly && !sameQuestion ? null : lingering;
   const prefix = recordedOnly ? "" : item.action?.type === "confirm" ? "Couldn't approve — " : "Couldn't send your answer — ";
   return {
     pending: decide.pending,
@@ -40,7 +50,7 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
     blocked: decide.pending || decide.held,
     errorText: failure === null ? null : prefix + failure.error.message,
     /** The decision is recorded and only resuming failed: the answer to this question must not be sent again. */
-    recorded: recordedOnly && item.action?.type === "answer" && failure.sent.type === "answer" && failure.sent.question === item.action.question,
+    recorded: recordedOnly && sameQuestion,
     send: (answer: SwAnswer) => decide.mutate(answer),
     recheck: decide.recheck,
   };

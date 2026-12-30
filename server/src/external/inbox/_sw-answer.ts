@@ -57,8 +57,12 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
   const app = new Hono();
   const run = deps.swRunCommands ?? createSwRunCommands();
   const running = new Set<string>();
-  /** Changes whose decision is recorded while `resume` failed: the answered question. */
-  const recorded = new Map<string, { projectId: string; changeId: string; question: string }>();
+  /**
+   * Answered questions that must not be recorded again. Without `unsureId` the decision is recorded
+   * and only `resume` failed. With it the write did not finish: `sw` offers another decision id for
+   * the question only once that id is taken, so a different id means it was recorded.
+   */
+  const recorded = new Map<string, { projectId: string; changeId: string; question: string; unsureId?: string }>();
   const guard: MiddlewareHandler = async (c, next) =>
     deps.operatorGuard ? deps.operatorGuard(c, next) : c.json({ error: "operator_route_unavailable" }, 503);
 
@@ -86,7 +90,8 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
       }
       const plan = swAnswerCommands(snapshot.status, changeId, request);
       if ("refused" in plan) return c.json({ error: plan.refused }, 409);
-      if (request.type === "answer" && recorded.get(key)?.question === request.question) {
+      const before = recorded.get(key);
+      if (request.type === "answer" && before?.question === request.question && before.unsureId !== request.decisionId) {
         const error = `The decision for this question is already recorded. Resume the change with: python -m sw resume ${changeId}`;
         return c.json({ error, recorded: true }, 409);
       }
@@ -95,6 +100,9 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
       } catch (err) {
         const half = err instanceof SwResumeFailed && request.type === "answer";
         if (half) recorded.set(key, { projectId, changeId, question: request.question });
+        if (err instanceof SwOutcomeUnknown && request.type === "answer") {
+          recorded.set(key, { projectId, changeId, question: request.question, unsureId: request.decisionId });
+        }
         await readAgain(project.path, reader); // the refusal may follow a partial change
         const error = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
         const unknown = err instanceof SwOutcomeUnknown ? { outcomeUnknown: true } : {};

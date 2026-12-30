@@ -16,11 +16,14 @@ export class SwAnswerError extends Error {
   }
 }
 
+/** The operator guard answers these before anything runs. */
+const REFUSED_BEFORE_RUN = new Set(["operator_route_unavailable", "operator_route_audit_unavailable"]);
+
 /** True: the server may have executed the decision although the reply says otherwise (`lib/heldDecision.ts`). */
 export function swErrorMayHaveRun(error: Error): boolean {
   if (!(error instanceof SwAnswerError)) return true; // a dropped connection
   if (error.outcomeUnknown) return true;
-  return error.status >= 500 && error.code !== "operator_route_unavailable"; // that one is refused before anything runs
+  return error.status >= 500 && !REFUSED_BEFORE_RUN.has(error.code);
 }
 
 /** Rejects with the server's own sentence, so a refusal of `sw` reads as `sw` worded it. */
