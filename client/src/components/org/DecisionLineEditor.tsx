@@ -19,6 +19,7 @@ export function DecisionLineEditor({
   disabled,
   learning = false,
   compactLearning = false,
+  profileReview = false,
   onChange,
   onSave,
   onApprove,
@@ -33,6 +34,7 @@ export function DecisionLineEditor({
   /** A learning proposal: the label is read back live, as leadwright will read the logged line. */
   learning?: boolean;
   compactLearning?: boolean;
+  profileReview?: boolean;
   onChange: (next: string) => void;
   onSave: () => void;
   onApprove: () => void;
@@ -103,7 +105,7 @@ export function DecisionLineEditor({
           <small>Choose a skill for transferable guidance, a context for product-specific guidance, or the shared profile for all assistants.</small>
         </label>
       )}
-      {learning && (
+      {learning && (!profileReview || !selectedLabel) && (
         <div className="flex flex-col gap-0.5">
           {!compactLearning && <span className="org-meta">Learning scope and priority</span>}
           <LearningLabelView compactMeta={compactLearning} line={validLearning ? value : original} testId={`org-decisions-proposed-edit-learning-${rowKey}`} showRule={false} />

@@ -44,7 +44,7 @@ for (const [width, height, touch] of [[390,844,true], [820,1180,true], [1180,820
       await page.goto("/org/assistants/planner");
       const job = page.getByTestId("assistant-job-summary");
       await expect(job.getByText(purpose)).toBeVisible();
-      await page.getByRole("radio", { name:"Learning",exact:true }).click();
+      await page.getByRole("radio", { name:/^Learning(?: \(\d+ new\))?$/ }).click();
       await expect(page.getByText(focus)).toBeVisible();
       await page.locator(".assistant-confirmed-detail > summary").click();
       const create = page.getByRole("link", { name: "Create a skill from learnings" });

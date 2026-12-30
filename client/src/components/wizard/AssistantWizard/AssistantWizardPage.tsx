@@ -13,7 +13,6 @@
  * page, and the wizard in an Org panel (org-panels.css).
  */
 import { useSearchParams } from "react-router-dom";
-import { CreatorDraftChooser } from "./CreatorDraftChooser";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { PageHead } from "../../common/PageHead";
@@ -61,8 +60,7 @@ export default function AssistantWizardPage() {
   if (presence === "present" || first || (presence === "loading" && admitted)) {
     return (
       <WizardPanel watcher={watcher}>
-        {!draftId && !params.has("legacy") && <CreatorDraftChooser/>}
-        <AssistantWizard key={draftId??"legacy"} draftId={draftId} resumeLegacy={params.has("legacy")} firstAssistant={first || presence === "loading"} onWatcherMode={setWatcher} />
+        <AssistantWizard key={draftId??"legacy"} startScopedCreator draftId={draftId} resumeLegacy={params.has("legacy")} firstAssistant={first || presence === "loading"} onWatcherMode={setWatcher} />
       </WizardPanel>
     );
   }

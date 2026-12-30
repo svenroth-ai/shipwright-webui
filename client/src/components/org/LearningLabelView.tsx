@@ -11,7 +11,7 @@ import { normalizeLine } from "../../lib/orgProposedGrammar";
 
 const CHIP = "rounded-[4px] border border-[var(--color-border,#e0dbd4)] px-1.5 py-[1px] text-[12px]";
 
-export function LearningLabelView({ line, testId, showRule = true, ruleFirst = false, compactMeta = false }: { line: string; testId: string; showRule?: boolean; ruleFirst?: boolean; compactMeta?: boolean }) {
+export function LearningLabelView({ line, testId, showRule = true, ruleFirst = false, compactMeta = false, hideMeta = false }: { line: string; testId: string; showRule?: boolean; ruleFirst?: boolean; compactMeta?: boolean; hideMeta?: boolean }) {
   // the label is read from the line as it will be LOGGED (the countersign normalises an edited line: newlines, space
   // runs, NBSP and invisible characters), so the preview never shows a narrower reach than the leads will get
   const parsed = parseLearningLabel(normalizeLine(line));
@@ -41,10 +41,10 @@ export function LearningLabelView({ line, testId, showRule = true, ruleFirst = f
   if (compactMeta) return (
     <div className="grid gap-1.5" data-testid={testId} data-state={labelled ? "labelled" : "unlabelled"}>
       {rule}
-      <p className="org-meta">
+      {!hideMeta && <p className="org-meta">
         <span data-testid={`${testId}-scope`}>{label.scope === "context" ? "Selected work context" : label.scope === "all" ? "All assistants" : "Only this assistant"}</span>
         {" · "}<span data-testid={`${testId}-importance`}>Priority {label.importance}/5</span>
-      </p>
+      </p>}
     </div>
   );
   return (

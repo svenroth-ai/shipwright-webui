@@ -31,7 +31,7 @@ describe("Learning focus", () => {
       [save]: { status: 412, body: { error: "conflict" } },
     });
     renderPage();
-    fireEvent.click(await screen.findByRole("radio",{name:"Learning"}));
+    fireEvent.click(await screen.findByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}));
     fireEvent.click(await screen.findByTestId("edit-focus"));
     expect(posts(calls)).toEqual([]);
     click("Help me refine");
@@ -58,7 +58,7 @@ describe("Learning focus", () => {
       [save]: { status: 503, body: { error: "focus_update_required" } },
     });
     renderPage();
-    fireEvent.click(await screen.findByRole("radio",{name:"Learning"}));
+    fireEvent.click(await screen.findByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}));
     fireEvent.click(await screen.findByTestId("edit-focus"));
     click("Help me refine");
     expect(await screen.findByText(/Claude could not help/)).toBeVisible();
@@ -75,7 +75,7 @@ describe("Learning focus", () => {
     setup(view({ watcherFocus: "Release notes" }));
     const calls = stubFetch({});
     renderPage();
-    fireEvent.click(await screen.findByRole("radio",{name:"Learning"}));
+    fireEvent.click(await screen.findByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}));
     fireEvent.click(await screen.findByTestId("edit-focus"));
     fireEvent.change(screen.getByLabelText("New focus"), { target: { value: "" } });
     click("Cancel");

@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { assistantChatKey, listAssistantChats } from "../../lib/assistantChatApi";
 import { parseLearningLabel } from "../../lib/orgLearningLabel";
 import { normalizeLine } from "../../lib/orgProposedGrammar";
-import { ChevronDown, Folder, Ellipsis, AlertCircle, CheckCircle2 } from "lucide-react";
+import { ChevronDown, Folder, AlertCircle, CheckCircle2 } from "lucide-react";
 
 import type { ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import { buildEntryView } from "../../lib/orgProposedView";
@@ -40,6 +40,7 @@ export function DecisionEntryRow({
   appeared = false,
   compactLearning = false,
   profileReview = false,
+  hidden = false,
 }: {
   /** Caller's per-row identity key — (timestamp, lead, ordinal among rows sharing that pair; see decisionEntryKeys.ts), so two
    *  entries sharing (timestamp, leadId) (409 duplicate_proposal_identity)
@@ -58,6 +59,7 @@ export function DecisionEntryRow({
   appeared?: boolean;
   compactLearning?: boolean;
   profileReview?: boolean;
+  hidden?: boolean;
 }) {
   const { draft, setDraft, pending: requestPending } = useDecisionDraft(entry);
   const pending = requestPending || status.kind === "pending";
@@ -80,7 +82,7 @@ export function DecisionEntryRow({
   const dirty = !!draft && draft.text !== (draft.saved ?? original);
   const saved = hasLine && !locked ? draft?.saved : undefined;
   const recordText = review ? (pending ? "Recording review request…" : "Record review request")
-    : (pending ? "Approving…" : saved !== undefined ? "Approve edited text" : profileReview && isLearningEntry(entry.block) ? "Confirm learning" : "Approve");
+    : (pending ? "Approving…" : saved !== undefined ? profileReview && isLearningEntry(entry.block) ? "Confirm edited learning" : "Approve edited text" : profileReview && isLearningEntry(entry.block) ? "Confirm learning" : "Approve");
   const readyNote = !review && noteOpen && note.trim() !== "" ? note : undefined;
   const labelId = `org-proposed-label-${rowKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
   const learning = isLearningEntry(entry.block);
@@ -112,19 +114,33 @@ export function DecisionEntryRow({
     setDraft(draft?.saved === undefined ? undefined : { digest, text: draft.saved, saved: draft.saved });
     closeEditor();
   }
+  const destinationChoice = profileReview && destination && !showEditor && !settled ? <button type="button" className="profile-learning-destination studio-destination" disabled={pending || locked} onClick={()=>setEditing(true)}>
+    <Folder size={16} aria-hidden="true"/><span><small>Apply learning to</small><strong>{destinationName}</strong></span><ChevronDown size={16} aria-hidden="true"/>
+  </button> : undefined;
+  const noteButton = !settled && !review ? <button
+    type="button"
+    data-testid={`org-decisions-proposed-note-${rowKey}`}
+    disabled={pending || locked}
+    aria-expanded={noteOpen}
+    onClick={() => setNoteOpen(on => !on)}
+    className={profileReview ? "studio-note-action" : "btn-outline btn-row-level"}
+  >{noteOpen ? "Hide note" : "Add note"}</button> : undefined;
   const detail = <DecisionEntryDetail
     rowKey={rowKey}
     entry={entry}
     labelId={labelId}
     compactLearning={compactLearning}
+    profileReview={profileReview}
+    destinationSlot={destinationChoice}
+    secondaryAction={profileReview ? noteButton : undefined}
     showOriginal={!settled && !pending && !locked}
-    lineSlot={showEditor ? <DecisionLineEditor rowKey={rowKey} leadId={entry.leadId} value={typed} original={original ?? ""} disabled={pending} learning={learning} compactLearning={compactLearning}
+    lineSlot={showEditor ? <DecisionLineEditor rowKey={rowKey} leadId={entry.leadId} value={typed} original={original ?? ""} disabled={pending} learning={learning} compactLearning={compactLearning} profileReview={profileReview}
       onChange={(text) => setDraft(text === original && draft?.saved === undefined
         ? undefined : { digest, text, saved: draft?.saved })}
       onSave={() => save(false)} onApprove={() => save(true)} onCancel={cancel} />
       : saved !== undefined ? <div className="grid gap-1" data-testid={`org-decisions-proposed-saved-${rowKey}`}>
         <p role="status" className="org-meta">Saved draft · awaiting approval</p>
-        {learning ? <LearningLabelView ruleFirst compactMeta={compactLearning} line={saved} testId={`org-decisions-proposed-learning-${rowKey}`} />
+        {learning ? <LearningLabelView ruleFirst compactMeta={compactLearning} hideMeta={profileReview} line={saved} testId={`org-decisions-proposed-learning-${rowKey}`} />
           : <p className="decision-proposal-text whitespace-pre-wrap [overflow-wrap:anywhere]">{saved}</p>}
         <details><summary className="btn-outline btn-row-level cursor-pointer">Original proposal</summary>
           <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{original}</p></details>
@@ -135,6 +151,7 @@ export function DecisionEntryRow({
 
   return (
     <li
+      hidden={hidden}
       className="rounded-[8px] border border-[var(--color-border,#e0dbd4)] p-4 sm:p-5 text-[12px]"
       data-testid={`org-decisions-proposed-entry-${rowKey}`}
       aria-label={`Proposal from ${entry.leadId} at ${entry.timestamp}`}
@@ -154,9 +171,6 @@ export function DecisionEntryRow({
         )}
       </div>
       {detail}
-      {profileReview && destination && !showEditor && !settled && <button type="button" className="profile-learning-destination studio-destination" disabled={pending || locked} onClick={()=>setEditing(true)}>
-        <Folder size={16} aria-hidden="true"/><span><strong>{saved === undefined ? "Suggested destination" : "Selected destination"}</strong><span>{destinationName}</span></span><ChevronDown size={16} aria-hidden="true"/>
-      </button>}
       {!settled && <div className={`mt-3 flex flex-wrap items-start gap-2 ${profileReview ? "studio-learning-actions" : ""} ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
         {!showEditor && (
           <button
@@ -184,20 +198,7 @@ export function DecisionEntryRow({
           </button>
         )}
         {!showEditor && <DecisionRejectControl rowKey={rowKey} pending={pending} locked={locked || (hasLine && dirty)} onReject={onReject} sharedButtons />}
-        {!review && (
-          <button
-            type="button"
-            data-testid={`org-decisions-proposed-note-${rowKey}`}
-            disabled={pending || locked}
-            aria-expanded={noteOpen}
-            onClick={() => setNoteOpen((on) => !on)}
-            className={profileReview ? "studio-note-action" : "btn-outline btn-row-level"}
-            aria-label={noteOpen ? "Hide note" : "Add note"}
-          >
-            {profileReview && <Ellipsis size={17} aria-hidden="true"/>}
-            <span>{noteOpen ? "Hide note" : "Add note"}</span>
-          </button>
-        )}
+        {!profileReview && noteButton}
       </div>}
       {dirty && !showEditor && !locked && !settled && <p role="status" className="org-meta mt-2">You have unsaved edits. Resume editing to save or cancel them.</p>}
       {noteOpen && !settled && !review && (
@@ -244,7 +245,7 @@ export function DecisionEntryRow({
           role="status"
         >
           <CheckCircle2 size={12} aria-hidden="true" />
-          {review ? `Review request recorded in the decisions log as ${status.adr}.` : status.alreadyCountersigned
+          {profileReview && learning && !review ? `${status.alreadyCountersigned ? "Learning already confirmed" : "Learning confirmed"}${status.loggedLineDiffers ? " with earlier wording" : status.edited ? " with your edits" : ""}. ${status.adr}.` : review ? `Review request recorded in the decisions log as ${status.adr}.` : status.alreadyCountersigned
             ? `Already countersigned as ${status.adr}${status.loggedLineDiffers ? " with an earlier wording" : ""}.`
             : `Countersigned as ${status.adr}${status.edited ? " with your edited line" : ""}.`}
         </div>

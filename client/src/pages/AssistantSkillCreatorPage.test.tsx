@@ -49,6 +49,9 @@ describe("scoped skill creator entry",()=>{
     const disclosure=await screen.findByRole("button",{name:"Assistant Creator"});
     expect(screen.queryByRole("combobox",{name:"Choose an assistant"})).toBeNull();
     fireEvent.click(disclosure);
+    expect(screen.getByRole("link",{name:/Review draft/})).toBeVisible();
+    expect(screen.queryByRole("combobox",{name:"Choose an assistant"})).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"New conversation"}));
     const chooser=await screen.findByRole("combobox",{name:"Choose an assistant"});
     fireEvent.change(chooser,{target:{value:"planner"}});
     const improve=screen.getByRole("link",{name:"Improve a skill"}).getAttribute("href");

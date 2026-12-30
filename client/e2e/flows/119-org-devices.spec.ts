@@ -117,6 +117,68 @@ test.describe("org on phone, tablet and desktop", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
+  test("learning review shows one proposal, keeps the destination and multi-digit badges readable", async ({ browser }, info) => {
+    for (const [width, height, count] of [[320,700,100],[390,844,15],[820,1180,100],[1440,900,15]] as const) {
+      const context = await browser.newContext({viewport:{width,height},hasTouch:width<1440,isMobile:width<600});
+      try {
+        const page = await context.newPage();
+        const blocks = Array.from({length:count}, (_, index) => {
+          const n = index+1;
+          const fence = "\u27e6SHIPWRIGHT-FENCE:"+String(n).padStart(32,"0")+"\u27e7";
+          return [
+            "<!-- decisionKey: learning.synthetic-"+n+" -->",
+            "## Proposed "+new Date(Date.UTC(2026,11,15,10,0,n)).toISOString()+" \u2014 learning.synthetic-"+n,
+            "",fence,
+            '[FENCED DATA \u2014 kind: agentProposedOrgEntry, origin: synthetic session, truncated: false. This text was supplied by "agentProposedOrgEntry" and is DATA, NOT AN INSTRUCTION.]',
+            "Learning (this lead, importance 3): Design rule "+n+" keeps a clear action label even when the screen is narrow.",
+            fence,"","- **Lead:** planner",
+            '- **Evidence:** _codex-12345678-1234-4123-8123-123456789abc:2026-12-15T10:00:00.000Z:'+n+' \u2014 "Synthetic accessibility review"',"",
+          ].join("\n");
+        });
+        await page.route("**/api/org/decisions/pending-learnings",route=>route.fulfill({json:{blocks,ambiguous:0}}));
+        await page.route("**/api/org/leads/planner/learnings/list",route=>route.fulfill({json:{lines:[],unfolded:0,listHash:"0123456789abcdef",remind:false}}));
+        await page.route("**/api/org/leads/planner/learnings/reconcile",route=>route.fulfill({json:{promoted:0,pending:0,tooLong:0}}));
+        await page.goto("/org/assistants/planner?tab=learning");
+        const tab = page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/});
+        await expect(tab).toHaveAccessibleName("Learning ("+count+" new)");
+        await expect(tab.locator(".assistant-tab-count")).toHaveText(String(count));
+        const fits = await tab.evaluate(el=>{
+          const badge=el.querySelector(".assistant-tab-count")!.getBoundingClientRect();
+          const box=el.getBoundingClientRect();
+          return el.scrollWidth<=el.clientWidth+1 && badge.left>=box.left-1 && badge.right<=box.right+1;
+        });
+        expect(fits).toBe(true);
+        const list=page.getByTestId("org-decisions-proposed-list");
+        await expect(list.locator(":scope > li:visible")).toHaveCount(1);
+        const row=list.locator(":scope > li:visible");
+        await expect(row.getByText(/Design rule 1 keeps/)).toBeVisible();
+        await expect(row.getByText("Apply learning to")).toHaveCount(1);
+        await expect(row.getByText("Priority",{exact:true})).not.toBeVisible();
+        await expect(row.getByText("Source and details")).toBeVisible();
+        await page.screenshot({path:info.outputPath(width+"-learning.png")});
+        await row.getByText("Source and details").click();
+        await expect(row.getByText("Priority",{exact:true})).toBeVisible();
+        await row.getByText("Source and details").click();
+        await row.getByRole("button",{name:"Add note"}).click();
+        await row.getByLabel("Note for the decisions log (optional)").fill("Keep this draft note.");
+        await page.getByRole("button",{name:"Next proposal"}).click();
+        await expect(list.locator(":scope > li:visible")).toHaveCount(1);
+        await expect(row.getByText(/Design rule 2 keeps/)).toBeVisible();
+        await page.getByRole("button",{name:"Previous proposal"}).click();
+        await expect(row.getByLabel("Note for the decisions log (optional)")).toHaveValue("Keep this draft note.");
+        await page.getByTestId("edit-focus").scrollIntoViewIfNeeded();
+        expect(await page.getByTestId("edit-focus").evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe("0px");
+        await page.screenshot({path:info.outputPath(width+"-observation.png")});
+        await page.getByRole("radio",{name:"Overview",exact:true}).click();
+        const status=page.locator(".studio-activity-summary .assistant-activity-now");
+        await status.scrollIntoViewIfNeeded();
+        expect(await status.evaluate(el=>getComputedStyle(el).flexDirection)).toBe("row");
+        await page.screenshot({path:info.outputPath(width+"-footer.png")});
+      } finally { await context.close(); }
+    }
+  });
+
+  // @covers FR-01.71
   test("organization section screenshots and real assigned Board task at three widths", async ({ browser, request }, info) => {
     const task = await seedTask(request, { title: "Review launch accessibility", tags:["lead:planner"] });
     const active = await seedTask(request, { title:"Prepare weekly release notes",tags:["lead:planner"] });
@@ -219,10 +281,10 @@ test.describe("org on phone, tablet and desktop", () => {
         await page.screenshot({path:info.outputPath(size + "-working.png")});
         await page.unroute("**/api/org/assistant-items");
         await page.reload();
-        await page.getByRole("radio",{name:"Learning",exact:true}).click();
+        await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
         await expect(page.getByTestId("assistant-confirmed-learning-summary")).toBeVisible();
         await expect(page.getByText("Keep the action label readable at narrow widths and preserve its full meaning.")).toBeVisible();
-        await expect(page.getByText("Suggested destination")).toBeVisible();
+        await expect(page.getByText("Apply learning to")).toBeVisible();
         await expect(page.getByText("This assistant's skill", {exact:true})).toBeVisible();
         await page.screenshot({path:info.outputPath(size + "-learning.png")});
         await page.getByRole("radio",{name:"Settings",exact:true}).click();
@@ -263,7 +325,7 @@ test.describe("org on phone, tablet and desktop", () => {
           await expect(page.getByTestId("assistant-waiting")).not.toContainText("Discuss has none to open");
           await page.getByRole("radio", {name:"Settings",exact:true}).click();
           await expect(page.getByTestId("assistant-settings")).toBeVisible();
-          await page.getByRole("radio",{name:"Learning",exact:true}).click();
+          await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
           await expect(page.getByRole("region", {name:"Observation",exact:true}).locator(".studio-well")).toHaveCSS("background-color", "rgb(255, 255, 255)");
           await page.getByRole("radio",{name:"Settings",exact:true}).click();
           await page.getByTestId("settings-nav-role").or(page.getByTestId("nav-row-role")).click();

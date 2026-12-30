@@ -91,7 +91,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       });
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/org/assistants/planner");
-      await page.getByRole("radio", { name: "Learning", exact: true }).click();
+      await page.getByRole("radio", { name:/^Learning(?: \(\d+ new\))?$/ }).click();
       await page.locator(".assistant-confirmed-detail > summary").click();
       const sheet = page.getByTestId("assistant-learned");
       await expect(sheet.getByRole("button", { name: "Retry recovery" })).toHaveCount(0);
