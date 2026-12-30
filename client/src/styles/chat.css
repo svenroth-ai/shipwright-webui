@@ -129,7 +129,8 @@
 .chat-btn-quiet { flex: 1 1 100%; font-weight: 500; color: var(--chat-muted); border-style: dashed; }
 .chat-btn-quiet2 { font-weight: 500; }
 .chat-q { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.chat-q-text { padding: 0; max-width: 100%; font-size: 16px; font-weight: 600; color: var(--chat-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-q-text { padding: 0; font-size: 16px; font-weight: 600; color: var(--chat-ink); }
+.chat-q-sw { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; } /* a 2.0 question keeps long words and its lines */
 .chat-opts { display: grid; gap: 6px; }
 .chat-opt { display: flex; align-items: flex-start; gap: 10px; min-height: 36px; padding: 8px 12px; border: 1px solid var(--chat-line-strong); border-radius: 10px; background: var(--chat-card); color: var(--chat-body); text-align: left; }
 .chat-opt[data-chosen] { border-color: var(--chat-accent); background: var(--chat-accent-tint); color: var(--chat-ink); }

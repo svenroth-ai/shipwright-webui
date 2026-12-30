@@ -364,7 +364,6 @@ test.describe("1.0 services by Shipwright version", () => {
     expect(refused.status()).toBe(409);
   });
 
-  // @covers FR-01.86
   test("answers the open question of a 2.0 change in the chat frame of its task page", async ({ page, request }) => {
     const asks = { id: "invented-answer", question: "Which invented way?", type: "engineering", affected: ["FR-01.01"] };
     const change = { id: "invented-change", intent: "Invented intent", next_step: "stop", client: "codex",

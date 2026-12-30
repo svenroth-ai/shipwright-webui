@@ -16,14 +16,12 @@ const show = (taskView: string) => {
 };
 
 describe("where the chat frame of a 2.0 change sits", () => {
-  // @covers FR-01.86
   it("leaves the feed in place with the terminal setting", () => {
     show("terminal");
     expect(screen.getByText("feed")).toBeInTheDocument();
     expect(screen.queryByTestId("mission-chat-place")).not.toBeInTheDocument();
   });
 
-  // @covers FR-01.86
   it("replaces the feed with the chat setting", async () => {
     show("chat");
     expect(await screen.findByTestId("chat-pane")).toBeInTheDocument();

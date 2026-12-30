@@ -32,7 +32,6 @@ const frameOf = (c: SwChangeDetail | null, dir: string, error: string | null = n
 const texts = (dir: string, c = change()) => frameOf(c, dir).items.map((i) => i.text);
 
 describe("the chat frame of a 2.0 change", () => {
-  // @covers FR-01.86
   it("has one line per step, oldest run first, and one for attempts in a row", () => {
     const dir = runs("two", [
       { lines: [report("plan", "Write the plan"), "client noise", "{not json", report("implement", "Build it"), report("implement", "Build it"), report("implement", "Build it"), report("test", "Run them"), report("Delivered", "Merged")], code: 0 },
@@ -41,14 +40,13 @@ describe("the chat frame of a 2.0 change", () => {
     expect(texts(dir)).toEqual(["Plan: Write the plan", "Implement: Build it", "Test: Run them", "Delivered: Merged", "Wait: Checks", "Delivered: Merged"]);
   });
 
-  // @covers FR-01.86
-  it("shows a step the run stopped on as not finished, with the stop's reason", () => {
-    const dir = runs("stopped", [{ lines: [report("plan", "Write the plan"), report("implement", "Build it"), report("stop", "The client did not start")], code: 2 }]);
-    expect(texts(dir).slice(0, 2)).toEqual(["Plan: Write the plan", "Implement (not finished): The client did not start"]);
-    expect(texts(dir, change({ next_step: "stop" }))).not.toContain("Stop: The client did not start");
+  it("gives a stop its own line and leaves the finished step before it as announced", () => {
+    const stopped = (name: string, step: string, reason: string) =>
+      texts(runs(name, [{ lines: [report("plan", "Write the plan"), report(step, "Do it"), report("stop", reason)], code: 2 }]), change({ next_step: "stop" })).slice(0, 3); // the run failure warning follows where no card asks
+    expect(stopped("operator", "implement", "Stopped by the operator")).toEqual(["Plan: Write the plan", "Implement: Do it", "Stop: Stopped by the operator"]);
+    expect(stopped("wording", "review-plan", "Confirm the wording")).toEqual(["Plan: Write the plan", "Review-plan: Do it", "Stop: Confirm the wording"]);
   });
 
-  // @covers FR-01.86
   it("names the step a run works on apart, and claims nothing where that is unknown", () => {
     const dir = runs("working", [{ lines: [report("plan", "Write the plan"), report("implement", "Build it")] }]);
     const working = frameOf(change({ run_active: true }), dir);
@@ -59,7 +57,6 @@ describe("the chat frame of a 2.0 change", () => {
     expect(unknown.working).toBeUndefined();
   });
 
-  // @covers FR-01.86
   it("shows the step of a run that broke down or was killed as not finished", () => {
     const lines = [report("plan", "Write the plan"), report("implement", "Build it")];
     const crashed = texts(runs("crashed", [{ lines, code: 1 }]));
@@ -68,16 +65,14 @@ describe("the chat frame of a 2.0 change", () => {
     expect(texts(runs("killed", [{ lines }]))[1]).toBe("Implement (not finished): Build it");
   });
 
-  // @covers FR-01.86
   it("says nothing about a failed last run where the change is delivered or a run may be working", () => {
     const dir = runs("late", [{ lines: [report("wait", "Checks"), report("stop", "Wait timed out")], code: 2 }]);
     expect(texts(dir).at(-1)).toBe("The last run stopped: Wait timed out");
     for (const quiet of [{ delivery: { status: "delivered" } }, { run_active: null }, { run_active: true }]) {
-      expect(texts(dir, change(quiet))).toEqual(["Wait (not finished): Wait timed out"]);
+      expect(texts(dir, change(quiet))).toEqual(["Wait: Checks", "Stop: Wait timed out"]);
     }
   });
 
-  // @covers FR-01.86
   it("gives a guided run one line per step: its result, and not the step it only announced", () => {
     const dir = runs("guided", [
       { lines: [report("plan", "Write the plan"), report("plan", "verified"), report("implement", "Build it")], code: 4 },
@@ -91,7 +86,6 @@ describe("the chat frame of a 2.0 change", () => {
     ]);
   });
 
-  // @covers FR-01.86
   it("says that earlier lines are gone once a log was emptied or older runs are left out", () => {
     const one = { lines: [report("plan", "Write the plan"), report("Delivered", "Merged")], code: 0 };
     expect(texts(runs("emptied", [{ ...one, emptied: true }]))[0]).toBe(SW_EARLIER);
@@ -99,13 +93,11 @@ describe("the chat frame of a 2.0 change", () => {
     expect(texts(runs("whole", [one]))[0]).toBe("Plan: Write the plan");
   });
 
-  // @covers FR-01.86
   it("carries a requested stop, a failed read and unreadable records", () => {
     const frame = frameOf(change({ run_active: true, detail_diagnostics: [{}] }), path.join(root, "absent"), "boom", "Stops after this step.");
     expect(frame.items.map((i) => i.text)).toEqual([SW_NO_STEPS, SW_UNREAD_RECORDS, "The last read failed: boom", "Stops after this step."]);
   });
 
-  // @covers FR-01.86
   it("says so when no run was started here, and still lists what the change asks", () => {
     const asked = change({
       question: { question: "Which colour?", answer_kind: "decision", decision: { id: "d1", question: "Which colour?", type: "product", affected: ["a"] } },
@@ -117,7 +109,6 @@ describe("the chat frame of a 2.0 change", () => {
     expect(frame.entries[0]).toMatchObject({ projectId: "p1", refId: "one" });
   });
 
-  // @covers FR-01.86
   it("is empty while the change is not read yet, and says why when it cannot be", () => {
     expect(frameOf(null, root)).toEqual({ items: [], entries: [] });
     expect(frameOf(null, root, "boom").items.map((i) => i.text)).toEqual(["Shipwright 2.0 status could not be read: boom"]);

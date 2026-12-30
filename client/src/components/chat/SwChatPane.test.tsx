@@ -41,7 +41,6 @@ function show(frame: SwChatFrame, runtime = "codex") {
 }
 
 describe("the chat frame of a 2.0 change", () => {
-  // @covers FR-01.86
   it("shows the step lines, asks in the client's name and sends the answer the Inbox's way, with no message field", async () => {
     const posts = show({ items: [line], entries: [entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } })] });
     expect(await screen.findByText("Plan: Write the plan")).toBeInTheDocument();
@@ -52,7 +51,6 @@ describe("the chat frame of a 2.0 change", () => {
     await waitFor(() => expect(posts).toEqual([["/api/external/inbox/sw/p/one", { type: "answer", decisionId: "d", question: "Which colour?", answer: "Blue" }]]));
   });
 
-  // @covers FR-01.86
   it("asks with the Inbox's own field: its limit, its affected line, and the step a run works on", async () => {
     const action = { type: "answer" as const, decisionId: "d", question: "Which colour?" };
     show({ items: [line], working: "Implement: Build it", entries: [entry("swq:p:stop:one", { text: "**Stopped:** Which colour?\n\nAffected: FR-01.01", action })] });
@@ -61,7 +59,6 @@ describe("the chat frame of a 2.0 change", () => {
     expect(screen.getByTestId("chat-pane")).toHaveTextContent("Implement: Build it");
   });
 
-  // @covers FR-01.86
   it("offers a confirmation with Approve alone and sends exactly what was shown", async () => {
     const action = { type: "confirm" as const, decisionId: "d", digest: "abc", shown: "h", fingerprint: "f" };
     const posts = show({ items: [line], entries: [entry("swq:p:change:one", { text: "**Question:** Right?", action })] }, "claude");
@@ -73,7 +70,6 @@ describe("the chat frame of a 2.0 change", () => {
     await waitFor(() => expect(posts).toEqual([["/api/external/inbox/sw/p/one", action]]));
   });
 
-  // @covers FR-01.86
   it("shows the refusal when the question shown is no longer the current one", async () => {
     show({ items: [line], entries: [entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } })] });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "The question changed. Read it again." }), { status: 409 })));
@@ -82,7 +78,6 @@ describe("the chat frame of a 2.0 change", () => {
     expect(await screen.findByText(/The question changed/)).toBeInTheDocument();
   });
 
-  // @covers FR-01.86
   it("waits while the change is not read yet", async () => {
     show({ items: [], entries: [] });
     await waitFor(() => expect(fetchSwChatFrame).toHaveBeenCalled());
@@ -90,7 +85,6 @@ describe("the chat frame of a 2.0 change", () => {
     expect(screen.queryByTestId("chat-empty")).not.toBeInTheDocument();
   });
 
-  // @covers FR-01.86
   it("keeps the card and what is typed while the change is read again", async () => {
     const asked = entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } });
     show({ items: [line], entries: [asked] });
@@ -100,7 +94,6 @@ describe("the chat frame of a 2.0 change", () => {
     expect(screen.getByTestId("inbox-sw-answer-input-swq:p:stop:one")).toHaveValue("Blue");
   }, 10_000);
 
-  // @covers FR-01.86
   it("says why it stopped where nothing is answered here", async () => {
     show({ items: [line], entries: [entry("swq:p:stop:one", { text: "**Stopped:** Test failed\n\nNo decision is needed.", action: { type: "resume", question: "Test failed" } })] });
     expect(await screen.findByTestId("sw-chat-stop")).toHaveTextContent(/^Stopped: Test failed$/);

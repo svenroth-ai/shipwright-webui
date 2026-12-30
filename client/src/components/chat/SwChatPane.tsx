@@ -79,7 +79,7 @@ function SwEntry({ entry, client, taskId }: { entry: SwQuestionInboxItem; client
     <div className="chat-row flex-col" data-testid="sw-chat-entry">
       <div className="chat-card chat-question" role="group" aria-label={`${client} asks`} data-testid="chat-question-card">
         <div className="chat-eyebrow">{`${client} asks`}</div>
-        <p className="chat-q-text m-0">{action.question}</p>
+        <p className="chat-q-text chat-q-sw m-0">{action.question}</p>
         {affected && <p className="chat-card-desc">{affected}</p>}
         <SwActionPanel item={entry} itemKey={entry.taskId} look="chat" onSent={reread} />
       </div>

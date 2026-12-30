@@ -32,9 +32,7 @@ interface Line {
   id: string;
   step: string;
   reason: string;
-  /** How often in a row the run reported this step. */
-  reports: number;
-  /** Announced, and nothing says it was finished. */
+  /** The run broke down or was killed on it. */
   open?: boolean;
 }
 
@@ -61,7 +59,7 @@ function reports(folder: string, run: string): Line[] {
   }
   return text.split("\n").flatMap((raw, index) => {
     const report = swReportedLine(raw);
-    return report ? [{ id: `${run}:${index}`, reports: 1, ...report }] : [];
+    return report ? [{ id: `${run}:${index}`, ...report }] : [];
   });
 }
 
@@ -74,19 +72,16 @@ function runLines(folder: string, run: string, latest: boolean, change: SwChange
   const last = all.at(-1);
   if (last && !RESULTS.has(last.step) && (ended?.code === 4 || (ended?.code === 3 && all.at(-2)?.step !== last.step))) all.pop();
 
+  // A stop keeps its own line: it usually follows a step that was finished.
   const lines: Line[] = [];
   for (const line of all) {
     const before = lines.at(-1);
-    if (before?.step === line.step && !RESULTS.has(line.step)) {
-      lines[lines.length - 1] = { ...before, reason: line.reason, reports: before.reports + 1 };
-    } else if (line.step === "stop" && before && !RESULTS.has(before.step) && !(change.mode === "guided" && before.reports > 1 && !before.reason.startsWith("failed"))) {
-      // Stopped on this step: the stop's reason is why it is not finished. (A guided step with a result was.)
-      lines[lines.length - 1] = { ...before, reason: line.reason, open: true };
-    } else lines.push(line);
+    if (before?.step === line.step && !RESULTS.has(line.step)) lines[lines.length - 1] = { ...before, reason: line.reason };
+    else lines.push(line);
   }
 
   const tail = lines.at(-1);
-  if (!tail || tail.open || RESULTS.has(tail.step) || [0, 2, 3, 4].includes(ended?.code ?? -1)) return { lines };
+  if (!tail || RESULTS.has(tail.step) || [0, 2, 3, 4].includes(ended?.code ?? -1)) return { lines };
   if (!ended && latest && change.run_active !== false) {
     // Working, or nobody knows: either way it is not finished.
     lines.pop();
