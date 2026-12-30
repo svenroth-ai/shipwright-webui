@@ -62,6 +62,7 @@ export class AssistantConversationRuntime {
   }
   token(key:string):string|undefined { return this.bindings.get(key)?.token; }
   has(key: string): boolean { return this.bindings.has(key); }
+  acceptedText(key:string,turnId:string):string|undefined { return this.bindings.get(key)?.read?.turns.find(turn=>turn.turnId===turnId)?.text; }
   history(key:string):{items:ChatItem[];older?:{before:number;token:string}} {
     const read=this.bindings.get(key)?.read;
     if(!read)return {items:[]};

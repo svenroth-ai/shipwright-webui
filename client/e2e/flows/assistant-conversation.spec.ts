@@ -28,7 +28,7 @@ for(const [width,height] of sizes){
     const body=route.request().postDataJSON();
     if(body.action==="list")return route.fulfill({json:{conversations:[conversation],contexts:[context]}});
     if(body.action==="board")return route.fulfill({json:{work:[work]}});
-    if(body.action==="preview")return route.fulfill({json:{outputId:work.approvedOutputId,name:"Masterclass landing page",format:"markdown",sha256:"a".repeat(64),text:"# Masterclass\n\nDuration: **90 minutes**.\n\nLearn at your own pace."}});
+    if(body.action==="preview")return route.fulfill({json:{outputId:work.approvedOutputId,name:"Masterclass landing page",format:"markdown",sha256:"a".repeat(64),text:"# Masterclass\n\nDuration: **90 minutes**.\n\nLearn at your own pace.\n\n## Overview\n### Content\n#### Checklist\n##### Detail\n###### Example"}});
     return route.fulfill({json:{conversation,context,contextHistory:[context],stale:false,turns:history,work:[work],targets:["writer"]}});
    });
    await page.route("**/api/org/skill-creator",route=>route.fulfill({json:{drafts:[]}}));
@@ -61,7 +61,8 @@ for(const [width,height] of sizes){
    await page.getByRole("button",{name:"Close details"}).click();
    await page.getByRole("region",{name:"Work updates"}).getByRole("button",{name:"View approved result"}).click();
    await expect(page.getByTestId("document-markdown")).toContainText("90 minutes");
-   await expect(page.getByTestId("document-markdown")).toBeInViewport({ratio:0.8});
+   await expect(page.getByTestId("document-markdown").getByRole("heading",{name:"Masterclass",exact:true})).toBeInViewport();
+   for (const level of [1,2,3,4,5,6]) await expect(page.getByTestId("document-markdown").getByRole("heading",{level})).toHaveCSS("color","rgb(36, 35, 33)"); await expect(page.getByTestId("document-markdown").locator("p").first()).toHaveCSS("color","rgb(36, 35, 33)");
    await page.screenshot({path:testInfo.outputPath("viewer.png"),fullPage:true});
    await page.goto("/");
    if(width<640)await page.getByRole("radio",{name:/Done/}).click();

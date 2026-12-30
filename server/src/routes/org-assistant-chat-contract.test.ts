@@ -34,3 +34,26 @@ describe("assistant conversation contract",()=>{
   expect(viewReply({...answer,outputId:"another"},requested)).toBeNull();
  });
 });
+describe("assistant work and context projection",()=>{
+  const work={conversationId:id,requestId:randomUUID(),id:"work",owner:"designer",assignee:"writer",brief:"Review",status:"closed",at:now,updatedAt:now,taskId:"task",parent:"parent",itemId:"item",outputId:"output",approvedOutputId:"approved",proposedOutputId:"proposed",progress:"Done",private:"hidden"};
+  it("keeps exact approved link and assignment identity without unrelated work",()=>{
+    const {private:_ignored,...expected}=work;
+    expect(viewReply({work:[work]},{action:"board"})).toEqual({work:[expected]});
+    const request={action:"assign" as const,conversationId:id,requestId:work.requestId,revision:4,target:"writer",brief:"Review"};
+    expect(parseBrowserRequest(request)).toEqual(request);
+    expect(viewReply({conversation,work:[work,{...work,conversationId:randomUUID()}]},request)).toEqual({conversation,work:[expected]});
+    expect(viewReply({work:[{...work,status:"unknown"}]},{action:"board"})).toBeNull();
+    expect(viewReply({work:[{...work,taskId:42}]},{action:"board"})).toBeNull();
+    expect(parseBrowserRequest({...request,brief:" "})).toBeNull();
+  });
+  it("retains context learning identity while refusing browser-supplied context learning writes",()=>{
+    const learned={...context,learnings:[{decisionId:"D123",assistantId,text:"Synthetic"}]};
+    expect(viewReply({contexts:[learned],conversations:[conversation]},{action:"list"})).toEqual({contexts:[learned],conversations:[conversation]});
+    expect(viewReply({context:learned},{action:"contextSave",...context})).toEqual({context:learned});
+    expect(viewReply({context:{...learned,learnings:[{decisionId:"D",assistantId,text:5}]}},{action:"contextSave",...context})).toBeNull();
+    expect(parseBrowserRequest({action:"list",archived:true,query:"Design",assistantId})).toEqual({action:"list",archived:true,query:"Design",assistantId});
+    expect(parseBrowserRequest({action:"rename",conversationId:id,revision:4,title:"New"})).toEqual({action:"rename",conversationId:id,revision:4,title:"New"});
+    expect(parseBrowserRequest({action:"archive",conversationId:id,revision:4,archived:true})).toEqual({action:"archive",conversationId:id,revision:4,archived:true});
+    expect(parseBrowserRequest({action:"refresh",conversationId:id,revision:4})).toEqual({action:"refresh",conversationId:id,revision:4});
+  });
+});

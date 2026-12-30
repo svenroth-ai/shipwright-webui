@@ -95,3 +95,5 @@
 .assistant-chat-result-head { position:sticky; top:0; z-index:1; display:flex; align-items:center; gap:10px; justify-content:space-between; background:#faf9f6; padding:14px 16px; border-bottom:1px solid #cec9c3; }
 .assistant-chat-result-head small { color:#67605a; font-size:12px; }
 .assistant-chat-result-document { margin:12px; background:#fffdf9; padding:clamp(16px,3vw,30px); border:1px solid #d6d1ca; border-radius:7px; overflow-wrap:anywhere; }
+.assistant-chat-result-document .markdown-body,
+.assistant-chat-result-document .markdown-body :is(h1, h2, h3, h4, h5, h6, strong, b, p, li) { color:#242321; }

@@ -173,7 +173,7 @@ export class ChatManager {
       return null;
     }
     if (frame.type !== "send" || !frame.clientId || frame.images?.length || frame.creator) return new ChatRefusal("invalid_frame", "This assistant conversation accepts only messages and Stop.");
-    if (e.session.hasAccepted(frame.clientId)) return null;
+    if (e.session.hasAccepted(frame.clientId)) return runtime.acceptedText(e.taskId,frame.clientId)===frame.text ? null : new ChatRefusal("invalid_frame","This message ID was already used for different text.");
     if (e.managedSettling || e.starting || e.proc && !e.proc.hasExited && !e.managedWarm?.available) return new ChatRefusal("turn_running", "Wait for the current turn to finish.");
     try { requireRoom(this.entries.values(), e.taskId, this.deps.maxProcesses); } catch (error) { return error instanceof ChatRefusal ? error : new ChatRefusal("too_many_chats"); }
     e.cancelled = false;
