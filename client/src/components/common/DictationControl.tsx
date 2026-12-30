@@ -8,8 +8,25 @@ const MAX_WAIT = 200_000;
 let recordingOwner: symbol | undefined;
 const FORMATS = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/wav"];
 
-export function DictationControl({ active = true, onText, onStart, label = "message", editableTranscript = false, onPendingChange, canStart }: { active?: boolean; onText: (text: string) => void; onStart?: () => void; label?: string; editableTranscript?: boolean; onPendingChange?: (pending: boolean) => void; canStart?: () => boolean }) {
-  const view = useDictationAvailability(active);
+interface ComparisonCapture {
+  ready: boolean;
+  revision: string;
+  run: (clip: Blob, revision: string, signal: AbortSignal) => Promise<void>;
+}
+
+type Props = {
+  active?: boolean;
+  onStart?: () => void;
+  label?: string;
+  editableTranscript?: boolean;
+  onPendingChange?: (pending: boolean) => void;
+  canStart?: () => boolean;
+} & ({ onText: (text: string) => void; comparison?: undefined } | { comparison: ComparisonCapture; onText?: undefined });
+
+export function DictationControl({ active = true, onText, onStart, label = "message", editableTranscript = false, onPendingChange, canStart, comparison }: Props) {
+  const view = useDictationAvailability(active && !comparison);
+  const ready = comparison ? comparison.ready : !!view?.settings.enabled && view.ready;
+  const revision = comparison?.revision ?? view?.revision;
   const [state, setStateValue] = useState<"idle" | "requesting" | "recording" | "processing" | "failed">("idle");
   const pendingCallback = useRef(onPendingChange);
   pendingCallback.current = onPendingChange;
@@ -67,7 +84,7 @@ export function DictationControl({ active = true, onText, onStart, label = "mess
     if (!captured) return;
     if (recordingOwner && recordingOwner !== owner.current) { setError("Finish the other recording first."); return; }
     recordingOwner = owner.current;
-    if (captured.text === undefined && (!view?.settings.enabled || !view.ready || view.revision !== captured.revision)) {
+    if (captured.text === undefined && (!ready || revision !== captured.revision)) {
       setError("Dictation settings changed. Discard this recording and record again.");
       setState("failed");
       releaseOwner();
@@ -78,13 +95,18 @@ export function DictationControl({ active = true, onText, onStart, label = "mess
     controller.current = abort;
     setState("processing");
     setError("");
-    timeout.current = setTimeout(() => abort.abort(), MAX_WAIT);
+    timeout.current = setTimeout(() => abort.abort(), comparison ? MAX_WAIT * 3 : MAX_WAIT);
     try {
-      const text = captured.text ?? await transcribeDictation(captured.data, captured.revision, abort.signal);
-      captured.text = text;
-      if (id !== attempt.current) return;
-      if (!text.trim()) throw new Error("No speech was recognised. Try again or discard the recording.");
-      callback.current(text);
+      if (comparison) {
+        await comparison.run(captured.data, captured.revision, abort.signal);
+        if (id !== attempt.current) return;
+      } else {
+        const text = captured.text ?? await transcribeDictation(captured.data, captured.revision, abort.signal);
+        captured.text = text;
+        if (id !== attempt.current) return;
+        if (!text.trim()) throw new Error("No speech was recognised. Try again or discard the recording.");
+        callback.current?.(text);
+      }
       clip.current = undefined;
       setReviewText(undefined);
       setState("idle");
@@ -99,10 +121,9 @@ export function DictationControl({ active = true, onText, onStart, label = "mess
   }
 
   async function start() {
-    if (!active || !view?.settings.enabled || !view.ready || canStart?.() === false) return;
+    if (!active || !ready || revision === undefined || canStart?.() === false) return;
     if (recordingOwner) { setError("Finish the other recording first."); return; }
     recordingOwner = owner.current;
-    const revision = view.revision;
     const id = ++attempt.current;
     onStart?.();
     setError("");
@@ -176,15 +197,15 @@ export function DictationControl({ active = true, onText, onStart, label = "mess
     return () => clearInterval(interval);
   }, [state]);
 
-  if (!active || (!canRecordDictation() && state === "idle") || (!view?.settings.enabled && state === "idle" && !error) || (!view?.ready && state === "idle" && !error)) return null;
+  if (!active || (!canRecordDictation() && state === "idle") || (!ready && state === "idle" && !error)) return null;
   return <div ref={control} className="dictation-control" data-state={state}>
-    {state === "idle" && view?.ready && view.settings.enabled && <button type="button" className="chat-icon-btn" aria-label={`Dictate ${label}`} title={`Dictate ${label}`} onClick={() => { void start(); }}><Mic size={17} aria-hidden="true" /></button>}
-    {state === "recording" && <><span className="dictation-meter" aria-hidden="true"><span style={{ width: `${level}%` }} /></span><span role="status" className="dictation-elapsed">Recording {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span><button type="button" className="chat-icon-btn" aria-label="Stop recording" onClick={stop}><Square size={15} aria-hidden="true" /></button></>}
+    {state === "idle" && ready && <button type="button" className={comparison ? "btn-primary dictation-compare-record" : "chat-icon-btn"} aria-label={comparison ? "Record sample" : `Dictate ${label}`} title={`Dictate ${label}`} onClick={() => { void start(); }}><Mic size={17} aria-hidden="true" />{comparison && " Record sample"}</button>}
+    {state === "recording" && <><span className="dictation-meter" aria-hidden="true"><span style={{ width: `${level}%` }} /></span><span role="status" className="dictation-elapsed">Recording {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span><button type="button" className={comparison ? "btn-outline dictation-compare-record" : "chat-icon-btn"} aria-label="Stop recording" onClick={stop}><Square size={15} aria-hidden="true" />{comparison && " Stop"}</button></>}
     {state === "requesting" && <span role="status">Opening microphone…</span>}
-    {state === "processing" && <span role="status">Transcribing…</span>}
+    {state === "processing" && <span role="status">{comparison ? "Comparing models…" : "Transcribing…"}</span>}
     {state === "failed" && editableTranscript && reviewText !== undefined && <textarea aria-label={`Edit dictated ${label}`} className="dictation-transcript" value={reviewText} onChange={event => { setReviewText(event.target.value); if (clip.current) clip.current.text = event.target.value; }} />}
     {state === "failed" && <button type="button" className="chat-notice-btn" onClick={() => { void transcribe(); }}>Retry</button>}
-    {state !== "idle" && <button type="button" className="chat-icon-btn" aria-label="Discard recording" onClick={cancel}><X size={16} aria-hidden="true" /></button>}
+    {state !== "idle" && <button type="button" className={comparison ? "btn-outline dictation-compare-record" : "chat-icon-btn"} aria-label="Discard recording" onClick={cancel}><X size={16} aria-hidden="true" />{comparison && " Discard"}</button>}
     {error && <span role="alert" className="dictation-error">{error}</span>}
   </div>;
 }

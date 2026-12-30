@@ -82,6 +82,65 @@ for (const [width,height] of [[390,844],[820,1180],[1024,768],[1180,820],[1440,9
         await page.screenshot({path:info.outputPath("ordinary-chat-running.png")});
       });
     });
+    // @covers FR-01.86
+    test("local comparison records once, displays model results and never saves automatically",async({page},info)=>{
+      const parakeet="parakeet-tdt-0.6b-v3",qwen="qwen3-asr-1.7b";
+      const localModels=["turbo",parakeet,qwen].map(model=>({model,installed:true,issue:null}));
+      let saved={...settings};
+      let puts=0;
+      const calls:{model:string;audio:string;revision:string}[]=[];
+      await simulateRecording(page);
+      await page.route("**/api/settings/dictation",async route=>{
+        if(route.request().method()==="PUT"){puts++;saved=route.request().postDataJSON();}
+        await route.fulfill({json:{data:{settings:saved,ready:true,issue:null,revision:"comparison-r1",localModels}}});
+      });
+      await page.route("**/api/dictation",()=>{throw new Error("Comparison must not use the normal dictation endpoint");});
+      let release!:()=>void;
+      const delayed=new Promise<void>(resolve=>{release=resolve;});
+      await page.route("**/api/dictation/compare",async route=>{
+        const headers=route.request().headers();
+        const model=headers["x-dictation-model"];
+        calls.push({model,audio:route.request().postDataBuffer()?.toString("hex")??"",revision:headers["x-dictation-revision"]});
+        if(model==="turbo")await delayed;
+        if(model===parakeet)return route.fulfill({status:503,json:{error:"The local model could not recognise this recording."}});
+        await route.fulfill({json:{data:{model,text:model==="turbo"?"Bitte prüfe die neue Gestaltung.":"Bitte prüfe die neue Gestaltung und den Kontrast.",elapsedMs:model==="turbo"?1250:840,warm:model===qwen}}});
+      });
+      await page.goto("/settings/dictation");
+      await expect(page.getByRole("combobox",{name:/^Local model/})).toHaveValue("turbo");
+      await expect(page.getByRole("option",{name:"NVIDIA Parakeet TDT 0.6B V3"})).toBeEnabled();
+      await page.screenshot({path:info.outputPath("dictation-model-choice.png")});
+      const panel=page.getByRole("region",{name:"Compare local models"});
+      await page.getByRole("button",{name:"Compare local models",exact:true}).click();
+      await expect(panel).toBeFocused();
+      await panel.getByRole("button",{name:"Record sample"}).click();
+      await expect(panel.getByRole("button",{name:"Stop recording"})).toBeInViewport({ratio:1});
+      await page.screenshot({path:info.outputPath("dictation-comparison-recording.png")});
+      await panel.getByRole("button",{name:"Stop recording"}).click();
+      try{
+        await expect.poll(()=>calls.length).toBe(1);
+        await expect(page.getByRole("button",{name:"Save settings"})).toBeDisabled();
+        await expect(panel.getByText("Transcribing…",{exact:true})).toBeVisible();
+        await page.screenshot({path:info.outputPath("dictation-comparison-progress.png")});
+      }finally{release();}
+      await expect(panel.getByText("Bitte prüfe die neue Gestaltung und den Kontrast.")).toBeVisible();
+      await expect(panel.getByText("Bitte prüfe die neue Gestaltung.",{exact:true})).toBeVisible();
+      await expect(panel.getByText("The local model could not recognise this recording.")).toBeVisible();
+      await expect(panel.getByText("Already loaded")).toBeVisible();
+      expect(calls.map(call=>call.model)).toEqual(["turbo",parakeet,qwen]);
+      expect(calls.every(call=>call.audio===calls[0].audio && call.audio.length>0 && call.revision==="comparison-r1")).toBe(true);
+      expect(puts).toBe(0);
+      await panel.getByRole("article",{name:"Whisper Turbo"}).scrollIntoViewIfNeeded();
+      await page.screenshot({path:info.outputPath("dictation-comparison-results.png")});
+      await panel.getByRole("article",{name:"Qwen3-ASR 1.7B"}).scrollIntoViewIfNeeded();
+      await page.screenshot({path:info.outputPath("dictation-comparison-results-end.png")});
+      await page.getByRole("combobox",{name:/^Local model/}).selectOption(qwen);
+      expect(puts).toBe(0);
+      await page.getByRole("button",{name:"Save settings"}).click();
+      await expect(page.getByText("Saved.",{exact:true})).toBeVisible();
+      expect(puts).toBe(1);
+      expect(saved.model).toBe(qwen);
+    });
+
     // @covers FR-01.38
     test("task fields dictate independently without submitting", async ({page,request},info) => {
       test.setTimeout(90_000);
