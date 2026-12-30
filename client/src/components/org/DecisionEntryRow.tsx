@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { assistantChatKey, listAssistantChats } from "../../lib/assistantChatApi";
 import { parseLearningLabel } from "../../lib/orgLearningLabel";
 import { normalizeLine } from "../../lib/orgProposedGrammar";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { ChevronDown, Folder, Ellipsis, AlertCircle, CheckCircle2 } from "lucide-react";
 
 import type { ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import { buildEntryView } from "../../lib/orgProposedView";
@@ -80,7 +80,7 @@ export function DecisionEntryRow({
   const dirty = !!draft && draft.text !== (draft.saved ?? original);
   const saved = hasLine && !locked ? draft?.saved : undefined;
   const recordText = review ? (pending ? "Recording review request…" : "Record review request")
-    : (pending ? "Approving…" : saved !== undefined ? "Approve edited text" : "Approve");
+    : (pending ? "Approving…" : saved !== undefined ? "Approve edited text" : profileReview && isLearningEntry(entry.block) ? "Confirm learning" : "Approve");
   const readyNote = !review && noteOpen && note.trim() !== "" ? note : undefined;
   const labelId = `org-proposed-label-${rowKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
   const learning = isLearningEntry(entry.block);
@@ -154,8 +154,10 @@ export function DecisionEntryRow({
         )}
       </div>
       {detail}
-      {profileReview && destination && !showEditor && !settled && <p className="profile-learning-destination"><strong>{saved === undefined ? "Suggested destination" : "Selected destination"}</strong><span>{destinationName}</span></p>}
-      {!settled && <div className={`mt-3 flex flex-wrap items-start gap-2 ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
+      {profileReview && destination && !showEditor && !settled && <button type="button" className="profile-learning-destination studio-destination" disabled={pending || locked} onClick={()=>setEditing(true)}>
+        <Folder size={16} aria-hidden="true"/><span><strong>{saved === undefined ? "Suggested destination" : "Selected destination"}</strong><span>{destinationName}</span></span><ChevronDown size={16} aria-hidden="true"/>
+      </button>}
+      {!settled && <div className={`mt-3 flex flex-wrap items-start gap-2 ${profileReview ? "studio-learning-actions" : ""} ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
         {!showEditor && (
           <button
             type="button"
@@ -189,9 +191,11 @@ export function DecisionEntryRow({
             disabled={pending || locked}
             aria-expanded={noteOpen}
             onClick={() => setNoteOpen((on) => !on)}
-            className="btn-outline btn-row-level"
+            className={profileReview ? "studio-note-action" : "btn-outline btn-row-level"}
+            aria-label={noteOpen ? "Hide note" : "Add note"}
           >
-            {noteOpen ? "Hide note" : "Add note"}
+            {profileReview && <Ellipsis size={17} aria-hidden="true"/>}
+            <span>{noteOpen ? "Hide note" : "Add note"}</span>
           </button>
         )}
       </div>}

@@ -45,8 +45,7 @@ test.describe("Org page — daemon-form proposal", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("is listed with its lead and evidence, and Countersign moves it into decision_log.md exactly once", async ({ page }) => {
-    await page.goto("/org");
+  test("is listed with its lead and evidence, and Countersign moves it into decision_log.md exactly once", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
     await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
 
     const row = page.getByTestId(`org-decisions-proposed-entry-${TS}|${LEAD_ID}|0`);

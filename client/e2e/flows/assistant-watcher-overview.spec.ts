@@ -64,7 +64,7 @@ for (const [width, height, touch] of [[390,844,true], [820,1180,true], [1180,820
       await page.keyboard.press("Enter");
       await page.getByRole("radio",{name:"Settings",exact:true}).click();
       await expect(page.getByTestId("assistant-settings")).toBeVisible();
-      await page.locator("#assistant-skill-details > summary").click();
+      await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
       const sizes = await page.locator(".assistant-profile-section:not([hidden]) .assistant-grid :is(button, summary):visible").evaluateAll(elements =>
         elements.map(el => {
           const style = getComputedStyle(el);

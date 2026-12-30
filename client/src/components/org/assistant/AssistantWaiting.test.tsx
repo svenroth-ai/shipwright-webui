@@ -86,6 +86,32 @@ describe("Waiting for you (WU 14D)", () => {
   });
 
   // @covers FR-01.71
+  it("features the first waiting decision, preserves the others and requires the canonical detail", async () => {
+    items.mockResolvedValue({items:[item(),item({itemId:"second",outputName:"Another output"}),item({itemId:"foreign",assistantId:"writer"})]});
+    renderWith(<AssistantWaiting id="planner" studioFallback={<p>No work waiting</p>}/>);
+    const hero=await screen.findByTestId("inbox-assistant-item-title-item-1");
+    expect(screen.getByRole("heading",{name:"Content plan"})).toBeVisible();
+    expect(screen.queryByText("No work waiting")).toBeNull();
+    expect(screen.queryByTestId("inbox-assistant-item-item-foreign")).toBeNull();
+    fireEvent.click(screen.getByText("1 more waiting for you"));
+    expect(screen.getByTestId("inbox-assistant-item-second")).toBeVisible();
+    fireEvent.click(hero);
+    expect(approve).not.toHaveBeenCalled();
+    expect(await screen.findByTestId("inbox-assistant-item-detail-actions-item-1-approve")).toBeVisible();
+  });
+
+  // @covers FR-01.71
+  it("keeps a failed decision read out of the ready state and exposes retry", async () => {
+    items.mockRejectedValue(new TypeError("offline"));
+    renderWith(<AssistantWaiting id="planner" studioFallback={<p>Ready for work</p>}/>);
+    expect(await screen.findByTestId("assistant-waiting-error")).toBeVisible();
+    expect(screen.queryByText("Ready for work")).toBeNull();
+    items.mockResolvedValue({items:[]});
+    fireEvent.click(screen.getByRole("button",{name:"Try again"}));
+    expect(await screen.findByText("Ready for work")).toBeVisible();
+  });
+
+  // @covers FR-01.71
   it("nothing open says so; a state file that cannot be read is said as such", async () => {
     items.mockResolvedValue({ items: [] });
     const { unmount } = renderWith(<AssistantWaiting id="planner" />);

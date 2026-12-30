@@ -48,8 +48,7 @@ test.describe("Org page - rejected decisions are kept", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("reject with a reason writes one block; a quoted reason is refused; countersign with a note logs it", async ({ page }) => {
-    await page.goto("/org");
+  test("reject with a reason writes one block; a quoted reason is refused; countersign with a note logs it", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
     await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
     const row1 = `${TS1}|${LEAD_ID}|0`;
     await expect(page.getByTestId(`org-decisions-proposed-entry-${row1}`)).toBeVisible();

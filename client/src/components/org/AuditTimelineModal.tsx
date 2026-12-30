@@ -15,6 +15,10 @@
  */
 
 import { useState } from "react";
+import { Filter } from "lucide-react";
+import { SegmentedControl } from "../common/SegmentedControl";
+import { Link } from "react-router-dom";
+
 import { useQueries } from "@tanstack/react-query";
 
 import { fetchLeadAuditLog, type AuditLogPage } from "../../lib/orgApi";
@@ -38,15 +42,22 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   leads: AuditTimelineLeadOption[];
+  inline?: boolean;
 }
 
-export function AuditTimelineModal({ open, onOpenChange, leads }: Props) {
+function todayWindow() {
+  const now = new Date();
+  const since = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return { sinceMs: since.getTime(), untilMs: new Date(since.getFullYear(), since.getMonth(), since.getDate()+1).getTime()-1 };
+}
+
+export function AuditTimelineModal({ open, onOpenChange, leads, inline = false }: Props) {
   const allLeadIds = leads.map((l) => l.leadId);
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
   const [selectedKinds, setSelectedKinds] = useState<string[]>([]);
-  const [timeWindow, setTimeWindow] = useState<{ sinceMs?: number; untilMs?: number }>({});
-  const [timeWindowSource, setTimeWindowSource] = useState<"last-night" | "manual" | null>(null);
-  const [windowSize, setWindowSize] = useState(DEFAULT_WINDOW);
+  const [timeWindow, setTimeWindow] = useState<{ sinceMs?: number; untilMs?: number }>(()=>inline ? todayWindow() : {});
+  const [timeWindowSource, setTimeWindowSource] = useState<"last-night" | "manual" | "today" | null>(inline ? "today" : null);
+  const [windowSize, setWindowSize] = useState(inline ? MAX_WINDOW : DEFAULT_WINDOW);
 
   const activeLeadIds = selectedLeads.length > 0 ? selectedLeads : allLeadIds;
   const hasTimeWindow = timeWindow.sinceMs !== undefined || timeWindow.untilMs !== undefined;
@@ -127,42 +138,51 @@ export function AuditTimelineModal({ open, onOpenChange, leads }: Props) {
     setWindowSize(DEFAULT_WINDOW);
   }
 
-  return (
-    <OrgViewerDialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) resetAll();
-        onOpenChange(o);
-      }}
-      testId="org-audit-timeline-modal"
-      closeTestId="org-audit-timeline-close"
-      title="Activity — every lead"
-      subtitle="What your assistants did."
-      size="h-[85vh] w-[min(1000px,94vw,var(--safe-w))]"
-    >
-          <AuditTimelineFilterBar
-            leads={leads}
-            selectedLeads={selectedLeads}
-            selectedKinds={selectedKinds}
-            hasTimeWindow={hasTimeWindow}
-            activeTimeWindowSource={timeWindowSource}
-            onToggleLead={toggleLead}
-            onToggleKind={toggleKind}
-            onApplyLastNight={applyLastNight}
-            onApplyRange={applyRange}
-            onClearTimeWindow={clearTimeWindow}
-          />
-
-          <AuditTimelineRowList
-            rows={rows}
-            isLoading={isLoading}
-            isWindowLoading={isWindowLoading}
-            failedLeadNames={failedLeadNames}
-            leadName={leadName}
-            hasMore={hasMoreToLoad(perLeadPages, filters, windowSize)}
-            atCeiling={isAtWindowCeiling(perLeadPages, filters, windowSize)}
-            onLoadMore={() => setWindowSize((w) => Math.min(MAX_WINDOW, w + WINDOW_GROWTH))}
-          />
-    </OrgViewerDialog>
-  );
+  const filterBar = <AuditTimelineFilterBar
+    leads={leads}
+    selectedLeads={selectedLeads}
+    selectedKinds={selectedKinds}
+    hasTimeWindow={hasTimeWindow}
+    activeTimeWindowSource={timeWindowSource === "today" ? null : timeWindowSource}
+    onToggleLead={toggleLead}
+    onToggleKind={toggleKind}
+    onApplyLastNight={applyLastNight}
+    onApplyRange={applyRange}
+    onClearTimeWindow={clearTimeWindow}
+  />;
+  const rowList = <AuditTimelineRowList
+    rows={rows}
+    isLoading={isLoading}
+    isWindowLoading={isWindowLoading}
+    failedLeadNames={failedLeadNames}
+    leadName={leadName}
+    hasMore={hasMoreToLoad(perLeadPages, filters, windowSize)}
+    atCeiling={isAtWindowCeiling(perLeadPages, filters, windowSize)}
+    onLoadMore={() => setWindowSize(w=>Math.min(MAX_WINDOW,w+WINDOW_GROWTH))}
+    studio={inline}
+  />;
+  if (inline) return <section className="org-studio-activity" data-testid="org-audit-timeline-inline" aria-label="Organization activity">
+    <header className="org-studio-activity-head">
+      <h2>Team activity</h2>
+      <details className="org-studio-filters"><summary className="btn-outline" data-testid="org-activity-button"><Filter size={16} aria-hidden="true"/> Filters</summary>{filterBar}</details>
+      <SegmentedControl label="Activity period" value={timeWindowSource === "last-night" ? "last-night" : timeWindowSource === "today" ? "today" : "all"}
+        onChange={value=>{
+          if(value==="last-night") applyLastNight();
+          else if(value==="today") {setTimeWindow(todayWindow());setTimeWindowSource("today");resetWindowFor(true);}
+          else clearTimeWindow();
+        }} options={[{value:"today",label:"Today"},{value:"last-night",label:"Last night"},{value:"all",label:"All activity"}]}/>
+      {timeWindowSource === "manual" && <span className="org-meta">Custom period</span>}
+    </header>
+    <div className="org-studio-activity-well">{rowList}</div>
+    <footer className="org-studio-activity-footer"><Link to="/org/inventory" state={{from:"/org"}} data-testid="org-inventory-link">Last night report</Link></footer>
+  </section>;
+  return <OrgViewerDialog
+    open={open}
+    onOpenChange={o=>{if(!o)resetAll();onOpenChange(o);}}
+    testId="org-audit-timeline-modal"
+    closeTestId="org-audit-timeline-close"
+    title="Activity — every lead"
+    subtitle="What your assistants did."
+    size="h-[85vh] w-[min(1000px,94vw,var(--safe-w))]"
+  >{filterBar}{rowList}</OrgViewerDialog>;
 }

@@ -52,8 +52,7 @@ test.describe("Org page — structured proposal view", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("shows each quote separately with its pointer; malformed pointers read 'unknown source'; no markup", async ({ page }) => {
-    await page.goto("/org");
+  test("shows each quote separately with its pointer; malformed pointers read 'unknown source'; no markup", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
     await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
 
     const r1 = page.getByTestId(`org-decisions-proposed-entry-${TS1}|${LEAD_ID}|0`);
@@ -81,8 +80,7 @@ test.describe("Org page — structured proposal view", () => {
   });
 
   // @covers FR-01.71
-  test("keyboard and screen-reader: roles, names, focus order", async ({ page }) => {
-    await page.goto("/org");
+  test("keyboard and screen-reader: roles, names, focus order", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
     await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
 
     const dialog = page.getByRole("dialog");

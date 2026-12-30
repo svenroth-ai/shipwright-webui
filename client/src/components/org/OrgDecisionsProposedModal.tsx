@@ -29,7 +29,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, FileQuestion, Inbox, Loader2 } from "lucide-react";
+import { AlertCircle, BookOpen, CheckCircle2, FileQuestion, Inbox, Loader2 } from "lucide-react";
 
 import { fetchProposedDecisions, type ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import { fetchPendingLearnings, PENDING_LEARNINGS_KEY } from "../../lib/pendingLearningsApi";
@@ -49,10 +49,11 @@ interface Props {
   /** Profile reviews use the same rows and decision actions, scoped to one assistant. */
   assistantId?: string;
   inline?: boolean;
+  preferredKind?: "learning" | "plugin";
   onOpenChange: (open: boolean) => void;
 }
 
-export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = false, assistantId, inline = false }: Props) {
+export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = false, assistantId, inline = false, preferredKind }: Props) {
   const { data: result, isLoading, error, refetch } = useQuery({
     queryKey: learningOnly ? PENDING_LEARNINGS_KEY : ["org", "decisions-proposed"],
     queryFn: learningOnly ? fetchPendingLearnings : fetchProposedDecisions,
@@ -96,7 +97,11 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
   const settledExtras = Object.values(settled).filter(s => liveDigest.get(s.key) !== s.digest && (!assistantId || s.entry.leadId === assistantId));
 
   const [expanded, setExpanded] = useState(false);
-  const shownRows = inline && !expanded ? visibleRows.slice(0, 1) : visibleRows;
+  const orderedRows = inline && preferredKind ? [...visibleRows].sort((left,right)=>{
+    const preferred=(entry:ProposedDecisionEntry)=>(pluginReviewOf(entry)!==null)===(preferredKind==="plugin");
+    return Number(preferred(right.entry))-Number(preferred(left.entry));
+  }) : visibleRows;
+  const shownRows = inline && !expanded ? orderedRows.slice(0,1) : orderedRows;
   const hasPluginReview = learningOnly && (visibleRows.some(({ entry }) => pluginReviewOf(entry) !== null)
     || settledExtras.some(({ entry }) => pluginReviewOf(entry) !== null));
   const content = (
@@ -162,7 +167,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
           </div>
   );
   if (inline) return <section className="org-panel profile-learning-review" aria-label="Review learnings">
-    <div className="org-panel-h"><h2>{hasPluginReview ? "Review proposals" : "Review learnings"}</h2><span className="org-panel-sub">{visibleRows.length} pending</span></div>
+    <div className="studio-eyebrow"><BookOpen size={18} aria-hidden="true"/>{hasPluginReview ? "Review proposals" : visibleRows.length ? "New learning" : "Learning review"}</div>
     {content}
   </section>;
   return (

@@ -1,0 +1,1 @@
+Give Organization and assistant profiles a clear priority header, grouped work and learning summaries, inline Team activity, and shared settings navigation. Current task and confirmed-learning counts reflect actual assignments and eligible personal learnings.

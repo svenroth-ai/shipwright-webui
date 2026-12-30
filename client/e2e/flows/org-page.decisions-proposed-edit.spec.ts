@@ -44,8 +44,7 @@ test.describe("Org page - edit before approving", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("countersigns the edited line; log and audit hold no quote and no original text", async ({ page }) => {
-    await page.goto("/org");
+  test("countersigns the edited line; log and audit hold no quote and no original text", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
     await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
     const rowKey = `${TS}|${LEAD_ID}|0`;
     await expect(page.getByTestId(`org-decisions-proposed-quote-${rowKey}-0`)).toContainText("QUOTE-SECRET-E2E");
@@ -72,8 +71,7 @@ test.describe("Org page - edit before approving", () => {
   });
 
   // @covers FR-01.71
-  test("an unedited countersign is audited as approved as proposed", async ({ page }) => {
-    await page.goto("/org");
+  test("an unedited countersign is audited as approved as proposed", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
     await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
     await page.getByTestId(`org-decisions-proposed-countersign-${TS}|${LEAD_ID}|0`).click();
     await expect(page.getByTestId(`org-decisions-proposed-result-${TS}|${LEAD_ID}|0`)).toContainText(`Countersigned as Decision D${NONCE.slice(0, 8).toUpperCase()}`);

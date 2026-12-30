@@ -18,6 +18,8 @@
  *     card's viewer).
  */
 
+import { useQueryClient } from "@tanstack/react-query";
+import { itemKeys } from "../../../lib/itemsApi";
 import type { ReactNode } from "react";
 import { useOrgRoster } from "../../../hooks/useOrgRoster";
 import { ApiError } from "../../../lib/externalApi";
@@ -26,16 +28,15 @@ import { AssistantItemRow, useOpenAssistantItem } from "../../assistant-items/As
 import { useAssistantItems } from "../../assistant-items/useAssistantItems";
 import { NowLine } from "../leadNowDisplay";
 import { ProfileRowContent, Sheet, SheetNote } from "./assistantBits";
-import { Activity, History } from "lucide-react";
+import { Activity, ArrowRight, ClipboardCheck, History } from "lucide-react";
+import { itemChip, itemSentence, itemTitle } from "../../assistant-items/assistantItemModel";
 import { AssistantMessages } from "./AssistantMessages";
 import { AssistantWakeNow } from "./AssistantWakeNow";
 
-export function AssistantDoingNow({ id, compact = false, history }: { id: string; compact?: boolean; history?: ReactNode }) {
+export function AssistantDoingNow({ id, compact = false, studio = false, history }: { id: string; compact?: boolean; studio?: boolean; history?: ReactNode }) {
   const roster = useOrgRoster();
   const entry = roster.data?.leads.find((lead) => lead.leadId === id);
-  return (
-    <Sheet title={compact ? "Activity" : "Doing now"} testId="assistant-doing-now" bare={compact}>
-      <div className="org-row assistant-activity-now"><Activity size={18} className="assistant-row-icon" aria-hidden="true"/>
+  const current = (<div className="org-row assistant-activity-now"><Activity size={18} className="assistant-row-icon" aria-hidden="true"/>
         {roster.isPending ? (
           <span className="org-muted">Loading…</span>
         ) : entry ? (
@@ -49,7 +50,17 @@ export function AssistantDoingNow({ id, compact = false, history }: { id: string
             not measured
           </span>
         )}
-      </div>
+      </div>);
+  if (studio) return <section className="studio-activity-summary" data-testid="assistant-doing-now" aria-label="Activity">
+    {current}
+    <details className="studio-activity-history"><summary><History size={16} aria-hidden="true"/> Activity history</summary>
+      <AssistantWakeNow id={id}/><AssistantMessages id={id}/>
+      {history && <details className="assistant-activity-details"><summary className="assistant-summary-row"><ProfileRowContent icon={History} title="Earlier activity" description="Completed work and follow-ups"/></summary>{history}</details>}
+    </details>
+  </section>;
+  return (
+    <Sheet title={compact ? "Activity" : "Doing now"} testId="assistant-doing-now" bare={compact}>
+      {current}
       {compact ? <details className="assistant-activity-details"><summary className="assistant-summary-row"><ProfileRowContent icon={Activity} title="Activity details" description="Runs and assistant messages" /></summary>
         <AssistantWakeNow id={id} /><AssistantMessages id={id}/>
       </details> : <><AssistantWakeNow id={id} /><AssistantMessages id={id}/></>}
@@ -58,8 +69,9 @@ export function AssistantDoingNow({ id, compact = false, history }: { id: string
   );
 }
 
-export function AssistantWaiting({ id, extra, secondary }: { id: string; extra?: ReactNode; secondary?: ReactNode }) {
+export function AssistantWaiting({ id, extra, secondary, studioFallback }: { id: string; extra?: ReactNode; secondary?: ReactNode; studioFallback?: ReactNode }) {
   const { items, error, isPending, unread } = useAssistantItems();
+  const qc = useQueryClient();
   const { openId, setOpenId } = useOpenAssistantItem();
   const mine = items.filter((item) => item.assistantId === id);
   const open = mine.find((item) => item.itemId === openId);
@@ -73,6 +85,28 @@ export function AssistantWaiting({ id, extra, secondary }: { id: string; extra?:
           : "What this assistant waits on could not be loaded."}
       </SheetNote>
     ) : null;
+  if (studioFallback !== undefined) {
+    const priority = note === null ? mine[0] : undefined;
+    const approval = priority?.kind === "output_approval";
+    return <section className="studio-priority" data-testid="assistant-waiting" aria-label="Needs your attention">
+      {priority ? <>
+        <div className="studio-priority-copy">
+          <p className="studio-eyebrow"><ClipboardCheck size={18} aria-hidden="true"/>{approval ? "Waiting for your approval" : itemChip(priority)}</p>
+          <h2>{itemTitle(priority)}</h2>
+          <p>{priority.assistantName} {itemSentence(priority)}</p>
+        </div>
+        <button type="button" className="btn-primary studio-primary" data-testid={`inbox-assistant-item-title-${priority.itemId}`} onClick={()=>setOpenId(priority.itemId)}>
+          {approval ? "Review output" : "Review details"} <ArrowRight size={17} aria-hidden="true"/>
+        </button>
+      </> : <>
+        {note ? <>{note}{!isPending && <button type="button" className="btn-outline studio-primary" onClick={()=>void qc.invalidateQueries({queryKey:itemKeys.list})}>Try again</button>}</> : <><span data-testid="assistant-waiting-none" className="sr-only">All caught up</span>{studioFallback}</>}
+      </>}
+      {mine.length > 1 && <details className="studio-more-decisions"><summary>{mine.length-1} more waiting for you</summary>
+        <div role="list">{mine.slice(1).map(item=><AssistantItemRow profile key={item.itemId} item={item} selected={item.itemId === openId} onOpen={()=>setOpenId(item.itemId)} />)}</div>
+      </details>}
+      {note === null && open !== undefined && <AssistantItemDialog profile item={open} onClose={()=>setOpenId(null)} />}
+    </section>;
+  }
   if (!note && mine.length === 0) {
     return <Sheet title="Needs your attention" testId="assistant-waiting" bare
       caption={!extra && !secondary && <span data-testid="assistant-waiting-none">All caught up</span>}>{extra}{secondary}</Sheet>;

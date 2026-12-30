@@ -298,7 +298,7 @@ for (const [width, height, touch] of sizes) {
       });
       await page.goto("/org/assistants/planner");
       await page.getByRole("radio",{name:"Settings",exact:true}).click();
-      await page.locator("#assistant-skill-details > summary").click();
+      await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
       const panel = page.getByTestId("assistant-skill-overview");
       await expect(panel.getByText("Prepare clear release notes for the studio.")).toBeVisible();
       await expect(panel.getByText("Selected capabilities")).toBeVisible();
@@ -334,7 +334,7 @@ for (const [width, height, touch] of sizes) {
           const foreground = await empty.evaluate(el => getComputedStyle(el).color);
           expect(contrastRatio(foreground, "rgb(252, 251, 248)")).toBeGreaterThanOrEqual(4.5);
         } else {
-          if (id === "assistant-doing-now") await expect(section.getByText("Activity details")).toHaveCount(1);
+          if (id === "assistant-doing-now") await expect(section.getByText("Activity history")).toHaveCount(1);
           else await expect(section.locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
         }
       }

@@ -82,6 +82,7 @@ test.describe("Fold learnings (assistant-sessions WU 10)", () => {
           await route.fulfill({ json: listView(true) });
         });
         await page.getByTestId("inbox-fold-reminder-open-planner").click();
+        await page.locator(".assistant-confirmed-detail > summary").click();
         const learned = page.getByTestId("assistant-learned");
         await expect(learned.getByText("3 awaiting review")).toBeVisible();
         const fold = page.getByTestId("assistant-fold");

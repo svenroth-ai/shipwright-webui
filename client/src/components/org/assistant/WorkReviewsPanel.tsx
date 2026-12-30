@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { GitBranch } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ClipboardCheck, FileText, GitBranch, History, MessageSquare, SlidersHorizontal } from "lucide-react";
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import type { WorkOutput, WorkSnapshot } from "../../../lib/workApi";
-import { SegmentedControl } from "../../common/SegmentedControl";
 import { ProcessRuns } from "./ProcessPlan";
 import { WorkRules } from "./WorkRules";
 import { AssignmentTree, OutputTimeline, dateText, integrityText } from "./WorkTimeline";
@@ -53,33 +52,21 @@ export function WorkReviewsPanel({
   const groups = [...newestByGroup.values()].reverse();
   const row = work.outputs.find((output) => output.id === selected) ?? groups[0];
   const history = row ? work.outputs.filter((output) => output.groupId === row.groupId).reverse() : [];
+  const run = work.runs?.filter(item=>item.outputId === row?.id).at(-1);
+  const nextStep = run?.steps.findIndex(step=>step.assistant===run.next && step.status!=="done" && step.status!=="skipped") ?? -1;
+  const nextOwner = row?.next ?? run?.next ?? work.assignments.find(assignment=>assignment.next)?.next;
+  const reviewable = row?.itemId && row.output.status === "proposed" &&
+    ((row.blocked.length === 0 && row.next === "you") || (row.blocked.length === 1 && row.blocked[0] === "unchecked"));
   return (
-    <section
-      className="work-reviews-panel"
-      aria-label="Work and reviews"
-      data-testid="assistant-work-reviews"
-    >
-      <div className="work-page-heading">
-        <div>
-          <h2>Work &amp; reviews</h2>
-          <p className="work-muted">
-            {view.bundledObserver ? "Watcher · " : ""}
-            {view.stage.charAt(0).toUpperCase() + view.stage.slice(1)} ·{" "}
-            {view.status === "active" ? "Active" : "Inactive"}
-          </p>
+    <section className="work-reviews-panel studio-panel studio-work" aria-label="Work and reviews" data-testid="assistant-work-reviews">
+      <div className="studio-priority work-page-heading">
+        <div className="studio-priority-copy">
+          <p className="studio-eyebrow"><GitBranch size={18} aria-hidden="true"/>{nextStep >= 0 && run ? "Step "+(nextStep+1)+" of "+run.steps.length : "Work and reviews"}</p>
+          <h2>{row?.output.name ?? (run?.brief || (work.planCurrent === false ? "Review the planned process" : "Current work"))}</h2>
+          <p>{nextOwner ? "Next: "+nameOf(nextOwner) : row ? versionLabel(row)+" · "+integrityText[row.integrity] : "Follow the recorded work and review progress."}</p>
         </div>
-        <SegmentedControl
-          label="Work and review view"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "current", label: "Current work" },
-            {
-              value: "rules",
-              label: work.workPlan !== undefined ? "Process" : "Review rules",
-            },
-          ]}
-        />
+        {tab === "current" && reviewable && <Link className="btn-primary studio-primary" to="/inbox">{row.integrity === "unchecked" ? "Check version in Inbox" : "Review in Inbox"} <ArrowUpRight size={16}/></Link>}
+        {tab === "rules" && <button type="button" className="btn-outline studio-primary" onClick={()=>setTab("current")}>Back to current work</button>}
       </div>
       {tab === "rules" ? (
         <WorkRules
@@ -94,20 +81,9 @@ export function WorkReviewsPanel({
         <div className="work-review-grid">
           <div className="work-card">
             <div className="work-section-heading">
-              <h3>{row ? row.output.name : "Current work"}</h3>
-              {row && (
-                <label className="work-version">
-                  <span className="sr-only">View version</span>
-                  <select value={row.id} onChange={(e) => setSelected(e.target.value)}>
-                    {history.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {versionLabel(item)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
+              <h3>Progress</h3>{run && <span className="work-muted">{run.steps.filter(step=>step.status==="done").length} completed</span>}
             </div>
+            <div className="studio-work-well">
             {groups.length > 1 && (
               <label className="work-select">
                 Choose work
@@ -173,13 +149,13 @@ export function WorkReviewsPanel({
                 <p className="work-muted">No work has been recorded yet.</p>
               ))}
             {work.runs?.length ? (
-              <ProcessRuns work={work} nameOf={nameOf} outputId={row?.id} key={row?.id ?? "unsubmitted"} />
+              <ProcessRuns work={work} nameOf={nameOf} outputId={row?.id} key={row?.id ?? "unsubmitted"} compact />
             ) : null}
             {row && work.runs?.some((run) => run.outputId === undefined) && (
               <ProcessRuns work={work} nameOf={nameOf} key="unsubmitted" />
             )}
-            {row && <OutputTimeline row={row} nameOf={nameOf} />}
-            {work.assignments.length > 0 && (
+            {row && !run && <OutputTimeline row={row} nameOf={nameOf} />}
+            {work.assignments.length > 0 && !run && (
               <section className="work-assignments">
                 <h3>
                   <GitBranch size={16} aria-hidden="true" /> Assignments
@@ -187,30 +163,24 @@ export function WorkReviewsPanel({
                 <AssignmentTree assignments={work.assignments} nameOf={nameOf} />
               </section>
             )}
+            </div>
           </div>
           <aside className="work-card work-summary">
             <h3>
               {row
-                ? "Next decision"
+                ? "Review details"
                 : work.runs?.some((run) => run.next) || work.assignments.some((assignment) => assignment.next)
                   ? "Next owner"
                   : "Responsibility"}
             </h3>
+            <div className="studio-work-well">
             {row ? (
               <>
-                <strong>
-                  {row.next
-                    ? nameOf(row.next)
-                    : row.output.status === "approved"
-                      ? "Decision recorded"
-                      : row.output.status === "rejected"
-                        ? "Changes needed"
-                        : "Next step not recorded"}
-                </strong>
-                <p>{row.output.name}</p>
-                <p>
-                  {versionLabel(row)} · {integrityText[row.integrity]}
-                </p>
+                <details className="studio-review-row">
+                  <summary><FileText size={17} aria-hidden="true"/><span><strong>{row.output.name}</strong><small>{versionLabel(row)} · {integrityText[row.integrity]}</small></span><ChevronRight size={16} aria-hidden="true"/></summary>
+                  <p>Submitted by {nameOf(row.output.assistant)} · {dateText(row.output.at)}</p>
+                  <p>{row.next ? "Next: " + nameOf(row.next) : row.output.status === "approved" ? "Decision recorded" : row.output.status === "rejected" ? "Changes needed" : "Next step not recorded"}</p>
+                </details>
                 {row.blocked.length > 0 && (
                   <ul className="work-blocks">
                     {row.blocked.map((reason) => (
@@ -220,24 +190,16 @@ export function WorkReviewsPanel({
                     ))}
                   </ul>
                 )}
-                {row.itemId &&
-                  row.output.status === "proposed" &&
-                  ((row.blocked.length === 0 && row.next === "you") ||
-                    (row.blocked.length === 1 && row.blocked[0] === "unchecked")) && (
-                    <Link className="btn-primary" to="/inbox">
-                      {row.integrity === "unchecked" ? "Check version in Inbox" : "Review in Inbox"}
-                    </Link>
-                  )}
-                <hr />
-                <dl className="work-summary-figures">
-                  <dt>Required reviews</dt>
-                  <dd>
-                    {row.reviews.filter((review) => review.required && review.status === "passed").length} of{" "}
-                    {row.reviews.filter((review) => review.required).length} passed
-                  </dd>
-                  <dt>Other feedback</dt>
-                  <dd>{row.reviews.filter((review) => !review.required).length} requested</dd>
-                </dl>
+
+                {[true,false].map(required=>{
+                  const reviews=row.reviews.filter(review=>review.required===required);
+                  const Icon=required ? ClipboardCheck : MessageSquare;
+                  const passed=reviews.filter(review=>review.status==="passed");
+                  return <details key={String(required)} className="studio-review-row">
+                    <summary><Icon size={17} aria-hidden="true"/><span><strong>{required ? "Required reviews" : "Optional feedback"}</strong><small>{required ? passed.length+" of "+reviews.length+" passed" : reviews.length+" requested"}</small></span><ChevronRight size={16} aria-hidden="true"/></summary>
+                    {reviews.length ? <ul>{reviews.map(review=><li key={review.id}><strong>{nameOf(review.reviewer)}</strong><p>{review.status==="passed" ? "Passed" : review.status==="changes" ? "Changes requested" : review.status==="stale" ? "Outdated" : "Waiting for review"} · {review.brief}</p>{review.feedback && <p>{review.feedback}</p>}</li>)}</ul> : <p>No requests recorded.</p>}
+                  </details>;
+                })}
               </>
             ) : (
               <>
@@ -255,9 +217,22 @@ export function WorkReviewsPanel({
                 </p>
               </>
             )}
+            </div>
           </aside>
         </div>
       )}
+      <footer className="studio-footer studio-work-footer">
+        {row && <details className="studio-history"><summary><History size={16} aria-hidden="true"/> Version history</summary>
+          <label className="work-version">View version
+            <select value={row.id} onChange={event=>setSelected(event.target.value)}>
+              {history.map(item=><option key={item.id} value={item.id}>{versionLabel(item)}</option>)}
+            </select>
+          </label>
+        </details>}
+        {tab==="current" && run && row && <details className="studio-work-records"><summary><FileText size={16} aria-hidden="true"/> Submission and review history</summary><OutputTimeline row={row} nameOf={nameOf}/></details>}
+        {tab==="current" && run && work.assignments.length>0 && <details className="studio-work-records"><summary><GitBranch size={16} aria-hidden="true"/> Assignments ({work.assignments.length})</summary><AssignmentTree assignments={work.assignments} nameOf={nameOf}/></details>}
+        <button type="button" className="assistant-summary-link" onClick={()=>setTab(tab==="current" ? "rules" : "current")}><SlidersHorizontal size={16} aria-hidden="true"/>{tab === "current" ? "Configure process" : "Current work"}</button>
+      </footer>
     </section>
   );
 }

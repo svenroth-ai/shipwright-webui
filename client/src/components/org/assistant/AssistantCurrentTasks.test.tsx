@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { listAssistantWork } from "../../../lib/assistantChatApi";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi } from "vitest";
-import { AssistantCurrentTasks, assignedOpenTasks } from "./AssistantCurrentTasks";
+import { AssistantCurrentTasks, assignedOpenTasks, currentTaskAssistant } from "./AssistantCurrentTasks";
 import type { ExternalTask } from "../../../lib/externalApi";
 import { useExternalTasks } from "../../../hooks/useExternalTasks";
 vi.mock("../../../lib/assistantChatApi",async original=>({...await original<typeof import("../../../lib/assistantChatApi")>(),listAssistantWork:vi.fn().mockResolvedValue({work:[]})}));
@@ -14,7 +14,7 @@ const task = (taskId:string, extra:Partial<ExternalTask> = {}) => ({taskId,title
 describe("Assistant current tasks", () => {
   // @covers FR-01.71
   it("uses Board ownership including reassigned claims and excludes closed tasks", () => {
-    const rows=[task("assigned"),task("active",{state:"active"}),task("other",{claimedBy:"po"}),task("mine",{claimedBy:"ux",tags:["lead:po"]}),task("closed",{state:"done"}),task("parked",{boardColumn:"done"}),task("unknown",{tags:["lead-wait:ux"]})];
+    const rows=[task("assigned",{claimedBy:"ux"}),task("active",{state:"active",claimedBy:"ux"}),task("creator-only",{state:"active"}),task("other",{claimedBy:"po"}),task("mine",{claimedBy:"ux",tags:["lead:po"]}),task("closed",{state:"done"}),task("parked",{boardColumn:"done"}),task("unknown",{tags:["lead-wait:ux"]})];
     expect(assignedOpenTasks(rows,"ux").map(row=>row.taskId)).toEqual(["assigned","active","mine"]);
     vi.mocked(useExternalTasks).mockReturnValue({data:rows,isLoading:false,isError:false} as unknown as ReturnType<typeof useExternalTasks>);
     render(wrapper(<AssistantCurrentTasks id="ux"/>));
@@ -22,7 +22,17 @@ describe("Assistant current tasks", () => {
     expect(screen.getByText("Assigned · 2")).toBeVisible();
     expect(screen.getByRole("link",{name:/active.*In progress/})).toHaveAttribute("href","/tasks/active");
     expect(screen.queryByText("other")).toBeNull();
+    expect(screen.queryByText("creator-only")).toBeNull();
   });
+  // @covers FR-01.71
+  it("uses an explicit linked assignment only when no conflicting claim or other assignee exists",()=>{
+    const assignment={conversationId:"conversation",requestId:"request",id:"assignment",owner:"po",assignee:"ux",brief:"Review design",status:"open" as const,at:"",updatedAt:"",taskId:"linked"};
+    expect(currentTaskAssistant(task("linked"),[assignment])).toBe("ux");
+    expect(currentTaskAssistant(task("linked",{claimedBy:"other"}),[assignment])).toBe("other");
+    expect(currentTaskAssistant(task("linked"),[assignment,{...assignment,id:"other",assignee:"po"}])).toBeUndefined();
+    expect(currentTaskAssistant(task("linked"),[{...assignment,status:"closed"}])).toBeUndefined();
+  });
+
   // @covers FR-01.71
   it("includes canonical chat work and does not duplicate a linked Board task", async () => {
     const item={conversationId:"conversation",requestId:"request",id:"assignment",owner:"po",assignee:"ux",brief:"Check typography",status:"working" as const,at:"",updatedAt:""};

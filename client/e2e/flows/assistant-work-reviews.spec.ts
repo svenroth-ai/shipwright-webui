@@ -386,12 +386,12 @@ for (const [width, height, touch] of [
       await expect(panel.getByText("Requested by Content Creator")).toBeVisible();
       await panel.getByRole("heading", { name: "Assignments" }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("work-parallel.png"), animations: "disabled" });
-      await panel.getByRole("heading", { name: "Work & reviews" }).scrollIntoViewIfNeeded();
+      await panel.getByText("Version history", {exact:true}).click();
       await panel.getByLabel("View version").selectOption("v1");
       await expect(panel.getByText("Changes requested", { exact: true })).toBeVisible();
       await expect(panel.getByRole("link", { name: "Review in Inbox" })).toHaveCount(0);
       await page.screenshot({ path: info.outputPath("work-old-version.png"), animations: "disabled" });
-      await panel.getByRole("radio", { name: "Review rules" }).click();
+      await panel.getByRole("button", { name: "Configure process" }).click();
       await expect(panel.getByText("Suggested process")).toBeVisible();
       await page.screenshot({ path: info.outputPath("work-review-rules.png"), animations: "disabled" });
       await panel.getByRole("button", { name: "Edit review rules" }).click();
@@ -408,7 +408,7 @@ for (const [width, height, touch] of [
       await page.screenshot({ path: info.outputPath("work-rules-conflict.png"), animations: "disabled" });
       await editor.getByRole("button", { name: "Cancel" }).click();
       await page.getByRole("radio", {name:"Settings",exact:true}).click();
-      await page.locator("#assistant-skill-details > summary").click();
+      await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
       await page.getByTestId("assistant-shared-skills-edit").click();
       const sharedEditor = page.getByTestId("shared-skills-editor");
       await expect(sharedEditor.getByText("Source changed", { exact: false })).toBeVisible();
@@ -429,15 +429,16 @@ for (const [width, height, touch] of [
       planEnabled = true;
       await page.getByRole("radiogroup", {name:"Assistant sections"}).getByRole("radio",{name:"Process"}).click();
       await page.reload();
-      await expect(panel.getByRole("radio", { name: "Process" })).toBeVisible();
-      await expect(panel.getByText("Review the exact event card")).toBeVisible();
-      await expect(panel.getByText("Actual process")).toBeVisible();
+      await expect(panel.getByRole("button", { name: "Configure process" })).toBeVisible();
+      await expect(panel.getByText("Review the exact event card")).toBeAttached();
+      await expect(panel.getByText("Actual process")).toBeAttached();
       await page.screenshot({ path: info.outputPath("work-actual-process.png"), animations: "disabled" });
+      await panel.getByText("Version history",{exact:true}).click();
       await panel.getByLabel("View version").selectOption("v1");
       await expect(panel.getByText("Review the exact event card")).toHaveCount(0);
       await panel.getByLabel("View version").selectOption("v3");
-      await expect(panel.getByText("Review the exact event card")).toBeVisible();
-      await panel.getByRole("radio", { name: "Process" }).click();
+      await expect(panel.getByText("Review the exact event card")).toBeAttached();
+      await panel.getByRole("button", { name: "Configure process" }).click();
       await panel.getByRole("button", { name: "Edit process" }).click();
       await panel.getByRole("button", { name: "Add step" }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("work-process-add-button.png"), animations: "disabled" });
@@ -480,7 +481,7 @@ for (const [width, height, touch] of [
       await page.screenshot({ path: info.outputPath("work-error.png"), animations: "disabled" });
       await page.getByRole("radio", {name:"Settings",exact:true}).click();
       await expect(page.getByTestId("assistant-settings")).toBeVisible();
-      await expect(page.locator("#assistant-skill-details > summary")).toBeVisible();
+      await expect(page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill"))).toBeVisible();
       await page.getByRole("radiogroup", {name:"Assistant sections"}).getByRole("radio",{name:"Process"}).click();
       mode = "empty";
       await page.getByTestId("assistant-process-section").getByRole("button", { name: "Try again", exact: true }).click();
@@ -490,7 +491,7 @@ for (const [width, height, touch] of [
       await page.reload();
       await expect(panel.getByText("Ready for work")).toBeVisible();
       await page.getByRole("radio",{name:"Settings",exact:true}).click();
-      await page.locator("#assistant-skill-details > summary").click();
+      await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
       await expect(page.getByText("Coordinate content and review")).toBeVisible();
       await page.getByRole("radiogroup", {name:"Assistant sections"}).getByRole("radio",{name:"Process"}).click();
       await page.screenshot({
@@ -501,8 +502,8 @@ for (const [width, height, touch] of [
       await expect(panel.getByText("Planned process")).toBeVisible();
       mode = "starting";
       await page.reload();
-      await expect(panel.getByText("Prepare next launch")).toBeVisible();
-      await expect(panel.getByText("Work before submission")).toBeVisible();
+      await expect(panel.getByRole("heading",{name:"Prepare next launch"})).toBeVisible();
+      await expect(panel.getByText("Work before submission")).toBeAttached();
       await expect(panel.getByText("No work has been recorded yet.")).toHaveCount(0);
       await page.screenshot({ path: info.outputPath("work-before-submission.png"), animations: "disabled" });
     });

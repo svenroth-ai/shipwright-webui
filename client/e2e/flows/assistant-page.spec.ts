@@ -79,6 +79,7 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await expect(page.getByTestId("assistant-title")).toHaveText("Content planner");
     await expect(page.getByText(/Reports to you/)).toBeVisible();
 
+    await page.locator("summary").filter({hasText:"Activity history"}).click();
     await page.locator("summary").filter({hasText:"Earlier activity"}).click();
     const finished = page.getByTestId("assistant-finished");
     await expect(finished.getByTestId("assistant-finished-row")).toHaveCount(5);
@@ -91,7 +92,7 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await expect(dialog).toHaveCount(0);
 
     await page.getByRole("radio",{name:"Settings",exact:true}).click();
-    await page.locator("#assistant-skill-details > summary").click();
+    await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
     await expect(page.getByTestId("assistant-skill-link")).toHaveText("/planner");
     await expect(page.getByTestId("assistant-skill-overview-error")).toContainText("Leadwright is not configured");
     await expect(page.getByTestId("assistant-control-hint")).toHaveCount(0);

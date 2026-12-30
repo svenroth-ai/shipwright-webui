@@ -31,8 +31,7 @@ test.describe("Org page — file-line and journal-event evidence", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("each source is shown readably as plain text with its quote", async ({ page }) => {
-    await page.goto("/org");
+  test("each source is shown readably as plain text with its quote", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
     await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
     const cases: Array<[string, string, string]> = [
       [TS1, "dinovo GmbH · Projekte/Q4 Plan.md · line 3", "answered within two working days"],

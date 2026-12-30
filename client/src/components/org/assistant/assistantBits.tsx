@@ -37,14 +37,14 @@ export function EditButton({ ariaLabel, testId, onClick }: { ariaLabel: string; 
   );
 }
 
-export function Sheet({ title, caption, testId, bare = false, rows = "org-rows", children }: { title: string; caption?: ReactNode; testId: string; bare?: boolean; rows?: "org-rows" | "settings-rows"; children: ReactNode }) {
+export function Sheet({ title, caption, testId, bare = false, studio = false, rows = "org-rows", children }: { title: string; caption?: ReactNode; testId: string; bare?: boolean; studio?: boolean; rows?: "org-rows" | "settings-rows"; children: ReactNode }) {
   return (
     <section className="org-panel" data-testid={testId} aria-label={title}>
       <div className="org-panel-h">
         <h2>{title}</h2>
         {caption !== undefined && <span className="org-panel-sub">{caption}</span>}
       </div>
-      {bare ? children : <div className={`org-card ${rows}`}>{children}</div>}
+      {bare ? studio ? <div className="studio-well">{children}</div> : children : <div className={`org-card ${rows}`}>{children}</div>}
     </section>
   );
 }

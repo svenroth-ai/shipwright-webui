@@ -124,7 +124,8 @@ describe("OrgPage — presence-state branches", () => {
     mockedRoster.mockReturnValue(rosterQuery({data:{leads:[LEAD]}}));
     mockedThreads.mockReturnValue(threadsQuery());
     qc.setQueryData(["external-tasks",null],[
-      {taskId:"active",title:"Current task",state:"active",tags:["lead:acme-lead"]},
+      {taskId:"active",title:"Current task",state:"active",claimedBy:"acme-lead",tags:["lead:other"]},
+      {taskId:"creator",title:"Creator only",state:"active",tags:["lead:acme-lead"]},
       {taskId:"closed",title:"Already closed",state:"done",tags:["lead:acme-lead"]},
       {taskId:"foreign",title:"Different owner",state:"active",tags:["lead:unknown"]},
     ] as ExternalTask[]);
@@ -275,7 +276,7 @@ describe("OrgPage — presence-state branches", () => {
     expect(screen.queryByTestId("org-lead-list")).toBeNull();
   });
 
-  it("opens the Activity modal on click when the roster has at least one lead", async () => {
+  it("shows the timeline directly and opens optional Activity filters", async () => {
     mockedPresence.mockReturnValue("present");
     mockedChart.mockReturnValue(chartQuery({ data: CHART, isSuccess: true }));
     mockedRoster.mockReturnValue(rosterQuery({ data: { leads: [LEAD] } }));
@@ -286,6 +287,7 @@ describe("OrgPage — presence-state branches", () => {
     await waitFor(() => expect(screen.getByTestId("org-activity-button")).toBeInTheDocument());
     expect(screen.queryByTestId("org-audit-timeline-modal")).toBeNull();
     fireEvent.click(screen.getByTestId("org-activity-button"));
-    expect(await screen.findByTestId("org-audit-timeline-modal")).toBeInTheDocument();
+    expect(await screen.findByTestId("org-audit-timeline-inline")).toBeInTheDocument();
+    expect(screen.getByTestId("org-audit-timeline-filters")).toBeInTheDocument();
   });
 });

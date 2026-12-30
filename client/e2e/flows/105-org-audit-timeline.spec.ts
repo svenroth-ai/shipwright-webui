@@ -85,10 +85,11 @@ test.describe("Org page — Activity (cross-lead audit timeline)", () => {
     await page.goto("/org");
     await expect(page.getByTestId("org-page")).toBeVisible();
 
-    await page.getByTestId("org-activity-button").click();
-    const modal = page.getByTestId("org-audit-timeline-modal");
+    await page.getByRole("radio",{name:"Activity",exact:true}).click();
+    const modal = page.getByTestId("org-audit-timeline-inline");
     await expect(modal).toBeVisible();
 
+    await modal.getByRole("radio",{name:"All activity",exact:true}).click();
     const rows = modal.getByTestId("org-audit-timeline-row");
     await expect(rows).toHaveCount(4);
 
@@ -127,9 +128,9 @@ test.describe("Org page — Activity (cross-lead audit timeline)", () => {
     writeAudit(LEAD_B, [entryLine(outsideTs, "beat_started", "beta outside last night")]);
 
     await page.goto("/org");
-    await page.getByTestId("org-activity-button").click();
-    const modal = page.getByTestId("org-audit-timeline-modal");
-    await modal.getByTestId("org-audit-timeline-last-night").click();
+    await page.getByRole("radio",{name:"Activity",exact:true}).click();
+    const modal = page.getByTestId("org-audit-timeline-inline");
+    await modal.getByRole("radio",{name:"Last night",exact:true}).click();
 
     const rows = modal.getByTestId("org-audit-timeline-row");
     await expect(rows).toHaveCount(1);
@@ -138,8 +139,10 @@ test.describe("Org page — Activity (cross-lead audit timeline)", () => {
 
   test("lead filter narrows the view to one lead", async ({ page }) => {
     await page.goto("/org");
-    await page.getByTestId("org-activity-button").click();
-    const modal = page.getByTestId("org-audit-timeline-modal");
+    await page.getByRole("radio",{name:"Activity",exact:true}).click();
+    const modal = page.getByTestId("org-audit-timeline-inline");
+    await modal.getByRole("radio",{name:"All activity",exact:true}).click();
+    await modal.getByTestId("org-activity-button").click();
     await modal.getByTestId(`org-audit-timeline-lead-${LEAD_A}`).click();
     const rows = modal.getByTestId("org-audit-timeline-row");
     await expect(rows).toHaveCount(2);

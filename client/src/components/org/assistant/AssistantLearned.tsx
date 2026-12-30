@@ -182,7 +182,7 @@ export function AssistantLearned({ id, skill, bundledObserver = false, showArchi
   const archivedLines = data?.lines.filter(line => line.archivedBy) ?? [];
 
   return (
-    <Sheet title="What it learned" caption={caption} testId="assistant-learned">
+    <Sheet title="Confirmed learnings" caption={caption} testId="assistant-learned">
       {list.isPending ? (
         <SheetNote testId="assistant-learned-loading">Loading…</SheetNote>
       ) : data === undefined ? (

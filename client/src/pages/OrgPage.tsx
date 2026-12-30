@@ -17,9 +17,9 @@
  * title bar and shows Activity and Last night above the chart.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { History, List, Moon, Network, Plus } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { List, Network, Plus } from "lucide-react";
 
 import { SegmentedControl } from "../components/common/SegmentedControl";
 import { PageHead } from "../components/common/PageHead";
@@ -36,7 +36,8 @@ import { useQuery } from "@tanstack/react-query";
 import { listTasks } from "../lib/externalApi";
 import { hideWakeTasks } from "../lib/wakeTasks";
 import { resolveBoardColumn } from "../lib/boardColumnApi";
-import { assistantOwner } from "../lib/assistantOwner";
+import { currentTaskAssistant } from "../components/org/assistant/AssistantCurrentTasks";
+import { assistantChatKey, listAssistantWork } from "../lib/assistantChatApi";
 import { canApprove, canDecline, hasActions } from "../components/assistant-items/assistantItemModel";
 import { useAssistantItems } from "../components/assistant-items/useAssistantItems";
 import { usePendingLearnings } from "./inbox/InboxPendingLearnings";
@@ -51,8 +52,8 @@ import type { LeadsRosterResponse } from "../lib/orgApi";
 
 export default function OrgPage() {
   const presence = useOrgChartPresence();
-  const [activityOpen, setActivityOpen] = useState(false);
   const [params, setParams] = useSearchParams();
+  const {state}=useLocation();
   const section = params.get("tab");
   const tab = section === "activity" || section === "shared" ? section : "team";
   const teamView = params.get("view") === "list" ? "list" : "chart";
@@ -60,7 +61,8 @@ export default function OrgPage() {
     const updated = new URLSearchParams(params);
     if (value === "team" || value === "chart") updated.delete(key);
     else updated.set(key, value);
-    setParams(updated, { replace: true });
+    if(key==="tab" && value!=="shared") updated.delete("shared");
+    setParams(updated, { replace: true, state });
   }
   const chart = useOrgChart(true, true);
   const { data: roster, error: rosterError, isFetching: rosterFetching, refetch: refetchRoster } = useOrgRoster(true);
@@ -92,20 +94,6 @@ export default function OrgPage() {
   // Leadwright features activate only when Leadwright is present (assistant-sessions
   // WU B1): no links while absent, loading, or broken.
   const present = presence === "present" || chart.data !== undefined;
-  const activity = (className: string) =>
-    present && roster && roster.leads.length > 0 ? (
-      <button type="button" onClick={() => setActivityOpen(true)} data-testid="org-activity-button" className={className}>
-        <History size={16} aria-hidden="true" />
-        Activity
-      </button>
-    ) : null;
-  const lastNight = (className: string) =>
-    present ? (
-      <Link to="/org/inventory" state={{ from: "/org" }} data-testid="org-inventory-link" className={className} title="What your assistants did overnight">
-        <Moon size={16} aria-hidden="true" />
-        Last night
-      </Link>
-    ) : null;
   const newAssistant = present ? (
     <Link
       to="/org/new-lead"
@@ -125,7 +113,7 @@ export default function OrgPage() {
     <div className="org-page flex h-full flex-col bg-[var(--color-bg)]" data-testid="org-page">
       <PageHead
         title="Organization"
-        back={phone ? {to:"/more", label:"Back to More"} : undefined}
+        back={phone ? tab==="shared" && params.has("shared") ? {to:"/org?tab=shared",label:"Back to Shared settings",replace:true,state} : {to:"/more", label:"Back to More"} : undefined}
         testId="org-header"
         actionsClassName="chrome-dark-controls"
         actions={
@@ -134,13 +122,6 @@ export default function OrgPage() {
           </div>
         }
       />
-      {roster && (
-        <AuditTimelineModal
-          open={activityOpen}
-          onOpenChange={setActivityOpen}
-          leads={roster.leads.map((l) => ({ leadId: l.leadId, name: l.name }))}
-        />
-      )}
       <div className="org-ground flex-1 overflow-y-auto">
         <div className="page-container org-stack w-full">
           {loading && !roster && <p className="org-note" role="status">Loading…</p>}
@@ -162,7 +143,7 @@ export default function OrgPage() {
             {roster && (teamView === "list" || !chart.data) && <OrgPageContent roster={roster} viewControl={chart.data && teamControl} />}
             {chart.data && <OrgArchivedList />}
           </>}
-          {present && tab === "activity" && <section className="org-panel" aria-label="Organization activity"><div className="org-card org-actions p-3">{activity("btn-secondary")}{lastNight("btn-secondary")}</div></section>}
+          {present && tab === "activity" && roster && <AuditTimelineModal inline open onOpenChange={()=>{}} leads={roster.leads.map(l=>({leadId:l.leadId,name:l.name}))} />}
           {chart.data && tab === "shared" && <OrgSharedDocs />}
         </div>
       </div>
@@ -172,6 +153,7 @@ export default function OrgPage() {
 
 function OrgTeamChart({ chart, roster, viewControl }: Pick<React.ComponentProps<typeof OrgChart>, "chart" | "roster" | "viewControl">) {
   const tasks = useQuery({ queryKey: ["external-tasks", null], queryFn: () => listTasks({projectId:null}), select: hideWakeTasks, refetchInterval: 30_000, retry: false });
+  const assigned = useQuery({queryKey:[...assistantChatKey,"board"],queryFn:listAssistantWork,retry:false,refetchInterval:30_000});
   const items = useAssistantItems();
   const proposals = usePendingLearnings(true);
   const activity = new Map<string, TeamActivity>();
@@ -183,8 +165,8 @@ function OrgTeamChart({ chart, roster, viewControl }: Pick<React.ComponentProps<
     return next;
   }
   if (!tasks.isError) for (const task of tasks.data ?? []) {
-    const owner = assistantOwner(task);
-    if (owner && task.state !== "done" && resolveBoardColumn(task) !== "done" && (task.state === "active" || resolveBoardColumn(task) === "in_progress")) counts(owner.id).active++;
+    const owner = currentTaskAssistant(task, assigned.isError ? [] : assigned.data?.work ?? []);
+    if (owner && task.state !== "done" && resolveBoardColumn(task) !== "done" && (task.state === "active" || resolveBoardColumn(task) === "in_progress")) counts(owner).active++;
   }
   if (!items.error && !items.unread) for (const item of items.items) {
     if (hasActions(item) && (canApprove(item) || canDecline(item))) counts(item.assistantId).decisions++;

@@ -17,11 +17,14 @@
  */
 
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Clock, Cpu, Folder, GitBranch, Pause, User, Wallet, ShieldCheck, Send, type LucideIcon } from "lucide-react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { BookOpen, Clock, Cpu, Folder, GitBranch, MessagesSquare, Pause, User, Wallet, ShieldCheck, Send, type LucideIcon } from "lucide-react";
 
 import type { AssistantPageView, AssistantWakeView } from "../../../lib/assistantApi";
 import { editErrorText, isConflict } from "../../../lib/assistantEditApi";
+import { NavList } from "../../common/NavList";
+import { SettingsSideNav } from "../../settings/SettingsSideNav";
+import { useWidthClass } from "../../../hooks/useWidthClass";
 import { SegmentedControl } from "../../common/SegmentedControl";
 import { ProfileRowContent, Sheet } from "./assistantBits";
 import { AssistantApprovedRun } from "./AssistantApprovedRun";
@@ -185,31 +188,60 @@ function StatusActions({ view }: { view: AssistantPageView }) {
   );
 }
 
-export function AssistantSettings({ view, communication }: { view: AssistantPageView; communication?: ReactNode }) {
+const assistantSettingSections = [
+  {id:"role", label:"Role and autonomy", icon:User},
+  {id:"communication", label:"Communication", icon:MessagesSquare},
+  {id:"files", label:"File access", icon:Folder},
+  {id:"schedule", label:"Schedule and output", icon:Clock},
+  {id:"budget", label:"Model and budget", icon:Cpu},
+  {id:"status", label:"Assistant status", icon:Pause},
+  {id:"skill", label:"Skill details", icon:BookOpen},
+] as const;
+
+export function AssistantSettings({ view, communication, skillDetails }: { view: AssistantPageView; communication?: ReactNode; skillDetails?: ReactNode }) {
   const [editing, setEditing] = useState<SettingsGroup | "reporting" | null>(null);
   const watches = view.stage === "watches";
   const open = (group: SettingsGroup | "reporting") => () => setEditing(group);
   const stage = view.stage[0].toUpperCase() + view.stage.slice(1);
   const budget = view.budgetUsd === null ? "No limit set" : view.budgetUsd === 0 ? "$0 · starts stopped" : `$${view.budgetUsd} per 7 days${view.budgetModel ? ` · ${view.budgetModel}` : ""}`;
-  return <div className="assistant-grid assistant-settings-groups" data-testid="assistant-settings">
-    <Sheet title="Role and access" testId="assistant-role-settings" bare>
-      <SettingDisclosure icon={User} label="Autonomy" value={stage}>
-        <StageSwitch view={view} /><AssistantApprovedRun view={view} />
-      </SettingDisclosure>
-      <SettingRow icon={GitBranch} label="Reporting line" value={view.reportsTo?.name ?? "You"} edit="reports to" onEdit={open("reporting")} />
-      <SettingRow icon={ShieldCheck} label="Approved by" value={watches ? "Nobody: it only watches" : view.approver?.name ?? "You"} edit="approved by" onEdit={open("approver")} />
-      {!watches && view.approver && <SettingDisclosure icon={ShieldCheck} label="Approval trust" value="Decisions and recommendations"><AssistantTrust view={view} /></SettingDisclosure>}
-      {communication}
-      <SettingRow icon={Folder} label="Reads" value={rootsText(view.readRoots, "Only its own folder")} edit="reads" onEdit={open("roots")} />
-      <SettingRow icon={Folder} label="Writes" value={rootsText(view.writeRoots, "Only its own folder")} edit="writes" onEdit={open("roots")} />
-    </Sheet>
-    <Sheet title="Operation" testId="assistant-operation-settings" bare>
-      <Link className="assistant-summary-row" to={`/chat?assistant=${encodeURIComponent(view.id)}`}><ProfileRowContent icon={Cpu} title="Chat model" description="Choose the model in chat" /></Link>
-      <SettingRow icon={Clock} label="Schedule" value={wakeText(view.wake)} edit="wakes" editLabel="Edit when it runs" onEdit={open("wake-output")} />
-      <SettingRow icon={Send} label="Delivers" value={view.output} edit="hands on" editLabel="Edit what it delivers" onEdit={open("wake-output")} />
-      <SettingRow icon={Wallet} label="Budget and usage" value={budget} edit="budget" onEdit={open("budget")} />
-      <SettingDisclosure icon={Pause} label="Pause or archive" value={view.status === "active" ? "Active" : "Inactive"}><StatusActions view={view} /></SettingDisclosure>
-    </Sheet>
+  const phone = useWidthClass() === "compact";
+  const [params] = useSearchParams();
+  const {state}=useLocation();
+  const sections = assistantSettingSections.filter(section => section.id !== "skill" || skillDetails);
+  const chosen = sections.find(section => section.id === (params.get("setting") ?? (params.get("skill") === "improve" ? "skill" : null)));
+  const selected = chosen ?? (!phone ? sections[0] : undefined);
+  const destination = (id: string) => "?tab=settings&setting=" + id;
+  return <div className="studio-settings-layout" data-testid="assistant-settings">
+    {phone ? !selected && <NavList label="Assistant settings" items={sections.map(section=>({...section,to:destination(section.id),state,replace:true}))}/> :
+      <SettingsSideNav sections={sections} activeId={selected?.id} destination={destination} state={state}/>}
+    {selected && <div className="studio-settings-content">
+      <div hidden={selected.id !== "role"}><Sheet title="Role and autonomy" testId="assistant-role-settings" bare>
+        <SettingDisclosure icon={User} label="Autonomy" value={stage}>
+          <StageSwitch view={view} /><AssistantApprovedRun view={view} />
+        </SettingDisclosure>
+        <SettingRow icon={GitBranch} label="Reports to" value={view.reportsTo?.name ?? "You"} edit="reports to" onEdit={open("reporting")} />
+        <SettingRow icon={ShieldCheck} label="Approved by" value={watches ? "Nobody: it only watches" : view.approver?.name ?? "You"} edit="approved by" onEdit={open("approver")} />
+        {!watches && view.approver && <SettingDisclosure icon={ShieldCheck} label="Approval trust" value="Decisions and recommendations"><AssistantTrust view={view} /></SettingDisclosure>}
+        {view.manages.length > 0 && <div className="org-row studio-direct-reports"><strong>Reports to this assistant</strong><ul>{view.manages.map(person=><li key={person.id}>{person.name}</li>)}</ul></div>}
+      </Sheet></div>
+      <div hidden={selected.id !== "communication"}><Sheet title="Communication" testId="assistant-communication-settings" bare>{communication}</Sheet></div>
+      <div hidden={selected.id !== "files"}><Sheet title="File access" testId="assistant-file-settings" bare>
+        <SettingRow icon={Folder} label="Reads" value={rootsText(view.readRoots, "Only its own folder")} edit="reads" onEdit={open("roots")} />
+        <SettingRow icon={Folder} label="Writes" value={rootsText(view.writeRoots, "Only its own folder")} edit="writes" onEdit={open("roots")} />
+      </Sheet></div>
+      <div hidden={selected.id !== "schedule"}><Sheet title="Schedule and output" testId="assistant-operation-settings" bare>
+        <SettingRow icon={Clock} label="Schedule" value={wakeText(view.wake)} edit="wakes" editLabel="Edit when it runs" onEdit={open("wake-output")} />
+        <SettingRow icon={Send} label="Delivers" value={view.output} edit="hands on" editLabel="Edit what it delivers" onEdit={open("wake-output")} />
+      </Sheet></div>
+      <div hidden={selected.id !== "budget"}><Sheet title="Model and budget" testId="assistant-budget-settings" bare>
+        <Link className="assistant-summary-row" to={"/chat?assistant="+encodeURIComponent(view.id)}><ProfileRowContent icon={Cpu} title="Chat model" description="Choose the model in chat" /></Link>
+        <SettingRow icon={Wallet} label="Budget and usage" value={budget} edit="budget" onEdit={open("budget")} />
+      </Sheet></div>
+      <div hidden={selected.id !== "status"}><Sheet title="Assistant status" testId="assistant-status-settings" bare>
+        <SettingDisclosure icon={Pause} label="Pause or archive" value={view.status === "active" ? "Active" : "Inactive"}><StatusActions view={view} /></SettingDisclosure>
+      </Sheet></div>
+      <div hidden={selected.id !== "skill"}>{skillDetails}</div>
+    </div>}
     {editing === "reporting" ? <ReportingLineDialog view={view} onClose={() => setEditing(null)} /> :
       editing !== null && <SettingsEditDialog key={editing} group={editing} view={view} onClose={() => setEditing(null)} />}
   </div>;

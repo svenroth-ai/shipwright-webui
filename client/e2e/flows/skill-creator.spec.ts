@@ -362,6 +362,7 @@ for (const [width, height, touch] of sizes) {
       await expect(status.getByText("Last scheduled session started")).toBeVisible();
 
       await page.getByRole("radio", {name:"Learning",exact:true}).click();
+      await page.locator(".assistant-confirmed-detail > summary").click();
       const learningSection = page.getByTestId("assistant-learned");
       await expect(learningSection.getByTestId("assistant-learned-line-1")).toBeVisible();
       await expect(learningSection.getByTestId("assistant-learned-archive")).toHaveCount(0);

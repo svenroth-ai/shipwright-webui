@@ -247,7 +247,7 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         await page.route("**/api/org/leads/recorder/skill", (route) => route.fulfill({ json: { skill: "recorder", text: "# Recorder\n\nCheck the record.\n", hash: "a".repeat(64) } }));
         await page.goto("/org/assistants/recorder");
         await page.getByRole("radio", { name: "Settings", exact: true }).click();
-        await page.locator("#assistant-skill-details > summary").click();
+        await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
         await page.getByTestId("assistant-skillmd-edit").click();
         await capture(page, "markdown-edit", page.getByTestId("md-editor-cancel").or(page.getByTestId("md-editor-review")));
       } finally {
