@@ -3,7 +3,8 @@
  * answered at once from the last good run and refreshed behind the answer. With a
  * store, that run survives a server restart. Only a command never run waits.
  *
- * One run per project and argument list at a time. A failed refresh keeps the
+ * One run per project and argument list at a time, and failed ones are retried
+ * one after another. A failed refresh keeps the
  * last good result, says why (`peek`), stays `stale` and is tried again a minute later.
  */
 
@@ -29,11 +30,17 @@ interface Entry {
   /** `value` comes from disk and no run has succeeded since. */
   fromDisk: boolean;
   forgotten: boolean;
+  /** No longer listed: nothing of this one entry is written or left on disk. */
+  dropped?: boolean;
+  /** Waits for its turn in the retry queue. */
+  queued?: boolean;
 }
 
 export interface SwCommandCache {
   /** The last good output at once; the running command when there is none yet. */
   run(cwd: string, args: readonly string[], keepFailure?: boolean): Promise<string>;
+  /** The run going on now, else a new one, however recent the last: its own outcome, never the kept result. */
+  rerun(cwd: string, args: readonly string[]): Promise<string>;
   /** The command running now, whatever is already kept. */
   pending(cwd: string, args: readonly string[]): Promise<string> | null;
   /** What there is now, without starting anything. */
@@ -65,6 +72,7 @@ export function createSwCommandCache(opts: {
   const { spawn, now, hasEntry, accepts, store } = opts;
   const entries = new Map<string, Entry>();
   const epochs = new Map<string, number>();
+  let retries: Promise<unknown> = Promise.resolve();
   const keyOf = (cwd: string, args: readonly string[]) => [cwd, ...args].join("\n");
   const isStale = (e: Entry) => e.value !== undefined && (e.fromDisk || e.error !== undefined);
   const due = (e: Entry) => e.finishedAt === null || now() >= e.finishedAt + SW_STATUS_TTL_MS;
@@ -94,41 +102,57 @@ export function createSwCommandCache(opts: {
       entry.running = null;
       entry.finishedAt = now();
     };
+    // Without a good result there is nothing to keep, only the run to answer from.
+    const nothingKept = () => {
+      if (entry.value !== undefined) return;
+      // A polled read keeps its failure, or each poll would start another process.
+      if (keepFailure) entry.failed = result;
+      else if (entries.get(keyOf(cwd, args)) === entry) entries.delete(keyOf(cwd, args));
+    };
     result.then(
       (output) => {
         ended();
         if (!accepts(args, output)) {
           entry.error = `The ${args[0]} command printed a result that is not in the expected shape.`;
-          if (entry.value === undefined) entry.value = output;
+          nothingKept();
           return;
         }
         entry.value = output;
         entry.error = undefined;
         entry.fromDisk = false;
-        if (entry.forgotten) return;
+        if (entry.forgotten || entry.dropped) return;
         void store?.save(cwd, args, output, startedAt).then(() => {
+          // Forgotten or no longer listed while it was written.
           if (entry.forgotten) return store.remove(cwd);
+          if (entry.dropped) return store.prune(cwd, (a) => keyOf(cwd, a) === keyOf(cwd, args));
         });
         opts.onFresh?.(cwd, args, output);
       },
       (err: unknown) => {
         ended();
         entry.error = (err instanceof Error ? err.message : String(err)).slice(0, MAX_REASON);
-        if (entry.value !== undefined) return;
-        // A polled read keeps its failure, or each poll would start another process.
-        if (keepFailure) entry.failed = result;
-        else if (entries.get(keyOf(cwd, args)) === entry) entries.delete(keyOf(cwd, args));
+        nothingKept();
       },
     );
     return result;
   }
 
-  const drop = (cwd: string, keep: (args: readonly string[]) => boolean) => {
+  const drop = (cwd: string, keep: (args: readonly string[]) => boolean, mark: "forgotten" | "dropped") => {
     for (const [key, entry] of entries) {
       if (entry.cwd !== cwd || keep(entry.args)) continue;
-      entry.forgotten = true;
+      entry[mark] = true;
       entries.delete(key);
     }
+  };
+
+  /** Failed reads again, one at a time across projects. */
+  const retry = (entry: Entry) => {
+    entry.queued = true;
+    retries = retries.then(() => {
+      entry.queued = false;
+      if (entry.forgotten || entry.dropped || entry.running || !due(entry)) return;
+      return start(entry, false).catch(() => {});
+    });
   };
 
   return {
@@ -139,6 +163,11 @@ export function createSwCommandCache(opts: {
       if (entry.value !== undefined) return Promise.resolve(entry.value);
       // Neither a value nor a run: only a kept failure leaves an entry like that.
       return (entry.running ?? entry.failed) as Promise<string>;
+    },
+    rerun(cwd, args) {
+      if (!hasEntry(cwd)) return Promise.reject(new Error(SW_MISSING_REASON));
+      const entry = entryFor(cwd, args);
+      return entry.running ?? start(entry, false);
     },
     pending: (cwd, args) => entries.get(keyOf(cwd, args))?.running ?? null,
     peek(cwd, args) {
@@ -153,17 +182,17 @@ export function createSwCommandCache(opts: {
         if (!isStale(entry)) continue;
         found = true;
         // Only a failed one: a first run is left to whoever reads or primes it.
-        if (!entry.running && entry.finishedAt !== null && due(entry)) void start(entry, false).catch(() => {});
+        if (!entry.running && !entry.queued && entry.finishedAt !== null && due(entry)) retry(entry);
       }
       return found;
     },
     retain(cwd, keep) {
-      drop(cwd, keep);
+      drop(cwd, keep, "dropped");
       void store?.prune(cwd, (args) => !keep(args));
     },
     forget(cwd) {
       epochs.set(cwd, (epochs.get(cwd) ?? 0) + 1);
-      drop(cwd, () => false);
+      drop(cwd, () => false, "forgotten");
       void store?.remove(cwd);
     },
     epoch: (cwd) => epochs.get(cwd) ?? 0,

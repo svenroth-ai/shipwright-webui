@@ -65,9 +65,20 @@ export function createFileRouter(deps: FileRouterDeps): Hono {
       try {
         const documents = deps.swDocuments ?? getSharedSwDocuments();
         text = await documents.text(project.path, documentId);
-        // A document whose latest read failed says why, rather than showing an older text as current.
-        const failed = text === null ? null : documents.failure(project.path, swDocumentArgs(documentId));
-        if (failed !== null) return c.json({ error: failed }, 502);
+        if (text !== null) {
+          const args = swDocumentArgs(documentId);
+          // A recorded failure is not repeated: the outcome of a run that ends now is the answer. A viewer
+          // that waited for a run (`after=refresh`) is answered from that one.
+          if (documents.failure(project.path, args) !== null && c.req.query("after") !== "refresh") {
+            text = await documents.again(project.path, documentId);
+          }
+          // While a run goes on the viewer asks again; a failed one says why instead of the older text.
+          if (documents.running(project.path, args)) c.header("X-Sw-Refreshing", "1");
+          else {
+            const failed = documents.failure(project.path, args);
+            if (failed !== null) return c.json({ error: failed }, 502);
+          }
+        }
       } catch (err) {
         return c.json({ error: (err as Error).message }, 502);
       }

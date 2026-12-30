@@ -25,7 +25,7 @@ export function createSwSpecReader(opts: { documents?: SwDocuments } = {}): SwSp
       const id = `change:${changeId}`;
       // A failure is kept a minute: the task page asks every few seconds.
       const done = documents.text(projectPath, id, true).then(
-        (body): SwSpec => ({ ...(documents.peek(projectPath, id) ?? {}), body }),
+        (body): SwSpec => ({ ...documents.peek(projectPath, id), body }),
         (err: unknown): SwSpec => ({
           body: null,
           error: (err instanceof Error ? err.message : String(err)).slice(0, 300),

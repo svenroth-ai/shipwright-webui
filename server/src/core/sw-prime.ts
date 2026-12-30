@@ -6,6 +6,7 @@
 import { isSwProject, type SwProject } from "./sw-board.js";
 import { hasSwEntry } from "./shipwright-version.js";
 import { getSharedSwDocuments } from "./sw-documents.js";
+import { removeOldSwStatusFolder } from "./sw-kept-store.js";
 import { getSharedSwStatusReader, type SwStatusPrimer } from "./sw-status-reader.js";
 
 export interface SwPrimeProjects {
@@ -41,6 +42,12 @@ export function primeSwStatus(
     const now = projects.getById(project.id);
     return !!now && isSwProject(now) && now.path === project.path;
   });
+}
+
+/** Once at server start. */
+export function startSw(projects: SwPrimeProjects): void {
+  void removeOldSwStatusFolder();
+  primeAllSwStatus(projects);
 }
 
 export function primeAllSwStatus(projects: SwPrimeProjects, primer?: SwStatusPrimer): void {

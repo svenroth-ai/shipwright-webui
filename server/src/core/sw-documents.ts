@@ -109,6 +109,10 @@ export interface SwDocuments {
   read(projectPath: string, args: readonly string[], keepFailure?: boolean): Promise<string>;
   /** Why the latest run of this command gave no good result, while an older one is served. */
   failure(projectPath: string, args: readonly string[]): string | null;
+  /** True while a run of this command is going on. */
+  running(projectPath: string, args: readonly string[]): boolean;
+  /** One document's text from a run that ends now; rejects with that run's reason. */
+  again(projectPath: string, id: string): Promise<string>;
   /** True while any result served for the project is not from a successful run of this server. */
   kept(projectPath: string): boolean;
   /** The same for the catalogue and for the grade alone. */
@@ -219,6 +223,8 @@ export function createSwDocuments(
     peek,
     read: cache.run,
     failure: (cwd, args) => cache.peek(cwd, args).error ?? null,
+    running: (cwd, args) => cache.pending(cwd, args) !== null,
+    again: (cwd, id) => cache.rerun(cwd, swDocumentArgs(id)),
     kept(cwd) {
       // Loaded first, so a project nothing has asked about yet counts too.
       cache.stale(cwd, CATALOGUE_ARGS);

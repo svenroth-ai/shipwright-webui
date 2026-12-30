@@ -68,11 +68,18 @@ export function createSwKeptStore(dir?: string): SwKeptStore {
     async remove(projectPath) {
       try {
         await rm(folderFor(projectPath), { recursive: true, force: true });
-        // Where the status alone was kept before it shared this store.
-        if (!dir) await rm(path.join(centralDataRoot(), "sw-status", `${hash(projectPath)}.json`), { force: true });
       } catch (err) {
         warn("removed", err);
       }
     },
   };
+}
+
+/** The folder of the status-only store this one replaced; nothing reads it any more. */
+export async function removeOldSwStatusFolder(dataRoot: string = centralDataRoot()): Promise<void> {
+  try {
+    await rm(path.join(dataRoot, "sw-status"), { recursive: true, force: true });
+  } catch (err) {
+    warn("removed", err);
+  }
 }

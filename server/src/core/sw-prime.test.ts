@@ -2,7 +2,7 @@
  * The first status read of a 2.0 project starts before its board is opened.
  * Invented projects only.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Hono } from "hono";
@@ -10,7 +10,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { combineSwPrimers, primeAllSwStatus } from "./sw-prime.js";
 import { createSwDocuments } from "./sw-documents.js";
-import { createSwKeptStore } from "./sw-kept-store.js";
+import { createSwKeptStore, removeOldSwStatusFolder } from "./sw-kept-store.js";
 import { ProjectManager } from "./project-manager.js";
 import { createProjectRoutes } from "../routes/projects.js";
 import type { SwProject } from "./sw-board.js";
@@ -114,4 +114,13 @@ describe("kept results when a project leaves 2.0", () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(store.load(dir, DOC)).toBeNull();
   });
+});
+
+// @covers FR-01.01
+it("deletes the folder of the earlier status store", async () => {
+  const old = path.join(dir, "data", "sw-status");
+  mkdirSync(old, { recursive: true });
+  writeFileSync(path.join(old, "a.json"), "{}");
+  await removeOldSwStatusFolder(path.join(dir, "data"));
+  expect(existsSync(old)).toBe(false);
 });

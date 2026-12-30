@@ -7,7 +7,7 @@
  * The command takes many seconds on a large project, and the board polls
  * every few seconds, so `read()` never waits: it answers from the last result
  * and starts at most one refresh per project in the background. The last good
- * result is also kept on disk (core/sw-status-store.ts) and shown after a restart.
+ * result is also kept on disk (core/sw-kept-store.ts) and shown after a restart.
  *
  * Fixed argument list, no shell, time limit. It runs code from the project
  * folder (and `sw` may itself call git and the code host), so callers only pass projects the operator set to 2.0.
