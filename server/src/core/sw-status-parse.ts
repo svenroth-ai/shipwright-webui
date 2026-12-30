@@ -20,8 +20,15 @@ const isChange = (v: unknown): boolean =>
   texts(v.intent, v.next_step, v.reason, v.stop, v.unavailable) &&
   (v.open_decisions === null || v.open_decisions === undefined || Array.isArray(v.open_decisions)) &&
   isDelivery(v.delivery);
+const MEMBER_STATES: readonly unknown[] = ["delivered", "under way", "waits", "can start now"];
 const isMember = (v: unknown): boolean =>
-  isObject(v) && typeof v.id === "string" && typeof v.intent === "string" && stringList(v.depends_on);
+  isObject(v) &&
+  typeof v.id === "string" &&
+  typeof v.intent === "string" &&
+  stringList(v.depends_on) &&
+  MEMBER_STATES.includes(v.state) &&
+  (v.missing_predecessors === undefined || stringList(v.missing_predecessors)) &&
+  texts(v.stop, v.unavailable, v.reason);
 const isCampaign = (v: unknown): boolean =>
   isObject(v) && typeof v.id === "string" && Array.isArray(v.changes) && v.changes.every(isMember);
 

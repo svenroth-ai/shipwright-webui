@@ -1,0 +1,1 @@
+- Shipwright 2.0 campaigns show each member's real state: ready, what a waiting member waits for, why a stopped one stands, and a link to the change's task page.

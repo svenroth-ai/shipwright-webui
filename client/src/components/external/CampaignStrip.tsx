@@ -38,7 +38,7 @@ export function CampaignStrip({ campaign, project }: { campaign: Campaign; proje
       icon={<Flag size={16} />}
       state={<LifecycleBadge status={campaignLifecycleLabel(campaign)} />}
       progress={`${campaign.done} of ${campaign.total}`}
-      segments={campaignSegments(campaign, (id) => Boolean(sessionOf(id).openTaskId))}
+      segments={campaignSegments(campaign, (id) => !campaign.readOnly && Boolean(sessionOf(id).openTaskId))}
       action={<CampaignStripAction campaign={campaign} project={project} />}
     >
       <CampaignLaneCard campaign={campaign} project={project} />
