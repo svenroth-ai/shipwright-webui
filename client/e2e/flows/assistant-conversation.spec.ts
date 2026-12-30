@@ -35,11 +35,13 @@ for(const [width,height] of sizes){
    await page.route("**/api/settings/dictation",route=>route.fulfill({json:{data:{settings:{enabled:true,provider:"local",model:"turbo",inputLanguage:"de",outputLanguage:"de-CH",mode:"verbatim",instructions:"",terms:[],corrections:[]},ready:true,revision:"synthetic",issue:null}}}));
    const sent:unknown[]=[];
    await page.route("**/api/org/assistant-chats/options/designer",route=>route.fulfill({json:{models:["claude-sonnet-5-6","claude-opus-5-6","claude-haiku-5-5"],modes:["default","acceptEdits","auto","plan","dontAsk"],defaultModel:"claude-sonnet-5-6",defaultMode:"auto"}}));
+   const decisions:unknown[]=[];
    await page.routeWebSocket("**/api/org/assistant-chats/*/ws*",socket=>{
     socket.send(JSON.stringify({type:"snapshot",seq:1,meta:{taskId:id,status:"idle",model:null,mode:null,sessionId:null,unknownLines:0},items:[{kind:"user",id:"user",text:history[0].text,ts:Date.parse(at)},{kind:"assistant_text",id:"answer",text:history[0].reply,done:true}]}));
     socket.onMessage(message=>{
       const frame=JSON.parse(String(message));
       if(frame.type==="ping")socket.send(JSON.stringify({type:"pong"}));
+      if(frame.type==="permission") decisions.push(frame);
       if(frame.type==="send"){
         sent.push(frame);
         if(sent.length===1)return;
@@ -48,6 +50,7 @@ for(const [width,height] of sizes){
           return;
         }
         socket.send(JSON.stringify({type:"item_added",seq:2,item:{kind:"user",id:frame.clientId,clientId:frame.clientId,text:frame.text,ts:Date.now()}}));
+        socket.send(JSON.stringify({type:"item_added",seq:3,item:{kind:"permission",id:"req:one",toolName:"mcp__fixture__lookup",input:{topic:"Synthetic colour samples"},state:"pending"}}));
       }
     });
    });
@@ -106,6 +109,10 @@ for(const [width,height] of sizes){
    await page.getByRole("button",{name:"Send",exact:true}).click();
    await expect.poll(()=>sent.length).toBe(3);
    expect(sent[2]).toEqual(sent[0]);
+   await expect(page.getByTestId("chat-permission-card")).toBeVisible();
+   await page.screenshot({path:testInfo.outputPath("approval.png")});
+   await page.getByTestId("chat-permission-allow").click();
+   await expect.poll(()=>decisions).toEqual([{type:"permission",id:"req:one",decision:"allow"}]);
    await expect(input).toHaveValue("");
    await page.reload();
    await expect(page.getByTestId("chat-chip-model")).toHaveAttribute("aria-label",/Haiku/);

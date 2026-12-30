@@ -6,7 +6,7 @@ import { ChatProcess } from "./chat-process.js";
 import { randomUUID } from "node:crypto";
 import { readModels } from "./chat-models.js";
 import { encodeInitialize, parseCliLine } from "./chat-protocol.js";
-import { ChatRefusal } from "./chat-types.js";
+import { ChatRefusal, type ChatClientFrame } from "./chat-types.js";
 import { writeLine, type Entry } from "./chat-manager-entry.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { AssistantConversationRuntime, ConversationResult } from "./assistant-conversation.js";
@@ -28,6 +28,17 @@ export function managedChatArgv(launch: TurnLaunch, promptFile: string): string[
     "--disable-slash-commands", "--settings", JSON.stringify({disableAllHooks:true,enabledPlugins:{},autoUpdates:false}),
     "--max-turns", "1", "--system-prompt-snapshot", "off",
     launch.resume ? "--resume" : "--session-id", launch.sessionId, ...limits];
+}
+
+// An approval must still belong to the running authorized process after the asynchronous access check.
+export async function checkManagedDecision(deps: ChatDeps, e: Entry, frame: ChatClientFrame): Promise<ChatRefusal|null> {
+  const proc = e.proc;
+  if (!proc || !e.managedWarm?.native || e.managedWarm.available) return new ChatRefusal("invalid_frame");
+  const deny = frame.type==="permission" && frame.decision==="deny" ||
+    frame.type==="plan" && frame.decision==="keep_planning";
+  if (!deny && !await deps.assistantConversations?.currentAuthorization(e.taskId).catch(() => false))
+    return new ChatRefusal("session_ended","Access changed. Stop the turn and review the conversation.");
+  return e.proc !== proc || proc.hasExited || e.cancelled || e.managedWarm.available ? new ChatRefusal("session_ended") : null;
 }
 
 const interrupted = (): ConversationResult => ({status:"interrupted",reply:"",costUsd:null});
@@ -77,7 +88,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
         if (rejected) return;
         const event = parseCliLine(line);
         if (event.kind==="control_response" && event.requestId===catalogueRequest) {
-          // Managed conversations use the model list only, never the CLI command menu.
+          // Legacy discussion-only sessions use the model list without commands.
           const models=event.ok && readModels(event.response);
           if (models) entry.session.st.setModels(models);
           return;

@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { ChatMarkdownContext } from "../external/MarkdownText";
 import type { AssistantOptions } from "../../types/chatWire";
 import type { ManagedChatChoices } from "./ChatChips";
+import { usePrelaunchChoice } from "./usePrelaunchChoice";
 import { ChatComposer } from "./ChatComposer";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
@@ -119,6 +120,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   useForgetLostSelection(state.ready, items, older.pages);
   const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, assistantOptions:conversation?.choices?.selection, onManagedRefusal:onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
+  const choose=usePrelaunchChoice(taskId,ready && !managed,state.meta,act);
   const bound = chat.managedSubmission?.assistantOptions;
   const policy = conversation?.choices;
   const unavailable = bound && (!policy?.models.includes(bound.model) || !policy.modes.includes(bound.mode));
@@ -220,8 +222,8 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
           onSend={send}
           onStop={() => act({ type: "stop" })}
           onCancelStart={() => act({ type: "end" })}
-          onModel={(model) => act({ type: "set_model", model })}
-          onMode={(mode) => act({ type: "set_mode", mode })}
+          onModel={(model) => choose({ type: "set_model", model })}
+          onMode={(mode) => choose({ type: "set_mode", mode })}
         />
       </ConversationDock>
     </ConversationSurface>

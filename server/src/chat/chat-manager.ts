@@ -9,7 +9,7 @@
  * pty state synchronously right before the spawn (the two race windows of E-6).
  */
 import { assertNotClear } from "./chat-clear-check.js";
-import { retireChangedProcess, spawnManagedTurn } from "./managed-chat-turn.js";
+import { checkManagedDecision, retireChangedProcess, spawnManagedTurn } from "./managed-chat-turn.js";
 import { isConversationKey, type ConversationResult } from "./assistant-conversation.js";
 import { checkStart, realCwdOf, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
@@ -91,13 +91,7 @@ export class ChatManager {
         !isConversationKey(taskId) && !isLiveEntry(e) ? this.deps.chatDefaults?.() : undefined,
         e.history.fresh(),
       ]);
-      if (prefs && !isLiveEntry(e) && !e.session.isEnded) {
-        const meta=e.session.meta();
-        if (!meta.mode) e.session.storeStartValue("mode",prefs.mode);
-        if (!meta.model && !e.session.hasModelSelection && prefs.model) e.session.storeStartValue("model",prefs.model);
-        if (prefs.unavailable && !e.session.getItem("chat-default-unavailable"))
-          e.session.add({kind:"notice",id:"chat-default-unavailable",level:"warn",text:"A configured chat default is unavailable. Check the model and mode before sending."});
-      }
+      if (prefs && !isLiveEntry(e) && !e.session.isEnded) e.session.applyDefaults(prefs);
       if (this.entries.get(taskId) === e) return this.attach(taskId, listener, onDiscard); // synchronous after the check: no gap
     }
   }
@@ -150,12 +144,8 @@ export class ChatManager {
     const e = this.entry(taskId);
     if (isConversationKey(taskId)) {
       if (frame.type !== "permission" && frame.type !== "answer" && frame.type !== "plan") return this.handleManaged(e,frame);
-      const proc = e.proc;
-      if (!proc || !e.managedWarm?.native || e.managedWarm.available) return new ChatRefusal("invalid_frame");
-      const deny = frame.type !== "answer" && frame.decision === "deny";
-      if (!deny && !await this.deps.assistantConversations?.currentAuthorization(taskId).catch(() => false))
-        return new ChatRefusal("session_ended","Access changed. Stop the turn and review the conversation.");
-      if (e.proc !== proc || proc.hasExited || e.cancelled || e.managedWarm.available) return new ChatRefusal("session_ended");
+      const refusal = await checkManagedDecision(this.deps,e,frame);
+      if (refusal) return refusal;
     }
     e.lastActivity = this.deps.now();
     if (frame.type === "send") e.pendingSends = (e.pendingSends ?? 0) + 1; // until the message is in the session or the send failed
