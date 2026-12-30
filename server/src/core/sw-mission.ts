@@ -150,10 +150,11 @@ export function swReviewRows(reviews: SwReviewRecord[]): ReviewRow[] {
     rows.set(type, [...(rows.get(type) ?? []), r]);
   }
   return [...rows].map(([reviewType, records]) => {
-    const findings: ReviewFinding[] = records.flatMap((r) =>
+    const findings: ReviewFinding[] = records.flatMap((r, i) =>
       (Array.isArray(r.findings) ? r.findings : []).map((f) => ({
         severity: f?.blocking ? "blocking" : "note",
-        title: text(f?.text),
+        // With several records in one row, each finding says which one it came from (the note lists them in order).
+        title: records.length > 1 ? `Review ${i + 1}: ${text(f?.text)}` : text(f?.text),
         location: null,
         suggestion: null,
       })),
@@ -163,7 +164,7 @@ export function swReviewRows(reviews: SwReviewRecord[]): ReviewRow[] {
       const revision = text(r.checked_revision).slice(0, 8);
       return [verdict && `Verdict: ${verdict}`, revision && `checked at ${revision}`].filter(Boolean).join(", ");
     });
-    const unread = records.every((r) => !Array.isArray(r.findings));
+    const unread = records.filter((r) => !Array.isArray(r.findings)).length;
     return {
       reviewType,
       status: "completed",
@@ -173,7 +174,7 @@ export function swReviewRows(reviews: SwReviewRecord[]): ReviewRow[] {
       completedAt: null,
       disposition: null,
       note: notes.filter(Boolean).join("; ") || null,
-      parseStatus: unread ? "unstructured" : "structured",
+      parseStatus: unread === records.length ? "unstructured" : unread ? "partial" : "structured",
       source: "record",
       truncated: false,
     };
@@ -181,7 +182,8 @@ export function swReviewRows(reviews: SwReviewRecord[]): ReviewRow[] {
 }
 
 function requirementIds(change: SwChangeDetail): string[] {
-  const all = [...(change.observed_impact ?? []), ...Object.keys(change.planned_impact ?? {})];
+  const observed = Array.isArray(change.observed_impact) ? change.observed_impact : [];
+  const all = [...observed, ...Object.keys(change.planned_impact ?? {})];
   return all.map((id) => text(id).split("/")[0]).filter((id) => id.startsWith("FR-"));
 }
 
@@ -218,12 +220,14 @@ function closingCards(change: SwChangeDetail, commit: ArtifactDescriptor | null)
   else if (change.next_step === "stop" && text(change.reason)) note("note", `Stopped: ${text(change.reason)}`);
   const confirm = change.confirmation;
   if (confirm && text(confirm.question)) {
+    const answer = text(confirm.answer);
     const proposal = typeof confirm.proposal === "string" ? confirm.proposal : JSON.stringify(confirm.proposal ?? null);
+    const below = [proposal && proposal !== "null" ? `Proposed: ${proposal}` : "", answer ? `Answer: ${answer}` : ""].filter(Boolean);
     cards.push({
       kind: "user-input",
-      text: `To confirm: ${text(confirm.question)}`,
+      text: `${answer ? "Confirmed question" : "To confirm"}: ${text(confirm.question)}`,
       commands: [],
-      ...(proposal && proposal !== "null" ? { explanation: `Proposed: ${proposal}` } : {}),
+      ...(below.length ? { explanation: below.join("\n\n") } : {}),
     });
   }
   for (const gap of [change.unavailable, change.question?.unavailable, confirm?.unavailable]) {
@@ -245,7 +249,7 @@ function outcomeOf(change: SwChangeDetail): string {
 export function buildSwMissionContext(
   changeId: string,
   snapshot: SwChangeSnapshot,
-  spec: { available: boolean },
+  spec: { available: boolean; error?: string },
 ): SwMissionContext {
   const change = snapshot.change;
   const base = { schemaVersion: 1 as const, scenario: "iterate" as const, missionTabVisible: true, runId: null, tests: null };
@@ -259,6 +263,9 @@ export function buildSwMissionContext(
       receipt: null,
       detail: { type: "document", documentId: SW_SPEC_DOCUMENT_ID, title: `${changeId}.md` },
     });
+  }
+  if (!spec.available && spec.error) {
+    artifacts.push({ kind: "spec", label: "Spec", state: "unavailable", summary: spec.error, receipt: null, detail: null });
   }
   if (!change) {
     const reason = snapshot.error ? `Shipwright 2.0 status could not be read: ${snapshot.error}` : SW_READING;

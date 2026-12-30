@@ -65,18 +65,18 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
     return { project, changeId: parsed.changeId, task: waiting };
   };
 
-  /** Whether the document command has this change's text; the catalogue is cached and shared. */
-  const spec = async (path: string, changeId: string): Promise<string | null> => {
+  /** This change's text, null when the catalogue has none, or why the command failed; the catalogue is shared. */
+  const spec = async (path: string, changeId: string): Promise<{ body: string | null; error?: string }> => {
     try {
-      return await documents().text(path, `change:${changeId}`);
-    } catch {
-      return null;
+      return { body: await documents().text(path, `change:${changeId}`) };
+    } catch (err) {
+      return { body: null, error: (err instanceof Error ? err.message : String(err)).slice(0, 300) };
     }
   };
   // The first catalogue read takes seconds; the view must not wait for it. Null: not known yet.
-  const specSoon = (path: string, changeId: string): Promise<boolean | null> =>
+  const specSoon = (path: string, changeId: string) =>
     Promise.race([
-      spec(path, changeId).then((body) => body !== null),
+      spec(path, changeId),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 150).unref()),
     ]);
 
@@ -103,15 +103,15 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
     if (sub === "answers") return c.json({ answers: [] });
     if (sub === "mission-context") {
       const snapshot = (deps.changes ?? getSharedSwChangeReader()).read(project.path, changeId);
-      const available = await specSoon(project.path, changeId);
-      const context = buildSwMissionContext(changeId, snapshot, { available: available === true });
-      if (available === null) context.record.pending = true;
+      const soon = await specSoon(project.path, changeId);
+      const context = buildSwMissionContext(changeId, snapshot, { available: Boolean(soon?.body), error: soon?.error });
+      if (soon === null) context.record.pending = true;
       return c.json({ status: "ok", context });
     }
     if (sub === `mission-context/documents/${SW_SPEC_DOCUMENT_ID}`) {
-      const body = await spec(project.path, changeId);
+      const { body, error } = await spec(project.path, changeId);
       return body === null
-        ? c.json({ status: "unavailable", reason: "no_document" })
+        ? c.json({ status: "unavailable", reason: error ?? "no_document" })
         : c.json({ status: "ok", document: { title: `${changeId}.md`, body } });
     }
     return c.json({ error: "Not available for a Shipwright 2.0 change" }, 404);

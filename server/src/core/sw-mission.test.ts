@@ -72,6 +72,22 @@ describe("the Mission view of a 2.0 change", () => {
   });
 
   // @covers FR-01.66
+  it("tells an answered confirmation from a pending one and never calls partly read findings complete", () => {
+    const answered = { ...change, confirmation: { question: "Keep it?", answer: "yes" }, observed_impact: {} as unknown as string[] };
+    const card = buildSwMissionContext("invented-change", { change: answered, error: null }, { available: false }).record.feed.cards.at(-1);
+    expect(card).toMatchObject({ text: "Confirmed question: Keep it?", explanation: "Answer: yes" });
+    const [row] = swReviewRows([change.reviews![0], { step: "review-code", findings: null }]);
+    expect(row.parseStatus).toBe("partial");
+    expect(row.findings[0].title).toBe("Review 1: Missing bound");
+  });
+
+  // @covers FR-01.66
+  it("shows the text as unavailable when the document command failed", () => {
+    const context = buildSwMissionContext("invented-change", snapshot, { available: false, error: "The show command failed." });
+    expect(context.artifacts[0]).toMatchObject({ kind: "spec", state: "unavailable", summary: "The show command failed." });
+  });
+
+  // @covers FR-01.66
   it("says it is still reading, or why it cannot, and shows nothing else", () => {
     const reading = buildSwMissionContext("invented-change", { change: null, error: null }, { available: false });
     expect(reading.record).toMatchObject({ pending: true, stage: null });
