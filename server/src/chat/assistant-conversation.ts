@@ -114,9 +114,12 @@ export class AssistantConversationRuntime {
       return path.resolve(dir,"../..");
     } catch { return; }
   }
+  retainedImages(key:string):ReadonlySet<string> {
+    return new Set(this.bindings.get(key)?.read?.turns.flatMap(t=>t.images ?? []));
+  }
   matches(key:string,turnId:string,text:string,images?:string[]):boolean {
     const turn=this.bindings.get(key)?.read?.turns.find(t=>t.turnId===turnId);
-    return turn?.text===text && JSON.stringify(turn.images??[])===JSON.stringify(images?.map(p=>path.basename(p))??[]);
+    return turn?.text===text && JSON.stringify(turn.images??[])===JSON.stringify(images??[]);
   }
   history(key:string):{items:ChatItem[];older?:{before:number;token:string}} {
     const read=this.bindings.get(key)?.read;
@@ -132,12 +135,15 @@ export class AssistantConversationRuntime {
   async begin(key: string, turnId: string, text: string, ownPid?:number, options?:import("./chat-types.js").AssistantOptions, images?:string[]): Promise<TurnLaunch | null> {
     const binding = this.bindings.get(key);
     if (!binding || binding.active || !UUID.test(turnId) || !text.trim() || text.length > 32000 || ((!options || options.mode==="dontAsk") && text.trimStart().startsWith("/"))) throw new ChatRefusal("invalid_frame", "Send a normal message after the previous turn finishes.");
-    const names=images?.length ? images.map(p=>path.basename(p)) : undefined;
+    const names=images?.length ? images : undefined;
+    let paths:string[]|undefined;
     if (names) {
       const root=this.imageRoot(key);
-      if(!options || options.mode==="dontAsk" || !root || !images!.every((p,i)=>
-        PASTED_IMAGE_NAME.test(names[i]) && p===path.join(root,PASTES_DIR,names[i]) &&
-        imageInPastes(path.join(root,PASTES_DIR),p) && lstatSync(p).isFile()))
+      if(!options || options.mode==="dontAsk" || !root || !names.every(n=>PASTED_IMAGE_NAME.test(n)))
+        throw new ChatRefusal("image_not_allowed");
+      const dir=path.join(root,PASTES_DIR);
+      paths=names.map(n=>path.join(dir,n));
+      if(!paths.every(p=>imageInPastes(dir,p) && lstatSync(p,{throwIfNoEntry:false})?.isFile()))
         throw new ChatRefusal("image_not_allowed");
     }
     // A new binding has revision zero. For existing sessions only skip a second
@@ -168,7 +174,7 @@ export class AssistantConversationRuntime {
     binding.active = {turnId,launch};
     // Keep the durable turn even if start fails. The manager then settles it as interrupted.
     binding.read = {guardedResume:launch.guardedResume,conversation:result.conversation,turns:[...(read?.turns ?? []),result.turn],context:read?.context,contextHistory:read?.contextHistory ?? [],work:read?.work ?? [],targets:read?.targets ?? [],stale:false,sessionId:launch.sessionId,sessionCostUsd:launch.sessionCostUsd,cwd:launch.cwd,policyHash:launch.policyHash};
-    if (names) launch.images=images;
+    if (paths) launch.images=paths;
     return launch;
   }
   async settle(key: string, result: ConversationResult): Promise<boolean> {

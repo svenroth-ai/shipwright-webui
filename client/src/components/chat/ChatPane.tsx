@@ -43,8 +43,8 @@ export interface ChatPaneProps {
   creatorReconciledText?: string;
   onCreatorRetry?: () => void;
   onCreatorSent?: () => void;
-  onCreatorSubmitted?: (text: string, clientId: string, assistantOptions?:AssistantOptions) => void;
-  creatorRecovery?: { text: string; clientId: string; assistantOptions?:AssistantOptions };
+  onCreatorSubmitted?: (text: string, clientId: string, assistantOptions?:AssistantOptions,images?:string[]) => void;
+  creatorRecovery?: { text: string; clientId: string; assistantOptions?:AssistantOptions;images?:string[] };
   creatorInputDisabled?: boolean;
   creatorPrompt?: React.ReactNode;
   conversationWork?: React.ReactNode;
@@ -99,7 +99,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   const { state } = sock;
   const prefix = managed ? "/api/org/assistant-chats" : creator ? "/api/org/skill-creator/chat" : "/api/chat";
   const previews = useImagePreviews(taskId, prefix);
-  const draft = useChatDraft(taskId, previews, creatorInitialDraft);
+  const draft = useChatDraft(taskId, previews, creatorInitialDraft, managed ? creatorRecovery?.images : undefined);
   const items = useMemo(() => {
     if (!creator) return state.items;
     const first = state.items.findIndex(item => item.kind === "user");

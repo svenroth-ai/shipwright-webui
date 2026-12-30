@@ -22,15 +22,21 @@ function saveDraft(id: string, text: string) {
   try { if (text) sessionStorage.setItem(draftKey(id), text); else sessionStorage.removeItem(draftKey(id)); } catch { /* the current editor still retains text */ }
 }
 function submittedKey(id: string) { return `assistant-chat-submitted:${id}`; }
-function submitted(id: string): {text: string; clientId: string; assistantOptions?:AssistantOptions} | undefined {
+function submitted(id: string): {text: string; clientId: string; assistantOptions?:AssistantOptions; images?:string[]} | undefined {
   try {
     const value = JSON.parse(sessionStorage.getItem(submittedKey(id)) ?? "null");
-    return value && typeof value.text === "string" && typeof value.clientId === "string" ? value : undefined;
+    if (!value || typeof value.text!=="string" || typeof value.clientId!=="string") return;
+    if (value.images!==undefined && (!Array.isArray(value.images) || !value.images.length || value.images.length>10 ||
+      !value.images.every((name:unknown)=>typeof name==="string" && /^img-\d{13}-[0-9a-f]{8}\.(png|jpg|gif|webp)$/.test(name)))) {
+      // Never submit an incomplete retry under the original id.
+      return {...value,images:["Unavailable attachment"]};
+    }
+    return value;
   } catch { return undefined; }
 }
-function rememberSubmitted(id: string, text: string, clientId: string, assistantOptions?:AssistantOptions) {
+function rememberSubmitted(id: string, text: string, clientId: string, assistantOptions?:AssistantOptions,images?:string[]) {
   try {
-    sessionStorage.setItem(submittedKey(id), JSON.stringify({text,clientId,assistantOptions}));
+    sessionStorage.setItem(submittedKey(id), JSON.stringify({text,clientId,assistantOptions,images}));
     if(assistantOptions) sessionStorage.setItem(optionKey(id),JSON.stringify(assistantOptions));
   } catch { /* keep the current input */ }
 }
@@ -201,7 +207,7 @@ export default function AssistantChatPage() {
         {settings.isError && <div className="assistant-chat-context" role="alert">Could not verify model and permission choices. <button type="button" onClick={()=>void settings.refetch()}>Check again</button></div>}
         {unavailableOptions && <div className="assistant-chat-context" role="alert">This runtime cannot verify your saved model choice. Reconnect to an updated runtime to continue with those settings.</div>}
         {staleOptions && <div className="assistant-chat-context" role="alert">The previous model or permission choice is no longer available. Select an available choice before sending. <button type="button" onClick={()=>{if(selection)choices?.onChange(selection);}}>Use current default</button></div>}
-        {assistant ? <ChatPane key={conversationId + ":" + (contextRevision ?? "") + ":" + (contextChanged ? "stale" : "current")} taskId={conversationId} taskState={chat?.archived ? "done" : "active"} active={!viewer} conversation={{ assistantId, assistantName: assistant.name, contextId, contextRevision,choices }} conversationWork={read.data && <ConversationWorkUpdates work={read.data.work} assistants={namedAssistants} openDetails={()=>{setAssignRequest(undefined);setRequestedPreview(undefined);setViewer(true);}} openResult={outputId=>{setAssignRequest(undefined);setRequestedPreview(outputId);setViewer(true);}}/>} creatorInitialDraft={readDraft(conversationId)} creatorRecovery={submitted(conversationId)} onCreatorSubmitted={(text,clientId,assistantOptions) => rememberSubmitted(conversationId,text,clientId,assistantOptions)} onCreatorSent={() => forgetSubmitted(conversationId)} creatorInputDisabled={contextChanged || recovery.isPending || settings.isPending || settings.isError || staleOptions || unavailableOptions} onCreatorDraft={text => saveDraft(conversationId,text)} onCreatorActivity={onActivity} onCreatorRetry={refresh} onUnsupported={() => undefined} emptyHint="Ask a question or discuss an idea with your assistant."/> : <p className="assistant-chat-empty" role="status">{chart.isPending || read.isPending && !requestedAssistant ? "Loading conversation…" : "This assistant is unavailable."}</p>}
+        {assistant ? <ChatPane key={conversationId + ":" + (contextRevision ?? "") + ":" + (contextChanged ? "stale" : "current")} taskId={conversationId} taskState={chat?.archived ? "done" : "active"} active={!viewer} conversation={{ assistantId, assistantName: assistant.name, contextId, contextRevision,choices }} conversationWork={read.data && <ConversationWorkUpdates work={read.data.work} assistants={namedAssistants} openDetails={()=>{setAssignRequest(undefined);setRequestedPreview(undefined);setViewer(true);}} openResult={outputId=>{setAssignRequest(undefined);setRequestedPreview(outputId);setViewer(true);}}/>} creatorInitialDraft={readDraft(conversationId)} creatorRecovery={submitted(conversationId)} onCreatorSubmitted={(text,clientId,assistantOptions,images) => rememberSubmitted(conversationId,text,clientId,assistantOptions,images)} onCreatorSent={() => forgetSubmitted(conversationId)} creatorInputDisabled={contextChanged || recovery.isPending || settings.isPending || settings.isError || staleOptions || unavailableOptions} onCreatorDraft={text => saveDraft(conversationId,text)} onCreatorActivity={onActivity} onCreatorRetry={refresh} onUnsupported={() => undefined} emptyHint="Ask a question or discuss an idea with your assistant."/> : <p className="assistant-chat-empty" role="status">{chart.isPending || read.isPending && !requestedAssistant ? "Loading conversation…" : "This assistant is unavailable."}</p>}
       </> : <div className="assistant-chat-empty"><MessagesEmpty/><h2>Choose a chat</h2><p>Talk with your assistants or start a new conversation.</p><button type="button" className="btn-primary" onClick={() => choose()}>New chat</button></div>}
     </section>
     {viewer && read.data && <aside className={`assistant-chat-viewer${requestedPreview?" is-result":""}`}>{!requestedPreview && <><header><h2>Conversation details</h2><button type="button" aria-label="Close details" onClick={() => {setAssignRequest(undefined);setRequestedPreview(undefined);setViewer(false);}}>Close</button></header><p>{context?.brief || "No product or work context selected."}</p>{context?.references.map(reference => <p key={reference}>{reference}</p>)}{context?.learnings?.length ? <section><h3>Confirmed context learnings</h3>{context.learnings.map(learning=><p key={learning.decisionId}>{learning.text}</p>)}</section>:null}{context && <button type="button" onClick={()=>setContextEditor({value:list.data?.contexts.find(item=>item.contextId===context.contextId) ?? context})}>Edit context</button>}</>}<ConversationWork key={read.data.conversation.conversationId} requestAssignment={assignRequest} requestPreview={requestedPreview} onPreviewChange={outputId=>{setRequestedPreview(outputId);if(!outputId)setViewer(false);}} read={read.data} assistants={namedAssistants} changed={refresh}/></aside>}

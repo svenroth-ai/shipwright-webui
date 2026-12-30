@@ -17,6 +17,7 @@ import type { Hono, MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { UpgradeWebSocket } from "hono/ws";
 
+import path from "node:path";
 import { ImagePasteError, savePastedImage } from "../terminal/image-paste.js";
 import { realCwdOf, upgradeRefusal } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
@@ -86,7 +87,7 @@ export function createChatRoutes(d: ChatRoutesDeps) {
   };
 }
 
-export async function pasteImage(c: import("hono").Context, cwd:string, keepLast=20, centralDir?:string) {
+export async function pasteImage(c: import("hono").Context, cwd:string, keepLast=20, centralDir?:string, retained?:ReadonlySet<string>) {
   const len = Number.parseInt(c.req.header("content-length") ?? "", 10);
   if (!Number.isFinite(len) || len <= 0) return c.json({ error: "content_length_required" }, 411);
   if (len > MAX_BODY) return c.json({ error: "image_too_large" }, 413);
@@ -102,9 +103,9 @@ export async function pasteImage(c: import("hono").Context, cwd:string, keepLast
       cwd,
       bytes: new Uint8Array(await file.arrayBuffer()),
       keepLast: keepLast,
-      centralDir: centralDir,
+      centralDir, retained,
     });
-    return c.json({ path: result.absolutePath, kind: result.kind });
+    return c.json({ path: retained ? path.basename(result.absolutePath) : result.absolutePath, kind: result.kind });
   } catch (err) {
     if (err instanceof ImagePasteError) return c.json({ error: err.code, detail: err.message }, err.code === "image_too_large" ? 413 : 400);
     return c.json({ error: "internal_error" }, 500);

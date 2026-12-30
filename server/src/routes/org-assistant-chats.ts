@@ -84,8 +84,10 @@ export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps
   });
   app.post(PREFIX+"/:id/paste-image",hostAllowlist(deps.honoHost),deps.operatorGuard,async c=>{
     if (!await chatOriginAllows(c)) return c.json({error:"origin_refused"},403);
-    const root=assistantConversationRuntime()?.conversations.imageRoot(conversationKey(c.req.param("id") ?? ""),true);
-    return root ? pasteImage(c,root) : c.json({error:"conversation_unavailable"},404);
+    const chats=assistantConversationRuntime()?.conversations;
+    const key=conversationKey(c.req.param("id") ?? "");
+    const root=chats?.imageRoot(key,true);
+    return chats && root ? pasteImage(c,root,20,undefined,chats.retainedImages(key)) : c.json({error:"conversation_unavailable"},404);
   });
   app.get(PREFIX+"/:id/image/:name",hostAllowlist(deps.honoHost),deps.operatorGuard,async c=>{
     const refusal=imageReadVerdict(c);

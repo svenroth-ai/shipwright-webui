@@ -52,8 +52,8 @@ interface Args {
   assistantOptions?: AssistantOptions;
   onManagedRefusal?: () => void;
   onCreatorSent?: () => void;
-  onCreatorSubmitted?: (text: string, clientId: string, assistantOptions?:AssistantOptions) => void;
-  creatorRecovery?: { text: string; clientId: string; assistantOptions?:AssistantOptions };
+  onCreatorSubmitted?: (text: string, clientId: string, assistantOptions?:AssistantOptions,images?:string[]) => void;
+  creatorRecovery?: { text: string; clientId: string; assistantOptions?:AssistantOptions;images?:string[] };
 }
 
 interface Submission { clientId:string; submitted:DraftSnapshot; assistantOptions?:AssistantOptions; retry?:boolean }
@@ -62,7 +62,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
   const [pending, setPending] = useState<Submission | null>(null);
   // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).
   const [unconfirmed, setUnconfirmed] = useState<Submission | null>(() =>
-    creatorRecovery ? { clientId: creatorRecovery.clientId, submitted: { text: creatorRecovery.text, keys: [] }, assistantOptions:creatorRecovery.assistantOptions } : null);
+    creatorRecovery ? { clientId: creatorRecovery.clientId, submitted: { text: creatorRecovery.text, keys: creatorRecovery.images ?? [] }, assistantOptions:creatorRecovery.assistantOptions } : null);
   const [problem, setProblem] = useState<ChatProblem | null>(() => creatorRecovery ? { lost: true, text: LOST_TEXT } : null);
   const everConnected = useRef(false);
   const [endedNote, setEndedNote] = useState<string | null>(null);
@@ -192,7 +192,8 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     setProblem(null);
     setUnconfirmed(null);
     setEndedNote(null);
-    if (creator) onCreatorSubmitted?.(draft.text, clientId, options);
+    if (managed && paths.length) onCreatorSubmitted?.(draft.text,clientId,options,paths);
+    else if (creator) onCreatorSubmitted?.(draft.text, clientId, options);
     setPending({ clientId, submitted: draft.snapshot(), assistantOptions:options, retry:managed && unchanged });
     return true;
   };

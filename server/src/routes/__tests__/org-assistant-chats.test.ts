@@ -205,7 +205,13 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     await expect(f.runtime.begin(other,randomUUID(),"Inspect",undefined,options,[file])).rejects.toMatchObject({code:"image_not_allowed"});
     expect(await f.manager.handle(key,{type:"send",clientId:randomUUID(),text:"Inspect",assistantOptions:options,images:[file]},att.session)).toBeNull();
     expect(f.read()?.turns[0].images).toEqual([name]);
-    expect(f.fake.calls[0].argv).toContain(path.dirname(file));
+    expect(file).toBe(name);
+    expect(f.fake.calls[0].argv).toContain("--add-dir");
+    for(let i=0;i<21;i++) {
+      const upload=await f.app.request(prefix+"/paste-image",{method:"POST",headers:{host:"127.0.0.1","content-length":"500"},body:form});
+      expect(upload.status).toBe(200);
+    }
+    expect((await f.app.request(prefix+"/image/"+name,{headers})).status).toBe(200);
     expect(JSON.stringify(f.fake.children[0].sent)).toContain(name);
     att();
   });
