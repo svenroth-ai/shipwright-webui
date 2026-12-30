@@ -19,6 +19,7 @@ import { redactAddresses } from "./chat-redact.js";
 import { readTerminalNames } from "./chat-commands.js";
 import { resultImagesOf } from "./chat-picture-calls.js";
 import { parseCommandLifecycle, parseStatusSystem, type CliStatusEvent } from "./chat-protocol-status.js";
+import { inventory, type ToolAccess } from "./chat-tool-access.js";
 import { isChatMode } from "./chat-types.js";
 
 export type { CliTaskPatch } from "./chat-protocol-status.js";
@@ -40,7 +41,7 @@ export interface CliStreamEvent {
   delta?: { kind: "text" | "thinking" | "input_json"; text: string };
 }
 
-export interface CliToolResult { toolUseId: string; content: string; isError: boolean; /** The base64 data of the result's image blocks (chat-picture-calls.ts). */ images?: string[] }
+export interface CliToolResult { references?: string[]; toolUseId: string; content: string; isError: boolean; /** The base64 data of the result's image blocks (chat-picture-calls.ts). */ images?: string[] }
 
 export interface CliUsage { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheCreationTokens: number }
 
@@ -49,7 +50,7 @@ export type CliEvent =
   | { kind: "mode_status"; permissionMode: string; compacting: boolean }
   /** Any other `system/status` line: whether Claude is compacting the conversation right now (measured: `status: "compacting"` until a line with another or no status). */
   | { kind: "compaction"; on: boolean }
-  | { kind: "init"; tools?:string[]; model: string | null; permissionMode: string | null; sessionId: string | null; capabilities: unknown; /** Names the start line lists as terminal-only (never offered in the chat). */ terminalCommands?: string[] }
+  | { kind: "init"; inventory?: Partial<ToolAccess>; tools?:string[]; model: string | null; permissionMode: string | null; sessionId: string | null; capabilities: unknown; /** Names the start line lists as terminal-only (never offered in the chat). */ terminalCommands?: string[] }
   | { kind: "stream"; event: CliStreamEvent }
   | { kind: "assistant"; messageId: string; blocks: CliAssistantBlock[] }
   /** `isReplay` is true for a line the CLI echoes back (the text of a message it starts on); a summary or tool result is not a replay. Absent = a replay (hand-built test events). */
@@ -145,7 +146,8 @@ function parseUser(m: Json): CliEvent {
     if (!isObj(b)) continue;
     if (b.type === "tool_result") {
       const images = resultImagesOf(b.content);
-      toolResults.push({ toolUseId: str(b.tool_use_id) ?? "", content: resultText(b.content), isError: b.is_error === true, ...(images.length > 0 ? { images } : {}) });
+      const references = Array.isArray(b.content) ? b.content.filter(part => isObj(part) && part.type === "tool_reference" && typeof part.tool_name === "string").map(part => part.tool_name as string) : [];
+      toolResults.push({ ...(references.length ? { references } : {}), toolUseId: str(b.tool_use_id) ?? "", content: resultText(b.content), isError: b.is_error === true, ...(images.length > 0 ? { images } : {}) });
     }
     else if (b.type === "text" && text === null) text = str(b.text);
   }
@@ -208,7 +210,7 @@ export function parseCliLine(line: string): CliEvent {
         return str(m.permissionMode) !== null ? { kind: "mode_status", permissionMode: str(m.permissionMode) as string, compacting } : { kind: "compaction", on: compacting };
       }
       if (m.subtype === "compact_boundary") return { kind: "compact_boundary" };
-      if (m.subtype === "init") return { kind: "init", ...(Array.isArray(m.tools) && m.tools.every(t=>typeof t==="string") ? {tools:m.tools as string[]} : {}), model: str(m.model), permissionMode: str(m.permissionMode), sessionId: str(m.session_id), capabilities: m.capabilities ?? null, terminalCommands: readTerminalNames(m.terminal_slash_commands) };
+      if (m.subtype === "init") return { kind: "init", inventory: inventory(m), ...(Array.isArray(m.tools) && m.tools.every(t=>typeof t==="string") ? {tools:m.tools as string[]} : {}), model: str(m.model), permissionMode: str(m.permissionMode), sessionId: str(m.session_id), capabilities: m.capabilities ?? null, terminalCommands: readTerminalNames(m.terminal_slash_commands) };
       if (typeof m.subtype === "string") {
         const status = parseStatusSystem(m.subtype, m, line);
         if (status !== null) return status;
@@ -269,6 +271,7 @@ export const encodeAllow = (requestId: string, updatedInput: Record<string, unkn
 export const encodeDeny = (requestId: string, message: string): string => respond(requestId, { behavior: "deny", message });
 
 /** Asks the CLI for its command list; answered without a model turn (unit 3b, E-1). */
+export const encodeMcpStatus = (requestId: string): string => line({ type: "control_request", request_id: requestId, request: { subtype: "mcp_status" } });
 export const encodeInitialize = (requestId: string): string => line({ type: "control_request", request_id: requestId, request: { subtype: "initialize" } });
 
 /** Switches Remote Control on or off (`remote_control`: found in the CLI, not documented; proven by the live contract test). */

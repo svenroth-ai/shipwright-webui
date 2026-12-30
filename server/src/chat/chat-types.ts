@@ -112,6 +112,7 @@ export interface ChatMeta {
   /** A skill chat has an authoritative persisted draft revision, independent of its streaming turn. */
   creatorRevision?: number;
   creatorNeedsRefresh?: boolean;
+  toolAccess?: import("./chat-tool-access.js").ToolAccess;
   status: ChatStatus;
   model: string | null;
   mode: ChatMode | null;
