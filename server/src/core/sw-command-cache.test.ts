@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSwDocumentStore } from "./sw-document-store.js";
+import { createSwKeptStore } from "./sw-kept-store.js";
 import { createSwDocuments } from "./sw-documents.js";
+import { createFileRouter } from "../external/file/routes.js";
 import { createSwFreshnessRouter } from "../external/sw-freshness/routes.js";
 
 const catalogueOf = (...ids: string[]) =>
@@ -34,7 +35,7 @@ describe("2.0 documents kept across restarts", () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   const server = (spawn: unknown, now?: () => number) =>
-    createSwDocuments({ spawn: spawn as never, hasEntry: () => true, now, store: createSwDocumentStore(dir) });
+    createSwDocuments({ spawn: spawn as never, hasEntry: () => true, now, store: createSwKeptStore(dir) });
   const titles = async (documents: ReturnType<typeof createSwDocuments>) =>
     (await documents.bundle("/p")).iterateSpecs.map((r) => r.label);
   const fill = async (...ids: string[]) => {
@@ -43,7 +44,7 @@ describe("2.0 documents kept across restarts", () => {
     await answer(ok(catalogueOf(...ids)));
     await first;
     // The write behind the answer.
-    await vi.waitFor(() => expect(createSwDocumentStore(dir).load("/p", ["show", "--documents"])).not.toBeNull());
+    await vi.waitFor(() => expect(createSwKeptStore(dir).load("/p", ["show", "--documents"])).not.toBeNull());
   };
 
   it("serves the kept list at once after a restart, then the fresh one", async () => {
@@ -67,16 +68,24 @@ describe("2.0 documents kept across restarts", () => {
     await titles(documents);
     await answer(failed);
     await expect(titles(documents)).resolves.toEqual(["change:old"]);
-    expect(documents.kept("/p")).toBe(false);
+    expect(documents.kept("/p")).toBe(true);
+    expect(documents.failure("/p", ["show", "--documents"])).toBe("broke");
     expect(spawn).toHaveBeenCalledTimes(1);
     time = 61_000;
     await titles(documents);
     await answer(ok('{"schema_version": 2}'));
     await expect(titles(documents)).resolves.toEqual(["change:old"]);
+    expect(documents.failure("/p", ["show", "--documents"])).toContain("expected shape");
+    expect(documents.kept("/p")).toBe(true);
+    time = 122_000;
+    expect(documents.kept("/p")).toBe(true); // asking again for the line retries the failed read
+    await answer(ok(catalogueOf("change:new")));
+    expect(documents.kept("/p")).toBe(false);
+    expect(documents.failure("/p", ["show", "--documents"])).toBeNull();
   });
 
   it("ignores a kept list of another shape and a broken file", async () => {
-    await createSwDocumentStore(dir).save("/p", ["show", "--documents"], '{"schema_version": 2}', "2026-12-01T00:00:00Z");
+    await createSwKeptStore(dir).save("/p", ["show", "--documents"], '{"schema_version": 2}', "2026-12-01T00:00:00Z");
     const { spawn, answer } = held();
     const documents = server(spawn);
     expect(documents.kept("/p")).toBe(false);
@@ -97,7 +106,7 @@ describe("2.0 documents kept across restarts", () => {
 
   it("drops the files of a forgotten project, and a running read writes none back", async () => {
     await fill("change:old");
-    const store = createSwDocumentStore(dir);
+    const store = createSwKeptStore(dir);
     const { spawn, answer } = held();
     const documents = server(spawn);
     await titles(documents);
@@ -106,6 +115,90 @@ describe("2.0 documents kept across restarts", () => {
     await answer(ok(catalogueOf("change:late")));
     await new Promise((r) => setTimeout(r, 50));
     expect(store.load("/p", ["show", "--documents"])).toBeNull();
+  });
+
+  it("ignores a kept file that is no JSON", async () => {
+    await fill("change:old");
+    const folder = path.join(dir, readdirSync(dir)[0]);
+    writeFileSync(path.join(folder, readdirSync(folder)[0]), "{broken");
+    const { spawn, answer } = held();
+    const list = titles(server(spawn));
+    await answer(ok(catalogueOf("change:new")));
+    await expect(list).resolves.toEqual(["change:new"]);
+  });
+
+  it("counts any kept document until its own read worked, after the list is fresh", async () => {
+    const store = createSwKeptStore(dir);
+    await fill("audit");
+    await store.save("/p", ["grade", "--json"], '{"gradeable": false}', "2026-12-01T00:00:00Z");
+    await store.save("/p", ["show", "--document=audit"], "old audit", "2026-12-01T00:00:00Z");
+    const { spawn, answer } = held();
+    const documents = server(spawn);
+    documents.prime("/p", () => true);
+    await new Promise((r) => setImmediate(r));
+    await answer(ok(catalogueOf("audit")));
+    expect(documents.keptParts("/p")).toEqual({ catalogue: false, grade: true });
+    expect(documents.kept("/p")).toBe(true);
+    await answer(ok('{"gradeable": false}'));
+    expect(documents.keptParts("/p")).toEqual({ catalogue: false, grade: false });
+    expect(documents.kept("/p")).toBe(true); // the audit is still the kept one
+    await answer(ok("new audit"));
+    expect(documents.kept("/p")).toBe(false);
+  });
+
+  it("says why a document cannot be read again instead of showing the older text", async () => {
+    await fill("change:old");
+    await createSwKeptStore(dir).save("/p", ["show", "--document=change:old"], "# Old", "2026-12-01T00:00:00Z");
+    // The text's read fails a moment after it started, as a command does.
+    const spawn = vi.fn(async (_c: string, args: string[]) => {
+      if (args.includes("--documents")) return ok(catalogueOf("change:old"));
+      await new Promise((r) => setTimeout(r, 20));
+      return failed;
+    });
+    const app = createFileRouter({
+      getProjectById: () => ({ id: "p", name: "P", path: "/p", settings: { shipwrightVersion: "2.0" } }),
+      swDocuments: server(spawn),
+    });
+    const open = () => app.request("/api/external/projects/p/file?path=sw-document:change:old.md");
+    expect(await (await open()).text()).toBe("# Old");
+    await new Promise((r) => setTimeout(r, 60));
+    const again = await open();
+    expect(again.status).toBe(502);
+    expect(await again.json()).toEqual({ error: "broke" });
+  });
+
+  it("drops texts and files of documents the list no longer has", async () => {
+    await fill("change:old");
+    const store = createSwKeptStore(dir);
+    await store.save("/p", ["show", "--document=change:old"], "# Old", "2026-12-01T00:00:00Z");
+    await store.save("/p", ["grade", "--json"], '{"gradeable": false}', "2026-12-01T00:00:00Z");
+    const { spawn, answer } = held();
+    await titles(server(spawn));
+    await answer(ok(catalogueOf("change:new")));
+    await vi.waitFor(() => expect(store.load("/p", ["show", "--document=change:old"])).toBeNull());
+    expect(store.load("/p", ["grade", "--json"])).not.toBeNull();
+  });
+
+  it("starts no text read for a project forgotten while the list was read", async () => {
+    const { spawn, answer } = held();
+    const documents = server(spawn);
+    const text = documents.text("/p", "change:a");
+    documents.forget("/p");
+    await answer(ok(catalogueOf("change:a")));
+    await expect(text).resolves.toBeNull();
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(createSwKeptStore(dir).load("/p", ["show", "--documents"])).toBeNull();
+  });
+
+  it("stops priming for a project forgotten on the way", async () => {
+    const { spawn, answer } = held();
+    const documents = server(spawn);
+    documents.prime("/p", () => true);
+    await new Promise((r) => setImmediate(r));
+    documents.forget("/p");
+    await answer(ok(catalogueOf("audit", "matrix")));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(spawn).toHaveBeenCalledTimes(1);
   });
 
   it("primes the list, the grade and the two reports one after another", async () => {
@@ -134,9 +227,9 @@ describe("2.0 documents kept across restarts", () => {
       }),
       hasEntry: () => true,
       status: { kept: () => true },
-      documents: { kept: () => false },
+      documents: { kept: () => true, keptParts: () => ({ catalogue: false, grade: true }) },
     });
     const body = await (await app.request("/api/external/sw-freshness")).json();
-    expect(body).toEqual({ status: ["a"], documents: [] });
+    expect(body).toEqual({ status: ["a"], documents: ["a"], catalogue: [], grade: ["a"] });
   });
 });

@@ -25,7 +25,7 @@ import { extname, basename } from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import { shipwrightVersionOf } from "../../core/shipwright-version.js";
-import { getSharedSwDocuments, swDocId, type SwDocuments } from "../../core/sw-documents.js";
+import { getSharedSwDocuments, swDocId, swDocumentArgs, type SwDocuments } from "../../core/sw-documents.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import {
   FILE_MAX_BYTES,
@@ -63,7 +63,11 @@ export function createFileRouter(deps: FileRouterDeps): Hono {
     if (documentId !== null) {
       let text: string | null;
       try {
-        text = await (deps.swDocuments ?? getSharedSwDocuments()).text(project.path, documentId);
+        const documents = deps.swDocuments ?? getSharedSwDocuments();
+        text = await documents.text(project.path, documentId);
+        // A document whose latest read failed says why, rather than showing an older text as current.
+        const failed = text === null ? null : documents.failure(project.path, swDocumentArgs(documentId));
+        if (failed !== null) return c.json({ error: failed }, 502);
       } catch (err) {
         return c.json({ error: (err as Error).message }, 502);
       }

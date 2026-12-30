@@ -70,6 +70,10 @@ export function createProjectRoutes(
   swPrimer: SwStatusPrimer = getSharedSwPrimer(), // test seam
 ): Hono {
   const app = new Hono();
+  // Two projects may name one folder: what was kept for it stays while one of them is 2.0.
+  const dropSwResults = (path: string) => {
+    if (!projectManager.getAll().some((p) => isSwProject(p) && p.path === path)) swPrimer.forget(path);
+  };
 
   app.get("/api/projects", (c) => c.json({ data: projectManager.getAll() }));
 
@@ -143,7 +147,7 @@ export function createProjectRoutes(
     const updated = projectManager.update(c.req.param("id"), body);
     if (!updated) throw new AppError("Project not found", 404);
     // Only a change of version or folder asks for an early read; a new name or colour does not.
-    if (beforeSw && (!isSwProject(updated) || updated.path !== beforeSw)) swPrimer.forget(beforeSw);
+    if (beforeSw && (!isSwProject(updated) || updated.path !== beforeSw)) dropSwResults(beforeSw);
     if (body.settings?.shipwrightVersion === "2.0" || typeof body.path === "string") {
       primeSwStatus(projectManager, updated, swPrimer);
     }
@@ -175,7 +179,7 @@ export function createProjectRoutes(
     // skipped in that case (the throw short-circuits to the error handler).
     const removed = projectManager.getById?.(id);
     projectManager.delete(id);
-    if (removed && isSwProject(removed)) swPrimer.forget(removed.path);
+    if (removed && isSwProject(removed)) dropSwResults(removed.path);
     // iterate-2026-07-06-project-delete-cascades-tasks — cascade-remove the
     // project's tasks so no orphaned "Unassigned" bucket survives. Without
     // this the tasks keep a dangling projectId and the projects list keeps

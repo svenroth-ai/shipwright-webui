@@ -8,7 +8,9 @@ import path from "node:path";
 import { Hono } from "hono";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { primeAllSwStatus } from "./sw-prime.js";
+import { combineSwPrimers, primeAllSwStatus } from "./sw-prime.js";
+import { createSwDocuments } from "./sw-documents.js";
+import { createSwKeptStore } from "./sw-kept-store.js";
 import { ProjectManager } from "./project-manager.js";
 import { createProjectRoutes } from "../routes/projects.js";
 import type { SwProject } from "./sw-board.js";
@@ -73,5 +75,43 @@ describe("project routes and the first status read", () => {
     expect(calls.splice(0)).toEqual([`forget ${path.basename(dir)}`, "prime moved"]);
     await send(url, "DELETE");
     expect(calls.splice(0)).toEqual(["forget moved"]);
+  });
+});
+
+describe("kept results when a project leaves 2.0", () => {
+  const AT = "2026-12-01T00:00:00Z";
+  const DOC = ["show", "--documents"];
+
+  // @covers FR-01.60
+  it("stay while another 2.0 project uses the folder, and go with the last one", async () => {
+    const store = createSwKeptStore(path.join(dir, "kept"));
+    await store.save(dir, DOC, "{}", AT);
+    const manager = new ProjectManager(path.join(dir, "two.json"), {
+      readFile: async () => "[]",
+      writeFile: async () => {},
+      existsSync: () => true,
+      mkdirSync: () => {},
+      readdirSync: () => [],
+    });
+    const none = { prime: () => {}, forget: () => {} };
+    const documents = createSwDocuments({ hasEntry: () => true, store, spawn: (() => new Promise(() => {})) as never });
+    const primer = combineSwPrimers(none, { prime: () => {}, forget: documents.forget });
+    const app = new Hono().route("/", createProjectRoutes(manager, undefined, undefined, primer));
+    const send = (url: string, method: string, body?: unknown) =>
+      app.request(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const create = async (name: string) => {
+      const res = await send("/api/projects", "POST", { name, path: dir, profile: "custom", settings: { shipwrightVersion: "2.0" } });
+      return `/api/projects/${((await res.json()) as { data: { id: string } }).data.id}`;
+    };
+    const first = await create("one");
+    const second = await create("two");
+
+    await send(first, "PATCH", { settings: { shipwrightVersion: "1.0" } });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(store.load(dir, DOC)).not.toBeNull();
+
+    await send(second, "DELETE");
+    await new Promise((r) => setTimeout(r, 30));
+    expect(store.load(dir, DOC)).toBeNull();
   });
 });

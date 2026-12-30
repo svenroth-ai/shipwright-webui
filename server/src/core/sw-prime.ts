@@ -14,9 +14,7 @@ export interface SwPrimeProjects {
 }
 
 /** Status and documents together. */
-export function getSharedSwPrimer(): SwStatusPrimer {
-  const status = getSharedSwStatusReader();
-  const documents = getSharedSwDocuments();
+export function combineSwPrimers(status: SwStatusPrimer, documents: SwStatusPrimer): SwStatusPrimer {
   return {
     prime(projectPath, wanted) {
       status.prime(projectPath, wanted);
@@ -28,6 +26,9 @@ export function getSharedSwPrimer(): SwStatusPrimer {
     },
   };
 }
+
+export const getSharedSwPrimer = (): SwStatusPrimer =>
+  combineSwPrimers(getSharedSwStatusReader(), getSharedSwDocuments());
 
 export function primeSwStatus(
   projects: SwPrimeProjects,

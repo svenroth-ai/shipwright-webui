@@ -8,8 +8,9 @@
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import type { ShipsLogDocRow, ShipsLogDocsBundle } from "./shipslog-docs-types.js";
 import { createSwCommandCache } from "./sw-command-cache.js";
-import { createSwDocumentStore, type SwDocumentStore } from "./sw-document-store.js";
+import { createSwKeptStore, type SwKeptStore } from "./sw-kept-store.js";
 import { parseSwGrade, SW_GRADE_ARGS } from "./sw-grade.js";
+import { SW_MISSING_REASON } from "./sw-board.js";
 import { hasSwEntry } from "./shipwright-version.js";
 
 /** A 2.0 document's row path: this prefix, the catalogue ID and a text extension; no file name on Windows holds a colon. */
@@ -100,17 +101,25 @@ export function swDocsBundle(entries: Entry[]): ShipsLogDocsBundle {
 
 export interface SwDocuments {
   bundle(projectPath: string): Promise<ShipsLogDocsBundle>;
-  /** Null when the catalogue has no such ID. */
-  text(projectPath: string, id: string): Promise<string | null>;
+  /** Null when the catalogue has no such ID. `keepFailure`: a failure is answered for a minute. */
+  text(projectPath: string, id: string, keepFailure?: boolean): Promise<string | null>;
+  /** What `text` has now, without a run; null while nothing was read. */
+  peek(projectPath: string, id: string): { body: string | null; error?: string } | null;
   /** The last good output of a reading `sw` command; `keepFailure`: a failure without one is kept a minute. */
   read(projectPath: string, args: readonly string[], keepFailure?: boolean): Promise<string>;
-  /** True while the catalogue from before the server start is served and its first read has not ended. */
+  /** Why the latest run of this command gave no good result, while an older one is served. */
+  failure(projectPath: string, args: readonly string[]): string | null;
+  /** True while any result served for the project is not from a successful run of this server. */
   kept(projectPath: string): boolean;
+  /** The same for the catalogue and for the grade alone. */
+  keptParts(projectPath: string): { catalogue: boolean; grade: boolean };
   /** Reads catalogue, grade, audit and matrix one after another, as long as `wanted` says so. */
   prime(projectPath: string, wanted: () => boolean): void;
   /** Drops everything kept for a project, on disk too. */
   forget(projectPath: string): void;
 }
+
+export const swDocumentArgs = (id: string): readonly string[] => ["show", `--document=${id}`];
 
 /** An output that may replace the last good one and be kept. */
 function accepts(args: readonly string[], output: string): boolean {
@@ -129,7 +138,7 @@ export function createSwDocuments(
     spawn?: CliChildSpawnFn;
     now?: () => number;
     hasEntry?: (projectPath: string) => boolean;
-    store?: SwDocumentStore;
+    store?: SwKeptStore;
   } = {},
 ): SwDocuments {
   const hasEntry = opts.hasEntry ?? hasSwEntry;
@@ -139,20 +148,46 @@ export function createSwDocuments(
     hasEntry,
     accepts,
     store: opts.store,
+    // Texts of documents the catalogue no longer lists are dropped.
+    onFresh(cwd, args, output) {
+      if (args[1] !== CATALOGUE_ARGS[1]) return;
+      const listed = new Set(parseCatalogue(output).map((e) => swDocumentArgs(e.id)[1]));
+      cache.retain(cwd, (a) => !a[1]?.startsWith("--document=") || listed.has(a[1]));
+    },
   });
   let priming: Promise<unknown> = Promise.resolve();
 
-  const catalogue = async (cwd: string): Promise<Entry[]> => parseCatalogue(await cache.run(cwd, CATALOGUE_ARGS));
+  const catalogue = async (cwd: string, keepFailure = false): Promise<Entry[]> =>
+    parseCatalogue(await cache.run(cwd, CATALOGUE_ARGS, keepFailure));
 
-  async function text(cwd: string, id: string): Promise<string | null> {
-    let entries = await catalogue(cwd);
+  async function text(cwd: string, id: string, keepFailure = false): Promise<string | null> {
+    // A project forgotten on the way must not get a new entry, which would be written back.
+    const epoch = cache.epoch(cwd);
+    let entries = await catalogue(cwd, keepFailure);
     if (!entries.some((e) => e.id === id)) {
       // A kept catalogue may predate the document: wait for the read that is running.
       const running = cache.pending(cwd, CATALOGUE_ARGS);
       if (running) entries = parseCatalogue(await running);
       if (!entries.some((e) => e.id === id)) return null;
     }
-    return cache.run(cwd, ["show", `--document=${id}`]);
+    if (cache.epoch(cwd) !== epoch) return null;
+    return cache.run(cwd, swDocumentArgs(id), keepFailure);
+  }
+
+  function peek(cwd: string, id: string): { body: string | null; error?: string } | null {
+    if (!hasEntry(cwd)) return { body: null, error: SW_MISSING_REASON };
+    const list = cache.peek(cwd, CATALOGUE_ARGS);
+    if (list.value === undefined) return list.error ? { body: null, error: list.error } : null;
+    let listed: boolean;
+    try {
+      listed = parseCatalogue(list.value).some((e) => e.id === id);
+    } catch (err) {
+      return { body: null, error: (err as Error).message };
+    }
+    if (!listed) return cache.pending(cwd, CATALOGUE_ARGS) ? null : { body: null };
+    const { value, error } = cache.peek(cwd, swDocumentArgs(id));
+    if (value === undefined && !error) return null;
+    return { body: value ?? null, ...(error ? { error } : {}) };
   }
 
   /** The run a read started, or the kept answer when none is due. */
@@ -161,16 +196,18 @@ export function createSwDocuments(
     await (cache.pending(cwd, args) ?? answer);
   };
 
-  async function primeProject(cwd: string, wanted: () => boolean): Promise<void> {
+  async function primeProject(cwd: string, wanted: () => boolean, epoch: number): Promise<void> {
+    const stillWanted = () => hasEntry(cwd) && cache.epoch(cwd) === epoch && wanted();
     const steps: Array<() => Promise<void>> = [
       () => settle(cwd, CATALOGUE_ARGS),
       () => settle(cwd, SW_GRADE_ARGS, true),
       ...PRIMED_IDS.map((id) => async () => {
-        if ((await catalogue(cwd)).some((e) => e.id === id)) await settle(cwd, ["show", `--document=${id}`]);
+        const listed = (await catalogue(cwd)).some((e) => e.id === id);
+        if (listed && stillWanted()) await settle(cwd, swDocumentArgs(id));
       }),
     ];
     for (const step of steps) {
-      if (!hasEntry(cwd) || !wanted()) return;
+      if (!stillWanted()) return;
       // A read that fails is tried again when someone asks.
       await step().catch(() => {});
     }
@@ -179,10 +216,22 @@ export function createSwDocuments(
   return {
     bundle: async (cwd) => swDocsBundle(await catalogue(cwd)),
     text,
+    peek,
     read: cache.run,
-    kept: (cwd) => cache.kept(cwd, CATALOGUE_ARGS),
+    failure: (cwd, args) => cache.peek(cwd, args).error ?? null,
+    kept(cwd) {
+      // Loaded first, so a project nothing has asked about yet counts too.
+      cache.stale(cwd, CATALOGUE_ARGS);
+      return cache.stale(cwd);
+    },
+    keptParts: (cwd) => ({ catalogue: cache.stale(cwd, CATALOGUE_ARGS), grade: cache.stale(cwd, SW_GRADE_ARGS) }),
     prime(cwd, wanted) {
-      priming = priming.then(() => primeProject(cwd, wanted)).catch(() => {});
+      // Loaded now, so what is kept counts as kept until its turn has come.
+      if (hasEntry(cwd)) {
+        for (const args of [CATALOGUE_ARGS, SW_GRADE_ARGS, ...PRIMED_IDS.map(swDocumentArgs)]) cache.peek(cwd, args);
+      }
+      const epoch = cache.epoch(cwd);
+      priming = priming.then(() => primeProject(cwd, wanted, epoch)).catch(() => {});
     },
     forget: cache.forget,
   };
@@ -192,6 +241,6 @@ let shared: SwDocuments | null = null;
 
 /** One cache for the panel and the viewer. */
 export function getSharedSwDocuments(): SwDocuments {
-  shared ??= createSwDocuments({ store: createSwDocumentStore() });
+  shared ??= createSwDocuments({ store: createSwKeptStore() });
   return shared;
 }

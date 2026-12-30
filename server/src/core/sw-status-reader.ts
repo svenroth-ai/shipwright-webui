@@ -15,10 +15,12 @@
 
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import { checkSwStatus, parseSwStatus } from "./sw-status-parse.js";
-import { createSwStatusStore, type SwStatusStore } from "./sw-status-store.js";
+import { createSwKeptStore, type SwKeptStore } from "./sw-kept-store.js";
 
 export { parseSwStatus, SW_STATUS_SCHEMA_VERSION } from "./sw-status-parse.js";
 export const SW_STATUS_ARGS: readonly string[] = ["-m", "sw", "status", "--json"];
+/** The status is one more argument list of the kept results. */
+export const SW_STATUS_KEPT_AS: readonly string[] = SW_STATUS_ARGS.slice(2);
 export const SW_STATUS_TIMEOUT_MS = 180_000;
 /** A queued read nobody asked about for this long is dropped, e.g. after a switch back to 1.0. */
 export const SW_STATUS_WANTED_MS = 30_000;
@@ -140,7 +142,7 @@ export interface SwStatusReader {
 }
 
 export interface SwStatusFreshness {
-  /** True while a snapshot from before the server start is served and its first read has not ended. */
+  /** True while a snapshot is served that is from before the server start or older than a failed read. */
   kept(projectPath: string): boolean;
 }
 
@@ -165,7 +167,7 @@ export interface SwStatusPrimer {
  * at least a minute) when the board is not the one asking.
  */
 export function createSwStatusReader(
-  opts: { run?: SwRun; now?: () => number; pauseMs?: number; store?: SwStatusStore } = {},
+  opts: { run?: SwRun; now?: () => number; pauseMs?: number; store?: SwKeptStore } = {},
 ): SwStatusReader & SwStatusPrimer & SwStatusRefresher & SwStatusFreshness {
   const run = opts.run ?? ((cwd: string) => runSwStatus(cwd));
   const now = opts.now ?? Date.now;
@@ -178,6 +180,7 @@ export function createSwStatusReader(
     askedAt: number;
     wanted?: () => boolean;
     forgotten?: boolean;
+    fromDisk?: boolean;
   };
   const entries = new Map<string, Entry>();
   let queue: Promise<unknown> = Promise.resolve();
@@ -187,11 +190,12 @@ export function createSwStatusReader(
     if (!entry) {
       entry = { status: null, error: null, running: false, finishedAt: null, took: 0, askedAt: -Infinity };
       // Shown until the first read of this server ends; `finishedAt` stays null, so that read is due at once.
-      const kept = opts.store?.load(projectPath);
+      const kept = opts.store?.load(projectPath, SW_STATUS_KEPT_AS);
       if (kept) {
         try {
-          entry.status = checkSwStatus(kept.status);
+          entry.status = checkSwStatus(JSON.parse(kept.output));
           entry.readAt = kept.readAt;
+          entry.fromDisk = true;
         } catch {
           // Another schema version or shape: as if nothing was kept.
         }
@@ -226,6 +230,7 @@ export function createSwStatusReader(
       try {
         current.status = parseSwStatus(await run(projectPath));
         current.error = null;
+        current.fromDisk = false;
         current.readAt = new Date(started).toISOString();
       } catch (err) {
         current.error = (err instanceof Error ? err.message : String(err)).slice(0, MAX_REASON);
@@ -236,7 +241,7 @@ export function createSwStatusReader(
       // After the bookkeeping, so a slow disk neither lengthens `took` nor the pause; still in the queue, so
       // two saves of one project keep their order.
       if (current.forgotten || current.error || !current.status || !current.readAt) return;
-      await opts.store?.save(projectPath, current.status, current.readAt);
+      await opts.store?.save(projectPath, SW_STATUS_KEPT_AS, JSON.stringify(current.status), current.readAt);
       // Forgotten while it was written.
       if (current.forgotten) await opts.store?.remove(projectPath);
     });
@@ -264,7 +269,7 @@ export function createSwStatusReader(
     },
     kept(projectPath) {
       const current = entryFor(projectPath);
-      return current.status !== null && current.finishedAt === null;
+      return current.status !== null && (current.fromDisk === true || current.error !== null);
     },
     forget(projectPath) {
       const current = entries.get(projectPath);
@@ -280,6 +285,6 @@ let shared: SharedSwStatusReader | null = null;
 
 /** One cache for every endpoint of this server. */
 export function getSharedSwStatusReader(): SharedSwStatusReader {
-  shared ??= createSwStatusReader({ store: createSwStatusStore() });
+  shared ??= createSwStatusReader({ store: createSwKeptStore() });
   return shared;
 }

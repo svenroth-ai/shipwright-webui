@@ -385,7 +385,7 @@ export default function TaskBoardPage() {
           On a phone it sits on a solid stone ground; elsewhere the wrapper
           has no box of its own. */}
       <div className={isPhone ? "board-scroll board-stone" : "board-scroll contents"}>
-        <SwRefreshingLine projectId={activeProjectId} className="page-container w-full pt-3" />
+        <SwRefreshingLine projectId={activeProjectId} grade={Boolean(activeProjectId)} className="page-container w-full pt-3" />
         {/* Pipelines lane (campaign webui-pipeline-convergence W3). The lane
             host picks the representation by run mode: single_session → the
             campaign-like SingleSessionRunCard; anything else (multi_session,
