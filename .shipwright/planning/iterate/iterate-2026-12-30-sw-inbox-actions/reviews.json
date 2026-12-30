@@ -8,9 +8,9 @@
       "findings_count": 0,
       "findings": [],
       "provider": null,
-      "completed_at": "2026-12-30T04:36:57.552344+00:00",
+      "completed_at": "2026-12-30T04:43:17.117468+00:00",
       "disposition": null,
-      "recorded_by": "iterate-subagent",
+      "recorded_by": "self-review",
       "parse_status": null,
       "raw_excerpt": null
     },
