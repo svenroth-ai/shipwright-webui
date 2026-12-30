@@ -1,8 +1,8 @@
 /*
  * The shared decision mechanism knows neither Leadwright nor Shipwright 2.0, and
- * the 2.0 path does not reach into the assistant items.
+ * neither side reaches into the other.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -16,6 +16,20 @@ describe("decision mechanism imports", () => {
   it("the shared modules import from neither side", () => {
     for (const file of ["lib/heldDecision.ts", "components/common/DecisionNotes.tsx"]) {
       expect(imports(file).filter((i) => /assistant|item|org|lead|\bsw|inbox/i.test(i)), file).toEqual([]);
+    }
+  });
+
+  it("the assistant items do not import from the 2.0 path", () => {
+    const folder = "components/assistant-items";
+    const files = [
+      ...readdirSync(path.join(SRC, folder)).filter((f) => /\.tsx?$/.test(f) && !f.includes(".test.")).map((f) => `${folder}/${f}`),
+      "pages/inbox/AssistantItems.tsx",
+      "pages/inbox/WatcherInboxItem.tsx",
+      "lib/itemsApi.ts",
+    ];
+    expect(files.length).toBeGreaterThan(3);
+    for (const file of files) {
+      expect(imports(file).filter((i) => /\/(Sw[A-Z]|useSw|sw[A-Z])/.test(i)), file).toEqual([]);
     }
   });
 

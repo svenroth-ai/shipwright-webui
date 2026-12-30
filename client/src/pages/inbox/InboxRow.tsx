@@ -2,8 +2,8 @@
  * InboxRow — one session entry (a question or a notice) as an Inbox row
  * (FR-01.38; compact rows iterate-2026-11-22-w2-inbox-triage-look). Chip and
  * first line of the text; the copyable session id and the age. Actions: answer
- * in the terminal and open the task (a waiting AskUserQuestion adds Dismiss; a Shipwright 2.0 confirmation brings its
- * Approve, SwInboxRow). The full text lives in the details the row
+ * in the terminal and open the task (a waiting AskUserQuestion adds Dismiss; a Shipwright 2.0 entry brings Review
+ * or Resume, SwInboxRow). The full text lives in the details the row
  * opens. The frame (hover zone, three dots, swipe) is the shared RowCard.
  */
 import { ExternalLink, Terminal, X } from "lucide-react";

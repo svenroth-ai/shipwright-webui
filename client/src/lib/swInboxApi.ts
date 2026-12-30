@@ -4,9 +4,12 @@
  */
 export type SwInboxAction =
   | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
-  | { type: "answer"; decisionId: string; question: string };
+  | { type: "answer"; decisionId: string; question: string }
+  | { type: "resume"; question: string };
 
-export type SwAnswer = Extract<SwInboxAction, { type: "confirm" }> | (Extract<SwInboxAction, { type: "answer" }> & { answer: string });
+export type SwAnswer =
+  | Extract<SwInboxAction, { type: "confirm" | "resume" }>
+  | (Extract<SwInboxAction, { type: "answer" }> & { answer: string });
 
 export class SwAnswerError extends Error {
   /** `recorded`: the decision is recorded and only resuming failed, so it must not be sent again.

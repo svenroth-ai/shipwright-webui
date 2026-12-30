@@ -51,7 +51,9 @@ export function RowCard({ idPrefix, rowKey, testId, className, selected, onOpen,
   const mouse = useInputMode() === "mouse";
   const phone = useWidthClass() === "compact";
   const showZone = mouse && !phone && actions.length > 0;
-  const menu: RowAction[] = [{ id: "details", label: "Open details", icon: <FileText size={18} />, onSelect: onOpen }, ...actions];
+  const details: RowAction = { id: "details", label: "Open details", icon: <FileText size={18} />, onSelect: onOpen };
+  // An action that itself opens the details stands in for the general entry.
+  const menu: RowAction[] = actions.some((a) => a.opensDetails) ? [...actions] : [details, ...actions];
   // Opening the panel narrows the list and re-wraps it: keep the open entry in view.
   const row = useRef<HTMLDivElement>(null);
   const beside = useDetailPanel();
