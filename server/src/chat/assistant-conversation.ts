@@ -91,6 +91,9 @@ export class AssistantConversationRuntime {
     if (current?.status === "running") throw new ChatRefusal("turn_running", "This conversation already has a pending turn. Recover it if it was interrupted.");
     if (read && (await this.opts.holder(key,read.sessionId,ownPid))) throw new ChatRefusal("session_maybe_live_elsewhere", "The Claude session may still be running.");
     const outcome = await this.invoke({action:"begin",...(options ? {options} : {}),...(expected ? {expected} : {}),conversationId:binding.id,turnId,revision:current?.revision ?? 0,text,...binding.scope,...(current?.status === "interrupted" ? {restart:true} : {})});
+    if (options && outcome.kind==="refused" && outcome.reply.error?.code==="denied" &&
+        outcome.reply.error.reason==="assistant-options-refused")
+      throw new ChatRefusal("assistant_options_refused","This model is no longer allowed. Review the available choices.");
     const result = outcome.kind === "ok" ? beginReply(outcome.reply.chat) : null;
     if (!result || result.conversation.conversationId !== binding.id || !sameScope(result.conversation,binding.scope) || result.turn.turnId !== turnId || result.turn.text !== text) throw new ChatRefusal("session_ended", "The turn could not be authorized or its receipt could not be verified. Check the saved conversation before retrying.");
     if (result.repeated) { binding.read = await this.load(binding.id) ?? undefined; return null; }

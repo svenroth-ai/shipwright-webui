@@ -206,6 +206,7 @@ export const CHAT_ERROR_CODES = [
   "origin_refused",
   "folder_not_trusted",
   "assistant_task",
+  "assistant_options_refused",
   "codex_task",
   "task_done",
   "terminal_session_running",

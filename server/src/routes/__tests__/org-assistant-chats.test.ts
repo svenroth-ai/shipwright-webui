@@ -44,6 +44,8 @@ function fixture() {
       : missing;
     if(req.action==="read") return data?ok(data):missing;
     if(req.action==="begin"){
+      if((req.options as {model?:string})?.model==="claude-revoked")
+        return {kind:"refused",exit:"denied",reply:{contractVersion:2,ok:false,command:"assistant chat",error:{code:"denied",message:"Restricted",reason:"assistant-options-refused"}}};
       const turn:Turn={turnId:String(req.turnId),text:String(req.text),status:"running",at};
       const conversation=summary((data?.conversation.revision??0)+1,"running");
       const nextLaunch={...launch,...(req.options as object),resume:!!data,sessionCostUsd:data?.sessionCostUsd??0};
@@ -123,6 +125,8 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     for (const bad of [{model,mode:"auto"},{model:"--injected",mode:"plan"},{model,mode:"plan",tools:["Read"]}])
       expect(()=>message(bad)).toThrow();
     const send=(mode:string)=>f.manager.handle(key,message({model,mode}),att.session);
+    expect(await f.manager.handle(key,message({model:"claude-revoked",mode:"plan"}),att.session)).toMatchObject({code:"assistant_options_refused"});
+    expect(f.fake.children).toHaveLength(0);
     expect(await send("dontAsk")).toBeNull();
     const child=f.fake.children[0];
     child.line(initLine({model,permissionMode:"dontAsk",session_id:f.launch.sessionId}));
