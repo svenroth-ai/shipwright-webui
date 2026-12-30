@@ -47,6 +47,9 @@ export class CliEventReducer {
   constructor(private readonly s: ChatSession) {}
 
   handle(ev: CliEvent): SessionSignal | null {
+    // A started acknowledgement can still settle delivery while the child
+    // closes. Its buffered output must not repopulate a retired inventory.
+    if (this.s.isEnded && ev.kind !== "remote_command") return null;
     switch (ev.kind) {
       case "init": return this.onInit(ev);
       case "mode_status":

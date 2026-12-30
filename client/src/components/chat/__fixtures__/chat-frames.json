@@ -13,7 +13,9 @@
     "background": [],
     "activity": null
    },
-   "items": []
+   "items": [],
+   "olderBefore": null,
+   "olderToken": null
   },
   {
    "type": "status",
@@ -61,6 +63,12 @@
      "kind": "skill"
     },
     {
+     "name": "goal",
+     "description": "Set a goal for the session",
+     "argumentHint": "[goal]",
+     "kind": "builtin"
+    },
+    {
      "name": "my-skill",
      "description": "A skill with a hint",
      "argumentHint": "<topic>",
@@ -71,6 +79,24 @@
      "description": "The project's own command",
      "argumentHint": "",
      "kind": "project"
+    },
+    {
+     "name": "recap",
+     "description": "Recap the conversation so far",
+     "argumentHint": "",
+     "kind": "builtin"
+    },
+    {
+     "name": "reload-skills",
+     "description": "Reload the skills",
+     "argumentHint": "",
+     "kind": "builtin"
+    },
+    {
+     "name": "skill-doctor",
+     "description": "Show the loaded skills",
+     "argumentHint": "",
+     "kind": "builtin"
     }
    ],
    "seq": 3
@@ -102,6 +128,11 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
     ]
    },
@@ -134,8 +165,16 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
-    ]
+    ],
+    "toolAccess": {
+     "restricted": false
+    }
    },
    "seq": 5
   },
@@ -166,10 +205,18 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
     ],
     "turnStartedAt": 1000000,
-    "serverNow": 1000000
+    "serverNow": 1000000,
+    "toolAccess": {
+     "restricted": false
+    }
    },
    "seq": 6
   },
@@ -263,8 +310,16 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
-    ]
+    ],
+    "toolAccess": {
+     "restricted": false
+    }
    },
    "seq": 14
   },
@@ -305,8 +360,16 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
-    ]
+    ],
+    "toolAccess": {
+     "restricted": false
+    }
    },
    "seq": 16
   },
@@ -337,135 +400,26 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
     ],
     "turnStartedAt": 1000000,
-    "serverNow": 1000000
+    "serverNow": 1000000,
+    "toolAccess": {
+     "restricted": false
+    }
    },
    "seq": 17
-  },
-  {
-   "type": "item_added",
-   "item": {
-    "kind": "permission",
-    "id": "req:req_0003",
-    "toolName": "Write",
-    "input": {
-     "file_path": "hello.txt",
-     "content": "hi"
-    },
-    "state": "pending",
-    "suggestions": [
-     {
-      "type": "setMode",
-      "mode": "acceptEdits",
-      "destination": "session"
-     }
-    ]
-   },
-   "seq": 18
-  },
-  {
-   "type": "item_updated",
-   "id": "req:req_0003",
-   "kind": "permission",
-   "patch": {
-    "state": "allowed"
-   },
-   "seq": 19
-  },
-  {
-   "type": "item_added",
-   "item": {
-    "kind": "tool",
-    "id": "toolu_0002",
-    "name": "Write",
-    "input": {
-     "file_path": "hello.txt",
-     "content": "hi"
-    },
-    "status": "running"
-   },
-   "seq": 20
-  },
-  {
-   "type": "item_updated",
-   "id": "toolu_0002",
-   "kind": "tool",
-   "patch": {
-    "status": "done",
-    "result": "File created"
-   },
-   "seq": 21
-  },
-  {
-   "type": "item_added",
-   "item": {
-    "kind": "assistant_text",
-    "id": "msg_0006:0",
-    "text": "",
-    "done": false
-   },
-   "seq": 22
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0006:0",
-   "kind": "assistant_text",
-   "appendText": "wri",
-   "seq": 23
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0006:0",
-   "kind": "assistant_text",
-   "appendText": "tte",
-   "seq": 24
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0006:0",
-   "kind": "assistant_text",
-   "appendText": "n",
-   "seq": 25
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0006:0",
-   "kind": "assistant_text",
-   "patch": {
-    "done": true
-   },
-   "seq": 26
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0006:0",
-   "kind": "assistant_text",
-   "patch": {
-    "done": true
-   },
-   "seq": 27
-  },
-  {
-   "type": "turn_end",
-   "ok": true,
-   "subtype": "success",
-   "usage": {
-    "inputTokens": 10,
-    "outputTokens": 5,
-    "cacheReadTokens": 0,
-    "cacheCreationTokens": 0
-   },
-   "costUsd": 0.001,
-   "durationMs": 0,
-   "seq": 28
   },
   {
    "type": "status",
    "meta": {
     "taskId": "t1",
-    "status": "idle",
+    "status": "running",
     "model": "claude-fake-1",
     "mode": "default",
     "sessionId": 0,
@@ -488,19 +442,192 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
-    ]
+    ],
+    "turnStartedAt": 1000000,
+    "serverNow": 1000000,
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "requested"
+     }
+    }
    },
-   "seq": 29
+   "seq": 18
   },
   {
    "type": "item_added",
    "item": {
-    "kind": "user",
-    "id": "u-3",
-    "text": "ask",
-    "ts": 0
+    "kind": "permission",
+    "id": "req:req_0003",
+    "toolName": "Write",
+    "input": {
+     "file_path": "hello.txt",
+     "content": "hi"
+    },
+    "state": "pending",
+    "suggestions": [
+     {
+      "type": "setMode",
+      "mode": "acceptEdits",
+      "destination": "session"
+     }
+    ]
    },
+   "seq": 19
+  },
+  {
+   "type": "item_updated",
+   "id": "req:req_0003",
+   "kind": "permission",
+   "patch": {
+    "state": "allowed"
+   },
+   "seq": 20
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "tool",
+    "id": "toolu_0002",
+    "name": "Write",
+    "input": {
+     "file_path": "hello.txt",
+     "content": "hi"
+    },
+    "status": "running"
+   },
+   "seq": 21
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "running",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0,
+    "background": [],
+    "activity": null,
+    "models": [
+     {
+      "value": "default",
+      "model": "claude-opus-5-5"
+     },
+     {
+      "value": "opus",
+      "model": "claude-opus-5-5"
+     },
+     {
+      "value": "sonnet",
+      "model": "claude-sonnet-5-5"
+     },
+     {
+      "value": "haiku",
+      "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
+     }
+    ],
+    "turnStartedAt": 1000000,
+    "serverNow": 1000000,
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
+   },
+   "seq": 22
+  },
+  {
+   "type": "item_updated",
+   "id": "toolu_0002",
+   "kind": "tool",
+   "patch": {
+    "status": "done",
+    "result": "File created"
+   },
+   "seq": 23
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "assistant_text",
+    "id": "msg_0006:0",
+    "text": "",
+    "done": false
+   },
+   "seq": 24
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0006:0",
+   "kind": "assistant_text",
+   "appendText": "wri",
+   "seq": 25
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0006:0",
+   "kind": "assistant_text",
+   "appendText": "tte",
+   "seq": 26
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0006:0",
+   "kind": "assistant_text",
+   "appendText": "n",
+   "seq": 27
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0006:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 28
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0006:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 29
+  },
+  {
+   "type": "turn_end",
+   "ok": true,
+   "subtype": "success",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 0
+   },
+   "costUsd": 0.001,
+   "durationMs": 0,
    "seq": 30
   },
   {
@@ -530,145 +657,35 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
-    ]
+    ],
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
    },
    "seq": 31
   },
   {
-   "type": "status",
-   "meta": {
-    "taskId": "t1",
-    "status": "running",
-    "model": "claude-fake-1",
-    "mode": "default",
-    "sessionId": 0,
-    "unknownLines": 0,
-    "background": [],
-    "activity": null,
-    "models": [
-     {
-      "value": "default",
-      "model": "claude-opus-5-5"
-     },
-     {
-      "value": "opus",
-      "model": "claude-opus-5-5"
-     },
-     {
-      "value": "sonnet",
-      "model": "claude-sonnet-5-5"
-     },
-     {
-      "value": "haiku",
-      "model": "claude-haiku-5-5"
-     }
-    ],
-    "turnStartedAt": 1000000,
-    "serverNow": 1000000
+   "type": "item_added",
+   "item": {
+    "kind": "user",
+    "id": "u-3",
+    "text": "ask",
+    "ts": 0
    },
    "seq": 32
-  },
-  {
-   "type": "item_added",
-   "item": {
-    "kind": "question",
-    "id": "req:req_0007",
-    "questions": [
-     {
-      "question": "Which colour?",
-      "header": "Colour",
-      "multiSelect": false,
-      "options": [
-       {
-        "label": "Red",
-        "description": "r"
-       },
-       {
-        "label": "Green",
-        "description": "g"
-       }
-      ]
-     }
-    ],
-    "state": "pending"
-   },
-   "seq": 33
-  },
-  {
-   "type": "item_updated",
-   "id": "req:req_0007",
-   "kind": "question",
-   "patch": {
-    "state": "answered",
-    "answers": {
-     "Which colour?": "Green"
-    }
-   },
-   "seq": 34
-  },
-  {
-   "type": "item_added",
-   "item": {
-    "kind": "assistant_text",
-    "id": "msg_0009:0",
-    "text": "",
-    "done": false
-   },
-   "seq": 35
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0009:0",
-   "kind": "assistant_text",
-   "appendText": "you chose {\"",
-   "seq": 36
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0009:0",
-   "kind": "assistant_text",
-   "appendText": "Which colour",
-   "seq": 37
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0009:0",
-   "kind": "assistant_text",
-   "appendText": "?\":\"Green\"}",
-   "seq": 38
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0009:0",
-   "kind": "assistant_text",
-   "patch": {
-    "done": true
-   },
-   "seq": 39
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0009:0",
-   "kind": "assistant_text",
-   "patch": {
-    "done": true
-   },
-   "seq": 40
-  },
-  {
-   "type": "turn_end",
-   "ok": true,
-   "subtype": "success",
-   "usage": {
-    "inputTokens": 10,
-    "outputTokens": 5,
-    "cacheReadTokens": 0,
-    "cacheCreationTokens": 0
-   },
-   "costUsd": 0.001,
-   "durationMs": 0,
-   "seq": 41
   },
   {
    "type": "status",
@@ -697,19 +714,174 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
-    ]
+    ],
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
    },
-   "seq": 42
+   "seq": 33
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "running",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0,
+    "background": [],
+    "activity": null,
+    "models": [
+     {
+      "value": "default",
+      "model": "claude-opus-5-5"
+     },
+     {
+      "value": "opus",
+      "model": "claude-opus-5-5"
+     },
+     {
+      "value": "sonnet",
+      "model": "claude-sonnet-5-5"
+     },
+     {
+      "value": "haiku",
+      "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
+     }
+    ],
+    "turnStartedAt": 1000000,
+    "serverNow": 1000000,
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
+   },
+   "seq": 34
   },
   {
    "type": "item_added",
    "item": {
-    "kind": "user",
-    "id": "u-4",
-    "text": "plan",
-    "ts": 0
+    "kind": "question",
+    "id": "req:req_0007",
+    "questions": [
+     {
+      "question": "Which colour?",
+      "header": "Colour",
+      "multiSelect": false,
+      "options": [
+       {
+        "label": "Red",
+        "description": "r"
+       },
+       {
+        "label": "Green",
+        "description": "g"
+       }
+      ]
+     }
+    ],
+    "state": "pending"
    },
+   "seq": 35
+  },
+  {
+   "type": "item_updated",
+   "id": "req:req_0007",
+   "kind": "question",
+   "patch": {
+    "state": "answered",
+    "answers": {
+     "Which colour?": "Green"
+    }
+   },
+   "seq": 36
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "assistant_text",
+    "id": "msg_0009:0",
+    "text": "",
+    "done": false
+   },
+   "seq": 37
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0009:0",
+   "kind": "assistant_text",
+   "appendText": "you chose {\"",
+   "seq": 38
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0009:0",
+   "kind": "assistant_text",
+   "appendText": "Which colour",
+   "seq": 39
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0009:0",
+   "kind": "assistant_text",
+   "appendText": "?\":\"Green\"}",
+   "seq": 40
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0009:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 41
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0009:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 42
+  },
+  {
+   "type": "turn_end",
+   "ok": true,
+   "subtype": "success",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 0
+   },
+   "costUsd": 0.001,
+   "durationMs": 0,
    "seq": 43
   },
   {
@@ -739,129 +911,35 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
-    ]
+    ],
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
    },
    "seq": 44
   },
   {
-   "type": "status",
-   "meta": {
-    "taskId": "t1",
-    "status": "running",
-    "model": "claude-fake-1",
-    "mode": "default",
-    "sessionId": 0,
-    "unknownLines": 0,
-    "background": [],
-    "activity": null,
-    "models": [
-     {
-      "value": "default",
-      "model": "claude-opus-5-5"
-     },
-     {
-      "value": "opus",
-      "model": "claude-opus-5-5"
-     },
-     {
-      "value": "sonnet",
-      "model": "claude-sonnet-5-5"
-     },
-     {
-      "value": "haiku",
-      "model": "claude-haiku-5-5"
-     }
-    ],
-    "turnStartedAt": 1000000,
-    "serverNow": 1000000
+   "type": "item_added",
+   "item": {
+    "kind": "user",
+    "id": "u-4",
+    "text": "plan",
+    "ts": 0
    },
    "seq": 45
-  },
-  {
-   "type": "item_added",
-   "item": {
-    "kind": "plan",
-    "id": "req:req_0010",
-    "plan": "1. do the thing",
-    "input": {
-     "plan": "1. do the thing"
-    },
-    "state": "pending"
-   },
-   "seq": 46
-  },
-  {
-   "type": "item_updated",
-   "id": "req:req_0010",
-   "kind": "plan",
-   "patch": {
-    "state": "approved"
-   },
-   "seq": 47
-  },
-  {
-   "type": "item_added",
-   "item": {
-    "kind": "assistant_text",
-    "id": "msg_0012:0",
-    "text": "",
-    "done": false
-   },
-   "seq": 48
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0012:0",
-   "kind": "assistant_text",
-   "appendText": "plan ",
-   "seq": 49
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0012:0",
-   "kind": "assistant_text",
-   "appendText": "appro",
-   "seq": 50
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0012:0",
-   "kind": "assistant_text",
-   "appendText": "ved",
-   "seq": 51
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0012:0",
-   "kind": "assistant_text",
-   "patch": {
-    "done": true
-   },
-   "seq": 52
-  },
-  {
-   "type": "item_updated",
-   "id": "msg_0012:0",
-   "kind": "assistant_text",
-   "patch": {
-    "done": true
-   },
-   "seq": 53
-  },
-  {
-   "type": "turn_end",
-   "ok": true,
-   "subtype": "success",
-   "usage": {
-    "inputTokens": 10,
-    "outputTokens": 5,
-    "cacheReadTokens": 0,
-    "cacheCreationTokens": 0
-   },
-   "costUsd": 0.001,
-   "durationMs": 0,
-   "seq": 54
   },
   {
    "type": "status",
@@ -890,19 +968,158 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
-    ]
+    ],
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
    },
-   "seq": 55
+   "seq": 46
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "running",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0,
+    "background": [],
+    "activity": null,
+    "models": [
+     {
+      "value": "default",
+      "model": "claude-opus-5-5"
+     },
+     {
+      "value": "opus",
+      "model": "claude-opus-5-5"
+     },
+     {
+      "value": "sonnet",
+      "model": "claude-sonnet-5-5"
+     },
+     {
+      "value": "haiku",
+      "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
+     }
+    ],
+    "turnStartedAt": 1000000,
+    "serverNow": 1000000,
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
+   },
+   "seq": 47
   },
   {
    "type": "item_added",
    "item": {
-    "kind": "user",
-    "id": "u-5",
-    "text": "/compact",
-    "ts": 0
+    "kind": "plan",
+    "id": "req:req_0010",
+    "plan": "1. do the thing",
+    "input": {
+     "plan": "1. do the thing"
+    },
+    "state": "pending"
    },
+   "seq": 48
+  },
+  {
+   "type": "item_updated",
+   "id": "req:req_0010",
+   "kind": "plan",
+   "patch": {
+    "state": "approved"
+   },
+   "seq": 49
+  },
+  {
+   "type": "item_added",
+   "item": {
+    "kind": "assistant_text",
+    "id": "msg_0012:0",
+    "text": "",
+    "done": false
+   },
+   "seq": 50
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0012:0",
+   "kind": "assistant_text",
+   "appendText": "plan ",
+   "seq": 51
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0012:0",
+   "kind": "assistant_text",
+   "appendText": "appro",
+   "seq": 52
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0012:0",
+   "kind": "assistant_text",
+   "appendText": "ved",
+   "seq": 53
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0012:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 54
+  },
+  {
+   "type": "item_updated",
+   "id": "msg_0012:0",
+   "kind": "assistant_text",
+   "patch": {
+    "done": true
+   },
+   "seq": 55
+  },
+  {
+   "type": "turn_end",
+   "ok": true,
+   "subtype": "success",
+   "usage": {
+    "inputTokens": 10,
+    "outputTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 0
+   },
+   "costUsd": 0.001,
+   "durationMs": 0,
    "seq": 56
   },
   {
@@ -932,43 +1149,33 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
     ],
-    "compacting": true,
-    "turnStartedAt": 1000000,
-    "serverNow": 1000000
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
    },
    "seq": 57
   },
   {
-   "type": "status",
-   "meta": {
-    "taskId": "t1",
-    "status": "idle",
-    "model": "claude-fake-1",
-    "mode": "default",
-    "sessionId": 0,
-    "unknownLines": 0,
-    "background": [],
-    "activity": null,
-    "models": [
-     {
-      "value": "default",
-      "model": "claude-opus-5-5"
-     },
-     {
-      "value": "opus",
-      "model": "claude-opus-5-5"
-     },
-     {
-      "value": "sonnet",
-      "model": "claude-sonnet-5-5"
-     },
-     {
-      "value": "haiku",
-      "model": "claude-haiku-5-5"
-     }
-    ]
+   "type": "item_added",
+   "item": {
+    "kind": "user",
+    "id": "u-5",
+    "text": "/compact",
+    "ts": 0
    },
    "seq": 58
   },
@@ -999,10 +1206,122 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
-    ]
+    ],
+    "compacting": true,
+    "turnStartedAt": 1000000,
+    "serverNow": 1000000,
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
    },
    "seq": 59
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0,
+    "background": [],
+    "activity": null,
+    "models": [
+     {
+      "value": "default",
+      "model": "claude-opus-5-5"
+     },
+     {
+      "value": "opus",
+      "model": "claude-opus-5-5"
+     },
+     {
+      "value": "sonnet",
+      "model": "claude-sonnet-5-5"
+     },
+     {
+      "value": "haiku",
+      "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
+     }
+    ],
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
+   },
+   "seq": 60
+  },
+  {
+   "type": "status",
+   "meta": {
+    "taskId": "t1",
+    "status": "idle",
+    "model": "claude-fake-1",
+    "mode": "default",
+    "sessionId": 0,
+    "unknownLines": 0,
+    "background": [],
+    "activity": null,
+    "models": [
+     {
+      "value": "default",
+      "model": "claude-opus-5-5"
+     },
+     {
+      "value": "opus",
+      "model": "claude-opus-5-5"
+     },
+     {
+      "value": "sonnet",
+      "model": "claude-sonnet-5-5"
+     },
+     {
+      "value": "haiku",
+      "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
+     }
+    ],
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
+   },
+   "seq": 61
   },
   {
    "type": "status",
@@ -1031,12 +1350,27 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
     ],
     "turnStartedAt": 1000000,
-    "serverNow": 1000000
+    "serverNow": 1000000,
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
    },
-   "seq": 60
+   "seq": 62
   },
   {
    "type": "item_added",
@@ -1046,7 +1380,7 @@
     "text": "Conversation compacted",
     "level": "info"
    },
-   "seq": 61
+   "seq": 63
   },
   {
    "type": "turn_end",
@@ -1060,7 +1394,7 @@
    },
    "costUsd": 0.001,
    "durationMs": 0,
-   "seq": 62
+   "seq": 64
   },
   {
    "type": "status",
@@ -1089,14 +1423,29 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
-    ]
+    ],
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
    },
-   "seq": 63
+   "seq": 65
   },
   {
    "type": "snapshot",
-   "seq": 63,
+   "seq": 65,
    "meta": {
     "taskId": "t1",
     "status": "idle",
@@ -1122,8 +1471,23 @@
      {
       "value": "haiku",
       "model": "claude-haiku-5-5"
+     },
+     {
+      "value": "fable",
+      "model": "claude-fable-5-2",
+      "name": "Fable 5.2"
      }
-    ]
+    ],
+    "toolAccess": {
+     "restricted": false,
+     "tools": [
+      "Write"
+     ],
+     "last": {
+      "name": "Write",
+      "outcome": "succeeded"
+     }
+    }
    },
    "items": [
     {
@@ -1249,6 +1613,8 @@
      "level": "info"
     }
    ],
+   "olderBefore": null,
+   "olderToken": null,
    "commands": [
     {
      "name": "compact",
@@ -1269,6 +1635,12 @@
      "kind": "skill"
     },
     {
+     "name": "goal",
+     "description": "Set a goal for the session",
+     "argumentHint": "[goal]",
+     "kind": "builtin"
+    },
+    {
      "name": "my-skill",
      "description": "A skill with a hint",
      "argumentHint": "<topic>",
@@ -1279,6 +1651,24 @@
      "description": "The project's own command",
      "argumentHint": "",
      "kind": "project"
+    },
+    {
+     "name": "recap",
+     "description": "Recap the conversation so far",
+     "argumentHint": "",
+     "kind": "builtin"
+    },
+    {
+     "name": "reload-skills",
+     "description": "Reload the skills",
+     "argumentHint": "",
+     "kind": "builtin"
+    },
+    {
+     "name": "skill-doctor",
+     "description": "Show the loaded skills",
+     "argumentHint": "",
+     "kind": "builtin"
     }
    ]
   }
