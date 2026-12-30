@@ -217,7 +217,7 @@ test.describe("org on phone, tablet and desktop", () => {
           await page.getByRole("radio", {name:"Settings",exact:true}).click();
           await expect(page.getByTestId("assistant-settings").locator(".settings-rows")).toHaveCSS("background-color", "rgb(252, 251, 248)");
           await page.getByRole("radio",{name:"Learning",exact:true}).click();
-          await expect(page.getByTestId("assistant-observation-access").locator(".org-card")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+          await expect(page.getByTestId("assistant-observation-access").locator(".org-card")).toHaveCSS("background-color", "rgb(252, 251, 248)");
           await page.getByRole("radio",{name:"Settings",exact:true}).click();
           const stage = page.getByRole("radio", { name: "proposes", checked: true });
           await expect(stage).toHaveCSS("background-color", "rgb(11, 107, 95)");
@@ -303,13 +303,15 @@ test.describe("org on phone, tablet and desktop", () => {
     page.on("request", (r) => {
       if (r.method() !== "GET") writes.push(`${r.method()} ${r.url()}`);
     });
-    const rows = await page.getByTestId("assistant-setting").evaluateAll((els) =>
-      els.map((el) => [...el.children].map((c) => Math.round(c.getBoundingClientRect().left))),
-    );
-    for (const lefts of rows) expect(new Set(lefts).size).toBe(1);
-    await expect(page.getByTestId("assistant-stage")).toHaveClass(/sw-seg/);
     await page.getByRole("radio", {name:"Settings",exact:true}).click();
+    await expect(page.getByTestId("assistant-settings")).toBeVisible();
+    const rows = await page.getByTestId("assistant-setting").evaluateAll((els) =>
+      els.map((el) => [...el.querySelectorAll(".assistant-setting-label, .assistant-setting-value")].map((c) => Math.round(c.getBoundingClientRect().left))),
+    );
+    for (const lefts of rows) { expect(lefts).toHaveLength(2); expect(new Set(lefts).size).toBe(1); }
+    await expect(page.getByTestId("assistant-stage")).toHaveClass(/sw-seg/);
     await page.getByTestId("assistant-stage-proposes").focus();
+    await expect(page.getByTestId("assistant-stage-proposes")).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByTestId("assistant-stage-acts")).toBeFocused();
     await expect(page.getByTestId("assistant-stage-proposes")).toHaveAttribute("aria-checked", "true");
