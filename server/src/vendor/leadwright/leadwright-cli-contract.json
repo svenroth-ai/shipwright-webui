@@ -746,6 +746,10 @@
                     ],
                     "additionalProperties": false
                   },
+                  "guardedResume": {
+                    "type": "boolean",
+                    "const": true
+                  },
                   "sessionId": {
                     "type": "string",
                     "format": "uuid",
@@ -1192,6 +1196,10 @@
                   "launch": {
                     "type": "object",
                     "properties": {
+                      "guardedResume": {
+                        "type": "boolean",
+                        "const": true
+                      },
                       "sessionId": {
                         "type": "string",
                         "format": "uuid",

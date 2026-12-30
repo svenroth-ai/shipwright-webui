@@ -304,7 +304,6 @@ export class ChatManager {
   }
 
   private async start(e: Entry, opts: StartOpts = {}): Promise<void> {
-    await e.history.pending; // the session file is only read, and the read is over before a child exists (AC-6)
     const wasEnded = e.session.isEnded;
     const creator = this.deps.isCreatorTask?.(e.taskId) === true;
     const priorReason = e.session.meta().endedReason;
@@ -314,6 +313,7 @@ export class ChatManager {
       // (an ended session leaves `ended` straight into `starting`; any other goes `idle` -> `starting`).
       if (wasEnded) e.session.revive("starting");
       else e.session.setStatus("starting");
+      await e.history.pending; // the session file is only read, and the read is over before a child exists (AC-6)
       plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
       if (opts.needsConversation && !plan.sessionExists) throw new ChatRefusal("no_conversation", "there is no earlier conversation to resume");
       await this.lifecycle.continues.prepare(this.deps, e, opts);
