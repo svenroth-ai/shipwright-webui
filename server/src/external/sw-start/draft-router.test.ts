@@ -43,7 +43,7 @@ async function setup() {
   const store = new SdkSessionsStore(STORE_PATH, inMemoryDeps());
   await store.load();
   const project = { id: "p1", name: "p", path: dir, settings: { shipwrightVersion: "2.0" } };
-  const app = createTasksRouter({
+  const app = createTasksRouter({ operatorGuard: (_c, next) => next(),
     store,
     watcher: new SessionWatcher({ projectsDir: "/fake/projects" }),
     ptyManager: { get: () => undefined },
@@ -77,5 +77,43 @@ describe("launching a saved draft through the tasks router", () => {
     expect(await res.json()).toEqual({ changeId: "a-button", error: "The change a-button started, but its draft could not be removed. Delete the draft by hand." });
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(`draft ${id} not removed after a-button started`));
     expect(store.get(id)).toBeDefined();
+  });
+});
+
+// @covers FR-01.01
+describe("tags, area and \"blocked by\" of a task", () => {
+  const long = { tags: ["a".repeat(101)] };
+  const words = "A tag is too long: at most 100 characters.";
+  const router = async (version: "1.0" | "2.0") => {
+    const store = new SdkSessionsStore(STORE_PATH, inMemoryDeps());
+    await store.load();
+    const project = { id: "p1", name: "p", path: dir, settings: { shipwrightVersion: version } };
+    const app = createTasksRouter({
+      store, watcher: new SessionWatcher({ projectsDir: "/fake/projects" }), ptyManager: { get: () => undefined },
+      getProjectById: () => project as never, getKnownProjectIds: () => new Set(["p1"]),
+    });
+    const send = (method: string, url: string, body: object) =>
+      app.request(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const create = (extra: object) => send("POST", "/api/external/tasks", { title: "A button", projectId: "p1", actionId: "new-iterate", ...extra });
+    return { store, send, create };
+  };
+
+  it("are refused in words on a 2.0 task, when it is created and when it is edited", async () => {
+    const { store, send, create } = await router("2.0");
+    const refused = await create(long);
+    expect([refused.status, await refused.json()]).toEqual([400, { error: words, detail: words }]);
+    expect(store.list()).toEqual([]);
+    const id = ((await (await create({ tags: ["a"] })).json()) as { task: { taskId: string } }).task.taskId;
+    const edit = await send("PATCH", `/api/external/tasks/${id}`, long);
+    expect([edit.status, await edit.json()]).toEqual([400, { error: words, detail: words }]);
+    expect(store.get(id)?.tags).toEqual(["a"]);
+  });
+
+  it("keep today's rules on a 1.0 task", async () => {
+    const { send, create } = await router("1.0");
+    const made = await create(long);
+    expect(made.status).toBeLessThan(300);
+    const id = ((await made.json()) as { task: { taskId: string } }).task.taskId;
+    expect((await send("PATCH", `/api/external/tasks/${id}`, long)).status).toBe(200);
   });
 });

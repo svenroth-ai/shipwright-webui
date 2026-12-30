@@ -33,7 +33,7 @@ describe("a change started from a finding", () => {
   it("is shown with it until a good read no longer lists the finding", async () => {
     const app = new Hono().route(
       "/",
-      createSwStartRouter({
+      createSwStartRouter({ operatorGuard: (_c, next) => next(),
         getProjectById: () => project as never,
         spawn: async (command, args) => ({
           code: 0,

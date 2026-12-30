@@ -154,6 +154,19 @@ function commitArtifact(change: SwChangeDetail): ArtifactDescriptor | null {
   };
 }
 
+/*
+ * Whether the run's line says no more than the recorded stop does. Behind "; " the run may add the operator's cause,
+ * which the last stop step shows; anything else there (records that could not be committed) is shown nowhere else.
+ */
+function repeatsStop(lastRun: string, change: SwChangeDetail): boolean {
+  const reported = `The last run stopped: ${swCleanText(text(change.reason))}`;
+  if (lastRun === reported) return true;
+  if (!lastRun.startsWith(`${reported}; `)) return false;
+  const rest = lastRun.slice(reported.length + 2);
+  const recorded = change.steps?.filter((s) => s.step === "stop").at(-1)?.reason;
+  return rest === "" || rest === swCleanText(text(recorded));
+}
+
 function closingCards(change: SwChangeDetail, commit: ArtifactDescriptor | null): SwFeedCard[] {
   const cards: SwFeedCard[] = [];
   const note = (kind: SwFeedCard["kind"], value: string): void => {
@@ -255,10 +268,7 @@ export function buildSwMissionContext(
   if (lastReview && reviews.length) lastReview.artifact = "review";
   if (snapshot.error) cards.push({ kind: "note", text: `The last read failed: ${snapshot.error}`, commands: [] });
   // A recorded stop already names its reason above; the run that ended on it would name it again.
-  // The run's report may add the operator's cause behind "; ", which the recorded stop step shows too.
-  const reported = `The last run stopped: ${swCleanText(text(change.reason))}`;
-  const repeated = change.next_step === "stop" && (lastRun === reported || lastRun?.startsWith(`${reported}; `));
-  if (lastRun && !repeated) cards.push({ kind: "note", text: lastRun, commands: [] });
+  if (lastRun && !(change.next_step === "stop" && repeatsStop(lastRun, change))) cards.push({ kind: "note", text: lastRun, commands: [] });
   const start = change.steps?.find((s) => s.time)?.time;
 
   const outcome = outcomeOf(change);

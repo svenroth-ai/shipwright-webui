@@ -24,7 +24,7 @@ import {
 } from "../_shared/helpers.js";
 import { resolvePhaseTaskCreateFields } from "./_phase-helpers.js";
 import { gateCreate } from "./wake-create.js";
-import { applySwDraftFields } from "../../core/sw-draft.js";
+import { applySwDraftFields, swBoardRefusalFor } from "../../core/sw-draft.js";
 
 export function registerTasksCreate(
   app: Hono,
@@ -194,6 +194,9 @@ export function registerTasksCreate(
 
     // iterate-2026-05-14 lead-foundation-task-schema, widened 2026-08-16 —
     // six user-creatable routing fields land here with soft-drop semantics.
+    // A 2.0 task keeps these as the board fields of its change, which have limits.
+    const tooLarge = swBoardRefusalFor(projectId ? getProjectById?.(projectId) : undefined, body);
+    if (tooLarge) return c.json({ error: tooLarge, detail: tooLarge }, 400);
     const leadFields = readLeadCreateFields(body);
 
     // iterate-2026-05-18-edit-task-dialog — persist the description on

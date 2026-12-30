@@ -151,24 +151,35 @@ test.describe("1.0 services by Shipwright version", () => {
       { id: "invented-change", intent: "x", next_step: "stop", confirmation: card },
       { id: "invented-stop", intent: "x", next_step: "stop", question: { question: asks.question, answer_kind: "decision", decision: asks, unavailable: null } },
     ];
-    // A stand-in sw.py: `decide` keeps what it got on stdin, `resume` of the confirmed change is refused.
+    // A stand-in sw.py: `decide` keeps what it got on stdin and refuses the confirmation once; the run goes on in the worktree.
     writeFileSync(path.join(repo, "sw.py"), [
       "import json, os, sys",
       `changes = json.loads(${JSON.stringify(JSON.stringify(changes))})`,
+      `root = ${JSON.stringify(repo)}`,
+      "at = lambda name: os.path.join(root, name)",
       "if sys.argv[1] == 'decide':",
       "    data = sys.stdin.read()",
-      "    if sys.argv[2] == 'invented-change' and not os.path.exists('refused'):",
-      "        open('refused', 'w').close()",
+      "    if sys.argv[2] == 'invented-change' and not os.path.exists(at('refused')):",
+      "        open(at('refused'), 'w').close()",
       `        print(json.dumps(dict(step="stop", reason="Invented refusal")), file=sys.stderr); sys.exit(2)`,
-      "    open(sys.argv[2] + '.decided', 'w').write(data)",
-      "elif sys.argv[1] == 'resume': open(sys.argv[2] + '.resumed', 'w').close()",
+      "    open(at(sys.argv[2] + '.decided'), 'w').write(data)",
+      "elif sys.argv[1] == 'resume': open(at(sys.argv[2] + '.resumed'), 'w').close()",
+      "elif sys.argv[1] == 'loop': open(at(sys.argv[2] + '.looped'), 'w').close()",
+      "elif sys.argv[1] == 'status' and len(sys.argv) > 3:",
+      "    c = next(c for c in changes if c['id'] == sys.argv[2])",
+      "    went = os.path.exists(at(c['id'] + '.resumed'))",
+      "    print(json.dumps(dict(c, schema_version=1, run_active=False, next_step='plan' if went else c['next_step'], question=None if went else c.get('question'))))",
       "elif sys.argv[1] == 'grade': print(json.dumps(dict(gradeable=False)))",
       "else:",
-      "    left = [c for c in changes if not os.path.exists(c['id'] + '.decided')]",
+      "    left = [c for c in changes if not os.path.exists(at(c['id'] + '.decided'))]",
       "    print(json.dumps(dict(schema_version=1, changes=left)))",
       "",
     ].join("\n"));
-    execFileSync("git", ["init", "-q"], { cwd: repo });
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.email=a@b.invalid", "-c", "user.name=a", ...args], { cwd: repo });
+    git("init", "-q");
+    git("add", "sw.py");
+    git("commit", "-qm", "stand-in");
+    git("worktree", "add", "-q", ".worktrees/invented-stop", "-b", "change/invented-stop");
     await page.request.patch(`/api/projects/${projectId}`, { data: { settings: { shipwrightVersion: "2.0" } } });
     await page.goto("/inbox");
     const id = `swq:${projectId}:change:invented-change`;
@@ -188,6 +199,8 @@ test.describe("1.0 services by Shipwright version", () => {
     await expect(page.getByTestId(`inbox-row-title-${stop}`)).toHaveCount(0, { timeout: 30_000 });
     expect(JSON.parse(readFileSync(path.join(repo, "invented-stop.decided"), "utf8"))).toEqual({ ...asks, answer: "The left way." });
     expect(existsSync(path.join(repo, "invented-stop.resumed"))).toBe(true);
+    // The answer starts the run too.
+    await expect.poll(() => existsSync(path.join(repo, "invented-stop.looped")), { timeout: 30_000 }).toBe(true);
   });
 
   // @covers FR-01.04

@@ -1,7 +1,7 @@
 /*
  * POST /api/external/inbox/sw/:projectId/:changeId — the operator confirms or
- * answers a question of a Shipwright 2.0 change (core/sw-decide.ts). It records
- * an owner decision, so it sits behind the operator-route guard and is refused
+ * answers a question of a Shipwright 2.0 change (core/sw-decide.ts), and the
+ * change then goes on the way "Resume" does. It records an owner decision, so it sits behind the operator-route guard and is refused
  * when no guard is wired.
  */
 import { Hono, type MiddlewareHandler } from "hono";
@@ -24,6 +24,7 @@ import {
   type SwStatusRefresher,
 } from "../../core/sw-status-reader.js";
 import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-change-reader.js";
+import { createSwContinue, swBusy, swBusyKey } from "../sw-start/continue-change.js";
 
 /** How long the answer waits for the status read after the write; the read itself goes on. */
 export const SW_REFRESH_WAIT_MS = 60_000;
@@ -36,6 +37,8 @@ export interface SwAnswerRouterDeps {
   swReader?: SwStatusReader & Partial<SwStatusRefresher>;
   swRunCommands?: SwRunCommands;
   swChanges?: Pick<SwChangeReader, "expire">;
+  swContinue?: ReturnType<typeof createSwContinue>["continueChange"];
+  swBusy?: Set<string>;
 }
 
 /** Reads the status again and waits for it, at most `waitMs`; false: it did not finish. */
@@ -58,7 +61,8 @@ export interface SwAnswerRouter {
 export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
   const app = new Hono();
   const run = deps.swRunCommands ?? createSwRunCommands();
-  const running = new Set<string>();
+  const running = deps.swBusy ?? swBusy;
+  const goOn = deps.swContinue ?? createSwContinue({}).continueChange;
   /**
    * Answered questions that must not be recorded again. Without `unsureId` the decision is recorded
    * and only `resume` failed. With it the write did not finish: `sw` offers another decision id for
@@ -75,7 +79,7 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
     const request = parseSwAnswerRequest(await c.req.json().catch(() => null));
     if (!SW_CHANGE_ID.test(changeId) || !request) return c.json({ error: "The answer is incomplete or too long." }, 400);
 
-    const key = `${project.path}\0${changeId}`;
+    const key = swBusyKey(project.path, changeId);
     if (running.has(key)) return c.json({ error: "An answer for this change is being recorded." }, 409);
     running.add(key);
     try {
@@ -115,9 +119,11 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
       }
       recorded.delete(key);
       expireChange(); // the task page reads its change on its own
+      // The answer is recorded whatever happens now: why no run started is a notice, not a failure.
+      const { error: notice } = await goOn({ id: projectId, path: project.path }, changeId, { onlyIfReady: true });
       // Inbox and Board read the same snapshot: answer once it shows the new state.
       await readAgain(project.path, reader);
-      return c.json({ ok: true });
+      return c.json({ ok: true, ...(notice ? { notice } : {}) });
     } finally {
       running.delete(key);
     }

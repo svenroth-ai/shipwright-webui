@@ -36,7 +36,9 @@ const answer = { type: "answer", decisionId: "two-answer", question: "Which way?
 function app(over: Partial<SwAnswerRouterDeps> = {}) {
   const refresh = vi.fn(async () => {});
   const run = vi.fn(async () => {});
+  const goOn = vi.fn(async () => ({}));
   const router = createSwAnswerRouter({
+    swContinue: goOn,
     getProjectById: (id) => projects[id],
     operatorGuard: pass,
     swReader: { read: () => ({ status, error: null }), refresh },
@@ -45,7 +47,7 @@ function app(over: Partial<SwAnswerRouterDeps> = {}) {
   });
   const post = (url = "/api/external/inbox/sw/sw/one", payload: unknown = body) =>
     router.app.request(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
-  return { post, run, refresh, observe: router.observe };
+  return { post, run, goOn, refresh, observe: router.observe };
 }
 
 describe("POST /api/external/inbox/sw/:projectId/:changeId", () => {
@@ -55,6 +57,30 @@ describe("POST /api/external/inbox/sw/:projectId/:changeId", () => {
     expect(await (await post()).json()).toEqual({ ok: true });
     expect(run).toHaveBeenCalledWith(dir, "one", [expect.objectContaining({ args: ["-m", "sw", "decide", "one"] })]);
     expect(refresh).toHaveBeenCalledWith(dir);
+  });
+
+  // @covers FR-01.04
+  it("lets the change go on after an answer, and says why nothing started without failing the answer", async () => {
+    const { post, goOn } = app();
+    expect(await (await post("/api/external/inbox/sw/sw/two", answer)).json()).toEqual({ ok: true });
+    expect(goOn).toHaveBeenCalledWith({ id: "sw", path: dir }, "two", { onlyIfReady: true });
+    goOn.mockResolvedValueOnce({ error: "A run is already working on this change." });
+    const res = await post();
+    expect([res.status, await res.json()]).toEqual([200, { ok: true, notice: "A run is already working on this change." }]);
+  });
+
+  // @covers FR-01.04
+  it("starts nothing for a refused answer, or while the change is being written to", async () => {
+    const refused = app({
+      swRunCommands: vi.fn(async () => {
+        throw new Error("no");
+      }),
+    });
+    await refused.post();
+    const busy = app({ swBusy: new Set([`${dir}\0one`]) });
+    expect((await busy.post()).status).toBe(409);
+    expect(refused.goOn).not.toHaveBeenCalled();
+    expect(busy.run).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.04

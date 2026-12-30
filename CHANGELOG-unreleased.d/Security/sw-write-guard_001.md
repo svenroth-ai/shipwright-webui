@@ -1,0 +1,1 @@
+- Shipwright 2.0: "New change", its preview, Resume and "Stop run" sit behind the operator-route guard (origin check and audit line). Under the open network profile they work only over https.

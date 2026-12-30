@@ -30,8 +30,9 @@ export function swErrorMayHaveRun(error: Error): boolean {
   return error.status >= 500 && !REFUSED_BEFORE_RUN.has(error.code);
 }
 
-/** Rejects with the server's own sentence, so a refusal of `sw` reads as `sw` worded it. */
-export async function sendSwAnswer(projectId: string, changeId: string, answer: SwAnswer): Promise<void> {
+/** Rejects with the server's own sentence, so a refusal of `sw` reads as `sw` worded it.
+ *  Resolves with why no run started although the answer is recorded. */
+export async function sendSwAnswer(projectId: string, changeId: string, answer: SwAnswer): Promise<string | undefined> {
   const [project, change] = [encodeURIComponent(projectId), encodeURIComponent(changeId)];
   const url = answer.type === "resume" ? `/api/external/projects/${project}/sw-changes/${change}/continue` : `/api/external/inbox/sw/${project}/${change}`;
   const r = await fetch(url, {
@@ -39,7 +40,10 @@ export async function sendSwAnswer(projectId: string, changeId: string, answer: 
     headers: { "content-type": "application/json" },
     body: JSON.stringify(answer),
   });
-  if (r.ok) return;
+  if (r.ok) {
+    const done = (await r.json().catch(() => null)) as { notice?: unknown } | null;
+    return typeof done?.notice === "string" ? done.notice : undefined;
+  }
   const body = (await r.json().catch(() => null)) as { error?: unknown; reason?: unknown; recorded?: unknown; outcomeUnknown?: unknown } | null;
   const reason = [body?.error, body?.reason].filter((v) => typeof v === "string").join(": ");
   const code = typeof body?.error === "string" ? body.error : "";

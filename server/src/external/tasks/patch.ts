@@ -32,6 +32,7 @@ import {
   withLiveSession,
 } from "../_shared/helpers.js";
 import { validatePhaseForProject } from "./_phase-helpers.js";
+import { swBoardRefusalFor } from "../../core/sw-draft.js";
 import { isTaskStateId } from "../../core/task-states.js";
 
 const PATCHABLE = [
@@ -189,6 +190,9 @@ export function registerTasksPatch(
         );
       }
     }
+
+    const tooLarge = swBoardRefusalFor(getProjectById?.(patch.projectId ?? task.projectId), body);
+    if (tooLarge) return c.json({ error: tooLarge, detail: tooLarge }, 400);
 
     if ("tags" in body) {
       if (!Array.isArray(body.tags)) {

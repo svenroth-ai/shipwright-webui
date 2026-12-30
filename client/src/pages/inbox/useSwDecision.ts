@@ -11,7 +11,7 @@ import { dropFromList, useHeldDecision } from "../../lib/heldDecision";
 import type { InboxItem } from "../../lib/externalApi";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
 import { showNotice } from "../../lib/undoToast";
-import { sendSwAnswer, swErrorMayHaveRun, type SwAnswer, type SwInboxAction } from "../../lib/swInboxApi";
+import { sendSwAnswer, SwAnswerError, swErrorMayHaveRun, type SwAnswer, type SwInboxAction } from "../../lib/swInboxApi";
 
 /** What the person saw: the fingerprint of the shown confirmation, else its digest; of a stop, its question. */
 export function swRevision(action: SwInboxAction | SwAnswer | undefined): string {
@@ -34,10 +34,19 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
     revOf: swRevision,
     send: (answer) => {
       resumeError.current = null;
-      return sendSwAnswer(item.projectId, item.refId, answer).catch((error: Error) => {
-        if (answer.type === "resume") resumeError.current = error.message;
-        throw error;
-      });
+      return sendSwAnswer(item.projectId, item.refId, answer).then(
+        (notStarted) => {
+          if (notStarted) showNotice(notStarted, { duration: 15_000 });
+        },
+        (error: Error) => {
+          if (answer.type === "resume") {
+            resumeError.current = error.message;
+            // Cut off: the row may be gone with the next read, and nothing else would say so.
+            if (error instanceof SwAnswerError && error.outcomeUnknown) showNotice(error.message, { duration: 15_000 });
+          }
+          throw error;
+        },
+      );
     },
     mayHaveRun: swErrorMayHaveRun,
     revAfter: (qc) => {

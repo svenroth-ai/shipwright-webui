@@ -29,7 +29,7 @@ function setup(over: { start?: () => ReturnType<typeof answer>; row?: object; ru
   });
   const remove = vi.fn(async () => {});
   const board = createSwBoardStore(dir);
-  const app = createSwStartRouter({
+  const app = createSwStartRouter({ operatorGuard: (_c, next) => next(),
     getProjectById: () => project as never, spawn, adder: { add: vi.fn() }, dataDir: dir, hasEntry: () => true, board,
     startRun: async () => ({ error: over.runError ?? null }),
     drafts: { get: () => ({ ...draft, ...over.row }) as never, remove },
@@ -40,13 +40,22 @@ function setup(over: { start?: () => ReturnType<typeof answer>; row?: object; ru
 
 describe("launching a 2.0 draft", () => {
   // @covers FR-01.01
-  it("starts no draft another holder has claimed, but the holder's own", async () => {
+  it("starts no claimed draft, with or without the holder's token", async () => {
     const claim = { claimToken: "invented-token", claimedBy: "invented-lead", claimedAt: new Date().toISOString() };
-    const other = setup({ row: claim });
-    const res = await other.post({ draftTaskId: "t1" });
-    expect([res.status, await res.json()]).toEqual([409, { error: "This draft is claimed by invented-lead. It was not started." }]);
-    expect(other.spawn).not.toHaveBeenCalled();
-    expect((await setup({ row: claim }).post({ draftTaskId: "t1", claimToken: "invented-token" })).status).toBe(201);
+    for (const extra of [{}, { claimToken: "invented-token" }]) {
+      const { post, spawn } = setup({ row: claim });
+      const res = await post({ draftTaskId: "t1", ...extra });
+      expect([res.status, await res.json()]).toEqual([409, { error: "This draft is claimed by invented-lead. It was not started." }]);
+      expect(spawn).not.toHaveBeenCalled();
+    }
+  });
+
+  // @covers FR-01.01
+  it("refuses a saved draft whose board fields are over the limits", async () => {
+    const { post, spawn } = setup({ row: { domain: "a".repeat(201) } });
+    const res = await post({ draftTaskId: "t1" });
+    expect([res.status, await res.json()]).toEqual([400, { error: "The area is too long: at most 200 characters." }]);
+    expect(spawn).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.01

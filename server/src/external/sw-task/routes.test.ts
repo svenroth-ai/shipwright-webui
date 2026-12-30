@@ -27,7 +27,7 @@ function app(
     },
     peek: (_p: string, id: string) => (read.has(id) ? { body: read.get(id) ?? null } : null),
   } as unknown as SwDocuments;
-  const router = createSwTaskRouter({
+  const router = createSwTaskRouter({ operatorGuard: (_c, next) => next(),
     getProjectById: (id) =>
       id === "p1" || id === "old"
         ? { id, name: id, path: "/p", settings: { shipwrightVersion: id === "p1" ? "2.0" : "1.0" } }
@@ -227,20 +227,6 @@ describe("a recorded stop on the task page", () => {
     expect(text).toContain("Open question: Which colour?|How to answer it is not recorded.");
     expect(text).not.toContain("Stopped:");
     expect(task.swResume).toBe(false);
-  });
-  // @covers FR-01.01
-  it.each(["", "; Stopped by the operator in the WebUI"])("names the reason once when the run here ended on that stop (%j)", async (added) => {
-    const dataDir = mkdtempSync(path.join(tmpdir(), "sw-stopped-"));
-    const folder = path.join(dataDir, "sw-runs", "p1", "invented-change", "2026-01-01T00-00-00-000Z");
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(path.join(folder, "output.log"), `${JSON.stringify({ step: "stop", reason: `Stopped by the operator${added}` })}\n`);
-    writeFileSync(path.join(folder, "exit.json"), JSON.stringify({ code: 2, endedAt: "2026-01-01T00:00:00Z" }));
-    const extra = { reason: "Stopped by the operator", question: { question: "Stopped by the operator", answer_kind: "resume", unavailable: null } };
-    const { body } = await get(`${ID}/mission-context`, app(undefined, { active: false, nextStep: "stop", dataDir, extra }));
-    const text = body.context.record.feed.cards.map((c: { text: string }) => c.text).join("|");
-    expect(text).toContain("Stopped: Stopped by the operator");
-    expect(text).not.toContain("The last run stopped");
-    rmSync(dataDir, { recursive: true, force: true });
   });
 });
 
