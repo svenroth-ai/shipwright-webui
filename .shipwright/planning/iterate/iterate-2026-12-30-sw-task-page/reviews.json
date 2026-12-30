@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "run_id": "iterate-2026-12-30-sw-task-page",
+  "reviews": {
+    "self": {
+      "review_type": "self",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T07:37:59.429099+00:00",
+      "disposition": null,
+      "recorded_by": "self-review",
+      "parse_status": null,
+      "raw_excerpt": null
+    },
+    "plan": {
+      "review_type": "plan",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T07:38:02.798219+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "code": {
+      "review_type": "code",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T07:38:00.958845+00:00",
+      "disposition": null,
+      "recorded_by": "code-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "f7a4a579d5b3631d52c11dc605fc19b91e76ddf4",
+      "payload_sha256": "20032cbcc080915b99e1a26e18507c508d793dd4aaadb5efbef8704703718e66",
+      "payload_reviewed_commit": "f7a4a579d5b3631d52c11dc605fc19b91e76ddf4"
+    },
+    "doubt": {
+      "review_type": "doubt",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T07:38:02.235229+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "external_code": {
+      "review_type": "external_code",
+      "status": "completed",
+      "findings_count": 6,
+      "findings": [
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/core/sw-mission.ts",
+          "line": 215,
+          "finding": "The confirmation renderer ignores `confirmation.answer` despite declaring it in the export interface. An answered confirmation is still displayed as “To confirm,” incorrectly suggesting that a decision remains outstanding.",
+          "suggestion": "Display the recorded answer when present and distinguish answered confirmations from pending ones.  ### 2. Partial review records produce misleading findings counts",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/core/sw-mission.ts",
+          "line": 169,
+          "finding": "When multiple reviews of the same kind contain a mixture of available and unavailable findings, `records.every()` marks the combined row as structured. For example, one review with `findings: []` and another with `findings: null` produces an apparently definitive count of zero findings.",
+          "suggestion": "Preserve incomplete findings status whenever any contributing review has unavailable findings.  ### 3. Review findings lose their association with individual reviews",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "spec",
+          "file": "server/src/core/sw-mission.ts",
+          "line": 154,
+          "finding": "Reviews of the same kind are merged into a single row, combining findings, verdicts and reviewer identities. Users cannot determine which review produced a particular finding or which reviewer rejected a revision.",
+          "suggestion": "Preserve individual review records and their associated findings, even when grouping them visually by review type.  ### 4. Document command failures are silently swallowed",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/external/sw-task/routes.ts",
+          "line": 74,
+          "finding": "Any document command exception is converted into `null`. A command failure therefore appears identical to a genuinely missing document, leaving users without the required change text or an explanation.",
+          "suggestion": "Distinguish missing documents from command failures and expose the failure reason through the document or Mission response.  ### 5. Nested export fields are insufficiently validated",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "bug",
+          "file": "server/src/core/sw-change-reader.ts",
+          "line": 75,
+          "finding": "The parser accepts malformed nested fields. For example, `observed_impact: {}` passes validation but causes `requirementIds()` to throw when spreading it, resulting in a failed Mission endpoint.",
+          "suggestion": "Validate nested fields consumed by the Mission builder before caching the export.  ### 6. End-to-end coverage omits significant acceptance criteria",
+          "source": "external-review"
+        },
+        {
+          "severity": "medium",
+          "category": "test",
+          "file": "client/e2e/flows/132-shipwright-services.spec.ts",
+          "line": 207,
+          "finding": "The test supplies no reviews, confirmation, delivery or document content. It also does not verify Info navigation or the absence of terminal and editing controls. Consequently, substantial portions of FR-01.66 could fail while this test passes.",
+          "suggestion": "Supply a populated status and document export, verify their rendered contents, and exercise both desktop and phone navigation.  Overall assessment — ship-with-fixes. The implementation provides a reasonable foundation for read-only Shipwright 2.0 task pages, but loses meaningful recorded information and mishandles some export failure states.  SHIPWRIGHT_VERDICT: revise",
+          "source": "external-review"
+        }
+      ],
+      "provider": "codex",
+      "completed_at": "2026-12-30T07:38:01.598876+00:00",
+      "disposition": null,
+      "recorded_by": "external-review-json",
+      "parse_status": "partial",
+      "raw_excerpt": "[glm] <no review returned: No OPENROUTER_API_KEY set>\n\n[openai] ### 1. Confirmation answers are discarded\n\n- **Category:** spec\n- **Severity:** medium\n- **File:** `server/src/core/sw-mission.ts:215`\n- **Finding:** The confirmation renderer ignores `confirmation.answer` despite declaring it in the export interface. An answered confirmation is still displayed as “To confirm,” incorrectly suggesting that a decision remains outstanding.\n- **Suggestion:** Display the recorded answer when present and distinguish answered confirmations from pending ones.\n\n### 2. Partial review records produce misleading findings counts\n\n- **Category:** bug\n- **Severity:** medium\n- **File:** `server/src/core/sw-mission.ts:169`\n- **Finding:** When multiple reviews of the same kind contain a mixture of available and unavailable findings, `records.every()` marks the combined row as structured. For example, one review with `findings: []` and another with `findings: null` produces an apparently definitive count of zero findings.\n- **Suggestion:** Preserve incomplete findings status whenever any contributing review has unavailable findings.\n\n### 3. Review findings lose their association with individual reviews\n\n- **Category:** spec\n- **Severity:** medium\n- **File:** `server/src/core/sw-mission.ts:154`\n- **Finding:** Reviews of the same kind are merged into a single row, combining findings, verdicts and reviewer identities. Users cannot determine which review produced a particular finding or which reviewer rejected a revision.\n- **Suggestion:** Preserve individual review records and their associated findings, even when grouping them visually by review type.\n\n### 4. Document command failures are silently swallowed\n\n- **Category:** bug\n- **Severity:** medium\n- **File:** `server/src/external/sw-task/routes.ts:74`\n- **Finding:** Any document command exception is converted into `null`. A command failure therefore appears identical to a genuinely missing document, leaving users without the required change text or an explanation.\n- **Suggestion:** Distin […truncated]",
+      "verdicts": {
+        "glm": "unavailable",
+        "openai": "revise"
+      },
+      "partial_legs": [
+        "glm"
+      ]
+    },
+    "spec": {
+      "review_type": "spec",
+      "status": "completed",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T07:38:00.245430+00:00",
+      "disposition": null,
+      "recorded_by": "spec-reviewer",
+      "parse_status": "structured",
+      "raw_excerpt": null,
+      "model_tier": "opus",
+      "verdict": "pass",
+      "reviewed_commit": "c73994cda5c65e84f47a6619328cab30dc66b2cc",
+      "payload_sha256": "3874eef8b6ce9566365c108d312918690986ff23bc61b462fc70ee8972a717d8",
+      "payload_reviewed_commit": "c73994cda5c65e84f47a6619328cab30dc66b2cc"
+    },
+    "plan_internal": {
+      "review_type": "plan_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T07:38:03.347020+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    },
+    "architecture_internal": {
+      "review_type": "architecture_internal",
+      "status": "not_applicable",
+      "findings_count": 0,
+      "findings": [],
+      "provider": null,
+      "completed_at": "2026-12-30T07:38:03.974692+00:00",
+      "disposition": "closed by reason_code complexity-below-threshold",
+      "recorded_by": "none",
+      "parse_status": null,
+      "raw_excerpt": null,
+      "reason_code": "complexity-below-threshold"
+    }
+  }
+}

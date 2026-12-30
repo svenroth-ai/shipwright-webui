@@ -1,3 +1,4 @@
+import { isSwTaskId } from "../lib/swBoard";
 import {
   useMutation,
   useQuery,
@@ -48,6 +49,10 @@ export function useExternalTask(taskId: string | undefined) {
     queryKey: taskId ? detailKey(taskId) : ["external-task", "none"],
     queryFn: () => getTask(taskId!),
     enabled: Boolean(taskId),
+    // A Shipwright 2.0 change moves without a transcript to announce it.
+    // `swPending`: the server has not read the project yet.
+    refetchInterval: (query) =>
+      isSwTaskId(taskId) ? ((query.state.data as { swPending?: boolean } | undefined)?.swPending ? 2_000 : 10_000) : false,
   });
 }
 

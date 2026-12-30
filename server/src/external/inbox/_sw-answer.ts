@@ -22,6 +22,7 @@ import {
   type SwStatusReader,
   type SwStatusRefresher,
 } from "../../core/sw-status-reader.js";
+import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-change-reader.js";
 
 /** How long the answer waits for the status read after the write; the read itself goes on. */
 export const SW_REFRESH_WAIT_MS = 60_000;
@@ -33,6 +34,7 @@ export interface SwAnswerRouterDeps {
   operatorGuard?: MiddlewareHandler;
   swReader?: SwStatusReader & Partial<SwStatusRefresher>;
   swRunCommands?: SwRunCommands;
+  swChanges?: Pick<SwChangeReader, "expire">;
 }
 
 /** Reads the status again and waits for it, at most `waitMs`; false: it did not finish. */
@@ -89,17 +91,20 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
         const error = `The decision for this question is already recorded. Resume the change with: python -m sw resume ${changeId}`;
         return c.json({ error, recorded: true }, 409);
       }
+      const expireChange = () => (deps.swChanges ?? getSharedSwChangeReader()).expire(project.path, changeId);
       try {
         await run(project.path, changeId, plan.commands);
       } catch (err) {
         const half = err instanceof SwResumeFailed && request.type === "answer";
         if (half) recorded.set(key, { projectId, changeId, question: request.question });
+        expireChange();
         await readAgain(project.path, reader); // the refusal may follow a partial change
         const error = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
         return c.json({ error, ...(half ? { recorded: true } : {}) }, 409);
       }
       recorded.delete(key);
-      // Inbox, Board and task page read the same snapshot: answer once it shows the new state.
+      expireChange(); // the task page reads its change on its own
+      // Inbox and Board read the same snapshot: answer once it shows the new state.
       await readAgain(project.path, reader);
       return c.json({ ok: true });
     } finally {

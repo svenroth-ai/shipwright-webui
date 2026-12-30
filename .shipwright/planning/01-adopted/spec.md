@@ -275,7 +275,7 @@ _Source legend per bullet: **(E)** = enrichment.json acceptance_draft; **(T)** =
 - (E) **(iterate-2026-11-29-1-board-whose-session, AS-3)** Given a task that no assistant created or claims, when its card renders on the Task Board, then no assistant pill shows on it.
 - (E) **(iterate-2026-11-29-1-board-whose-session, AS-3)** Given the purple assistant pill on a white card or on a dark glass surface, when it renders, then its text meets WCAG AA contrast and a screen reader announces it as the word assistant followed by the assistant's name.
 - (E) **(iterate-2026-12-08-2-board-desk)** Given the filter for assistant tasks on the Task Board, when it opens, then it is headed Assistants.
-- (E) **(iterate-2026-12-29-sw-board, ADD)** Given a project set to Shipwright 2.0, when the Task Board is shown, then each change of that project appears as a card whose existing status says whether it is delivered, the agent works, the operator's decision is needed, or a check blocks it, and the card offers no menu, launch, drag or task page.
+- (E) **(iterate-2026-12-30-sw-task-page, MODIFY)** Given a project set to Shipwright 2.0, when the Task Board is shown, then each change of that project appears as a card whose existing status says whether it is delivered, the agent works, the operator's decision is needed, or a check blocks it.
 - (E) **(iterate-2026-12-29-sw-board, ADD)** Given a project set to Shipwright 2.0 whose status cannot be read, or a change the status marks as unavailable, when the Task Board is shown, then a card says why instead of the board staying empty.
 - (E) **(iterate-2026-12-29-sw-board, ADD)** Given a project on Shipwright 1.0 or with no saved choice, when the Task Board and the Campaigns lane are shown, then no status command is run for it and they behave as before.
 - (E) **(iterate-2026-12-29-sw-new-change, ADD)** Given a project set to Shipwright 2.0, when its create menu is opened, then New iterate reads New change (dialog heading too), New task is not offered, New pipeline is shown but cannot be chosen, and the plain sessions stay; a 1.0 project is unchanged.
@@ -1576,6 +1576,7 @@ write surface; gated, path-guarded, and concurrency-safe.
   fabricated zero.
 
 - (E) **(iterate-2026-12-10-sladw)** Given a run whose note about a project document was already filed by a release and only the release's own ledger line (or a leftover routing record) remains, when its Decisions view opens, then it lists that note with what it became (a rule, a check, a constitution change, or a deletion) and who answered it, says plainly that the note's own text is not shown instead of showing a made-up line, shows a note that is both waiting and already filed once, and counts a record it cannot read in the notice about records that could not be read.
+- (E) **(iterate-2026-12-30-sw-task-page, ADD)** Given a project set to Shipwright 2.0, when the card of one of its changes is opened, then the existing task page shows that change read-only with Mission and Info alone: its recorded steps, its reviews with their findings, the open question or confirmation and its delivery as the status export reports them, its text from the document command, and no start, edit, chat, terminal or files; every writing request for such a change is refused with a plain reason, and 1.0 task pages stay as they are
 
 ### FR-01.70 Leads org route
 

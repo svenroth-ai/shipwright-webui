@@ -20,6 +20,7 @@ import {
   type ArtifactDocumentResponse,
   type MissionContext,
 } from "../lib/missionContextApi";
+import type { SwRecordContext } from "../lib/swMissionRecord";
 
 /** 10 s — fast enough that Finalize lands without a manual refresh, cheap enough to poll. */
 export const MISSION_CONTEXT_POLL_MS = 10_000;
@@ -40,7 +41,8 @@ export function useMissionContext(taskId: string | null | undefined) {
     queryKey: contextKey(taskId),
     queryFn: () => fetchMissionContext(taskId as string),
     enabled: Boolean(taskId),
-    refetchInterval: MISSION_CONTEXT_POLL_MS,
+    // A Shipwright 2.0 change that is still being read answers in a few seconds: ask again soon.
+    refetchInterval: (query) => ((query.state.data as SwRecordContext | undefined)?.record?.pending ? 2_000 : MISSION_CONTEXT_POLL_MS),
     retry: false,
     staleTime: MISSION_CONTEXT_POLL_MS,
   });

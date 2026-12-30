@@ -1,0 +1,1 @@
+- **iterate-2026-12-30-sw-task-page** (2026-12-30): Data-flow — The task page of a 2.0 change reads python -m sw status <id> and the document command through a per-change cache; it writes nothing. → decision_log (ADR via Run-ID: iterate-2026-12-30-sw-task-page)

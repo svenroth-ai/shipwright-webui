@@ -31,10 +31,19 @@ export type TitleEditHandle = EditableTaskTitleHandle;
 
 export interface TitleEditProps {
   task: ExternalTask;
+  /** A Shipwright 2.0 change cannot be renamed: the title is text only. */
+  readOnly?: boolean;
 }
 
 export const TitleEdit = forwardRef<TitleEditHandle, TitleEditProps>(
-  function TitleEdit({ task }, ref) {
+  function TitleEdit({ task, readOnly }, ref) {
+    if (readOnly) {
+      return (
+        <span className="inline-flex min-w-0 items-center text-left text-lg font-semibold text-[var(--color-text)]" data-testid="task-title-display">
+          <span className="truncate" title={task.title}>{task.title}</span>
+        </span>
+      );
+    }
     return <EditableTaskTitle ref={ref} task={task} />;
   },
 );

@@ -10,6 +10,7 @@ import { BookOpen, ChevronLeft } from "lucide-react";
 import type { ExternalTask } from "../../../lib/externalApi";
 import type { MissionLiveModel } from "../../../hooks/useMissionLive";
 import type { ArtifactDescriptor } from "../../../lib/missionContextApi";
+import { isReadOnlyTask } from "../../../lib/swBoard";
 import { useStandaloneView } from "../../../lib/standaloneView";
 import { useWidthClass } from "../../../hooks/useWidthClass";
 import { ProjectChipMenu } from "../ProjectChipMenu";
@@ -37,6 +38,7 @@ export function PhoneInfoHead({ task, rail, viewing, shown, onBack }: Props) {
   const standalone = useStandaloneView();
   // A tablet in this layout shows Grade · Tests · Serves and Shiplog in its header, and no project pill: a task is moved from its menu.
   const headerHasThem = useWidthClass() !== "compact";
+  const readOnly = isReadOnlyTask(task);
   if (viewing) {
     return (
       <button type="button" className="task-viewer-back compact-tab-surface" data-testid="info-viewer-back" onClick={onBack}>
@@ -48,8 +50,8 @@ export function PhoneInfoHead({ task, rail, viewing, shown, onBack }: Props) {
   return (
     <>
       <div className="task-phone-chips compact-tab-surface">
-        {!headerHasThem && <ProjectChipMenu task={task} />}
-        {shown && <WatchedByControl key={task.taskId} taskId={task.taskId} placement="panel" />}
+        {!headerHasThem && !readOnly && <ProjectChipMenu task={task} />}
+        {shown && !readOnly && <WatchedByControl key={task.taskId} taskId={task.taskId} placement="panel" />}
       </div>
       {!headerHasThem && (
         <div className="task-phone-instruments compact-tab-surface">

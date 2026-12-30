@@ -32,6 +32,9 @@ const card = {
   readOnlyNote: "Commit the implementation",
 } as ExternalTask;
 
+/** A card that stands for the project as a whole has no task page. */
+const notice = { ...card, taskId: "sw:p1::status" } as ExternalTask;
+
 function wrap(node: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -46,30 +49,54 @@ afterEach(() => vi.restoreAllMocks());
 describe("read-only change card", () => {
   // @covers FR-01.01
   it("offers no task page, menu or button and reads no phase from its name", () => {
-    wrap(<TaskCard task={card} />);
-    const root = screen.getByTestId(`task-card-${ID}`);
+    wrap(<TaskCard task={notice} />);
+    const root = screen.getByTestId(`task-card-${notice.taskId}`);
     expect(root.querySelector("a")).toBeNull();
     expect(root.querySelector("button")).toBeNull();
-    expect(screen.queryByTestId(`task-card-phase-${ID}`)).toBeNull();
+    expect(screen.queryByTestId(`task-card-phase-${notice.taskId}`)).toBeNull();
     expect(root).toHaveAttribute("title", "Commit the implementation");
     expect(root).toHaveTextContent("matrix-names-the-test-file");
   });
 
   // @covers FR-01.01
   it("is a plain row in the list view", () => {
-    wrap(<TaskList tasks={[card]} />);
-    const row = screen.getByTestId(`task-list-row-${ID}`);
+    wrap(<TaskList tasks={[notice]} />);
+    const row = screen.getByTestId(`task-list-row-${notice.taskId}`);
     expect(row.querySelector("a")).toBeNull();
     expect(row.querySelector("button")).toBeNull();
   });
 
   // @covers FR-01.01
   it("is a plain row on a phone", () => {
-    wrap(<PhoneTaskList tasks={[card]} labels={{ backlog: "Backlog", in_progress: "In Progress", done: "Done" }} sort="updated-desc" />);
-    const row = screen.getByTestId(`task-list-row-${ID}`);
+    wrap(<PhoneTaskList tasks={[notice]} labels={{ backlog: "Backlog", in_progress: "In Progress", done: "Done" }} sort="updated-desc" />);
+    const row = screen.getByTestId(`task-list-row-${notice.taskId}`);
     expect(row.querySelector("button")).toBeNull();
     expect(row).not.toHaveAttribute("data-nav-item");
     expect(row).not.toHaveAttribute("tabindex");
+  });
+});
+
+describe("card of a 2.0 change", () => {
+  // @covers FR-01.66
+  it("leads to the task page from the board, the list and the phone list, still without a menu or button", () => {
+    wrap(<TaskCard task={card} />);
+    expect(screen.getByTestId(`task-card-link-${ID}`)).toHaveAttribute("href", `/tasks/${ID}`);
+    expect(screen.getByTestId(`task-card-${ID}`).querySelector("button")).toBeNull();
+  });
+
+  // @covers FR-01.66
+  it("is a link in the list view", () => {
+    wrap(<TaskList tasks={[card]} />);
+    const row = screen.getByTestId(`task-list-row-${ID}`);
+    expect(row.querySelector("a")).not.toBeNull();
+    expect(row.querySelector("button")).toBeNull();
+  });
+
+  // @covers FR-01.66
+  it("opens from a phone row", () => {
+    wrap(<PhoneTaskList tasks={[card]} labels={{ backlog: "Backlog", in_progress: "In Progress", done: "Done" }} sort="updated-desc" />);
+    expect(screen.getByTestId(`task-list-open-${ID}`).tagName).toBe("BUTTON");
+    expect(screen.getByTestId(`task-list-row-${ID}`)).toHaveAttribute("data-nav-item");
   });
 });
 
