@@ -129,6 +129,26 @@ test.describe("org on phone, tablet and desktop", () => {
         const context=await browser.newContext(SIZES[size]);
         const page=await context.newPage();
         await page.route("**/api/org/assistants/daemon",route=>route.fulfill({json:{status:"running"}}));
+        await page.route("**/api/org/leads/planner/observation-status", route => {
+          const scanned = { lastAttemptAt: AT, lastSuccessAt: AT, pending: 0, excluded: 0, problem: null };
+          return route.fulfill({ json: { claude: scanned, codex: scanned } });
+        });
+        await page.route("**/api/org/leads/planner/learnings/list", route => route.fulfill({ json: {
+          lines: [{ line: 1, hash: "0123456789abcdef", valid: true, folded: false,
+            text: "- 2026-12-01 [source=operator scope=lead]: Use a concise title and a clear next action. → decision_log.md D78C44D47000000000000000000000000 (learning.release)" }],
+          unfolded: 1, listHash: "0123456789abcdef", remind: false,
+        } }));
+        await page.route("**/api/org/leads/planner/learnings/reconcile", route => route.fulfill({ json: { promoted: 0, pending: 0, tooLong: 0 } }));
+        await page.route("**/api/org/leads/planner/skill/improve", route => route.fulfill({ json: {
+          skill: "planner", affected: [], suggestions: [], active: [],
+          assessment: { state: "ready", message: "This learning is ready for your review.", cached: true },
+        } }));
+        await page.route("**/api/org/leads/planner/messages", route => route.fulfill({ json: { messages: [], total: 0 } }));
+        await page.route("**/api/org/assistants/planner/communication", route => route.fulfill({ json: {
+          rev: 1, enabled: true, recipients: ["writer"], people: [{ id: "writer", name: "Content writer" }],
+        } }));
+        await page.route("**/api/org/skill-creator", route => route.request().postDataJSON().action === "listDrafts"
+          ? route.fulfill({ json: { drafts: [], sourceDrafts: true } }) : route.fulfill({ json: { revision: 0, messages: [], ready: false, costUsd: null } }));
         await page.route("**/api/org/leads/planner/skill-overview",route=>route.fulfill({json:{
           skill:"planner",baseline:"present",capabilitiesExcerpt:false,
           intent:{purpose:"Prepare clear release notes for the studio.",source:"written",confirmed:true,
