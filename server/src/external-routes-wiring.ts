@@ -141,6 +141,7 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     codexWatcher,
     getCodexIntegrationMode,
     getCodextenderPort,
+    primeOnStart: true,
     // WU 12: "already answered in the terminal" is read from the watched session's own task row and transcript.
     watchedSessions: { task: (id) => sdkSessionsStore.get(id), transcriptPath: async (uuid) => (await sessionWatcher.findByUuid(uuid))?.path ?? null },
     // WU 4A1 — also installs the pty create gate on the real ptyManager (assistant-start/wiring.ts).

@@ -17,6 +17,9 @@
  * named state with their data intact — none of them ever looks like "nothing
  * due". `sourceRoot` / `reminderStore` (local paths) are dropped from every
  * response. All text fields are untrusted: the client must escape them.
+ *
+ * `due` answers come from `core/reminder-due-cache.ts`: the last result at
+ * once, refreshed in the background, dropped after every WebUI write.
  */
 
 import { Hono } from "hono";
@@ -28,6 +31,7 @@ import {
   type ReminderDueResult,
   type ReminderWriteResult,
 } from "../core/reminder-cli-runner.js";
+import { createReminderDueCache, SWEEP_EVERY_MS } from "../core/reminder-due-cache.js";
 import type { ReminderDueItem } from "../core/reminder-contract.js";
 import { parseAddBody, parseReminderId, parseSnoozeBody } from "../core/reminder-validation.js";
 
@@ -47,6 +51,10 @@ export interface ReminderRoutesDeps {
   /** Test seams; default to the real CLI bridge. */
   runReminderDue?: typeof runReminderDue;
   runReminderWrite?: typeof runReminderWrite;
+  /** Applied to each cached answer on its way out (the 2.0 triage filter): never cached itself. */
+  viewDue?: (read: (projectPath: string) => Promise<ReminderDueResult>) => (projectPath: string) => Promise<ReminderDueResult>;
+  /** Production only: read every project at start and keep the answers current while nobody asks. */
+  keepWarm?: boolean;
 }
 
 /** At most this many CLI children at once, across all requests. */
@@ -101,7 +109,7 @@ function writeResponse(result: ReminderWriteResult, id: string): { status: 200 |
 
 export function createReminderRoutes(deps: ReminderRoutesDeps): Hono {
   const app = new Hono();
-  const readDue = deps.runReminderDue ?? runReminderDue;
+  const runDue = deps.runReminderDue ?? runReminderDue;
   const write = deps.runReminderWrite ?? runReminderWrite;
 
   // Process-wide cap on concurrent CLI children (every route, every request), a FIFO queue beyond it.
@@ -118,6 +126,14 @@ export function createReminderRoutes(deps: ReminderRoutesDeps): Hono {
     }
   }
 
+  const due = createReminderDueCache({ read: (p) => limited(() => runDue(p)) });
+  const readDue = deps.viewDue ? deps.viewDue(due.read) : due.read;
+  if (deps.keepWarm) {
+    const paths = () => deps.projects.getAll().filter((p) => !p.synthesized).map((p) => p.path);
+    setImmediate(() => due.prime(paths()));
+    setInterval(() => void due.sweep(), SWEEP_EVERY_MS).unref();
+  }
+
   // A cross-site page can fire a simple GET (CORS only hides the answer, the handler still runs).
   app.use("/api/reminders/*", async (c, next) => {
     if (c.req.method === "GET" && c.req.header("sec-fetch-site") === "cross-site") return c.json({ error: "cross_site_refused" }, 403);
@@ -128,7 +144,7 @@ export function createReminderRoutes(deps: ReminderRoutesDeps): Hono {
     const projects = deps.projects.getAll().filter((p) => !p.synthesized);
     const results = await Promise.all(projects.map(async (p) => {
       try {
-        return await limited(() => readDue(p.path));
+        return await readDue(p.path);
       } catch {
         return { kind: "failed", reason: "The reminder check failed unexpectedly." } as ReminderDueResult;
       }
@@ -151,18 +167,14 @@ export function createReminderRoutes(deps: ReminderRoutesDeps): Hono {
     });
   }
 
-  // One all-projects read at a time: concurrent callers (tabs, a timer) share the in-flight run.
-  let inflightAll: Promise<Record<string, unknown>[]> | null = null;
-  app.get("/api/reminders/due", async (c) => {
-    inflightAll ??= readAll().finally(() => { inflightAll = null; });
-    return c.json({ projects: await inflightAll });
-  });
+  // Concurrent callers (tabs, a timer) share each project's in-flight run, in the cache.
+  app.get("/api/reminders/due", async (c) => c.json({ projects: await readAll() }));
 
   app.get("/api/reminders/:projectId/due", async (c) => {
     const project = deps.projects.getById(c.req.param("projectId"));
     if (!project || project.synthesized) return c.json({ error: "project_not_found" }, 404);
     try {
-      const { status, body } = dueResponse(await limited(() => readDue(project.path)));
+      const { status, body } = dueResponse(await readDue(project.path));
       return c.json({ projectId: project.id, ...body }, status);
     } catch {
       return c.json({ projectId: project.id, state: "failed", reason: "The reminder check failed unexpectedly." }, 502);
@@ -193,6 +205,9 @@ export function createReminderRoutes(deps: ReminderRoutesDeps): Hono {
       return c.json(body, status);
     } catch {
       return c.json({ error: "failed", reason: "The reminder engine failed unexpectedly." }, 502);
+    } finally {
+      // After the write, whatever its outcome (a timed-out one may have been applied).
+      due.invalidate(project.path);
     }
   }
 

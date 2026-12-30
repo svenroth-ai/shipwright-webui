@@ -20,12 +20,8 @@ import {
   type ExternalTask,
 } from "../../core/sdk-sessions-store.js";
 
-import {
-  inboxDeriveCache,
-  inboxNegativeCache,
-  NEGATIVE_RESULT_TTL_MS,
-  type InboxDeriveCacheEntry,
-} from "./_cache.js";
+import { locationIndexFor } from "../tasks/_location-index.js";
+import { inboxDeriveCache, type InboxDeriveCacheEntry } from "./_cache.js";
 
 export type { AggregatedEntry } from "./_types.js";
 import type { AggregatedEntry } from "./_types.js";
@@ -45,11 +41,16 @@ export async function deriveInboxFromJsonl(args: {
   const out: AggregatedEntry[] = [];
   let storeDirty = false;
 
-  for (const task of store.list()) {
-    // Skip tasks the user has explicitly closed or whose session is
-    // unrecoverable — they cannot grow new pending interactions.
-    if (task.state === "done" || task.state === "launch_failed") continue;
+  // Skip tasks the user has explicitly closed or whose session is
+  // unrecoverable — they cannot grow new pending interactions.
+  const open = store.list().filter((t) => t.state !== "done" && t.state !== "launch_failed");
+  // Where their files are, from the shared index (one background walk, not one per task).
+  const locations = await locationIndexFor(watcher).locate(
+    open.map((t) => t.sessionUuid),
+    open.filter((t) => t.state !== "draft").map((t) => t.sessionUuid), // a draft has no file yet
+  );
 
+  for (const task of open) {
     const dismissedKey = task.inbox.dismissedToolUseIds
       .slice()
       .sort()
@@ -64,17 +65,9 @@ export async function deriveInboxFromJsonl(args: {
     }
 
     // Cold path — either no cache entry, or the cached mtime is stale,
-    // or the cached file is gone. Do the full scan.
-    const negUntil = inboxNegativeCache.get(task.sessionUuid);
-    const nowMs = Date.now();
-    if (negUntil !== undefined && negUntil > nowMs) continue;
-
-    const loc = await watcher.findByUuid(task.sessionUuid);
-    if (!loc) {
-      inboxNegativeCache.set(task.sessionUuid, nowMs + NEGATIVE_RESULT_TTL_MS);
-      continue;
-    }
-    inboxNegativeCache.delete(task.sessionUuid);
+    // or the cached file is gone.
+    const loc = locations.get(task.sessionUuid.toLowerCase());
+    if (!loc) continue;
 
     // Cold / stale — re-read + re-derive.
     let content = "";

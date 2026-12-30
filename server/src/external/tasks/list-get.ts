@@ -20,6 +20,8 @@ import {
   withLiveJsonlMtime,
   withLiveSession,
 } from "../_shared/helpers.js";
+import { sendListJson } from "./_list-response.js";
+import { locationIndexFor } from "./_location-index.js";
 
 export function registerTasksListGet(
   app: Hono,
@@ -33,6 +35,7 @@ export function registerTasksListGet(
   },
 ): void {
   const { store, watcher, ptyManager } = deps;
+  const locations = locationIndexFor(watcher);
 
   app.get("/api/external/tasks", async (c) => {
     // Section 02 — optional ?projectId=<id> filter. Unvalidated on read
@@ -43,7 +46,7 @@ export function registerTasksListGet(
     // for them (`?changes=only`), so every other consumer is unaffected.
     if (c.req.query("changes") === "only") {
       const projects = (deps.listProjects?.() ?? []).filter((p) => !filter || p.id === filter);
-      return c.json({ tasks: swCardsFor(projects, deps.swReader ?? getSharedSwStatusReader()) });
+      return sendListJson(c, { tasks: swCardsFor(projects, deps.swReader ?? getSharedSwStatusReader()) });
     }
     // iterate-2026-08-16-v1-lead-fields-tag-filter — optional exact-match
     // ?tag=<value> filter (leadwright triage-v1-v4a.md FR-04.09: a cheap
@@ -54,8 +57,7 @@ export function registerTasksListGet(
     // TOCTOU race — duplicate-prevention across concurrent daemon writers
     // is the CALLER's responsibility, not this filter's. c.req.query()
     // takes only the FIRST value on a repeated param, matching ?projectId=.
-    // Applied BEFORE findManyByUuid so the per-session filesystem walk sees
-    // only the matched tasks.
+    // Applied BEFORE the location lookup so it only asks for matched tasks.
     const tagFilter = c.req.query("tag");
     // wake-session WU 4 (FR-01.78): wake tasks are internal. No list shows them unless the caller asks for them by
     // `?kind=wake` (the assistant page's Doing now); one rule here, so no future list consumer has to repeat it.
@@ -64,8 +66,9 @@ export function registerTasksListGet(
     const all = store.list().filter((t) => (t.leadTaskKind === "wake") === wakeOnly && !(wakeOnly && t.state === "done"));
     let filtered = filter ? all.filter((t) => t.projectId === filter) : all;
     if (tagFilter) filtered = filtered.filter((t) => t.tags?.includes(tagFilter));
-    const locs = await watcher.findManyByUuid(
-      new Set(filtered.map((t) => t.sessionUuid.toLowerCase())),
+    const locs = await locations.locate(
+      filtered.map((t) => t.sessionUuid),
+      filtered.filter((t) => (t.state !== "done" && t.state !== "draft") || ptyManager.get(t.taskId) !== undefined).map((t) => t.sessionUuid),
     );
     const tasks = filtered.map((t) =>
       withLiveJsonlMtime(
@@ -73,7 +76,7 @@ export function registerTasksListGet(
         locs.get(t.sessionUuid.toLowerCase())?.mtimeMs,
       ),
     );
-    return c.json({ tasks });
+    return sendListJson(c, { tasks });
   });
 
   app.get("/api/external/tasks/:id", async (c) => {
