@@ -183,7 +183,7 @@ function wireOperatorRoutes(deps: ExternalRoutesWiringDeps, policy: TrustedOrigi
   if (policy.mode === "any") {
     // Open profile: every Origin is trusted, so the operator guard reduces to
     // "Sec-Fetch-Site: same-origin and an Origin" (plain http is refused, WU 4A3). Say so once at startup (the only such line).
-    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, liveness, fold, approve, decline, confirm, trust, watch, wizard, edit, skill write, restore) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
+    console.warn(`[operator-routes] ${policy.describe()}: operator routes (start, liveness, fold, approve, decline, confirm, trust, watch, wizard, edit, skill write, restore, and Shipwright 2.0 new change, answer, resume, stop) accept any browser Origin that comes with Sec-Fetch-Site: same-origin; plain http is refused`);
   }
   const learningDeps = { leadsRoot: config.leadsRoot, honoHost, leadwrightCheckoutRoot: config.leadwrightCheckoutRoot, operatorGuard };
   registerLearningFoldRoute(start.router, learningDeps);

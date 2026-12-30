@@ -26,13 +26,12 @@ import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import {
   normalizeDescription,
   normalizePoFeedback,
-  normalizeStringArray,
   normalizeTitle,
   validateProjectIdOrError,
   withLiveSession,
 } from "../_shared/helpers.js";
 import { validatePhaseForProject } from "./_phase-helpers.js";
-import { swBoardRefusalFor } from "../../core/sw-draft.js";
+import { patchBoardFields } from "./_patch-board-fields.js";
 import { isTaskStateId } from "../../core/task-states.js";
 
 const PATCHABLE = [
@@ -141,84 +140,8 @@ export function registerTasksPatch(
       }
     }
 
-    if ("priority" in body) {
-      const p = body.priority;
-      if (p === "" || p === null) {
-        patch.priority = undefined;
-      } else if (p === "P0" || p === "P1" || p === "P2" || p === "P3") {
-        patch.priority = p;
-      } else {
-        return c.json(
-          {
-            error: "invalid_priority",
-            detail: "priority must be P0–P3 or empty",
-          },
-          400,
-        );
-      }
-    }
-
-    if ("complexityHint" in body) {
-      const ch = body.complexityHint;
-      if (ch === "" || ch === null) {
-        patch.complexityHint = undefined;
-      } else if (ch === "small" || ch === "medium" || ch === "large") {
-        patch.complexityHint = ch;
-      } else {
-        return c.json(
-          {
-            error: "invalid_complexity_hint",
-            detail:
-              "complexityHint must be small | medium | large or empty",
-          },
-          400,
-        );
-      }
-    }
-
-    if ("domain" in body) {
-      const d = body.domain;
-      if (d === "" || d === null) {
-        patch.domain = undefined;
-      } else if (typeof d === "string") {
-        const trimmed = d.trim();
-        patch.domain = trimmed.length > 0 ? trimmed : undefined;
-      } else {
-        return c.json(
-          { error: "invalid_domain", detail: "domain must be a string" },
-          400,
-        );
-      }
-    }
-
-    const tooLarge = swBoardRefusalFor(getProjectById?.(patch.projectId ?? task.projectId), body);
-    if (tooLarge) return c.json({ error: tooLarge, detail: tooLarge }, 400);
-
-    if ("tags" in body) {
-      if (!Array.isArray(body.tags)) {
-        return c.json(
-          { error: "invalid_tags", detail: "tags must be an array of strings" },
-          400,
-        );
-      }
-      patch.tags = normalizeStringArray(body.tags);
-    }
-
-    if ("blockedBy" in body) {
-      if (!Array.isArray(body.blockedBy)) {
-        return c.json(
-          {
-            error: "invalid_blocked_by",
-            detail: "blockedBy must be an array of strings",
-          },
-          400,
-        );
-      }
-      // Dedup + drop empties + drop self-reference (external review #7).
-      patch.blockedBy = normalizeStringArray(body.blockedBy).filter(
-        (id) => id !== task.taskId,
-      );
-    }
+    const refused = patchBoardFields(body, task, patch, getProjectById);
+    if (refused) return c.json(refused, 400);
 
     if ("taskStateId" in body) {
       const ts = body.taskStateId;

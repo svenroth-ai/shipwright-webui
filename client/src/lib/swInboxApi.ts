@@ -3,6 +3,8 @@
  * through `sw` (server `external/inbox/_sw-answer.ts`). Resume is the task
  * page's Resume: the same route clears the stop and starts the run.
  */
+import { swRefusalWords } from "./swRefusal";
+
 export type SwInboxAction =
   | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
   | { type: "answer"; decisionId: string; question: string }
@@ -45,7 +47,7 @@ export async function sendSwAnswer(projectId: string, changeId: string, answer: 
     return typeof done?.notice === "string" ? done.notice : undefined;
   }
   const body = (await r.json().catch(() => null)) as { error?: unknown; reason?: unknown; recorded?: unknown; outcomeUnknown?: unknown } | null;
-  const reason = [body?.error, body?.reason].filter((v) => typeof v === "string").join(": ");
+  const reason = swRefusalWords(body?.error, body?.reason) ?? [body?.error, body?.reason].filter((v) => typeof v === "string").join(": ");
   const code = typeof body?.error === "string" ? body.error : "";
   throw new SwAnswerError(reason || `HTTP ${r.status}`, r.status, body?.recorded === true, body?.outcomeUnknown === true, code);
 }

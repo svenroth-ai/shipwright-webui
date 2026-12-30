@@ -8,10 +8,11 @@
 
 import { swCleanText } from "./sw-last-run.js";
 import type { ArtifactDescriptor, MissionContext } from "./mission-context/types.js";
-import type { SwChangeDetail, SwChangeSnapshot, SwStep } from "./sw-change-reader.js";
+import type { SwChangeDetail, SwChangeSnapshot } from "./sw-change-reader.js";
+import { stepCards, swStage } from "./sw-mission-steps.js";
 import { swReviewRows, text } from "./sw-review-rows.js";
 
-export { swReviewRows };
+export { swReviewRows, swStage };
 
 export const SW_SPEC_DOCUMENT_ID = "sw-spec";
 export const SW_READING = "Reading the Shipwright 2.0 change…";
@@ -37,92 +38,6 @@ export interface SwMissionRecord {
 }
 
 export type SwMissionContext = MissionContext & { record: SwMissionRecord };
-
-const words = (v: string): string => {
-  const plain = v.replace(/[-_]+/g, " ").trim();
-  return plain.charAt(0).toUpperCase() + plain.slice(1);
-};
-
-const STAGES: Record<string, SwStage> = {
-  start: "Analyze",
-  plan: "Spec",
-  clarify: "Spec",
-  decide: "Spec",
-  "review-plan": "Spec",
-  "review-plan-cross": "Spec",
-  "review-architecture": "Spec",
-  "test-first": "Build",
-  implement: "Build",
-  fix: "Build",
-  test: "Test",
-  equivalence: "Test",
-  check: "Test",
-  "review-code": "Finalize",
-  "review-cross": "Finalize",
-  "review-doubt": "Finalize",
-  "review-approval": "Finalize",
-  finalize: "Finalize",
-  sync: "Finalize",
-  deliver: "Merge",
-};
-
-/** The next step says where the change stands; a stop says only that it waits, so the last step answers. */
-export function swStage(change: SwChangeDetail): SwStage | null {
-  if (change.delivery?.status === "delivered") return "Merge";
-  const next = STAGES[text(change.next_step)];
-  if (next) return next;
-  for (const step of [...(change.steps ?? [])].reverse()) {
-    const stage = STAGES[text(step.step)];
-    if (stage) return stage;
-  }
-  return null;
-}
-
-function findingTexts(value: unknown): string[] {
-  const list = Array.isArray(value) ? value : [value];
-  return list.map((f) => text(typeof f === "string" ? f : (f as { text?: unknown } | null)?.text)).filter(Boolean);
-}
-
-function stepCard(step: SwStep): SwFeedCard {
-  const name = text(step.step);
-  // A review records its verdict beside the plain result.
-  const word = text(step.verdict) || text(step.result);
-  const kind: SwFeedCard["kind"] = name.startsWith("review")
-    ? "review"
-    : name === "test" || name === "test-first"
-      ? "test"
-      : name === "start" || name === "plan" || name === "decide"
-        ? "spec"
-        : name === "implement" || name === "fix"
-          ? "implement"
-          : "note";
-  const why = [text(step.reason), ...findingTexts(step.finding), ...findingTexts(step.findings), text(step.model)].filter(Boolean);
-  // A red first test is the expected result, so it carries no pass or fail mark.
-  const status =
-    kind === "test" && name === "test" ? (word === "verified" ? "ok" : word === "failed" ? "err" : undefined) : undefined;
-  return {
-    kind,
-    text: word ? `${words(name)}: ${word}` : words(name),
-    commands: [],
-    ...(step.time ? { timestamp: step.time } : {}),
-    ...(why.length ? { explanation: [...new Set(why)].join("\n\n") } : {}),
-    ...(status ? { status } : {}),
-  };
-}
-
-/** The same step with the same outcome right after itself is shown once, with its count. */
-function stepCards(steps: SwStep[]): SwFeedCard[] {
-  const out: Array<SwFeedCard & { count: number; label: string }> = [];
-  for (const step of steps) {
-    const card = stepCard(step);
-    const last = out.at(-1);
-    if (last && last.label === card.text && last.explanation === card.explanation) {
-      last.count += 1;
-      last.text = `${last.label} (${last.count} times)`;
-    } else out.push({ ...card, count: 1, label: card.text });
-  }
-  return out.map(({ count: _count, label: _label, ...card }) => card);
-}
 
 function requirementIds(change: SwChangeDetail): string[] {
   const observed = Array.isArray(change.observed_impact) ? change.observed_impact : [];
