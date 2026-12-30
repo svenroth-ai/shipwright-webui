@@ -1,0 +1,1 @@
+- Shipwright 2.0: the task page of a change offers "Stop run" while a run works on it. The current step finishes, then the change holds; no process is ended. An idle change waiting at its first question no longer shows "waiting" beside Resume.

@@ -23,6 +23,11 @@ export function swResumable(task: ExternalTask): boolean {
   return (task as ExternalTask & { swResume?: boolean }).swResume === true;
 }
 
+/** A run works on the change, so "Stop run" is offered (`swStop`, its task page only). */
+export function swStoppable(task: ExternalTask): boolean {
+  return (task as ExternalTask & { swStop?: boolean }).swStop === true;
+}
+
 export function isReadOnlyTask(task: ExternalTask): boolean {
   return (task as ExternalTask & MaybeReadOnly).readOnly === true;
 }

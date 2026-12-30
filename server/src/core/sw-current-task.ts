@@ -8,8 +8,8 @@ import { swWhyNotResumable } from "./sw-continue.js";
 import { checkSwStatus, SW_STATUS_SCHEMA_VERSION } from "./sw-status-parse.js";
 import type { ExternalRouteProjectView } from "../external/_shared/helpers.js";
 
-/** `swResume`: the page offers Resume. `swPending`: the change is not read yet; ask again soon. */
-export type SwPageTask = SwTaskCard & { swResume?: boolean; swPending?: boolean };
+/** `swResume`/`swStop`: the page offers Resume or "Stop run". `swPending`: the change is not read yet; ask again soon. */
+export type SwPageTask = SwTaskCard & { swResume?: boolean; swStop?: boolean; swPending?: boolean };
 
 export function swCurrentTask(
   bound: { project: ExternalRouteProjectView; task: SwTaskCard },
@@ -22,7 +22,9 @@ export function swCurrentTask(
     const status = checkSwStatus({ schema_version: SW_STATUS_SCHEMA_VERSION, changes: [change] });
     const project = { ...bound.project, path: bound.project.path ?? "" };
     const card = swTaskCards(project, { status, error: null }).find((c) => c.taskId === bound.task.taskId);
-    return card ? { ...card, swResume: change.run_active === false && swWhyNotResumable(change) === null } : bound.task;
+    if (!card) return bound.task;
+    const swStop = change.run_active === true && change.next_step !== "stop" && change.delivery?.status !== "delivered";
+    return { ...card, swResume: change.run_active === false && swWhyNotResumable(change) === null, swStop };
   } catch {
     return bound.task; // not in the board's shape: keep what the board shows
   }
