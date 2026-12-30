@@ -255,7 +255,9 @@ export function buildSwMissionContext(
   if (lastReview && reviews.length) lastReview.artifact = "review";
   if (snapshot.error) cards.push({ kind: "note", text: `The last read failed: ${snapshot.error}`, commands: [] });
   // A recorded stop already names its reason above; the run that ended on it would name it again.
-  const repeated = change.next_step === "stop" && lastRun === `The last run stopped: ${swCleanText(text(change.reason))}`;
+  // The run's report may add the operator's cause behind "; ", which the recorded stop step shows too.
+  const reported = `The last run stopped: ${swCleanText(text(change.reason))}`;
+  const repeated = change.next_step === "stop" && (lastRun === reported || lastRun?.startsWith(`${reported}; `));
   if (lastRun && !repeated) cards.push({ kind: "note", text: lastRun, commands: [] });
   const start = change.steps?.find((s) => s.time)?.time;
 
