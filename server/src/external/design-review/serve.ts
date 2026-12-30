@@ -28,7 +28,7 @@
  * and on the WebUI's own origin it could POST the operator routes (approve an
  * item, confirm an output, set trust) with a genuine `Sec-Fetch-Site:
  * same-origin` and the own Origin. So EVERY response here carries
- * `Content-Security-Policy: sandbox allow-scripts allow-modals` (no
+ * `Content-Security-Policy: sandbox allow-scripts allow-modals; ...` (core/app-csp.ts; no
  * `allow-same-origin`): the browser gives the document an opaque origin
  * ("null") however it is opened (in the overlay, nested in the viewer, or
  * navigated to directly), its requests carry `Origin: null` and the operator
@@ -50,6 +50,7 @@ import path from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
+import { DESIGN_PAGE_CSP } from "../../core/app-csp.js";
 
 export interface DesignServeDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
@@ -80,7 +81,7 @@ const SERVE_MIME: Readonly<Record<string, string>> = Object.freeze({
 });
 
 /** Every served document runs in an opaque origin (see the header): scripts and alert/confirm only. */
-export const DESIGN_SANDBOX_CSP = "sandbox allow-scripts allow-modals";
+export const DESIGN_SANDBOX_CSP = DESIGN_PAGE_CSP;
 
 /** The bridge injected into `index.html` (and nothing else). Overrides the File
  *  System Access save path so the viewer's existing `exportFeedback()` posts its
