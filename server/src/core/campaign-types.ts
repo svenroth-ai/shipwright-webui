@@ -134,6 +134,10 @@ export interface Campaign {
    * on the same campaign. Optional for deploy-skew safety. See `core/campaign-loop-state.ts`.
    */
   attachedRun?: boolean;
+  /** 2.0 only: a `sw campaign` run may be started now. */
+  swStartable?: boolean;
+  /** 2.0 only: why it cannot be told whether one is working. */
+  swNote?: string;
   /** Reconstructed purely from tracked events.jsonl when the campaign dir is absent (a clone): completed subs only, total==done, specPath null. Set by `core/campaign-events.ts`. */
   derivedFromEvents?: boolean;
   /** Events-only campaign without a new completion for `EVENTS_ONLY_QUIET_MS`. */

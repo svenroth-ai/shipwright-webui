@@ -97,9 +97,9 @@ describe("what the manager writes", () => {
     await s.say();
     s.h.children[0]!.line(initLine());
     s.h.children[0]!.emitExit(1);
-    expect(Object.keys(await s.stored())).toEqual(["t1"]);
-    await new Promise((r) => setTimeout(r, 80));
-    expect(await s.stored()).toEqual({});
+    // Read from memory, before any timer can run: reading the file takes longer than the grace on a loaded host.
+    expect(Object.keys(s.record.snapshot().chats)).toEqual(["t1"]);
+    await vi.waitFor(async () => expect(await s.stored()).toEqual({}));
   });
 
   it("keeps the entry when the server shuts down, also for exits seen during the shutdown", async () => { // @covers FR-01.86

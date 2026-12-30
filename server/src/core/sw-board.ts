@@ -14,6 +14,7 @@
 
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import type { Campaign, CampaignStep, CampaignStepStatus } from "./campaign-types.js";
+import { swCampaignRun } from "./sw-campaign.js";
 import { hasSwEntry, shipwrightVersionOf } from "./shipwright-version.js";
 import { getSharedSwBoardStore, type SwBoardStore } from "./sw-board-store.js";
 import type { SwCampaign, SwCampaignMember, SwChange, SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
@@ -235,6 +236,7 @@ function campaignView(campaign: SwCampaign, changes: Map<string, ExportedChange>
     total: steps.length,
     nextPending: next ? { id: next.id, specPath: null } : null,
     readOnly: true,
+    ...swCampaignRun(campaign),
   };
 }
 

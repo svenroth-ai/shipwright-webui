@@ -105,6 +105,10 @@ export interface Campaign {
   /** A Shipwright 2.0 campaign: shown, but the WebUI starts and launches
    *  nothing for it. */
   readOnly?: boolean;
+  /** 2.0 only: a `sw campaign` run may be started now. */
+  swStartable?: boolean;
+  /** 2.0 only: why it cannot be told whether one is working. */
+  swNote?: string;
 }
 
 export async function listCampaigns(projectId: string): Promise<Campaign[]> {
