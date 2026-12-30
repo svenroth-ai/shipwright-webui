@@ -3,7 +3,7 @@
  * (FR-01.71): two columns where there is room, and the settings as hairline
  * rows with label, value and Edit; a phone shows each row as one column.
  */
-.assistant-columns { container-type: inline-size; }
+.assistant-columns { container-type: inline-size; container-name: assistant-columns; }
 .assistant-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 .assistant-col { container-type: inline-size; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 /* Keep both forms mounted through rotation. Job and settings lead the phone layout. */
@@ -195,7 +195,7 @@ html[data-width=compact] .assistant-page .assistant-profile-chat { width:44px; m
 .assistant-profile-section .assistant-task-row small { flex:none; }
 .assistant-profile-section .org-panel-h:has(.assistant-summary-link) .org-panel-sub { margin-inline-start:auto; }
 
-@container (max-width: 55.99rem) {
+@container assistant-columns (max-width: 55.99rem) {
   .assistant-section-body .assistant-col { display:contents; }
   .assistant-section-body [data-testid="assistant-current-tasks"] { order:-2; }
   .assistant-section-body [data-testid="assistant-waiting"] { order:-1; }

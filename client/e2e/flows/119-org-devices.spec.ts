@@ -154,6 +154,11 @@ test.describe("org on phone, tablet and desktop", () => {
         await expect(current.getByText("Assigned · 1")).toBeVisible();
         await expect(page.getByTestId("assistant-job-summary")).toContainText("Prepare clear release notes for the studio.");
         await expect(page.getByTestId("assistant-recent-chats")).toContainText("Release note review");
+        if (size !== "1440") {
+          const attention = await page.getByTestId("assistant-waiting").boundingBox();
+          const job = await page.getByTestId("assistant-job-summary").boundingBox();
+          expect(attention!.y).toBeLessThan(job!.y);
+        }
         await page.screenshot({path:info.outputPath(size + "-overview.png")});
         await page.getByRole("radio",{name:"Learning",exact:true}).click();
         await expect(page.getByTestId("assistant-learned")).toBeVisible();
