@@ -44,9 +44,10 @@ export function readSwSnapshot(
   project: SwProject,
   reader: SwStatusReader,
   hasEntry: (projectPath: string) => boolean = hasSwEntry,
+  board = false,
 ): SwSnapshot {
   if (!hasEntry(project.path)) return { status: null, error: SW_MISSING_REASON };
-  return reader.read(project.path);
+  return reader.read(project.path, board);
 }
 
 interface CardInput {
@@ -175,7 +176,7 @@ function campaignView(campaign: SwCampaign): Campaign & { readOnly: true } {
 export function swCardsFor(projects: SwProject[], reader: SwStatusReader): SwTaskCard[] {
   return projects.filter(isSwProject).flatMap((project) => {
     try {
-      return swTaskCards(project, readSwSnapshot(project, reader));
+      return swTaskCards(project, readSwSnapshot(project, reader, hasSwEntry, true));
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       return [noticeCard(project, "status", `Shipwright 2.0 status could not be shown: ${reason}`, true)];

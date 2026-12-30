@@ -52,20 +52,20 @@ describe("status reader cache", () => {
   it("never waits, reads once at a time and keeps the last result when a later read fails", async () => {
     let time = 1000;
     const run = vi.fn().mockResolvedValueOnce(OK).mockRejectedValue(new Error("boom"));
-    const reader = createSwStatusReader({ run, now: () => time, ttlMs: 500 });
-    expect(reader.read("/p")).toEqual({ status: null, error: null });
-    reader.read("/p");
+    const reader = createSwStatusReader({ run, now: () => time, pauseMs: 500 });
+    expect(reader.read("/p", true)).toEqual({ status: null, error: null });
+    reader.read("/p", true);
     await flush();
     expect(run).toHaveBeenCalledTimes(1);
-    expect(reader.read("/p").status?.schema_version).toBe(1);
+    expect(reader.read("/p", true).status?.schema_version).toBe(1);
     time += 499;
-    reader.read("/p");
+    reader.read("/p", true);
     await flush();
     expect(run).toHaveBeenCalledTimes(1);
     time += 1;
-    reader.read("/p");
+    reader.read("/p", true);
     await flush();
-    const after = reader.read("/p");
+    const after = reader.read("/p", true);
     expect(after.error).toBe("boom");
     expect(after.status?.changes.length).toBeGreaterThan(0);
   });
@@ -75,7 +75,7 @@ describe("status reader cache", () => {
     let time = 0;
     let release: (v: string) => void = () => {};
     const run = vi.fn((_cwd: string) => new Promise<string>((resolve) => (release = resolve)));
-    const reader = createSwStatusReader({ run, now: () => time, ttlMs: 10 });
+    const reader = createSwStatusReader({ run, now: () => time, pauseMs: 10 });
     reader.read("/a");
     reader.read("/b");
     await flush();
@@ -84,8 +84,10 @@ describe("status reader cache", () => {
     release(OK);
     await flush();
     expect(run.mock.calls.map((c) => c[0])).toEqual(["/a", "/b"]);
-    time = 3999;
-    reader.read("/a");
+    release(OK);
+    await flush();
+    time = 1999; // /a took a second, so it pauses a second, not only the 10 ms floor
+    reader.read("/a", true);
     await flush();
     expect(run).toHaveBeenCalledTimes(2);
   });
@@ -106,5 +108,69 @@ describe("status reader cache", () => {
     reader.read("/b");
     await flush();
     expect(run.mock.calls.map((x) => x[0])).toEqual(["/a", "/b"]);
+  });
+});
+
+describe("status reader pause and priming", () => {
+  // @covers FR-01.01
+  it("for the board, pauses 10 seconds after a quick read and as long as a slow one", async () => {
+    for (const [took, pause] of [[2_000, 10_000], [19_000, 19_000]]) {
+      let time = 100_000;
+      const run = vi.fn(async () => {
+        time += took;
+        return OK;
+      });
+      const reader = createSwStatusReader({ run, now: () => time });
+      reader.read("/p");
+      await flush();
+      time += pause - 1;
+      reader.read("/p", true);
+      await flush();
+      expect(run).toHaveBeenCalledTimes(1);
+      time += 1;
+      reader.read("/p"); // not the board: the longer pause still runs
+      await flush();
+      expect(run).toHaveBeenCalledTimes(1);
+      reader.read("/p", true);
+      await flush();
+      expect(run).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  // @covers FR-01.01
+  it("reads a primed project without a reader, after any wait, unless it is no longer wanted", async () => {
+    let time = 0;
+    let release: (v: string) => void = () => {};
+    const run = vi.fn((_cwd: string) => new Promise<string>((resolve) => (release = resolve)));
+    const reader = createSwStatusReader({ run, now: () => time });
+    reader.prime("/a", () => true);
+    reader.prime("/b", () => true);
+    reader.prime("/gone", () => false);
+    await flush();
+    time += 120_000;
+    release(OK);
+    await flush();
+    release(OK);
+    await flush();
+    expect(run.mock.calls.map((c) => c[0])).toEqual(["/a", "/b"]);
+    expect(reader.read("/a").status?.schema_version).toBe(1);
+  });
+
+  // @covers FR-01.01
+  it("does not run a queued read of a forgotten project, and keeps one primed while queued", async () => {
+    let time = 0;
+    let release: (v: string) => void = () => {};
+    const run = vi.fn((_cwd: string) => new Promise<string>((resolve) => (release = resolve)));
+    const reader = createSwStatusReader({ run, now: () => time });
+    reader.read("/a");
+    reader.read("/left");
+    reader.read("/saved");
+    reader.prime("/saved", () => true);
+    reader.forget("/left");
+    await flush();
+    time = 40_000;
+    release(OK);
+    await flush();
+    expect(run.mock.calls.map((c) => c[0])).toEqual(["/a", "/saved"]);
   });
 });

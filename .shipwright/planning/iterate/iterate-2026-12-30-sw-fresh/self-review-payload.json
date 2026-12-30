@@ -1,0 +1,44 @@
+{
+ "items": [
+  {
+   "name": "Spec compliance",
+   "verdict": "pass",
+   "note": "the criterion is met"
+  },
+  {
+   "name": "Error handling",
+   "verdict": "pass",
+   "note": "a throwing predicate cannot stall the queue"
+  },
+  {
+   "name": "Security basics",
+   "verdict": "pass",
+   "note": "queued reads of projects that left 2.0 are dropped"
+  },
+  {
+   "name": "Test quality",
+   "verdict": "pass",
+   "note": "reader, route and hook tests"
+  },
+  {
+   "name": "Performance basics",
+   "verdict": "pass",
+   "note": "short pause only where the board is shown"
+  },
+  {
+   "name": "Naming and structure",
+   "verdict": "pass",
+   "note": "priming in its own module"
+  },
+  {
+   "name": "Affected boundaries",
+   "verdict": "pass",
+   "note": "board, inbox and triage reads follow the pause rules"
+  },
+  {
+   "name": "Unfinished work",
+   "verdict": "pass",
+   "note": "none"
+  }
+ ]
+}

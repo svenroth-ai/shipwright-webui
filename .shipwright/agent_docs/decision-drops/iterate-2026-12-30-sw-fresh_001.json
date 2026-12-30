@@ -1,0 +1,16 @@
+{
+  "run_id": "iterate-2026-12-30-sw-fresh",
+  "date": "2026-12-30",
+  "section": "Iterate - change: fresher 2.0 board",
+  "title": "A 2.0 status is read at start and more often while the board is open",
+  "context": "sw status takes under 20 seconds on the largest 2.0 project.",
+  "decision": "Prime a read at server start and when a project is saved as 2.0; for the board pause max(10 s, last duration), elsewhere keep max(60 s, 3 x duration).",
+  "consequences": "While the board is open the status command runs about half of the time per project.",
+  "rationale": "The board lags about one minute at most instead of about one and a half minutes.",
+  "rejected": "Short pause for every poll, including the Inbox every page runs.",
+  "commit": "",
+  "architecture_impact": "none",
+  "spec_ref": "",
+  "kind": "decision",
+  "supersedes_none": true
+}

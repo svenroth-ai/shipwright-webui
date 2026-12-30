@@ -100,12 +100,12 @@ describe("read-only campaign", () => {
 });
 
 describe("board task list", () => {
-  const hook = (version: "1.0" | "2.0") => {
+  const hook = (version: "1.0" | "2.0", wanted?: boolean) => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     qc.setQueryData(queryKeys.projects.all, [{ id: "p1", settings: { shipwrightVersion: version } }]);
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
     const stored = [{ ...card, taskId: "stored" }];
-    return renderHook(() => useWithSwCards(stored), { wrapper });
+    return renderHook(() => useWithSwCards(stored, wanted), { wrapper });
   };
 
   // @covers FR-01.01
@@ -117,6 +117,14 @@ describe("board task list", () => {
     expect(list).not.toHaveBeenCalled();
     const two = hook("2.0");
     await waitFor(() => expect(two.result.current.map((t) => t.taskId)).toEqual(["stored", ID]));
+  });
+
+  // @covers FR-01.01
+  it("asks for no card where none is shown or counted", () => {
+    const list = vi.spyOn(swBoard, "listSwCards").mockResolvedValue([card]);
+    vi.spyOn(api, "apiFetch").mockRejectedValue(new Error("offline"));
+    expect(hook("2.0", false).result.current.map((t) => t.taskId)).toEqual(["stored"]);
+    expect(list).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.01
