@@ -56,10 +56,12 @@ interface Args {
   creatorRecovery?: { text: string; clientId: string; assistantOptions?:AssistantOptions };
 }
 
+interface Submission { clientId:string; submitted:DraftSnapshot; assistantOptions?:AssistantOptions; retry?:boolean }
+
 export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator, managed, assistantOptions, onManagedRefusal, onCreatorSent, onCreatorSubmitted, creatorRecovery }: Args) {
-  const [pending, setPending] = useState<{ clientId: string; submitted: DraftSnapshot; assistantOptions?:AssistantOptions } | null>(null);
+  const [pending, setPending] = useState<Submission | null>(null);
   // A send whose acknowledgement was lost with the connection: the server may still deliver it, so its id is kept (C-1).
-  const [unconfirmed, setUnconfirmed] = useState<{ clientId: string; submitted: DraftSnapshot; assistantOptions?:AssistantOptions } | null>(() =>
+  const [unconfirmed, setUnconfirmed] = useState<Submission | null>(() =>
     creatorRecovery ? { clientId: creatorRecovery.clientId, submitted: { text: creatorRecovery.text, keys: [] }, assistantOptions:creatorRecovery.assistantOptions } : null);
   const [problem, setProblem] = useState<ChatProblem | null>(() => creatorRecovery ? { lost: true, text: LOST_TEXT } : null);
   const everConnected = useRef(false);
@@ -97,7 +99,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     draft.consume(unconfirmed.submitted);
     onCreatorSent?.();
     setUnconfirmed(null);
-    setProblem((p) => (p?.lost ? null : p));
+    setProblem((p) => (managed || p?.lost ? null : p));
   }, [items, unconfirmed, draft]);
 
   // An error frame: shown in words, never kept as state of the conversation (E-3, E-4, E-11).
@@ -116,6 +118,16 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
       setPending(null);
       setUnconfirmed(null);
       setProblem(null);
+      return;
+    }
+    // A refused retry does not resolve the original send. A matching user item
+    // or the runtime's definitive choice refusal takes precedence.
+    if (managed && lost && items.some(i=>i.kind==="user" && i.clientId===lost.clientId)) return;
+    if (managed && lost && err.code !== "assistant_options_refused" && err.code !== "session_ended" &&
+        (lost.retry || lost===unconfirmed)) {
+      setUnconfirmed(lost);
+      setPending(null);
+      setProblem({ text:errorTextWith(err.code,err.message) });
       return;
     }
     if (managed && lost && err.code === "session_ended") {
@@ -181,7 +193,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     setUnconfirmed(null);
     setEndedNote(null);
     if (creator) onCreatorSubmitted?.(draft.text, clientId, options);
-    setPending({ clientId, submitted: draft.snapshot(), assistantOptions:options });
+    setPending({ clientId, submitted: draft.snapshot(), assistantOptions:options, retry:managed && unchanged });
     return true;
   };
 

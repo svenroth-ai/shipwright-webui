@@ -621,3 +621,5 @@ In Assistant Creator, choose an existing assistant to improve its skill or creat
 In Chat, Recent lists conversations. Switch to Assistants to expand an assistant's existing conversations and choose New conversation explicitly. The conversation title and assistant name link to that assistant's profile. A profile chat entry reopens the only conversation when there is one, or lets you choose.
 
 When the connected runtime advertises supported models and permission choices, select them in the chat composer. Discuss only and Plan keep tools disabled. A budget-controlled assistant may offer only its configured model. The choice is checked again for each turn, and a denied choice leaves your message in the composer for review. Older runtimes retain their existing assistant policy.
+
+If a connection drops before confirmation, check the conversation first. Sending the unchanged message again reuses its ID, model and mode, even after a busy response. The selectors stay locked. Adding spaces or line breaks around the text does not create a new message. Editing the content starts a new turn when you send.

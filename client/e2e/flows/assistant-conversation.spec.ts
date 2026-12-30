@@ -40,7 +40,15 @@ for(const [width,height] of sizes){
     socket.onMessage(message=>{
       const frame=JSON.parse(String(message));
       if(frame.type==="ping")socket.send(JSON.stringify({type:"pong"}));
-      if(frame.type==="send"){sent.push(frame);if(sent.length===1)return;socket.send(JSON.stringify({type:"item_added",seq:2,item:{kind:"user",id:frame.clientId,clientId:frame.clientId,text:frame.text,ts:Date.now()}}));}
+      if(frame.type==="send"){
+        sent.push(frame);
+        if(sent.length===1)return;
+        if(sent.length===2){
+          socket.send(JSON.stringify({type:"error",code:"too_many_chats",clientId:frame.clientId,message:"All chats are busy. Try again shortly."}));
+          return;
+        }
+        socket.send(JSON.stringify({type:"item_added",seq:2,item:{kind:"user",id:frame.clientId,clientId:frame.clientId,text:frame.text,ts:Date.now()}}));
+      }
     });
    });
    await page.goto("/chat");
@@ -87,6 +95,13 @@ for(const [width,height] of sizes){
    await page.getByRole("button",{name:"Send",exact:true}).click();
    await expect.poll(()=>sent.length).toBe(2);
    expect(sent[1]).toEqual(sent[0]);
+   await expect(page.getByTestId("chat-problem")).toContainText("All chats are busy");
+   await expect(page.getByTestId("chat-chip-model")).toBeDisabled();
+   await expect(page.getByTestId("chat-chip-mode")).toBeDisabled();
+   await page.screenshot({path:testInfo.outputPath("busy.png")});
+   await page.getByRole("button",{name:"Send",exact:true}).click();
+   await expect.poll(()=>sent.length).toBe(3);
+   expect(sent[2]).toEqual(sent[0]);
    await expect(input).toHaveValue("");
    await page.reload();
    await expect(page.getByTestId("chat-chip-model")).toHaveAttribute("aria-label",/Haiku/);
