@@ -73,6 +73,7 @@ export function NewIssueModal(props: NewIssueModalProps) {
       submitting={form.submitting}
       error={form.error}
       onSubmit={form.onSubmit}
+      swChange={form.swChange}
     >
       {body}
     </ModalShell>

@@ -193,13 +193,15 @@ export function useNewIssueForm(props: HookInput) {
   const runtimeError = presetError ?? (customRuntime && runtime === "codex" && settings?.codexIntegrationMode !== "codextender"
     ? "This action requires Codextender for a Codex launch."
     : null);
+  // Autonomous until the WebUI can continue a guided 2.0 run.
+  const autonomy = derived.swChange && !state.autonomyChosen ? "autonomous" : state.autonomy;
   const canSubmit = derived.canSubmit && !runtimeError && (!(preset || customRuntime) || settings !== undefined);
   const { onSubmit } = useNewIssueFormSubmit({
     mode,
     action,
     title: state.title,
     description: state.description,
-    autonomy: state.autonomy,
+    autonomy,
     runtime,
     leadDomain: state.leadDomain,
     leadPriority: state.leadPriority,
@@ -235,6 +237,7 @@ export function useNewIssueForm(props: HookInput) {
     palette,
     // State (values + setters)
     ...state,
+    autonomy,
     runtime,
     runtimeSettingsReady: settings !== undefined,
     // Derived (projections + flags + onParamEnableToggle)

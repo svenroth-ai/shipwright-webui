@@ -720,6 +720,8 @@ untouched.
 
 No first-party autostart helper. Wire `make dev-server` into launchd
 (macOS) or systemd-user (Linux); the actual command is the same.
+Under systemd set `KillMode=process`, so that a restart does not end a
+running Shipwright 2.0 change.
 
 ---
 

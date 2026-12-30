@@ -162,24 +162,40 @@ const CODEX_AUTONOMOUS_HINT = (
   </>
 );
 
+const SW_GUIDED_HINT = (
+  <>
+    <strong>Guided</strong>: Shipwright 2.0 runs one step and then waits. The next step cannot be started from here yet.
+  </>
+);
+const SW_AUTONOMOUS_HINT = (
+  <>
+    <strong>Autonomous</strong>: Shipwright 2.0 runs until the change is delivered or stops with a question or a finding.
+  </>
+);
+
 export function AutonomyFieldFragment({
   autonomy,
   setAutonomy,
   runtime,
+  swChange = false,
 }: {
   autonomy: AutonomyValue;
   setAutonomy: Dispatch<SetStateAction<AutonomyValue>>;
   /** Codex Light §3.5 — swaps in Codex-accurate hint copy when set. */
   runtime?: RuntimeValue;
+  /** A 2.0 change runs in no terminal: the hints say what `sw` does. */
+  swChange?: boolean;
 }) {
   return (
     <FieldLabel label="Autonomy">
       <AutonomyToggle
         value={autonomy}
         onChange={setAutonomy}
-        {...(runtime === "codex"
-          ? { guidedHint: CODEX_GUIDED_HINT, autonomousHint: CODEX_AUTONOMOUS_HINT }
-          : {})}
+        {...(swChange
+          ? { guidedHint: SW_GUIDED_HINT, autonomousHint: SW_AUTONOMOUS_HINT }
+          : runtime === "codex"
+            ? { guidedHint: CODEX_GUIDED_HINT, autonomousHint: CODEX_AUTONOMOUS_HINT }
+            : {})}
       />
     </FieldLabel>
   );

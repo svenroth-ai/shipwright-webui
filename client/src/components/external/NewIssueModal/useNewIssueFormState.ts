@@ -90,6 +90,8 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
   const [autonomy, setAutonomy] = useState<AutonomyValue>(
     projectActions?.defaults.autonomy ?? "guided",
   );
+  /** State, not the ref: choosing the value the field already holds must still render. */
+  const [autonomyChosen, setAutonomyChosen] = useState(false);
   const [runtime, setRuntime] = useState<RuntimeValue>(
     resolveSeedRuntime(),
   );
@@ -185,6 +187,7 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
     setAutonomy(ctx.autonomy);
     setRuntime(ctx.runtime);
     autonomyTouchedRef.current = false;
+    setAutonomyChosen(false);
     runtimeTouchedRef.current = false;
     setPhaseId(ctx.initialPhaseId ?? ctx.firstPhaseId);
     setSelectedProjectId(ctx.seedProjectId);
@@ -218,6 +221,7 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
   // Exposed to consumers in place of the raw setState — marks the field
   // touched so the re-seed effects above never clobber a user's own choice.
   const setAutonomyTouched: typeof setAutonomy = (value) => {
+    setAutonomyChosen(true);
     autonomyTouchedRef.current = true;
     setAutonomy(value);
   };
@@ -235,6 +239,7 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
     setSelectedProjectId,
     autonomy,
     setAutonomy: setAutonomyTouched,
+    autonomyChosen,
     runtime,
     setRuntime: setRuntimeTouched,
     runtimeAvailability,

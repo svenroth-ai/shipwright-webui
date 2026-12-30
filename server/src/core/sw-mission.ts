@@ -196,6 +196,7 @@ export function buildSwMissionContext(
   changeId: string,
   snapshot: SwChangeSnapshot,
   spec: { available: boolean; error?: string },
+  lastRun: string | null = null,
 ): SwMissionContext {
   const change = snapshot.change;
   const base = { schemaVersion: 1 as const, scenario: "iterate" as const, missionTabVisible: true, runId: null, tests: null };
@@ -249,6 +250,7 @@ export function buildSwMissionContext(
   const lastReview = [...cards].reverse().find((c) => c.kind === "review");
   if (lastReview && reviews.length) lastReview.artifact = "review";
   if (snapshot.error) cards.push({ kind: "note", text: `The last read failed: ${snapshot.error}`, commands: [] });
+  if (lastRun) cards.push({ kind: "note", text: lastRun, commands: [] });
   const start = change.steps?.find((s) => s.time)?.time;
 
   const outcome = outcomeOf(change);
@@ -256,7 +258,7 @@ export function buildSwMissionContext(
     ...base,
     runLive: outcome === "In progress",
     servesFrId: requirementIds(change)[0] ?? null,
-    sourceRev: `sw:${changeId}:${change.steps?.length ?? 0}:${change.next_step ?? ""}:${outcome}`,
+    sourceRev: `sw:${changeId}:${change.steps?.length ?? 0}:${change.next_step ?? ""}:${outcome}:${lastRun ?? ""}`,
     artifacts,
     record: {
       pending: false,

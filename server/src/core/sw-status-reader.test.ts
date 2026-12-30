@@ -188,3 +188,23 @@ describe("status reader pause and priming", () => {
     expect(reader.read("/p").status).not.toBeNull();
   });
 });
+
+describe("a change read on its own", () => {
+  // @covers FR-01.01
+  it("is in the snapshot at once and survives a full read that started before it", async () => {
+    let time = 0;
+    const releases: ((stdout: string) => void)[] = [];
+    const run = vi.fn(() => new Promise<string>((resolve) => releases.push(resolve)));
+    const reader = createSwStatusReader({ run, now: () => ++time });
+    const full = JSON.stringify({ schema_version: 1, changes: [] });
+    reader.read("/p", true);
+    await vi.waitFor(() => expect(releases).toHaveLength(1));
+    const added = { id: "new", intent: "i", next_step: "plan", reason: null, stop: null, open_decisions: [], delivery: null, unavailable: null };
+    reader.add("/p", added);
+    releases[0](full);
+    await vi.waitFor(() => expect(releases).toHaveLength(2));
+    expect(reader.read("/p").status?.changes.map((c) => c.id)).toEqual(["new"]);
+    releases[1](full);
+    await vi.waitFor(() => expect(reader.read("/p").status?.changes).toEqual([]));
+  });
+});

@@ -43,7 +43,11 @@ export interface ModalShellProps {
   error: string | null;
   onSubmit: (ev: FormEvent, submitAction: SubmitAction) => void | Promise<void>;
   children: ReactNode;
+  /** A change of a 2.0 project is started at once: there is no draft to save. */
+  swChange?: boolean;
 }
+
+const SW_SUBHEADING = "A change of this Shipwright 2.0 project. Launch creates it and starts its run.";
 
 export function ModalShell({
   open,
@@ -56,6 +60,7 @@ export function ModalShell({
   error,
   onSubmit,
   children,
+  swChange = false,
 }: ModalShellProps) {
   const widthClass = modeWidthClass(mode);
   const pendingFields = useRef(new Set<symbol>());
@@ -80,7 +85,7 @@ export function ModalShell({
       onOpenChange={onOpenChange}
       testId={`new-issue-modal-${mode}`}
       title={modeHeading(mode, action)}
-      subtitle={modeSubheading(mode, action)}
+      subtitle={swChange ? SW_SUBHEADING : modeSubheading(mode, action)}
       // Sven 2026-07-17: white fields on a white sheet with near-invisible
       // borders → a beige sheet. Round 2: that beige was too YELLOW, so the
       // sheet is now --surface-form (#EDEAE7, the grey-beige from svenroth.ai).
@@ -110,7 +115,7 @@ export function ModalShell({
               {modeHeading(mode, action)}
             </Dialog.Title>
             <Dialog.Description className="mt-0.5 text-[12px] leading-[1.4] text-[var(--body,#44403c)]">
-              {modeSubheading(mode, action)}
+              {swChange ? SW_SUBHEADING : modeSubheading(mode, action)}
             </Dialog.Description>
           </div>
           <Dialog.Close asChild>
@@ -171,6 +176,12 @@ export function ModalShell({
 
             {/* Helper-box — neutral in every mode (design check C2); the mode colour stays on the header icon. */}
             <div className="new-issue-note" data-testid="new-issue-note">
+              {swChange ? (
+                <div>
+                  <strong className="font-semibold">Launch:</strong> Shipwright 2.0 creates the change in its own
+                  working copy and runs it. This can take a minute; its task page then opens.
+                </div>
+              ) : (
               <div>
                 <strong className="font-semibold">
                   Save to Backlog:
@@ -184,6 +195,7 @@ export function ModalShell({
                 task moves to In&nbsp;Progress, TaskDetail opens, and the
                 command runs automatically in the embedded terminal there.
               </div>
+              )}
             </div>
 
             {error && (
@@ -208,6 +220,7 @@ export function ModalShell({
             </kbd>{" "}
             to cancel
           </div>
+          {!swChange && (
           <button
             type="button"
             data-testid="new-issue-save-btn"
@@ -222,6 +235,7 @@ export function ModalShell({
             />
             Save to Backlog
           </button>
+          )}
           <button
             type="submit"
             data-testid="new-issue-launch-btn"

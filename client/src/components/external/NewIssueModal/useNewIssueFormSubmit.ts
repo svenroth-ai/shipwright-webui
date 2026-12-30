@@ -23,6 +23,7 @@ import {
   type PhaseDefinition,
 } from "../../../lib/externalApi";
 import { commandsOf, launchErrorText } from "../../../lib/launchResult";
+import { startSwChange } from "../../../lib/swStart";
 import type { AutonomyValue } from "../AutonomyToggle";
 import type { RuntimeValue } from "../RuntimeToggle";
 import type { RenderableParamSchema } from "../../../types/action-schema";
@@ -98,6 +99,21 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
       input.setSubmitting(true);
       input.setError(null);
       try {
+        // A 2.0 project has no task to create: `sw` creates the change and runs it.
+        if (input.mode === "new-iterate" && input.selectedProject.settings?.shipwrightVersion === "2.0") {
+          const { taskId } = await startSwChange(input.selectedProject.id, {
+            title: input.title.trim(),
+            description: input.description.trim(),
+            client: input.runtime,
+            mode: input.autonomy,
+          });
+          void qc.invalidateQueries({ queryKey: ["external-tasks"] });
+          input.onTaskCreated?.();
+          input.onOpenChange(false);
+          navigate(`/tasks/${taskId}`);
+          return;
+        }
+
         // ─── createPayload ─── (bit-perfect mirror of pre-split shape)
         const createPayload: {
           title: string;

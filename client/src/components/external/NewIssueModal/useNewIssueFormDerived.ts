@@ -174,11 +174,15 @@ export function useNewIssueFormDerived(input: UseNewIssueFormDerivedInput) {
   const effectiveProjectId =
     scopedProject?.id ?? selectedProjectId ?? realProjects[0]?.id ?? "";
 
+  // A Shipwright 2.0 project's new change takes no action parameters, so none is shown or enforced.
+  const swChange = mode === "new-iterate"
+    && realProjects.find((p) => p.id === effectiveProjectId)?.settings?.shipwrightVersion === "2.0";
+
   const requiredFields = useMemo(
     () => currentSchema.filter(
-      (s) => s.required && !(mode === "new-iterate" && isIterateModelTierField(s)),
+      (s) => !swChange && s.required && !(mode === "new-iterate" && isIterateModelTierField(s)),
     ),
-    [currentSchema, mode],
+    [currentSchema, mode, swChange],
   );
 
   const requiredMissing = useMemo(() => {
@@ -249,6 +253,7 @@ export function useNewIssueFormDerived(input: UseNewIssueFormDerivedInput) {
     effectiveProjectId,
     requiredMissing,
     requiredFields,
+    swChange,
     advancedFields,
     selectedProject,
     currentPhase,
