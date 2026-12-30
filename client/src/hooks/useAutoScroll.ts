@@ -60,6 +60,7 @@ const RUBBERBAND_TOLERANCE_PX = 8;
 export function useAutoScroll(
   containerRef: React.RefObject<HTMLElement | null>,
   dep: unknown,
+  dropsOldRows = false,
 ): { isAtBottom: boolean; scrollToBottom: () => void; detach: () => void } {
   const [isAtBottom, setIsAtBottom] = useState(true);
   // `userDetached` stays true until the user scrolls back near the bottom.
@@ -161,6 +162,9 @@ export function useAutoScroll(
       // next scroll event must not read our own write as the reader's.
       lastScrollTop.current = node.scrollTop;
     };
+    // A feed that drops rows at the top: the browser moves the offset up (scroll anchoring), and that scroll
+    // event must find the end again, or it reads as the reader leaving. So re-pin before it, at once.
+    if (dropsOldRows) run();
     requestAnimationFrame(() => {
       run();
       requestAnimationFrame(run);

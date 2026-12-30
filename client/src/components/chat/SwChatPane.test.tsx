@@ -61,6 +61,44 @@ describe("the chat frame of a 2.0 change", () => {
     expect(screen.getByTestId("chat-pane")).toHaveTextContent("Implement: Build it");
   });
 
+  it("stays usable when the author's text breaks the renderer, and shows that text plain", async () => {
+    const hostile = [`${"- ".repeat(1000)}x`, `${">".repeat(2500)}x`]; // each under the core's 4 KB
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    show({ items: [
+      ...hostile.map((text, i) => ({ kind: "assistant_text" as const, id: `sw-turn-${i + 1}`, text, done: true })),
+      { kind: "assistant_text", id: "sw-turn-3", text: "**Still here**", done: true },
+    ], entries: [entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } })] });
+    await waitFor(() => expect(screen.getByTestId("chat-pane")).toHaveTextContent("Still here"), { timeout: 10_000 });
+    expect(screen.getByTestId("chat-pane").querySelector("strong")).toHaveTextContent("Still here");
+    expect(screen.getByTestId("chat-pane").textContent).toContain(hostile[0]);
+    expect(screen.getByTestId("chat-pane").textContent).toContain(hostile[1]); // both shown plain
+    expect(screen.getByTestId("chat-pane").querySelector("ul, blockquote")).toBeNull();
+    expect(screen.getByTestId("inbox-sw-answer-input-swq:p:stop:one")).toBeInTheDocument();
+    vi.mocked(console.error).mockRestore();
+  }, 20_000);
+
+  it("shows a diagram of the author as code: nothing is drawn, nothing fetched", async () => {
+    const image = vi.fn();
+    vi.stubGlobal("Image", image);
+    show({ entries: [], items: [
+      { kind: "assistant_text", id: "sw-turn-1", text: 'Look:\n\n```mermaid\nflowchart TD\n A@{ img: "https://example.invalid/x" }\n```', done: true },
+    ] });
+    await waitFor(() => expect(screen.getByTestId("chat-codeblock")).toHaveTextContent("flowchart TD"));
+    expect(screen.queryByTestId("smart-viewer-mermaid")).not.toBeInTheDocument();
+    expect(image).not.toHaveBeenCalled();
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("example.invalid"))).toEqual([]);
+  });
+
+  it("shows what the author said and ran with the chat's own rows", async () => {
+    show({ entries: [], items: [
+      { kind: "assistant_text", id: "sw-turn-1", text: "**Done**, see ![a](https://example.invalid/a.png)", done: true },
+      { kind: "tool", id: "sw-turn-2", name: "Read", input: {}, status: "done", resultMissing: true, target: "src/chat.css" },
+    ] });
+    await waitFor(() => expect(screen.getByTestId("chat-pane")).toHaveTextContent("Done, see a"));
+    expect(screen.getByTestId("chat-pane")).toHaveTextContent("Read chat.css");
+    expect(screen.getByTestId("chat-pane").querySelector("img")).toBeNull();
+  });
+
   it("offers a confirmation with Approve alone and sends exactly what was shown", async () => {
     const action = { type: "confirm" as const, decisionId: "d", digest: "abc", shown: "h", fingerprint: "f" };
     const posts = show({ items: [line], entries: [entry("swq:p:change:one", { text: "**Question:** Right?", action })] }, "claude");

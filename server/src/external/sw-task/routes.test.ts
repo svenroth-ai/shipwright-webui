@@ -49,6 +49,7 @@ function app(
         error: null,
       }),
     },
+    turns: { read: () => ({ entries: [], error: null }), forget: () => {} },
     dataDir: run.dataDir,
     stops: run.stops,
     spawn: run.spawn,
