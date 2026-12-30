@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import type { ExternalTask } from "../../../lib/externalApi";
+import { isReadOnlyTask, swStoppable } from "../../../lib/swBoard";
 import { isInProgressState } from "../../../lib/taskLifecycle";
 
 export interface HeaderMenuItemsProps {
@@ -51,6 +52,10 @@ export interface HeaderMenuEntry {
 }
 
 export function headerMenuEntries(p: HeaderMenuItemsProps): HeaderMenuEntry[] {
+  // A Shipwright 2.0 change has no session and no stored task: only its run can be stopped.
+  if (isReadOnlyTask(p.task)) {
+    return swStoppable(p.task) ? [{ id: "stop-terminal", label: "Stop run", icon: X, run: p.onStopTerminal }] : [];
+  }
   const done = p.task.state === "done";
   const running = isInProgressState(p.task.state);
   const entries: (HeaderMenuEntry | false)[] = [

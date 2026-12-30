@@ -24,12 +24,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MoreVertical } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 
 import type { ExternalTask } from "../../../lib/externalApi";
 import {
+  detailKey,
   useMoveTaskToBacklog,
   useReopenExternalTask,
 } from "../../../hooks/useExternalTasks";
+import { contextKey } from "../../../hooks/useMissionContext";
+import { isReadOnlyTask } from "../../../lib/swBoard";
+import { stopSwRun } from "../../../lib/swStart";
 import { copyText } from "../../../lib/clipboard";
 import { ConfirmClearHistoryDialog } from "./ConfirmClearHistoryDialog";
 import { HeaderMenuItems } from "./HeaderMenuItems";
@@ -72,6 +77,7 @@ export function HeaderMenu({
   const backlogMut = useMoveTaskToBacklog();
   const reopenMut = useReopenExternalTask();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [menuNotice, setMenuNotice] = useState<
     { kind: "ok" | "err"; text: string } | null
@@ -113,6 +119,19 @@ export function HeaderMenu({
   }, [reopenMut, task.taskId]);
 
   const handleStopTerminal = useCallback(async () => {
+    if (isReadOnlyTask(task)) {
+      // "Stop run" of a 2.0 change: sw's sentence is shown, nothing is retried.
+      try {
+        flashMenuNotice("ok", await stopSwRun(task.projectId, task.taskId.split(":")[2]));
+      } catch (err) {
+        flashMenuNotice("err", err instanceof Error ? err.message : String(err));
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: detailKey(task.taskId) }),
+        queryClient.invalidateQueries({ queryKey: contextKey(task.taskId) }),
+      ]);
+      return;
+    }
     try {
       const res = await fetch(
         `/api/terminal/${encodeURIComponent(task.taskId)}/close`,
@@ -128,7 +147,7 @@ export function HeaderMenu({
         `[task-detail] stop-terminal failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
-  }, [task.taskId]);
+  }, [task, flashMenuNotice, queryClient]);
 
   const handleCopyUuid = useCallback(async () => {
     try {

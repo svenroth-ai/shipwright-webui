@@ -19,6 +19,7 @@ import { swLastRunFailure, swRunFolder } from "../../core/sw-last-run.js";
 import { buildSwMissionContext, SW_SPEC_DOCUMENT_ID } from "../../core/sw-mission.js";
 import { createSwSpecReader, type SwSpecReader } from "../../core/sw-spec-reader.js";
 import { swRunAgain } from "../../core/sw-start.js";
+import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
 import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
@@ -34,6 +35,7 @@ export interface SwTaskRouterDeps {
   documents?: SwDocuments;
   /** Where the runs of this server are kept; the server's data folder. */
   dataDir?: string;
+  stops?: SwStopRequests;
   hasEntry?: (projectPath: string) => boolean;
 }
 
@@ -111,7 +113,8 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
           : null;
       // While it stands on a stop a new loop would only stop again.
       const lastRun = failed && change?.next_step !== "stop" ? `${failed}\n${swRunAgain(changeId)}` : failed;
-      const context = buildSwMissionContext(changeId, snapshot, { available: Boolean(text?.body), error: text?.error }, lastRun);
+      const stopping = change ? (deps.stops ?? sharedSwStopRequests).read(project.path ?? "", change) : null;
+      const context = buildSwMissionContext(changeId, snapshot, { available: Boolean(text?.body), error: text?.error }, stopping ?? lastRun);
       if (text === null) context.record.pending = true;
       return c.json({ status: "ok", context });
     }

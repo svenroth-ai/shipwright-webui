@@ -20,7 +20,7 @@ import type { ExternalTask } from "../../../lib/externalApi";
 import { useProjects } from "../../../hooks/useProjects";
 import { useDeleteExternalTask } from "../../../hooks/useExternalTasks";
 import { ctaFor } from "../../../lib/headerCta";
-import { isReadOnlyTask, swResumable } from "../../../lib/swBoard";
+import { isReadOnlyTask, swResumable, swStoppable } from "../../../lib/swBoard";
 import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
 import { useTaskDetailLayout } from "../../../hooks/useTaskDetailLayout";
 import { useWidthClass } from "../../../hooks/useWidthClass";
@@ -140,7 +140,7 @@ export function MissionTopRow({ task, modelName }: Props) {
         <ResumeCTA task={task} onError={setCtaError} iconOnly={narrow} />
       )}
       {missionState !== "designgate" && cta === "terminal" && <OpenTerminalButton taskId={task.taskId} iconOnly={narrow} />}
-      {!readOnly && <HeaderMenu
+      {(!readOnly || swStoppable(task)) && <HeaderMenu
         task={task}
         onOpenEditTask={() => setEditOpen(true)}
         onRename={handleRename}

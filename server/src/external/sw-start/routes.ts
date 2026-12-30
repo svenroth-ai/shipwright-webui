@@ -3,9 +3,10 @@
  * "New change" of a Shipwright 2.0 project. One start per change at a time.
  * The change that was started is read on its own and put into the project's
  * snapshot, so its card and task page exist when the answer arrives.
- * POST .../sw-changes/:changeId/continue is "Resume" on its task page.
+ * POST .../sw-changes/:changeId/continue is "Resume" on its task page,
+ * POST .../sw-changes/:changeId/stop its "Stop run".
  */
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 
 import { getConfig } from "../../config.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
@@ -13,6 +14,7 @@ import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
 import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { continueSwChange, SwNotContinued } from "../../core/sw-continue.js";
+import { sharedSwStopRequests, stopSwRun, SwNotStopped, type SwStopRequests } from "../../core/sw-stop.js";
 import { swRunFolder } from "../../core/sw-last-run.js";
 import { parseSwStartRequest, startSwChange, swChangeId, SwRunFailed, SwStartUnknown, type SwStartDeps } from "../../core/sw-start.js";
 import { checkSwStatus } from "../../core/sw-status-parse.js";
@@ -22,6 +24,7 @@ import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 export interface SwStartRouterDeps extends SwStartDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
   adder?: SwStatusAdder;
+  stops?: SwStopRequests;
   changes?: Pick<SwChangeReader, "expire" | "replace">;
   dataDir?: string;
   hasEntry?: (projectPath: string) => boolean;
@@ -30,6 +33,7 @@ export interface SwStartRouterDeps extends SwStartDeps {
 export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
   const app = new Hono();
   const running = new Set<string>();
+  const stops = deps.stops ?? sharedSwStopRequests;
 
   /** Reads one change now and puts it into the project's snapshot; the single change passes the list's field checks. */
   const readChange = async (projectPath: string, changeId: string): Promise<SwChangeDetail> => {
@@ -77,20 +81,39 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
       running.delete(key);
     }
   });
-  app.post("/api/external/projects/:id/sw-changes/:changeId/continue", async (c) => {
-    const project = deps.getProjectById?.(c.req.param("id"));
-    const changeId = c.req.param("changeId");
+  /** The change of a 2.0 project a request names; else the refusal. */
+  const named = (c: Context) => {
+    const project = deps.getProjectById?.(c.req.param("id") ?? "");
+    const changeId = c.req.param("changeId") ?? "";
     if (!project?.path || !isSwProject(project) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(changeId)) {
-      return c.json({ error: "Not a change of a Shipwright 2.0 project" }, 404);
+      return { refused: c.json({ error: "Not a change of a Shipwright 2.0 project" }, 404) };
     }
-    if (!(deps.hasEntry ?? hasSwEntry)(project.path)) return c.json({ error: SW_MISSING_REASON }, 409);
+    if (!(deps.hasEntry ?? hasSwEntry)(project.path)) return { refused: c.json({ error: SW_MISSING_REASON }, 409) };
+    return { project: { id: project.id, path: project.path }, changeId };
+  };
+  const reasonOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 2000);
+  /** After a write: the task page and the board get a fresh read, else they read again. */
+  const readAgain = async (projectPath: string, changeId: string): Promise<void> => {
+    const changes = deps.changes ?? getSharedSwChangeReader();
+    try {
+      const current = await readChange(projectPath, changeId);
+      changes.replace(projectPath, current);
+      show(projectPath, current);
+    } catch {
+      changes.expire(projectPath, changeId);
+    }
+  };
+
+  app.post("/api/external/projects/:id/sw-changes/:changeId/continue", async (c) => {
+    const found = named(c);
+    if ("refused" in found) return found.refused;
+    const { project, changeId } = found;
 
     const key = `${project.id}\n${changeId}`;
-    if (running.has(key)) return c.json({ error: "This change is already being continued." }, 409);
+    if (running.has(key)) return c.json({ error: "This change is already being continued or stopped." }, 409);
     running.add(key);
     try {
       const runs = swRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, changeId);
-      const reasonOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 2000);
       let read: SwChangeDetail;
       try {
         read = await readChange(project.path, changeId);
@@ -105,16 +128,33 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
         // Nothing was written: the answer is the reason alone.
         if (err instanceof SwNotContinued) return c.json({ error: failure }, 409);
       }
-      // What the task page showed is old now: it gets this read, else it reads again.
-      const changes = deps.changes ?? getSharedSwChangeReader();
-      try {
-        const current = await readChange(project.path, changeId);
-        changes.replace(project.path, current);
-        show(project.path, current);
-      } catch {
-        changes.expire(project.path, changeId);
-      }
+      stops.forget(project.path, changeId);
+      await readAgain(project.path, changeId);
       return failure ? c.json({ error: failure }, 409) : c.json({ changeId });
+    } finally {
+      running.delete(key);
+    }
+  });
+
+  app.post("/api/external/projects/:id/sw-changes/:changeId/stop", async (c) => {
+    const found = named(c);
+    if ("refused" in found) return found.refused;
+    const { project, changeId } = found;
+
+    const key = `${project.id}\n${changeId}`;
+    if (running.has(key)) return c.json({ error: "This change is already being continued or stopped." }, 409);
+    running.add(key);
+    try {
+      let answer;
+      try {
+        answer = await stopSwRun(project.path, await readChange(project.path, changeId), deps.spawn);
+      } catch (err) {
+        if (!(err instanceof SwNotStopped)) await readAgain(project.path, changeId);
+        return c.json({ error: reasonOf(err) }, 409);
+      }
+      if (answer.requested) stops.remember(project.path, changeId, answer.message ?? "The stop takes effect after the current step.");
+      await readAgain(project.path, changeId);
+      return c.json({ message: answer.message });
     } finally {
       running.delete(key);
     }

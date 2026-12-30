@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import type { SwDocuments } from "../../core/sw-documents.js";
 import type { SwSnapshot } from "../../core/sw-status-reader.js";
+import { createSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
 import { createSwTaskRouter, parseSwTaskId } from "./routes.js";
 
 const ID = "sw:p1:invented-change";
@@ -14,7 +15,7 @@ const change = { id: "invented-change", intent: "Invented", next_step: "plan", r
 
 function app(
   snapshot: SwSnapshot = { status: { schema_version: 1, changes: [change] }, error: null },
-  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string } = {},
+  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string; stops?: SwStopRequests } = {},
 ) {
   const read = new Map<string, string | null>();
   const documents = {
@@ -45,6 +46,7 @@ function app(
       }),
     },
     dataDir: run.dataDir,
+    stops: run.stops,
     documents,
     hasEntry: () => true,
   });
@@ -167,5 +169,30 @@ describe("the header of a change's task page", () => {
     // A guided change idle at clarify has asked nothing yet: there is no Inbox entry, so Resume runs the step.
     expect((await get(ID, app(undefined, { active: false, nextStep: "clarify" }))).body.task.swResume).toBe(true);
     expect((await get(ID, app(undefined, { nextStep: "build" }))).body.task.swResume).toBe(false);
+  });
+});
+
+describe("a requested stop and an idle clarify on the task page", () => {
+  const note = async (page: ReturnType<typeof app>) =>
+    (await get(`${ID}/mission-context`, page)).body.context.record.feed.cards
+      .filter((c: { kind: string }) => c.kind === "note")
+      .map((c: { text: string }) => c.text)
+      .join("|");
+
+  // @covers FR-01.01
+  it("says the stop is waiting while the run works and offers Stop run", async () => {
+    const stops = createSwStopRequests();
+    stops.remember("/p", "invented-change", "The stop takes effect after the current step: x");
+    expect(await note(app(undefined, { active: true, nextStep: "build", stops }))).toContain("after the current step");
+    expect((await get(ID, app(undefined, { active: true, nextStep: "build" }))).body.task.swStop).toBe(true);
+    expect((await get(ID, app(undefined, { active: false, nextStep: "build" }))).body.task.swStop).toBe(false);
+    expect(await note(app(undefined, { active: false, nextStep: "build", stops }))).not.toContain("after the current step");
+  });
+
+  // @covers FR-01.01
+  it("does not call an idle clarify a wait", async () => {
+    const { body } = await get(ID, app(undefined, { active: false, nextStep: "clarify" }));
+    expect(body.task).toMatchObject({ state: "idle", swResume: true });
+    expect(body.task.taskStateId).toBeUndefined();
   });
 });

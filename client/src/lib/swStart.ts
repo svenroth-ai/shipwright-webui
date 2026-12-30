@@ -22,3 +22,13 @@ export async function continueSwChange(projectId: string, changeId: string): Pro
   const answer = (await res.json().catch(() => null)) as { error?: string } | null;
   throw new Error(answer?.error ?? `HTTP ${res.status}`);
 }
+
+/** "Stop run": `sw` finishes the current step and holds. Resolves with sw's sentence. */
+export async function stopSwRun(projectId: string, changeId: string): Promise<string> {
+  const res = await fetch(`/api/external/projects/${encodeURIComponent(projectId)}/sw-changes/${encodeURIComponent(changeId)}/stop`, {
+    method: "POST",
+  });
+  const answer = (await res.json().catch(() => null)) as { message?: string | null; error?: string } | null;
+  if (!res.ok) throw new Error(answer?.error ?? `HTTP ${res.status}`);
+  return answer?.message ?? "Stop sent.";
+}
