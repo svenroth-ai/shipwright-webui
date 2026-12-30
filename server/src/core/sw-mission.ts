@@ -189,7 +189,7 @@ function closingCards(change: SwChangeDetail, commit: ArtifactDescriptor | null)
 function outcomeOf(change: SwChangeDetail): string {
   if (change.delivery?.status === "delivered") return "Completed run";
   if (change.next_step === "stop") return "Stopped";
-  return "In progress";
+  return change.run_active === false ? "Idle" : "In progress";
 }
 
 export function buildSwMissionContext(
@@ -251,18 +251,18 @@ export function buildSwMissionContext(
   if (snapshot.error) cards.push({ kind: "note", text: `The last read failed: ${snapshot.error}`, commands: [] });
   const start = change.steps?.find((s) => s.time)?.time;
 
-  const runLive = outcomeOf(change) === "In progress" && change.run_active !== false;
+  const outcome = outcomeOf(change);
   return {
     ...base,
-    runLive,
+    runLive: outcome === "In progress",
     servesFrId: requirementIds(change)[0] ?? null,
-    sourceRev: `sw:${changeId}:${change.steps?.length ?? 0}:${change.next_step ?? ""}:${runLive}`,
+    sourceRev: `sw:${changeId}:${change.steps?.length ?? 0}:${change.next_step ?? ""}:${outcome}`,
     artifacts,
     record: {
       pending: false,
       summary: text(change.intent) || changeId,
       stage: swStage(change),
-      feed: { outcome: outcomeOf(change), cards, ...(start ? { sessionStartTimestamp: start } : {}) },
+      feed: { outcome, cards, ...(start ? { sessionStartTimestamp: start } : {}) },
     },
   };
 }

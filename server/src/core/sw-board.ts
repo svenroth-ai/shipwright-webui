@@ -6,9 +6,10 @@
  *
  * The 2.0 next step is shown with the card's existing status:
  *   delivered                 -> session state done
- *   the agent works           -> active
+ *   the agent works           -> active (also when the export cannot tell whether a run works)
+ *   no run works on it        -> idle
  *   your decision is needed   -> idle, task state "waiting"
- *   a check blocks            -> idle, task state "blocked"
+ *   a check blocks            -> idle, task state "blocked" (a fix a run works on is not blocked)
  */
 
 import type { ExternalTask } from "./sdk-sessions-store.js";
@@ -85,7 +86,7 @@ function card(project: SwProject, input: CardInput): SwTaskCard {
 type ExportedChange = SwChange & { title?: unknown; last_activity?: unknown; run_active?: unknown };
 
 /** The short name the export gives a change, else its id. */
-export function swTitle(change: { id: string; title?: unknown }): string {
+function swTitle(change: { id: string; title?: unknown }): string {
   return (typeof change.title === "string" && change.title.trim()) || change.id;
 }
 
@@ -153,19 +154,20 @@ export function swTaskCards(project: SwProject, snapshot: SwSnapshot): SwTaskCar
   return [...notices, ...status.changes.map((change) => changeCard(project, change))];
 }
 
-function stepStatus(member: SwCampaignMember): CampaignStepStatus {
+function stepStatus(member: SwCampaignMember, idle: boolean): CampaignStepStatus {
   if (member.state === "delivered") return "complete";
   if (member.unavailable) return "failed";
   if (member.stop) return "escalated";
-  return member.state === "under way" ? "in_progress" : "pending";
+  // "under way" only says a branch exists; it does not run while no run works on it.
+  return member.state === "under way" && !idle ? "in_progress" : "pending";
 }
 
-function campaignView(campaign: SwCampaign): Campaign & { readOnly: true } {
+function campaignView(campaign: SwCampaign, idle: Set<string>): Campaign & { readOnly: true } {
   const steps: CampaignStep[] = campaign.changes.map((member) => ({
     id: member.id,
     slug: member.id,
     title: member.intent,
-    status: stepStatus(member),
+    status: stepStatus(member, idle.has(member.id)),
     statusSource: "status_json",
     specPath: null,
     commit: null,
@@ -206,5 +208,7 @@ export function swCardsFor(projects: SwProject[], reader: SwStatusReader): SwTas
 
 /** Campaigns with a readable plan; an unreadable one is a card (`swTaskCards`). */
 export function swCampaigns(snapshot: SwSnapshot): Array<Campaign & { readOnly: true }> {
-  return (snapshot.status?.campaigns ?? []).filter((c) => !c.reason).map(campaignView);
+  const changes: ExportedChange[] = snapshot.status?.changes ?? [];
+  const idle = new Set(changes.filter((c) => c.run_active === false).map((c) => c.id));
+  return (snapshot.status?.campaigns ?? []).filter((c) => !c.reason).map((c) => campaignView(c, idle));
 }

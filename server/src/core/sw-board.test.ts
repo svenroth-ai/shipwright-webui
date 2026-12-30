@@ -99,4 +99,11 @@ describe("what the export says about a change", () => {
     expect(one({ next_step: "fix", run_active: false }).taskStateId).toBe("blocked");
     expect(one({ next_step: "clarify", run_active: true }).taskStateId).toBe("waiting");
   });
+
+  // @covers FR-01.01
+  it("shows a campaign step as running only while a run works on its change", () => {
+    const step = (run_active: boolean | null) =>
+      swCampaigns({ status: { ...STATUS, changes: [{ ...STATUS.changes[0], id: "d", run_active } as never] }, error: null })[0].steps[3].status;
+    expect([step(true), step(null), step(false)]).toEqual(["in_progress", "in_progress", "pending"]);
+  });
 });

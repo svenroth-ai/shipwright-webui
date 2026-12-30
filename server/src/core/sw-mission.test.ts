@@ -70,9 +70,11 @@ describe("the Mission view of a 2.0 change", () => {
   // @covers FR-01.66
   it("does not show a change as running that no loop works on", () => {
     const open = { ...change, next_step: "build" };
-    const live = (run_active: boolean | null) =>
-      buildSwMissionContext("invented-change", { change: { ...open, run_active }, error: null }, { available: false }).runLive;
-    expect([live(true), live(null), live(false)]).toEqual([true, true, false]);
+    const shown = (run_active: boolean | null) => {
+      const context = buildSwMissionContext("invented-change", { change: { ...open, run_active }, error: null }, { available: false });
+      return [context.runLive, context.record.feed.outcome];
+    };
+    expect([shown(true), shown(null), shown(false)]).toEqual([[true, "In progress"], [true, "In progress"], [false, "Idle"]]);
   });
 
   // @covers FR-01.66
