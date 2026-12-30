@@ -16,7 +16,7 @@
  * Per-endpoint handlers split into siblings to keep this shell ≤ 300 LOC.
  */
 
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 
 import type { DaemonTokenCheck } from "../../core/leadwright-daemon-token.js";
 import { SessionWatcher } from "../../core/session-watcher.js";
@@ -53,6 +53,8 @@ export interface TasksRouterDeps {
   launchRefusal?: (task: ExternalTask) => string | null;
   /** Wake-session WU 4: Leadwright's leads folder (a wake task's default cwd). */
   leadsRoot?: string;
+  /** In front of the write routes of a 2.0 project; without it they refuse. */
+  operatorGuard?: MiddlewareHandler;
   /** Test seam: the daemon-token check for the create of a wake task. */
   verifyToken?: (presented: string) => DaemonTokenCheck;
 }
@@ -61,14 +63,15 @@ export function createTasksRouter(deps: TasksRouterDeps): Hono {
   const app = new Hono();
   // Shipwright 2.0 change ids (`sw:...`) are answered or refused here; this router is mounted before every other task route.
   const drafts = {
-    get: (taskId: string) => deps.store.get(taskId),
+    // Read from disk first, as the launch route does: a claim is written by another process.
+    get: async (taskId: string) => (await deps.store.refreshRowFromDisk(taskId)) ?? deps.store.get(taskId),
     // The ordinary delete, so that a shell or chat opened on the draft's page goes with it.
     remove: async (taskId: string) => {
       const res = await app.request(`/api/external/tasks/${taskId}`, { method: "DELETE" });
       if (!res.ok) throw new Error(`draft not deleted: HTTP ${res.status}`);
     },
   };
-  app.route("/", createSwTaskRouter({ getProjectById: deps.getProjectById, drafts }));
+  app.route("/", createSwTaskRouter({ getProjectById: deps.getProjectById, drafts, operatorGuard: deps.operatorGuard }));
   registerTasksCreate(app, {
     store: deps.store,
     ptyManager: deps.ptyManager,

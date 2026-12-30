@@ -1,0 +1,1 @@
+- Shipwright 2.0: a claimed saved draft is no longer started, and too many or too long tags, area or "blocked by" entries on a new change or a saved draft are refused with the reason.

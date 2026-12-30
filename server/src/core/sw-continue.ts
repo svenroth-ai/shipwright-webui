@@ -45,6 +45,12 @@ export function swWhyNotResumable(change: SwChangeDetail): string | null {
   return change.next_step === "stop" ? whyStopStays(change) : null;
 }
 
+/** After an answer: why a stop that stands now is not resumed over; null where no stop stands. */
+export function swWhyNothingStarts(change: SwChangeDetail): string | null {
+  if (change.next_step !== "stop") return null;
+  return whyStopStays(change) ?? `Stopped: ${String(change.reason ?? "")}`;
+}
+
 /** Resumes where a stop asks for it and starts one new loop; `runFolder` holds the runs of this change. */
 export async function continueSwChange(
   projectPath: string,

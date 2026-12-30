@@ -21,9 +21,9 @@ const COMPLEXITY_VALUES: ReadonlySet<string> = new Set([
   "medium",
   "large",
 ]);
-const MAX_TAG_LEN = 100;
-const MAX_TAGS = 32;
-const MAX_DOMAIN_LEN = 200;
+export const MAX_TAG_LEN = 100;
+export const MAX_TAGS = 32;
+export const MAX_DOMAIN_LEN = 200;
 const MAX_REASON_LEN = 500;
 
 export interface PromoteBody {
