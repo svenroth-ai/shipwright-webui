@@ -12,7 +12,6 @@ const tailnetExec = (cmd: string) => (cmd.includes("status") ? JSON.stringify({ 
 
 const WRITES = [
   "/api/external/projects/p1/sw-changes",
-  "/api/external/projects/p1/sw-changes/preview",
   "/api/external/projects/p1/sw-changes/a-button/continue",
   "/api/external/projects/p1/sw-changes/a-button/stop",
 ];
@@ -55,6 +54,13 @@ describe("a write to a Shipwright 2.0 project", () => {
     const open = setup({ SHIPWRIGHT_NETWORK_PROFILE: "open" });
     expect((await open.send(WRITES[0], { origin: "http://localhost:3847" })).status).toBe(403);
     expect((await open.send(WRITES[0], own)).status).not.toBe(403);
+  });
+
+  it("leaves the preview open: it runs nothing and writes no audit line", async () => {
+    const { send, spawn, audit } = setup({});
+    expect((await send("/api/external/projects/p1/sw-changes/preview", {})).status).not.toBe(403);
+    expect(spawn).not.toHaveBeenCalled();
+    expect(audit).toEqual([]);
   });
 
   it("is refused when no guard is wired", async () => {
