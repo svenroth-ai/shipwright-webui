@@ -69,11 +69,11 @@ export function DictationSettingsCard({ active }: { active: boolean }) {
             </select>
           </label>
           {selectedInstallation?.installed===false && <p role="status" className="text-sm">{selectedInstallation.issue ?? "Install this model on the host or choose another local model."}</p>}
-          {view?.localModels && <button type="button" className="btn-outline self-start" onClick={()=>{
+          {view?.localModels && <div><button type="button" className="btn-outline" onClick={()=>{
             const comparison=document.getElementById("dictation-model-comparison");
             comparison?.scrollIntoView({block:"start"});
             comparison?.focus({preventScroll:true});
-          }}>Compare local models</button>}
+          }}>Compare local models</button></div>}
         </>}
         <label>Spoken language
           <select className="w-full" value={form.inputLanguage} onChange={e => field("inputLanguage", e.target.value as DictationSettings["inputLanguage"])}><option value="de">German (Standard German)</option><option value="en">English</option></select>

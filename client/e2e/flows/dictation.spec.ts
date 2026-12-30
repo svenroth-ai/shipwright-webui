@@ -102,15 +102,18 @@ for (const [width,height] of [[390,844],[820,1180],[1024,768],[1180,820],[1440,9
         const model=headers["x-dictation-model"];
         calls.push({model,audio:route.request().postDataBuffer()?.toString("hex")??"",revision:headers["x-dictation-revision"]});
         if(model==="turbo")await delayed;
-        if(model===parakeet)return route.fulfill({status:503,json:{error:"The local model could not recognise this recording."}});
-        await route.fulfill({json:{data:{model,text:model==="turbo"?"Bitte prüfe die neue Gestaltung.":"Bitte prüfe die neue Gestaltung und den Kontrast.",elapsedMs:model==="turbo"?1250:840,warm:model===qwen}}});
+        if(model===parakeet && calls.length===2)return route.fulfill({status:503,json:{error:"The local model could not recognise this recording."}});
+        await route.fulfill({json:{data:{model,text:model===parakeet?"Bitte prüfe die Gestaltung und den Kontrast.":model==="turbo"?"Bitte prüfe die neue Gestaltung.":"Bitte prüfe die neue Gestaltung und den Kontrast.",elapsedMs:model==="turbo"?1250:840,warm:model===qwen}}});
       });
       await page.goto("/settings/dictation");
       await expect(page.getByRole("combobox",{name:/^Local model/})).toHaveValue("turbo");
       await expect(page.getByRole("option",{name:"NVIDIA Parakeet TDT 0.6B V3"})).toBeEnabled();
+      const shortcut=page.getByRole("button",{name:"Compare local models",exact:true});
+      const left=(element:Element)=>element.getBoundingClientRect().left;
+      expect(await shortcut.evaluate(left)).toBeCloseTo(await page.getByRole("combobox",{name:/^Local model/}).evaluate(left),0);
       await page.screenshot({path:info.outputPath("dictation-model-choice.png")});
       const panel=page.getByRole("region",{name:"Compare local models"});
-      await page.getByRole("button",{name:"Compare local models",exact:true}).click();
+      await shortcut.click();
       await expect(panel).toBeFocused();
       await panel.getByRole("button",{name:"Record sample"}).click();
       await expect(panel.getByRole("button",{name:"Stop recording"})).toBeInViewport({ratio:1});
@@ -133,6 +136,14 @@ for (const [width,height] of [[390,844],[820,1180],[1024,768],[1180,820],[1440,9
       await page.screenshot({path:info.outputPath("dictation-comparison-results.png")});
       await panel.getByRole("article",{name:"Qwen3-ASR 1.7B"}).scrollIntoViewIfNeeded();
       await page.screenshot({path:info.outputPath("dictation-comparison-results-end.png")});
+      // A new sample replaces all prior results, including the transient failure.
+      await panel.getByRole("button",{name:"Record sample"}).click();
+      await panel.getByRole("button",{name:"Stop recording"}).click();
+      await expect(panel.getByText("Bitte prüfe die Gestaltung und den Kontrast.")).toBeVisible();
+      await expect(panel.getByText("Already loaded")).toBeVisible();
+      await expect(panel.getByText("Failed")).toHaveCount(0);
+      await panel.getByRole("article",{name:"Qwen3-ASR 1.7B"}).scrollIntoViewIfNeeded();
+      await page.screenshot({path:info.outputPath("dictation-comparison-success.png")});
       await page.getByRole("combobox",{name:/^Local model/}).selectOption(qwen);
       expect(puts).toBe(0);
       await page.getByRole("button",{name:"Save settings"}).click();
