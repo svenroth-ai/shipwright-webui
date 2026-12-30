@@ -7,6 +7,7 @@
 const LOOK = {
   dark: { note: "text-[12px] text-white/75", error: "inbox-row-error" },
   light: { note: "text-[12px] text-[var(--muted)]", error: "text-[12px] text-[var(--err)]" },
+  chat: { note: "text-[12px] text-[var(--chat-muted)]", error: "text-[12px] text-[var(--chat-err)]" },
 } as const;
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
   error: string | null;
   held: boolean;
   onRecheck: () => void;
-  tone: "dark" | "light";
+  tone: keyof typeof LOOK;
   testIdBase: string;
 }
 

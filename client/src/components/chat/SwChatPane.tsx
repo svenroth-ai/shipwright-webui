@@ -98,7 +98,7 @@ function SwEntry({ entry, client, taskId }: { entry: SwQuestionInboxItem; client
         error={decision.errorText}
         held={decision.held}
         onRecheck={decision.recheck}
-        tone="light"
+        tone="chat"
         testIdBase="sw-chat-decision"
       />
     </div>
