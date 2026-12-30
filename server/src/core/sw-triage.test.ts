@@ -88,4 +88,14 @@ describe("2.0 triage routes", () => {
       counts: { p: 1 }, total: 4, deferredTotal: 1,
     });
   });
+
+  // @covers FR-01.30
+  it("answers 409 to every triage write", async () => {
+    const project = { id: "p", path: dir, settings: { shipwrightVersion: "2.0" as const } };
+    const app = triageApp({ getProjectById: () => project, getAllProjects: () => [project] });
+    for (const action of ["dismiss", "snooze", "amend", "promote"]) {
+      const res = await app.request(`/api/triage/p/${action}`, { method: "POST", body: "{}" });
+      expect([action, res.status]).toEqual([action, 409]);
+    }
+  });
 });

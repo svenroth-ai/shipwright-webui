@@ -15,7 +15,7 @@ const none = "" as TriageItem["severity"];
 
 describe("a finding without a severity", () => {
   // @covers FR-01.30
-  it("starts nothing from its details, and a notice row has no action", () => {
+  it("offers Fix now for a finding, and a notice row has no action", () => {
     const actions = (sw: "finding" | "notice") =>
       render(
         <QueryClientProvider client={new QueryClient()}>
@@ -27,7 +27,7 @@ describe("a finding without a severity", () => {
         </QueryClientProvider>,
       );
     const finding = actions("finding");
-    expect(finding.getByTestId("triage-fix-now")).toBeDisabled();
+    expect(finding.getByTestId("triage-fix-now")).toBeEnabled();
     finding.unmount();
     expect(actions("notice").container).toBeEmptyDOMElement();
   });

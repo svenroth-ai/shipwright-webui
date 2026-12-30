@@ -19,12 +19,15 @@ import { swLastRunFailure, swNewestRun, swRunFolder } from "../../core/sw-last-r
 import { buildSwMissionContext, SW_SPEC_DOCUMENT_ID } from "../../core/sw-mission.js";
 import { createSwSpecReader, type SwSpecReader } from "../../core/sw-spec-reader.js";
 import { swRunAgain } from "../../core/sw-start.js";
+import type { SwStartRun } from "../../core/sw-runner.js";
 import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
-import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
+import { getSharedSwStatusReader, type SwStatusReader, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { CliChildSpawnFn } from "../../core/cli-child-spawn.js";
 import { createSwStartRouter, type SwStartRouterDeps } from "../sw-start/routes.js";
+
+const SW_UNREAD_MS = 5 * 60_000;
 
 export const SW_READ_ONLY_REASON =
   "This is a Shipwright 2.0 change. Its task page only shows it; answer its questions in the Inbox and do everything else with the sw command in its project.";
@@ -39,6 +42,8 @@ export interface SwTaskRouterDeps {
   stops?: SwStopRequests;
   /** Handed to the write routes mounted here. */
   spawn?: CliChildSpawnFn;
+  startRun?: SwStartRun;
+  refresher?: Pick<SwStatusRefresher, "refresh">;
   hasEntry?: (projectPath: string) => boolean;
   drafts?: SwStartRouterDeps["drafts"];
 }
@@ -58,6 +63,8 @@ interface Bound {
 export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
   const app = new Hono();
   const hasEntry = deps.hasEntry ?? hasSwEntry;
+  // Changes started a moment ago that could not be read yet: not "not found" before the next status read.
+  const unread = new Map<string, number>();
   const specs: SwSpecReader = createSwSpecReader({ documents: deps.documents });
   const stops = deps.stops ?? sharedSwStopRequests;
   const dataDir = (): string => deps.dataDir ?? getConfig().registryDir;
@@ -69,10 +76,14 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
     if (!parsed || !project?.path || !isSwProject(project)) return null;
     const snapshot = readSwSnapshot(project, deps.status ?? getSharedSwStatusReader(), hasEntry);
     const card = swTaskCards(project, snapshot).find((c) => c.taskId === taskId);
-    if (card) return { project, changeId: parsed.changeId, task: card };
-    if (snapshot.status) return null;
+    const started = `${parsed.projectId}:${parsed.changeId}`;
+    if (card) {
+      unread.delete(started);
+      return { project, changeId: parsed.changeId, task: card };
+    }
+    if (snapshot.status && !((unread.get(started) ?? 0) > Date.now())) return null;
     // The project is not read yet (or that failed, which the note says): the page opens and is asked again.
-    const notice = swTaskCards(project, snapshot)[0];
+    const notice = swTaskCards(project, { status: null, error: snapshot.status ? null : snapshot.error })[0];
     const waiting: SwTaskCard & { swPending: true } = {
       ...notice,
       taskId,
@@ -141,7 +152,8 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
   app.use("/api/external/tasks/:id", handle);
   app.use("/api/external/tasks/:id/*", handle);
   // "New change": the one write a 2.0 project has here; it is not a task route.
-  const { getProjectById, spawn, changes } = deps;
-  app.route("/", createSwStartRouter({ getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir, stops, spawn, changes, drafts: deps.drafts }));
+  const { getProjectById, spawn, startRun, refresher, changes } = deps;
+  const markUnread = (projectId: string, changeId: string) => void unread.set(`${projectId}:${changeId}`, Date.now() + SW_UNREAD_MS);
+  app.route("/", createSwStartRouter({ getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir, stops, spawn, startRun, refresher, changes, drafts: deps.drafts, unread: markUnread }));
   return app;
 }

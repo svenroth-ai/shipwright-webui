@@ -13,6 +13,8 @@ export interface SwStartBody {
   mode: "autonomous" | "guided";
   /** Board order only; the server keeps them and `sw` never sees them. */
   board?: SwBoardFields;
+  /** "Fix now": the server keeps which change the finding became. */
+  findingId?: string;
 }
 
 /** A failed start. `taskId` is set when the change exists nevertheless and took the draft's place. */

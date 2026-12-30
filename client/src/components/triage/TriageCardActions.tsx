@@ -79,8 +79,7 @@ export function TriageCardActions({ projectId, item, a, writing, task, onPromote
               <button
                 type="button"
                 onClick={a.fixNow}
-                // 2.0: a change is not started from here yet.
-                disabled={a.fixNowLoading || item.sw !== undefined}
+                disabled={a.fixNowLoading}
                 className={PRIMARY_BTN}
                 data-testid={`triage-card-fix-now-${item.id}`}
               >

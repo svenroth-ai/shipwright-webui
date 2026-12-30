@@ -16,7 +16,7 @@ const change = { id: "invented-change", intent: "Invented", next_step: "plan", r
 
 function app(
   snapshot: SwSnapshot = { status: { schema_version: 1, changes: [change] }, error: null },
-  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string; stops?: SwStopRequests; extra?: object; spawn?: CliChildSpawnFn } = {},
+  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string; stops?: SwStopRequests; extra?: object; spawn?: CliChildSpawnFn; startRun?: () => Promise<{ error: null }>; refresher?: { refresh: () => Promise<void> } } = {},
 ) {
   const read = new Map<string, string | null>();
   const documents = {
@@ -52,6 +52,8 @@ function app(
     dataDir: run.dataDir,
     stops: run.stops,
     spawn: run.spawn,
+    startRun: run.startRun,
+    refresher: run.refresher ?? { refresh: async () => {} },
     documents,
     hasEntry: () => true,
   });
@@ -238,5 +240,26 @@ describe("Stop run through the task router", () => {
     expect(res.status).toBe(200);
     const { body } = await get(`${ID}/mission-context`, page);
     expect(body.context.record.feed.cards.map((c: { text: string }) => c.text)).toContain("Waiting for the step.");
+  });
+});
+
+describe("a change started a moment ago that could not be read", () => {
+  // @covers FR-01.01
+  it("waits on its page instead of being not found", async () => {
+    const dataDir = mkdtempSync(path.join(tmpdir(), "sw-unread-"));
+    const spawn: CliChildSpawnFn = async (command, args) => ({
+      code: args.includes("status") ? 1 : 0,
+      stderr: "",
+      stdout: command === "git" ? "worktree /p/w\nbranch refs/heads/change/brand-new\n" : "",
+    });
+    const page = app(undefined, { dataDir, spawn, startRun: async () => ({ error: null }) });
+    expect((await page.request("/api/external/tasks/sw:p1:brand-new")).status).toBe(404);
+    await page.request("/api/external/projects/p1/sw-changes", {
+      method: "POST",
+      body: JSON.stringify({ title: "Brand new", client: "codex", mode: "guided" }),
+    });
+    const res = await page.request("/api/external/tasks/sw:p1:brand-new");
+    expect([res.status, ((await res.json()) as { task: { swPending?: boolean } }).task.swPending]).toEqual([200, true]);
+    rmSync(dataDir, { recursive: true, force: true });
   });
 });

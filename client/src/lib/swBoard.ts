@@ -43,6 +43,13 @@ export async function listSwCards(): Promise<ExternalTask[]> {
   return json.tasks.filter(isReadOnlyTask);
 }
 
+/** The cards of the 2.0 changes that took up a finding, for the Triage rows. */
+export async function listSwLinkedCards(): Promise<ExternalTask[]> {
+  const json = await httpJson<{ tasks: ExternalTask[] }>(`${EXTERNAL_API}/tasks?changes=linked`);
+  // An older server ignores the parameter and returns every stored task.
+  return json.tasks.filter(isReadOnlyTask);
+}
+
 /** The card for a 2.0 project whose cards could not be fetched at all. */
 export function swFetchFailedCard(projectId: string, reason: string): ExternalTask {
   const title = `Shipwright 2.0 status could not be read: ${reason}`;

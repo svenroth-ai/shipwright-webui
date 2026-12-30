@@ -17,22 +17,27 @@ import { getSharedSwBoardStore, readSwBoardFields, type SwBoardStore } from "../
 import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { continueSwChange, SwNotContinued } from "../../core/sw-continue.js";
+import { sharedSwFindingLinks, SW_FINDING_ID_RE, type SwFindingLinks } from "../../core/sw-finding-links.js";
 import { sharedSwStopRequests, stopSwRun, SwNotStopped, type SwStopRequests } from "../../core/sw-stop.js";
 import { swRunFolder, swNewestRun } from "../../core/sw-last-run.js";
 import { isSwDraft } from "../../core/sw-draft.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { parseSwStartRequest, startSwChange, swChangeId, swStartPreview, SwRunFailed, SwStartUnknown, type SwStartDeps } from "../../core/sw-start.js";
 import { checkSwStatus } from "../../core/sw-status-parse.js";
-import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder } from "../../core/sw-status-reader.js";
+import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 
 export interface SwStartRouterDeps extends SwStartDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
   adder?: SwStatusAdder;
+  refresher?: Pick<SwStatusRefresher, "refresh">;
   stops?: SwStopRequests;
   changes?: Pick<SwChangeReader, "expire" | "replace">;
   dataDir?: string;
   hasEntry?: (projectPath: string) => boolean;
+  links?: Pick<SwFindingLinks, "link">;
+  /** A new change that could not be read at once. */
+  unread?: (projectId: string, changeId: string) => void;
   /** The saved drafts: read one, and delete it the way a task is deleted. */
   drafts?: { get(taskId: string): ExternalTask | undefined; remove(taskId: string): Promise<void> };
   board?: Pick<SwBoardStore, "save">;
@@ -64,7 +69,7 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     const project = deps.getProjectById?.(c.req.param("id"));
     if (!project?.path || !isSwProject(project)) return c.json({ error: "Not a Shipwright 2.0 project" }, 404);
     if (!(deps.hasEntry ?? hasSwEntry)(project.path)) return c.json({ error: SW_MISSING_REASON }, 409);
-    const body = (await c.req.json().catch(() => null)) as { draftTaskId?: unknown; board?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { draftTaskId?: unknown; board?: unknown; findingId?: unknown } | null;
     // A draft is started with what is saved, not with what the request says.
     const draftId = typeof body?.draftTaskId === "string" ? body.draftTaskId : null;
     const draft = draftId ? deps.drafts?.get(draftId) : undefined;
@@ -94,11 +99,18 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
         exists = err instanceof SwRunFailed;
       }
       // The change exists from here on (or may, after a cut-off start), whatever its run does.
+      // "Fix now": the finding it was started from is remembered here, not in 2.0.
+      const finding = body?.findingId;
+      if (typeof finding === "string" && SW_FINDING_ID_RE.test(finding)) {
+        (deps.links ?? sharedSwFindingLinks).link(project.id, finding, changeId);
+      }
       try {
         show(project.path, await readChange(project.path, changeId));
         exists = true;
       } catch {
-        // The next full read shows it.
+        // Its task page waits, and the status is read again at once.
+        deps.unread?.(project.id, changeId);
+        void (deps.refresher ?? getSharedSwStatusReader()).refresh(project.path).catch(() => undefined);
       }
       const taskId = `sw:${project.id}:${changeId}`;
       let replaced = false;

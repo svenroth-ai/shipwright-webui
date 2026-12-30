@@ -15,6 +15,7 @@ import type { Hono } from "hono";
 import { SessionWatcher } from "../../core/session-watcher.js";
 import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { swCardsFor, type SwProject } from "../../core/sw-board.js";
+import { sharedSwFindingLinks } from "../../core/sw-finding-links.js";
 import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
 import {
   withLiveJsonlMtime,
@@ -45,9 +46,15 @@ export function registerTasksListGet(
     const filter = c.req.query("projectId");
     // 2.0 changes are read-only cards, not stored tasks: only the board asks
     // for them (`?changes=only`), so every other consumer is unaffected.
-    if (c.req.query("changes") === "only") {
+    // The Triage page asks only for the changes that took up a finding (`?changes=linked`).
+    const changes = c.req.query("changes");
+    if (changes === "only" || changes === "linked") {
       const projects = (deps.listProjects?.() ?? []).filter((p) => !filter || p.id === filter);
-      return sendListJson(c, { tasks: swCardsFor(projects, deps.swReader ?? getSharedSwStatusReader()) });
+      const reader = deps.swReader ?? getSharedSwStatusReader();
+      const tasks = changes === "linked"
+        ? sharedSwFindingLinks.linkedCards(projects, reader)
+        : sharedSwFindingLinks.decorate(projects, swCardsFor(projects, reader), reader);
+      return sendListJson(c, { tasks });
     }
     // iterate-2026-08-16-v1-lead-fields-tag-filter — optional exact-match
     // ?tag=<value> filter (leadwright triage-v1-v4a.md FR-04.09: a cheap
