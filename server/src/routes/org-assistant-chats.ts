@@ -10,7 +10,7 @@ import { answerCliOutcome } from "../core/leadwright-cli-answer.js";
 import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
 import type { SkillWriteRouteDeps } from "./org-skill-write.js";
 import { orgWriteGuard } from "./org-write-guard.js";
-import { parseBrowserRequest, viewReply, UUID, type ConversationScope } from "./org-assistant-chat-contract.js";
+import { assistantOptionsReply, parseBrowserRequest, viewReply, UUID, type ConversationScope } from "./org-assistant-chat-contract.js";
 
 const PREFIX = "/api/org/assistant-chats";
 function requireOlder(raw:object):raw is {before:number;token:string} {
@@ -25,6 +25,15 @@ function selected(assistantId: string | undefined, contextId?: string, rawRevisi
 }
 export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps, upgradeWebSocket?: UpgradeWebSocket<WebSocket,{onError:(err:unknown)=>void}>) {
   const guard = every(hostAllowlist(deps.honoHost),deps.operatorGuard,orgWriteGuard,bodyLimit({maxSize:64*1024,onError:c=>c.json({error:"body_too_large"},413)}));
+  app.get(PREFIX+"/options/:assistantId",hostAllowlist(deps.honoHost),deps.operatorGuard,async c=>{
+    c.header("Cache-Control","no-store");
+    const runtime = assistantConversationRuntime();
+    const assistantId=c.req.param("assistantId");
+    if (!assistantId || !LEAD_ID_RE.test(assistantId)) return c.json({error:"invalid_assistant_chat"},400);
+    const result=await runtime?.conversations.invoke({action:"options",assistantId});
+    const options=result?.kind==="ok" ? assistantOptionsReply(result.reply.chat) : null;
+    return options ? c.json(options) : c.json({error:"assistant_options_unavailable"},503);
+  });
   app.post(PREFIX,guard,async c => {
     const runtime = assistantConversationRuntime();
     if (!runtime) return c.json({error:"assistant_chat_unavailable"},503);

@@ -178,8 +178,9 @@ export interface ChatHandback {
 }
 
 /** Client -> server frames. */
+export interface AssistantOptions { model: string; mode: "dontAsk" | "plan" }
 export type ChatClientFrame =
-  | { type: "send"; text: string; images?: string[]; clientId?: string; creator?: { revision: number; reference?: string; restart?: true; librarySkill?: { name: string; references: string[] } } }
+  | { type: "send"; text: string; assistantOptions?: AssistantOptions; images?: string[]; clientId?: string; creator?: { revision: number; reference?: string; restart?: true; librarySkill?: { name: string; references: string[] } } }
   | { type: "permission"; id: string; decision: "allow" | "deny"; message?: string; remember?: boolean }
   | { type: "answer"; id: string; answers: Record<string, string> }
   | { type: "plan"; id: string; decision: "approve" | "keep_planning" }

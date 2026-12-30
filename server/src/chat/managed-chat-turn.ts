@@ -12,7 +12,7 @@ import type { TurnLaunch } from "../routes/org-assistant-chat-contract.js";
 
 export function managedChatArgv(launch: TurnLaunch, promptFile: string): string[] {
   return [...CHAT_FIXED_FLAGS, "--safe-mode", "--model", launch.model,
-    "--permission-mode", "dontAsk", "--tools", "", "--disallowedTools", "*", "--no-chrome",
+    "--permission-mode", launch.mode ?? "dontAsk", "--tools", "", "--disallowedTools", "*", "--no-chrome",
     "--strict-mcp-config", "--mcp-config", JSON.stringify({mcpServers:{}}), "--setting-sources", "",
     "--disable-slash-commands", "--settings", JSON.stringify({disableAllHooks:true,enabledPlugins:{},autoUpdates:false}),
     "--max-budget-usd", String(launch.maxUsd), "--max-turns", "1", "--system-prompt-snapshot", "off",
@@ -21,6 +21,16 @@ export function managedChatArgv(launch: TurnLaunch, promptFile: string): string[
 
 const interrupted = (): ConversationResult => ({status:"interrupted",reply:"",costUsd:null});
 interface Ports { deps: ChatDeps; runtime: AssistantConversationRuntime; settled: (entry: Entry, result: ConversationResult) => void }
+
+/** Never send a changed model or permission selection to an idle child with the old flags. */
+export async function retireChangedProcess(entry: Entry, next: TurnLaunch): Promise<void> {
+  const warm=entry.managedWarm, proc=entry.proc;
+  if (!proc || proc.hasExited || warm?.available && warm.model===next.model && warm.mode===next.mode) return;
+  if (warm) warm.available=false;
+  proc.kill();
+  for (let i=0; i<100 && !proc.hasExited; i++) await new Promise(resolve=>setTimeout(resolve,50));
+  if (!proc.hasExited || entry.cancelled) throw new ChatRefusal("session_ended","The previous chat process has not closed safely.");
+}
 
 /** Start exactly one reserved Claude turn in the existing manager entry and shared stream reducer. */
 export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch, text: string, turnId: string): void {
@@ -48,6 +58,12 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
     proc = new ChatProcess(deps.spawn,cli.file,[...cli.prefix,...managedChatArgv(launch,promptFile)], {cwd:launch.cwd,env}, {
       onLine(line) {
         const event = parseCliLine(line);
+        if (launch.mode && event.kind==="init" && (event.model!==launch.model || event.permissionMode!==launch.mode)) {
+          entry.session.add({kind:"notice",id:"choice-"+turnId,text:"Claude did not confirm the selected model and mode. Check the conversation before retrying.",level:"warn"});
+          result=interrupted();
+          proc.kill();
+          return;
+        }
         const signal = entry.session.feed(event);
         entry.lastActivity = deps.now();
         if (signal) { if(currentTurn) result ??= interrupted(); proc.kill(); return; }
@@ -85,7 +101,7 @@ export function spawnManagedTurn(ports: Ports, entry: Entry, launch: TurnLaunch,
       },
     });
     entry.proc = proc;
-    entry.managedWarm={
+    entry.managedWarm={model:launch.model,mode:launch.mode,
       available:false,
       send(next,text,id){
         if(!entry.managedWarm?.available || next.sessionId!==launch.sessionId || next.policyHash!==launch.policyHash || !next.resume || next.sessionCostUsd!==cumulative || proc.hasExited || entry.cancelled) {

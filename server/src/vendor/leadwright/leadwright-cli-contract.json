@@ -243,6 +243,41 @@
               {
                 "type": "object",
                 "properties": {
+                  "models": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "modes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "dontAsk",
+                        "plan"
+                      ]
+                    }
+                  },
+                  "defaultModel": {
+                    "type": "string"
+                  },
+                  "defaultMode": {
+                    "type": "string",
+                    "const": "dontAsk"
+                  }
+                },
+                "required": [
+                  "models",
+                  "modes",
+                  "defaultModel",
+                  "defaultMode"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
                   "outputId": {
                     "type": "string"
                   },
@@ -1196,6 +1231,13 @@
                   "launch": {
                     "type": "object",
                     "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "dontAsk",
+                          "plan"
+                        ]
+                      },
                       "guardedResume": {
                         "type": "boolean",
                         "const": true

@@ -1,3 +1,4 @@
+import { parseClientFrame } from "../../chat/chat-frame-parse.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -38,11 +39,14 @@ function fixture() {
   const run:typeof runLeadwrightOperatorCli=vi.fn(async(_checkout,_args,opts)=>{
     const req=opts?.input?.chat as Record<string,unknown>;
     requestLog.push(req);
+    if(req.action==="options") return req.assistantId==="designer"
+      ? ok({models:["claude-sonnet-5-5"],modes:["dontAsk","plan"],defaultModel:"claude-sonnet-5-5",defaultMode:"dontAsk",private:"hidden"})
+      : missing;
     if(req.action==="read") return data?ok(data):missing;
     if(req.action==="begin"){
       const turn:Turn={turnId:String(req.turnId),text:String(req.text),status:"running",at};
       const conversation=summary((data?.conversation.revision??0)+1,"running");
-      const nextLaunch={...launch,resume:!!data,sessionCostUsd:data?.sessionCostUsd??0};
+      const nextLaunch={...launch,...(req.options as object),resume:!!data,sessionCostUsd:data?.sessionCostUsd??0};
       data={conversation,turns:[...(data?.turns??[]),turn],contextHistory:[],work:[],targets:["writer"],sessionId,cwd,policyHash:launch.policyHash,sessionCostUsd:nextLaunch.sessionCostUsd,stale:false};
       return ok({conversation,turn,launch:nextLaunch,repeated:false});
     }
@@ -105,6 +109,36 @@ describe("scoped conversation routes and managed chat with a deterministic CLI a
     expect((await f.post({action:"assign",conversationId:f.id,requestId:randomUUID(),revision:4,target:"writer",brief:"Explicit work"})).status).toBe(200);
     expect((await f.post({action:"archive",conversationId:f.id,revision:4,archived:true})).status).toBe(200);
     expect(f.manager.isLive(key)).toBe(false);expect(f.fake.tasks.size).toBe(1);expect(f.fake.launched).toEqual([]);att();
+  });
+  it("projects only operator choices and replaces a warm child before a changed selection",async()=>{
+    const f=fixture(), key=await f.runtime.bind(f.id,f.scope);
+    const menu=await f.app.request("/api/org/assistant-chats/options/designer",{headers});
+    expect(menu.status).toBe(200);
+    expect(menu.headers.get("cache-control")).toBe("no-store");
+    const model="claude-sonnet-5-5";
+    expect(await menu.json()).toEqual({models:[model],modes:["dontAsk","plan"],defaultModel:model,defaultMode:"dontAsk"});
+    expect((await f.app.request("/api/org/assistant-chats/options/missing",{headers})).status).toBe(503);
+    const att=await f.manager.attachWhenReady(key,()=>undefined);
+    const message=(options:object)=>parseClientFrame(JSON.stringify({type:"send",clientId:randomUUID(),text:"Review",assistantOptions:options}));
+    for (const bad of [{model,mode:"auto"},{model:"--injected",mode:"plan"},{model,mode:"plan",tools:["Read"]}])
+      expect(()=>message(bad)).toThrow();
+    const send=(mode:string)=>f.manager.handle(key,message({model,mode}),att.session);
+    expect(await send("dontAsk")).toBeNull();
+    const child=f.fake.children[0];
+    child.line(initLine({model,permissionMode:"dontAsk",session_id:f.launch.sessionId}));
+    child.line(resultLine({result:"Answer",total_cost_usd:0.02}));
+    await expect.poll(()=>att.session.meta().status).toBe("idle");
+    expect(await send("plan")).toBeNull();
+    expect(f.fake.children).toHaveLength(2);
+    expect(child.sent).toHaveLength(1);
+    const args=f.fake.calls[1].argv;
+    expect(args[args.indexOf("--model")+1]).toBe(model);
+    expect(args[args.indexOf("--permission-mode")+1]).toBe("plan");
+    expect(args[args.indexOf("--tools")+1]).toBe("");
+    expect(args).toContain("--resume");
+    f.fake.children[1].line(initLine({model:"wrong",permissionMode:"plan",session_id:f.launch.sessionId}));
+    await expect.poll(()=>f.read()?.conversation.status).toBe("interrupted");
+    att();
   });
   it("pins the checked holder without a second read on capable runtimes",async()=>{
     const f=fixture(),key=await f.runtime.bind(f.id,f.scope);

@@ -8,7 +8,7 @@
  * A start registers its `starting` entry before its first await and re-checks the
  * pty state synchronously right before the spawn (the two race windows of E-6).
  */
-import { spawnManagedTurn } from "./managed-chat-turn.js";
+import { retireChangedProcess, spawnManagedTurn } from "./managed-chat-turn.js";
 import { isConversationKey, type ConversationResult } from "./assistant-conversation.js";
 import { checkStart, realCwdOf, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
@@ -130,6 +130,8 @@ export class ChatManager {
 
   /** One client frame. Returns an error code to send back, or null. Never throws. */
   async handle(taskId: string, frame: ChatClientFrame, bound: ChatSession, reply?: FrameContext["reply"]): Promise<ChatRefusal | null> {
+    if (frame.type === "send" && frame.assistantOptions && !isConversationKey(taskId))
+      return new ChatRefusal("invalid_frame","Assistant options belong to an assistant conversation.");
     if (frame.type === "send" && frame.creator) return new ChatRefusal("invalid_frame", "Skill creator options belong to the skill conversation.");
     this.lifecycle.continues.userActed(taskId, frame.type); // the user's send or stop takes a pending continue, refused or not
     const reg = this.entries.get(taskId);
@@ -182,9 +184,13 @@ export class ChatManager {
     e.lastActivity = this.deps.now();
     if (e.session.isEnded) e.session.revive("starting"); else e.session.setStatus("starting");
     const launch = async () => {
-      const policy = await runtime.begin(e.taskId,frame.clientId!,frame.text,e.managedWarm?.available ? e.proc?.pid : undefined);
+      const policy = await runtime.begin(e.taskId,frame.clientId!,frame.text,e.managedWarm?.available ? e.proc?.pid : undefined,frame.assistantOptions);
       if (!policy) { const history=runtime.history(e.taskId); e.session.replaceTranscript(history.items,history.older); e.session.setStatus("idle"); return; }
       try {
+        const options=frame.assistantOptions;
+        if (policy.mode!==options?.mode || (options && policy.model!==options.model))
+          throw new ChatRefusal("session_ended","The selected model or mode could not be verified.");
+        await retireChangedProcess(e,policy);
         if(e.managedWarm?.available && e.proc && !e.proc.hasExited) {
           e.managedWarm.send(policy,frame.text,frame.clientId!);
         } else {
