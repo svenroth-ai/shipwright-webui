@@ -128,6 +128,16 @@ describe("MissionTopRow — Resume CTA", () => {
   });
 });
 
+// @covers FR-01.01
+describe("MissionTopRow — a 2.0 change that waits for its approval review", () => {
+  it("offers no Resume and no menu when the server says neither", () => {
+    missionStateMock.mockReturnValue("live");
+    renderRow(makeTask({ taskId: "sw:p1:a-change", state: "idle", readOnly: true, swResume: false, swStop: false } as Partial<ExternalTask>));
+    expect(screen.queryByTestId("cta-copy-resume-command")).toBeNull();
+    expect(screen.queryByTestId("cta-launch-in-terminal")).toBeNull();
+  });
+});
+
 // @covers FR-01.66
 describe("MissionTopRow — lossless HeaderMenu", () => {
   it("keeps every ⋯ menu item for an in-progress task", async () => {

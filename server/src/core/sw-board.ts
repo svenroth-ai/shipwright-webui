@@ -14,6 +14,7 @@
 
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import type { Campaign, CampaignStep, CampaignStepStatus } from "./campaign-types.js";
+import { swApprovalWait } from "./sw-approval.js";
 import { swCampaignRun, type SwCampaignLastRun, type SwClient } from "./sw-campaign.js";
 import { hasSwEntry, shipwrightVersionOf } from "./shipwright-version.js";
 import { getSharedSwBoardStore, type SwBoardStore } from "./sw-board-store.js";
@@ -121,7 +122,7 @@ function movedMs(change: ExportedChange | undefined): number | undefined {
 
 function changeCard(project: SwProject, change: ExportedChange): SwTaskCard {
   const title = swTitle(change);
-  const base = { key: change.id, title, note: change.reason ?? change.intent, activityMs: activityMs(change), client: change.client };
+  const base = { key: change.id, title, note: swApprovalWait(change) ?? change.reason ?? change.intent, activityMs: activityMs(change), client: change.client };
   const delivery = change.delivery;
   if (change.unavailable) {
     return card(project, {
