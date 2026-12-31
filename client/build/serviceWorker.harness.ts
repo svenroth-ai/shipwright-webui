@@ -45,7 +45,7 @@ export async function boot(dist: string, version = 'v') {
     for (const [k, v] of Object.entries(arrived.get(key) ?? {})) Object.defineProperty(res, k, { value: v });
     return res;
   };
-  network.set('/', new Response(SHELL_HTML, { headers: { 'content-type': 'text/html' } }));
+  network.set('/', new Response(SHELL_HTML, { headers: { 'content-type': 'text/html', 'content-security-policy': "default-src 'self'" } }));
   network.set('/sw.js', new Response('//', { headers: { 'content-type': 'text/javascript' } }));
   vm.runInNewContext(source, { self: scope, caches: cacheApi, fetch: fetchFn, Response, URL, Headers, Date });
   const run = async (name: string, e: any) => {

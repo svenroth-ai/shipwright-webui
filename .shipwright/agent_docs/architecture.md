@@ -295,7 +295,7 @@ Current-state rules, one line per rule, grouped by area. The reasoning behind ea
 - `pages/RootRoute.tsx` gates `/`: `FirstContact` (redirect to the permanent `/first-contact`) only with 0 projects AND 0 tasks, otherwise the board.
 - User-role records carrying a subagent hand-back or other-session message parse to `kind: "handback"` (`client/src/external/parsers/handback.ts`), never to a user bubble.
 - The markdown editor serializes tables, task lists, images and code fences GFM-safely (`lib/markdownEditorNodes.ts`: aligned tables, HTML fallback for non-GFM tables, collision-proof fences).
-- Every design-review response carries `Content-Security-Policy: sandbox allow-scripts allow-modals` (opaque origin), and the overlay iframe has no `allow-same-origin`.
+- Every design-review response carries `Content-Security-Policy: sandbox allow-scripts allow-modals` (opaque origin) followed by the own-origin sources of `server/src/core/app-csp.ts` (Google Fonts the only foreign hosts, `connect-src 'none'`), and the overlay iframe has no `allow-same-origin`. The app page carries the same sources plus `base-uri`, `form-action` and `frame-ancestors` `'self'`; both send `X-DNS-Prefetch-Control: off`.
 
 ### Preview and profiles
 
