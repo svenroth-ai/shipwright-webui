@@ -256,6 +256,7 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
   };
 
   const summary = live.data?.summary ?? d?.summary;
+  const baseName = d?.base?.split(/[\\/]/).pop();
   const currentMaintenanceChoice = !maintenance || (!!d?.maintenance?.choice && !d.maintenance.stale &&
     (!summary?.maintenance || JSON.stringify(summary.maintenance) === JSON.stringify(d.maintenance.choice.review)));
   const canReview = !!chatId && !!d?.workspace && !busy && currentMaintenanceChoice && (!error || change.variables?.action === "import") && !unsent.trim();
@@ -274,7 +275,7 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
         {!busy && (d?.outcome === "failed") && <button className="btn-outline" type="button" onClick={() => void retry()}>Check saved draft</button>}
         {!mismatch && d && <>
           {assistantSetup && draftId && <CreatorSetupSummary draftId={draftId} suggestion={summary?.setup} onContinue={onContinueSetup}/>}
-          {d.base && <p>Based on <strong>{d.base.split(/[\\/]/).pop()}</strong></p>}
+          {baseName && <p>Based on <strong title={baseName}>{maintenance ? baseName.replace(/-v-[a-f0-9]{16}$/, "") : baseName}</strong></p>}
           {d.maintenance && <MaintenanceReviewPanel state={d.maintenance} review={summary?.maintenance} busy={busy || staleRevision || !!unsent.trim() || !chatId || d.ready || !!d.folder} saved={!!d.folder || d.ready}
             onSelect={(review, selected) => { if (d.workspace) change.mutate({action:"maintenance-select",revision:latestRevision,workspaceId:d.workspace.id,review,selected}); }} />}
           {summary && !maintenance && !d.ready && !d.folder && <section className="creator-section-stack" aria-label="Conversation summary"><section className="creator-purpose"><h3>Purpose so far</h3><p>{summary.intent || "Still to be discussed"}</p></section>

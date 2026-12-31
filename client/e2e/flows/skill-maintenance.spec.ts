@@ -25,14 +25,15 @@ for (const [width,height] of [[390,844],[820,1180],[1440,900]]) {
     removeLeadsPath(root);
     mkdirSync(path.join(root,"planner"),{recursive:true});
     const state = JSON.parse(leadwrightStateJson({planner:{name:"Studio planner",stage:"watches"}}));
-    state.assistants.planner.skill = "studio";
+    const base = width === 1440 ? "studio-v-1111111111114111" : "studio";
+    state.assistants.planner.skill = base;
     writeFileSync(path.join(root,LEADWRIGHT_STATE_FILE),JSON.stringify(state));
     let revision=0, turns=0, selected=false, prepared=false;
     const summary = {intent:"Prepare weekly actions.",capabilities:["Show each owner"],openQuestions:[],maintenance:review};
     const maintenance = () => ({sources,incomplete:false,digest:"a".repeat(64),
       ...(selected?{choice:{token:"b".repeat(64),revision:2,review,selected:["F1"]}}:{})});
     const draft = () => ({revision,messages:[],ready:prepared,costUsd:null,
-      ...(revision?{base:"studio",source:{assistantId:"planner",learnings:[]},workspace,maintenance:maintenance()}:{}),
+      ...(revision?{base,source:{assistantId:"planner",learnings:[]},workspace,maintenance:maintenance()}:{}),
       ...(prepared?{plan:{name:"studio-v2",intent:"Prepare weekly actions.",capabilities:["Show each owner"],scenarios:["An action has an owner."],instructions:"Show each owner.",boundaries:["Never publish."]},audit:"The scope is preserved."}:{})});
     const history = [{role:"user",text:first},{role:"assistant",text:"I recommend combining the owner instructions."},
       {role:"user",text:second},{role:"assistant",text:"The selected change is ready to prepare."}];
@@ -54,6 +55,7 @@ for (const [width,height] of [[390,844],[820,1180],[1440,900]]) {
       await expect(page.getByText("I recommend combining the owner instructions.",{exact:true})).toBeVisible();
       if(width!<1024) await page.getByRole("button",{name:/Skill overview/}).click();
       await expect(page.getByRole("heading",{name:"Whole-skill review"})).toBeVisible();
+      await expect(page.getByText("studio",{exact:true})).toHaveAttribute("title",base);
       await expect(page.getByRole("button",{name:/Use selected recommendations/})).toBeDisabled();
       await expect(page.getByRole("button",{name:"Prepare skill"})).toHaveCount(0);
       await page.getByText("Sources (3)").click();
