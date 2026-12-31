@@ -50,7 +50,7 @@ import path from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
-import { DESIGN_PAGE_CSP } from "../../core/app-csp.js";
+import { DESIGN_PAGE_CSP, DNS_PREFETCH_HEADER, DNS_PREFETCH_OFF } from "../../core/app-csp.js";
 
 export interface DesignServeDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
@@ -169,6 +169,7 @@ export function registerDesignServe(app: Hono, deps: DesignServeDeps): void {
     // headers set with c.header on c.json). index.html widens the CSP with frame-ancestors further down.
     c.header("Content-Security-Policy", DESIGN_SANDBOX_CSP);
     c.header("X-Content-Type-Options", "nosniff");
+    c.header(DNS_PREFETCH_HEADER, DNS_PREFETCH_OFF);
     const projectId = c.req.param("projectId");
     const project = getProjectById?.(projectId);
     if (!project) {

@@ -34,8 +34,26 @@ describe("content security policy of the served pages", () => {
       for (const method of ["GET", "HEAD"]) {
         const res = await app.request(url, { method });
         expect(res.headers.get("content-security-policy"), `${method} ${url}`).toBe(APP_CSP);
+        expect(res.headers.get("x-dns-prefetch-control"), `${method} ${url}`).toBe("off");
       }
     }
+  });
+
+  it("no other spelling of the index file is an unprotected page", async () => {
+    const delivery = createStaticDelivery(root);
+    const app = new Hono();
+    app.use("/*", delivery.files);
+    app.get("*", delivery.fallback);
+    for (const url of ["/INDEX.HTML", "/Index.html", "/%49NDEX.HTML", "//index.html", "/index.html.", "/index.html%20"]) {
+      const res = await app.request(url);
+      expect(res.headers.get("content-security-policy"), url).toBe(APP_CSP);
+      expect(res.headers.get("x-dns-prefetch-control"), url).toBe("off");
+    }
+  });
+
+  it("the app page may not rebase, post or be framed from elsewhere", () => {
+    const d = directives(APP_CSP);
+    for (const name of ["base-uri", "form-action", "frame-ancestors"]) expect(d.get(name), name).toEqual(["'self'"]);
   });
 
   it("names no foreign host but the two Google Fonts hosts", () => {

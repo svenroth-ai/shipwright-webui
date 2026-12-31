@@ -24,7 +24,20 @@ const PASSIVE_SOURCES = [
  * The app page, built (core/static-delivery.ts) and dev (vite). The HTML preview is a srcdoc frame
  * and inherits this policy, so inline scripts stay allowed here (interactive pages, vite's preamble).
  */
-export const APP_CSP = [...PASSIVE_SOURCES, "script-src 'self' 'unsafe-inline'"].join("; ");
+export const APP_CSP = [
+  ...PASSIVE_SOURCES,
+  "script-src 'self' 'unsafe-inline'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+/**
+ * Sent with every page: Chromium resolves the host of a rendered link before any click, so a secret written
+ * into a host name would leave the machine. No policy directive governs that; this header does.
+ */
+export const DNS_PREFETCH_HEADER = "X-DNS-Prefetch-Control";
+export const DNS_PREFETCH_OFF = "off";
 
 /**
  * Design mockup responses: agent-authored pages in an opaque origin. Their scripts run, but may

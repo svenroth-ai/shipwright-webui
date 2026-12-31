@@ -185,11 +185,28 @@ describe('the worker', () => {
   it('keeps the content policy of the page on the stored shell it answers offline', async () => {
     const w = await boot();
     const policy = "default-src 'self'; img-src 'self' data: blob:";
-    w.network.set('/', new Response(SHELL_HTML, { headers: { 'content-type': 'text/html', 'content-security-policy': policy } }));
+    w.network.set('/', new Response(SHELL_HTML, { headers: { 'content-type': 'text/html', 'content-security-policy': policy, 'x-dns-prefetch-control': 'off' } }));
     await w.run('install', {});
     w.network.set('/inbox', 'fail');
     const offline = (await w.request('/inbox', 'navigate'))!;
     expect(offline.headers.get('content-security-policy')).toBe(policy);
+    expect(offline.headers.get('x-dns-prefetch-control')).toBe('off');
+  });
+
+  // @covers FR-01.38
+  it('refuses to store a shell that comes without a content policy', async () => {
+    const w = await boot();
+    w.network.set('/', new Response(SHELL_HTML, { headers: { 'content-type': 'text/html' } }));
+    await expect(w.run('install', {})).rejects.toThrow(/content policy/);
+    expect(w.calls.skip).toBe(0);
+    expect(w.stores.size).toBe(0);
+  });
+
+  // @covers FR-01.38
+  it('a changed page policy gives a new cache name', async () => {
+    const before = (await writeServiceWorker(dist, 'policy A')).version;
+    expect((await writeServiceWorker(dist, 'policy A')).version).toBe(before);
+    expect((await writeServiceWorker(dist, 'policy B')).version).not.toBe(before);
   });
 
   // @covers FR-01.38

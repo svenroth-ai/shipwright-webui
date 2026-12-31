@@ -6,9 +6,10 @@
  * `allow-same-origin`, so it gets an opaque origin and can never reach the
  * webui's cookies, storage or /api. Scripts may run (boards are interactive),
  * but an injected CSP forbids fetch/XHR/WebSocket connections and form
- * submission, so a rendered page cannot save anything back to the app. It can
- * still make outbound requests (Google Fonts, popups; the app page's own policy,
- * which the srcdoc inherits, blocks every other foreign load), and the
+ * submission, so a rendered page cannot save anything back to the app. The app
+ * page's own policy, which the srcdoc inherits, refuses foreign images, styles,
+ * scripts, media and frames (Google Fonts excepted). It does not close the frame:
+ * a popup the browser lets through, or WebRTC, still reaches a foreign host, and the
  * resources the viewer embeds for it (below) are readable by its scripts: what
  * is at stake is the page's own content PLUS the images / stylesheets / fonts it
  * names in its own folder tree (accepted residual risk, ADR of

@@ -66,7 +66,7 @@ const settle = (page: Page) => page.waitForTimeout(2_000);
 
 test.describe("pages load passive resources from the own server only", () => {
   // @covers FR-01.86
-  test("hostile text in a 1.0 chat message reaches no foreign host; a normal diagram and code highlighting render", async ({ page, request }) => {
+  test("hostile text in a 1.0 chat message reaches no foreign host; a normal diagram and code highlighting render", { tag: "@smoke" }, async ({ page, request }) => {
     test.setTimeout(120_000);
     const { foreign } = await watchForeign(page);
     await withChatTask(request, "Csp chat", true, async (taskId) => {
@@ -91,7 +91,7 @@ test.describe("pages load passive resources from the own server only", () => {
   });
 
   // @covers FR-01.34
-  test("the same text in a document reaches no foreign host; a repository image, a diagram and code render", async ({ page, request }) => {
+  test("the same text in a document reaches no foreign host; a repository image, a diagram and code render", { tag: "@smoke" }, async ({ page, request }) => {
     test.setTimeout(120_000);
     const { foreign } = await watchForeign(page);
     const project = await seedProject(request, {
@@ -122,7 +122,7 @@ test.describe("pages load passive resources from the own server only", () => {
   });
 
   // @covers FR-01.02
-  test("a local HTML page keeps its stylesheet, images, inline script and Google Font; its foreign loads are refused", async ({ page, request }) => {
+  test("a local HTML page keeps its stylesheet, images, inline script and Google Font; its foreign loads are refused", { tag: "@smoke" }, async ({ page, request }) => {
     test.setTimeout(90_000);
     const { foreign, fonts } = await watchForeign(page);
     const project = await seedProject(request, {

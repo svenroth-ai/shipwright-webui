@@ -61,6 +61,7 @@ describe("GET /designs/* (viewer host)", () => {
     const res = await app.request(`/api/external/projects/${PROJECT_ID}/designs/index.html`);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("content-security-policy")).toBe(`${DESIGN_SANDBOX_CSP}; frame-ancestors 'self'`);
+    expect(res.headers.get("x-dns-prefetch-control")).toBe("off");
   });
 
   // assistant-sessions WU 14D 3f-bis: the sandbox CSP is on EVERY response, error answers included.
@@ -76,6 +77,7 @@ describe("GET /designs/* (viewer host)", () => {
       const res = await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/${rel}`);
       expect(res.status).toBeGreaterThanOrEqual(400);
       expect(res.headers.get("content-security-policy")).toBe(DESIGN_SANDBOX_CSP);
+      expect(res.headers.get("x-dns-prefetch-control")).toBe("off");
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     });
   }
@@ -85,6 +87,7 @@ describe("GET /designs/* (viewer host)", () => {
     const res = await makeApp(dir).request(`/api/external/projects/no-such-project/designs/index.html`);
     expect(res.status).toBe(404);
     expect(res.headers.get("content-security-policy")).toBe(DESIGN_SANDBOX_CSP);
+    expect(res.headers.get("x-dns-prefetch-control")).toBe("off");
   });
 
   // @covers FR-01.71
@@ -94,6 +97,7 @@ describe("GET /designs/* (viewer host)", () => {
     const res = await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/screens/index.html`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-security-policy")).toBe(DESIGN_SANDBOX_CSP);
+    expect(res.headers.get("x-dns-prefetch-control")).toBe("off");
     expect(await res.text()).not.toContain("shipwright:design-feedback");
   });
 

@@ -84,15 +84,18 @@ test.describe("worker on the desktop", { tag: ["@FR-01.38"] }, () => {
     expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
   });
 
-  test("offline, the stored shell keeps the page's content policy", async ({ page, context }) => {
+  test("offline, the stored shell keeps the page's content policy", { tag: "@smoke" }, async ({ page, context }) => {
     await controlled(page, "/");
-    const policy = (await page.goto("/settings"))!.headers()["content-security-policy"];
+    const online = (await page.goto("/settings"))!.headers();
+    const policy = online["content-security-policy"];
     expect(policy).toContain("img-src 'self' data: blob:");
+    expect(online["x-dns-prefetch-control"]).toBe("off");
     await context.setOffline(true);
     try {
       const offline = (await page.goto("/settings"))!;
       await expect(page.getByTestId("offline-banner")).toBeVisible();
       expect(offline.headers()["content-security-policy"]).toBe(policy);
+      expect(offline.headers()["x-dns-prefetch-control"]).toBe("off");
     } finally {
       await context.setOffline(false);
     }
