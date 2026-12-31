@@ -77,6 +77,8 @@ export interface ChatReader {
   read(line: string): unknown;
   /** Put the event into the session; a signal ends the chat. */
   apply(event: unknown): SessionSignal | null;
+  /** A line over the size limit was dropped: a client that cannot go on without it ends the chat here. */
+  oversize?(): SessionSignal;
   /** The process is gone or a new one begins: forget what was half read. */
   endSession(): void;
 }

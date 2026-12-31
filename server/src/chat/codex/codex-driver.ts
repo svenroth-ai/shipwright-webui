@@ -20,7 +20,7 @@ export function codexDriver(ports: CodexPorts): ChatDriver {
   const state = new CodexState();
   const exe = ports.exe ?? (() => resolveCodex(ports.env()));
   const ask = (method: string, params: Json): Promise<Json> => new Promise((resolve, reject) => {
-    const id = state.id("open");
+    const id = state.id("thread");
     state.waiting.set(id, { resolve, reject: (e) => reject(refusalOf(e.message)) });
     state.write(rpcRequest(id, method, params));
   });
@@ -33,10 +33,10 @@ export function codexDriver(ports: CodexPorts): ChatDriver {
     state.write(initialized);
     const settings = { cwd: input.task.cwd, ...APPROVAL_DEFAULTS, sandbox: THREAD_SANDBOX, ...(input.model ? { model: input.model } : {}) };
     // A stored thread is resumed, so the same id comes back.
-    const result = input.task.threadId ? await ask("thread/resume", { threadId: input.task.threadId, ...settings }) : await ask("thread/start", settings);
+    // Without the earlier turns, so that a long thread answers in one line that fits.
+    const result = input.task.threadId ? await ask("thread/resume", { threadId: input.task.threadId, ...settings, excludeTurns: true }) : await ask("thread/start", settings);
     const threadId = isObject(result.thread) ? text(result.thread.id) : null;
     if (threadId === null) throw new ChatRefusal("chat_cli_unsupported", "The Codex app-server answered without a thread id.");
-    state.threadId = threadId;
     return { conversationId: threadId };
   };
 
@@ -44,7 +44,7 @@ export function codexDriver(ports: CodexPorts): ChatDriver {
     client: "codex",
     capabilities: { modes: ["default"], planApproval: false, takeBack: false, slashCommands: false, toolAccess: false, remoteControl: false },
 
-    program: () => codexProgram(exe(), ports.version ?? probeCodexVersion),
+    program: () => codexProgram(exe(), ports.version ?? ((e) => probeCodexVersion(e, ports.env()))),
     // A thread has no file the chat may look at: Codex refuses a second writer itself.
     findConversation: async (_deps, task) => (task.threadId ? { mtimeMs: 0, sizeBytes: 0 } : null),
     launchArgs: () => ["app-server"],

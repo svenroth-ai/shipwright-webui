@@ -11,6 +11,8 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 export interface FakeOptions {
   /** Answer the handshake's thread request with this error. */
   refuse?: string;
+  /** What the thread's answer says instead of what was asked. */
+  effective?: Json;
   /** The turns `thread/read` answers with. */
   turns?: Json[];
 }
@@ -31,7 +33,7 @@ export function fakeAppServer(options: FakeOptions = {}) {
     if (m.method === "initialize") reply({ userAgent: "fake", codexHome: "/h", platformFamily: "unix", platformOs: "linux" });
     else if (m.method === "thread/start" || m.method === "thread/resume") {
       if (options.refuse) child.line({ id: m.id, error: { code: -32000, message: options.refuse } });
-      else reply(sample(SCHEMA.answers["thread/start"], thread(m.params.threadId ?? "thr-1")));
+      else reply(sample(SCHEMA.answers[m.method], { ...thread(m.params.threadId ?? "thr-1"), approvalPolicy: "untrusted", approvalsReviewer: "user", sandbox: { type: "readOnly", networkAccess: false }, ...options.effective }));
     } else if (m.method === "thread/read" && options.refuse) child.line({ id: m.id, error: { code: -32000, message: options.refuse } });
     else if (m.method === "thread/read") reply(thread(m.params.threadId, options.turns ?? []));
   };

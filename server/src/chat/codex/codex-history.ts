@@ -35,7 +35,10 @@ export function codexHistory(ports: CodexHistoryPorts, input: ChatHistoryInput, 
     if (!stopped) input.session.seed([...items, ...input.tail()]);
   };
   const read = (threadId: string): Promise<void> => new Promise<void>((resolve) => {
+    let finished = false;
     const finish = (items: ChatItem[] | null): void => {
+      if (finished) return; // a kill, an exit and the time limit can all follow the answer
+      finished = true;
       clearTimeout(timer);
       proc?.kill();
       proc = null;
@@ -55,7 +58,7 @@ export function codexHistory(ports: CodexHistoryPorts, input: ChatHistoryInput, 
           if (m.id === "history") finish(threadItems(m.result ?? {}));
         },
         onOversize: () => finish(null),
-        onExit: () => { if (proc) finish(null); },
+        onExit: () => finish(null),
         onFault: () => finish(null),
       });
       const [initialize, initialized] = initializeLines("init");

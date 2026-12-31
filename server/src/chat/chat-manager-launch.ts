@@ -21,6 +21,7 @@ export interface LaunchPorts {
   remote: ChatRemote;
   hints: EndedHints;
   onLine(e: Entry, line: string): void;
+  onOversize(e: Entry, bytes: number): void;
   onExit(e: Entry, info: { code: number | null; signal: NodeJS.Signals | null; stderrTail: string }): void;
   onFault(e: Entry, err: Error): void;
   /** The child exists: called right after the spawn. */
@@ -51,7 +52,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void | P
     const argv = [...plan.cli.prefix, ...e.session.driver.launchArgs(input)];
     proc = new ChatProcess(deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: deps.env() }, {
       onLine: (line) => { if (e.proc === proc) p.onLine(e, line); },
-      onOversize: (bytes) => e.session.noteUnknown("line over the size limit", `${bytes} bytes`),
+      onOversize: (bytes) => { if (e.proc === proc) p.onOversize(e, bytes); },
       onExit: (info) => p.onExit(e, info),
       onFault: (err) => p.onFault(e, err),
     });

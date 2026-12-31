@@ -40,7 +40,7 @@ export function judgeCodexVersion(output: string): { kind: "ok" } | { kind: "unv
 const cache = new Map<string, string>();
 
 /** `codex --version` once per build (a synchronous probe, so never per start). */
-export function probeCodexVersion(exe: CodexExe, run: (exe: CodexExe) => string = (e) => execFileSync(e.file, [...e.prefix, "--version"], { encoding: "utf8", timeout: 10_000, windowsHide: true })): string {
+export function probeCodexVersion(exe: CodexExe, env: NodeJS.ProcessEnv, run: (exe: CodexExe) => string = (e) => execFileSync(e.file, [...e.prefix, "--version"], { env, encoding: "utf8", timeout: 10_000, windowsHide: true })): string {
   const target = exe.prefix.at(-1) ?? exe.file;
   let key = target;
   try {

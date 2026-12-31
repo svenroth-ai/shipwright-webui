@@ -6,11 +6,15 @@ import type { ChatReader } from "../chat-driver.js";
 import type { SessionSignal } from "../chat-reducer.js";
 import type { ChatSession } from "../chat-session.js";
 import { CHAT_LIMITS } from "../chat-limits.js";
+import { REQ_PREFIX } from "../chat-requests.js";
 import type { ChatItem, ChatUsage } from "../chat-types.js";
 import { chatItemsOf } from "./codex-items.js";
-import { isObject, parseRpcLine, text, type Json, type RpcMessage } from "./codex-rpc.js";
-import type { CodexState } from "./codex-state.js";
+import { isObject, loosened, parseRpcLine, text, type Json, type RpcId, type RpcMessage } from "./codex-rpc.js";
+import type { CodexState, Waiting } from "./codex-state.js";
+import { declined } from "./codex-approvals.js";
 
+const CARDS = new Set(["item/commandExecution/requestApproval", "item/fileChange/requestApproval", "item/tool/requestUserInput"]);
+const EVENTS = new Set(["turn/started", "turn/completed", "item/started", "item/completed", "item/agentMessage/delta", "item/reasoning/summaryTextDelta", "item/fileChange/patchUpdated", "thread/tokenUsage/updated", "error"]);
 const NO_USAGE: ChatUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 };
 
 export const contractBroken = (what: string): SessionSignal => ({
@@ -25,6 +29,9 @@ export class CodexReader implements ChatReader {
 
   read(line: string): unknown { return parseRpcLine(line); }
 
+  /** A line that was dropped for its size may have been anything, an answer or a request: the chat cannot go on. */
+  oversize(): SessionSignal { return contractBroken("a line over the size limit"); }
+
   endSession(): void {
     this.state.reset();
     this.usage = NO_USAGE;
@@ -37,18 +44,57 @@ export class CodexReader implements ChatReader {
     if (m.kind === "response") {
       const waiting = this.state.waiting.get(m.id);
       this.state.waiting.delete(m.id);
-      if (waiting) {
-        if (m.error) waiting.reject(m.error);
-        else waiting.resolve(m.result ?? {});
-      } else if (m.error && String(m.id).startsWith("turn-")) this.turnRefused(m.error.message);
-      else if (m.error && String(m.id).startsWith("steer-")) this.s.addNotice(`Codex did not take the message: ${m.error.message.slice(0, 200)}`, "warn");
+      if (waiting) return this.answered(String(m.id), waiting, m);
+      if (!m.error) return null;
+      if (String(m.id).startsWith("turn-")) this.turnRefused(m.error.message);
+      else if (String(m.id).startsWith("steer-")) this.state.notice(this.s, `Codex did not take the message: ${m.error.message}`, "warn");
+      else if (String(m.id).startsWith("int-")) this.stopRefused(m.error.message);
       return null;
     }
-    if (m.kind === "request") return this.state.requests.receive(this.s, m.id, m.method, m.params, this.state.write) ? null : contractBroken(m.method);
+    if (m.kind === "request") return this.request(m.id, m.method, m.params);
     return this.notification(m.method, m.params);
   }
 
+  /** An answer `open()` waits for. The thread's answer says what Codex will really do: never looser than asked. */
+  private answered(id: string, waiting: Waiting, m: { result?: Json; error?: { message: string } }): SessionSignal | null {
+    if (m.error) {
+      waiting.reject(m.error);
+      return null;
+    }
+    const result = m.result ?? {};
+    if (id.startsWith("thread-")) {
+      const loose = loosened(result);
+      if (loose) {
+        waiting.reject({ message: loose });
+        return { fatal: "bypass_detected", detail: `Codex did not take over how the chat makes it ask before it acts (${loose}), so the chat was stopped. Use the terminal for this task.` };
+      }
+      // Set here and not after the await: the next line may already be an event of this thread.
+      this.state.threadId = isObject(result.thread) ? text(result.thread.id) : null;
+    }
+    waiting.resolve(result);
+    return null;
+  }
+
+  private request(id: RpcId, method: string, p: Json): SessionSignal | null {
+    // A card stands for this thread's running turn only; anyone else's request is a no.
+    if (CARDS.has(method) && (p.threadId !== this.state.threadId || p.turnId !== this.state.turnId)) {
+      this.state.write(declined(id, method));
+      return null;
+    }
+    const broken = this.state.requests.receive(this.s, id, method, p, this.state.write, (t) => this.state.notice(this.s, t, "warn"));
+    return broken === null ? null : contractBroken(broken);
+  }
+
+  private stopRefused(why: string): void {
+    this.state.requests.declineOpen(this.state.write); // Stop withdrew their cards, and Codex still waits
+    this.s.clearInterrupts();
+    this.s.controls.stopped = false;
+    this.state.notice(this.s, `Codex did not stop the turn: ${why}. Press Stop again.`, "error");
+  }
+
   private notification(method: string, p: Json): SessionSignal | null {
+    if (EVENTS.has(method) && typeof p.threadId !== "string") return contractBroken(method);
+    if (this.foreign(method, p)) return null;
     switch (method) {
       case "turn/started": {
         const id = isObject(p.turn) ? text(p.turn.id) : null;
@@ -58,6 +104,7 @@ export class CodexReader implements ChatReader {
         this.s.setStatus("running");
         return null;
       }
+      case "item/fileChange/patchUpdated": return this.state.requests.noteChanges(text(p.itemId) ?? "", p.changes) ? null : contractBroken("the files of a change that waits for approval changed");
       case "item/started": return this.item(p, false);
       case "item/completed": return this.item(p, true);
       case "item/agentMessage/delta": return this.delta(p, "assistant_text", method);
@@ -70,15 +117,26 @@ export class CodexReader implements ChatReader {
       }
       case "turn/completed": return this.completed(p);
       case "error":
-        if (p.willRetry !== true && isObject(p.error)) this.s.addNotice(`Codex: ${(text(p.error.message) ?? "an error").slice(0, 500)}`, "error");
+        if (p.willRetry !== true && isObject(p.error)) this.state.notice(this.s, `Codex: ${text(p.error.message) ?? "an error"}`, "error");
         return null;
       default: return null; // notifications the chat shows nothing for
     }
   }
 
+  /** An event of another thread, or of another turn than the running one, changes nothing here. */
+  private foreign(method: string, p: Json): boolean {
+    if (!EVENTS.has(method)) return false;
+    if (p.threadId !== this.state.threadId) return true;
+    const turn = isObject(p.turn) ? p.turn.id : p.turnId;
+    if (typeof turn !== "string") return false; // no turn id at all: the method's own check says so
+    return method === "turn/started" ? this.state.turnId !== null && turn !== this.state.turnId : turn !== this.state.turnId;
+  }
+
   private item(p: Json, completed: boolean): SessionSignal | null {
     const item = isObject(p.item) ? p.item : null;
-    if (!item || text(item.id) === null || text(item.type) === null) return contractBroken(completed ? "item/completed" : "item/started");
+    const what = completed ? "item/completed" : "item/started";
+    if (!item || text(item.id) === null || text(item.type) === null || (item.id as string).startsWith(REQ_PREFIX)) return contractBroken(what); // `req:` is the cards' own
+    if (item.type === "fileChange" && !this.state.requests.noteChanges(item.id as string, item.changes)) return contractBroken("the files of a change that waits for approval changed");
     if (item.type === "userMessage") {
       // Our own message: Codex started on it. Nothing is added, the session has it already.
       const uuid = text(item.clientId);
@@ -98,7 +156,7 @@ export class CodexReader implements ChatReader {
     if (next.kind === "tool" && had.kind === "tool") {
       if (next.status === "running") return;
       this.s.patch(next.id, { input: next.input, status: next.status, ...(next.result !== undefined ? { result: next.result } : {}), ...(next.truncated ? { truncated: true } : {}) });
-    } else if (next.kind === "assistant_text" || next.kind === "thinking") {
+    } else if ((next.kind === "assistant_text" || next.kind === "thinking") && had.kind === next.kind) {
       this.s.patch(next.id, next.text === "" ? { done: next.done } : { text: next.text, done: next.done }); // the completed item is authoritative
     }
   }
@@ -106,7 +164,7 @@ export class CodexReader implements ChatReader {
   private delta(p: Json, kind: "assistant_text" | "thinking", method: string): SessionSignal | null {
     const id = text(p.itemId);
     const piece = text(p.delta);
-    if (id === null || piece === null) return contractBroken(method);
+    if (id === null || piece === null || id.startsWith(REQ_PREFIX)) return contractBroken(method);
     if (!this.s.getItem(id)) this.s.add({ kind, id, text: "", done: false });
     if (piece !== "") this.s.patch(id, {}, piece);
     return null;
@@ -118,7 +176,7 @@ export class CodexReader implements ChatReader {
     if (!turn || status === null) return contractBroken("turn/completed");
     if (status === "failed") {
       const why = isObject(turn.error) ? text(turn.error.message) : null;
-      this.s.addNotice(`Codex could not finish the turn${why ? `: ${why.slice(0, CHAT_LIMITS.diagnosticSampleChars)}` : "."}`, "error");
+      this.state.notice(this.s, `Codex could not finish the turn${why ? `: ${why.slice(0, CHAT_LIMITS.diagnosticSampleChars)}` : "."}`, "error");
     }
     this.close();
     this.s.turnEnded();
@@ -131,7 +189,7 @@ export class CodexReader implements ChatReader {
   private turnRefused(why: string): void {
     this.close();
     this.s.turnEnded();
-    this.s.addNotice(`Codex did not take the message: ${why.slice(0, 200)}`, "error");
+    this.state.notice(this.s, `Codex did not take the message: ${why}`, "error");
     this.s.setStatus("idle");
   }
 

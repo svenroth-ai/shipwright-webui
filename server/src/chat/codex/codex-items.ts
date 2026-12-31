@@ -4,6 +4,7 @@
  */
 import { CHAT_LIMITS, clipBytes } from "../chat-limits.js";
 import type { ChatItem } from "../chat-types.js";
+import { changePath, changeTool, fileChanges } from "./codex-changes.js";
 import { isObject, text, type Json } from "./codex-rpc.js";
 
 const joined = (x: unknown): string => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string").join("\n\n") : "");
@@ -35,8 +36,10 @@ export function chatItemsOf(item: Json, ts: number): ChatItem[] {
     case "commandExecution":
       return [tool(id, "Bash", { command: text(item.command) ?? "", cwd: text(item.cwd) ?? "" }, failed || (typeof item.exitCode === "number" && item.exitCode !== 0), text(item.aggregatedOutput), running)];
     case "fileChange":
-      return (Array.isArray(item.changes) ? item.changes : []).filter(isObject).map((c, n) =>
-        tool(n === 0 ? id : `${id}:${n}`, isObject(c.kind) && c.kind.type === "add" ? "Write" : "Edit", { file_path: text(c.path) ?? "" }, failed, running ? null : text(c.diff), running));
+      return (fileChanges(item.changes) ?? []).map((c, n) => {
+        const raw = (item.changes as unknown[])[n];
+        return tool(n === 0 ? id : `${id}:${n}`, changeTool(c), { file_path: changePath(c) }, failed, running || !isObject(raw) ? null : text(raw.diff), running);
+      });
     case "mcpToolCall":
       return [tool(id, `mcp__${text(item.server) ?? ""}__${text(item.tool) ?? ""}`, isObject(item.arguments) ? item.arguments : {}, failed, isObject(item.error) ? text(item.error.message) : item.result ? JSON.stringify(item.result) : null, running)];
     case "dynamicToolCall":

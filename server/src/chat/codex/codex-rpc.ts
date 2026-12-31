@@ -42,6 +42,14 @@ export const APPROVAL_DEFAULTS = { approvalPolicy: "untrusted", approvalsReviewe
 export const THREAD_SANDBOX = "read-only";
 export const TURN_SANDBOX = { type: "readOnly" } as const;
 
+/** Where the thread's answer is looser than what was asked, or null. */
+export function loosened(result: Json): string | null {
+  if (result.approvalPolicy !== APPROVAL_DEFAULTS.approvalPolicy) return "approval policy";
+  if (result.approvalsReviewer !== APPROVAL_DEFAULTS.approvalsReviewer) return "approvals reviewer";
+  const sandbox = isObject(result.sandbox) ? result.sandbox : {};
+  return sandbox.type === TURN_SANDBOX.type && sandbox.networkAccess !== true ? null : "sandbox";
+}
+
 export const initializeLines = (id: RpcId): [string, string] => [
   rpcRequest(id, "initialize", { clientInfo: { name: "shipwright-webui", title: null, version: "1" }, capabilities: { experimentalApi: false, requestAttestation: false } }),
   rpcNotify("initialized"),
