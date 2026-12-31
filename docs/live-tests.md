@@ -85,6 +85,8 @@ folder for the temp working directory) in the real home, as for any other run of
   user's Claude settings file is hashed before and compared after. Only the compact and
   the clear exchange are recorded as fixtures; the `initialize` answer carries the
   operator's account and is never recorded or printed.
+- `turn-step.live.test.ts` (FR-01.86): an unattended Shipwright step given the name of a project command with
+  `allowed-tools` does not run it; skipped when no `claude` is installed.
 
 Still to prove live (`PENDING_LIVE_PROOFS` in the manifest; carried-over items of the unit): `claude --resume
 <uuid>` with the full perimeter, the `waiting_for_you` screen cues on a real

@@ -10,6 +10,9 @@
  */
 import { checkManagedDecision } from "./managed-chat-turn.js";
 import { handleManagedFrame, type ManagedHost } from "./chat-manager-managed.js";
+import { hostStep } from "./chat-manager-step.js";
+import type { TurnHandle, TurnOptions } from "./turn-runner.js";
+import type { TurnRequest } from "./turn-wire.js";
 import { isConversationKey } from "./assistant-conversation.js";
 import { checkStart } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
@@ -146,6 +149,8 @@ export class ChatManager {
     const reg = this.entries.get(taskId);
     if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply); // a session the registry no longer holds creates nothing: the socket must reconnect
     const e = this.entry(taskId);
+    // Unattended: nobody approves, changes mode or model, or writes into a running step through a page.
+    if (e.step) return new ChatRefusal("turn_running", "A Shipwright step runs unattended here; nothing can be approved or changed until it ends.");
     if (isConversationKey(taskId)) {
       if (frame.type !== "permission" && frame.type !== "answer" && frame.type !== "plan") return handleManagedFrame(this.managed, e, frame);
       const refusal = await checkManagedDecision(this.deps,e,frame);
@@ -204,6 +209,11 @@ export class ChatManager {
     }, text);
   }
 
+  /** One unattended Shipwright step in this task's session (turn-routes.ts). */
+  runStep(taskId: string, request: TurnRequest, options?: TurnOptions): TurnHandle {
+    return hostStep({ deps: this.deps, entry: (id) => this.entry(id), dropIfIdle: (e) => this.dropIfIdle(e) }, taskId, request, options);
+  }
+
   /** Start without a message for Remote Control, on an explicit act or for the reconnect at start (chat-manager-remote.ts). */
   startForRemote(taskId: string, opts: { cause?: StartCause; refused?: (code: string) => void } = {}): Promise<boolean> { return startWithoutMessage(this.host, taskId, opts); }
   /** Switch-off: ends a process that only a start without a message made. */
@@ -239,6 +249,8 @@ export class ChatManager {
 
   /** End the chat of a task: tell its clients why, kill the process tree (E-12). Safe when there is none. */
   endTask(taskId: string, reason: ChatEndReason): void {
+    // A step belongs to the loop that asked for it: only the server's own end takes it (not the chat setting, idle or room).
+    if (this.entries.get(taskId)?.step && reason !== "server_shutdown") return;
     this.hints.note(taskId, reason);
     if (reason !== "server_shutdown") this.lifecycle.forget(taskId, reason); // first, so the log gives the true reason
     this.remote.endTask(taskId, reason);

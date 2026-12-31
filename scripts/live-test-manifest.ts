@@ -27,6 +27,7 @@ export const LIVE_TEST_FILES = [
   "server/src/chat/chat-cli-contract.live.test.ts",
   "server/src/chat/chat-commands.live.test.ts",
   "server/src/chat/chat-cli-contract-take-back.live.test.ts",
+  "server/src/chat/turn-step.live.test.ts",
 ] as const;
 
 export interface LiveProof {
@@ -87,5 +88,10 @@ export const LIVE_PROOFS: readonly LiveProof[] = [
     requirement: "FR-01.86 chat take-back (the installed claude CLI announces and replays the uuid of a sent message and takes a waiting one back)",
     files: ["server/src/chat/chat-cli-contract-take-back.live.test.ts"],
     note: "A real claude -p child in an empty temp folder: a user line with a uuid is announced with command_lifecycle lines and replayed with that uuid; cancel_async_message for a waiting message answers cancelled: true and it never runs; for a started one it answers cancelled: false. These shapes are not a documented CLI contract, so only a real CLI shows they still hold; run it after every Claude Code upgrade (docs/live-tests.md).",
+  },
+  {
+    requirement: "FR-01.86 Shipwright turn port (a project command with allowed-tools does not run in an unattended step)",
+    files: ["server/src/chat/turn-step.live.test.ts"],
+    note: "A real claude -p child, started as a step starts it, in a temp folder with a project command whose frontmatter would pre-approve a tool outside the step's set, and the command's name as the prompt: the command does not run and its file is not written. Whether the CLI reads a text as a command is its own behaviour; run it after every Claude Code upgrade (docs/live-tests.md).",
   },
 ];

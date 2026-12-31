@@ -10,6 +10,7 @@
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import { swConfirmAction, swStopDecision } from "./sw-inbox.js";
 import { runSw, type SwStatus } from "./sw-status-reader.js";
+import { NO_CWD_LOOKUP } from "./sw-python.js";
 
 export const SW_WRITE_TIMEOUT_MS = 180_000;
 export const SW_ANSWER_MAX_CHARS = 10_000;
@@ -75,7 +76,7 @@ export async function swChangeFolder(projectPath: string, changeId: string, spaw
   const listed = await spawn("git", ["worktree", "list", "--porcelain"], {
     cwd: projectPath,
     timeoutMs: 30_000,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", ...NO_CWD_LOOKUP },
   });
   if (listed.spawnError || listed.code !== 0) throw new Error("The worktrees of the project cannot be listed.");
   for (const block of listed.stdout.split(/\r?\n\r?\n/)) {

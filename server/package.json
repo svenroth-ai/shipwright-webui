@@ -9,6 +9,7 @@
     "start": "node dist/index.js",
     "test": "vitest",
     "test:live": "tsx ../scripts/run-live-tests.ts",
+    "test:windows": "vitest run src/chat/turn-guard.test.ts src/chat/turn-planted.test.ts src/core/sw-python.test.ts",
     "lint": "oxlint .",
     "typecheck": "tsc --noEmit"
   },

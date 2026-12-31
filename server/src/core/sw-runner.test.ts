@@ -73,3 +73,10 @@ describe("what a run leaves on disk", () => {
     if (process.platform !== "win32") expect([statSync(folder).mode & 0o777, statSync(log).mode & 0o777]).toEqual([0o700, 0o600]);
   }, 15_000);
 });
+
+describe("the environment of a run", () => {
+  // @covers FR-01.01
+  it("keeps Windows from looking in the working copy for a program", () => {
+    expect(runEnvironment({})).toMatchObject({ NoDefaultCurrentDirectoryInExePath: "1" });
+  });
+});

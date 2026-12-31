@@ -42,6 +42,9 @@ import { AssistantConversationRuntime, installAssistantConversations } from "./a
 import { CreatorWorkspaceTasks, installCreatorChatRuntime } from "./creator-workspace.js";
 import { createChatGuard, createChatOriginVerdict } from "./chat-guard.js";
 import { createChatRoutes } from "./routes.js";
+import { swPython } from "../core/sw-python.js";
+import { loopbackUrl, SW_TURN_SETTING, swTurnGrants } from "../core/sw-turn-grants.js";
+import { createSwTurnRoutes } from "./turn-routes.js";
 import { isSwDraft } from "../core/sw-draft.js";
 import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
@@ -147,6 +150,13 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     centralRootFor,
     pastesKeepLast: w.config.claudePastesKeepLast,
   })(w.app);
+  // Looked up once, at the server's start; never a Python that lies inside a project.
+  swPython.configure(() => w.projectManager.getAll().filter((p) => !p.synthesized).map((p) => p.path));
+  // The turn port of Shipwright 2.0 loops: not there at all unless SHIPWRIGHT_SW_TURN_RUNNER=1.
+  if (env[SW_TURN_SETTING] === "1") {
+    w.app.route("/", createSwTurnRoutes({ grants: swTurnGrants, manager, options: { env } }));
+    swTurnGrants.configure(loopbackUrl(w.honoHost, w.config.port));
+  }
   const creatorContentTask = (id: string) => {
     const task = creatorTasks.get(id);
     return task && deps.folderTrust(task.cwd).trusted ? task : undefined;

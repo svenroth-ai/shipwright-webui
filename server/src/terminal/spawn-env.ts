@@ -220,6 +220,19 @@ export function buildSpawnEnv(
   return env;
 }
 
+/** The env of a terminal pty: the user's own interactive shell, which behaves as it would without this server. */
+export function buildTerminalEnv(
+  baseProcessEnv: Record<string, string | undefined>,
+  callerEnv?: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  const env = buildSpawnEnv(baseProcessEnv, callerEnv);
+  // The architect's decision, the one exception to "no child env drops it": what the server added (server-process-env.ts)
+  // is taken out here, else cmd.exe would no longer start a program of the current folder by its name.
+  if (env.SHIPWRIGHT_ADDED_NO_CWD_LOOKUP) delete env.NoDefaultCurrentDirectoryInExePath;
+  delete env.SHIPWRIGHT_ADDED_NO_CWD_LOOKUP;
+  return env;
+}
+
 /** Claude-session identity markers stripped by {@link buildSpawnEnv}. */
 const PARENT_SESSION_ENV_KEYS = [
   "CLAUDE_CODE_CHILD_SESSION",

@@ -1,0 +1,1 @@
+- Windows: the server no longer starts `sw` with a bare `python`, which would have run a `python.exe` lying in the project folder. Python is now taken from PATH, never from inside a project.

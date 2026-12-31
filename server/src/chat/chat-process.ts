@@ -53,6 +53,11 @@ export interface ChatProcessHandlers {
   onFault(err: Error): void;
 }
 
+/** How long a guard has to end its tree before it is killed with its group; longer than the guard's own 10 s. */
+export const GUARD_GRACE_MS = 15_000;
+/** The guard's exit code when processes were left that it could not end (turn-guard.py). */
+export const GUARD_NOT_EMPTY = 113;
+
 export class ChatProcess {
   private readonly child: ChatChild;
   private readonly queue: string[] = [];
@@ -68,7 +73,15 @@ export class ChatProcess {
   private pending = "";
   private skipping = false;
 
-  constructor(spawnFn: ChatSpawnFn, file: string, argv: string[], opts: { cwd: string; env: NodeJS.ProcessEnv }, private readonly h: ChatProcessHandlers) {
+  private readonly guard: boolean;
+  private hardKill: NodeJS.Timeout | undefined;
+  private forced = false;
+  /** A guarded child ended in a way that does not say its tree is gone. */
+  unconfirmed = false;
+
+  /** `guarded`: the child is the guard of a step (turn-guard.py), which has to live to end its tree. */
+  constructor(spawnFn: ChatSpawnFn, file: string, argv: string[], opts: { cwd: string; env: NodeJS.ProcessEnv; guarded?: boolean }, private readonly h: ChatProcessHandlers) {
+    this.guard = opts.guarded === true;
     this.child = spawnFn(file, argv, opts);
     const decoder = new StringDecoder("utf8");
     this.child.stdout.on("data", (chunk: Buffer | string) => this.onStdout(typeof chunk === "string" ? chunk : decoder.write(chunk)));
@@ -91,6 +104,10 @@ export class ChatProcess {
   private finish(code: number | null, signal: NodeJS.Signals | null): void {
     if (this.ended) return;
     this.ended = true;
+    clearTimeout(this.hardKill);
+    // A signal ends a guard only when it was killed (on macOS its own tree kill does, so only the forced one counts).
+    const killed = signal !== null && this.child.pid !== undefined && process.platform !== "win32" && (process.platform === "linux" || this.forced);
+    this.unconfirmed = this.guard && (code === GUARD_NOT_EMPTY || killed);
     this.queue.length = 0;
     this.held = null;
     this.markExited();
@@ -198,6 +215,21 @@ export class ChatProcess {
   kill(): void {
     if (this.ended) return;
     this.endStdin();
+    // POSIX: a SIGKILL to the group would end the guard before it has ended what left the group.
+    const pid = this.child.pid;
+    if (this.guard && process.platform !== "win32" && pid) {
+      try {
+        process.kill(pid, "SIGTERM");
+        this.hardKill ??= setTimeout(() => { this.forced = true; this.killTree(); }, GUARD_GRACE_MS);
+        this.hardKill.unref?.();
+        return;
+      } catch { /* gone */ }
+    }
+    this.killTree();
+  }
+
+  private killTree(): void {
+    if (this.ended) return;
     try {
       treeKill(this.child as unknown as Parameters<typeof treeKill>[0], "SIGKILL");
     } catch {
