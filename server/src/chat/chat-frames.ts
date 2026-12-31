@@ -15,12 +15,19 @@ export interface FrameContext {
   ensureProcess(): Promise<void>;
   prepareText?(text: string): string;
   write(line: string): void;
+  /** A change the session confirmed itself, without a line to the child. */
+  confirmed?(): void;
   imageOk(path: string): boolean;
   hasProcess(): boolean;
   /** Answers the socket that sent the frame, and nobody else (also later, when the CLI answers). */
   reply?: TakeBackReply;
   /** End the chat of this task (reason `stopped`): kills the child, or cancels a start in flight. */
   end(): void;
+}
+
+function writeOrConfirm(ctx: FrameContext, line: string | null): void {
+  if (line === null) ctx.confirmed?.();
+  else ctx.write(line);
 }
 
 export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFrame): Promise<void> {
@@ -81,7 +88,7 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       if (session.meta().status === "starting") throw new ChatRefusal("turn_running", "the mode changes between turns");
       if (!ctx.hasProcess()) { session.storeStartValue("mode", frame.mode); return; } // no process yet: the value is the start's (AC-13)
       if (session.isRunning) throw new ChatRefusal("turn_running", "the mode changes between turns");
-      ctx.write(session.setMode(frame.mode));
+      writeOrConfirm(ctx, session.setMode(frame.mode));
       return;
     case "set_model": {
       const model = frame.model;
@@ -90,7 +97,7 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       if (!ctx.hasProcess()) { session.storeStartValue("model", model); return; }
       if (model === null) throw new ChatRefusal("invalid_model", "the default model can only be chosen before Claude has started"); // a live process cannot drop its model
       if (session.isRunning) throw new ChatRefusal("turn_running", "the model changes between turns");
-      ctx.write(session.setModel(model));
+      writeOrConfirm(ctx, session.setModel(model));
       return;
     }
   }

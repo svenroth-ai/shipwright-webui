@@ -209,6 +209,7 @@ export const CHAT_ERROR_CODES = [
   "chat_cli_unsupported",
   "cli_not_found",
   "spawn_failed",
+  "handshake_failed",
   "chat_session_running",
   "invalid_frame",
   "frame_too_large",

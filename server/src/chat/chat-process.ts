@@ -57,6 +57,11 @@ export class ChatProcess {
   private readonly child: ChatChild;
   private readonly queue: string[] = [];
   private blocked = false;
+  /** Lines written during a client's handshake, in order (chat-handshake.ts); null when nothing is held. */
+  private held: string[] | null = null;
+  private markExited: () => void = () => undefined;
+  /** Resolves once the child is gone. */
+  readonly exited = new Promise<void>((resolve) => { this.markExited = resolve; });
   private ended = false;
   private stderrTail = "";
   private stderrCut = false;
@@ -87,6 +92,8 @@ export class ChatProcess {
     if (this.ended) return;
     this.ended = true;
     this.queue.length = 0;
+    this.held = null;
+    this.markExited();
     this.h.onExit({ code, signal, stderrTail: this.cleanTail() });
   }
 
@@ -129,10 +136,34 @@ export class ChatProcess {
 
   /** Queue one stdin line; writes wait behind `drain`. A write after the child is gone is a typed refusal. */
   write(line: string): void {
-    if (this.ended || this.child.stdin.destroyed || this.child.stdin.writableEnded) throw new ChatRefusal("process_ended");
+    this.assertWritable();
+    if (this.held) { this.held.push(line); return; }
     this.queue.push(line);
     this.pump();
   }
+
+  /** The handshake's own lines: written at once, past what is held. */
+  writeThrough(line: string): void {
+    this.assertWritable();
+    this.queue.push(line);
+    this.pump();
+  }
+
+  private assertWritable(): void {
+    if (this.ended || this.child.stdin.destroyed || this.child.stdin.writableEnded) throw new ChatRefusal("process_ended");
+  }
+
+  get isHeld(): boolean { return this.held !== null; }
+  hold(): void { this.held ??= []; }
+  /** Write what was held. */
+  release(): void {
+    const held = this.held ?? [];
+    this.held = null;
+    this.queue.push(...held);
+    this.pump();
+  }
+  /** Drop what was held: it must never reach the child. */
+  discardHeld(): void { this.held = null; }
 
   private pump(): void {
     while (!this.blocked && this.queue.length > 0) {

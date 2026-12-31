@@ -11,7 +11,7 @@
 import { checkManagedDecision } from "./managed-chat-turn.js";
 import { handleManagedFrame, type ManagedHost } from "./chat-manager-managed.js";
 import { isConversationKey } from "./assistant-conversation.js";
-import { checkStart, realCwdOf, type StartPlan } from "./chat-checks.js";
+import { checkStart } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
 import { CommandMemory } from "./chat-command-memory.js";
 import { taskImageOk } from "./chat-image-check.js";
@@ -19,9 +19,8 @@ import { EndedHints } from "./chat-ended-hint.js";
 import { childCallbacks, type ChildCallbacks } from "./chat-manager-child.js";
 import { ChatLifecycle, type StartCause } from "./chat-lifecycle.js";
 import { isLiveEntry, newEntry, staleRefusal, writeLine, type Entry } from "./chat-manager-entry.js";
-import { connectBlocker, finishStart } from "./chat-manager-start.js";
-import { launchChild } from "./chat-manager-launch.js";
-import { startForRemote, startedOnlyForRemote } from "./chat-remote-start.js";
+import { runStart, type StartHost, type StartOpts } from "./chat-manager-start.js";
+import { canConnect, endRemoteOnlyStart, settingSavedForRemote, startWithoutMessage, type RemoteHost } from "./chat-manager-remote.js";
 import { ChatRemote } from "./chat-remote.js";
 import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
@@ -29,12 +28,9 @@ import { IdleReaper, killEntry } from "./chat-reaper.js";
 import { makeRoom, requireRoom } from "./chat-room.js";
 import { takenReasonOf } from "./chat-facts.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
-import { settingAllowsChat, taskViewOf } from "./task-view.js";
 import { ChatRefusal, type ChatEndReason, type ChatClientFrame } from "./chat-types.js";
 import { handleClientFrame, type FrameContext } from "./chat-frames.js";
 import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
-
-interface StartOpts { evict?: boolean; needsConversation?: boolean; cause?: StartCause; continuation?: boolean }
 
 export class ChatManager {
   private readonly entries = new Map<string, Entry>();
@@ -51,6 +47,7 @@ export class ChatManager {
   readonly lifecycle: ChatLifecycle;
   private readonly child: ChildCallbacks;
   private readonly managed: ManagedHost;
+  private readonly host: StartHost & RemoteHost;
 
   constructor(private readonly deps: ChatDeps) {
     this.remote = new ChatRemote(() => deps.now());
@@ -60,6 +57,11 @@ export class ChatManager {
     this.managed = { deps, entries: () => this.entries.values(), kill: (e) => this.kill(e), discard: (e) => this.discard(e), ensureReaper: () => this.reaper.ensure() };
     this.child = childCallbacks({ now: () => deps.now(), remote: this.remote, lifecycle: this.lifecycle, recordExit: (id) => this.ownExit.record(id), kill: (e) => this.kill(e), discard: (e) => this.discard(e) });
     this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id, reason) => this.endTask(id, reason), (id) => isConversationKey(id) ? Promise.resolve(null) : takenReasonOf(deps, id));
+    this.host = {
+      deps, remote: this.remote, hints: this.hints, lifecycle: this.lifecycle, ownExit: this.ownExit, child: this.child, entries: this.entries,
+      ensureReaper: () => this.reaper.ensure(), kill: (e) => this.kill(e), entry: (id) => this.entry(id), isLive: (id) => this.isLive(id),
+      dropIfIdle: (e) => this.dropIfIdle(e), ensureProcess: (e, opts) => this.ensureProcess(e, opts), endTask: (id, reason) => this.endTask(id, reason),
+    };
   }
 
   /** True from a start until the child has exited (E-6). */
@@ -158,6 +160,7 @@ export class ChatManager {
         ensureProcess: () => this.ensureProcess(e),
         prepareText: (text) => this.deps.isCreatorTask?.(taskId) && e.freshSpawn && !e.session.hasUserMessage
           ? "/leadwright-skill-creator " + text : text,
+        confirmed: () => this.lifecycle.sync(e),
         write: (line) => {
           if (e.managedWarm && frame.type==="plan" && frame.decision==="approve" && e.managedWarm.mode==="plan")
             e.managedWarm.planApproved=true;
@@ -201,47 +204,17 @@ export class ChatManager {
     }, text);
   }
 
-  /** Start without a message for Remote Control, on an explicit act or for the reconnect at start: never ends another chat, needs an earlier conversation (chat-remote-start.ts). */
-  async startForRemote(taskId: string, opts: { cause?: StartCause; refused?: (code: string) => void } = {}): Promise<boolean> {
-    if (isConversationKey(taskId) || this.deps.isCreatorTask?.(taskId)) return false;
-    const e = this.entry(taskId);
-    if (!this.isLive(taskId)) { // checked before anything is registered (start() checks again)
-      e.holds = (e.holds ?? 0) + 1; // a page that leaves meanwhile must not drop the entry the child will hang on
-      const found = await this.lifecycle.continues.check(this.deps, taskId, opts.cause).then((held) => held ?? connectBlocker(this.deps, this.ownExit, taskId)).finally(() => { e.holds!--; });
-      // After the await: the chat may have been ended (a stop, a closed task), and the wish must still stand: a switch-off during it spawns nothing.
-      const ended = e.discardOnExit || this.entries.get(taskId) !== e || (opts.cause === "restart" && this.lifecycle.skipsReconnect(taskId));
-      const blocker = ended ? "start_cancelled" : (found ?? (this.remote.view(taskId).on || this.lifecycle.continues.has(taskId) ? null : "remote_off"));
-      if (blocker !== null) { this.lifecycle.continues.refused(taskId, blocker); opts.refused?.(blocker); this.dropIfIdle(e); return false; }
-    }
-    const started = await startForRemote({ entry: e, ensure: () => this.ensureProcess(e, { evict: false, needsConversation: true, cause: opts.cause ?? "remote", continuation: true }), tidy: () => this.dropIfIdle(e), refused: (code) => { this.lifecycle.continues.refused(taskId, code); opts.refused?.(code); } });
-    if (started && opts.cause === "restart") e.lastActivity = this.deps.now(); // the idle clock starts when the chat came back (R-4)
-    return started;
-  }
-
-  /** Switch-off: end a process only a start without a message made (no user message, no send waiting); a chat in use is left alone. */
-  endRemoteOnlyStart(taskId: string): boolean {
-    const e = this.entries.get(taskId);
-    if (!e || this.lifecycle.continues.has(taskId) || !startedOnlyForRemote(e) || !(e.starting || (e.proc && !e.proc.hasExited))) return false;
-    this.endTask(taskId, "stopped");
-    return true;
-  }
-
-  /** The setting was saved: switched off, a chat that follows it (no own choice of on) loses a process only a start without a message made. */
-  settingSavedForRemote(on: boolean): void {
-    const keep = new Set(Array.from(this.entries.keys()).filter((id) => { const v = this.remote.view(id); return v.own && v.on; }));
-    const creatorIds = new Set(Array.from(this.entries.keys()).filter(id => this.deps.isCreatorTask?.(id)));
-    this.remote.settingSaved(on, creatorIds);
-    if (!on) for (const id of Array.from(this.entries.keys())) if (!keep.has(id)) this.endRemoteOnlyStart(id);
-  }
-
-  /** Whether "Connect now" makes sense: no process, none starting, and an earlier conversation exists. Creates no entry. */
-  async canConnect(taskId: string): Promise<boolean> {
-    return !isConversationKey(taskId) && !this.deps.isCreatorTask?.(taskId) && !this.isLive(taskId) && (await connectBlocker(this.deps, this.ownExit, taskId)) === null;
-  }
+  /** Start without a message for Remote Control, on an explicit act or for the reconnect at start (chat-manager-remote.ts). */
+  startForRemote(taskId: string, opts: { cause?: StartCause; refused?: (code: string) => void } = {}): Promise<boolean> { return startWithoutMessage(this.host, taskId, opts); }
+  /** Switch-off: ends a process that only a start without a message made. */
+  endRemoteOnlyStart(taskId: string): boolean { return endRemoteOnlyStart(this.host, taskId); }
+  settingSavedForRemote(on: boolean): void { settingSavedForRemote(this.host, on); }
+  /** Whether "Connect now" makes sense; creates no entry. */
+  canConnect(taskId: string): Promise<boolean> { return canConnect(this.host, taskId); }
 
   /** Single-flight start: a second caller waits for the first (AC-2). `evict: false` never ends another chat for the place. */
   private async ensureProcess(e: Entry, opts: StartOpts = {}): Promise<void> {
-    if (e.proc && !e.proc.hasExited) return;
+    if (e.proc && !e.proc.hasExited && !e.proc.isHeld) return; // a child still in its handshake is not ready: wait for the start
     const joined = e.starting !== null;
     if (!e.starting) {
       // At the limit one resting chat ends or this start is refused; no await between that and the registration below (E-1).
@@ -249,7 +222,7 @@ export class ChatManager {
       else makeRoom(this.entries.values(), e.taskId, this.deps.maxProcesses, (id) => this.endTask(id, "made_room"), (id) => this.remote.view(id).on);
       // Registered before `start` runs a single line, so isLive is already true (race window 1, E-6).
       e.cancelled = false;
-      e.starting = Promise.resolve().then(() => this.start(e, opts)).finally(() => {
+      e.starting = Promise.resolve().then(() => runStart(this.host, e, opts)).finally(() => {
         e.starting = null;
         // The entry stayed registered while the start was awaiting; if the task was ended meanwhile it goes now.
         if (e.discardOnExit && !(e.proc && !e.proc.hasExited) && this.entries.get(e.taskId) === e) this.discard(e);
@@ -262,43 +235,6 @@ export class ChatManager {
       if (joined && !opts.needsConversation && err instanceof ChatRefusal && err.code === "no_conversation") return this.ensureProcess(e, opts);
       throw err;
     }
-  }
-
-  private async start(e: Entry, opts: StartOpts = {}): Promise<void> {
-    const wasEnded = e.session.isEnded;
-    const creator = this.deps.isCreatorTask?.(e.taskId) === true;
-    const priorReason = e.session.meta().endedReason;
-    let plan: StartPlan;
-    try {
-      // From here to the first init the chat is `starting`, so stop / end cover a resume too: exactly ONE status frame
-      // (an ended session leaves `ended` straight into `starting`; any other goes `idle` -> `starting`).
-      if (wasEnded) e.session.revive("starting");
-      else e.session.setStatus("starting");
-      await e.history.pending; // the session file is only read, and the read is over before a child exists (AC-6)
-      plan = await checkStart(this.deps, e.taskId, await this.ownExit.fingerprint(e.taskId));
-      if (opts.needsConversation && !plan.sessionExists) throw new ChatRefusal("no_conversation", "there is no earlier conversation to resume");
-      await this.lifecycle.continues.prepare(this.deps, e, opts);
-      // The setting is read once more directly before the spawn (AC-13).
-      const setting = creator ? "chat" : await this.deps.taskView().catch(() => undefined);
-      if (!settingAllowsChat(setting)) throw new ChatRefusal("chat_disabled", "chat is switched off in the settings");
-      if (taskViewOf(setting, this.deps.getTask(e.taskId)) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
-      if (creator) {
-        const current = this.deps.getTask(e.taskId);
-        if (!current || !this.deps.isCreatorTask?.(e.taskId) || realCwdOf(current) !== plan.cwd || !this.deps.folderTrust(plan.cwd).trusted)
-          throw new ChatRefusal("folder_not_trusted", "The authoring working folder changed or is no longer trusted.");
-        this.remote.set(e.taskId, false);
-      }
-      const opened = launchChild({ deps: this.deps, remote: this.remote, hints: this.hints, ...this.child, started: (x, spawned) => this.lifecycle.started(x, opts.cause ?? "message", spawned) }, e, plan);
-      this.lifecycle.continues.send(e, opts); // no await since the spawn: no message of the user is ahead
-      if (opened) await opened; // only a client with a handshake returns a promise
-    } catch (err) {
-      if (!e.proc || e.proc.hasExited) {
-        if (wasEnded) e.session.end(priorReason ?? "process_ended");
-        else e.session.setStatus("idle");
-      }
-      throw err;
-    }
-    await finishStart(e, plan, { markLaunched: (id) => this.deps.markLaunched(id), ensureReaper: () => this.reaper.ensure(), kill: (x) => this.kill(x) });
   }
 
   /** End the chat of a task: tell its clients why, kill the process tree (E-12). Safe when there is none. */

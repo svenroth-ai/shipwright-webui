@@ -15,7 +15,9 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { chatIneligibility, upgradeRefusal } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { OlderAnswer } from "./chat-driver.js";
+import { conversationIdOf } from "./chat-driver.js";
 import { driverFor } from "./chat-drivers.js";
+import { ChatRefusal } from "./chat-types.js";
 import { HISTORY_TIMEOUT_MS } from "./chat-history-load.js";
 import { commitHistoryPictures } from "./chat-picture-resolve.js";
 import { taskOverridesToTerminal } from "./task-view.js";
@@ -56,15 +58,21 @@ async function handle(deps: OlderRouteDeps, c: Context, deadline: number): Promi
   const ask = parseBody(await c.req.text().catch(() => ""));
   if (!ask) return c.json({ error: "invalid_body", detail: "send { before: positive integer, token: string }" }, 400);
   let answer: OlderAnswer;
+  let conversationId = "";
   try {
-    answer = await driverFor(task).olderPage(deps, task.sessionUuid, ask, deadline);
+    const driver = driverFor(task);
+    const id = conversationIdOf(driver, task);
+    if (id === undefined) return c.json({ error: "history_missing" }, 404);
+    conversationId = id;
+    answer = await driver.olderPage(deps, conversationId, ask, deadline);
   } catch (err) {
+    if (err instanceof ChatRefusal) return c.json({ error: err.code }, REFUSAL_STATUS[err.code] ?? 409);
     answer = (err as NodeJS.ErrnoException)?.code === "ENOENT" ? { status: 404, error: "history_missing" } : { status: 500, error: "history_failed" };
   }
   if (answer.status !== 200) return c.json({ error: answer.error }, answer.status);
   const { pictures, ...section } = answer.section; // raw paths and image data stay here
   const limitMs = deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS;
-  await commitHistoryPictures(deps, taskId, task.sessionUuid, section.items, pictures, Math.max(limitMs * 0.1, deadline - deps.now()));
+  await commitHistoryPictures(deps, taskId, conversationId, section.items, pictures, Math.max(limitMs * 0.1, deadline - deps.now()));
   return c.json(section);
 }
 

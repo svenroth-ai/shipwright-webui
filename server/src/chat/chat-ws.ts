@@ -64,6 +64,8 @@ export function chatWsEvents(manager: Pick<ChatManager, "attachWhenReady" | "han
   let closed = false;
   /** The attach: it waits for the earlier conversation, so the first snapshot already holds it. Frames of the client queue behind it. */
   let ready: Promise<void> = Promise.resolve();
+  /** Why the attach was refused: the page is told, and its frames are answered with the same code. */
+  let refused: ChatRefusal | null = null;
   /** Answers this connection, also later; its identity is what a hand-back is reserved for. */
   let socket: WSContext | null = null;
   const reply: TakeBackReply = (frame) => { if (socket) sendFrame(socket, frame); };
@@ -85,7 +87,11 @@ export function chatWsEvents(manager: Pick<ChatManager, "attachWhenReady" | "han
         if (closed) { att(); return; } // the socket went away while the file was read: leave nothing attached
         detach = att;
         session = att.session;
-      }).catch(() => undefined); // no session: a queued frame answers `session_ended`
+      }).catch((err: unknown) => { // no session: a queued frame answers the refusal, or `session_ended`
+        if (!(err instanceof ChatRefusal)) return;
+        refused = err;
+        if (!closed) sendFrame(ws, errorFrame(err));
+      });
     },
     onMessage(evt, ws) {
       socket = ws;
@@ -130,7 +136,7 @@ export function chatWsEvents(manager: Pick<ChatManager, "attachWhenReady" | "han
           if (closed) return; // the socket is gone: nothing queued behind it may act
           if (!session) {
             const gone = staleRefusal(parsed, reply);
-            if (gone) throw gone;
+            if (gone) throw refused ?? gone;
             return;
           }
           if (parsed === null) throw parseError;

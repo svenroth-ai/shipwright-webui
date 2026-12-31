@@ -105,6 +105,16 @@ export interface ChatHistoryInput {
 export type OlderDeps = Pick<ChatDeps, "findSession" | "readTail" | "historyWindowBytes" | "now">;
 export type OlderAnswer = { status: 200; section: HistorySection } | { status: 404 | 409 | 500 | 503; error: string };
 
+/** What a handshake can tell the chat. */
+export interface ChatOpened {
+  /** The id the client gave this conversation; the manager keeps it as the task's `threadId`. */
+  conversationId?: string;
+}
+
+/** The id of the task's conversation: Claude's is the task's session id, another client's is the one it assigned. */
+export const conversationIdOf = (driver: Pick<ChatDriver, "client">, task: Pick<ExternalTask, "sessionUuid" | "threadId">): string | undefined =>
+  driver.client === "claude" ? task.sessionUuid : task.threadId;
+
 export interface ChatDriver {
   readonly client: "claude" | "codex";
   readonly capabilities: ChatCapabilities;
@@ -116,7 +126,7 @@ export interface ChatDriver {
   /** The arguments that start or resume the conversation, after the program's own prefix. */
   launchArgs(input: ChatLaunchInput): string[];
   /** The first words to a new child. A client that needs a handshake before a message resolves when it is done. */
-  open(session: ChatSession, write: (line: string) => void): void | Promise<void>;
+  open(session: ChatSession, write: (line: string) => void): void | Promise<ChatOpened | void>;
   reader(session: ChatSession): ChatReader;
   history(input: ChatHistoryInput): ChatHistory;
   /** The next older section of the conversation, ending at `ask.before`. */
@@ -130,8 +140,9 @@ export interface ChatDriver {
   approve(requestId: string, reply: ApprovalReply): string;
   /** The answer to a question request. */
   answer(requestId: string, questions: ChatQuestion[], answers: Record<string, string>): string;
-  setMode(requestId: string, mode: ChatMode): string;
-  setModel(requestId: string, model: string): string;
+  /** null: the client takes the change without a line, and confirms nothing. */
+  setMode(requestId: string, mode: ChatMode): string | null;
+  setModel(requestId: string, model: string): string | null;
   /** `planApproval` */
   plan(requestId: string, approve: boolean, input: Record<string, unknown>): string;
   /** `takeBack` */

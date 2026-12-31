@@ -1,0 +1,41 @@
+/*
+ * chat-handshake.ts — a client whose `open()` needs an answer before it takes a message (chat-driver.ts, FR-01.86).
+ *
+ * While it is pending every other line to the child is held in order (chat-process.ts). It ends in one of two ways:
+ * the held lines are written, or they are dropped and the child is ended.
+ */
+import type { ChatOpened } from "./chat-driver.js";
+import type { ChatDeps } from "./chat-deps.js";
+import type { Entry } from "./chat-manager-entry.js";
+import type { ChatProcess } from "./chat-process.js";
+import { ChatRefusal } from "./chat-types.js";
+
+export interface HandshakePorts {
+  deps: Pick<ChatDeps, "saveThreadId">;
+  kill(e: Entry): void;
+}
+
+export async function settleHandshake(p: HandshakePorts, e: Entry, proc: ChatProcess, opened: Promise<ChatOpened | void>): Promise<void> {
+  const gone = proc.exited.then(() => { throw new ChatRefusal("process_ended", "the program ended before it was ready"); });
+  try {
+    const result = await Promise.race([opened, gone]);
+    if (e.session.isEnded) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
+    if (result?.conversationId) {
+      e.session.boundSessionId = result.conversationId;
+      try {
+        await p.deps.saveThreadId(e.taskId, result.conversationId);
+      } catch (err) {
+        e.session.addNotice(`The conversation id could not be saved (${String((err as Error).message ?? err).slice(0, 120)}); after a restart this chat starts anew.`, "warn");
+      }
+      if (e.session.isEnded) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
+    }
+    proc.release();
+  } catch (err) {
+    proc.discardHeld();
+    const refusal = e.discardOnExit ? new ChatRefusal("start_cancelled", "the chat was ended while it was starting")
+      : err instanceof ChatRefusal ? err : new ChatRefusal("handshake_failed", String((err as Error).message ?? err).slice(0, 200));
+    e.session.end("spawn_failed", "The chat could not finish starting.");
+    p.kill(e);
+    throw refusal;
+  }
+}
