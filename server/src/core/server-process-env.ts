@@ -5,4 +5,6 @@
  */
 import { NO_CWD_LOOKUP } from "./sw-python.js";
 
+// Said so that the user's own terminal gets the variable only if it had it already (terminal/spawn-env.ts).
+if (process.env.NoDefaultCurrentDirectoryInExePath === undefined) process.env.SHIPWRIGHT_ADDED_NO_CWD_LOOKUP = "1";
 Object.assign(process.env, NO_CWD_LOOKUP);

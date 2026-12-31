@@ -36,7 +36,7 @@ import { stat as fsStat } from "node:fs/promises";
 
 import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import { pathGuard, realPathGuard } from "../core/path-guard.js";
-import { buildSpawnEnv } from "./spawn-env.js";
+import { buildTerminalEnv } from "./spawn-env.js";
 import type { ExternalRouteProjectView } from "../external/_shared/helpers.js";
 import { chatRefusesPrewarm, registryChatPort } from "../external/launch/chat-target.js";
 import type {
@@ -522,7 +522,7 @@ export async function createNodePtySpawnFn(): Promise<PtySpawnFn> {
   // unit tests that mock PtyManager.
   const { spawn: nodePtySpawn } = await import("@lydell/node-pty");
   return (shell, args, opts) => {
-    const termEnv = buildSpawnEnv(
+    const termEnv = buildTerminalEnv(
       process.env as Record<string, string | undefined>,
       opts.env,
     );
