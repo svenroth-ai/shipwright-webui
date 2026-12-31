@@ -85,7 +85,7 @@ export function writeLine(e: Entry, line: string): void {
   try {
     e.proc.write(line);
   } catch (err) {
-    e.session.end("process_ended", "The Claude process is gone.");
+    e.session.end("process_ended", `The ${e.session.driver.client === "codex" ? "Codex" : "Claude"} process is gone.`);
     throw err;
   }
 }

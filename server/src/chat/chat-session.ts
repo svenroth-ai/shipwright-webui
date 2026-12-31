@@ -130,6 +130,7 @@ export class ChatSession extends ChatTranscript {
   /** One line of the child; `feed` puts its event into the session, a signal ends the chat. */
   read(line: string): unknown { return this.reducer.read(line); }
   feed(event: unknown): SessionSignal | null { return this.reducer.apply(event); }
+  oversize(): SessionSignal | null { return this.reducer.oversize?.() ?? null; }
 
   // ---- the user's side: each returns the stdin line the manager writes ----------------------------
   hasAccepted(clientId: string): boolean { return this.msgs.accepted.has(clientId); }

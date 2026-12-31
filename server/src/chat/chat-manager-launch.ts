@@ -6,7 +6,7 @@ import { mkdirSync } from "node:fs";
 
 import type { StartPlan } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
-import { planOf } from "./chat-driver.js";
+import { planOf, type ChatLaunchInput } from "./chat-driver.js";
 import type { EndedHints } from "./chat-ended-hint.js";
 import { settleHandshake } from "./chat-handshake.js";
 import { survivesSpawn } from "./chat-known-models.js";
@@ -21,6 +21,7 @@ export interface LaunchPorts {
   remote: ChatRemote;
   hints: EndedHints;
   onLine(e: Entry, line: string): void;
+  onOversize(e: Entry, bytes: number): void;
   onExit(e: Entry, info: { code: number | null; signal: NodeJS.Signals | null; stderrTail: string }): void;
   onFault(e: Entry, err: Error): void;
   /** The child exists: called right after the spawn. */
@@ -40,16 +41,18 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void | P
   if (pty.has(e.taskId) || pty.stoppingSince(e.taskId) !== null) throw new ChatRefusal("terminal_session_running");
   let proc: ChatProcess;
   let spawned: { mode: ChatMode; model: string | null };
+  let input: ChatLaunchInput;
   try {
     const { dir, central } = deps.pastesDir(plan.task);
     if (central) mkdirSync(dir, { recursive: true });
     if (e.session.meta().model !== null && !survivesSpawn(e.session.meta().model!, e.session.st.models)) e.session.dropModel(); // O-6: a model the CLI no longer lists starts as the default, the message is not refused
     const meta = e.session.meta();
     spawned = { mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model ?? (e.session.hasModelSelection ? null : plan.defaultModel ?? null) };
-    const argv = [...plan.cli.prefix, ...e.session.driver.launchArgs({ task: plan.task, sessionExists: plan.sessionExists, ...spawned, extraAddDirs: central ? [dir] : [] })];
+    input = { task: plan.task, sessionExists: plan.sessionExists, ...spawned, extraAddDirs: central ? [dir] : [] };
+    const argv = [...plan.cli.prefix, ...e.session.driver.launchArgs(input)];
     proc = new ChatProcess(deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: deps.env() }, {
       onLine: (line) => { if (e.proc === proc) p.onLine(e, line); },
-      onOversize: (bytes) => e.session.noteUnknown("line over the size limit", `${bytes} bytes`),
+      onOversize: (bytes) => { if (e.proc === proc) p.onOversize(e, bytes); },
       onExit: (info) => p.onExit(e, info),
       onFault: (err) => p.onFault(e, err),
     });
@@ -60,7 +63,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void | P
   e.session.bindTools(false, line => proc.write(line));
   p.started(e, spawned);
   p.hints.forget(e.taskId);
-  const opened = e.session.driver.open(e.session, (l) => (proc.isHeld ? proc.writeThrough(l) : proc.write(l)));
+  const opened = e.session.driver.open(e.session, (l) => (proc.isHeld ? proc.writeThrough(l) : proc.write(l)), input);
   if (opened) proc.hold(); // until the client is ready, only its handshake is written
   e.session.handshaking = () => proc.isHeld;
   if (e.session.driver.capabilities.remoteControl) p.remote.attach(e.taskId, (l) => proc.write(l)); // an effective wish switches Remote Control on right after the spawn (R-3)
