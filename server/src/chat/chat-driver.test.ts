@@ -22,6 +22,12 @@ describe("chat driver", () => {
     expect(driverFor()).toBe(claudeDriver);
   });
 
+  it("a client without a driver is refused, never given Claude's", () => { // @covers FR-01.86
+    expect(driverFor({ runtime: "claude" })).toBe(claudeDriver);
+    expect(() => driverFor({ runtime: "codex" })).toThrow(expect.objectContaining({ code: "codex_task" }));
+    expect(() => driverFor({ runtime: "something-else" })).toThrow();
+  });
+
   it("a client without take-back says so, and no cancel line is built", () => { // @covers FR-01.86
     const s = new ChatSession("t1", Date.now, without("takeBack"));
     expect(s.meta().takeBackUnavailable).toBe(true);

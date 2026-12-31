@@ -49,7 +49,8 @@ export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc
  */
 export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, memory: CommandMemory, taskId: string, endedHint: () => ChatItem | null = () => null, kept: KeptMessages = new Map(), lastOwn?: OwnFingerprint): Entry {
   const task = deps.getTask(taskId);
-  const session = new ChatSession(taskId, deps.now, driverFor(task));
+  // A Codex task still gets a session, which carries the `codex_task` refusal to its sockets; it never launches (chat-checks.ts).
+  const session = new ChatSession(taskId, deps.now, driverFor(task?.runtime === "codex" ? undefined : task));
   bindPictureSink(session, deps); // live results: copy the pictures and patch the item
   if (task) {
     session.boundSessionId = task.sessionUuid;

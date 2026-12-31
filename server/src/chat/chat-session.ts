@@ -11,33 +11,28 @@
  */
 import { randomUUID } from "node:crypto";
 
-import type { OlderCursor } from "./chat-history-load.js";
-import { CHAT_LIMITS, clipBytes } from "./chat-limits.js";
+import { CHAT_LIMITS } from "./chat-limits.js";
 import { assertNotClear } from "./chat-clear-check.js";
 import { CommandState } from "./chat-command-state.js";
 import { UserMessages } from "./chat-user-messages.js";
 import { SessionTools } from "./chat-tool-access.js";
-import type { ChatDriver, ChatReader } from "./chat-driver.js"; import { driverFor } from "./chat-drivers.js";
+import type { ChatDriver, ChatReader } from "./chat-driver.js";
+import { driverFor } from "./chat-drivers.js";
 import { ChatControls, type ControlKind } from "./chat-session-controls.js";
 import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
 import type { SessionSignal } from "./chat-reducer.js";
-import { SessionBudget } from "./chat-budget.js";
+import { ChatTranscript, type FrameListener } from "./chat-session-transcript.js";
 import { SessionStatus, stoppedTaskPatches } from "./chat-session-status.js";
 import { checkMode, checkModel } from "./chat-value-check.js";
-import { ChatRefusal, isChatMode, type ChatEndReason, type ChatItem, type ChatMeta, type ChatMode, type ChatServerFrame, type ChatStatus } from "./chat-types.js";
+import { ChatRefusal, isChatMode, type ChatEndReason, type ChatMeta, type ChatMode, type ChatServerFrame, type ChatStatus } from "./chat-types.js";
 
-export type FrameListener = (frame: ChatServerFrame) => void;
-type Without<T, K extends string> = T extends unknown ? Omit<T, K> : never;
-type FrameBody = Without<Exclude<ChatServerFrame, { type: "error" }>, "seq">;
+export type { FrameListener };
 
-export class ChatSession {
+export class ChatSession extends ChatTranscript {
   readonly tools = new SessionTools(() => this.emitStatus());
   bindTools(restricted: boolean, write: (line: string) => void) {
     this.tools.reset(restricted, this.driver.capabilities.toolAccess ? id => write(this.driver.toolStatus(id)) : undefined);
   }
-  readonly items: ChatItem[] = [];
-  private readonly byId = new Map<string, ChatItem>();
-  private readonly listeners = new Set<FrameListener>();
   private readonly reducer: ChatReader;
   readonly controls: ChatControls; // control requests we sent and still await an answer for (chat-session-controls.ts)
   /** The slash commands on offer (unit 3b). */
@@ -46,8 +41,6 @@ export class ChatSession {
   readonly driver: ChatDriver; // the client behind the chat (chat-driver.ts)
   /** The session id the task is bound to; a start line with another one ends the chat (E-7). */
   boundSessionId: string | null = null;
-  private seq = 0;
-  private readonly budget = new SessionBudget();
   private diagnosticItems = 0;
   /** Activity text, background tasks and the unknown-line kinds (chat-session-status.ts). */
   readonly st = new SessionStatus(() => this.emit({ type: "status", meta: this.meta() }), () => this.now(), () => this.status === "running");
@@ -59,27 +52,26 @@ export class ChatSession {
   private sessionId: string | null = null;
   private endedReason: ChatEndReason | undefined;
   private unknownLines = 0;
-  private seeded = 0;
-  private older: OlderCursor | null = null; // where the conversation before the seed ends (set with the seed)
-  private interrupted = false; // the seeded conversation ends in a turn that was cut off; a new turn ends that
-  turnSeen = false; // a turn has begun in this chat: the earlier conversation no longer ends it
 
-  constructor(readonly taskId: string, readonly now: () => number = Date.now, driver: ChatDriver = driverFor()) { // below, in this order: the messages and controls ask the driver
-    this.driver = driver; this.msgs = new UserMessages(this); this.controls = new ChatControls(driver); this.reducer = driver.reader(this); }
+  constructor(readonly taskId: string, readonly now: () => number = Date.now, driver: ChatDriver = driverFor()) {
+    super();
+    // In this order: the messages and controls ask the driver.
+    this.driver = driver;
+    this.msgs = new UserMessages(this);
+    this.controls = new ChatControls(driver);
+    this.reducer = driver.reader(this);
+  }
 
   // ---- meta, frames --------------------------------------------------------------------------
   meta(): ChatMeta {
     return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...this.st.forMeta(), ...this.tools.meta(), ...(this.msgs.takeBack.unsupported || !this.driver.capabilities.takeBack ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
   }
 
-  get currentSeq(): number { return this.seq; }
   get isEnded(): boolean { return this.status === "ended"; } get isRunning(): boolean { return this.status === "running"; }
-  getItem(id: string): ChatItem | undefined { return this.byId.get(id); }
   hasUnconfirmedSend(): boolean { return this.msgs.awaiting; } // a written message the CLI has not confirmed: a turn is starting (R-19b)
-  hasPending(): boolean { return this.items.some((i) => (i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending"); }
 
   snapshot(): ChatServerFrame {
-    return { type: "snapshot", seq: this.seq, meta: this.meta(), items: structuredClone(this.items), olderBefore: this.older?.before ?? null, olderToken: this.older?.token ?? null, ...this.cmds.forSnapshot() };
+    return { type: "snapshot", seq: this.currentSeq, meta: this.meta(), items: structuredClone(this.items), olderBefore: this.older?.before ?? null, olderToken: this.older?.token ?? null, ...this.cmds.forSnapshot() };
   }
 
   /** Attach a listener; it gets the snapshot first, then every later frame. */
@@ -90,102 +82,8 @@ export class ChatSession {
     return () => void this.listeners.delete(fn);
   }
 
-  get listenerCount(): number { return this.listeners.size; }
-
-  emit(body: FrameBody): void {
-    this.seq++;
-    this.deliver({ ...body, seq: this.seq } as ChatServerFrame);
-  }
-
-  private deliver(frame: ChatServerFrame): void {
-    for (const l of this.listeners) {
-      try { l(frame); } catch { /* a dead socket must not break the session */ }
-    }
-  }
 
   // ---- used by the reducer -------------------------------------------------------------------
-  add(item: ChatItem, seeding = false): void {
-    this.byId.set(item.id, item);
-    this.items.push(item);
-    if (!seeding) this.emit({ type: "item_added", item: structuredClone(item) }); // seeded items are in the first snapshot, no frame goes to anybody
-    if (!seeding && item.kind === "user") this.newTurn();
-    this.budget.track(item);
-    if (!seeding) this.enforceBudget();
-  }
-
-  /** Put the earlier conversation (chat-history.ts) in, or swap the seed (a failed read's warning) for a later result; refused once a live item exists (E-8). Attached pages get a fresh snapshot. */
-  seed(items: ChatItem[], older: OlderCursor | null = null, interrupted = false): void {
-    if (this.hasLiveItem) return;
-    this.older = older;
-    this.interrupted = interrupted;
-    for (const old of this.items.splice(0, this.seeded)) { this.byId.delete(old.id); this.budget.drop(old.id); }
-    for (const i of items) this.add(i, true);
-    this.seeded = items.length; this.enforceBudget();
-    this.seq++; this.deliver(this.snapshot());
-  }
-
-  /** A separately persisted, operator-owned conversation provides an authoritative transcript. */
-  replaceTranscript(items: ChatItem[],older?:OlderCursor): void {
-    this.older=older??null;
-    for (const old of this.items.splice(0)) { this.byId.delete(old.id); this.budget.drop(old.id); }
-    for (const item of items) this.add(item, true);
-    this.seeded = items.length;
-    this.enforceBudget();
-    this.seq++;
-    this.deliver(this.snapshot());
-  }
-
-  /** Something beyond the earlier conversation exists: the session is in use. With only the seed it is as unused as an empty one (E-4). */
-  get hasLiveItem(): boolean { return this.items.length > this.seeded; } get isEmpty(): boolean { return !this.hasLiveItem; }
-
-  /** A user message is in this conversation, earlier ones included (E-6: the start text goes only into one that has none). */
-  get hasUserMessage(): boolean { return this.items.some((i) => i.kind === "user"); }
-
-  /** Retained bytes of the whole conversation (E-13). */
-  get retainedBytes(): number { return this.budget.total; }
-
-  /** Change an item and tell the clients; `appendText` is the streaming path (only the new text travels). */
-  patch(id: string, patch: Partial<ChatItem>, appendText?: string): void {
-    const item = this.byId.get(id);
-    if (!item) return;
-    Object.assign(item, patch);
-    if (appendText !== undefined && (item.kind === "assistant_text" || item.kind === "thinking")) item.text += appendText;
-    this.emit({ type: "item_updated", id, kind: item.kind, ...(appendText !== undefined ? { appendText } : {}), ...(Object.keys(patch).length > 0 ? { patch } : {}) });
-    if (Object.keys(patch).length > 0) this.budget.track(item);
-    else if (appendText !== undefined) this.budget.grow(id, appendText);
-    if (appendText !== undefined || Object.keys(patch).length > 0) this.enforceBudget();
-  }
-
-  setToolResult(id: string, raw: string, isError: boolean): void {
-    const { text, truncated } = clipBytes(raw, CHAT_LIMITS.toolResultBytes);
-    this.patch(id, { status: isError ? "error" : "done", result: text, ...(truncated ? { truncated: true } : {}) });
-  }
-
-  /** Over the session budget the oldest bodies become stubs (chat-budget.ts, E-13). */
-  private enforceBudget(): void {
-    if (this.budget.total <= CHAT_LIMITS.sessionBudgetBytes) return;
-    for (const { id, patch } of this.budget.evict(this.items)) {
-      this.emit({ type: "item_updated", id, kind: this.byId.get(id)?.kind ?? "notice", patch });
-    }
-  }
-
-  /** A new turn has begun: the old one no longer ends the conversation. */
-  private newTurn(): void {
-    this.turnSeen = true;
-    if (!this.interrupted) return;
-    this.interrupted = false;
-    this.emitStatus();
-  }
-
-  /** The session file proved unchanged after all (chat-history-rejudge.ts): say it, unless a turn has begun meanwhile. */
-  markInterrupted(): void {
-    if (this.turnSeen) return;
-    this.interrupted = true;
-    this.emitStatus();
-  }
-
-  /** A change of the meta that is not a change of the status. */
-  emitStatus(): void { this.emit({ type: "status", meta: this.meta() }); }
 
   setStatus(status: ChatStatus): void {
     if (this.status === "ended" || this.status === status) return;
@@ -226,9 +124,9 @@ export class ChatSession {
   /** The write of that request failed: it is no longer pending. */
   cancelCommands(): void { this.cmds.cancelAsked(); }
 
-  expirePending(state: "expired" | "withdrawn" = "expired"): void { for (const i of this.items) if ((i.kind === "permission" || i.kind === "question" || i.kind === "plan") && i.state === "pending") this.patch(i.id, { state }); }
 
-  read(line: string): unknown { return this.reducer.read(line); } // one line of the child; `feed` puts its event into the session, a signal ends the chat
+  /** One line of the child; `feed` puts its event into the session, a signal ends the chat. */
+  read(line: string): unknown { return this.reducer.read(line); }
   feed(event: unknown): SessionSignal | null { return this.reducer.apply(event); }
 
   // ---- the user's side: each returns the stdin line the manager writes ----------------------------

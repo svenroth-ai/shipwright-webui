@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { SESSION_BUSY_MS } from "./chat-checks.js";
+import { SESSION_BUSY_MS } from "./chat-live-elsewhere.js";
 import { ChatLiveRecord } from "./chat-live-record.js";
 import { ChatManager } from "./chat-manager.js";
 import { after, before, captureLog, finish, onDisk, pause, server, world } from "./chat-reconnect-test-deps.js";

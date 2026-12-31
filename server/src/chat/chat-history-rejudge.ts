@@ -15,7 +15,7 @@
  * item or a child and the file says more than it shows, or with the chat entry. What remains: a session that stays
  * held, or a conversation that keeps growing, through all the looks gets no line until the chat is loaded again.
  */
-import { SESSION_BUSY_MS } from "./chat-checks.js";
+import { SESSION_BUSY_MS } from "./chat-live-elsewhere.js";
 import { cutNow, type HistoryDeps, type Recheck } from "./chat-history-load.js";
 
 /** Past the window's edge, so a coarse timer never looks too early. */
