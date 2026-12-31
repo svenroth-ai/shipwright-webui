@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { SESSION_BUSY_MS } from "./chat-checks.js";
+import { SESSION_BUSY_MS } from "./chat-live-elsewhere.js";
 import { HistorySeeder } from "./chat-history-retry.js";
 import { MAX_LOOKS } from "./chat-history-rejudge.js";
 import { sessionHeldProbe, type HolderProbes } from "./chat-session-holder.js";

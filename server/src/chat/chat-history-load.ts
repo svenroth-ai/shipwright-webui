@@ -7,7 +7,7 @@
  * Never throws and never waits longer than the limit: a failure or a timeout yields one warning notice, so the
  * chat opens either way (E-11). A missing file is not a failure: it yields nothing.
  */
-import { sessionMayBeLiveElsewhere, type SessionFingerprint } from "./chat-checks.js";
+import { sessionMayBeLiveElsewhere, type SessionFingerprint } from "./chat-live-elsewhere.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { historySection } from "./chat-history-page.js";
 import { historyToken, rangeReaderOf } from "./chat-history-window.js";

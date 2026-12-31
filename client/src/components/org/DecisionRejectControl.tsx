@@ -15,6 +15,7 @@ export function DecisionRejectControl({
   locked = false,
   onReject,
   sharedButtons = false,
+  learning = false,
 }: {
   rowKey: string;
   /** An action on this row is running. */
@@ -23,9 +24,11 @@ export function DecisionRejectControl({
   locked?: boolean;
   onReject: (reason: string) => void;
   sharedButtons?: boolean;
+  learning?: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
+  const Reason = learning ? "textarea" : "input";
   const buttonClass = sharedButtons ? "btn-outline btn-row-level" : BTN;
 
   if (!confirming) {
@@ -51,17 +54,16 @@ export function DecisionRejectControl({
       <label className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
         Reason for rejection (optional)
         <span className="mt-1 block font-normal">Assistants can read the reason. Use your own words.</span>
-        <input
-          type="text"
+        <Reason
           maxLength={600}
           value={reason}
           disabled={pending || locked}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => setReason(e.target.value.replace(/[\r\n]+/g, " "))}
           data-testid={`org-decisions-proposed-reject-reason-${rowKey}`}
-          className={sharedButtons ? "org-control mt-1" : "mt-0.5 block w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px]"}
+          className={learning ? "org-control learning-note mt-1" : sharedButtons ? "org-control mt-1" : "mt-0.5 block w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px]"}
         />
       </label>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           data-testid={`org-decisions-proposed-reject-confirm-btn-${rowKey}`}

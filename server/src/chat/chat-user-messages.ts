@@ -8,7 +8,7 @@ import { AcceptedIds } from "./chat-accepted-ids.js";
 import { ConfirmLedger, isLocalCommandEcho } from "./chat-confirm.js";
 import { logNotContinued } from "./chat-continue-log.js";
 import { isContinueText } from "./chat-continue-text.js";
-import { encodeUserMessage, type CliEvent } from "./chat-protocol.js";
+import type { CliEvent } from "./chat-protocol.js";
 import type { ChatSession } from "./chat-session.js";
 import { TakeBack } from "./chat-take-back.js";
 import type { ChatItem } from "./chat-types.js";
@@ -28,7 +28,7 @@ export class UserMessages {
 
   constructor(private readonly s: ChatSession) {
     this.ledger = new ConfirmLedger((id) => this.confirmed(id));
-    this.takeBack = new TakeBack({ getItem: (id) => s.getItem(id), patch: (id, patch) => s.patch(id, patch), forget: (id) => this.ledger.forget(id), metaChanged: () => s.emitStatus() });
+    this.takeBack = new TakeBack({ getItem: (id) => s.getItem(id), patch: (id, patch) => s.patch(id, patch), forget: (id) => this.ledger.forget(id), metaChanged: () => s.emitStatus(), ...(s.driver.capabilities.takeBack ? { cancelLine: (requestId: string, messageId: string) => s.driver.cancelMessage(requestId, messageId) } : {}) });
   }
 
   get awaiting(): boolean { return this.ledger.awaiting; }
@@ -90,7 +90,7 @@ export class UserMessages {
     const attach = imagePaths.map((p) => `[Attached image: ${p}]`).join("\n");
     const written = attach === "" ? clean : `${clean}${clean === "" ? "" : "\n\n"}${attach}`;
     this.ledger.sentMessage(id, written, queued, uuid);
-    return encodeUserMessage(written, uuid, s.boundSessionId);
+    return s.driver.send(written, { messageId: uuid, sessionId: s.boundSessionId, running: queued });
   }
 
   /** A `command_lifecycle` line. True when the uuid is ours (it is then no message of another device, T-1). */

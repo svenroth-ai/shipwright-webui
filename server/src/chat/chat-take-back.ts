@@ -14,7 +14,7 @@
 import { randomUUID } from "node:crypto";
 
 import { AcceptedIds } from "./chat-accepted-ids.js";
-import { encodeCancelAsyncMessage, type CliEvent } from "./chat-protocol.js";
+import type { CliEvent } from "./chat-protocol.js";
 import type { ChatHandback, ChatItem, ChatServerFrame, ChatTakeBackResult } from "./chat-types.js";
 
 export type TakeBackReply = (frame: Extract<ChatServerFrame, { type: "take_back" }>) => void;
@@ -28,6 +28,8 @@ export interface TakeBackHost {
   forget(id: string): void;
   /** The session's meta changed (the capability). */
   metaChanged(): void;
+  /** The line that asks the client to drop the waiting message (driver, `takeBack`). */
+  cancelLine?(requestId: string, messageId: string): string;
 }
 
 interface Sent { clientId?: string; text: string; images: string[] }
@@ -131,13 +133,13 @@ export class TakeBack {
     }
     if (this.openFor(id)) return answer("busy");
     if (!item.queued) return answer("already_started");
-    if (this.unsupported) return answer("unavailable");
+    if (this.unsupported || !this.host.cancelLine) return answer("unavailable");
     const uuid = this.uuidOf(id);
     if (uuid === undefined || !this.records.has(id)) return answer("already_started");
     const requestId = `tb-${randomUUID()}`;
     this.open.set(requestId, { id, action, reply, imageOk });
     this.host.patch(id, { takingBack: true });
-    return { requestId, line: encodeCancelAsyncMessage(requestId, uuid) };
+    return { requestId, line: this.host.cancelLine(requestId, uuid) };
   }
 
   /** The request never reached the CLI. */

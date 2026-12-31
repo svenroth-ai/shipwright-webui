@@ -28,7 +28,10 @@ describe("the author's entries in the chat frame", () => {
   it("keeps the ids of what stays as the window moves on", () => {
     const tool = (number: number) => ({ number, step: "plan", kind: "tool" as const, tool: "Read", group: 1 });
     const ids = (from: number) => swTurnItems({ error: null, entries: [tool(from), tool(from + 1), tool(from + 2)] }, "Earlier gone").map((i) => i.id);
-    expect(ids(5)).toEqual(["sw-turn-earlier", "sw-turn-step-first", "sw-turn-1", "sw-turn-6", "sw-turn-7"]);
-    expect(ids(6)).toEqual(["sw-turn-earlier", "sw-turn-step-first", "sw-turn-1", "sw-turn-7", "sw-turn-8"]);
+    expect(ids(5)).toEqual(["sw-turn-earlier", "sw-turn-step-first", "sw-turn-5", "sw-turn-6", "sw-turn-7"]);
+    const groups = (from: number) => swTurnItems({ error: null, entries: [tool(from), tool(from + 1)] }, "Earlier gone").map((i) => (i.kind === "tool" ? i.groupKey : undefined));
+    expect(groups(5)).toEqual([undefined, undefined, "sw-turn-group-1", undefined]);
+    expect(groups(6)).toEqual(groups(5));
+    expect(ids(6)).toEqual(["sw-turn-earlier", "sw-turn-step-first", "sw-turn-6", "sw-turn-7", "sw-turn-8"]);
   });
 });

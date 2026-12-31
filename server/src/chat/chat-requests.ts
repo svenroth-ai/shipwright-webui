@@ -7,12 +7,10 @@
  * id it was given; the stdin line carries the CLI's own request id.
  */
 import { CHAT_LIMITS, clip } from "./chat-limits.js";
-import { encodeAllow, encodeDeny } from "./chat-protocol.js";
 import type { ChatSession } from "./chat-session.js";
 import { ChatRefusal, type ChatItem } from "./chat-types.js";
 
 export const REQ_PREFIX = "req:";
-const KEEP_PLANNING = "The user wants to keep planning. Do not start implementing yet.";
 const DENIED = "The user denied this tool call.";
 
 type Kind<K extends ChatItem["kind"]> = Extract<ChatItem, { kind: K }>;
@@ -34,10 +32,10 @@ export function decidePermission(s: ChatSession, id: string, decision: "allow" |
     const msg = message?.trim() || DENIED;
     s.tools.denied(id, item.toolName);
     s.patch(id, { state: "denied", message: msg });
-    return encodeDeny(rawId(id), msg);
+    return s.driver.approve(rawId(id), { allow: false, message: msg });
   }
   s.patch(id, { state: "allowed" });
-  return encodeAllow(rawId(id), input, remember ? suggestions : undefined);
+  return s.driver.approve(rawId(id), { allow: true, input, ...(remember && suggestions ? { remember: suggestions } : {}) });
 }
 
 export function answerQuestion(s: ChatSession, id: string, answers: Record<string, string>): string {
@@ -48,12 +46,13 @@ export function answerQuestion(s: ChatSession, id: string, answers: Record<strin
   for (const [q, a] of Object.entries(answers)) if (known.has(q) && typeof a === "string") clean[q] = clip(a, CHAT_LIMITS.textChars);
   if (Object.keys(clean).length === 0) throw new ChatRefusal("invalid_frame", "the answer names none of the questions");
   s.patch(id, { state: "answered", answers: clean });
-  return encodeAllow(rawId(id), { questions, answers: clean });
+  return s.driver.answer(rawId(id), questions, clean);
 }
 
 export function decidePlan(s: ChatSession, id: string, approve: boolean): string {
+  if (!s.driver.capabilities.planApproval) throw new ChatRefusal("unknown_item");
   const item = pendingOf(s, id, "plan");
   const { input } = item;
   s.patch(id, { state: approve ? "approved" : "rejected" });
-  return approve ? encodeAllow(rawId(id), input) : encodeDeny(rawId(id), KEEP_PLANNING);
+  return s.driver.plan(rawId(id), approve, input);
 }

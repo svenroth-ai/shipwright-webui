@@ -35,6 +35,7 @@ import rehypeSlug from "rehype-slug";
 import rehypeHighlight from "rehype-highlight";
 
 import { MermaidRenderer } from "./MermaidRenderer";
+import { MarkdownBoundary, rehypeDepthLimit } from "../MarkdownBoundary";
 import { useAutoFitTableColumns } from "./useAutoFitTableColumns";
 import { safeDecode } from "./useDocNavigation";
 
@@ -52,6 +53,7 @@ const REMARK_PLUGINS = [remarkGfm];
 const REHYPE_PLUGINS = [
   rehypeRaw,
   [rehypeSanitize, SANITIZE_SCHEMA],
+  rehypeDepthLimit, // before anything that walks the tree by recursion
   rehypeSlug,
   [rehypeHighlight, { detect: true, ignoreMissing: true }],
 ] as const;
@@ -258,13 +260,15 @@ export function DocumentMarkdown({ text, onDocLinkClick, scrollToFragment, resol
       onClick={onClick}
       onAuxClick={onClick}
     >
-      <ReactMarkdown
-        remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={REHYPE_PLUGINS as never}
-        components={components}
-      >
-        {processed}
-      </ReactMarkdown>
+      <MarkdownBoundary text={text}>
+        <ReactMarkdown
+          remarkPlugins={REMARK_PLUGINS}
+          rehypePlugins={REHYPE_PLUGINS as never}
+          components={components}
+        >
+          {processed}
+        </ReactMarkdown>
+      </MarkdownBoundary>
     </div>
   );
 }

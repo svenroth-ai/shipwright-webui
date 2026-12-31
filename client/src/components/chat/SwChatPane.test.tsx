@@ -110,6 +110,14 @@ describe("the chat frame of a 2.0 change", () => {
     await waitFor(() => expect(posts).toEqual([["/api/external/inbox/sw/p/one", action]]));
   });
 
+  it("shows a diagram in the confirmation card as code", async () => {
+    const action = { type: "confirm" as const, decisionId: "d", digest: "abc", shown: "h", fingerprint: "f" };
+    show({ items: [line], entries: [entry("swq:p:change:one", { text: '```mermaid\nflowchart TD\n A@{ img: "https://example.invalid/x" }\n```', action })] });
+    const card = await screen.findByTestId("chat-plan-card");
+    await waitFor(() => expect(card.querySelector("code.language-mermaid")).toHaveTextContent("flowchart TD"));
+    expect(screen.queryByTestId("smart-viewer-mermaid")).not.toBeInTheDocument();
+  });
+
   it("shows the refusal when the question shown is no longer the current one", async () => {
     show({ items: [line], entries: [entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } })] });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "The question changed. Read it again." }), { status: 409 })));

@@ -64,6 +64,8 @@ export interface CodexLaunchArgs {
    */
   planReviewModel?: string;
   reviewModel?: string;
+  /** The description is the whole instruction: no default lines before it. */
+  instructionOnly?: boolean;
 }
 
 export function buildCodexCommands(args: CodexLaunchArgs): CopyCommandForms {
@@ -215,7 +217,9 @@ export function buildCodexPrompt(args: {
   phase?: string;
   description?: string;
   hasAgentsMd?: boolean;
+  instructionOnly?: boolean;
 }): string {
+  if (args.instructionOnly) return args.description?.trim() ?? "";
   const { phase, hasAgentsMd } = args;
   const agentsMdCoversPhase = Boolean(hasAgentsMd) && phase === "iterate";
   const lines: string[] = [];

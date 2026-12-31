@@ -28,6 +28,10 @@ export interface ChatDeps {
   refreshTask?(taskId: string): Promise<ExternalTask | undefined>;
   /** Marks the task launched like the launch route does (E-3). */
   markLaunched(taskId: string): Promise<void>;
+  /** Keep the id a client gave the conversation (chat-driver.ts) as the task's `threadId`, only while it has none; answers the id the task then has. */
+  saveThreadId(taskId: string, threadId: string): Promise<string>;
+  /** How long a client's handshake may take (chat-handshake.ts); tests shorten it. */
+  handshakeTimeoutMs?: number;
   pty: ChatPtyView;
   /** A live process holds the task's session: this server's terminal, or a registered Claude other than `ownPid`, the chat's own child (chat-session-holder.ts). */
   sessionHeld(taskId: string, sessionUuid: string, ownPid?: number): Promise<boolean>;

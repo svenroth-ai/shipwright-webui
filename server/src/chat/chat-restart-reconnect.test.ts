@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { SESSION_BUSY_MS } from "./chat-checks.js";
+import { SESSION_BUSY_MS } from "./chat-live-elsewhere.js";
 import { ChatManager } from "./chat-manager.js";
 import { after, answerInitialize, before, captureLog, finish, pause, recordOf, uuidOf, world } from "./chat-reconnect-test-deps.js";
 import { sendAs } from "./chat-test-deps.js";

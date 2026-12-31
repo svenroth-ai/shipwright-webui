@@ -8,7 +8,7 @@
  * lost answer writes it once. It reuses the engine's own start (same checks, same single
  * flight) and the session's own message path.
  */
-import { planOf } from "./chat-argv.js";
+import { planOf } from "./chat-driver.js";
 import { assertNotClear } from "./chat-clear-check.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import type { StartPlan } from "./chat-checks.js";

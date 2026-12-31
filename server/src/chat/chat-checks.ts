@@ -8,22 +8,13 @@ import { realpathSync } from "node:fs";
 
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { PtyStrandedError } from "../terminal/pty-create-gate.js";
-import { verdictOf, type CliChoice } from "./chat-cli.js";
+import type { CliChoice } from "./chat-cli.js";
+import { driverFor } from "./chat-drivers.js";
 import type { ChatDeps } from "./chat-deps.js";
+import { sessionMayBeLiveElsewhere, type SessionFingerprint } from "./chat-live-elsewhere.js";
 import { ChatRefusal, isChatMode } from "./chat-types.js";
 import { isHandingOver } from "./handover-set.js";
 import { settingAllowsChat, taskCanRunAsChat, taskViewOf } from "./task-view.js";
-
-/** E-7: a session JSONL touched this recently by someone else may be live in the user's own terminal. */
-export const SESSION_BUSY_MS = 30_000;
-
-/** The JSONL as it stood when our own chat child exited (E-7): a later start trusts the file only while it is unchanged. */
-export interface SessionFingerprint { sizeBytes: number; mtimeMs: number }
-
-/** E-7: the file was written a moment ago, and not by this server's own stopped child (`lastOwn`): another Claude may be writing it. */
-export function sessionMayBeLiveElsewhere(found: SessionFingerprint, now: number, lastOwn: SessionFingerprint | null): boolean {
-  return now - found.mtimeMs < SESSION_BUSY_MS && !(lastOwn !== null && found.sizeBytes === lastOwn.sizeBytes && found.mtimeMs === lastOwn.mtimeMs);
-}
 
 /** The cwd on disk, symlinks resolved, or null (E-16: trust is checked on the real path). */
 export function realCwdOf(task: Pick<ExternalTask, "cwd">): string | null {
@@ -60,12 +51,9 @@ export function chatIneligibility(task: ExternalTask, classify: ChatDeps["classi
   return null;
 }
 
+/** Claude's program and its version verdict, for the assistant turns that are Claude's alone (managed-chat-turn.ts). */
 export function checkedChatCli(deps: ChatDeps) {
-  const cli = deps.resolveCli();
-  if (!cli.ok) throw new ChatRefusal("cli_not_found", cli.reason);
-  const verdict = verdictOf(cli);
-  if (verdict.kind === "unsupported") throw new ChatRefusal("chat_cli_unsupported", verdict.reason);
-  return {cli,verdict};
+  return driverFor().program(deps);
 }
 
 export interface StartPlan {
@@ -106,13 +94,14 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
     if (err instanceof PtyStrandedError) throw new ChatRefusal("terminal_session_running", "a terminal of this task may still run in the terminal host");
     throw err;
   }
-  const found = await deps.findSession(task.sessionUuid);
+  const driver = driverFor(task);
+  const found = await driver.findConversation(deps, task);
   if (found && sessionMayBeLiveElsewhere(found, deps.now(), lastOwn)) {
     throw new ChatRefusal("session_maybe_live_elsewhere", "this session was written to a moment ago; it may be open in another terminal");
   }
-  const {cli,verdict} = checkedChatCli(deps);
+  const {cli,unverified} = driver.program(deps);
   const prefs = await deps.chatDefaults?.();
   const defaultMode = prefs?.mode ?? await deps.chatDefaultMode?.().catch(() => undefined);
   // E-12: a hand-edited settings file never reaches the argv unchecked.
-  return { task, cwd, cli, ...(prefs?.model ? {defaultModel:prefs.model}:{}), sessionExists: found !== null, unverifiedCli: verdict.kind === "unverified" ? verdict.raw : null, ...(isChatMode(defaultMode) ? { defaultMode } : {}) };
+  return { task, cwd, cli, ...(prefs?.model ? {defaultModel:prefs.model}:{}), sessionExists: found !== null, unverifiedCli: unverified, ...(isChatMode(defaultMode) ? { defaultMode } : {}) };
 }

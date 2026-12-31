@@ -51,7 +51,8 @@ export function buildFeed(items: ChatItem[]): FeedRow[] {
         if (group) group.push(item); else { group = [item]; rows.push({ type: "activity", key: item.id, items: group }); }
         break;
       case "tool":
-        if (group) group.push(item); else { group = [item]; rows.push({ type: "activity", key: item.id, items: group }); }
+        // A 2.0 group names itself (`groupKey`): its first step can leave the kept window.
+        if (group) group.push(item); else { group = [item]; rows.push({ type: "activity", key: "groupKey" in item ? String(item.groupKey) : item.id, items: group }); }
         if (item.sent && item.sent.length > 0) { close(); rows.push({ type: "sent", key: `sent:${item.id}`, item }); }
         break;
     }

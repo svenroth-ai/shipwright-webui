@@ -14,20 +14,19 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 import { chatIneligibility, upgradeRefusal } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
-import { HISTORY_TAIL_BYTES, HISTORY_TIMEOUT_MS } from "./chat-history-load.js";
-import { historySection, type HistorySection } from "./chat-history-page.js";
-import { historyToken, rangeReaderOf } from "./chat-history-window.js";
+import type { OlderAnswer } from "./chat-driver.js";
+import { conversationIdOf } from "./chat-driver.js";
+import { driverFor } from "./chat-drivers.js";
+import { ChatRefusal } from "./chat-types.js";
+import { HISTORY_TIMEOUT_MS } from "./chat-history-load.js";
 import { commitHistoryPictures } from "./chat-picture-resolve.js";
 import { taskOverridesToTerminal } from "./task-view.js";
 
 export type OlderRouteDeps = Pick<ChatDeps, "getTask" | "refreshTask" | "folderTrust" | "classifyAssistant" | "findSession" | "readTail" | "historyTimeoutMs" | "historyWindowBytes" | "now" | "picturesDir">;
 
-/** The most windows one request walks back through when they hold nothing to show. */
-export const MAX_EMPTY_WINDOWS = 4;
+export { MAX_EMPTY_WINDOWS } from "./chat-history-older.js";
 const MAX_BODY_BYTES = 1024;
 const REFUSAL_STATUS: Record<string, ContentfulStatusCode> = { task_not_found: 404, task_cwd_unresolvable: 404, folder_not_trusted: 403 };
-
-type Answer = { status: 200; section: HistorySection } | { status: 404 | 409 | 500 | 503; error: string };
 
 function parseBody(raw: string): { before: number; token: string } | null {
   let body: unknown;
@@ -41,22 +40,6 @@ function parseBody(raw: string): { before: number; token: string } | null {
   if (typeof before !== "number" || !Number.isSafeInteger(before) || before <= 0) return null;
   if (typeof token !== "string" || token === "" || token.length > 64) return null;
   return { before, token };
-}
-
-async function readOlder(deps: OlderRouteDeps, sessionUuid: string, ask: { before: number; token: string }, deadline: number): Promise<Answer> {
-  const loc = await deps.findSession(sessionUuid);
-  if (!loc?.path) return { status: 404, error: "history_missing" };
-  const read = rangeReaderOf(deps, loc.path);
-  if ((await historyToken(read)) !== ask.token) return { status: 409, error: "history_changed" };
-  const edge = await read(ask.before - 1, ask.before);
-  if (ask.before > edge.size || edge.bytes[0] !== 0x0a) return { status: 409, error: "history_changed" };
-  const windowBytes = deps.historyWindowBytes ?? HISTORY_TAIL_BYTES;
-  let cursor = ask.before;
-  for (let walked = 1; ; walked++) {
-    const section = await historySection(read, { anchorEnd: cursor, end: cursor, windowBytes, now: deps.now() });
-    if (section.items.length > 0 || section.before === null || walked >= MAX_EMPTY_WINDOWS || deps.now() >= deadline) return { status: 200, section };
-    cursor = section.before;
-  }
 }
 
 /** The whole request: task checks, body and read. `deadline` (by `deps.now()`) is where walking back stops. */
@@ -74,16 +57,22 @@ async function handle(deps: OlderRouteDeps, c: Context, deadline: number): Promi
   if (len > MAX_BODY_BYTES) return c.json({ error: "body_too_large" }, 413);
   const ask = parseBody(await c.req.text().catch(() => ""));
   if (!ask) return c.json({ error: "invalid_body", detail: "send { before: positive integer, token: string }" }, 400);
-  let answer: Answer;
+  let answer: OlderAnswer;
+  let conversationId = "";
   try {
-    answer = await readOlder(deps, task.sessionUuid, ask, deadline);
+    const driver = driverFor(task);
+    const id = conversationIdOf(driver, task);
+    if (id === undefined) return c.json({ error: "history_missing" }, 404);
+    conversationId = id;
+    answer = await driver.olderPage(deps, conversationId, ask, deadline);
   } catch (err) {
+    if (err instanceof ChatRefusal) return c.json({ error: err.code }, REFUSAL_STATUS[err.code] ?? 409);
     answer = (err as NodeJS.ErrnoException)?.code === "ENOENT" ? { status: 404, error: "history_missing" } : { status: 500, error: "history_failed" };
   }
   if (answer.status !== 200) return c.json({ error: answer.error }, answer.status);
   const { pictures, ...section } = answer.section; // raw paths and image data stay here
   const limitMs = deps.historyTimeoutMs ?? HISTORY_TIMEOUT_MS;
-  await commitHistoryPictures(deps, taskId, task.sessionUuid, section.items, pictures, Math.max(limitMs * 0.1, deadline - deps.now()));
+  await commitHistoryPictures(deps, taskId, conversationId, section.items, pictures, Math.max(limitMs * 0.1, deadline - deps.now()));
   return c.json(section);
 }
 

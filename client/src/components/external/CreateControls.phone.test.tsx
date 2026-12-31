@@ -28,6 +28,11 @@ const ACTIONS: ActionDefinition[] = [
   { id: "new-task", label: "New task", kind: "external_launch", command_template: "x" },
   { id: "new-plain", label: "Plain Claude", kind: "external_launch", command_template: "p" },
 ];
+const SW_ACTIONS: ActionDefinition[] = [
+  { id: "new-iterate", label: "New change", kind: "external_launch", command_template: "x" },
+  { id: "new-campaign", campaign: true, label: "New campaign", kind: "external_launch", command_template: "p" },
+  { id: "new-plain", label: "Plain Claude", kind: "external_launch", command_template: "p" },
+];
 const PROJECT: Project = { id: "p1", name: "Webui", path: "/p1", profile: "x", status: "active", lastActive: "2026-06-01", createdAt: "2026-01-01" };
 
 const onSelect = vi.fn();
@@ -74,6 +79,16 @@ describe("CreateControls on a phone", () => {
     fireEvent.click(screen.getByTestId("plain-claude-button"));
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith(ACTIONS[1]));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // @covers FR-01.01
+  it("lists New campaign right after New change, as a 2.0 project offers it", () => {
+    projectActions = SW_ACTIONS;
+    wrap(<CreateControls {...base} actionsList={SW_ACTIONS} activeProjectId="p1" />);
+    openMenu("create-menu-caret");
+    const listed = entries().filter((id) => id?.startsWith("create-menu-item-"));
+    expect(listed).toEqual(["create-menu-item-new-iterate", "create-menu-item-new-campaign"]);
+    expect(screen.getByTestId("create-menu-item-new-campaign").textContent).toContain("Several changes, planned with you first.");
   });
 
   // @covers FR-01.38
