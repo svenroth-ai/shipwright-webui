@@ -13,6 +13,8 @@ export interface RoomEntry {
   starting: unknown;
   discardOnExit: boolean;
   lastActivity: number;
+  /** An unattended Shipwright step (chat-manager-step.ts). */
+  step?: unknown;
 }
 
 export type RoomVerdict = { kind: "enough" } | { kind: "end"; taskId: string } | { kind: "full"; working: number };
@@ -27,7 +29,8 @@ export function answerOpenIn(session: RoomEntry["session"]): boolean {
  * A chat that holds a place and is not being ended (E-2): a registered start counts whatever the session status is (an ended chat that
  * restarts is `ended` until its start has awaited), a live process counts while its session is not ended.
  */
-const counts = (e: RoomEntry): boolean => !e.discardOnExit && (e.starting !== null || (e.proc !== null && !e.proc.hasExited && !e.session.isEnded));
+// An unattended step is exempt on purpose: it never refuses or displaces a chat of the user; its number is bounded by the loops.
+const counts = (e: RoomEntry): boolean => !e.step && !e.discardOnExit && (e.starting !== null || (e.proc !== null && !e.proc.hasExited && !e.session.isEnded));
 
 /** THE predicate for "holds a place and rests": counted, a live process, nothing in flight. Used by the pick and by the sweep's check and re-check. */
 export const isResting = (e: RoomEntry): boolean => counts(e) && e.starting === null && !answerOpenIn(e.session);

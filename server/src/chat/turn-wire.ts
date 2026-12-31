@@ -5,10 +5,12 @@
  *
  *   in   {"type":"request","client":"claude","folder","session":uuid|null,"prompt","model",
  *         "permissions":{"tools","allowed":[],"denied":[]},"deadline_seconds","env":{"SW_…"}}
- *        {"type":"input","id","payload":"<message text>"}    {"type":"stop"}
+ *        {"type":"input","id","payload":"<message text>"}    {"type":"stop"}; the end of standard input is a stop
  *   out  {"type":"started","session"}    {"type":"taken","id"}
  *        {"type":"outcome","ok","subtype","failure","session","usage":{"input","cached_input","output"}|null,
- *         "declined":[],"not_taken":[]}
+ *         "declined":[],"not_taken":[],"may_still_run"?}
+ *
+ * The prompt and every input reach the client as plain text, never as a command. The server sets SW_AUTHOR_CHANGE.
  */
 export interface PermissionSet {
   tools: string;
@@ -44,13 +46,15 @@ export interface TurnOutcome {
   notTaken: string[];
   /** Tool requests the client put to us, all declined. */
   declined: string[];
+  /** The client could not be confirmed as ended. */
+  mayStillRun?: boolean;
 }
 
 export function outcomeLine(o: TurnOutcome): Record<string, unknown> {
   return {
     type: "outcome", ok: o.ok, subtype: o.subtype, failure: o.failure, session: o.sessionId,
     usage: o.usage && { input: o.usage.input, cached_input: o.usage.cachedInput, output: o.usage.output },
-    declined: o.declined, not_taken: o.notTaken,
+    declined: o.declined, not_taken: o.notTaken, ...(o.mayStillRun ? { may_still_run: true } : {}),
   };
 }
 

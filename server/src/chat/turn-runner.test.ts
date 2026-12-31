@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { fakeSpawn } from "./chat-fake-child.js";
+import { PLAIN_TEXT_MARK } from "./turn-rules.js";
 import { runTurn, type TurnOptions } from "./turn-runner.js";
 import { parseTurnRequest, type TurnRequest } from "./turn-wire.js";
 
@@ -70,13 +71,66 @@ describe("turn runner", () => {
     expect(t.child().killed).toBe(true);
   });
 
-  it("refuses an input that would change model, mode or conversation", async () => {
-    const t = start();
+  it("gives the prompt and every input to the client as plain text, with commands off", async () => {
+    const t = start({}, { prompt: "/wide" });
     await t.lines(init);
-    for (const text of ["/model opus", " /permissions", "/clear", "/add-dir /", "/plan"]) expect(t.handle.say("x", text)).toBe(false);
-    await t.lines(result);
-    await expect(t.leave()).resolves.toMatchObject({ ok: true });
-    expect(t.child().sent.filter((m) => m.type === "user")).toHaveLength(1);
+    for (const [n, text] of ["/model opus", "  /wide now", "!ls", "plain /model"].entries()) expect(t.handle.say(`i${n}`, text)).toBe(true);
+    const written = t.child().sent.filter((m) => m.type === "user").map((m) => (m.message as { content: string }).content);
+    expect(written).toEqual([`${PLAIN_TEXT_MARK}\n/wide`, `${PLAIN_TEXT_MARK}\n/model opus`, `${PLAIN_TEXT_MARK}\n  /wide now`, `${PLAIN_TEXT_MARK}\n!ls`, "plain /model"]);
+    expect(t.fake.calls[0].argv).toContain("--disable-slash-commands");
+    await t.handle.stop();
+  });
+
+  it("runs the client under the guard", async () => {
+    const t = start();
+    expect(t.fake.calls[0].file).toMatch(/^python3?$/);
+    expect(t.fake.calls[0].argv.slice(0, 3)).toEqual(["-I", expect.stringContaining("turn-guard.py"), "claude"]);
+    await t.handle.stop();
+  });
+
+  it("fails when an input was taken and never answered", async () => {
+    const t = start({ followOnMs: 20 });
+    await t.lines(init);
+    t.handle.say("m1", "late");
+    await t.lines(result, t.started(1));
+    await expect(t.handle.done).resolves.toMatchObject({ ok: false, failure: "an input was taken and never answered" });
+  });
+
+  it("reports nothing as taken after a failure", async () => {
+    const taken: string[] = [];
+    const t = start({ onTaken: (id) => taken.push(id) });
+    await t.lines(init);
+    t.handle.say("m1", "more");
+    const line = t.started(1);
+    await t.lines("{oops", line);
+    await expect(t.leave()).resolves.toMatchObject({ ok: false, notTaken: ["m1"] });
+    expect(taken).toEqual([]);
+  });
+
+  it("checks the mode on every line that names one, and needs usage", async () => {
+    const a = start();
+    await a.lines(init, { type: "system", subtype: "status", session_id: SESSION, permissionMode: "acceptEdits" });
+    await expect(a.handle.done).resolves.toMatchObject({ ok: false, failure: "client runs in mode acceptEdits" });
+    const b = start();
+    await b.lines(init, { ...result, usage: undefined });
+    await expect(b.leave()).resolves.toMatchObject({ ok: false, failure: "the client reported no usage" });
+  });
+
+  it("survives a request that arrives after the client's input was closed", async () => {
+    const t = start();
+    await t.lines(init, result);
+    await t.lines({ type: "control_request", request_id: "r9", request: { subtype: "can_use_tool", tool_name: "Bash", input: {} } });
+    await expect(t.leave()).resolves.toMatchObject({ ok: true, declined: ["Bash"] });
+  });
+
+  it("retries the kill and says when the process may still run", async () => {
+    const t = start({ killRetryMs: 5 });
+    let tries = 0;
+    t.child().kill = () => { tries++; return true; };
+    await t.lines(init);
+    await expect(t.handle.stop()).resolves.toMatchObject({ ok: false, mayStillRun: true, failure: expect.stringContaining("may still be running") });
+    expect(tries).toBeGreaterThanOrEqual(5);
+    t.child().emitExit(null, "SIGKILL");
   });
 
   it("declines a request over stdio at once, and it cannot be decided again", async () => {

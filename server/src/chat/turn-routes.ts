@@ -7,10 +7,12 @@
  *   POST /api/internal/sw-turns/:changeId/:turnId/stop
  *
  * Every call needs the loop's secret (core/sw-turn-grants.ts), from this machine and from no browser page. The step
- * runs only in the working copy the loop was started in. A caller that goes away stops the step.
+ * runs only in the working copy the loop was started in. A caller that goes away stops the step, and so does the end
+ * of the loop's run (the grant's end).
  */
 import { randomUUID } from "node:crypto";
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 
 import { sameFolder, type SwTurnGrant, type SwTurnGrants } from "../core/sw-turn-grants.js";
 import type { ChatManager } from "./chat-manager.js";
@@ -19,10 +21,12 @@ import type { TurnHandle, TurnOptions } from "./turn-runner.js";
 import { outcomeLine, parseTurnRequest } from "./turn-wire.js";
 
 export const SW_TURN_SECRET_HEADER = "x-sw-turn-secret";
+export const SW_TURN_BODY_BYTES = 5 * 1024 * 1024;
+const GRANT_CHECK_MS = 500;
 const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 export interface TurnRouteDeps {
-  grants: Pick<SwTurnGrants, "verify">;
+  grants: Pick<SwTurnGrants, "verify" | "alive">;
   manager: Pick<ChatManager, "runStep">;
   options?: TurnOptions;
 }
@@ -36,6 +40,7 @@ function fromThisMachine(c: Context): boolean {
 export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
   const app = new Hono();
   const running = new Map<string, { handle: TurnHandle; grant: SwTurnGrant }>();
+  app.use("/api/internal/sw-turns/*", bodyLimit({ maxSize: SW_TURN_BODY_BYTES, onError: (c) => c.json({ error: "the request is too large" }, 413) }));
 
   const admit = (c: Context): SwTurnGrant | Response => {
     if (c.req.header("origin") !== undefined || !fromThisMachine(c)) return c.json({ error: "not for this caller" }, 403);
@@ -49,7 +54,9 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
     const request = parseTurnRequest(await c.req.json().catch(() => null));
     if (typeof request === "string") return c.json({ error: request }, 400);
     if (!sameFolder(request.folder, grant.worktree)) return c.json({ error: "the folder is not the working copy of this change" }, 403);
-    if (request.env.SW_AUTHOR_CHANGE !== undefined && request.env.SW_AUTHOR_CHANGE !== grant.changeId) return c.json({ error: "SW_AUTHOR_CHANGE names another change" }, 403);
+    // The client starts in the grant's own folder, and the author change is the server's to name.
+    request.folder = grant.worktree;
+    request.env = { ...request.env, SW_AUTHOR_CHANGE: grant.changeId };
 
     const encoder = new TextEncoder();
     let out: ReadableStreamDefaultController<Uint8Array> | null = null;
@@ -67,7 +74,10 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
     const turnId = randomUUID();
     running.set(turnId, { handle, grant });
     void handle.started.then((session) => send({ type: "started", session }), () => undefined);
+    const watch = setInterval(() => { if (!deps.grants.alive(grant)) void handle.stop("the run of the loop ended"); }, GRANT_CHECK_MS);
+    watch.unref?.();
     void handle.done.then((outcome) => {
+      clearInterval(watch);
       running.delete(turnId);
       send(outcomeLine(outcome));
       try { out?.close(); } catch { /* cancelled */ }

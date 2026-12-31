@@ -17,4 +17,6 @@ console.log("[build] copied src/core/sw-runner-main.mjs");
 // The turn port's runner program; `sw loop` starts it by path (core/sw-turn-grants.ts).
 cpSync("src/chat/turn-runner-main.mjs", "dist/chat/turn-runner-main.mjs");
 console.log("[build] copied src/chat/turn-runner-main.mjs");
+cpSync("src/chat/turn-guard.py", "dist/chat/turn-guard.py");
+console.log("[build] copied src/chat/turn-guard.py");
 cpSync("src/core/dictation-worker.py", "dist/core/dictation-worker.py");

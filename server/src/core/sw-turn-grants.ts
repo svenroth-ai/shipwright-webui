@@ -85,6 +85,11 @@ export class SwTurnGrants {
     return found;
   }
 
+  /** Whether the run of this grant has not ended. */
+  alive(grant: SwTurnGrant): boolean {
+    return this.grants.has(grant as SwTurnGrant & { hash: Buffer }) && !existsSync(path.join(grant.folder, EXIT_RECORD));
+  }
+
   /** A loop that did not start. */
   revoke(folder: string): void {
     for (const g of this.grants) if (g.folder === folder) this.grants.delete(g);

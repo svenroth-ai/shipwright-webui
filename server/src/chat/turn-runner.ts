@@ -5,6 +5,9 @@
  * Reused, not copied: the Claude driver (launch args, encoders, reader), ChatSession (the same message path a chat
  * uses), ChatProcess (pipes, line split, tree kill), the chat child's environment.
  *
+ * Nothing in it is a command: project commands and skills are off, and a text that starts like one is given a first
+ * line of its own, because a command's `allowed-tools` would widen the permission set without any request.
+ *
  * The step ends when the client is idle and every input given before that moment was answered: an input that arrives
  * while the answer streams is taken up by the client in a follow-on turn of the same process (a second start and a
  * second result). An input that arrives after that is refused and so never reaches the session.
@@ -13,7 +16,6 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import { chooseCli } from "./chat-cli.js";
 import { claudeDriver } from "./chat-driver-claude.js";
 import type { ChatDeps } from "./chat-deps.js";
@@ -21,7 +23,9 @@ import { CHAT_LIMITS } from "./chat-limits.js";
 import { ChatProcess, realSpawn, type ChatChild, type ChatSpawnFn } from "./chat-process.js";
 import { ChatSession } from "./chat-session.js";
 import type { ChatMode } from "./chat-types.js";
-import type { TurnOutcome, TurnRequest, TurnUsage } from "./turn-wire.js";
+import { guarded, processEnder } from "./turn-process.js";
+import { plainText, turnEnv, usageOf } from "./turn-rules.js";
+import type { TurnOutcome, TurnRequest } from "./turn-wire.js";
 
 export interface TurnHandle {
   /** Resolves with the session id once the client has started; rejects when it never does. */
@@ -29,7 +33,7 @@ export interface TurnHandle {
   done: Promise<TurnOutcome>;
   /** Operator input while the step works; false: not taken and never written to the client. */
   say(id: string, text: string): boolean;
-  stop(): Promise<TurnOutcome>;
+  stop(reason?: string): Promise<TurnOutcome>;
 }
 
 export interface TurnOptions {
@@ -46,47 +50,13 @@ export interface TurnOptions {
   onRawLine?(line: string): void;
   /** How long the client may take to start the follow-on turn for a late input. */
   followOnMs?: number;
+  killRetryMs?: number;
 }
 
-const STRICT_FLAGS = ["--setting-sources", "project", "--strict-mcp-config"];
+const STRICT_FLAGS = ["--setting-sources", "project", "--strict-mcp-config", "--disable-slash-commands"];
 const DECLINE = "Unattended step: this tool call is outside the permission set and nobody will approve it.";
-/** Inputs that would change the model, the mode or the conversation of a running step. */
-const REFUSED_INPUT = /^\s*\/(model|permissions|allowed-tools|plan|mode|config|settings|clear|reset|new|resume|add-dir)\b/i;
 const FOLLOW_ON_MS = 30_000;
 const EXIT_MS = 15_000;
-
-/** The child's environment: the chat's, without provider overrides, with what the core sets for its own turns, and nothing that runs on by itself. */
-export function turnEnv(source: NodeJS.ProcessEnv, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
-  const env = toSpawnEnv(buildChatEnv(source));
-  for (const key of Object.keys(env)) {
-    if (/^(ANTHROPIC_|CLAUDE_CODE_USE_|SHIPWRIGHT_TURN_)/i.test(key)) delete env[key];
-  }
-  return {
-    ...env,
-    PYTHONDONTWRITEBYTECODE: "1",
-    PYTHONIOENCODING: "utf-8",
-    PYTHONUNBUFFERED: "1",
-    GIT_TERMINAL_PROMPT: "0",
-    CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
-    CLAUDE_CODE_DISABLE_CRON: "1",
-    ...extra,
-  };
-}
-
-const count = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
-const sum = (values: (number | null)[]): number | null =>
-  values.length > 0 && values.every((n) => n !== null) ? (values as number[]).reduce((a, b) => a + b, 0) : null;
-
-/** The core's counting, summed over the results: input includes both cache figures (sw_usage.py). */
-function usageOf(results: Record<string, unknown>[]): TurnUsage | null {
-  if (results.length === 0) return null;
-  const each = results.map((r) => (typeof r.usage === "object" && r.usage !== null ? r.usage : {}) as Record<string, unknown>);
-  return {
-    input: sum(each.map((u) => sum([u.input_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens].map(count)))),
-    cachedInput: sum(each.map((u) => count(u.cache_read_input_tokens))),
-    output: sum(each.map((u) => count(u.output_tokens))),
-  };
-}
 
 const succeeded = (r: Record<string, unknown>): boolean => r.subtype === "success" && r.is_error === false;
 
@@ -99,6 +69,9 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   let followOn = false;
   /** The process was ended on purpose after its last result; what it prints or exits with after that is not judged. */
   let cut = false;
+  /** Inputs the client started on that no result has followed yet. */
+  let unanswered = 0;
+  let mayStillRun = false;
   const results: Record<string, unknown>[] = [];
   const declined: string[] = [];
   /** Inputs written to the client that it has not started on: its message id -> the caller's id. */
@@ -119,7 +92,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   if (settings.length > 0) return refused(`Remove before the step starts: ${settings.map((n) => `.claude/${n}`).join(", ")}`);
 
   const cli = options.cli ?? claudeDriver.program({ resolveCli: () => chooseCli({ env: process.env, host: "127.0.0.1" }) } as ChatDeps).cli;
-  const argv = [
+  const clientArgs = [
     ...cli.prefix,
     ...claudeDriver.launchArgs({
       task: { sessionUuid: expected, cwd: request.folder, title: "Shipwright step", pluginDirs: [] },
@@ -133,6 +106,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     "--allowedTools", ...request.permissions.allowed,
     "--disallowedTools", ...request.permissions.denied,
   ];
+  const command = guarded(cli.file, clientArgs);
 
   const session = options.session ?? new ChatSession(`step-${expected}`, Date.now, claudeDriver);
   session.boundSessionId = expected;
@@ -152,15 +126,16 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   let settle: () => void = () => undefined;
   const exited = new Promise<void>((resolve) => { settle = resolve; });
 
+  const ender = processEnder(() => proc, options.killRetryMs);
   const fail = (why: string): void => {
     failure ??= why;
     finished = true;
-    proc.kill();
+    ender.end();
   };
   const cutOff = (): void => {
     finished = true;
     cut = true;
-    proc.kill();
+    ender.end();
   };
 
   /** A result: close the step, or wait for the turn the client starts for an input it has not taken yet. */
@@ -173,12 +148,12 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     }
     finished = true;
     proc.endStdin();
-    exitTimer = setTimeout(() => { failure ??= "the client did not exit after its result"; proc.kill(); }, EXIT_MS);
+    exitTimer = setTimeout(() => fail("the client did not exit after its result"), EXIT_MS);
   };
 
   const onLine = (line: string): void => {
     options.onRawLine?.(line);
-    if (cut) return;
+    if (cut || failure) return; // a failed step is not judged further and reports nothing more as taken
     let item: Record<string, unknown> | null = null;
     try {
       const parsed: unknown = JSON.parse(line);
@@ -187,10 +162,11 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     if (!item) return fail("damaged line");
     const other = item.session_id;
     if (typeof other === "string" && other !== "" && other !== expected) return fail("foreign session id");
+    if (item.permissionMode !== undefined && item.permissionMode !== "dontAsk") return fail(`client runs in mode ${String(item.permissionMode)}`);
     if (item.type === "system" && item.subtype === "init") {
       if (starts > 0 && !followOn) return fail("second start");
       if (other !== expected) return fail("start without the session id");
-      if (item.permissionMode !== "dontAsk") return fail(`client runs in mode ${String(item.permissionMode)}`);
+      if (item.permissionMode !== "dontAsk") return fail("the client names no permission mode");
       starts++;
       followOn = false;
       clearTimeout(followTimer);
@@ -200,11 +176,13 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     if (item.type === "result") {
       if (results.length >= starts) return fail("second result");
       results.push(item);
+      unanswered = 0;
     }
     const taken = item.type === "command_lifecycle" && item.state === "started" ? item.command_uuid : item.type === "user" ? item.uuid : undefined;
     const id = typeof taken === "string" ? waiting.get(taken) : undefined;
     if (id !== undefined) {
       waiting.delete(taken as string);
+      unanswered++;
       options.onTaken?.(id);
     }
 
@@ -216,7 +194,9 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     for (const i of session.items.slice()) {
       if (i.kind === "permission" && i.state === "pending") {
         declined.push(i.toolName);
-        proc.write(session.decidePermission(i.id, "deny", DECLINE));
+        const reply = session.decidePermission(i.id, "deny", DECLINE);
+        // After the end of its input the client cannot be answered; it cannot be approved either.
+        try { proc.write(reply); } catch { /* gone or closed */ }
       } else if ((i.kind === "question" || i.kind === "plan") && i.state === "pending") {
         return fail(`the client asked for a person (${i.kind})`);
       }
@@ -226,7 +206,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   };
 
   try {
-    proc = new ChatProcess(spawnFn, cli.file, argv, { cwd: request.folder, env: turnEnv(options.env ?? process.env, request.env) }, {
+    proc = new ChatProcess(spawnFn, command.file, command.args, { cwd: request.folder, env: turnEnv(options.env ?? process.env, request.env) }, {
       onLine,
       onOversize: (bytes) => fail(`line over ${CHAT_LIMITS.stdoutLineBytes} bytes (${bytes})`),
       onExit: (info) => { exitCode = info.code; settle(); },
@@ -239,13 +219,14 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
 
   const deadline = setTimeout(() => fail("deadline passed"), request.deadlineMs);
   try {
-    proc.write(session.addUserMessage(request.prompt));
+    proc.write(session.addUserMessage(plainText(request.prompt)));
   } catch (err) {
     fail(`the prompt was not accepted: ${String((err as Error).message).slice(0, 120)}`);
   }
 
   const done = (async (): Promise<TurnOutcome> => {
-    await exited;
+    mayStillRun = (await Promise.race([exited, ender.gaveUp])) === "gave_up" && !proc.hasExited;
+    if (!mayStillRun) ender.clear();
     finished = true;
     clearTimeout(deadline);
     clearTimeout(exitTimer);
@@ -254,19 +235,24 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     await Promise.race([stdoutClosed, new Promise((r) => setTimeout(r, 500))]);
     session.end(failure ? "stopped" : "closed");
     const bad = results.find((r) => !succeeded(r));
-    const why = failure
+    const usage = usageOf(results);
+    const why = (mayStillRun ? `${failure ?? "the client did not end"}; its process may still be running (pid ${String(proc.pid)})` : null)
+      ?? failure
       ?? (bad ? `result ${String(bad.subtype)}` : null)
       ?? (!cut && lastByte !== "\n" ? "damaged line (cut at the end)" : null)
       ?? (!cut && exitCode !== 0 ? `client exited with ${String(exitCode)}` : null)
       ?? (starts === 0 ? "session did not start" : null)
-      ?? (results.length !== starts ? "no result" : null);
+      ?? (results.length !== starts ? "no result" : null)
+      ?? (unanswered > 0 ? "an input was taken and never answered" : null)
+      ?? (!usage || Object.values(usage).includes(null) ? "the client reported no usage" : null);
     if (!sessionId) refuseStart(new Error(why ?? "session did not start"));
     const last = results.at(-1);
     return {
       ok: why === null,
       subtype: last && typeof last.subtype === "string" ? last.subtype : null,
       sessionId,
-      usage: usageOf(results),
+      usage,
+      ...(mayStillRun ? { mayStillRun } : {}),
       failure: why,
       notTaken: [...waiting.values()],
       declined,
@@ -277,9 +263,9 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     started,
     done,
     say(id, text) {
-      if (finished || proc.hasExited || !text.trim() || REFUSED_INPUT.test(text)) return false;
+      if (finished || proc.hasExited || !text.trim()) return false;
       try {
-        const line = session.addUserMessage(text);
+        const line = session.addUserMessage(plainText(text));
         waiting.set((JSON.parse(line) as { uuid: string }).uuid, id);
         proc.write(line);
       } catch {
@@ -287,8 +273,8 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
       }
       return true;
     },
-    stop() {
-      if (!proc.hasExited) fail("stopped by the caller");
+    stop(reason = "stopped by the caller") {
+      if (!proc.hasExited) fail(reason);
       return done;
     },
   };

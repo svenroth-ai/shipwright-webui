@@ -23,7 +23,10 @@ export function hostStep(host: StepHost, taskId: string, request: TurnRequest, o
   if (e.session.isEnded) e.session.revive("idle");
   const handle = runTurn(request, { spawn: host.deps.spawn, ...options, cli, session: e.session, onProcess: (proc) => { e.proc = proc; } });
   e.step = handle;
-  void handle.done.finally(() => {
+  void handle.done.then((outcome) => {
+    // A client that could not be ended must not block the change for good: the outcome has said so.
+    if (outcome.mayStillRun) e.proc = null;
+  }).finally(() => {
     e.step = undefined;
     host.dropIfIdle(e);
   });

@@ -5,7 +5,8 @@
  * step itself runs in the WebUI server, which this program reaches with the loop's secret from the environment:
  * SHIPWRIGHT_TURN_URL, SHIPWRIGHT_TURN_CHANGE, SHIPWRIGHT_TURN_SECRET. Nothing is taken from the command line.
  *
- * The last line is always the outcome; exit code 0 exactly when it says ok.
+ * The last line is always the outcome; exit code 0 exactly when it says ok. The end of standard input is a stop: the
+ * loop holds it open until the outcome, so a loop that died ends its step.
  */
 import http from "node:http";
 import { createInterface } from "node:readline";
@@ -20,16 +21,25 @@ let asked = false;
 let over = false;
 /** Lines that came before the server named the step. */
 const early = [];
+process.stdout.on("error", () => { if (over) process.exit(1); });
 
 function write(line, then) {
+  // A loop that is gone reads nothing.
   process.stdout.write(`${JSON.stringify(line)}\n`, then);
 }
+
+/** How long standard input is still read once the outcome is known, so that an input already sent is listed. */
+const DRAIN_MS = 100;
+/** How long a stop may take to bring the outcome before the connection is given up (the server then stops too). */
+const STOP_MS = 30_000;
 
 function finish(outcome) {
   if (over) return;
   over = true;
-  const notTaken = [...inputs].filter((id) => !taken.has(id));
-  write({ ...outcome, not_taken: notTaken }, () => process.exit(outcome.ok ? 0 : 1));
+  setTimeout(() => {
+    const notTaken = [...inputs].filter((id) => !taken.has(id));
+    write({ ...outcome, not_taken: notTaken }, () => process.exit(outcome.ok ? 0 : 1));
+  }, DRAIN_MS);
 }
 
 const failed = (failure) => finish({ type: "outcome", ok: false, subtype: null, failure, session, usage: null, declined: [] });
@@ -113,14 +123,23 @@ function read(line) {
   }
   if (message?.type === "input" && typeof message.id === "string") {
     inputs.add(message.id);
-    forward(message);
-  } else if (message?.type === "stop") forward(message);
-  else failed("unknown line on standard input");
+    if (!over) forward(message);
+  } else if (message?.type === "stop") {
+    if (!over) forward(message);
+  } else failed("unknown line on standard input");
+}
+
+/** The loop no longer writes: it is gone or gives the step up. */
+function ended() {
+  if (!asked) return failed("no request on standard input");
+  if (over) return;
+  forward({ type: "stop" });
+  setTimeout(() => failed("standard input ended and the server did not confirm the stop"), STOP_MS).unref();
 }
 
 if (!url || !change || !secret) failed("SHIPWRIGHT_TURN_URL, SHIPWRIGHT_TURN_CHANGE and SHIPWRIGHT_TURN_SECRET must be set");
 else {
   const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
   lines.on("line", read);
-  lines.on("close", () => { if (!asked) failed("no request on standard input"); });
+  lines.on("close", ended);
 }

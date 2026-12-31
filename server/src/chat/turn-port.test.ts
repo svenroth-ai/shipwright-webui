@@ -13,7 +13,9 @@ import { runEnvironment } from "../core/sw-runner.js";
 import { loopbackUrl, SwTurnGrants } from "../core/sw-turn-grants.js";
 import { harness } from "./chat-test-deps.js";
 import { ChatManager } from "./chat-manager.js";
+import { pickToMakeRoom } from "./chat-room.js";
 import { createSwTurnRoutes } from "./turn-routes.js";
+import { parseTurnRequest, type TurnRequest } from "./turn-wire.js";
 
 const RUNNER = fileURLToPath(new URL("./turn-runner-main.mjs", import.meta.url));
 const ON = { SHIPWRIGHT_SW_TURN_RUNNER: "1" };
@@ -147,13 +149,92 @@ describe("turn port", () => {
     expect(p.h.calls).toEqual([]);
   });
 
+  it("ends the step when the loop process is killed, not the runner", async () => {
+    const p = await port();
+    // A loop as the core is one: a Python process holding the runner's standard input and output.
+    const loop = spawnProcess(process.platform === "win32" ? "python" : "python3", ["-c", [
+      "import subprocess,sys,time",
+      "child = subprocess.Popen([sys.argv[1], sys.argv[2]], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)",
+      "child.stdin.write((sys.argv[3] + chr(10)).encode()); child.stdin.flush()",
+      "time.sleep(60)",
+    ].join("\n"), process.execPath, RUNNER, JSON.stringify(p.request)], { env: { ...process.env, ...p.env }, stdio: "ignore" });
+    const c = await client(p.h);
+    c.init();
+    expect(c.child.killed).toBe(false);
+    loop.kill("SIGKILL");
+    await until(() => c.child.killed);
+  });
+
+  it("ends the step when the run of the loop has ended", async () => {
+    const p = await port();
+    const r = runner(p.env);
+    r.send(p.request);
+    const c = await client(p.h);
+    c.init();
+    await until(() => r.lines.find((l) => l.type === "started"));
+    mkdirSync(p.folder, { recursive: true });
+    writeFileSync(path.join(p.folder, "exit.json"), "{}");
+    await expect(r.exit).resolves.toBe(1);
+    expect(c.child.killed).toBe(true);
+    expect(r.lines.at(-1)).toMatchObject({ ok: false, failure: "the run of the loop ended" });
+  });
+
+  it.each([["omitted", {}], ["changed", { SW_AUTHOR_CHANGE: "c2" }]])("sets SW_AUTHOR_CHANGE itself when the request has it %s", async (_how, env) => {
+    const p = await port();
+    const r = runner(p.env);
+    r.send({ ...p.request, env });
+    await client(p.h);
+    expect(p.h.calls[0].opts.env.SW_AUTHOR_CHANGE).toBe("c1");
+    // The working copy of the grant, not the spelling the request used.
+    expect(p.h.calls[0].opts.cwd).toBe(p.h.cwd);
+    r.send({ type: "stop" });
+    await r.exit;
+  });
+
+  it("lists an input the loop sent that was never read as not taken", async () => {
+    const p = await port();
+    const r = runner(p.env);
+    r.send(p.request);
+    const c = await client(p.h);
+    c.init();
+    await until(() => r.lines.find((l) => l.type === "started"));
+    r.child.stdin.write(`${JSON.stringify({ type: "stop" })}\n${JSON.stringify({ type: "input", id: "late", payload: "more" })}\n`);
+    await r.exit;
+    expect(r.lines.at(-1)).toMatchObject({ type: "outcome", ok: false, not_taken: ["late"] });
+    expect(r.lines.filter((l) => l.type === "taken")).toEqual([]);
+  });
+
+  it("refuses a request over the size limit", async () => {
+    const p = await port();
+    const res = await fetch(`${p.url}/api/internal/sw-turns/c1`, { method: "POST", headers: { "x-sw-turn-secret": p.env.SHIPWRIGHT_TURN_SECRET }, body: "x".repeat(6 * 1024 * 1024) });
+    expect(res.status).toBe(413);
+    expect(p.h.calls).toEqual([]);
+  });
+
+  it("does not count a step against the limit of chats", () => {
+    const session = { meta: () => ({ status: "running" }) as never, hasPending: () => false, hasUnconfirmedSend: () => false, isEnded: false, listenerCount: 0 };
+    const entry = { taskId: "sw:proj:c1", session, proc: { hasExited: false }, starting: null, discardOnExit: false, lastActivity: 0 };
+    expect(pickToMakeRoom([entry], "t1", 1).kind).toBe("full");
+    expect(pickToMakeRoom([{ ...entry, step: {} }], "t1", 1).kind).toBe("enough");
+  });
+
+  it("releases a change whose client could not be ended", async () => {
+    const p = await port();
+    const request = parseTurnRequest(p.request) as TurnRequest;
+    const handle = p.manager.runStep("sw:proj:c1", request, { killRetryMs: 5 });
+    p.h.children[0].kill = () => true;
+    expect(() => p.manager.runStep("sw:proj:c1", request)).toThrow();
+    await expect(handle.stop()).resolves.toMatchObject({ mayStillRun: true });
+    await until(() => !p.manager.isLive("sw:proj:c1"));
+    await p.manager.runStep("sw:proj:c1", request).stop();
+  });
+
   it("refuses a secret once its loop ended, another folder, and a browser page", async () => {
     const p = await port();
     const post = (body: unknown, headers: Record<string, string> = {}) =>
       fetch(`${p.url}/api/internal/sw-turns/c1`, { method: "POST", headers: { "x-sw-turn-secret": p.env.SHIPWRIGHT_TURN_SECRET, ...headers }, body: JSON.stringify(body) });
     expect((await post({ ...p.request, folder: os.tmpdir() })).status).toBe(403);
     expect((await post(p.request, { origin: "http://localhost:5173" })).status).toBe(403);
-    expect((await post({ ...p.request, env: { SW_AUTHOR_CHANGE: "c2" } })).status).toBe(403);
     mkdirSync(p.folder, { recursive: true });
     writeFileSync(path.join(p.folder, "exit.json"), "{}");
     expect((await post(p.request)).status).toBe(401);
