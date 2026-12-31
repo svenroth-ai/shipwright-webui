@@ -46,7 +46,10 @@ export function summary(raw: unknown): ConversationSummary | null {
   const selected = scope(raw);
   return selected ? {...selected, conversationId: raw.conversationId, revision: raw.revision, title: raw.title, archived: raw.archived, updatedAt: raw.updatedAt, status: raw.status} : null;
 }
-function reference(v: unknown): v is string { return string(v,240) && /^(?:[\p{L}\p{N}_ -]+\/)*[\p{L}\p{N}_ -]+\.(md|txt)$/iu.test(v); }
+// Mirror Leadwright lib/assistant-chat.ts. Only directory components gain dots.
+function reference(v: unknown): v is string {
+  return string(v,240) && /^(?:(?:\.?[\p{L}\p{N}_ -]+)(?:\.[\p{L}\p{N}_ -]+)*\/)*[\p{L}\p{N}_ -]+\.(md|txt)$/iu.test(v);
+}
 function context(raw: unknown): WorkContext | null {
   if (!record(raw) || !id(raw.contextId) || !revision(raw.revision) || !string(raw.name,120) || !raw.name.trim() || !string(raw.brief,6000) || !Array.isArray(raw.assistantIds) || raw.assistantIds.length < 1 || raw.assistantIds.length > 64 || !raw.assistantIds.every(assistant) || !Array.isArray(raw.references) || raw.references.length > 12 || !raw.references.every(reference)) return null;
   const learned = raw.learnings === undefined ? undefined : realArray(raw.learnings,value=>{
