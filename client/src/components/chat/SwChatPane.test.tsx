@@ -2,9 +2,6 @@
  * The chat frame of a Shipwright 2.0 change: step lines, the question and the
  * confirmation as the chat's cards, answered the Inbox's way. Invented changes only.
  */
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +10,7 @@ import { getTask } from "../../lib/externalApi";
 import { fetchSwChatFrame, type SwChatFrame } from "../../lib/swChatApi";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
 import { ChatPane } from "./ChatPane";
+import { SW_NO_COMMANDS, SW_NO_MODE, SW_NO_MODEL, SW_NO_PICTURES } from "./SwComposer";
 
 vi.mock("../../lib/externalApi", async (orig) => ({ ...(await orig<typeof import("../../lib/externalApi")>()), getTask: vi.fn() }));
 vi.mock("../../lib/swChatApi", async (orig) => ({ ...(await orig<typeof import("../../lib/swChatApi")>()), fetchSwChatFrame: vi.fn() }));
@@ -166,18 +164,59 @@ describe("the message field of a 2.0 change", () => {
   };
 
   // @covers FR-01.01
-  it("is the chat's own composer without slash list, pictures, model or mode menu, Stop or a model label", async () => {
+  it("is the chat's own composer, whole: pictures, model and mode menu are there", async () => {
     show({ items: [line], entries: [] });
-    const field = await type("/");
+    const field = await screen.findByTestId("chat-input");
     expect(screen.getByTestId("chat-composer")).toContainElement(field);
-    expect(field).toHaveAttribute("placeholder", "Message Codex");
-    for (const id of ["chat-attach", "chat-file-input", "chat-chip-model", "chat-chip-mode", "chat-stop", "env-rc-switch", "task-view-switch"]) {
-      expect(screen.queryByTestId(id)).not.toBeInTheDocument();
-    }
-    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-    // The model label is the composer's; chat.css hides it inside this wrapper.
-    expect(screen.getByLabelText("Assistant model").closest(".sw-composer")).not.toBeNull();
-    expect(readFileSync(path.resolve("src/styles/chat.css"), "utf-8")).toContain(".sw-composer .chat-pill { display: none; }");
+    for (const id of ["chat-attach", "chat-file-input", "chat-chip-model", "chat-chip-mode"]) expect(screen.getByTestId(id)).toBeEnabled();
+    expect(screen.queryByTestId("chat-stop")).not.toBeInTheDocument();
+  });
+
+  // @covers FR-01.01
+  it("keeps a picture and the text, sends nothing and says why; the text goes once the picture is removed", async () => {
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:picture", revokeObjectURL: () => undefined }));
+    show({ items: [line], entries: [] });
+    await screen.findByTestId("chat-input");
+    const posts = answering(200, { message: said });
+    const field = await type("See this");
+    fireEvent.change(screen.getByTestId("chat-file-input"), { target: { files: [new File(["x"], "shot.png", { type: "image/png" })] } });
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(await screen.findByTestId("sw-chat-said")).toHaveTextContent(SW_NO_PICTURES);
+    expect(field).toHaveValue("See this");
+    expect(screen.getByRole("img", { name: "shot.png" })).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("paste-image"))).toHaveLength(0);
+    fireEvent.click(screen.getByTestId("chat-thumb-remove"));
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+  });
+
+  // @covers FR-01.01
+  it("keeps a slash command and says why, and takes a path as text", async () => {
+    show({ items: [line], entries: [] });
+    await screen.findByTestId("chat-input");
+    const posts = answering(200, { message: said });
+    const field = await type("/compact now");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(await screen.findByTestId("sw-chat-said")).toHaveTextContent(SW_NO_COMMANDS);
+    expect(field).toHaveValue("/compact now");
+    expect(posts()).toHaveLength(0);
+    await type("/src/a.ts is broken");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+  });
+
+  // @covers FR-01.01
+  it("says when a model or a mode is picked that it cannot change yet", async () => {
+    show({ items: [line], entries: [] });
+    await type("Typed");
+    fireEvent.keyDown(screen.getByTestId("chat-chip-model"), { key: "Enter" });
+    fireEvent.click((await screen.findAllByTestId("chat-menu-model-item"))[1]);
+    expect(screen.getByTestId("sw-chat-said")).toHaveTextContent(SW_NO_MODEL);
+    fireEvent.keyDown(screen.getByTestId("chat-chip-mode"), { key: "Enter" });
+    fireEvent.click((await screen.findAllByTestId("chat-menu-mode-item"))[1]);
+    expect(screen.getByTestId("sw-chat-said")).toHaveTextContent(SW_NO_MODE);
+    expect(screen.getByTestId("chat-input")).toHaveValue("Typed");
   });
 
   // @covers FR-01.01
@@ -204,14 +243,6 @@ describe("the message field of a 2.0 change", () => {
     fireEvent.click(screen.getByTestId("chat-send"));
     expect(await screen.findByRole("alert")).toHaveTextContent(refusal);
     expect(field).toHaveValue("Make it blue");
-  });
-
-  // @covers FR-01.01
-  it("is disabled with the reason while a run works", async () => {
-    show({ items: [line], entries: [], locked: "A run is working on this change; give the message when it is idle." });
-    expect(await screen.findByTestId("chat-input")).toBeDisabled();
-    expect(screen.getByTestId("chat-send")).toBeDisabled();
-    expect(screen.getByTestId("sw-chat-locked")).toHaveTextContent("A run is working on this change");
   });
 
   // @covers FR-01.01

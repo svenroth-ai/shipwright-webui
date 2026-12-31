@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import type { SwChangeDetail } from "./sw-change-reader.js";
-import { SW_EARLIER, SW_LOCKED_CLOSED, SW_LOCKED_RUNNING, SW_NO_STEPS, SW_UNREAD_RECORDS, swChatFrame } from "./sw-chat.js";
+import { SW_EARLIER, SW_NO_STEPS, SW_UNREAD_RECORDS, swChatFrame } from "./sw-chat.js";
 
 const root = mkdtempSync(path.join(tmpdir(), "sw-chat-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -118,17 +118,5 @@ describe("the chat frame of a 2.0 change", () => {
   it("is empty while the change is not read yet, and says why when it cannot be", () => {
     expect(frameOf(null, root)).toEqual({ items: [], entries: [] });
     expect(frameOf(null, root, "boom").items.map((i) => i.text)).toEqual(["Shipwright 2.0 status could not be read: boom"]);
-  });
-});
-
-describe("the message field of a 2.0 change", () => {
-  // @covers FR-01.01
-  it("is locked while a run works or the change is delivered, and open for a question, a confirmation or an unknown run", () => {
-    const locked = (extra: object) => frameOf(change(extra), path.join(root, "absent")).locked;
-    expect(locked({ run_active: true })).toBe(SW_LOCKED_RUNNING);
-    expect(locked({ delivery: { status: "delivered" } })).toBe(SW_LOCKED_CLOSED);
-    expect(locked({ confirmation: { question: "Right?" } })).toBeUndefined();
-    expect(locked({ next_step: "stop", question: { answer_kind: "resume", question: "x" } })).toBeUndefined();
-    expect(locked({ run_active: null })).toBeUndefined();
   });
 });

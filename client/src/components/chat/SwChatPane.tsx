@@ -66,7 +66,7 @@ export function SwChatPane({ taskId, active, appearance }: Props) {
             onAnswer={() => undefined}
             onPlan={() => undefined}
           />
-          <SwComposer taskId={taskId} client={client} locked={data.locked} active={active} previews={previews} />
+          <SwComposer taskId={taskId} active={active} previews={previews} />
         </ChatNoDiagramsContext.Provider>
       )}
     </ConversationSurface>

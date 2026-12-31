@@ -14,8 +14,6 @@ export interface SwChatFrame {
   items: SwChatItem[];
   /** The step a run works on now. */
   working?: string;
-  /** Why no message can be given now. */
-  locked?: string;
   entries: SwQuestionInboxItem[];
 }
 

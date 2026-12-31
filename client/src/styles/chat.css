@@ -291,6 +291,3 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
 @media (max-width: 1023px) {
   .on-photo .mission-panel > .mc-chat-place { width: 100%; min-width: 0; flex: 1; }
 }
-
-/* The message field of a Shipwright 2.0 change (SwComposer.tsx): no model is chosen there, so the composer's model label is not shown. */
-.sw-composer .chat-pill { display: none; }
