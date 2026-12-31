@@ -47,15 +47,15 @@ export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc
  * A new entry. Its session is bound to the task's session id (unit 3b, E-7) and starts with the command list
  * the folder's last chat learned (E-6); a list Claude gives this session is remembered for the folder.
  */
-export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, memory: CommandMemory, taskId: string, endedHint: () => ChatItem | null = () => null, kept: KeptMessages = new Map(), lastOwn?: OwnFingerprint): Entry {
+export function newEntry(deps: Pick<ChatDeps, "getTask" | "now" | "spawn" | "env"> & HistoryDeps, memory: CommandMemory, taskId: string, endedHint: () => ChatItem | null = () => null, kept: KeptMessages = new Map(), lastOwn?: OwnFingerprint): Entry {
   const task = deps.getTask(taskId);
-  // A Codex task still gets a session, which carries the `codex_task` refusal to its sockets; it never launches (chat-checks.ts).
-  const session = new ChatSession(taskId, deps.now, driverFor(task?.runtime === "codex" ? undefined : task));
+  // A Codextender task still gets a session, which carries the `codex_task` refusal to its sockets; it never launches (chat-checks.ts).
+  const session = new ChatSession(taskId, deps.now, driverFor(task?.codexIntegrationMode === "codextender" ? undefined : task, deps));
   bindPictureSink(session, deps); // live results: copy the pictures and patch the item
   if (task) {
     session.boundSessionId = conversationIdOf(session.driver, task) ?? null;
     const key = commandKey(task);
-    const known = memory.recall(key);
+    const known = session.driver.capabilities.slashCommands ? memory.recall(key) : undefined; // a folder's commands are Claude's
     if (known) session.cmds.set(known, false);
     session.cmds.onLearned = (set) => memory.remember(key, set);
     session.cmds.recall = () => memory.recall(key);

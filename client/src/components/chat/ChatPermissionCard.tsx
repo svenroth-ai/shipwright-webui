@@ -1,7 +1,9 @@
 /*
  * ChatPermissionCard — the one pending permission request, directly above the message field
  * (FR-01.86, AC-3). What is asked is wrapped and scrolls inside the card; Deny and Allow, and
- * "allow and accept edits for this session" when the engine offers a suggestion.
+ * "allow and accept edits for this session" when the engine offers a suggestion. A Codex card names Codex, and
+ * shows what else "Allow" covers (network, folder, environment, write root) in its own lines above the command or
+ * the files, so a long command cannot push them out of sight.
  */
 import type { ChatItem } from "../../types/chatWire";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
@@ -21,7 +23,8 @@ export function permissionPreview(item: Permission): string {
   const input = item.input;
   if (item.toolName==="Artifact" || item.toolName==="WebFetch") return JSON.stringify(input,null,2);
   const parts: string[] = [];
-  for (const key of ["file_path", "command", "url", "pattern", "description"]) {
+  const keys = item.client === "codex" ? ["command", "file_path"] : ["file_path", "command", "url", "pattern", "description"];
+  for (const key of keys) {
     const v = input[key];
     if (typeof v === "string" && v !== "") parts.push(v);
   }
@@ -30,22 +33,30 @@ export function permissionPreview(item: Permission): string {
   return parts.length > 0 ? parts.join("\n") : JSON.stringify(input, null, 2);
 }
 
+/** The title names the client. Codex names no command or file there: both can be long, or several. */
+function title(item: Permission): string {
+  const short = item.client === "codex" ? ({ Bash: "run a command", Edit: "edit files", Delete: "delete files", Rename: "rename files" } as Record<string, string>)[item.toolName] : undefined;
+  return `${item.client === "codex" ? "Codex" : "Claude"} wants to: ${short ?? toolLine({ name: item.toolName, input: item.input, status: "running" })}`;
+}
+
 export function ChatPermissionCard({ item, ready, onDecide }: Props) {
   const offersRemember = Array.isArray(item.suggestions) && item.suggestions.length > 0;
+  const covers = item.client === "codex" && typeof item.input.description === "string" ? item.input.description : null;
   return (
     <div className="chat-card chat-permission" role="group" aria-label="Permission request" data-testid="chat-permission-card">
       <div className="chat-card-head">
-        <span className="chat-card-title">Claude wants to: {toolLine({ name: item.toolName, input: item.input, status: "running" })}</span>
+        <span className="chat-card-title">{title(item)}</span>
       </div>
       {item.remote && <ChatRemoteLabel />}
       {item.description && <p className="chat-card-desc">{item.description}</p>}
+      {covers && <p className="chat-card-desc chat-card-covers" data-testid="chat-permission-covers">{covers}</p>}
       <pre className="chat-card-preview" data-testid="chat-permission-preview" tabIndex={0}>{permissionPreview(item)}</pre>
       <div className="chat-actions">
         <button type="button" className="chat-btn chat-btn-deny" disabled={!ready} onClick={() => onDecide(item.id, "deny", false)} data-testid="chat-permission-deny">Deny</button>
         <button type="button" className="chat-btn chat-btn-primary" disabled={!ready} onClick={() => onDecide(item.id, "allow", false)} data-testid="chat-permission-allow">Allow</button>
         {offersRemember && (
           <button type="button" className="chat-btn chat-btn-quiet" disabled={!ready} onClick={() => onDecide(item.id, "allow", true)} data-testid="chat-permission-remember">
-            Allow and accept edits for this session
+            {item.client === "codex" ? "Allow for this session" : "Allow and accept edits for this session"}
           </button>
         )}
       </div>

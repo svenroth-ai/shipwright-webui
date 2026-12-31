@@ -49,7 +49,7 @@ export function TaskViewSettingRows() {
       <div className="flex flex-col gap-[6px]" data-testid="settings-task-view">
         <span className="font-medium settings-label" style={title}>Open tasks as</span>
         <span style={help} data-settings-help="settings-task-view-chat">
-          Chat shows a conversation in place of the terminal. Tasks on Codex or owned by an assistant always use the terminal.
+          Chat shows a conversation in place of the terminal. Codextender tasks and tasks owned by an assistant always use the terminal.
         </span>
         <SegmentedControl options={VIEW_OPTIONS} value={view} onChange={chooseView} label="Open tasks as" testId="settings-task-view-control" />
         {confirmTerminal && (

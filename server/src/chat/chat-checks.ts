@@ -45,7 +45,7 @@ export function upgradeRefusal(deps: Pick<ChatDeps, "getTask" | "folderTrust">, 
  */
 export function chatIneligibility(task: ExternalTask, classify: ChatDeps["classifyAssistant"]): ChatRefusal | null {
   if (task.claimToken) return new ChatRefusal("assistant_task", "this task is claimed by an assistant; it starts only through its own route");
-  if (task.runtime === "codex") return new ChatRefusal("codex_task", "chat does not run Codex tasks yet");
+  if (task.runtime === "codex" && task.codexIntegrationMode === "codextender") return new ChatRefusal("codex_task", "chat does not run Codextender tasks");
   if (!taskCanRunAsChat(task)) return new ChatRefusal("assistant_task", "this task belongs to an assistant; it starts only through its own route");
   if (classify(task).kind !== "not_assistant") return new ChatRefusal("assistant_task", "an assistant's task starts only through its own start route");
   return null;
@@ -94,14 +94,19 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
     if (err instanceof PtyStrandedError) throw new ChatRefusal("terminal_session_running", "a terminal of this task may still run in the terminal host");
     throw err;
   }
-  const driver = driverFor(task);
+  const driver = driverFor(task, deps);
+  // A new thread would leave behind what an earlier terminal launch began; a fork has no thread to copy.
+  if (driver.client === "codex" && !task.threadId && (task.launchedAt || task.parentSessionUuid)) {
+    throw new ChatRefusal("no_conversation", "The Codex conversation of this task is not known yet. Use the terminal for this task.");
+  }
   const found = await driver.findConversation(deps, task);
   if (found && sessionMayBeLiveElsewhere(found, deps.now(), lastOwn)) {
     throw new ChatRefusal("session_maybe_live_elsewhere", "this session was written to a moment ago; it may be open in another terminal");
   }
   const {cli,unverified} = driver.program(deps);
-  const prefs = await deps.chatDefaults?.();
-  const defaultMode = prefs?.mode ?? await deps.chatDefaultMode?.().catch(() => undefined);
+  // The default model and mode of the settings are Claude's: none of them is ever sent to another client.
+  const prefs = driver.client === "claude" ? await deps.chatDefaults?.() : undefined;
+  const defaultMode = driver.client === "claude" ? prefs?.mode ?? await deps.chatDefaultMode?.().catch(() => undefined) : undefined;
   // E-12: a hand-edited settings file never reaches the argv unchecked.
   return { task, cwd, cli, ...(prefs?.model ? {defaultModel:prefs.model}:{}), sessionExists: found !== null, unverifiedCli: unverified, ...(isChatMode(defaultMode) ? { defaultMode } : {}) };
 }

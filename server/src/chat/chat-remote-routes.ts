@@ -40,6 +40,7 @@ function refusalOf(d: ChatRemoteRoutesDeps["deps"], taskId: string): string | nu
   if (taskOverridesToTerminal(task)) return "task_view_terminal";
   const ineligible = chatIneligibility(task, d.classifyAssistant);
   if (ineligible) return ineligible.code;
+  if (task.runtime === "codex") return "codex_task"; // Remote Control is Claude's
   return task.state === "done" ? "task_done" : null;
 }
 

@@ -106,18 +106,24 @@ export function hasRefusalText(code: string): boolean {
   return Object.hasOwn(ERROR_TEXT, code) || Object.hasOwn(VIEW_SWITCH_TEXT, code);
 }
 
-export function errorText(code: string): string {
-  return (ERROR_TEXT as Record<string, string>)[code] ?? VIEW_SWITCH_TEXT[code] ?? FALLBACK;
+type Client = "codex" | undefined;
+
+/** A Codex chat reads the same sentences with its own name; the folder trust is Claude's own and keeps it. */
+export const forClient = (text: string, client: Client, code?: string): string =>
+  client === "codex" && code !== "folder_not_trusted" ? text.replace(/Claude Code|Claude/g, "Codex") : text;
+
+export function errorText(code: string, client?: Client): string {
+  return forClient((ERROR_TEXT as Record<string, string>)[code] ?? VIEW_SWITCH_TEXT[code] ?? FALLBACK, client, code);
 }
 /**
  * `errorText`, except that `too_many_chats` shows the server's own sentence when there is one: it names how many chats are
  * working. The server builds that sentence itself (no user input in it); without one the fixed text shows.
  */
-export function errorTextWith(code: string, serverText: unknown): string {
-  return code === "too_many_chats" && typeof serverText === "string" && serverText.trim() !== "" ? serverText : errorText(code);
+export function errorTextWith(code: string, serverText: unknown, client?: Client): string {
+  return code === "too_many_chats" && typeof serverText === "string" && serverText.trim() !== "" ? serverText : errorText(code, client);
 }
-export function endText(reason: string | undefined): string {
-  return reason ? (END_TEXT as Record<string, string>)[reason] ?? "The chat has ended." : "The chat has ended.";
+export function endText(reason: string | undefined, client?: Client): string {
+  return forClient(reason ? (END_TEXT as Record<string, string>)[reason] ?? "The chat has ended." : "The chat has ended.", client);
 }
 export function pasteText(code: string): string {
   return PASTE_TEXT[code] ?? "The image could not be added.";

@@ -27,7 +27,7 @@ import { SwChatPane } from "./SwChatPane";
 import { isSwTaskId } from "../../lib/swBoard";
 import { useOlderPages } from "./useOlderPages";
 import { ChatAppearanceContext, useSharedChatAppearance } from "../../hooks/useChatAppearance";
-import { errorText } from "../../lib/chatRefusalText";
+import { errorText, forClient } from "../../lib/chatRefusalText";
 import { useChatDraft } from "./useChatDraft";
 import { WAITING_TEXT } from "./useArmedSend";
 import { LOST_TEXT, WAIT_TEXT, stopTerminal, useChatSend } from "./useChatSend";
@@ -200,7 +200,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
       <ChatFeed
         items={items}
         running={status === "running"}
-        loading={!closedTask && !problem ? ((!connected && !everConnected.current) || (connected && !state.ready) ? { text: "Connecting…", id: "chat-connecting" } : status === "starting" ? { text: "Starting Claude Code…", id: "chat-starting" } : pending && status === "idle" ? { text: "Waiting for Claude…", id: "chat-sending" } : undefined) : undefined}
+        loading={!closedTask && !problem ? ((!connected && !everConnected.current) || (connected && !state.ready) ? { text: "Connecting…", id: "chat-connecting" } : status === "starting" ? { text: state.meta?.client === "codex" ? "Starting Codex…" : "Starting Claude Code…", id: "chat-starting" } : pending && status === "idle" ? { text: state.meta?.client === "codex" ? "Waiting for Codex…" : "Waiting for Claude…", id: "chat-sending" } : undefined) : undefined}
         ready={ready}
         active={active}
         place={place}
@@ -225,7 +225,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
         {suggestion && !creatorInputDisabled && <div className="chat-focus-suggestion">
           <button type="button" className="chat-notice-btn" onClick={() => onUseSuggestion?.(suggestion)}>Use reply as focus</button>
         </div>}
-        <ChatToolAccess ready={ready} meta={state.meta} items={items} />
+        {state.meta?.client !== "codex" && <ChatToolAccess ready={ready} meta={state.meta} items={items} />}
         {!managed && ready && prelaunch.notConfirmed && <div className="chat-notice" data-level="warn" role="status" data-testid="chat-choice-unconfirmed">
           <span className="chat-notice-text">Your earlier model or mode selection has not been confirmed. Review the current selection before sending.</span>
           {prelaunch.canApply && <button type="button" className="chat-notice-btn" onClick={prelaunch.apply}>Apply selection</button>}
@@ -243,7 +243,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
             onDismiss={() => setProblem(null)}
             action={problem.openTerminal && onOpenInTerminal ? { label: "Open in terminal", testId: "chat-open-terminal-problem", onClick: onOpenInTerminal } : problem.stopTerminal ? { label: "Stop terminal session", testId: "chat-stop-terminal", onClick: () => void stopTerminal(taskId).then((ok) => setProblem(ok ? null : { text: "The terminal session could not be stopped. Use the menu at the top right of the task." })) } : undefined}
           >
-            {problem.lost ? (holdUnconfirmed ? WAIT_TEXT : LOST_TEXT) : problem.text}
+            {problem.lost ? forClient(holdUnconfirmed ? WAIT_TEXT : LOST_TEXT, state.meta?.client) : problem.text}
           </ChatNotice>
         )}
         {permission && <ChatPermissionCard item={permission} ready={ready} onDecide={(id, decision, remember) => act({ type: "permission", id, decision, ...(remember ? { remember: true } : {}) })} />}

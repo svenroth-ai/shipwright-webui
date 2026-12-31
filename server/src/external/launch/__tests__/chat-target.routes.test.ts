@@ -411,3 +411,22 @@ describe("launch route: the chat runs in the folder the terminal command would r
     expect(body.target).toBe("chat");
   });
 });
+
+describe("a Codex task launched into the chat", () => {
+  it.each([
+    ["a fresh one sends Codex's own first message", {}, "fresh"],
+    ["a known thread is resumed with nothing sent", { threadId: "thr-1" }, "resume"],
+  ])("%s", async (_what, over, kind) => { // @covers FR-01.86
+    const r = await rig();
+    const task = mk(r, { runtime: "codex", description: "Do the thing" });
+    r.store.patch(task.taskId, over);
+    const answer = (await (await post(r, task.taskId, { actionId: "new-plain" })).json()) as Answer;
+    expect(answer.target ?? answer.error).toBe("chat");
+    expect(r.starts).toHaveLength(1);
+    if (kind === "resume") expect(r.starts[0]!.text).toBeUndefined();
+    else {
+      expect(r.starts[0]!.text).toContain("Do the thing");
+      expect(r.starts[0]!.text).not.toMatch(/^\//);
+    }
+  });
+});

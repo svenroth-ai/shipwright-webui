@@ -31,6 +31,7 @@ const CASES: Array<[string, string | undefined, object]> = [
   ["plain task, no setting", undefined, {}],
   ["switched to the terminal", "chat", { view: "terminal" }],
   ["codex", "chat", { runtime: "codex" }],
+  ["codextender", "chat", { runtime: "codex", codexIntegrationMode: "codextender" }],
   ["claude runtime", "chat", { runtime: "claude" }],
   ["claimed by an assistant", "chat", { claimedBy: "planner" }],
   ["lead task", "chat", { leadTaskKind: "run" }],
@@ -59,7 +60,7 @@ describe("a task the chat engine refuses for a static reason is never shown as a
     t.claimedBy !== undefined || t.leadTaskKind !== undefined || t.assistantSession !== undefined ? ({ kind: "assistant", assistant: null } as const) : ({ kind: "not_assistant" } as const);
   const STATIC: Array<[string, object]> = [
     ["claim token", { claimToken: "x" }],
-    ["codex", { runtime: "codex" }],
+    ["codextender", { runtime: "codex", codexIntegrationMode: "codextender" }],
     ["claimedBy", { claimedBy: "a" }],
     ["leadTaskKind", { leadTaskKind: "k" }],
     ["assistantSession", { assistantSession: {} }],

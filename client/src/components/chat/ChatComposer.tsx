@@ -6,7 +6,8 @@
  * soon as the field has content so a message can be queued. While the chat is starting the button is
  * disabled for the first 10 s, then reads "Cancel start" (ending a start discards the conversation).
  * Model and mode chips and the plus (image) button each drop out without blocking the conversation (E-21).
- * The shared composer offers opt-in dictation only when the selected provider is ready.
+ * The shared composer offers opt-in dictation only when the selected provider is ready. A Codex chat has no model
+ * or mode chip and no image button: none of them would do anything there.
  */
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { Plus, Square, X } from "lucide-react";
@@ -70,7 +71,8 @@ export function ChatComposer({ draft, creator = false, conversation, choicesLock
   const showStop = running || starting;
 
   const listId = `${useId()}-cmds`;
-  const mediaEnabled = !conversation || (!!conversation.choices && conversation.choices.modes.includes("default") && conversation.choices.selection.mode!=="dontAsk");
+  const codex = meta?.client === "codex";
+  const mediaEnabled = !codex && (!conversation || (!!conversation.choices && conversation.choices.modes.includes("default") && conversation.choices.selection.mode!=="dontAsk"));
   const slash = useSlashSuggest(draft.text, mediaEnabled ? commands : []);
   const pick = (command:ChatCommand) => {
     draft.setText(pickedText(command));
@@ -91,7 +93,7 @@ export function ChatComposer({ draft, creator = false, conversation, choicesLock
 
   return <ConversationComposer text={draft.text} setText={draft.setText} canSend={canSend} canSendDictation={canSendDictation} sending={sending}
     attachmentIdentity={JSON.stringify(draft.attachments.map(({key,path}) => [key,path]))}
-    focusKey={focusKey} dictationScope={dictationScope} dictationActive={dictationActive} onSend={onSend} onPaste={onPaste} placeholder={conversation ? `Message ${conversation.assistantName}` : undefined} maxLength={conversation ? 32000 : undefined} fieldId={creator ? "creator-composer" : undefined}
+    focusKey={focusKey} dictationScope={dictationScope} dictationActive={dictationActive} onSend={onSend} onPaste={onPaste} placeholder={conversation ? `Message ${conversation.assistantName}` : codex ? "Message Codex..." : undefined} maxLength={conversation ? 32000 : undefined} fieldId={creator ? "creator-composer" : undefined}
     menu={slash.open ? { controls:listId, active:optionId(listId,slash.active), handle } : undefined}
     before={<>
       {draft.imageError && <ChatNotice level="warn" onDismiss={draft.dismissImageError} testId="chat-image-error">{draft.imageError}</ChatNotice>}
@@ -113,7 +115,7 @@ export function ChatComposer({ draft, creator = false, conversation, choicesLock
           <input ref={files} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { draft.addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="chat-file-input" />
           <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={16} aria-hidden="true" /></button>
       </>}
-      {conversation && !conversation.choices ? <span className="chat-pill" aria-label="Assistant model">{conversation.model || meta?.model || "Assistant model"}</span> :
+      {codex ? null : conversation && !conversation.choices ? <span className="chat-pill" aria-label="Assistant model">{conversation.model || meta?.model || "Assistant model"}</span> :
         <ChatChips managed={conversation?.choices} meta={meta} disabled={!ready || running || starting || !!conversation && (choicesLocked || sending)} onModel={onModel} onMode={onMode} />}
     </>}
     stop={<>

@@ -208,6 +208,8 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
       return failLaunch(runtimeResult.error, runtimeResult.status);
     }
     ({ commands, taskUpdate } = runtimeResult);
+    // A Codex chat gets Codex's own first message, never Claude's slash command; Codextender stays in the terminal.
+    if (task.runtime === "codex") branchResult.start = runtimeResult.start ?? { reproducible: false };
 
     // FR-04.22 Stage-3 doubt review — a per-branch opt-in (only
     // action-substitution-branch.ts and legacy-fallback-branch.ts take

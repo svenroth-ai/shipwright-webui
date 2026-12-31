@@ -119,6 +119,8 @@
 .chat-permission { max-height: 45dvh; overflow-y: auto; }
 .chat-card-title { font-size: 14px; font-weight: 600; color: var(--chat-ink); overflow-wrap: anywhere; }
 .chat-card-desc { margin: 0; color: var(--chat-body); overflow-wrap: anywhere; }
+.chat-card-covers { white-space: pre-line; }
+.chat-card-covers + .chat-card-preview { min-height: 6em; } /* a short column must not squeeze the command to one line */
 .chat-card-preview { margin: 0; padding: 8px 10px; max-height: 22dvh; overflow: auto; border: 1px solid var(--chat-line); border-radius: 8px; background: var(--chat-inline); color: var(--chat-body); font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--chat-muted); }
 .chat-actions { display: flex; flex-wrap: wrap; gap: 12px; }

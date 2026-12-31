@@ -44,7 +44,7 @@ export function ChatQuestionCard({ item, ready, onAnswer }: Props) {
   }
   return (
     <div className="chat-card chat-question" role="group" aria-label="Claude asks" data-testid="chat-question-card">
-      <div className="chat-eyebrow">Claude asks</div>
+      <div className="chat-eyebrow">{item.client === "codex" ? "Codex" : "Claude"} asks</div>
       {item.remote && <ChatRemoteLabel />}
       {item.questions.map((q, qi) => {
         const multi = q.multiSelect === true;

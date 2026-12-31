@@ -88,7 +88,7 @@ export class CodexRequests {
     const card = method === "item/commandExecution/requestApproval" ? commandCard(p) : this.fileCard(itemId, p);
     if ("refused" in card) return refuse(card.refused);
     this.open.set(key, { rpcId, method, itemId });
-    s.add({ kind: "permission", id, ...card, state: "pending", suggestions: [{ type: "codex_session" }], ...(reason ? { description: visible(reason) } : {}) });
+    s.add({ kind: "permission", id, client: "codex", ...card, state: "pending", suggestions: [{ type: "codex_session" }], ...(reason ? { description: visible(reason) } : {}) });
     return null;
   }
 
@@ -117,7 +117,7 @@ export class CodexRequests {
       return { question, options, ...(text(q.header) ? { header: q.header as string } : {}) };
     });
     this.open.set(key, { ...open, ids });
-    s.add({ kind: "question", id: `${REQ_PREFIX}${key}`, questions, state: "pending" });
+    s.add({ kind: "question", id: `${REQ_PREFIX}${key}`, client: "codex", questions, state: "pending" });
     return null;
   }
 
