@@ -62,12 +62,14 @@ export function swChatItems(lists: ChatItem[][], messages: SwOperatorMessage[] =
         anchor = all[(next < 0 ? all.length : next) - 1];
       }
     }
+    // Where the turn output has no text, the bubble sent from here still has it.
+    const sent = message.text === undefined ? all.find((i): i is User => i.kind === "user" && i.id === `${SW_SENT_ID}${message.messageId}`) : undefined;
     const own: User = {
       kind: "user",
       id: message.messageId ? `${SW_SENT_ID}${message.messageId}` : `sw-entry-${message.number}`,
-      text: message.text === undefined ? SW_UNAVAILABLE_TEXT : text,
+      text: message.text === undefined ? (sent?.text ?? SW_UNAVAILABLE_TEXT) : text,
       ts: anchor?.kind === "user" ? anchor.ts : 0,
-      ...(images.length ? { images } : {}),
+      ...(sent?.images ? { images: sent.images } : images.length ? { images } : {}),
     };
     if (anchor) after.set(anchor.id, [...(after.get(anchor.id) ?? []), own]);
     else rest.push(own);

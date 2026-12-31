@@ -22,6 +22,11 @@ describe("what the chat of a 2.0 change shows as the operator's", () => {
     expect(shown![1]).toMatchObject({ text: SW_UNAVAILABLE_TEXT });
   });
 
+  it("keeps the sent bubble's text where the turn output names it without one", () => {
+    const [shown] = swChatItems([[sent("a", "what I wrote"), reply("r-1", "ok")]], [{ number: 1, messageId: "a" }]);
+    expect(shown!.map((i) => (i.kind === "user" ? i.text : i.id))).toEqual(["r-1", "what I wrote"]);
+  });
+
   it("reads older pages and the current items as one", () => {
     const lists = swChatItems([[prompt("h-1", "old words"), reply("r-1", "ok")], [prompt("h-2", "new words")]], [{ number: 1, text: "old words" }, { number: 2, text: "new words" }]);
     expect(lists.map(ids)).toEqual([["sw-entry-1", "r-1"], ["sw-entry-2"]]);

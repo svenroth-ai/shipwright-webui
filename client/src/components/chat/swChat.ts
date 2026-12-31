@@ -4,6 +4,7 @@ import { createContext } from "react";
 import type { SwOperatorMessage } from "../../lib/swChatApi";
 
 export const SW_WAITING_TEXT = "Waiting for the next step";
+export const SW_EARLIER_MESSAGES = "Earlier messages of yours may no longer be shown.";
 export const SW_MODEL_LINE = "The change's settings decide the model of a step.";
 /** What the waiting line under a message says. */
 export const QueuedTextContext = createContext("Waiting for Claude to finish");

@@ -176,4 +176,18 @@ describe("the chat frame of a 2.0 change", () => {
     expect(screen.getByTestId("chat-pane")).toHaveTextContent("The proposal has changed.");
     await waitFor(() => expect(screen.getByRole("button", { name: /approve|yes|confirm/i })).toBeEnabled(), { timeout: 8_000 });
   }, 15_000);
+
+  it("says in the live chat that the author output could not be read, and that older messages may be gone", async () => {
+    vi.stubGlobal("WebSocket", class { readyState = 0; send() {} close() {} addEventListener() {} });
+    show({ live: true, items: [line, { kind: "notice", id: "sw-turns-failed", level: "warn", text: "Author output could not be read: x" }], entries: [] }, "claude");
+    expect(await screen.findByText("Author output could not be read: x")).toBeInTheDocument();
+    expect(screen.queryByText("Earlier messages of yours may no longer be shown.")).not.toBeInTheDocument();
+  });
+
+  it("says once that older messages may be gone when the turn output starts later", async () => {
+    vi.stubGlobal("WebSocket", class { readyState = 0; send() {} close() {} addEventListener() {} });
+    show({ live: true, items: [line, { kind: "notice", id: "sw-turn-earlier", level: "info", text: "Earlier activity is not shown." }], entries: [] }, "claude");
+    expect(await screen.findByText("Earlier messages of yours may no longer be shown.")).toBeInTheDocument();
+    expect(screen.queryByText("Earlier activity is not shown.")).not.toBeInTheDocument();
+  });
 });

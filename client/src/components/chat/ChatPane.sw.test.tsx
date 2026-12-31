@@ -11,7 +11,11 @@ import type React from "react";
 vi.mock("./useChatSocket", () => ({ useChatSocket: () => sock.current }));
 vi.mock("../../hooks/useAutoScroll", () => ({ useAutoScroll: () => ({ isAtBottom: true, scrollToBottom: vi.fn() }) }));
 
+const older = vi.hoisted(() => ({ pages: [] as unknown[][] }));
+vi.mock("./useOlderPages", () => ({ useOlderPages: () => ({ pages: older.pages, status: "idle", before: null, load: () => undefined, beforeCommit: { current: null } }) }));
+
 beforeEach(resetPane);
+afterEach(() => { older.pages = []; });
 afterEach(() => vi.useRealTimers());
 
 // The frame around the live chat (SwChatPane) reads nothing here: the pane under it is what is tested.
@@ -54,5 +58,13 @@ describe("the chat pane of a 2.0 change", () => {
     pane();
     expect(screen.queryByTestId("chat-chip-model-fixed")).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-chip-model")).not.toBeInTheDocument();
+  });
+
+  it("renders past an older page that held only a prompt of the loop", () => {
+    older.pages = [[{ kind: "user", id: "h-0", text: "Only a prompt", ts: 1 }]];
+    up([{ kind: "assistant_text", id: "r", text: "Still here", done: true }]);
+    pane();
+    expect(screen.getByText("Still here")).toBeInTheDocument();
+    expect(screen.queryByText("Only a prompt")).not.toBeInTheDocument();
   });
 });

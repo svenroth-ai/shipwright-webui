@@ -137,7 +137,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   const { older, rows } = useMemo(() => {
     if (!isSw) return { older: olderPages, rows: items };
     const lists = swChatItems([...olderPages.pages, items], messages);
-    return { older: { ...olderPages, pages: lists.slice(0, -1) }, rows: lists.at(-1)! };
+    return { older: { ...olderPages, pages: lists.slice(0, -1).filter((page) => page.length > 0) }, rows: lists.at(-1)! };
   }, [isSw, olderPages, items, messages]);
   useForgetLostSelection(state.ready, items, older.pages);
   const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, assistantOptions:conversation?.choices?.selection, onManagedRefusal:onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery });

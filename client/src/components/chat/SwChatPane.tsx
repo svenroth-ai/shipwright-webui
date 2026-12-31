@@ -11,7 +11,7 @@ import { useMemo, useRef, type ReactNode } from "react";
 
 import { useExternalTask } from "../../hooks/useExternalTasks";
 import { fetchSwChatFrame, swChatKey, type SwChatItem } from "../../lib/swChatApi";
-import { SwMessagesContext } from "./swChat";
+import { SW_EARLIER_MESSAGES, SwMessagesContext } from "./swChat";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
 import type { SwInboxAction } from "../../lib/swInboxApi";
 import { SwActionPanel, useSwappedProposal } from "../../pages/inbox/SwActionPanel";
@@ -53,12 +53,15 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
   ));
   if (data?.live && live) {
     // The transcript holds what the author said and did. The step lines, reviews and checks among them, are not in it.
-    const lines = data.items.filter((item) => item.kind === "notice" && !item.id.startsWith("sw-turn") && item.id !== "sw-no-steps");
+    const lines = data.items.filter((item) => item.kind === "notice" && !item.id.startsWith("sw-turn-") && item.id !== "sw-no-steps");
+    // The turn output keeps a window: what fell out of it takes the operator's messages with it.
+    const trimmed = data.items.some((item) => item.id === "sw-turn-earlier");
     return (
       <>
         <SwMessagesContext.Provider value={data.messages}>
         {live(
           <ChatNoDiagramsContext.Provider value={true}>
+            {trimmed && <div className="chat-notice-line" data-level="info">{SW_EARLIER_MESSAGES}</div>}
             {lines.map((item) => item.kind === "notice" && <div key={item.id} className="chat-notice-line" data-level={item.level}>{item.text}</div>)}
             {data.working && <div className="chat-notice-line" data-level="info" data-testid="sw-chat-working">{data.working}</div>}
             {cards}
