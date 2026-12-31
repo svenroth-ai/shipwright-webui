@@ -101,7 +101,8 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
     const listed = new Set(entries.map((e) => e.taskId));
     if (assistantNotices) entries.push(...assistantNotices().filter((n) => !(n.kind === "assistant_session" && n.noticeKind === "waiting" && listed.has(n.taskId))));
     if (storeDirty) await store.persist();
-    const swRows = swInboxEntries(deps, deps.swReader ?? getSharedSwStatusReader());
+    // `x-shipwright-inbox: open`: the Inbox itself is showing, not only the count every page asks for.
+    const swRows = swInboxEntries(deps, deps.swReader ?? getSharedSwStatusReader(), c.req.header("x-shipwright-inbox") === "open");
     swAnswers.observe(swRows);
     return c.json({ items: [...entries, ...swRows] });
   });

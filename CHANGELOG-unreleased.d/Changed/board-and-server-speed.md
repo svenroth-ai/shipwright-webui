@@ -1,0 +1,1 @@
+Faster board and dialogs: opening "New change" no longer renders the board again, and the Done column mounts its cards as they are scrolled to. The stack profile list and the Claude CLI lookup no longer hold the server.

@@ -10,7 +10,7 @@
  * a persistent banner when the installed CLI is out-of-range.
  */
 
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -130,16 +130,20 @@ export function readAppVersion(): string {
   return cachedAppVersion;
 }
 
-function buildClaudeCliDiagnostic(): ClaudeCliDiagnostic {
+/** `where`/`which` takes a while: waited for without holding the server. */
+const found = (lookup: string): Promise<string> =>
+  new Promise((done) => {
+    try {
+      execFile(lookup, ["claude"], { encoding: "utf-8", timeout: 5_000, windowsHide: true }, (_err, stdout) => done(String(stdout ?? "").trim()));
+    } catch {
+      done("");
+    }
+  });
+
+async function buildClaudeCliDiagnostic(): Promise<ClaudeCliDiagnostic> {
   const isWin = process.platform === "win32";
   const lookup = isWin ? "where" : "which";
-  let whereOutput = "";
-  try {
-    const r = spawnSync(lookup, ["claude"], { encoding: "utf-8", shell: false });
-    whereOutput = ((r.stdout ?? "") as string).trim();
-  } catch {
-    whereOutput = "";
-  }
+  const whereOutput = await found(lookup);
   const sep = isWin ? ";" : ":";
   const pathRaw = process.env.PATH ?? "";
   const pathEntries = pathRaw.length > 0 ? pathRaw.split(sep) : [];
@@ -215,7 +219,7 @@ export function createDiagnosticsRoutes(args: {
       minSupported: MIN_SUPPORTED_CLI,
     };
     if (!v.supported) {
-      claudeCli.diagnostic = buildClaudeCliDiagnostic();
+      claudeCli.diagnostic = await buildClaudeCliDiagnostic();
     }
     const snapshot: DiagnosticsSnapshot = {
       app: { name: APP_NAME, version: appVersion },

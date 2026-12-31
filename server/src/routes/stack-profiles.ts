@@ -15,10 +15,10 @@
 import { Hono } from "hono";
 
 import {
-  listStackProfiles,
   validateStackProfile,
   type StackProfileDeps,
 } from "../core/stack-profiles.js";
+import { createStackProfileList } from "../core/stack-profiles-cache.js";
 import {
   createStackProfileFromBundled,
   type CreateStackProfileDeps,
@@ -38,6 +38,7 @@ export interface StackProfilesRouteArgs {
 export function createStackProfilesRoutes(args: StackProfilesRouteArgs): Hono {
   const app = new Hono();
   const deps = args.deps ?? {};
+  const list = createStackProfileList(deps);
 
   /** Returns the project path, `undefined` when none asked, or `null` when asked-but-unknown. */
   const projectRootFor = (projectId: unknown): string | undefined | null => {
@@ -49,7 +50,7 @@ export function createStackProfilesRoutes(args: StackProfilesRouteArgs): Hono {
   app.get("/api/stack-profiles", async (c) => {
     const root = projectRootFor(c.req.query("projectId"));
     if (root === null) return c.json({ status: "failed", reason: "Unknown project." }, 404);
-    return c.json(await listStackProfiles({ projectRoot: root }, deps));
+    return c.json(await list(root));
   });
 
   app.post("/api/stack-profiles/validate", async (c) => {

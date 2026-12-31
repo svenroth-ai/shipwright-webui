@@ -18,7 +18,7 @@
  * Preserved testids: task-board-columns, column-draft, column-in-progress,
  * column-done, task-card-<id>.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -37,6 +37,7 @@ import type { ExternalTask } from "../../lib/externalApi";
 import type { BoardColumn } from "../../lib/boardColumnApi";
 import { groupByColumn } from "./boardGrouping";
 import { useDoneGuard } from "./useDoneGuard";
+import { useGrowingList } from "../../hooks/useGrowingList";
 import type { AssistantChatWork } from "../../lib/assistantChatApi";
 import { AssistantAssignmentCard, assignmentColumn } from "./AssistantAssignmentCard";
 import { TaskCard } from "./TaskCard";
@@ -111,6 +112,8 @@ function DraggableCard({ task, column }: { task: ExternalTask; column: BoardColu
   );
 }
 
+const DONE_STEP = 30;
+
 interface DroppableColumnProps {
   meta: ColumnMeta;
   items: ExternalTask[];
@@ -120,6 +123,10 @@ interface DroppableColumnProps {
 function DroppableColumn({ meta, items, assignments }: DroppableColumnProps) {
   const s = COLUMN_STYLES[meta.tone];
   const { setNodeRef, isOver } = useDroppable({ id: meta.col });
+  // Done grows without end: its cards are mounted as they are scrolled to. The count stays the whole.
+  const scroller = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const shown = useGrowingList(items.length, meta.col === "done" ? DONE_STEP : Number.POSITIVE_INFINITY, scroller, end);
   return (
     <div
       ref={setNodeRef}
@@ -161,14 +168,15 @@ function DroppableColumn({ meta, items, assignments }: DroppableColumnProps) {
           components/common/ModalScrollBody.tsx for the invariant. NB the
           direct child is DraggableCard's wrapper div, so TaskCard's own
           shrink-0 is a grandchild and does NOT guard this container. */}
-      <div className="board-column-scroll sb-on-dark flex flex-1 flex-col gap-2 overflow-y-auto px-[10px] pb-[14px] [&>*]:shrink-0">
+      <div ref={scroller} className="board-column-scroll sb-on-dark flex flex-1 flex-col gap-2 overflow-y-auto px-[10px] pb-[14px] [&>*]:shrink-0">
         {items.length === 0 && assignments.length === 0 && (
           <div className="py-1 text-[12px]" style={{ color: s.header }} data-testid="board-column-empty">none</div>
         )}
         {assignments.map(work=><AssistantAssignmentCard key={work.id} work={work} />)}
-        {items.map((t) => (
+        {items.slice(0, shown).map((t) => (
           <BoardCard key={t.taskId} task={t} column={meta.col} />
         ))}
+        {items.length > shown && <div ref={end} aria-hidden="true" className="h-px" data-testid="board-column-more" />}
       </div>
     </div>
   );

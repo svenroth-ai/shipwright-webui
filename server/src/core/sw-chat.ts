@@ -12,6 +12,7 @@ import { swStepName, swTurnItems, type SwChatItem } from "./sw-chat-turns.js";
 import type { SwChangeDetail, SwChangeSnapshot } from "./sw-change-reader.js";
 import { swProjectQuestions, type SwInboxEntry } from "./sw-inbox.js";
 import type { SwTurns } from "./sw-turns.js";
+import { swLateChangeNote } from "./sw-late-failures.js";
 import { swReportedLine, swRunTail, swStandingRunFailure } from "./sw-last-run.js";
 import { SW_RUN_EMPTIED, SW_RUN_EXIT } from "./sw-runner.js";
 import type { SwStatus } from "./sw-status-reader.js";
@@ -117,6 +118,8 @@ export function swChatFrame(
   runs: string,
   stopping: string | null = null,
   turns: SwTurns = { entries: [], error: null },
+  /** A write of this server is under way. */
+  writing = false,
 ): SwChatFrame {
   if (!change) {
     return { items: error ? [notice("sw-unread", "error", `Shipwright 2.0 status could not be read: ${error}`)] : [], entries: [] };
@@ -129,11 +132,12 @@ export function swChatFrame(
   const status = { schema_version: 1, changes: [change] } as unknown as SwStatus;
   const entries = swProjectQuestions(projectId, { status, error: null }).filter((entry) => entry.refId === change.id);
   // Where a card below says why the change holds, the last run is not reported a second time.
+  const late = writing ? null : swLateChangeNote(runs, change);
   const warnings = [
     ["sw-approval", swApprovalWait(change)],
     ["sw-records", change.detail_diagnostics?.length ? SW_UNREAD_RECORDS : null],
     ["sw-read-failed", error ? `The last read failed: ${error}` : null],
-    ["sw-last-run", stopping ?? (entries.length ? null : swStandingRunFailure(runs, change))],
+    ["sw-last-run", stopping ?? late ?? (writing || entries.length ? null : swStandingRunFailure(runs, change))],
   ] as const;
   for (const [id, text] of warnings) if (text) items.push(notice(id, "warn", text));
   return { items, entries, ...(working ? { working: words(working) } : {}) };

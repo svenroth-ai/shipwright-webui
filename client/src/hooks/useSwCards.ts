@@ -24,7 +24,8 @@ export function useWithSwCards(stored: ExternalTask[] | undefined, wanted = true
     queryKey: ["external-tasks-sw-cards"],
     queryFn: listSwCards,
     enabled,
-    refetchInterval: 5_000,
+    // Until a project's first read has ended its card says so: ask again every second.
+    refetchInterval: (query) => ((query.state.data as { swPending?: boolean }[] | undefined)?.some((c) => c.swPending) ? 1_000 : 5_000),
     refetchIntervalInBackground: false,
   });
   return useMemo(() => {

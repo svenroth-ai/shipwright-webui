@@ -10,6 +10,7 @@ import path from "node:path";
 
 import { getConfig } from "../config.js";
 import { readGlobalSettings } from "./settings-reader.js";
+import { swLateNote } from "./sw-late-failures.js";
 import { swNewestRun, swRunOutcome, swRunStartedAt } from "./sw-last-run.js";
 import { createSwStartRun, type SwStartRun } from "./sw-runner.js";
 import type { SwCampaign, SwCampaignMember } from "./sw-status-types.js";
@@ -73,11 +74,11 @@ export function swCampaignStarting(last: SwCampaignLastRun | null, readAt: strin
 
 /**
  * Why the last run failed, while that still holds: no member's change has moved
- * since it ended. "Already running" is never kept, the click has said it.
+ * since it ended.
  */
 function lastRunNote(last: SwCampaignLastRun | null, activity: Array<number | undefined>): string | null {
   const { error, endedAt } = last?.ended ?? { error: null, endedAt: null };
-  if (!error || /^Campaign \S+ is already running$/.test(error)) return null;
+  if (!error) return null;
   const ended = Date.parse(endedAt ?? "");
   return activity.some((time) => time !== undefined && time > ended) ? null : `The last run stopped: ${error}`;
 }
@@ -86,14 +87,14 @@ function lastRunNote(last: SwCampaignLastRun | null, activity: Array<number | un
 export function swCampaignRun(
   campaign: SwCampaign,
   client: SwClient,
-  seen: { last?: SwCampaignLastRun | null; readAt?: string; activity?: Array<number | undefined> } = {},
+  seen: { last?: SwCampaignLastRun | null; readAt?: string; activity?: Array<number | undefined>; late?: string | null } = {},
 ): { attachedRun?: true; swStartable?: true; swClient?: SwClient; swNote?: string } {
   const { last = null, readAt, activity = [] } = seen;
   if (delivered(campaign)) return {};
   if (campaign.run_active === true || swCampaignStarting(last, readAt)) return { attachedRun: true };
   if (campaign.run_active === null) return { swNote: swCampaignUnknown(campaign.id, client) };
   if (campaign.run_active !== false) return {};
-  const note = lastRunNote(last, activity);
+  const note = seen.late ?? lastRunNote(last, activity);
   return {
     ...(swCampaignStartRefusal(campaign, client) === null ? { swStartable: true as const, swClient: client } : {}),
     ...(note ? { swNote: note } : {}),
@@ -145,9 +146,10 @@ export function swDefaultClient(settings: GlobalSettings): SwClient {
 export async function swCampaignRuns(
   projectId: string,
   dataDir: string = getConfig().registryDir,
-): Promise<{ client: SwClient; last: (campaignId: string) => SwCampaignLastRun | null }> {
+): Promise<{ client: SwClient; last: (campaignId: string) => SwCampaignLastRun | null; late: (campaignId: string, activity: Array<number | undefined>) => string | null }> {
   return {
     client: swDefaultClient(await savedSwSettings()),
+    late: (id, activity) => (SW_CAMPAIGN_ID_RE.test(id) ? swLateNote(swCampaignRunFolder(dataDir, projectId, id), activity) : null),
     last: (id) => (SW_CAMPAIGN_ID_RE.test(id) ? swCampaignLastRun(swCampaignRunFolder(dataDir, projectId, id)) : null),
   };
 }

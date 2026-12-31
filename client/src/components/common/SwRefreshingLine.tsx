@@ -27,6 +27,11 @@ export function SwRefreshingLine({
     ...(grade ? (freshness?.grade ?? []) : []),
   ];
   if (!(projectId ? ids.includes(projectId) : ids.length > 0)) return null;
+  return <SwKeptLine className={className} />;
+}
+
+/** The line itself, where the page already knows that it shows kept values. */
+export function SwKeptLine({ className = "mb-3" }: { className?: string }) {
   return (
     <p className={`env-empty sw-refreshing ${className}`} role="status" data-testid="sw-refreshing">
       Showing the last known values.

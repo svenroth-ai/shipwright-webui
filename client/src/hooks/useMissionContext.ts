@@ -42,7 +42,7 @@ export function useMissionContext(taskId: string | null | undefined) {
     queryFn: () => fetchMissionContext(taskId as string),
     enabled: Boolean(taskId),
     // A Shipwright 2.0 change that is still being read answers in a few seconds: ask again soon.
-    refetchInterval: (query) => ((query.state.data as SwRecordContext | undefined)?.record?.pending ? 2_000 : MISSION_CONTEXT_POLL_MS),
+    refetchInterval: (query) => ((query.state.data as SwRecordContext | undefined)?.record?.pending ? 1_000 : MISSION_CONTEXT_POLL_MS),
     retry: false,
     staleTime: MISSION_CONTEXT_POLL_MS,
   });

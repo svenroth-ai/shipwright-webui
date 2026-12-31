@@ -54,7 +54,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import type {
   ActionDefinition,
@@ -82,18 +82,12 @@ import { DensityToggle } from "../components/command/DensityToggle";
 import { useCreateActionParam } from "../hooks/useCreateActionParam";
 import { useTabletTools, useWidthClass } from "../hooks/useWidthClass";
 import { TabletBoardFilters } from "../components/external/TabletBoardFilters";
-import { NewIssueModal } from "../components/external/NewIssueModal";
+import { BoardCreateModals, CONTINUE_PIPELINE_ACTION_ID, type BoardCreateModalsHandle } from "../components/external/BoardCreateModals";
 import { PipelineLaneCard } from "../components/external/PipelineLaneCard";
 import { CampaignsLane } from "../components/external/CampaignsLane";
-import { ContinuePipelineModal } from "../components/external/ContinuePipelineModal";
 import { resolveRunMode } from "../lib/run-config-v2";
 import { assistantChatKey, listAssistantWork } from "../lib/assistantChatApi";
 import { UNASSIGNED_PROJECT_ID } from "../lib/projectIds";
-
-/** Synthetic action id used by the "Continue Pipeline" entry. Routed
- * separately from real catalog actions: clicking it opens
- * ContinuePipelineModal, not NewIssueModal. */
-const CONTINUE_PIPELINE_ACTION_ID = "continue-pipeline";
 
 const VIEW_STORAGE_KEY = "webui.taskBoardView";
 const VIEW_URL_PARAM = "view";
@@ -108,7 +102,6 @@ function readStoredView(): TaskBoardView {
 }
 
 export default function TaskBoardPage() {
-  const queryClient = useQueryClient();
   const { activeProjectId } = useProjectFilter();
   // Phone: the project picker is the app bar's title; view, density and the
   // filters live in the board's filter sheet (PhoneBoard).
@@ -253,29 +246,9 @@ export default function TaskBoardPage() {
     if (claimFilterOrgPresence === "absent" && claimFilter) clearClaimFilter();
   }, [claimFilterOrgPresence, claimFilter, clearClaimFilter]);
 
-  // NewIssueModal state — singleton per page.
-  const [modalAction, setModalAction] = useState<ActionDefinition | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
-  // Set ONLY by the All-Projects cascade (the chosen project). null = flat /
-  // single-project mode → modal tracks the active project as before.
-  const [modalProjectId, setModalProjectId] = useState<string | null>(null);
-  // Continue Pipeline modal — separate singleton; routed from the same
-  // dropdown but never overlaps with NewIssueModal.
-  const [continuePipelineOpen, setContinuePipelineOpen] = useState(false);
-
-  const openModal = useCallback((a: ActionDefinition, projectId?: string) => {
-    if (a.id === CONTINUE_PIPELINE_ACTION_ID) {
-      setContinuePipelineOpen(true);
-      return;
-    }
-    setModalProjectId(projectId ?? null);
-    setModalAction(a);
-    setModalOpen(true);
-  }, []);
-
-  // The modal's catalog comes from the cascade-chosen project (cache-hit from
-  // the cascade's own fetch) when set; else the resolved/active project.
-  const modalActionsQuery = useProjectActions(modalProjectId ?? resolvedProjectId);
+  // The create dialogs hold their own state: opening one does not render the board again.
+  const modals = useRef<BoardCreateModalsHandle>(null);
+  const openModal = useCallback((a: ActionDefinition, projectId?: string) => modals.current?.open(a, projectId), []);
 
   // A21 (FR-01.65): the palette's "Launch" entries deep-link here as
   // `?create=<actionId>`; open the REAL create modal for that action.
@@ -294,7 +267,7 @@ export default function TaskBoardPage() {
         if (target.isContentEditable) return;
       }
       // Don't fire when the modal is already open (avoid re-opening on keystroke).
-      if (modalOpen) return;
+      if (modals.current?.isOpen()) return;
 
       const iterate = actionsList.find((a) => a.id === "new-iterate");
       if (iterate) {
@@ -304,7 +277,7 @@ export default function TaskBoardPage() {
     };
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
-  }, [actionsList, modalOpen, openModal]);
+  }, [actionsList, openModal]);
 
   const bodyProps = {
     isLoading,
@@ -406,25 +379,7 @@ export default function TaskBoardPage() {
         </TaskDialogHost>
       </div>
 
-      <NewIssueModal
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-        action={modalAction}
-        projectActions={modalActionsQuery.data}
-        initialProjectId={modalProjectId ?? undefined}
-        onTaskCreated={() => {
-          // Invalidate the external-tasks list so the new Draft row
-          // appears immediately instead of waiting up to 2s for the
-          // next refetchInterval tick. Phase A3 — iterate 3 remediation.
-          void queryClient.invalidateQueries({ queryKey: ["external-tasks"] });
-        }}
-      />
-      <ContinuePipelineModal
-        open={continuePipelineOpen}
-        onOpenChange={setContinuePipelineOpen}
-        project={activeProjectMeta}
-        runConfig={runConfigQuery.data}
-      />
+      <BoardCreateModals handle={modals} projectId={resolvedProjectId} project={activeProjectMeta} runConfig={runConfigQuery.data} />
     </div>
   );
 }
