@@ -8,9 +8,9 @@
  * A start registers its `starting` entry before its first await and re-checks the
  * pty state synchronously right before the spawn (the two race windows of E-6).
  */
-import { assertNotClear } from "./chat-clear-check.js";
-import { checkManagedDecision, retireChangedProcess, spawnManagedTurn } from "./managed-chat-turn.js";
-import { isConversationKey, type ConversationResult } from "./assistant-conversation.js";
+import { checkManagedDecision } from "./managed-chat-turn.js";
+import { handleManagedFrame, type ManagedHost } from "./chat-manager-managed.js";
+import { isConversationKey } from "./assistant-conversation.js";
 import { checkStart, realCwdOf, type StartPlan } from "./chat-checks.js";
 import { endText } from "./chat-end-text.js";
 import { CommandMemory } from "./chat-command-memory.js";
@@ -50,12 +50,14 @@ export class ChatManager {
   /** The log line (and record) of every child start and end (chat-lifecycle.ts). */
   readonly lifecycle: ChatLifecycle;
   private readonly child: ChildCallbacks;
+  private readonly managed: ManagedHost;
 
   constructor(private readonly deps: ChatDeps) {
     this.remote = new ChatRemote(() => deps.now());
     this.lifecycle = new ChatLifecycle((id) => this.remote.wishOf(id), () => this.remote.choices());
     this.remote.onWishChange = () => this.lifecycle.wishesChanged();
     this.ownExit = new OwnExitLedger(deps);
+    this.managed = { deps, entries: () => this.entries.values(), kill: (e) => this.kill(e), discard: (e) => this.discard(e), ensureReaper: () => this.reaper.ensure() };
     this.child = childCallbacks({ now: () => deps.now(), remote: this.remote, lifecycle: this.lifecycle, recordExit: (id) => this.ownExit.record(id), kill: (e) => this.kill(e), discard: (e) => this.discard(e) });
     this.reaper = new IdleReaper(() => this.entries.values(), () => deps.now(), deps.idleMs, killEntry, (id, reason) => this.endTask(id, reason), (id) => isConversationKey(id) ? Promise.resolve(null) : takenReasonOf(deps, id));
   }
@@ -143,7 +145,7 @@ export class ChatManager {
     if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply); // a session the registry no longer holds creates nothing: the socket must reconnect
     const e = this.entry(taskId);
     if (isConversationKey(taskId)) {
-      if (frame.type !== "permission" && frame.type !== "answer" && frame.type !== "plan") return this.handleManaged(e,frame);
+      if (frame.type !== "permission" && frame.type !== "answer" && frame.type !== "plan") return handleManagedFrame(this.managed, e, frame);
       const refusal = await checkManagedDecision(this.deps,e,frame);
       if (refusal) return refusal;
     }
@@ -178,69 +180,6 @@ export class ChatManager {
     } finally {
       if (frame.type === "send") e.pendingSends = Math.max(0, (e.pendingSends ?? 1) - 1);
     }
-  }
-
-  private async handleManaged(e: Entry, frame: ChatClientFrame): Promise<ChatRefusal | null> {
-    const runtime = this.deps.assistantConversations;
-    if (!runtime?.has(e.taskId)) return new ChatRefusal("session_ended", "Reconnect to the saved conversation.");
-    if (frame.type === "stop" || frame.type === "end") {
-      e.cancelled = true;
-      if (e.proc && !e.proc.hasExited) this.kill(e);
-      return null;
-    }
-    if (frame.type !== "send" || !frame.clientId || frame.creator) return new ChatRefusal("invalid_frame", "This assistant conversation accepts only messages, tool decisions and Stop.");
-    const text=frame.text.trim() || (frame.images?.length ? "[Image]" : "");
-    if (e.session.hasAccepted(frame.clientId)) return runtime.matches(e.taskId,frame.clientId,text,frame.images) ? null : new ChatRefusal("invalid_frame","This message ID was already used for different text.");
-    if (e.managedSettling || e.starting || e.proc && !e.proc.hasExited && !e.managedWarm?.available) return new ChatRefusal("turn_running", "Wait for the current turn to finish.");
-    try { assertNotClear(frame.text,e.session.cmds.clearNames); requireRoom(this.entries.values(), e.taskId, this.deps.maxProcesses); } catch (error) { return error instanceof ChatRefusal ? error : new ChatRefusal("too_many_chats"); }
-    e.cancelled = false;
-    e.kills = 0;
-    e.killNoticed = false;
-    e.lastActivity = this.deps.now();
-    if (e.session.isEnded) e.session.revive("starting"); else e.session.setStatus("starting");
-    const launch = async () => {
-      const policy = await runtime.begin(e.taskId,frame.clientId!,text,e.managedWarm?.available ? e.proc?.pid : undefined,frame.assistantOptions,frame.images);
-      if (!policy) { const history=runtime.history(e.taskId); e.session.replaceTranscript(history.items,history.older); e.session.setStatus("idle"); return; }
-      try {
-        const options=frame.assistantOptions;
-        if (frame.images?.length && !policy.native || policy.mode!==options?.mode || (options && policy.model!==options.model))
-          throw new ChatRefusal("session_ended","The selected model or mode could not be verified.");
-        await retireChangedProcess(e,policy);
-        if(e.managedWarm?.available && e.proc && !e.proc.hasExited) {
-          e.managedWarm.send(policy,text,frame.clientId!);
-        } else {
-          spawnManagedTurn({deps:this.deps,runtime,settled:(entry,result,warning) => this.settleManaged(entry,result,warning)},e,policy,text,frame.clientId!);
-        }
-        this.reaper.ensure();
-      } catch (error) {
-        this.settleManaged(e,{status:"interrupted",reply:"",costUsd:null});
-        throw error;
-      }
-    };
-    e.starting = launch();
-    try { await e.starting; return null; }
-    catch (error) {
-      if (!e.managedSettling && !e.session.isEnded) e.session.setStatus("idle");
-      return error instanceof ChatRefusal ? error : new ChatRefusal("session_ended", "Could not verify the conversation turn. Check the saved chat before retrying.");
-    } finally { e.starting = null; }
-  }
-
-  private settleManaged(e: Entry, result: ConversationResult, warning?:string): void {
-    if (e.managedSettling) return;
-    const runtime = this.deps.assistantConversations!;
-    e.managedSettling = runtime.settle(e.taskId,result).then(saved => {
-      if (saved) { const history=runtime.history(e.taskId); e.session.replaceTranscript(history.items,history.older); }
-      if (warning) e.session.add({kind:"notice",id:`choice-${Date.now()}`,text:warning,level:"warn"});
-      if (!saved) { if(e.managedWarm && e.proc && !e.proc.hasExited) this.kill(e); e.session.add({kind:"notice",id:`settlement-${Date.now()}`,text:"The turn ended but its receipt could not be verified. Check the saved conversation before continuing.",level:"warn"}); }
-      if (e.session.isEnded) e.session.revive("idle"); else e.session.setStatus("idle");
-    }).catch(() => {
-      if(e.managedWarm && e.proc && !e.proc.hasExited) this.kill(e);
-      e.session.add({kind:"notice",id:`settlement-${Date.now()}`,text:"The turn receipt could not be verified. Check the saved conversation before continuing.",level:"warn"});
-      if (!e.session.isEnded) e.session.setStatus("idle");
-    }).finally(() => {
-      e.managedSettling = undefined;
-      if ((e.discardOnExit || e.session.listenerCount === 0) && (!e.proc || e.proc.hasExited)) this.discard(e);
-    });
   }
 
   /** The first message of a task started from the launch route (E-6): see chat-server-start.ts. */
@@ -350,7 +289,8 @@ export class ChatManager {
         this.remote.set(e.taskId, false);
       }
       const opened = launchChild({ deps: this.deps, remote: this.remote, hints: this.hints, ...this.child, started: (x, spawned) => this.lifecycle.started(x, opts.cause ?? "message", spawned) }, e, plan);
-      this.lifecycle.continues.send(e, opts); if (opened) await opened; // no await since the spawn: no message of the user is ahead (only a client with a handshake returns a promise)
+      this.lifecycle.continues.send(e, opts); // no await since the spawn: no message of the user is ahead
+      if (opened) await opened; // only a client with a handshake returns a promise
     } catch (err) {
       if (!e.proc || e.proc.hasExited) {
         if (wasEnded) e.session.end(priorReason ?? "process_ended");

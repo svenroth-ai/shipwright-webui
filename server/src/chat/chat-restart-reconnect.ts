@@ -22,7 +22,7 @@
 import os from "node:os";
 
 import { defaultIsPidAlive } from "../core/session-info/remote-control.js";
-import { SESSION_BUSY_MS } from "./chat-checks.js";
+import { SESSION_BUSY_MS } from "./chat-live-elsewhere.js";
 import { mayContinue } from "./chat-continue-limit.js";
 import { logNotContinued } from "./chat-continue-log.js";
 import type { ChatDeps } from "./chat-deps.js";

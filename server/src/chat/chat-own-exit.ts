@@ -7,7 +7,7 @@
  * dropped (nothing is "recent" any more), so the map cannot grow.
  */
 import type { ChatDeps } from "./chat-deps.js";
-import { SESSION_BUSY_MS, type SessionFingerprint } from "./chat-checks.js";
+import { SESSION_BUSY_MS, type SessionFingerprint } from "./chat-live-elsewhere.js";
 
 interface OwnExit { at: number; fingerprint: Promise<SessionFingerprint | null> }
 
