@@ -11,8 +11,10 @@ const ends = (result: Partial<Awaited<ReturnType<CliChildSpawnFn>>>) => vi.fn<Cl
 
 describe("a message to the author of a 2.0 change", () => {
   it("runs sw message in the working copy with the text on standard input, never on the command line", async () => {
-    const spawn = ends({ stdout: "Message recorded\n" });
-    await expect(sendSwMessage("/p", "one", "secret words", spawn)).resolves.toBe("Message recorded");
+    const id = "0".repeat(31) + "a";
+    const spawn = ends({ stdout: `{"message_id": "${id}"}\n` });
+    await expect(sendSwMessage("/p", "one", "secret words", spawn)).resolves.toBe(id);
+    await expect(sendSwMessage("/p", "one", "x", ends({ stdout: "Message recorded\n" }))).resolves.toBeNull();
     const [, args, options] = spawn.mock.calls[0]!;
     expect(args).toEqual(["-m", "sw", "message", "one"]);
     expect(options).toMatchObject({ cwd: "/w/one", input: "secret words" });

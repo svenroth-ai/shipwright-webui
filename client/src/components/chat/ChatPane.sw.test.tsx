@@ -1,0 +1,58 @@
+/* The chat pane of a 2.0 change: no prompt as the operator's bubble, Send not blocked, no choice of model or mode. */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { meta, resetPane, sends, sock, up } from "./chatPaneWaiting.harness";
+import { ChatPane } from "./ChatPane";
+import { SwMessagesContext } from "./swChat";
+import type React from "react";
+
+vi.mock("./useChatSocket", () => ({ useChatSocket: () => sock.current }));
+vi.mock("../../hooks/useAutoScroll", () => ({ useAutoScroll: () => ({ isAtBottom: true, scrollToBottom: vi.fn() }) }));
+
+beforeEach(resetPane);
+afterEach(() => vi.useRealTimers());
+
+// The frame around the live chat (SwChatPane) reads nothing here: the pane under it is what is tested.
+vi.mock("./SwChatPane", () => ({ SwChatPane: ({ live }: { live: (work: null) => React.ReactNode }) => (
+  <SwMessagesContext.Provider value={[{ number: 1, messageId: "a", text: "from turn output" }]}>{live(null)}</SwMessagesContext.Provider>
+) }));
+
+const pane = () => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <ChatPane taskId="sw:p:one" taskState="idle" active onUnsupported={() => undefined} />
+  </QueryClientProvider>,
+);
+
+describe("the chat pane of a 2.0 change", () => {
+  it("shows the operator's messages and the waiting text, and no prompt", () => {
+    up([
+      { kind: "user", id: "h-1", text: "Any prompt of the loop", ts: 1 },
+      { kind: "user", id: "sw-message-b", text: "still waiting", ts: 2, queued: true },
+    ]);
+    pane();
+    expect(screen.queryByText("Any prompt of the loop")).not.toBeInTheDocument();
+    expect(screen.getByText("from turn output")).toBeInTheDocument();
+    expect(screen.getByTestId("chat-queued")).toHaveTextContent("Waiting for the next step");
+  });
+
+  it("sends at once, and shows the step's model and mode without a menu", () => {
+    up([], meta("idle", { model: "claude-opus-4-1", stepModel: "claude-sonnet-4-5" }));
+    pane();
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "go" } });
+    expect(screen.getByTestId("chat-send")).toBeEnabled();
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(sends()).toMatchObject([{ text: "go" }]);
+    expect(screen.queryByTestId("chat-chip-model")).not.toBeInTheDocument();
+    expect(screen.getByTestId("chat-chip-model-fixed")).toHaveTextContent(/Sonnet/);
+    expect(screen.getByTestId("chat-chip-mode-fixed")).toHaveTextContent("Unattended step");
+  });
+
+  it("shows no model where no step named one", () => {
+    up([], meta("idle", { model: "claude-opus-4-1" }));
+    pane();
+    expect(screen.queryByTestId("chat-chip-model-fixed")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("chat-chip-model")).not.toBeInTheDocument();
+  });
+});

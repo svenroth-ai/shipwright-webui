@@ -11,6 +11,7 @@ import { useMemo, useRef, type ReactNode } from "react";
 
 import { useExternalTask } from "../../hooks/useExternalTasks";
 import { fetchSwChatFrame, swChatKey, type SwChatItem } from "../../lib/swChatApi";
+import { SwMessagesContext } from "./swChat";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
 import type { SwInboxAction } from "../../lib/swInboxApi";
 import { SwActionPanel, useSwappedProposal } from "../../pages/inbox/SwActionPanel";
@@ -55,6 +56,7 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
     const lines = data.items.filter((item) => item.kind === "notice" && !item.id.startsWith("sw-turn") && item.id !== "sw-no-steps");
     return (
       <>
+        <SwMessagesContext.Provider value={data.messages}>
         {live(
           <ChatNoDiagramsContext.Provider value={true}>
             {lines.map((item) => item.kind === "notice" && <div key={item.id} className="chat-notice-line" data-level={item.level}>{item.text}</div>)}
@@ -62,6 +64,7 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
             {cards}
           </ChatNoDiagramsContext.Provider>,
         )}
+        </SwMessagesContext.Provider>
       </>
     );
   }

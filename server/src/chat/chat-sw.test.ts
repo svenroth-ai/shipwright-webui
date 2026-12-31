@@ -8,17 +8,24 @@ import { SwMessageUnknown } from "../core/sw-message.js";
 import { harness, sendAs, TASK_UUID } from "./chat-test-deps.js";
 import { centralPicturesDir } from "./chat-pictures.js";
 import { ChatManager } from "./chat-manager.js";
-import { createSwSend, markSwDelivered, messageText, swChatTask, swPastesDir } from "./chat-sw.js";
+import { createSwSend, markSwDelivered, messageText, swChatTask, swPastesDir, swRoomSizes } from "./chat-sw.js";
 import type { ChatItem } from "./chat-types.js";
 
 const change = (over: Partial<SwChangeDetail> = {}) =>
   ({ schema_version: 1, id: "one", client: "claude", session_id: TASK_UUID, worktree: "/w/one", ...over }) as SwChangeDetail;
 
 
-function chat(id: string, send = vi.fn(async (_p: string, _c: string, _t: string) => undefined), held: string[] = []) {
+/** The identifier `sw message` returns, one per call. */
+const ids = () => {
+  let n = 0;
+  return vi.fn(async (_p: string, _c: string, _t: string): Promise<string | null> => String(++n).padStart(32, "0"));
+};
+const named = (n: number) => ({ number: n, step: "plan", kind: "operator_message" as const, messageId: String(n).padStart(32, "0") });
+
+function chat(id: string, send = ids()) {
   const h = harness();
   h.tasks.set(id, { ...h.tasks.get("t1")!, taskId: id });
-  h.deps.swSend = { send, reported: async () => held };
+  h.deps.swSend = { send };
   const manager = new ChatManager(h.deps);
   const session = manager.attach(id, () => undefined).session;
   const bubbles = () => session.items.filter((i): i is Extract<ChatItem, { kind: "user" }> => i.kind === "user");
@@ -63,17 +70,32 @@ describe("a message in the chat of a 2.0 change", () => {
     expect(bubbles()).toEqual([]);
   });
 
-  it("is marked delivered once turn-output reports it, not by an earlier message of the same words", async () => {
+  it("is delivered when the turn output names its identifier, never by its words", async () => {
     const { manager, bubbles } = chat("sw:p:three");
-    const earlier = { number: 2, step: "plan", kind: "operator_message" as const, text: "again" };
-    await sendAs(manager, "sw:p:three", { type: "send", text: "first", clientId: "c-0" });
-    markSwDelivered("sw:p:three", [earlier]);
-    await sendAs(manager, "sw:p:three", { type: "send", text: "again", clientId: "c-3" });
-    markSwDelivered("sw:p:three", [earlier]);
-    expect(bubbles().at(-1)).toMatchObject({ queued: true });
-    markSwDelivered("sw:p:three", [earlier, { ...earlier, number: 5 }]);
-    expect(bubbles().at(-1)).toMatchObject({ text: "again", queued: false });
-    expect(bubbles()[0]).toMatchObject({ queued: true });
+    await sendAs(manager, "sw:p:three", { type: "send", text: "again", clientId: "c-a" });
+    await sendAs(manager, "sw:p:three", { type: "send", text: "again", clientId: "c-b" });
+    markSwDelivered("sw:p:three", [{ ...named(7), text: "again" }]);
+    expect(bubbles().map((b) => b.queued)).toEqual([true, true]);
+    markSwDelivered("sw:p:three", [{ ...named(2), text: "other words" }]);
+    expect(bubbles().map((b) => b.queued)).toEqual([true, false]);
+    expect(bubbles().map((b) => b.id)).toEqual([`sw-message-${named(1).messageId}`, `sw-message-${named(2).messageId}`]);
+  });
+
+  it("shows no waiting mark where sw names no identifier", async () => {
+    const { manager, bubbles } = chat("sw:p:noid", vi.fn(async () => null));
+    await sendAs(manager, "sw:p:noid", { type: "send", text: "old core", clientId: "c-n" });
+    expect(bubbles()).toMatchObject([{ text: "old core", queued: false }]);
+  });
+
+  it("holds a bounded number of changes, sends and waiting messages", async () => {
+    const { manager } = chat("sw:p:many");
+    for (let i = 0; i < 205; i++) await sendAs(manager, "sw:p:many", { type: "send", text: "m", clientId: `c-${i}` });
+    expect(swRoomSizes("sw:p:many")).toMatchObject({ sent: 200, waiting: 200 });
+    for (let i = 0; i < 60; i++) {
+      const id = `sw:p:bound${i}`;
+      await sendAs(chat(id).manager, id, { type: "send", text: "m", clientId: "c" });
+    }
+    expect(swRoomSizes("sw:p:many")).toEqual({ changes: 50, sent: 0, waiting: 0 });
   });
 
   it("stays waiting when the step that was running ends", async () => {
@@ -84,24 +106,9 @@ describe("a message in the chat of a 2.0 change", () => {
     expect(bubbles()).toMatchObject([{ queued: true }]);
   });
 
-  it("does not take an identical earlier message for the first one sent", async () => {
-    const old = { number: 4, step: "plan", kind: "operator_message" as const, text: "go on" };
-    // Seen by the page before anything was sent here, and held by turn-output at the send.
-    markSwDelivered("sw:p:six", [old]);
-    const seen = chat("sw:p:six");
-    await sendAs(seen.manager, "sw:p:six", { type: "send", text: "go on", clientId: "c-6" });
-    markSwDelivered("sw:p:six", [old]);
-    expect(seen.bubbles()).toMatchObject([{ queued: true }]);
-    // Never polled: the read at the send knows it.
-    const unread = chat("sw:p:seven", undefined, ["4:go on"]);
-    await sendAs(unread.manager, "sw:p:seven", { type: "send", text: "go on", clientId: "c-7" });
-    markSwDelivered("sw:p:seven", [old]);
-    expect(unread.bubbles()).toMatchObject([{ queued: true }]);
-  });
-
   it("reaches sw once while a second frame with its id arrives, as after a dropped socket", async () => {
     let release = (): void => undefined;
-    const send = vi.fn(() => new Promise<undefined>((r) => { release = () => r(undefined); }));
+    const send = vi.fn((_p: string, _c: string, _t: string) => new Promise<string | null>((r) => { release = () => r(named(1).messageId); }));
     const { manager, bubbles } = chat("sw:p:eight", send);
     const frame = { type: "send" as const, text: "once", clientId: "c-8" };
     const first = sendAs(manager, "sw:p:eight", frame);
@@ -115,18 +122,18 @@ describe("a message in the chat of a 2.0 change", () => {
   });
 
   it("shows a cut-off send as given, says it is not known, and never hands it over again", async () => {
-    const send = vi.fn(async () => { throw new SwMessageUnknown("timed out. It is not known whether the message was recorded."); });
+    const send = vi.fn(async (): Promise<string> => { throw new SwMessageUnknown("timed out. It is not known whether the message was recorded."); });
     const { manager, session, bubbles } = chat("sw:p:nine", send);
     const frame = { type: "send" as const, text: "slow", clientId: "c-9" };
     await expect(sendAs(manager, "sw:p:nine", frame)).resolves.toBeNull();
     await sendAs(manager, "sw:p:nine", frame);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(bubbles()).toMatchObject([{ queued: true }]);
+    expect(bubbles()).toMatchObject([{ queued: false }]);
     expect(session.items.at(-1)).toMatchObject({ kind: "notice", text: expect.stringContaining("not known") });
   });
 
   it("may be sent again after a refusal", async () => {
-    const send = vi.fn(async () => undefined).mockRejectedValueOnce(new Error("Commit pending changes"));
+    const send = ids().mockRejectedValueOnce(new Error("Commit pending changes"));
     const { manager, bubbles } = chat("sw:p:ten", send);
     const frame = { type: "send" as const, text: "again", clientId: "c-10" };
     await expect(sendAs(manager, "sw:p:ten", frame)).resolves.toMatchObject({ code: "sw_refused" });
@@ -149,12 +156,10 @@ describe("a message in the chat of a 2.0 change", () => {
   });
 
   it("is handed to sw in the change's working copy, the text on standard input only", async () => {
-    const send = vi.fn(async () => "Message recorded");
+    const send = vi.fn(async () => named(1).messageId);
     const project = { id: "p", path: "/p", settings: { shipwrightVersion: "2.0" as const } };
-    const sw = createSwSend(() => project, send, async () => [{ number: 2, step: "plan", kind: "operator_message", text: "hi" }]);
-    await sw.send("p", "one", "hi");
+    await expect(createSwSend(() => project, send).send("p", "one", "hi")).resolves.toBe(named(1).messageId);
     expect(send).toHaveBeenCalledWith("/p", "one", "hi");
-    await expect(sw.reported("p", "one")).resolves.toEqual(["2:hi"]);
     await expect(createSwSend(() => undefined, send).send("p", "one", "hi")).rejects.toThrow("No Shipwright 2.0 project");
   });
 

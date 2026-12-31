@@ -47,7 +47,7 @@ import { loopbackUrl, SW_TURN_SETTING, swTurnGrants } from "../core/sw-turn-gran
 import { createSwTurnRoutes } from "./turn-routes.js";
 import { isSwDraft } from "../core/sw-draft.js";
 import { getSharedSwChangeReader } from "../core/sw-change-reader.js";
-import { createSwSend, isSwChatId, swChatTask, swPastesDir } from "./chat-sw.js";
+import { createSwSend, isSwChatId, swChatTask, swPastesDir, pasteRootOf } from "./chat-sw.js";
 import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
 
@@ -80,7 +80,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     remoteStore?.noteSetting(settings.chatRemoteControl === true); // every successful read; the store ignores them once a save happened (R-1)
     return settings;
   };
-  const centralRootFor = (t: { projectId?: string; cwd?: string }) => centralRootForTask(t, () => w.projectManager.getAll());
+  const centralRootFor = pasteRootOf((id) => w.projectManager.getAll().find((p) => p.id === id), (t: { taskId?: string; projectId?: string; cwd?: string }) => centralRootForTask(t, () => w.projectManager.getAll()));
   const pty: ChatDeps["pty"] = { has: (id) => w.ptyManager.get(id) !== undefined, stoppingSince: (id) => w.ptyManager.stoppingSince(id), preflight: (id) => w.ptyManager.preflight(id) };
   const projectById = (id: string) => w.projectManager.getAll().find((pr) => pr.id === id);
   const swTask = (id: string) => swChatTask(id, projectById, getSharedSwChangeReader(), env);
@@ -99,8 +99,6 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     folderTrust: (folder) => checkFolderTrust(folder),
     findSession: async (uuid) => (await w.sessionWatcher.findByUuid(uuid)) ?? null,
     pastesDir: (task) => {
-      const own = isSwChatId(task.taskId) ? swPastesDir(task.taskId, projectById) : undefined;
-      if (own) return { dir: own, central: true };
       const central = centralRootFor(task);
       return central ? { dir: path.join(central, "pastes"), central: true } : { dir: path.join(realCwdOf(task) ?? task.cwd, PASTES_DIR), central: false };
     },

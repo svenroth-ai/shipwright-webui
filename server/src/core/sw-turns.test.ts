@@ -100,11 +100,11 @@ describe("the author's last turns of a 2.0 change", () => {
 
   it("reads the operator's message with its text, or without where this machine has none", () => {
     const out = JSON.stringify({ entries: [
-      entry(1, { kind: "operator_message", available: true, text: "blue".repeat(4000) }),
+      entry(1, { kind: "operator_message", available: true, text: "blue".repeat(4000), message_id: "a".repeat(32) }),
       entry(2, { kind: "operator_message", available: false, text: undefined }),
     ] });
     const [mine, gone] = parseSwTurns(out, 0);
-    expect(mine).toMatchObject({ kind: "operator_message", text: "blue".repeat(4000) });
+    expect(mine).toMatchObject({ kind: "operator_message", text: "blue".repeat(4000), messageId: "a".repeat(32) });
     expect(gone).toEqual({ number: 2, step: "implement", kind: "operator_message" });
   });
 

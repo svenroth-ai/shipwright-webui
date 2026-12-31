@@ -22,6 +22,8 @@ export function hostStep(host: StepHost, taskId: string, request: TurnRequest, o
   if (e.step || isLiveEntry(e)) throw new ChatRefusal("turn_running", "this change already has a running client");
   const cli = options.cli ?? claudeDriver.program(host.deps as ChatDeps).cli;
   if (e.session.isEnded) e.session.revive("idle");
+  e.session.stepModel = request.model || undefined;
+  e.session.emitStatus();
   // The pictures of the chat lie outside the working copy; the step may read them, as a chat may.
   const pictures = host.deps.swPastesDir?.(taskId);
   if (pictures) mkdirSync(pictures, { recursive: true });

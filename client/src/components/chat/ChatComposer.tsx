@@ -46,14 +46,14 @@ interface Props {
   focusKey?: number;
   onSend: () => void;
   onStop: () => void;
-  /** A chat whose mode cannot be chosen says what it is instead (a 2.0 change). */
-  fixedMode?: { label: string; short: string };
+  /** Steps run on their own (a 2.0 change): model and mode are shown, not chosen. */
+  unattended?: boolean;
   onCancelStart: () => void;
   onModel: (model: string | null) => void;
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatComposer({ draft, fixedMode, creator = false, conversation, choicesLocked = false, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
+export function ChatComposer({ draft, unattended, creator = false, conversation, choicesLocked = false, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
   const files = useRef<HTMLInputElement | null>(null);
   const status = meta?.status ?? "idle";
   const running = status === "running";
@@ -116,7 +116,7 @@ export function ChatComposer({ draft, fixedMode, creator = false, conversation, 
           <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={16} aria-hidden="true" /></button>
       </>}
       {conversation && !conversation.choices ? <span className="chat-pill" aria-label="Assistant model">{conversation.model || meta?.model || "Assistant model"}</span> :
-        <ChatChips fixedMode={fixedMode} managed={conversation?.choices} meta={meta} disabled={!ready || running || starting || !!conversation && (choicesLocked || sending)} onModel={onModel} onMode={onMode} />}
+        <ChatChips unattended={unattended} managed={conversation?.choices} meta={meta} disabled={!ready || running || starting || !!conversation && (choicesLocked || sending)} onModel={onModel} onMode={onMode} />}
     </>}
     stop={<>
             {showStop && (

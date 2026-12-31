@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { swChatMessages } from "./sw-chat.js";
 import { swTurnItems } from "./sw-chat-turns.js";
 
 const shown = (items: ReturnType<typeof swTurnItems>) => items.map((i) => (i.kind === "tool" ? `tool ${i.name} ${i.target ?? "-"}` : i.text));
@@ -38,5 +39,27 @@ describe("the author's entries in the chat frame", () => {
     expect(groups(5)).toEqual([undefined, undefined, "sw-turn-group-1", undefined]);
     expect(groups(6)).toEqual(groups(5));
     expect(ids(6)).toEqual(["sw-turn-earlier", "sw-turn-step-first", "sw-turn-6", "sw-turn-7", "sw-turn-8"]);
+  });
+});
+
+describe("the operator's messages of the chat frame", () => {
+  it("names the answer of the same turn where sw recorded the message after it, never the next turn's", () => {
+    expect(swChatMessages([
+      { number: 1, step: "plan", kind: "message", text: "Mine." },
+      { number: 2, step: "plan", kind: "operator_message", text: "go" },
+      { number: 3, step: "plan", kind: "other" },
+      { number: 4, step: "plan", kind: "message", text: "Next turn." },
+    ])).toEqual([{ number: 2, text: "go", reply: "Mine." }]);
+  });
+
+  it("are each listed once by identifier, with what the author answered in that step", () => {
+    const mine = { step: "plan", kind: "operator_message" as const, messageId: "a".repeat(32) };
+    expect(swChatMessages([
+      { number: 1, ...mine, text: "go" },
+      { number: 2, step: "plan", kind: "message", text: "Going." },
+      { number: 3, ...mine, text: "go" },
+      { number: 4, step: "build", kind: "operator_message" },
+      { number: 5, step: "review", kind: "message", text: "Not that step." },
+    ])).toEqual([{ number: 1, messageId: "a".repeat(32), text: "go", reply: "Going." }, { number: 4 }]);
   });
 });

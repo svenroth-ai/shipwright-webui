@@ -3,12 +3,15 @@
  * step lines, and the change's open entries as the Inbox lists them.
  */
 import { EXTERNAL_API, httpJson } from "./externalApi";
+import type { SwOperatorMessage } from "../components/chat/swChatItems";
 import type { SwQuestionInboxItem } from "./inboxItemTypes";
 import type { ChatItem } from "../types/chatWire";
 
 export type SwChatItem = ChatItem & { /** What a tool step was run on. */ target?: string };
 
 export interface SwChatFrame {
+  /** The operator messages the turn output holds. */
+  messages?: SwOperatorMessage[];
   items: SwChatItem[];
   /** The step a run works on now. */
   working?: string;

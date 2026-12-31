@@ -34,6 +34,8 @@ export interface SwTurnEntry {
   step: string;
   /** "operator_message": the operator's own, handed to the author's turn. */
   kind: "message" | "operator_message" | "tool" | "other";
+  /** An operator message's identifier, as `sw message` returned it. */
+  messageId?: string;
   /** A message's text; absent for an operator message whose text is not on this machine. */
   text?: string;
   /** A tool's name, and what it was run on where `sw` says it. */
@@ -59,6 +61,9 @@ export interface SwTurnReader {
 
 const word = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v.slice(0, MAX_TEXT) : undefined);
 
+/** The form of the identifier `sw` gives a message. */
+export const SW_MESSAGE_KEY = /^[0-9a-f]{32}$/;
+
 export function parseSwTurns(stdout: string, after: number): SwTurnEntry[] {
   const list = (JSON.parse(stdout) as { entries?: unknown } | null)?.entries;
   if (!Array.isArray(list)) throw new Error("The turn-output command printed a result that is not in the expected shape.");
@@ -79,18 +84,13 @@ export function parseSwTurns(stdout: string, after: number): SwTurnEntry[] {
     const cut = raw.truncated === true ? { truncated: true } : {};
     if (raw.kind === "operator_message") {
       const own = raw.available === true && typeof raw.text === "string" ? { text: raw.text.slice(0, MAX_OPERATOR_TEXT) } : {};
-      entries.push({ number, step, kind: "operator_message", ...own });
+      const key = typeof raw.message_id === "string" && SW_MESSAGE_KEY.test(raw.message_id) ? { messageId: raw.message_id } : {};
+      entries.push({ number, step, kind: "operator_message", ...key, ...own });
     } else if (raw.kind === "message" && text) entries.push({ number, step, kind: "message", text, ...cut });
     else if (raw.kind === "tool" && tool) entries.push({ number, step, kind: "tool", tool, target: word(raw.target), ...cut });
     else entries.push({ number, step, kind: "other" }); // kept for its number only: a missing one is a gap
   }
   return entries;
-}
-
-/** Every entry turn-output holds, read now and kept nowhere. */
-export async function readSwTurnsNow(projectPath: string, changeId: string, spawn: CliChildSpawnFn = defaultCliChildSpawn): Promise<SwTurnEntry[]> {
-  const args = ["-m", "sw", "turn-output", changeId, "--after", "0"];
-  return parseSwTurns(await runSw(projectPath, args, "turn-output command", spawn, SW_TURNS_TIMEOUT_MS), 0);
 }
 
 /** `read` behind `held`, each tool step with the number that names its group. */

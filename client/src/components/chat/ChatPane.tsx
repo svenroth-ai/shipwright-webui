@@ -7,7 +7,7 @@ import { ConversationDock, ConversationSurface } from "../common/ConversationSur
  * server says so: the draft is cleared only when the matching `user` item arrives; an error frame
  * or a lost connection while a send is in flight leaves the draft where it is and shows the reason.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { ChatMarkdownContext } from "../external/MarkdownText";
 import type { AssistantOptions } from "../../types/chatWire";
@@ -15,7 +15,8 @@ import type { ManagedChatChoices } from "./ChatChips";
 import { usePrelaunchChoice } from "./usePrelaunchChoice";
 import { hasLiveProcess, modeLabel, modelLabel } from "./chatModelMode";
 import { ChatComposer } from "./ChatComposer";
-import { QueuedTextContext, SW_MODEL_LINE, SW_WAITING_TEXT, swChatItems } from "./swChat";
+import { QueuedTextContext, SwMessagesContext, SW_MODEL_LINE, SW_WAITING_TEXT } from "./swChat";
+import { swChatItems } from "./swChatItems";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
 import { ChatToolAccess } from "./ChatToolAccess";
@@ -88,9 +89,6 @@ export function ChatPane(props: ChatPaneProps) {
   );
 }
 
-/** A step runs unattended on the permissions the change's settings give it: no mode to choose. */
-const SW_STEP_MODE = { label: "Unattended step", short: "Step" };
-
 /** The appearance of this chat: the page's one resolution when it provides it, otherwise its own (E-2, E-3). */
 function ChatPaneBody(props: ChatPaneProps) {
   const appearance = useSharedChatAppearance();
@@ -118,12 +116,11 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   const draft = useChatDraft(taskId, previews, creatorInitialDraft, managed ? creatorRecovery?.images : undefined);
   const isSw = isSwTaskId(taskId);
   const items = useMemo(() => {
-    if (isSw) return swChatItems(state.items);
     if (!creator) return state.items;
     const first = state.items.findIndex(item => item.kind === "user");
     return state.items.map((item, index) => index === first && item.kind === "user" && item.text.startsWith("/leadwright-skill-creator ")
       ? { ...item, text: item.text.slice("/leadwright-skill-creator ".length) } : item);
-  }, [isSw, creator, state.items]);
+  }, [creator, state.items]);
   const lastInsertion = useRef<typeof creatorInsert>(undefined);
   useEffect(() => {
     if (creatorInsert && creatorInsert !== lastInsertion.current) {
@@ -135,7 +132,13 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [creatorInsert]);
   const olderPages = useOlderPages(taskId, state.olderBefore, state.olderToken, prefix);
-  const older = useMemo(() => (isSw ? { ...olderPages, pages: olderPages.pages.map((page) => swChatItems(page, state.items)) } : olderPages), [isSw, olderPages, state.items]);
+  const messages = useContext(SwMessagesContext);
+  // A 2.0 change: the older pages and the live items are read as one, so a message stands once.
+  const { older, rows } = useMemo(() => {
+    if (!isSw) return { older: olderPages, rows: items };
+    const lists = swChatItems([...olderPages.pages, items], messages);
+    return { older: { ...olderPages, pages: lists.slice(0, -1) }, rows: lists.at(-1)! };
+  }, [isSw, olderPages, items, messages]);
   useForgetLostSelection(state.ready, items, older.pages);
   const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, assistantOptions:conversation?.choices?.selection, onManagedRefusal:onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
@@ -210,7 +213,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
       <QueuedTextContext.Provider value={isSw ? SW_WAITING_TEXT : "Waiting for Claude to finish"}>
       <TakeBackContext.Provider value={managed || isSw ? null : takeBack.api}>
       <ChatFeed
-        items={items}
+        items={rows}
         running={status === "running"}
         loading={!closedTask && !problem ? ((!connected && !everConnected.current) || (connected && !state.ready) ? { text: "Connecting…", id: "chat-connecting" } : status === "starting" ? { text: "Starting Claude Code…", id: "chat-starting" } : pending && status === "idle" ? { text: "Waiting for Claude…", id: "chat-sending" } : undefined) : undefined}
         ready={ready}
@@ -268,7 +271,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
         {unavailable && !pending && <ChatNotice level="warn" testId="chat-retry-unavailable">The original model or mode is unavailable. Check the conversation before editing your message to start a new turn.</ChatNotice>}
         {isSw && <div className="chat-notice-line" data-level="info" data-testid="sw-chat-model-line">{SW_MODEL_LINE}</div>}
         <ChatComposer
-          fixedMode={isSw ? SW_STEP_MODE : undefined}
+          unattended={isSw}
           choicesLocked={!!chat.managedSubmission}
           draft={draft}
           dictationScope={taskId}

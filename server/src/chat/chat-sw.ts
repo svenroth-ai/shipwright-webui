@@ -16,7 +16,7 @@ import { isSwProject } from "../core/sw-board.js";
 import type { SwChangeDetail, SwChangeReader } from "../core/sw-change-reader.js";
 import { sendSwMessage, SwMessageUnknown } from "../core/sw-message.js";
 import { SW_TURN_SETTING } from "../core/sw-turn-grants.js";
-import { readSwTurnsNow, type SwTurnEntry } from "../core/sw-turns.js";
+import type { SwTurnEntry } from "../core/sw-turns.js";
 import type { ChatSession } from "./chat-session.js";
 import { SW_MESSAGE_ID } from "./chat-sw-id.js";
 import { ChatRefusal, type ChatClientFrame, type ChatItem } from "./chat-types.js";
@@ -51,51 +51,70 @@ export function swChatTask(
   } as unknown as ExternalTask;
 }
 
-interface Waiting { id: string; text: string; /** Entries turn-output already held when this was sent. */ before: Set<string>; delivered: boolean }
-interface Sent { run: Promise<void>; item?: UserItem }
-/** Kept per change, outside the chat session, which may go and come back while `sw` works. */
-interface Room { session?: ChatSession; waiting: Waiting[]; reported: Set<string>; sent: Map<string, Sent> }
+interface Sent { run: Promise<void>; done: boolean; item?: UserItem }
+/** Per change, outside the chat session, which may go and come back while `sw` works. */
+interface Room { waiting: Map<string, { itemId: string; session: ChatSession }>; sent: Map<string, Sent> }
 type UserItem = Extract<ChatItem, { kind: "user" }>;
 
 const SENT_KEPT = 200;
+const ROOMS_KEPT = 50;
 const rooms = new Map<string, Room>();
 
+/** The oldest entries beyond the bound go; `keep` says which may not. */
+function trim<V>(map: Map<string, V>, bound: number, keep: (value: V) => boolean = () => false): void {
+  for (const [key, value] of map) {
+    if (map.size <= bound) return;
+    if (!keep(value)) map.delete(key);
+  }
+}
+
 const roomOf = (taskId: string): Room => {
-  let room = rooms.get(taskId);
-  if (!room) rooms.set(taskId, (room = { waiting: [], reported: new Set(), sent: new Map() }));
+  const room = rooms.get(taskId) ?? { waiting: new Map(), sent: new Map() };
+  rooms.delete(taskId); // the newest last
+  rooms.set(taskId, room);
+  trim(rooms, ROOMS_KEPT, (other) => other === room || [...other.sent.values()].some((s) => !s.done));
   return room;
 };
 
-const keyOf = (e: SwTurnEntry): string => `${e.number}:${e.text ?? ""}`;
-const operatorKeys = (entries: SwTurnEntry[]): string[] => entries.filter((e) => e.kind === "operator_message").map(keyOf);
+/** How many changes and, of one, how many sends and waiting messages are held (the bounds' test). */
+export const swRoomSizes = (taskId: string): { changes: number; sent: number; waiting: number } =>
+  ({ changes: rooms.size, sent: rooms.get(taskId)?.sent.size ?? 0, waiting: rooms.get(taskId)?.waiting.size ?? 0 });
 
 /** The text `sw` is given: as the chat writes a message, the stored pictures' paths after it (chat-user-messages.ts). */
 export const messageText = (text: string, images: string[]): string =>
   [text, images.map((p) => `[Attached image: ${p}]`).join("\n")].filter(Boolean).join("\n\n");
 
 export interface SwSend {
-  send(projectId: string, changeId: string, text: string): Promise<void>;
-  /** The operator messages turn-output holds now; empty when it cannot be read. */
-  reported(projectId: string, changeId: string): Promise<string[]>;
+  /** Resolves with the message's identifier, null where `sw` names none. */
+  send(projectId: string, changeId: string, text: string): Promise<string | null>;
 }
 
-export function createSwSend(getProjectById: (id: string) => Project | undefined, send = sendSwMessage, turns = readSwTurnsNow): SwSend {
-  const pathOf = (projectId: string): string => {
-    const project = getProjectById(projectId);
-    if (!project?.path || !isSwProject(project)) throw new Error("No Shipwright 2.0 project with this id.");
-    return project.path;
-  };
+export function createSwSend(getProjectById: (id: string) => Project | undefined, send = sendSwMessage): SwSend {
   return {
-    send: async (projectId, changeId, text) => void (await send(pathOf(projectId), changeId, text)),
-    reported: async (projectId, changeId) => turns(pathOf(projectId), changeId).then(operatorKeys, () => []),
+    send: async (projectId, changeId, text) => {
+      const project = getProjectById(projectId);
+      if (!project?.path || !isSwProject(project)) throw new Error("No Shipwright 2.0 project with this id.");
+      return send(project.path, changeId, text);
+    },
   };
 }
 
 /** Under the server's data folder whatever the project's sharing says: the working copy must stay clean for `sw`. */
 export function swPastesDir(taskId: string, getProjectById: (id: string) => Project | undefined): string | undefined {
+  const root = swDataRoot(taskId, getProjectById);
+  return root ? path.join(root, "pastes") : undefined;
+}
+
+/** The central data folder of a change's project, a shared project's too; undefined for any other chat. */
+export function swDataRoot(taskId: string, getProjectById: (id: string) => Project | undefined): string | undefined {
   const match = ID.exec(taskId);
   const project = match ? getProjectById(match[1]!) : undefined;
-  return project?.path ? path.join(centralDataDir(project as Project & { path: string }), "pastes") : undefined;
+  return project?.path ? centralDataDir(project as Project & { path: string }) : undefined;
+}
+
+/** Where the upload route stores a chat's pictures: central for a change, else as `others` says. */
+export function pasteRootOf<T extends { taskId?: string }>(getProjectById: (id: string) => Project | undefined, others: (task: T) => string | null): (task: T) => string | null {
+  return (task) => (task.taskId ? swDataRoot(task.taskId, getProjectById) : undefined) ?? others(task);
 }
 
 export const SW_STOP_RUN = 'This step runs on its own. Use "Stop run" at the top of the page to stop it.';
@@ -121,67 +140,63 @@ export async function handleSwSend(
   const typed = frame.text.trim();
   if (typed === "" && images.length === 0) throw new ChatRefusal("invalid_frame", "an empty message");
   const room = roomOf(taskId);
-  room.session = session;
   const prior = frame.clientId ? room.sent.get(frame.clientId) : undefined;
   if (prior) {
     await prior.run;
-    if (prior.item && !room.session.getItem(prior.item.id)) room.session.add(prior.item);
+    if (prior.item && !session.getItem(prior.item.id)) session.add(prior.item);
     return;
   }
   if (!images.every(deps.imageOk)) throw new ChatRefusal("image_not_allowed");
-  const sent = { run: Promise.resolve() } as Sent;
-  sent.run = deliver(taskId, room, sent, frame.clientId, typed, images, deps.send);
+  const sent: Sent = { run: Promise.resolve(), done: false };
+  sent.run = deliver(taskId, session, sent, frame.clientId, typed, images, deps.send);
   if (frame.clientId) {
     room.sent.set(frame.clientId, sent);
-    if (room.sent.size > SENT_KEPT) room.sent.delete(room.sent.keys().next().value!);
+    trim(room.sent, SENT_KEPT, (s) => !s.done);
   }
   try {
     await sent.run;
   } catch (err) {
     if (frame.clientId) room.sent.delete(frame.clientId); // refused: nothing was recorded
     throw err;
+  } finally {
+    sent.done = true;
   }
 }
 
-async function deliver(taskId: string, room: Room, sent: Sent, clientId: string | undefined, typed: string, images: string[], sw: SwSend): Promise<void> {
+async function deliver(taskId: string, session: ChatSession, sent: Sent, clientId: string | undefined, typed: string, images: string[], sw: SwSend): Promise<void> {
   const [, projectId, changeId] = ID.exec(taskId)!;
-  const text = messageText(typed, images);
-  const id = `${SW_MESSAGE_ID}${randomUUID()}`;
-  // Read before the send: an entry that stands there now is not this message, however it reads.
-  const before = await sw.reported(projectId!, changeId!);
-  const waiting: Waiting = { id, text, before: new Set([...room.reported, ...before]), delivered: false };
-  room.waiting.push(waiting);
+  let messageId: string | null = null;
   let unknown: string | null = null;
   try {
-    await sw.send(projectId!, changeId!, text);
+    messageId = await sw.send(projectId!, changeId!, messageText(typed, images));
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     // Cut off: it may be recorded, so it is shown as given and never handed over again.
-    if (err instanceof SwMessageUnknown) unknown = reason;
-    else {
-      room.waiting = room.waiting.filter((w) => w !== waiting);
-      throw new ChatRefusal("sw_refused", reason);
-    }
+    if (!(err instanceof SwMessageUnknown)) throw new ChatRefusal("sw_refused", reason);
+    unknown = reason;
   }
   const names = images.map((p) => p.split(/[\\/]/).at(-1)!);
-  sent.item = { kind: "user", id, text: typed, ts: Date.now(), queued: !waiting.delivered, ...(names.length ? { images: names } : {}), ...(clientId ? { clientId } : {}) };
-  if (clientId) room.session!.msgs.accepted.add(clientId);
-  room.session!.add(sent.item);
-  if (unknown) room.session!.addNotice(unknown, "warn");
+  // Without an identifier nothing could say that it was delivered: it shows no waiting mark.
+  const id = `${SW_MESSAGE_ID}${messageId ?? `unnamed-${randomUUID()}`}`;
+  sent.item = { kind: "user", id, text: typed, ts: Date.now(), queued: messageId !== null, ...(names.length ? { images: names } : {}), ...(clientId ? { clientId } : {}) };
+  if (clientId) session.msgs.accepted.add(clientId);
+  if (messageId) {
+    const { waiting } = roomOf(taskId);
+    waiting.set(messageId, { itemId: id, session });
+    trim(waiting, SENT_KEPT);
+  }
+  session.add(sent.item);
+  if (unknown) session.addNotice(unknown, "warn");
 }
 
-/** What turn-output holds now: a waiting message it reports as handed to a turn is marked delivered. */
+/** What turn-output holds now: a waiting message whose identifier it names is delivered. */
 export function markSwDelivered(taskId: string, entries: SwTurnEntry[]): void {
-  const room = roomOf(taskId);
-  for (const entry of entries) {
-    if (entry.kind !== "operator_message") continue;
-    const key = keyOf(entry);
-    if (room.reported.has(key)) continue;
-    room.reported.add(key);
-    const at = room.waiting.findIndex((w) => w.text === entry.text && !w.before.has(key));
-    if (at < 0) continue;
-    const [found] = room.waiting.splice(at, 1);
-    found!.delivered = true;
-    room.session?.patch(found!.id, { queued: false });
+  const waiting = rooms.get(taskId)?.waiting;
+  if (!waiting?.size) return;
+  for (const { messageId } of entries) {
+    const found = messageId ? waiting.get(messageId) : undefined;
+    if (!found) continue;
+    waiting.delete(messageId!);
+    found.session.patch(found.itemId, { queued: false });
   }
 }
