@@ -48,7 +48,7 @@ export function MaintenanceReviewPanel({ state, review, busy, saved, onSelect }:
     </div>)}
     {!saved && !selectionSaved && !!shown?.findings.length && <button type="button" className="btn-primary" disabled={busy || state.stale || state.incomplete || !complete || !selected.length || selected.some(id => !shown.findings.some(f => f.id === id && selectable(f)))}
       onClick={()=>onSelect(shown, selected)}>Use selected recommendations ({selected.length})</button>}
-    {!saved && selectionSaved && <p className="org-meta">Your selected recommendations are saved. Ask Claude to prepare only these changes, then choose Prepare skill.</p>}
+    {!saved && selectionSaved && <p className="org-meta">Your selected recommendations are saved.</p>}
     {!saved && !!state.choice && !selectionSaved && !state.stale && <p className="org-meta">Your current selection has not been saved. Use selected recommendations to apply it.</p>}
   </section>;
 }
