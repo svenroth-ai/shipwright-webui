@@ -182,6 +182,17 @@ describe('the worker', () => {
   });
 
   // @covers FR-01.38
+  it('keeps the content policy of the page on the stored shell it answers offline', async () => {
+    const w = await boot();
+    const policy = "default-src 'self'; img-src 'self' data: blob:";
+    w.network.set('/', new Response(SHELL_HTML, { headers: { 'content-type': 'text/html', 'content-security-policy': policy } }));
+    await w.run('install', {});
+    w.network.set('/inbox', 'fail');
+    const offline = (await w.request('/inbox', 'navigate'))!;
+    expect(offline.headers.get('content-security-policy')).toBe(policy);
+  });
+
+  // @covers FR-01.38
   it('offline before any install there is no shell: the request fails as it would without a worker', async () => {
     const w = await boot();
     w.network.set('/x', 'fail');

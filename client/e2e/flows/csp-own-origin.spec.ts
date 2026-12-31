@@ -10,6 +10,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { idle, PNG, say, serverBase, withChatTask } from "../helpers/chat-task";
 import { cleanupProject, seedProject, setActiveProject } from "../helpers/fixtures";
+import { controlled } from "../helpers/sw-page";
 
 const FOREIGN = "https://foreign.test";
 const WOFF2 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2");
@@ -182,6 +183,71 @@ test.describe("pages load passive resources from the own server only", () => {
       expect(foreign).toEqual([]);
     } finally {
       await cleanupProject(request, project);
+    }
+  });
+
+  // @covers FR-01.38
+  test("the documents panel of the ship's log shows a repository image and reaches no foreign host", async ({ page, request }) => {
+    const { foreign } = await watchForeign(page);
+    const doc = ".shipwright/agent_docs/architecture.md";
+    const project = await seedProject(request, {
+      name: "Csp panel",
+      dirName: "sw-csp-panel",
+      files: { [doc]: `# Architecture\n\n![repo image](shot.png)\n\n![remote](${FOREIGN}/panel.png)\n` },
+    });
+    await fs.writeFile(path.join(project.path, ".shipwright", "agent_docs", "shot.png"), PNG);
+    const found = violations(page);
+    try {
+      await setActiveProject(page, project.projectId);
+      await page.goto(`${serverBase()}/projects/${project.projectId}/log`);
+      await page.getByTestId(`shipslog-doc-${doc}`).click();
+      await expect.poll(() => imageWidth(page, 'img[alt="repo image"]')).toBeGreaterThan(0);
+      await settle(page);
+      expect(foreign).toEqual([]);
+      expect(found.filter((v) => !v.includes("foreign.test"))).toEqual([]);
+    } finally {
+      await cleanupProject(request, project);
+    }
+  });
+
+  // @covers FR-01.86
+  test("a chat attachment (blob:) and the backdrop show", async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const { foreign } = await watchForeign(page);
+    const found = violations(page);
+    await withChatTask(request, "Csp attachment", true, async (taskId) => {
+      await page.goto(`${serverBase()}/tasks/${taskId}`);
+      await expect(page.getByTestId("chat-input")).toBeEnabled({ timeout: 15_000 });
+      await page.locator('input[type="file"]').first().setInputFiles({ name: "att.png", mimeType: "image/png", buffer: PNG });
+      const thumb = page.locator("img.chat-thumb").first();
+      await expect(thumb).toHaveAttribute("src", /^blob:/);
+      await expect.poll(() => thumb.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    });
+    await page.goto(`${serverBase()}/settings`);
+    await expect.poll(() => imageWidth(page, ".scene-bg img")).toBeGreaterThan(0);
+    await settle(page);
+    expect(found).toEqual([]);
+    expect(foreign).toEqual([]);
+  });
+});
+
+test.describe("the stored shell of the service worker", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  // @covers FR-01.38
+  test("keeps the policy when the server cannot be reached", async ({ page, context }) => {
+    test.setTimeout(90_000);
+    await controlled(page, `${serverBase()}/`);
+    const online = (await page.goto(`${serverBase()}/settings`))!;
+    const policy = online.headers()["content-security-policy"];
+    expect(policy).toContain("img-src 'self' data: blob:");
+    await context.setOffline(true);
+    try {
+      const offline = (await page.goto(`${serverBase()}/settings`))!;
+      await expect(page.getByTestId("offline-banner")).toBeVisible();
+      expect(offline.headers()["content-security-policy"]).toBe(policy);
+    } finally {
+      await context.setOffline(false);
     }
   });
 });

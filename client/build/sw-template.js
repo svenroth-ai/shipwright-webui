@@ -37,11 +37,16 @@ function isExcluded(path) {
   return path === "/api" || path.startsWith("/api/") || path === "/sw.js";
 }
 
-/** A stored copy without the transfer headers of the network answer: the body is already decoded, and a stale content-encoding breaks Safari. */
+/**
+ * A stored copy without the transfer headers of the network answer: the body is already decoded, and a stale content-encoding breaks Safari.
+ * The page's content policy stays with it: the stored shell must not be a page without one.
+ */
 async function plain(response) {
   const headers = new Headers();
-  const type = response.headers.get("content-type");
-  if (type) headers.set("content-type", type);
+  for (const name of ["content-type", "content-security-policy"]) {
+    const value = response.headers.get(name);
+    if (value) headers.set(name, value);
+  }
   return new Response(await response.arrayBuffer(), { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -93,7 +98,10 @@ async function storedShell() {
   const hit = await caches.match(SHELL, { cacheName: CACHE });
   if (!hit) return undefined;
   const html = await hit.text();
-  return new Response(html.replace("</head>", OFFLINE_MARK + "</head>"), { status: 200, headers: { "content-type": "text/html; charset=UTF-8" } });
+  const headers = { "content-type": "text/html; charset=UTF-8" };
+  const policy = hit.headers.get("content-security-policy");
+  if (policy) headers["content-security-policy"] = policy;
+  return new Response(html.replace("</head>", OFFLINE_MARK + "</head>"), { status: 200, headers });
 }
 
 /** The network first; the stored shell only when the server cannot be reached. A real answer, even an error, is never replaced. */
