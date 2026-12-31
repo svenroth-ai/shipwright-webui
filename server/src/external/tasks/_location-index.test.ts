@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -157,11 +157,58 @@ describe("what an earlier server found", () => {
     const loc = (u: string, p: string) => [u, { path: p, encodedCwd: "c", mtimeMs: 1, sizeBytes: 1 }];
     writeFileSync(file, JSON.stringify({ covered: ["a", "b", "draft"], found: [loc("a", path.join(projects, "c", "a.jsonl")), loc("b", path.join(dir, "secret.txt"))] }));
     const walk = vi.fn(() => new Promise<Map<string, never>>(() => {}));
+    mkdirSync(path.join(projects, "c"), { recursive: true });
+    writeFileSync(path.join(projects, "c", "a.jsonl"), "x");
     const index = new SessionLocationIndex({ findManyByUuid: walk }, () => 1_000_000_000, projects);
     index.keepIn(file);
     const found = await index.locate(["a", "b", "draft"]);
     expect([...found.keys()]).toEqual(["a"]);
     expect(walk).toHaveBeenCalledTimes(1);
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("never reports a deleted transcript, and looks for a hot session nothing is kept about", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "loc-kept-"));
+    dirs.push(dir);
+    const file = path.join(dir, "kept.json");
+    const gone = { path: path.join(dir, "c", "a.jsonl"), encodedCwd: "c", mtimeMs: 1, sizeBytes: 1 };
+    writeFileSync(file, JSON.stringify({ covered: ["a"], found: [["a", gone]] }));
+    mkdirSync(path.join(dir, "C--work-app"));
+    writeFileSync(path.join(dir, "C--work-app", "b.jsonl"), "x\n");
+    const index = new SessionLocationIndex({ findManyByUuid: () => new Promise(() => {}) }, Date.now, dir);
+    index.keepIn(file);
+    const found = await index.locate(["a", "b"], ["b"], new Map(), new Map([["b", "C:\\work\\app"]]));
+    expect([...found.keys()]).toEqual(["b"]);
+  });
+
+  it("is saved by one server and read by the next, pruned to the stored tasks", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "loc-kept-"));
+    dirs.push(dir);
+    const file = path.join(dir, "kept.json");
+    mkdirSync(path.join(dir, "c"));
+    const found = (u: string): [string, JsonlLocation] => {
+      const p = path.join(dir, "c", `${u}.jsonl`);
+      writeFileSync(p, "x\n");
+      return [u, { path: p, encodedCwd: "c", mtimeMs: 1, sizeBytes: 2 }];
+    };
+    const first = new SessionLocationIndex({ findManyByUuid: async () => new Map([found("a"), found("deleted-task")]) }, Date.now, dir);
+    first.keepIn(file, () => ["A"]);
+    await first.locate(["a", "deleted-task"]);
+    await vi.waitFor(() => expect(JSON.parse(readFileSync(file, "utf-8")).covered).toEqual(["a"]));
+    const next = new SessionLocationIndex({ findManyByUuid: () => new Promise(() => {}) }, Date.now, dir);
+    next.keepIn(file);
+    expect([...(await next.locate(["a"])).keys()]).toEqual(["a"]);
+  });
+
+  it("ignores a corrupt file", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "loc-kept-"));
+    dirs.push(dir);
+    const file = path.join(dir, "kept.json");
+    writeFileSync(file, "{not json");
+    const walk = vi.fn(async () => new Map<string, never>());
+    const index = new SessionLocationIndex({ findManyByUuid: walk }, Date.now, dir);
+    index.keepIn(file);
+    expect((await index.locate(["a"])).size).toBe(0);
+    expect(walk).toHaveBeenCalled();
   });
 });

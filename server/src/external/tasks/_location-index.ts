@@ -22,9 +22,10 @@
  */
 
 import { readFileSync } from "node:fs";
-import { stat, writeFile } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 
+import { createKeptStateFile } from "../../core/kept-state-file.js";
 import { PROJECTS_DIR, type JsonlLocation, type SessionWatcher } from "../../core/session-watcher.js";
 
 export const WALK_EVERY_MS = 10_000;
@@ -42,8 +43,7 @@ export class SessionLocationIndex {
   private readonly missingSince = new Map<string, number>();
   private walkedAt: number | null = null;
   private inflight: Promise<void> | null = null;
-  private keptIn: string | null = null;
-  private kept = "";
+  private state: ReturnType<typeof createKeptStateFile> | null = null;
   private restored = false;
 
   constructor(
@@ -53,8 +53,12 @@ export class SessionLocationIndex {
   ) {}
 
   /** Takes what an earlier server found and keeps what this one finds in `file`. */
-  keepIn(file: string): void {
-    this.keptIn = file;
+  keepIn(file: string, stored?: () => Iterable<string>): void {
+    this.state = createKeptStateFile(file, () => {
+      const keep = stored ? new Set(Array.from(stored(), (u) => u.toLowerCase())) : null;
+      const of = ([u]: [string, unknown] | [string]) => !keep || keep.has(u);
+      return JSON.stringify({ covered: [...this.covered].filter((u) => of([u])), found: [...this.locations].filter(of) });
+    });
     try {
       const { covered, found } = JSON.parse(readFileSync(file, "utf-8")) as { covered: string[]; found: Array<[string, JsonlLocation]> };
       for (const [u, loc] of found) {
@@ -73,20 +77,14 @@ export class SessionLocationIndex {
     }
   }
 
-  private save(): void {
-    if (!this.keptIn) return;
-    const next = JSON.stringify({ covered: [...this.covered], found: [...this.locations] });
-    if (next === this.kept) return;
-    this.kept = next;
-    void writeFile(this.keptIn, next, { mode: 0o600 }).catch(() => (this.kept = ""));
-  }
-
   /** Keys of the answer are LOWERCASE uuids; a session without a file is absent. */
   async locate(
     uuids: Iterable<string>,
     hot: Iterable<string> = [],
     /** Sessions with a live terminal, uuid to working directory. */
     live: ReadonlyMap<string, string> = new Map(),
+    /** Working directory by session, for a session nothing is kept about yet. */
+    cwds: ReadonlyMap<string, string> = new Map(),
   ): Promise<Map<string, JsonlLocation>> {
     const asked = Array.from(uuids, (u) => u.toLowerCase());
     for (const u of asked) this.wanted.add(u);
@@ -97,11 +95,19 @@ export class SessionLocationIndex {
     if (mustWait()) await this.walk();
 
     const hotSet = new Set(Array.from(hot, (u) => u.toLowerCase()));
+    // Until the first walk ends nothing kept is confirmed: look at every file asked for.
+    const unwalked = this.walkedAt === null;
+    if (unwalked) {
+      for (const [uuid, cwd] of cwds) {
+        const u = uuid.toLowerCase();
+        if (hotSet.has(u) && !this.locations.has(u)) await this.probe(u, cwd);
+      }
+    }
     const recent = this.now() - HOT_MTIME_MS;
     await Promise.all(
       asked.map(async (u) => {
         const loc = this.locations.get(u);
-        if (!loc || !(hotSet.has(u) || loc.mtimeMs > recent)) return;
+        if (!loc || !(unwalked || hotSet.has(u) || loc.mtimeMs > recent)) return;
         try {
           const s = await stat(loc.path);
           this.locations.set(u, { ...loc, mtimeMs: s.mtimeMs, sizeBytes: s.size });
@@ -166,7 +172,7 @@ export class SessionLocationIndex {
           else if (last && !hidden(last)) this.locations.delete(u);
           this.covered.add(u);
         }
-        this.save();
+        void this.state?.save();
       } catch (err) {
         console.warn(JSON.stringify({ level: "warn", message: "session walk failed", error: String(err).slice(0, 200) }));
       } finally {

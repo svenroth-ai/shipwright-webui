@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -293,6 +293,22 @@ describe("readRunData on an unchanged log", () => {
     const first = readRunData(root);
     expect(readRunData(root)).toBe(first);
     appendFileSync(log, line("iterate-2026-07-14-def5678"));
+    expect(readRunData(root).runCount).toBe(2);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  // chmod takes no read right away on Windows, nor from root.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("does not keep an answer that missed a file it could not read", () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "run-data-"));
+    const line = (id: string) => j({ type: "work_completed", adr_id: id, tests: { passed: 1, total: 1 } }) + "\n";
+    writeFileSync(path.join(root, "shipwright_events.jsonl"), line(HEX_ADR));
+    const drops = path.join(root, ".shipwright", "events", "drops");
+    mkdirSync(drops, { recursive: true });
+    const drop = path.join(drops, "iterate-2026-07-14-def5678--aaaaaaaa--bbbbbbbb.jsonl");
+    writeFileSync(drop, line("iterate-2026-07-14-def5678"));
+    chmodSync(drop, 0o000);
+    expect(readRunData(root).runCount).toBe(1);
+    chmodSync(drop, 0o600);
     expect(readRunData(root).runCount).toBe(2);
     rmSync(root, { recursive: true, force: true });
   });

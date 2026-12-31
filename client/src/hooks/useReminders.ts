@@ -52,10 +52,10 @@ export function useRemindersRecheck(): () => Promise<void> {
   }, [qc]);
 }
 
-/** Items the operator has to look at: due reminders + expired parked triage. */
+/** Items the operator has to look at: due reminders + expired parked triage. Confirmed answers only: a bare number carries no mark. */
 export function countDueItems(projects: readonly ReminderProjectDue[] | undefined): number {
   let n = 0;
-  for (const p of projects ?? []) if (hasData(p)) n += p.items?.length ?? 0;
+  for (const p of projects ?? []) if (hasData(p) && !p.lastKnown) n += p.items?.length ?? 0;
   return n;
 }
 

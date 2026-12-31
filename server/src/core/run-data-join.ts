@@ -274,7 +274,8 @@ export function readRunData(
   const log = readAssembledEventLog(projectRoot);
   if (!log || log.absent) return emptyBundle();
   const bundle = projectRunData(log.effectiveLines, opts);
-  if (stamp !== null) bundles.set(projectRoot, { stamp, bundle });
+  // A file that could not be read leaves its stamp as it was: such an answer is not kept.
+  if (stamp !== null && !log.files.some((f) => f.status === "unreadable")) bundles.set(projectRoot, { stamp, bundle });
   return bundle;
 }
 

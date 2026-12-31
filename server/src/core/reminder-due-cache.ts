@@ -121,6 +121,8 @@ export function createReminderDueCache(deps: ReminderDueCacheDeps) {
   const inflight = new Map<string, Promise<ReminderDueResult>>();
   /** Bumped by every write: a read that started before it is never stored. */
   let epoch = 0;
+  /** Dropped by a write: their next read waits, and the kept answer is not for them. */
+  const dropped = new Set<string>();
 
   const storeKeyOf = (e: Entry | undefined): string | null =>
     e?.result.kind === "ok" ? (e.result.storeKey ?? null) : null;
@@ -145,7 +147,7 @@ export function createReminderDueCache(deps: ReminderDueCacheDeps) {
       const stamp = !known && storeKey ? joinStamps(before, await storeStamp(projectPath, storeKey)) : before;
       if (startedAt === epoch) {
         entries.set(projectPath, { result, readAt: now(), day, stamp });
-        if (result.kind === "ok") deps.kept?.save(projectPath, result);
+        if (result.kind === "ok") void deps.kept?.save(projectPath, result, day);
       }
       return result;
     })();
@@ -172,10 +174,20 @@ export function createReminderDueCache(deps: ReminderDueCacheDeps) {
     };
     const store = comparableKeyOf(entries.get(projectPath));
     for (const [p, e] of entries) {
-      if (p === projectPath || !store || comparableKeyOf(e) === store) entries.delete(p);
+      if (p === projectPath || !store || comparableKeyOf(e) === store) {
+        entries.delete(p);
+        dropped.add(p);
+      }
     }
+    dropped.add(projectPath);
     inflight.clear(); // a run from before the write must not be joined
-    deps.kept?.clear(); // nor may what an earlier server read come back
+    // Nor may what an earlier server read come back: this project's, and whatever reads the same store.
+    const keptKey = deps.kept?.storeKey(projectPath);
+    const written = store ?? (keptKey ? comparableStoreKey(keptKey) : null);
+    const main = resolveMainCheckout(projectPath);
+    deps.kept?.clear(
+      (p, key) => p === projectPath || resolveMainCheckout(p) === main || (written !== null && key !== null && comparableStoreKey(key) === written),
+    );
   };
   invalidators.add(invalidate);
 
@@ -183,7 +195,7 @@ export function createReminderDueCache(deps: ReminderDueCacheDeps) {
     /** `fresh`: the operator asked to check again, so a kept failure is not an answer. */
     async read(projectPath: string, fresh = false): Promise<ReminderDueResult> {
       const e = entries.get(projectPath);
-      const last = !e && !fresh ? deps.kept?.load(projectPath) : null;
+      const last = !e && !fresh && !dropped.has(projectPath) ? deps.kept?.load(projectPath, today()) : null;
       if (last) {
         refresh(projectPath);
         return { ...last, lastKnown: true };

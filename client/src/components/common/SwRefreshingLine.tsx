@@ -6,6 +6,8 @@
  */
 import { useSwFreshness } from "../../hooks/useSwFreshness";
 
+const KEPT = "Showing the last known values.";
+
 export function SwRefreshingLine({
   projectId,
   documents = false,
@@ -34,7 +36,16 @@ export function SwRefreshingLine({
 export function SwKeptLine({ className = "mb-3" }: { className?: string }) {
   return (
     <p className={`env-empty sw-refreshing ${className}`} role="status" data-testid="sw-refreshing">
-      Showing the last known values.
+      {KEPT}
     </p>
+  );
+}
+
+/** The same words in a title bar, where appearing and going moves no row. */
+export function SwKeptNote() {
+  return (
+    <span className="env-empty caption ml-2 inline-block align-middle" role="status" data-testid="sw-refreshing">
+      {KEPT}
+    </span>
   );
 }

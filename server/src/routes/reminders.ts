@@ -129,14 +129,14 @@ export function createReminderRoutes(deps: ReminderRoutesDeps): Hono {
     }
   }
 
-  const kept = deps.keptFile ? createReminderDueKept(deps.keptFile) : undefined;
+  const registered = () => deps.projects.getAll().filter((p) => !p.synthesized).map((p) => p.path);
+  const kept = deps.keptFile ? createReminderDueKept(deps.keptFile, registered) : undefined;
   const due = createReminderDueCache({ read: (p) => limited(() => runDue(p)), kept });
   const view = deps.viewDue ?? ((read) => read);
   const readDue = view((p) => due.read(p));
   const readDueFresh = view((p) => due.read(p, true));
   if (deps.keepWarm) {
-    const paths = () => deps.projects.getAll().filter((p) => !p.synthesized).map((p) => p.path);
-    setImmediate(() => due.prime(paths()));
+    setImmediate(() => due.prime(registered()));
     setInterval(() => void due.sweep(), SWEEP_EVERY_MS).unref();
   }
 

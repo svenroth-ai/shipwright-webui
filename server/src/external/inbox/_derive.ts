@@ -46,6 +46,8 @@ export async function deriveInboxFromJsonl(args: {
   const locations = await locationIndexFor(watcher).locate(
     open.map((t) => t.sessionUuid),
     open.filter((t) => t.state !== "draft").map((t) => t.sessionUuid), // a draft has no file yet
+    undefined,
+    new Map(open.map((t) => [t.sessionUuid, t.cwd])),
   );
 
   for (const task of open) {

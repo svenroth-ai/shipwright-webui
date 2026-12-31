@@ -13,7 +13,7 @@ import { deriveInboxFromJsonl } from "./_derive.js";
 
 export async function primeSlowReads(args: { store: SdkSessionsStore; watcher: SessionWatcher; locationsFile?: string }): Promise<void> {
   // Before the first wait, so no request can ask ahead of it.
-  if (args.locationsFile) locationIndexFor(args.watcher).keepIn(args.locationsFile);
+  if (args.locationsFile) locationIndexFor(args.watcher).keepIn(args.locationsFile, () => args.store.list().map((t) => t.sessionUuid));
   try {
     await new Promise((resolve) => setImmediate(resolve)); // let the server finish mounting first
     await locationIndexFor(args.watcher).locate(args.store.list().map((t) => t.sessionUuid));
