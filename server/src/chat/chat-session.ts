@@ -24,7 +24,7 @@ import type { SessionSignal } from "./chat-reducer.js";
 import { ChatTranscript, type FrameListener } from "./chat-session-transcript.js";
 import { SessionStatus, stoppedTaskPatches } from "./chat-session-status.js";
 import { checkMode, checkModel } from "./chat-value-check.js";
-import { ChatRefusal, isChatMode, type ChatEndReason, type ChatItem, type ChatMeta, type ChatMode, type ChatServerFrame, type ChatStatus } from "./chat-types.js";
+import { ChatRefusal, isChatMode, type ChatEndReason, type type ChatMeta, type ChatMode, type ChatServerFrame, type ChatStatus } from "./chat-types.js";
 
 export type { FrameListener };
 
