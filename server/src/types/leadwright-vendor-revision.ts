@@ -20,7 +20,7 @@
  * The Leadwright commit the vendored schemas and contract were copied from, byte for byte (no local edits: the
  * optional mcpConfigPath reply field of task-launch-spec is part of Leadwright's own contract at this commit).
  */
-export const VENDORED_LEADWRIGHT_REVISION = "7c2375c";
+export const VENDORED_LEADWRIGHT_REVISION = "78f8b1ff3bc9ef67a91db70e20b0cee0e0ae5759";
 
 /** Source of the vendored state and CLI contracts carrying the optional managed budget fields. */
 export const VENDORED_LEADWRIGHT_BUDGET_REVISION = "ba73a5d944d840af44324a7015918f6466fb8299";

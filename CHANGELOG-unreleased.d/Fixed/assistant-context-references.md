@@ -1,0 +1,1 @@
+- Product contexts accept relative Markdown and text references in dotted directories such as `.context/voice.md`. Existing read permissions still apply.
