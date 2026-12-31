@@ -23,6 +23,8 @@ export type Mode =
   | "new-task"
   | "new-pipeline"
   | "new-iterate"
+  /** 2.0 only: the "New change" body; it starts a campaign planning session, an action of its own. */
+  | "new-campaign"
   | "new-plain"
   | "generic";
 

@@ -92,6 +92,7 @@ export function getPhaseStyle(phaseId: string | undefined): PhaseStyle {
  * for "which phase pill should this task show, if any?".
  *
  * Priority (highest to lowest):
+ *   0. `new-campaign` action → "Campaign planning", whatever its title says.
  *   1. `new-plain` action → no phase (free-form chat title).
  *   2. Server-persisted `phase` → use its saved label, or a label from that
  *      ID if missing. The title must not override an established identity.
@@ -110,8 +111,9 @@ export function resolveTaskPhase(task: {
   phase?: string | null;
   phaseLabel?: string | null;
   title?: string | null;
-}): { id: string; label: string; source: "task" | "action-default" | "title-fallback" } | null {
+}, { campaignAction = true }: { campaignAction?: boolean } = {}): { id: string; label: string; source: "task" | "action-default" | "title-fallback" } | null {
   if (task.actionId === "new-plain") return null;
+  if (campaignAction && task.actionId === "new-campaign") return { id: "campaign", label: "Campaign planning", source: "action-default" };
   const id = task.phase?.trim();
   const label = task.phaseLabel?.trim();
   if (id) {

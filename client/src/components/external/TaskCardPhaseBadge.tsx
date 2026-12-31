@@ -6,17 +6,15 @@
  *
  * Phase: prefer server task.phase (ADR-056); legacy tasks fall back to
  * title-keyword derivation. Policy shared with TaskDetailHeader via
- * resolveTaskPhase.
+ * resolveTaskPhase (through useTaskPhase).
  */
 import { Layers } from "lucide-react";
 
 import type { ExternalTask } from "../../lib/externalApi";
-import { isReadOnlyTask } from "../../lib/swBoard";
-import { resolveTaskPhase } from "../../lib/phaseStyle";
+import { useTaskPhase } from "../../hooks/useTaskPhase";
 
 export function TaskCardPhaseBadge({ task, testId, empty = null }: { task: ExternalTask; testId?: string; empty?: React.ReactNode }) {
-  // A 2.0 change card has no phase; its name must not be read as one.
-  const resolved = isReadOnlyTask(task) ? null : resolveTaskPhase(task);
+  const resolved = useTaskPhase(task);
   if (!resolved) return empty;
   return (
     <span

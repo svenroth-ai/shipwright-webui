@@ -16,6 +16,7 @@
 
 import {
   CheckSquare,
+  Flag,
   RotateCw,
   Sparkles,
   Terminal,
@@ -39,6 +40,10 @@ export const PALETTE: Record<Mode, ModePalette> = {
     bg: "var(--color-success-bg, #D1FAE5)",
     text: "var(--color-success-text, #065F46)",
   },
+  "new-campaign": {
+    bg: "var(--color-success-bg, #D1FAE5)",
+    text: "var(--color-success-text, #065F46)",
+  },
   // v0.4.0 — Plain Claude (no skill, no pipeline). Slate palette
   // distinguishes it from the three Shipwright modes without competing
   // visually.
@@ -55,11 +60,12 @@ export const PALETTE: Record<Mode, ModePalette> = {
   },
 };
 
-export function resolveMode(action: Pick<ActionDefinition, "id"> | null): Mode {
+export function resolveMode(action: Pick<ActionDefinition, "id" | "campaign"> | null): Mode {
   if (!action) return "new-task";
   if (action.id === "new-task") return "new-task";
   if (action.id === "new-pipeline") return "new-pipeline";
   if (action.id === "new-iterate") return "new-iterate";
+  if (action.id === "new-campaign" && action.campaign) return "new-campaign";
   if (action.id === "new-plain") return "new-plain";
   return "generic";
 }
@@ -67,6 +73,7 @@ export function resolveMode(action: Pick<ActionDefinition, "id"> | null): Mode {
 export function modeIcon(mode: Mode): ReactNode {
   if (mode === "new-pipeline") return <Workflow size={18} strokeWidth={1.6} />;
   if (mode === "new-iterate") return <RotateCw size={18} strokeWidth={1.7} />;
+  if (mode === "new-campaign") return <Flag size={18} strokeWidth={1.7} />;
   if (mode === "new-plain") return <Terminal size={18} strokeWidth={1.8} />;
   if (mode === "generic") return <Sparkles size={18} strokeWidth={1.7} />;
   return <CheckSquare size={18} strokeWidth={1.8} />;
@@ -78,6 +85,7 @@ export function modeHeading(
 ): string {
   if (mode === "new-pipeline") return "New Pipeline";
   if (mode === "new-iterate") return action?.label === "New change" ? "New Change" : "New Iterate";
+  if (mode === "new-campaign") return "New Campaign";
   if (mode === "new-plain") return "Plain Claude";
   if (mode === "generic") return action?.runtime_default ? action.label : action ? `New ${action.label}` : "New Action";
   return "New Task";
@@ -91,6 +99,8 @@ export function modeSubheading(
     return "Full Shipwright SDLC. Save it to the Backlog, or Launch to auto-run the command in the embedded terminal.";
   if (mode === "new-iterate")
     return "Lightweight change on a completed project. Save it to the Backlog, or Launch to auto-run the command in the embedded terminal.";
+  if (mode === "new-campaign")
+    return "A campaign of this Shipwright 2.0 project. Launch starts a session that plans it with you.";
   if (mode === "new-plain")
     return "Plain Claude session in this project's directory. No skill, no slash command — just a chat.";
   if (mode === "generic")

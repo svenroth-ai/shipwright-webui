@@ -70,6 +70,21 @@ describe("createActionsRouter — GET /api/external/projects/:projectId/actions"
   });
 });
 
+// @covers FR-01.01
+describe("New campaign in the create menu", () => {
+  const ids = async (version: "1.0" | "2.0") => {
+    const app = makeApp({ id: "p-test", name: "test", path: "/projects/test", settings: { shipwrightVersion: version } });
+    const body = (await (await app.request("/api/external/projects/p-test/actions")).json()) as { actions: { id: string }[] };
+    return body.actions.map((a) => a.id);
+  };
+
+  it("stands right after New change for a 2.0 project and nowhere for a 1.0 one", async () => {
+    const two = await ids("2.0");
+    expect(two[two.indexOf("new-iterate") + 1]).toBe("new-campaign");
+    expect(await ids("1.0")).not.toContain("new-campaign");
+  });
+});
+
 describe("createActionsRouter — POST /api/projects/:id/actions-stub", () => {
   it("404 project_not_found", async () => {
     const app = makeApp(null);
