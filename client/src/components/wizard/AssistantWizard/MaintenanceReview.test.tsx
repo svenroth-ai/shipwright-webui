@@ -50,3 +50,14 @@ it("opens an empty review before Claude reports findings",()=>{
   render(<MaintenanceReviewPanel state={state} busy={false} saved={false} onSelect={vi.fn()}/>);
   expect(screen.getByText(/Ask Claude to review the skill/)).toBeVisible();
 });
+
+it("puts the explicitly chosen recommendation before the other findings in a prepared review",()=>{
+  const other = {...finding,id:"F2",title:"Unresolved alternative",unresolved:true};
+  const chosenReview = {...review,findings:[other,finding]};
+  const chosen: MaintenanceState = {...state,choice:{token:"b".repeat(64),revision:2,review:chosenReview,selected:["F1"]}};
+  render(<MaintenanceReviewPanel state={chosen} busy={false} saved={true} onSelect={vi.fn()}/>);
+  expect(screen.getByText(finding.title)).toBeVisible();
+  expect(screen.getByText(other.title)).not.toBeVisible();
+  fireEvent.click(screen.getByText("Other findings (1)"));
+  expect(screen.getByText(other.title)).toBeVisible();
+});

@@ -120,3 +120,5 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
 .maintenance-finding details li { display: grid; gap: 2px; }
 .maintenance-finding details li small { color: var(--creator-muted); }
 .maintenance-review > button { justify-self: stretch; white-space: normal; }
+
+.maintenance-other-findings > summary { min-height: 44px; align-content: center; cursor: pointer; }
