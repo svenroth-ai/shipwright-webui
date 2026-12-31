@@ -1,3 +1,4 @@
+import { maintenanceArtifact, maintenanceChoiceRequest, maintenanceState } from "../core/creator-maintenance-contract.js";
 import { isDeepStrictEqual } from "node:util";
 import { isAbsolute, win32 } from "node:path";
 import { creatorWorkspace } from "../chat/creator-workspace.js";
@@ -23,9 +24,9 @@ function sourceOf(raw: unknown) {
   return new Set(learnings.map((item) => item.line)).size === learnings.length ? { assistantId: raw.assistantId, learnings } : null;
 }
 
-type CreatorSelection = { base?: string; source?: NonNullable<ReturnType<typeof sourceOf>> };
+type CreatorSelection = { base?: string; source?: NonNullable<ReturnType<typeof sourceOf>>; maintenance?: true | NonNullable<ReturnType<typeof maintenanceState>> };
 export function sameSelection(left: CreatorSelection, right: CreatorSelection): boolean {
-  return left.base === right.base && left.source?.assistantId === right.source?.assistantId &&
+  return !!left.maintenance === !!right.maintenance && left.base === right.base && left.source?.assistantId === right.source?.assistantId &&
     (left.source?.learnings.length ?? 0) === (right.source?.learnings.length ?? 0) &&
     (left.source?.learnings ?? []).every(ref => right.source?.learnings.some(row => row.line === ref.line && row.hash === ref.hash));
 }
@@ -56,9 +57,10 @@ export function parse(raw: unknown) {
     if (selected === null || (selected && !selected.learnings.length && !base) || library === null ||
       (base !== undefined && (!text(base) || !base.trim() || base.length > 1024)) ||
       (raw.reference !== undefined && (!text(raw.reference) || !/^[a-z][a-z0-9-]{0,63}\/references\/[a-z0-9][a-z0-9_-]{0,63}\.md$/.test(raw.reference))) ||
-      n !== 2 + [base, selected, library, raw.reference].filter(v => v !== undefined).length) return null;
+      (raw.maintenance !== undefined && (raw.maintenance !== true || !base || !selected || selected.learnings.length || library || raw.reference)) ||
+      n !== 2 + [base, selected, library, raw.reference, raw.maintenance].filter(v => v !== undefined).length) return null;
     return { action, revision, ...(base !== undefined ? { base } : {}), ...(selected ? { source: selected } : {}),
-      ...(library ? { librarySkill: library } : {}), ...(raw.reference ? { reference: raw.reference } : {}) } as const;
+      ...(library ? { librarySkill: library } : {}), ...(raw.reference ? { reference: raw.reference } : {}), ...(raw.maintenance ? {maintenance:true as const} : {}) } as const;
   }
   if (action === "attach" && n === 4 && typeof raw.workspaceId === "string" &&
       /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(raw.workspaceId)) {
@@ -67,6 +69,11 @@ export function parse(raw: unknown) {
     if (raw.librarySkill === undefined && text(raw.reference) && /^[a-z][a-z0-9-]{0,63}\/references\/[a-z0-9][a-z0-9_-]{0,63}\.md$/.test(raw.reference))
       return { action, revision, workspaceId: raw.workspaceId, reference: raw.reference } as const;
     return null;
+  }
+  if (action === "maintenance-select" && n === 5 && typeof raw.workspaceId === "string" &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(raw.workspaceId)) {
+    const choice = maintenanceChoiceRequest(raw.review, raw.selected);
+    return choice ? {action, revision, workspaceId:raw.workspaceId, ...choice} as const : null;
   }
   if ((action === "import" || action === "invalidate") && n === 3 && typeof raw.workspaceId === "string" &&
       /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(raw.workspaceId))
@@ -217,5 +224,10 @@ export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>
   const librarySkill = raw.librarySkill === undefined ? undefined : creatorLibrarySelection(raw.librarySkill);
   if (summary === null || pendingAction === null || librarySkill === null || (ready && pendingAction) ||
       (pendingAction?.kind === "research" && pendingAction.topic !== candidate)) return null;
-  return { workspace, candidate, outcome, restartRequired, summary, pendingAction, librarySkill, steps, archivedLines, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research };
+  const maintenance = raw.maintenance === undefined ? undefined : maintenanceState(raw.maintenance);
+  if (maintenance === null || (maintenance && (!source || !base || source.learnings.length)) ||
+      (request.action === "maintenance-select" && !maintenance?.choice)) return null;
+  const remapping = raw.maintenanceArtifact === undefined ? undefined : maintenance && maintenanceArtifact(raw.maintenanceArtifact, maintenance);
+  if (raw.maintenanceArtifact !== undefined && !remapping || (maintenance && ready && (!maintenance.choice || !remapping || maintenance.stale))) return null;
+  return { workspace, candidate, outcome, restartRequired, summary, pendingAction, librarySkill, steps, archivedLines, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research, ...(maintenance ? {maintenance} : {}), ...(remapping ? {maintenanceArtifact:remapping} : {}) };
 }
