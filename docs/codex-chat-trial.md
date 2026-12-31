@@ -49,7 +49,8 @@ irgendwo "Claude", wo Codex gemeint ist?
 6. Längere Aufgabe starten und **Stopp** drücken. Erwartet: hält an, du kannst weiterschreiben.
 7. Während Codex arbeitet eine zweite Nachricht schicken. Erwartet: sie wird berücksichtigt.
 8. Seite neu laden. Erwartet: Verlauf ist noch da.
-9. Eine Codex-Aufgabe, die gerade im Terminal läuft, im Chat öffnen. Erwartet: Hinweis, dass sie anderswo offen ist, und
+9. Dieselbe Unterhaltung in einem eigenen Terminal offen halten (`codex resume <Thread-ID>`) und im Chat weiterschreiben.
+   Erwartet: Hinweis, dass sie anderswo offen ist, und
    kein zweiter Lauf.
 10. Server mit Ctrl+C stoppen, neu starten, Aufgabe öffnen, weiterschreiben. Erwartet: dieselbe Unterhaltung, Codex kennt
     den früheren Inhalt.
