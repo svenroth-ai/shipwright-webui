@@ -4,17 +4,22 @@
  * argument list, so nothing in it may read as a flag.
  *
  *   in   {"type":"request","client":"claude","folder","session":uuid|null,"prompt","model",
- *         "permissions":{"tools","allowed":[],"denied":[]},"deadline_seconds","env":{"SW_…"}}
+ *         "permissions":{"tools","allowed":[],"denied":[]},"deadline_seconds","env":{"SW_…"},"message_ids":[]}
  *        {"type":"input","id","payload":"<message text>"}    {"type":"stop"}; the end of standard input is a stop
  *   out  {"type":"started","session"}    {"type":"taken","id"}
+ *        {"type":"output","kind":"text","text"}    {"type":"output","kind":"tool","name"}
  *        {"type":"outcome","ok","subtype","failure","session","usage":{"input","cached_input","output"}|null,
  *         "declined":[],"not_taken":[],"may_still_run"?}
+ *
+ * ok true goes with subtype "success" and failure null; ok false with a failure text and any other subtype. No line
+ * is longer than 1 MiB. `taken` and `not_taken` name ids of `message_ids` only. Of `env` only SW_RUNNER_FINALIZE is
+ * handed to the client; the server sets SW_AUTHOR_CHANGE from the grant.
  *
  * The runner program exits 0 (ok), 1 (not ok; ended or never started) or 3 (may_still_run: the end of the step is not
  * confirmed). No outcome line, or any other exit code, is to be read like 3. No second author starts in that working
  * copy then.
  *
- * The prompt and every input reach the client as plain text, never as a command. The server sets SW_AUTHOR_CHANGE.
+ * The prompt and every input reach the client as plain text, never as a command.
  */
 export interface PermissionSet {
   tools: string;
@@ -31,7 +36,7 @@ export interface TurnRequest {
   model: string;
   permissions: PermissionSet;
   deadlineMs: number;
-  /** The core's own variables for the step; only `SW_…` names pass. */
+  /** The core's variables for the step; of the request's only SW_RUNNER_FINALIZE is kept. */
   env: Record<string, string>;
 }
 
@@ -54,11 +59,28 @@ export interface TurnOutcome {
   mayStillRun?: boolean;
 }
 
+export type TurnOutput = { kind: "text"; text: string } | { kind: "tool"; name: string };
+
+/** The one variable of the request's `env` the client is given. */
+const FINALIZE = "SW_RUNNER_FINALIZE";
+/** Bounds that keep every line under the core's 1 MiB, JSON escapes included; the core keeps 4 KiB of a text. */
+const MAX_TEXT_CHARS = 64 * 1024;
+const MAX_WHY_CHARS = 2_000;
+const MAX_NAME_CHARS = 200;
+const MAX_DECLINED = 100;
+
+export const outputLine = (o: TurnOutput): Record<string, unknown> =>
+  o.kind === "text"
+    ? { type: "output", kind: "text", text: o.text.slice(0, MAX_TEXT_CHARS) }
+    : { type: "output", kind: "tool", name: o.name.slice(0, MAX_NAME_CHARS) };
+
 export function outcomeLine(o: TurnOutcome): Record<string, unknown> {
   return {
-    type: "outcome", ok: o.ok, subtype: o.subtype, failure: o.failure, session: o.sessionId,
+    // A step that is not ok must not read as a success, whatever the client's own result said.
+    type: "outcome", ok: o.ok, subtype: o.ok || o.subtype !== "success" ? o.subtype : null,
+    failure: o.ok ? null : (o.failure || "the step failed").slice(0, MAX_WHY_CHARS), session: o.sessionId,
     usage: o.usage && { input: o.usage.input, cached_input: o.usage.cachedInput, output: o.usage.output },
-    declined: o.declined, not_taken: o.notTaken, ...(o.mayStillRun ? { may_still_run: true } : {}),
+    declined: o.declined.slice(0, MAX_DECLINED).map((n) => n.slice(0, MAX_NAME_CHARS)), not_taken: o.notTaken, ...(o.mayStillRun ? { may_still_run: true } : {}),
   };
 }
 
@@ -89,6 +111,7 @@ export function parseTurnRequest(body: unknown): TurnRequest | string {
   if (!isObj(env) || !Object.entries(env).every(([k, v]) => /^SW_[A-Z0-9_]+$/.test(k) && typeof v === "string")) return "env may only name SW_ variables";
   return {
     client, folder, session, prompt, model, deadlineMs: seconds * 1000,
-    permissions: { tools: permissions.tools, allowed, denied }, env: env as Record<string, string>,
+    permissions: { tools: permissions.tools, allowed, denied },
+    env: typeof env[FINALIZE] === "string" ? { [FINALIZE]: env[FINALIZE] } : {},
   };
 }
