@@ -491,8 +491,10 @@ export async function getTranscript(
 
 export async function listInbox(): Promise<InboxItem[]> {
   // The open Inbox page says so: the server then reads 2.0 projects as often as for the board.
-  const page = globalThis.location?.pathname === "/inbox" ? "?page=inbox" : "";
-  const json = await httpJson<{ items: InboxItem[] }>(`${EXTERNAL_API}/inbox${page}`);
+  // A header, so the address stays the one every other reader of the list asks.
+  const open = globalThis.location?.pathname === "/inbox";
+  const url = `${EXTERNAL_API}/inbox`;
+  const json = await httpJson<{ items: InboxItem[] }>(url, open ? { headers: { "x-shipwright-inbox": "open" } } : undefined);
   return json.items;
 }
 
