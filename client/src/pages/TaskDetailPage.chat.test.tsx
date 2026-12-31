@@ -110,7 +110,7 @@ describe("TaskDetailPage centre pane by task view", () => {
 
   // @covers FR-01.86
   it.each([
-    ["a Codex task", { runtime: "codex" }],
+    ["a Codextender task", { runtime: "codex", codexIntegrationMode: "codextender" }],
     ["a claimed task", { claimedBy: "assistant-1" }],
     ["a lead task kind", { leadTaskKind: "triage" }],
     ["an assistant session", { assistantSession: { startedAt: "x" } }],

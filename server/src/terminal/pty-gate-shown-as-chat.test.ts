@@ -41,7 +41,7 @@ describe("a task shown as a chat gets no shell", () => {
 
   // @covers FR-01.86
   it.each([
-    ["a Codex task", { runtime: "codex" }],
+    ["a Codextender task", { runtime: "codex", codexIntegrationMode: "codextender" }],
     ["a task claimed by an assistant", { claimedBy: "planner" }],
     ["a lead task", { leadTaskKind: "x" }],
     ["an assistant's session", { assistantSession: {} }],

@@ -4,7 +4,7 @@
  * The chat engine is replaced by a recording port; the command strings of the same launch (a dry run)
  * are the yardstick for the start text (E-5: the text equals the one positional of the command).
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { Hono } from "hono";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +19,12 @@ import type { LaunchChatPort } from "../chat-target.js";
 import { createChatOriginVerdict } from "../../../chat/chat-guard.js";
 import type { TrustedOriginPolicy } from "../../../lib/resolveTrustedOrigins.js";
 import { lastPositionalOfPosix } from "./posix-args.js";
+
+// A Codex launch asks whether `codex --version` runs; no test machine has to have it installed.
+vi.mock("../../../core/readiness-probe-run.js", async (actual) => ({
+  ...(await actual<typeof import("../../../core/readiness-probe-run.js")>()),
+  defaultRunShim: async () => ({ ok: true, stdout: "codex-cli 0.171.0", stderr: "" }),
+}));
 
 function memoryDeps(failPersist?: { on: boolean }): SdkSessionsStoreDeps {
   const files = new Map<string, string>();
