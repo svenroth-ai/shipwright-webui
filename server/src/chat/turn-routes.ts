@@ -18,7 +18,7 @@ import { sameFolder, type SwTurnGrant, type SwTurnGrants } from "../core/sw-turn
 import type { ChatManager } from "./chat-manager.js";
 import { ChatRefusal } from "./chat-types.js";
 import type { TurnHandle, TurnOptions } from "./turn-runner.js";
-import { outcomeLine, parseTurnRequest } from "./turn-wire.js";
+import { outcomeLine, outputLine, parseTurnRequest } from "./turn-wire.js";
 
 export const SW_TURN_SECRET_HEADER = "x-sw-turn-secret";
 export const SW_TURN_BODY_BYTES = 5 * 1024 * 1024;
@@ -72,14 +72,19 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
     const body = new ReadableStream<Uint8Array>({ start(controller) { out = controller; }, cancel() { out = null; void handle.stop(); } });
     let handle: TurnHandle;
     try {
-      handle = deps.manager.runStep(grant.taskId, request, { ...deps.options, onTaken: (id) => send({ type: "taken", id }) });
+      handle = deps.manager.runStep(grant.taskId, request, {
+        ...deps.options,
+        // From the client's reader itself: a promise would let later lines overtake it.
+        onStarted: (session) => send({ type: "started", session }),
+        onOutput: (output) => send(outputLine(output)),
+        onTaken: (id) => send({ type: "taken", id }),
+      });
     } catch (err) {
       if (err instanceof ChatRefusal) return c.json({ error: err.message }, 409);
       return c.json({ error: "the step could not be started" }, 500);
     }
     const turnId = randomUUID();
     running.set(turnId, { handle, grant });
-    void handle.started.then((session) => send({ type: "started", session }), () => undefined);
     const watch = setInterval(() => { if (!deps.grants.alive(grant)) void handle.stop("the run of the loop ended"); }, GRANT_CHECK_MS);
     watch.unref?.();
     void handle.done.then((outcome) => {

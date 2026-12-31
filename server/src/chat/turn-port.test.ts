@@ -101,6 +101,23 @@ describe("turn port", () => {
     page();
   });
 
+  it("sends started before the author's lines of the same tick, and no subagent's", async () => {
+    const p = await port();
+    const r = runner(p.env);
+    r.send(p.request);
+    const c = await client(p.h);
+    const say = (text: string, parent: string | null) => c.child.line({ type: "assistant", session_id: c.session, parent_tool_use_id: parent, message: { role: "assistant", content: [{ type: "text", text }] } });
+    c.init();
+    say("from a subagent", "toolu_1");
+    say("from the author", null);
+    c.result();
+    await until(() => c.child.stdin.writableEnded);
+    c.leave();
+    await r.exit;
+    expect(r.lines.map((l) => l.type)).toEqual(["started", "output", "outcome"]);
+    expect(r.lines[1]).toMatchObject({ kind: "text", text: "from the author" });
+  });
+
   it("keeps the order of inputs given before the server named the step", async () => {
     const p = await port();
     const r = runner(p.env);

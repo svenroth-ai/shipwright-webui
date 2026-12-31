@@ -17,6 +17,9 @@ const { SHIPWRIGHT_TURN_URL: url, SHIPWRIGHT_TURN_CHANGE: change, SHIPWRIGHT_TUR
 const inputs = new Set();
 const taken = new Set();
 let session = null;
+/** The ids the request lists; `taken` and `not_taken` name no other. */
+let listed = null;
+const known = (id) => listed === null || listed.has(id);
 let turnId = null;
 let asked = false;
 let over = false;
@@ -38,7 +41,7 @@ function finish(outcome) {
   if (over) return;
   over = true;
   setTimeout(() => {
-    const notTaken = [...inputs].filter((id) => !taken.has(id));
+    const notTaken = [...inputs].filter((id) => !taken.has(id) && known(id));
     const code = outcome.may_still_run ? MAY_STILL_RUN : outcome.ok ? 0 : 1;
     // An outcome nobody received confirms nothing.
     write({ ...outcome, not_taken: notTaken }, (err) => process.exit(err ? MAY_STILL_RUN : code));
@@ -72,6 +75,7 @@ function post(path, body, onResponse) {
 }
 
 function answer(line) {
+  if (over) return; // no line follows the outcome
   let event;
   try {
     event = JSON.parse(line);
@@ -80,7 +84,11 @@ function answer(line) {
   }
   if (event.type === "outcome") return finish(event);
   if (event.type === "started") session = event.session;
-  if (event.type === "taken") taken.add(event.id);
+  if (event.type === "taken") {
+    if (taken.has(event.id)) return;
+    taken.add(event.id);
+    if (!known(event.id)) return;
+  }
   write(event);
 }
 
@@ -133,6 +141,7 @@ function read(line) {
   if (!asked) {
     if (message?.type !== "request") return failed("the first line must be the request");
     asked = true;
+    if (Array.isArray(message.message_ids)) listed = new Set(message.message_ids);
     try {
       return start(message);
     } catch (err) {

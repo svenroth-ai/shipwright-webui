@@ -3,7 +3,7 @@
  */
 import { NO_CWD_LOOKUP } from "../core/sw-python.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
-import type { TurnUsage } from "./turn-wire.js";
+import type { TurnOutput, TurnUsage } from "./turn-wire.js";
 
 /** The first line a text gets when the client would read it as a command; the model sees this line and then the text. */
 export const PLAIN_TEXT_MARK = "The following is plain text, not a slash command:";
@@ -46,4 +46,16 @@ export function usageOf(results: Record<string, unknown>[]): TurnUsage | null {
     cachedInput: sum(each.map((u) => count(u.cache_read_input_tokens))),
     output: sum(each.map((u) => count(u.output_tokens))),
   };
+}
+
+/** The author's own texts and tool names of one line of the client. */
+export function outputs(item: Record<string, unknown>): TurnOutput[] {
+  // A subagent's lines (parent_tool_use_id) are never the author's; the chat drops them too (chat-protocol.ts).
+  if (item.type !== "assistant" || item.parent_tool_use_id) return [];
+  const content = (item.message as { content?: unknown } | undefined)?.content;
+  return (Array.isArray(content) ? content : []).flatMap((b: { type?: unknown; text?: unknown; name?: unknown } | null): TurnOutput[] => {
+    if (b?.type === "text" && typeof b.text === "string" && b.text) return [{ kind: "text", text: b.text }];
+    if (b?.type === "tool_use" && typeof b.name === "string" && b.name) return [{ kind: "tool", name: b.name }];
+    return [];
+  });
 }

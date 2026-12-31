@@ -25,8 +25,8 @@ import { ChatSession } from "./chat-session.js";
 import type { ChatMode } from "./chat-types.js";
 import { swPython } from "../core/sw-python.js";
 import { guarded, processEnder } from "./turn-process.js";
-import { plainText, turnEnv, usageOf } from "./turn-rules.js";
-import type { TurnOutcome, TurnRequest } from "./turn-wire.js";
+import { outputs, plainText, turnEnv, usageOf } from "./turn-rules.js";
+import type { TurnOutcome, TurnOutput, TurnRequest } from "./turn-wire.js";
 
 export interface TurnHandle {
   /** Resolves with the session id once the client has started; rejects when it never does. */
@@ -45,6 +45,10 @@ export interface TurnOptions {
   /** The chat engine's session of the change (chat-manager-step.ts). */
   session?: ChatSession;
   onProcess?(proc: ChatProcess): void;
+  /** The client started the step; called before anything it prints afterwards is reported. */
+  onStarted?(sessionId: string): void;
+  /** A text the author wrote, or a tool it used by name: never an input, a result or the environment. */
+  onOutput?(output: TurnOutput): void;
   /** The client started on the input of this id. */
   onTaken?(id: string): void;
   /** Every line the client printed, as it came (diagnostics). */
@@ -75,6 +79,8 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   let mayStillRun = false;
   const results: Record<string, unknown>[] = [];
   const declined: string[] = [];
+  /** Inputs taken before the step had started; reported after it. */
+  const early: string[] = [];
   /** Inputs written to the client that it has not started on: its message id -> the caller's id. */
   const waiting = new Map<string, string>();
   let lastByte = "\n";
@@ -177,6 +183,10 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
       clearTimeout(followTimer);
       sessionId = expected;
       announce(expected);
+      if (starts === 1) {
+        options.onStarted?.(expected);
+        for (const key of early.splice(0)) options.onTaken?.(key);
+      }
     }
     if (item.type === "result") {
       if (results.length >= starts) return fail("second result");
@@ -188,11 +198,13 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     if (id !== undefined) {
       waiting.delete(taken as string);
       unanswered++;
-      options.onTaken?.(id);
+      if (starts > 0) options.onTaken?.(id);
+      else early.push(id);
     }
 
     const signal = session.feed(session.read(line));
     if (signal) return fail(signal.detail);
+    if (starts > 0) for (const output of outputs(item)) options.onOutput?.(output);
 
     // Nothing waits for a person: whatever reached the session as a pending request is declined here and now.
     // A decided item refuses any later answer (chat-requests.ts pendingOf).
