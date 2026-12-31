@@ -182,3 +182,30 @@ describe("MermaidRenderer — large diagram readability", () => {
     expect(host.className).toContain("max-w-full");
   });
 });
+
+describe("MermaidRenderer — over mermaid's limits", () => {
+  // @covers FR-01.02
+  it("a too long text is not drawn: the reason and the source are shown", async () => {
+    const text = `graph TD; A-->B\n%% ${"x".repeat(50_001)}`;
+    render(<MermaidRenderer text={text} />);
+    expect((await screen.findByTestId("smart-viewer-mermaid-error")).textContent).toContain("longer than 50000 characters");
+    expect(screen.getByTestId("smart-viewer-mermaid-source").textContent).toBe(text);
+    expect(renderSpy).not.toHaveBeenCalled();
+  });
+
+  // @covers FR-01.02
+  it("too many connections: the reason and the source are shown", async () => {
+    renderSpy.mockRejectedValueOnce(new Error("Edge limit exceeded. 500 edges found, but the limit is 500."));
+    render(<MermaidRenderer text="graph TD; A-->B" />);
+    expect((await screen.findByTestId("smart-viewer-mermaid-error")).textContent).toContain("more than 500 connections");
+    expect(screen.getByTestId("smart-viewer-mermaid-source").textContent).toBe("graph TD; A-->B");
+  });
+
+  // @covers FR-01.02
+  it("any other error shows its message and no source, as before", async () => {
+    renderSpy.mockRejectedValueOnce(new Error("Parse error on line 1"));
+    render(<MermaidRenderer text="graph TD; A-->" />);
+    expect((await screen.findByTestId("smart-viewer-mermaid-error")).textContent).toContain("Parse error on line 1");
+    expect(screen.queryByTestId("smart-viewer-mermaid-source")).toBeNull();
+  });
+});
