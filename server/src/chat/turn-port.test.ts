@@ -96,6 +96,20 @@ describe("turn port", () => {
     page();
   });
 
+  it("keeps the order of inputs given before the server named the step", async () => {
+    const p = await port();
+    const r = runner(p.env);
+    r.send(p.request);
+    for (const n of [1, 2, 3]) r.send({ type: "input", id: `m${n}`, payload: `message ${n}` });
+    const c = await client(p.h);
+    c.init();
+    await until(() => c.users().length === 4);
+    expect(c.users().map((u) => (u.message as { content: string }).content)).toEqual(["p", "message 1", "message 2", "message 3"]);
+    r.send({ type: "stop" });
+    await r.exit;
+    expect(r.lines.at(-1)).toMatchObject({ not_taken: ["m1", "m2", "m3"] });
+  });
+
   it("stop ends the client's process", async () => {
     const p = await port();
     const r = runner(p.env);

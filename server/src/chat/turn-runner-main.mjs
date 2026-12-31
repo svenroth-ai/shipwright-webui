@@ -42,6 +42,7 @@ function post(path, body, onResponse) {
   }, onResponse);
   req.on("error", (err) => { if (path === "") failed(`the WebUI server is not reachable: ${err.code ?? err.message}`); });
   req.end(data);
+  return req;
 }
 
 function answer(line) {
@@ -83,14 +84,16 @@ function start(request) {
   });
 }
 
+/** One call at a time, so inputs reach the client in the order given. */
+let calls = Promise.resolve();
+
 function forward(message) {
   if (!turnId) return void early.push(message);
-  const done = (res) => res.resume();
-  if (message.type === "stop") post(`/${turnId}/stop`, {}, done);
-  else post(`/${turnId}/input`, { id: message.id, payload: message.payload }, done);
+  const path = message.type === "stop" ? `/${turnId}/stop` : `/${turnId}/input`;
+  const body = message.type === "stop" ? {} : { id: message.id, payload: message.payload };
+  calls = calls.then(() => new Promise((next) => post(path, body, (res) => res.resume()).on("close", next)));
 }
 
-/** Inputs go one after the other, so they reach the client in the order given. */
 function read(line) {
   if (!line.trim()) return;
   let message;
@@ -102,7 +105,11 @@ function read(line) {
   if (!asked) {
     if (message?.type !== "request") return failed("the first line must be the request");
     asked = true;
-    return start(message);
+    try {
+      return start(message);
+    } catch (err) {
+      return failed(`SHIPWRIGHT_TURN_URL is not usable: ${err.message}`);
+    }
   }
   if (message?.type === "input" && typeof message.id === "string") {
     inputs.add(message.id);
