@@ -20,6 +20,9 @@ export const SW_NO_STEPS = "No steps reported";
 /** The words of the Mission feed, whose place the frame takes. */
 export const SW_EARLIER = "Earlier activity is not shown.";
 export const SW_UNREAD_RECORDS = "Some records of this change could not be read.";
+/** `sw message`'s own refusals, said before it has to say them. */
+export const SW_LOCKED_RUNNING = "A run is working on this change; give the message when it is idle.";
+export const SW_LOCKED_CLOSED = "The change is closed for messages.";
 const MAX_RUNS = 5;
 const MAX_LINES = 200;
 
@@ -28,6 +31,8 @@ export interface SwChatFrame {
   entries: SwInboxEntry[];
   /** The step a run works on now; absent: none is known to. */
   working?: string;
+  /** Why no message can be given now; absent: the field is open and `sw` has the last word. */
+  locked?: string;
 }
 
 interface Line {
@@ -136,5 +141,6 @@ export function swChatFrame(
     ["sw-last-run", stopping ?? (entries.length ? null : swStandingRunFailure(runs, change))],
   ] as const;
   for (const [id, text] of warnings) if (text) items.push(notice(id, "warn", text));
-  return { items, entries, ...(working ? { working: words(working) } : {}) };
+  const locked = change.delivery?.status === "delivered" ? SW_LOCKED_CLOSED : change.run_active === true ? SW_LOCKED_RUNNING : null;
+  return { items, entries, ...(working ? { working: words(working) } : {}), ...(locked ? { locked } : {}) };
 }

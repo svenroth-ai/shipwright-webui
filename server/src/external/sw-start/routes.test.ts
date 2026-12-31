@@ -274,3 +274,58 @@ describe("a start from a finding, and a new change that cannot be read", () => {
     expect(blind.refresh).toHaveBeenCalledWith("/p");
   });
 });
+
+describe("POST .../sw-changes/:changeId/message", () => {
+  const said = "Message recorded for the next author turn";
+  const worktree = "worktree /p/w\nbranch refs/heads/change/a-button\n";
+  const send = (over: { sw?: ReturnType<typeof answer> & { stderr?: string }; listed?: string; hasEntry?: boolean } = {}) => {
+    const spawn = vi.fn<CliChildSpawnFn>(async (command, args) => {
+      if (command === "git") return answer(over.listed ?? worktree);
+      return args.includes("message") ? (over.sw ?? answer(`${said}\n`)) : answer(JSON.stringify(change));
+    });
+    const app = createSwStartRouter({ operatorGuard: (_c, next) => next(),
+      getProjectById: (id) => (id === "p1" ? (project as never) : undefined),
+      spawn, changes: { expire: vi.fn(), replace: vi.fn() }, adder: { add: vi.fn() }, dataDir: "/data", hasEntry: () => over.hasEntry ?? true,
+    });
+    const post = (body: unknown, changeId = "a-button", id = "p1") =>
+      app.request(`/api/external/projects/${id}/sw-changes/${changeId}/message`, { method: "POST", body: JSON.stringify(body) });
+    const sent = () => spawn.mock.calls.filter(([, args]) => args.includes("message"));
+    return { post, sent, spawn };
+  };
+
+  // @covers FR-01.01
+  it("hands the text to sw on standard input, in the change's worktree, never in the command", async () => {
+    const { post, sent } = send();
+    const text = '--mode "x"\nsecond line';
+    const res = await post({ text });
+    expect([res.status, await res.json()]).toEqual([200, { message: said }]);
+    expect(sent()).toHaveLength(1);
+    const [, args, options] = sent()[0];
+    expect(args).toEqual(["-m", "sw", "message", "a-button"]);
+    expect(options).toMatchObject({ cwd: "/p/w", input: text });
+  });
+
+  // @covers FR-01.01
+  it.each([
+    "A run is working on this change; give the message when it is idle",
+    "The change is closed for messages",
+    "Commit pending changes:\nsrc/a.ts\nsrc/b.ts",
+  ])("answers sw's refusal word for word: %s", async (reason) => {
+    const { post } = send({ sw: { code: 2, stdout: "", stderr: `${JSON.stringify({ step: "stop", reason })}\n` } });
+    const res = await post({ text: "hello" });
+    expect([res.status, await res.json()]).toEqual([409, { error: reason }]);
+  });
+
+  // @covers FR-01.01
+  it("runs nothing for another project, a bad id, a missing sw, a body without text or a missing worktree", async () => {
+    const { post, spawn } = send();
+    expect((await post({ text: "a" }, "a-button", "other")).status).toBe(404);
+    expect((await post({ text: "a" }, "-x")).status).toBe(404);
+    expect((await post({})).status).toBe(400);
+    expect((await send({ hasEntry: false }).post({ text: "a" })).status).toBe(409);
+    expect(spawn).not.toHaveBeenCalled();
+    const lost = send({ listed: "" });
+    expect((await lost.post({ text: "a" })).status).toBe(409);
+    expect(lost.sent()).toHaveLength(0);
+  });
+});

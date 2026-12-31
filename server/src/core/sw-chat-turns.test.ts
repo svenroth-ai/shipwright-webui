@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { swTurnItems } from "./sw-chat-turns.js";
+import { SW_MESSAGE_UNAVAILABLE, swTurnItems } from "./sw-chat-turns.js";
 
 const shown = (items: ReturnType<typeof swTurnItems>) => items.map((i) => (i.kind === "tool" ? `tool ${i.name} ${i.target ?? "-"}` : i.text));
 
@@ -33,5 +33,19 @@ describe("the author's entries in the chat frame", () => {
     expect(groups(5)).toEqual([undefined, undefined, "sw-turn-group-1", undefined]);
     expect(groups(6)).toEqual(groups(5));
     expect(ids(6)).toEqual(["sw-turn-earlier", "sw-turn-step-first", "sw-turn-6", "sw-turn-7", "sw-turn-8"]);
+  });
+});
+
+describe("a message of the operator in the chat frame", () => {
+  // @covers FR-01.01
+  it("is his own row, or one sentence when its text is not on this machine", () => {
+    const items = swTurnItems({ error: null, entries: [
+      { number: 1, step: "plan", kind: "operator_message", text: "Make it blue" },
+      { number: 2, step: "plan", kind: "operator_message" },
+    ] }, "Earlier gone");
+    expect(items.slice(1)).toEqual([
+      { kind: "user", id: "sw-turn-1", text: "Make it blue", ts: 0 },
+      { kind: "notice", id: "sw-turn-2", level: "info", text: SW_MESSAGE_UNAVAILABLE },
+    ]);
   });
 });

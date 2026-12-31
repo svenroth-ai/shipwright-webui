@@ -23,6 +23,8 @@ export const SW_TURNS_DROPPED_MS = 10 * 60_000;
 const PAUSE_MS = 2_000;
 const MAX_CHANGES = 50;
 const MAX_TEXT = 8 * 1024;
+/** `sw message` takes no more, so a message of the operator is never cut here. */
+const MAX_OPERATOR_TEXT = 64 * 1024;
 const MAX_REASON = 300;
 /** How an `sw` without the command answers: argparse's exit code and sentence. */
 const UNKNOWN_COMMAND = /argument action: invalid choice: 'turn-output'/;
@@ -30,8 +32,9 @@ const UNKNOWN_COMMAND = /argument action: invalid choice: 'turn-output'/;
 export interface SwTurnEntry {
   number: number;
   step: string;
-  kind: "message" | "tool" | "other";
-  /** A message's text. */
+  /** "operator_message": the operator's own, handed to the author's turn. */
+  kind: "message" | "operator_message" | "tool" | "other";
+  /** A message's text; absent for an operator message whose text is not on this machine. */
   text?: string;
   /** A tool's name, and what it was run on where `sw` says it. */
   tool?: string;
@@ -74,7 +77,10 @@ export function parseSwTurns(stdout: string, after: number): SwTurnEntry[] {
     const text = typeof raw.text === "string" ? raw.text.slice(0, MAX_TEXT) : undefined;
     const tool = word(raw.tool);
     const cut = raw.truncated === true ? { truncated: true } : {};
-    if (raw.kind === "message" && text) entries.push({ number, step, kind: "message", text, ...cut });
+    if (raw.kind === "operator_message") {
+      const own = raw.available === true && typeof raw.text === "string" ? { text: raw.text.slice(0, MAX_OPERATOR_TEXT) } : {};
+      entries.push({ number, step, kind: "operator_message", ...own });
+    } else if (raw.kind === "message" && text) entries.push({ number, step, kind: "message", text, ...cut });
     else if (raw.kind === "tool" && tool) entries.push({ number, step, kind: "tool", tool, target: word(raw.target), ...cut });
     else entries.push({ number, step, kind: "other" }); // kept for its number only: a missing one is a gap
   }

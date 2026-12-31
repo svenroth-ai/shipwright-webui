@@ -1,5 +1,6 @@
 /*
- * sw-chat-turns.ts — the author's kept entries as chat items: a message as a reply, a tool as a step.
+ * sw-chat-turns.ts — the author's kept entries as chat items: a message as a reply, a tool as a step,
+ * a message of the operator as the operator's own.
  * They stand in ONE block after the step lines, in their own order, each group under its step's name:
  * an entry names its step but no run, so placing it under one of several lines of that step could be wrong.
  */
@@ -8,9 +9,11 @@ import type { ChatItem } from "../chat/chat-types.js";
 import type { SwTurns } from "./sw-turns.js";
 
 export type SwChatItem =
-  | Extract<ChatItem, { kind: "notice" | "assistant_text" }>
+  | Extract<ChatItem, { kind: "notice" | "assistant_text" | "user" }>
   /** `target`: the frame puts it where the chat shows a tool's file or command. `groupKey`: names a group of steps. */
   | (Extract<ChatItem, { kind: "tool" }> & { target?: string; groupKey?: string });
+
+export const SW_MESSAGE_UNAVAILABLE = "A message of yours was given here; its text is not on this machine.";
 
 /** A step's name as the step lines write it: "Implement:". */
 export const swStepName = (step: string): string => `${step.charAt(0).toUpperCase()}${step.slice(1)}:`;
@@ -35,7 +38,12 @@ export function swTurnItems({ entries, error }: SwTurns, earlier: string): SwCha
       step = entry.step;
       items.push({ kind: "notice", id: first ? "sw-turn-step-first" : `sw-turn-step-${entry.number}`, level: "info", text: swStepName(step) });
     }
-    if (entry.kind === "message") {
+    if (entry.kind === "operator_message") {
+      const id = `sw-turn-${entry.number}`;
+      items.push(entry.text === undefined
+        ? { kind: "notice", id, level: "info", text: SW_MESSAGE_UNAVAILABLE }
+        : { kind: "user", id, text: entry.text, ts: 0 });
+    } else if (entry.kind === "message") {
       items.push({ kind: "assistant_text", id: `sw-turn-${entry.number}`, text: entry.text!, done: true, ...(entry.truncated ? { truncated: true } : {}) });
     } else {
       const first = items.at(-1)?.kind !== "tool";

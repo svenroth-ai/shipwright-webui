@@ -196,3 +196,18 @@ describe("the author's last turns of a 2.0 change", () => {
     expect([held[0]!.number, held[0]!.group, held.at(-1)!.group]).toEqual([6, 1, 1]);
   });
 });
+
+describe("the operator's messages in the turn output", () => {
+  // @covers FR-01.01
+  it("keeps the text whole, and says nothing where it is not on this machine", () => {
+    const long = "x".repeat(20_000);
+    const read = parseSwTurns(JSON.stringify({ entries: [
+      { number: 1, step: "plan", kind: "operator_message", available: true, text: long },
+      { number: 2, step: "plan", kind: "operator_message", available: false },
+    ] }), 0);
+    expect(read).toEqual([
+      { number: 1, step: "plan", kind: "operator_message", text: long },
+      { number: 2, step: "plan", kind: "operator_message" },
+    ]);
+  });
+});

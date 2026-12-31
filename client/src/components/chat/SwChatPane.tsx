@@ -1,9 +1,10 @@
 /*
  * SwChatPane — the chat frame of a Shipwright 2.0 change: one line per step, what
  * the author said and ran in its last turns (the chat's own reply and step rows),
- * then the open question, confirmation and stop as the chat's own cards. No session
- * stands behind it, so it has no message field. Answering goes the Inbox's way
- * (`useSwDecision`); "Stop run" and "Resume" stay in the header.
+ * then the open question, confirmation and stop as the chat's own cards, and the
+ * chat's own message field (SwComposer.tsx). No session stands behind it.
+ * Answering goes the Inbox's way (`useSwDecision`); "Stop run" and "Resume" stay
+ * in the header.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef } from "react";
@@ -23,6 +24,7 @@ import { ChatNoDiagramsContext } from "../external/chatMarkdown";
 import { ChatFeed } from "./ChatFeed";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { useImagePreviews } from "./chatImages";
+import { SwComposer } from "./SwComposer";
 
 const POLL_MS = 3_000;
 
@@ -64,6 +66,7 @@ export function SwChatPane({ taskId, active, appearance }: Props) {
             onAnswer={() => undefined}
             onPlan={() => undefined}
           />
+          <SwComposer taskId={taskId} client={client} locked={data.locked} active={active} previews={previews} />
         </ChatNoDiagramsContext.Provider>
       )}
     </ConversationSurface>

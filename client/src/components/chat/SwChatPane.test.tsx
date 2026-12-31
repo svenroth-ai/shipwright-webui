@@ -2,6 +2,9 @@
  * The chat frame of a Shipwright 2.0 change: step lines, the question and the
  * confirmation as the chat's cards, answered the Inbox's way. Invented changes only.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -41,11 +44,10 @@ function show(frame: SwChatFrame, runtime = "codex") {
 }
 
 describe("the chat frame of a 2.0 change", () => {
-  it("shows the step lines, asks in the client's name and sends the answer the Inbox's way, with no message field", async () => {
+  it("shows the step lines, asks in the client's name and sends the answer the Inbox's way", async () => {
     const posts = show({ items: [line], entries: [entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } })] });
     expect(await screen.findByText("Plan: Write the plan")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId("chat-question-card")).toHaveTextContent("Codex asks"));
-    expect(screen.queryByRole("textbox", { name: /message/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-tool-access")).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-permission-card")).not.toBeInTheDocument();
     fireEvent.change(screen.getByTestId("inbox-sw-answer-input-swq:p:stop:one"), { target: { value: "Blue" } });
@@ -147,5 +149,76 @@ describe("the chat frame of a 2.0 change", () => {
     expect(await screen.findByTestId("sw-chat-stop")).toHaveTextContent(/^Stopped: Test failed$/);
     expect(screen.queryByTestId("chat-question-card")).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-plan-card")).not.toBeInTheDocument();
+  });
+});
+
+describe("the message field of a 2.0 change", () => {
+  const said = "Message recorded for the next author turn";
+  const answering = (status: number, body: object) => {
+    const spy = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(body), { status }));
+    vi.stubGlobal("fetch", spy);
+    return () => spy.mock.calls.filter(([url]) => url.endsWith("/message"));
+  };
+  const type = async (text: string) => {
+    const field = await screen.findByTestId("chat-input");
+    fireEvent.change(field, { target: { value: text } });
+    return field;
+  };
+
+  // @covers FR-01.01
+  it("is the chat's own composer without slash list, pictures, model or mode menu, Stop or a model label", async () => {
+    show({ items: [line], entries: [] });
+    const field = await type("/");
+    expect(screen.getByTestId("chat-composer")).toContainElement(field);
+    expect(field).toHaveAttribute("placeholder", "Message Codex");
+    for (const id of ["chat-attach", "chat-file-input", "chat-chip-model", "chat-chip-mode", "chat-stop", "env-rc-switch", "task-view-switch"]) {
+      expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    // The model label is the composer's; chat.css hides it inside this wrapper.
+    expect(screen.getByLabelText("Assistant model").closest(".sw-composer")).not.toBeNull();
+    expect(readFileSync(path.resolve("src/styles/chat.css"), "utf-8")).toContain(".sw-composer .chat-pill { display: none; }");
+  });
+
+  // @covers FR-01.01
+  it("sends to the change's message route, empties the field and shows sw's sentence", async () => {
+    show({ items: [line], entries: [] });
+    await screen.findByTestId("chat-input");
+    const posts = answering(200, { message: said });
+    const field = await type("Make it blue");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(await screen.findByTestId("sw-chat-said")).toHaveTextContent(said);
+    expect(field).toHaveValue("");
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0][0]).toBe("/api/external/projects/p/sw-changes/one/message");
+    expect(JSON.parse(String(posts()[0][1]?.body))).toEqual({ text: "Make it blue" });
+  });
+
+  // @covers FR-01.01
+  it("keeps the text and shows the refusal word for word", async () => {
+    show({ items: [line], entries: [] });
+    await screen.findByTestId("chat-input");
+    const refusal = "A run is working on this change; give the message when it is idle";
+    answering(409, { error: refusal });
+    const field = await type("Make it blue");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(refusal);
+    expect(field).toHaveValue("Make it blue");
+  });
+
+  // @covers FR-01.01
+  it("is disabled with the reason while a run works", async () => {
+    show({ items: [line], entries: [], locked: "A run is working on this change; give the message when it is idle." });
+    expect(await screen.findByTestId("chat-input")).toBeDisabled();
+    expect(screen.getByTestId("chat-send")).toBeDisabled();
+    expect(screen.getByTestId("sw-chat-locked")).toHaveTextContent("A run is working on this change");
+  });
+
+  // @covers FR-01.01
+  it("shows his delivered message as his own bubble", async () => {
+    show({ items: [{ kind: "user", id: "sw-turn-1", text: "Make it blue", ts: 0 }], entries: [] });
+    const row = await screen.findByTestId("chat-user");
+    expect(row.querySelector(".chat-bubble")).toHaveTextContent(/^Make it blue$/);
+    expect(row.querySelector("button")).toBeNull();
   });
 });

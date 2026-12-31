@@ -6,9 +6,10 @@
  * With `draftTaskId` the change is a saved draft, which goes once it exists.
  * POST .../sw-changes/preview gives the command as text; it runs nothing.
  * POST .../sw-changes/:changeId/continue is "Resume" on its task page,
- * POST .../sw-changes/:changeId/stop its "Stop run".
+ * POST .../sw-changes/:changeId/stop its "Stop run",
+ * POST .../sw-changes/:changeId/message the message field of its chat.
  * "Start campaign" is registered here too (campaign-start.ts).
- * Start, continue and stop sit behind the operator-route guard and are refused when no
+ * Start, continue, stop and message sit behind the operator-route guard and are refused when no
  * guard is wired.
  */
 import { Hono, type Context, type MiddlewareHandler } from "hono";
@@ -19,6 +20,7 @@ import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
 import { getSharedSwBoardStore, readSwBoardFields, swBoardFieldsRefusal, type SwBoardStore } from "../../core/sw-board-store.js";
 import { sharedSwFindingLinks, SW_FINDING_ID_RE, type SwFindingLinks } from "../../core/sw-finding-links.js";
 import { sharedSwStopRequests, stopSwRun, SwNotStopped } from "../../core/sw-stop.js";
+import { sendSwMessage } from "../../core/sw-message.js";
 import { swRunFolder, swNewestRun } from "../../core/sw-last-run.js";
 import { isSwDraft } from "../../core/sw-draft.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
@@ -194,6 +196,24 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     } finally {
       running.delete(key);
     }
+  });
+
+  // No `busy` entry: `sw` holds its own lock and words what it refuses.
+  app.post("/api/external/projects/:id/sw-changes/:changeId/message", guard, async (c) => {
+    const found = named(c);
+    if ("refused" in found) return found.refused;
+    const { project, changeId } = found;
+    const body = (await c.req.json().catch(() => null)) as { text?: unknown } | null;
+    if (typeof body?.text !== "string") return c.json({ error: "The message must not be empty or blank" }, 400);
+    let message: string;
+    try {
+      message = await sendSwMessage(project.path, changeId, body.text, deps.spawn);
+    } catch (err) {
+      return c.json({ error: swReasonOf(err) }, 409);
+    }
+    // Not awaited: the answer does not wait for a status read.
+    void readAgain(project.path, changeId).catch(() => undefined);
+    return c.json({ message });
   });
   return app;
 }

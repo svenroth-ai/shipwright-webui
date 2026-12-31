@@ -1,0 +1,1 @@
+The chat of a Shipwright 2.0 change now has the chat message field (with dictation): a message is given to the author through `sw message`, a refusal is shown in Shipwright's own words, delivered messages appear as your own bubble, and the field is disabled with the reason while a run works.
