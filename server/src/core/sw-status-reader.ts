@@ -112,6 +112,11 @@ export interface SwStatusFreshness {
   kept(projectPath: string): boolean;
 }
 
+export interface SwStatusListener {
+  /** Told after each good read of a project. */
+  onRead(listener: (projectPath: string, status: SwStatus) => void): void;
+}
+
 export interface SwStatusRefresher {
   /** Reads again now, whatever the pause says (e.g. after a write through `sw`); resolves when that read finished. */
   refresh(projectPath: string): Promise<void>;
@@ -142,7 +147,8 @@ export interface SwStatusPrimer {
  */
 export function createSwStatusReader(
   opts: { run?: SwRun; now?: () => number; pauseMs?: number; store?: SwKeptStore } = {},
-): SwStatusReader & SwStatusPrimer & SwStatusRefresher & SwStatusFreshness & SwStatusAdder {
+): SwStatusReader & SwStatusPrimer & SwStatusRefresher & SwStatusFreshness & SwStatusAdder & SwStatusListener {
+  const listeners: Array<(projectPath: string, status: SwStatus) => void> = [];
   const run = opts.run ?? ((cwd: string) => runSwStatus(cwd));
   const now = opts.now ?? Date.now;
   const pauseMs = opts.pauseMs ?? SW_STATUS_PAUSE_MS;
@@ -222,6 +228,7 @@ export function createSwStatusReader(
       // After the bookkeeping, so a slow disk neither lengthens `took` nor the pause; still in the queue, so
       // two saves of one project keep their order.
       if (current.forgotten || current.error || !current.status || !current.readAt) return;
+      for (const listener of listeners) listener(projectPath, current.status);
       await opts.store?.save(projectPath, SW_STATUS_KEPT_AS, JSON.stringify(current.status), current.readAt);
       // Forgotten while it was written.
       if (current.forgotten) await opts.store?.remove(projectPath);
@@ -254,6 +261,9 @@ export function createSwStatusReader(
       const current = entryFor(projectPath);
       current.wanted = wanted;
       if (!current.running) schedule(projectPath, current);
+    },
+    onRead(listener) {
+      listeners.push(listener);
     },
     kept(projectPath) {
       const current = entryFor(projectPath);

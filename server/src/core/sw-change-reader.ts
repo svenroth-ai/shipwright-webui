@@ -80,6 +80,8 @@ export interface SwChangeReader {
   peek(projectPath: string, changeId: string): SwChangeDetail | null;
   /** Served unconfirmed: kept from before the start, or older than a read that failed. */
   kept(projectPath: string, changeId: string): boolean;
+  /** Drops what is kept of every other change of the project: it is delivered or gone. */
+  keepOnly(projectPath: string, changeIds: ReadonlySet<string>): void;
   /** The project was removed or set back to 1.0: nothing of it stays. */
   forget(projectPath: string): void;
 }
@@ -122,6 +124,11 @@ export function createSwChangeReader(
   const keep = async (projectPath: string, changeId: string, entry: Entry): Promise<void> => {
     const key = `${projectPath}\n${changeId}`;
     if (!opts.store || entries.get(key) !== entry || !entry.change) return;
+    // A delivered change asks nothing any more.
+    if (entry.change.delivery?.status === "delivered") {
+      await opts.store.prune(projectPath, (args) => args[1] === changeId);
+      return;
+    }
     await opts.store.save(projectPath, keptAs(changeId), JSON.stringify(entry.change), new Date(now()).toISOString());
     outdated.delete(key);
     // Forgotten while it was written.
@@ -185,6 +192,9 @@ export function createSwChangeReader(
     kept(projectPath, changeId) {
       const entry = entries.get(`${projectPath}\n${changeId}`);
       return Boolean(entry?.change && (entry.fromDisk || entry.error));
+    },
+    keepOnly(projectPath, changeIds) {
+      void opts.store?.prune(projectPath, (args) => !changeIds.has(args[1]));
     },
     forget(projectPath) {
       for (const key of [...entries.keys()]) if (key.startsWith(`${projectPath}\n`)) entries.delete(key);

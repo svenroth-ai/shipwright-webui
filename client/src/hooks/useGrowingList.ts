@@ -25,5 +25,6 @@ export function useGrowingList(
     watch.observe(end.current);
     return () => watch.disconnect();
   }, [more, shown, step, root, end]);
-  return supported ? shown : total;
+  // A list that does not mount in steps is whole, however it grows after the first render.
+  return supported && Number.isFinite(step) ? shown : total;
 }

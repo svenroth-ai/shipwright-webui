@@ -24,11 +24,13 @@ describe("Done column with many cards", () => {
       disconnect() {}
     });
     const tasks = [...Array.from({ length: 75 }, (_, n) => task(n, "done")), ...Array.from({ length: 40 }, (_, n) => task(n, "backlog"))];
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter><TaskBoardColumns tasks={tasks} /></MemoryRouter>
-      </QueryClientProvider>,
+    const client = new QueryClient();
+    const board = (shownTasks: ExternalTask[]) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter><TaskBoardColumns tasks={shownTasks} /></MemoryRouter>
+      </QueryClientProvider>
     );
+    const { rerender } = render(board(tasks));
     const done = () => within(screen.getByTestId("column-done"));
     expect(done().getAllByTestId("card")).toHaveLength(30);
     expect(done().getByText("75")).toBeTruthy();
@@ -39,5 +41,8 @@ describe("Done column with many cards", () => {
     reach();
     expect(done().getAllByTestId("card")).toHaveLength(75);
     expect(done().queryByTestId("board-column-more")).toBeNull();
+    // A column that does not mount in steps stays whole when it grows.
+    rerender(board([...tasks, ...Array.from({ length: 5 }, (_, n) => task(100 + n, "backlog"))]));
+    expect(within(screen.getByTestId("column-draft")).getAllByTestId("card")).toHaveLength(45);
   });
 });

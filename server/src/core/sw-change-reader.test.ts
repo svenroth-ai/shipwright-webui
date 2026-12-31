@@ -88,3 +88,20 @@ describe("the change kept across restarts", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 });
+
+// @covers FR-01.01
+describe("what is kept of a change that is gone", () => {
+  it("is dropped, and a delivered change is not kept", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "sw-kept-changes-"));
+    const store = createSwKeptStore(dir);
+    const args = (id: string) => ["status", id, "--json"];
+    const reader = createSwChangeReader({ run: async (_cwd, id) => JSON.stringify({ schema_version: 1, id, ...(id === "done" ? { delivery: { status: "delivered" } } : {}) }), store });
+    reader.read("/p", "one");
+    reader.read("/p", "done");
+    await vi.waitFor(() => expect(store.load("/p", args("one"))).not.toBeNull());
+    expect(store.load("/p", args("done"))).toBeNull();
+    reader.keepOnly("/p", new Set(["other"]));
+    await vi.waitFor(() => expect(store.load("/p", args("one"))).toBeNull());
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

@@ -7,7 +7,7 @@
  * moves through its menu.
  */
 import { Filter } from "lucide-react";
-import { useMemo, useRef, useState, type ComponentProps } from "react";
+import { useMemo, useRef, useState, type ComponentProps, type RefObject } from "react";
 
 import { useGrowingList } from "../../hooks/useGrowingList";
 import type { ExternalTask } from "../../lib/externalApi";
@@ -45,8 +45,7 @@ type Props = ComponentProps<typeof TaskBoardBody> & {
 const DONE_STEP = 30;
 
 /** The column's cards, mounted as they are scrolled to (Done grows without end). */
-function PhoneCards({ tasks, step }: { tasks: ExternalTask[]; step: number }) {
-  const scroller = useRef<HTMLDivElement>(null);
+function PhoneCards({ tasks, step, scroller }: { tasks: ExternalTask[]; step: number; scroller: RefObject<HTMLElement | null> }) {
   const end = useRef<HTMLDivElement>(null);
   const shown = useGrowingList(tasks.length, step, scroller, end);
   return (
@@ -62,6 +61,7 @@ function PhoneCards({ tasks, step }: { tasks: ExternalTask[]; step: number }) {
 export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
   const [column, setColumnState] = useState<BoardColumn>(readColumn);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const pane = useRef<HTMLElement>(null);
   const assignments = body.assignments ?? [];
   const columns = useMemo(() => groupByColumn(body.filteredTasks), [body.filteredTasks]);
   const lanes = useBoardLanePrefs();
@@ -150,6 +150,7 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
 
       {showColumn ? (
         <section
+          ref={pane}
           className="phone-board-pane density-surface"
           aria-label={LABEL[column]}
           data-testid="phone-board-pane"
@@ -161,7 +162,7 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
             <div className="phone-board-none">{narrowed ? "No tasks match" : "Nothing here yet"}</div>
           )}
           {assignments.filter(work=>assignmentColumn(work)===column).map(work=><AssistantAssignmentCard key={work.id} work={work}/>)}
-          <PhoneCards key={column} tasks={columns[column]} step={column === "done" ? DONE_STEP : columns[column].length} />
+          <PhoneCards key={column} tasks={columns[column]} step={column === "done" ? DONE_STEP : Number.POSITIVE_INFINITY} scroller={pane} />
         </section>
       ) : ready ? (
         <PhoneTaskList assignments={assignments} tasks={body.filteredTasks} labels={LABEL} sort={sort} />

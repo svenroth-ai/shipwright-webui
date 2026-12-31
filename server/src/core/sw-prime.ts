@@ -47,6 +47,11 @@ export function primeSwStatus(
 /** Once at server start. */
 export function startSw(projects: SwPrimeProjects): void {
   void removeOldSwStatusFolder();
+  // What is kept of a single change goes when the project's status no longer asks anything of it.
+  getSharedSwStatusReader().onRead((projectPath, status) => {
+    const open = status.changes.filter((c) => c.delivery?.status !== "delivered").map((c) => c.id);
+    getSharedSwChangeReader().keepOnly(projectPath, new Set(open));
+  });
   primeAllSwStatus(projects);
 }
 

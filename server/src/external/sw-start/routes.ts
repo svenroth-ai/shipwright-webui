@@ -47,7 +47,7 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
   const app = new Hono();
   const running = deps.busy ?? swBusy;
   const stops = deps.stops ?? sharedSwStopRequests;
-  const { readChange, show, readAgain, continueChange, refusedNow, continueLater } = createSwContinue(deps);
+  const { readChange, show, readAgain, continueChange, refusedNow, continueLater, forgetFailure } = createSwContinue(deps);
   const guard: MiddlewareHandler = async (c, next) =>
     deps.operatorGuard ? deps.operatorGuard(c, next) : c.json({ error: "operator_route_unavailable" }, 503);
 
@@ -169,9 +169,11 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
       }
       if (now) {
         later = true;
-        void continueLater(project, changeId, question, now.standing).finally(() => running.delete(key));
+        void continueLater(project, changeId, question).finally(() => running.delete(key));
         return c.json({ changeId });
       }
+      // A new attempt: what the last one said is over.
+      forgetFailure(project.id, changeId);
       const { error, outcomeUnknown } = await continueChange(project, changeId, { question });
       return error ? c.json({ error, ...(outcomeUnknown ? { outcomeUnknown } : {}) }, 409) : c.json({ changeId });
     } finally {

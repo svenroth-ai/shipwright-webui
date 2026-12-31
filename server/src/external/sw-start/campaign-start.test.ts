@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { swCampaigns } from "../../core/sw-board.js";
 import { swCampaignLastRun, swCampaignRun, swCampaignStartRefusal, swDefaultClient } from "../../core/sw-campaign.js";
 import type { SwCampaign } from "../../core/sw-status-types.js";
+import { swLateNote } from "../../core/sw-late-failures.js";
 import { SW_CAMPAIGN_CHANGED } from "./campaign-start.js";
 import { createSwStartRouter } from "./routes.js";
 
@@ -99,8 +100,12 @@ describe("Start campaign of a 2.0 project", () => {
     const { post } = setup(campaign(), { dataDir, error: "python was not found" });
     expect((await post()).status).toBe(200);
     const runs = path.join(dataDir, "sw-campaign-runs", "p1", "first");
-    await vi.waitFor(() => expect(swCampaignLastRun(runs)?.ended?.error).toBe("python was not found"));
-    expect(swCampaignRun(campaign(), "claude", { last: swCampaignLastRun(runs), readAt: READ_AT }).swNote).toBe("The last run stopped: python was not found");
+    await vi.waitFor(() => expect(swLateNote(runs)).toBe("python was not found"));
+    // No run is made up for it.
+    expect(swCampaignLastRun(runs)).toBeNull();
+    expect(swCampaignRun(campaign(), "claude", { readAt: READ_AT, late: swLateNote(runs) }).swNote).toBe("python was not found");
+    // A member that moved since ends it.
+    expect(swLateNote(runs, [Date.now() + 1_000])).toBeNull();
     rmSync(dataDir, { recursive: true, force: true });
   });
 
@@ -119,7 +124,7 @@ describe("Start campaign of a 2.0 project", () => {
     const { post, startRun } = setup(campaign(), { dataDir });
     startRun.mockRejectedValueOnce(new Error("invented"));
     expect((await post()).status).toBe(200);
-    await vi.waitFor(() => expect(swCampaignLastRun(path.join(dataDir, "sw-campaign-runs", "p1", "first"))?.ended?.error).toBe("invented"));
+    await vi.waitFor(() => expect(swLateNote(path.join(dataDir, "sw-campaign-runs", "p1", "first"))).toBe("invented"));
     expect((await post()).status).toBe(200);
     rmSync(dataDir, { recursive: true, force: true });
   });
@@ -181,7 +186,8 @@ describe("what the campaign view carries", () => {
     expect(run({}, "invented")).toEqual(note);
     expect(run({}, "invented", [Date.parse("2026-12-01T00:00:00Z")])).toEqual(note);
     expect(run({}, "invented", [Date.parse("2026-12-03T00:00:00Z")])).toEqual({ swStartable: true, swClient: "claude" });
-    expect(run({}, "Campaign first is already running")).toEqual({ swStartable: true, swClient: "claude" });
+    // The click answers before `sw` can say it.
+    expect(run({}, "Campaign first is already running").swNote).toBe("The last run stopped: Campaign first is already running");
   });
 
   it("counts a delivery as movement, also when the merge came after the last activity", () => {

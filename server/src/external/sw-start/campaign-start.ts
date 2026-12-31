@@ -21,7 +21,12 @@ import {
   swCampaignStartRefusal,
   swDefaultClient,
 } from "../../core/sw-campaign.js";
-import { swRecordRunFailure } from "../../core/sw-late-failures.js";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+import { swForgetFailure, swRememberFailure } from "../../core/sw-late-failures.js";
+import { swNewestRun } from "../../core/sw-last-run.js";
+import { SW_RUN_EXIT } from "../../core/sw-runner.js";
 import { getSharedSwStatusReader, type SwStatusReader, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import type { SwStartDeps } from "../../core/sw-start.js";
 import type { GlobalSettings } from "../../types/settings.js";
@@ -70,13 +75,15 @@ export function registerSwCampaignStart(app: Hono, guard: MiddlewareHandler, run
       const runs = swCampaignRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, campaignId);
       if (swCampaignStarting(swCampaignLastRun(runs), readAt)) return c.json({ error: `Campaign ${campaignId} is already running` }, 409);
       // Answered at once. The run folder is made before the first wait, so the campaign shows as starting.
-      const since = Date.now();
+      swForgetFailure(runs);
       const path = project.path;
       later = true;
       void runSwCampaign(path, runs, campaignId, client, deps)
         .catch((err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }))
         .then(({ error }) => {
-          if (error) swRecordRunFailure(runs, since, error);
+          // A run that ended says why itself; a start that did not get that far is kept beside the runs.
+          const newest = swNewestRun(runs);
+          if (error && !(newest && existsSync(join(runs, newest, SW_RUN_EXIT)))) swRememberFailure(runs, error);
           void reader.refresh(path).catch(() => {});
         })
         .catch(() => {})

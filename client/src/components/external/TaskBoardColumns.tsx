@@ -126,7 +126,7 @@ function DroppableColumn({ meta, items, assignments }: DroppableColumnProps) {
   // Done grows without end: its cards are mounted as they are scrolled to. The count stays the whole.
   const scroller = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
-  const shown = useGrowingList(items.length, meta.col === "done" ? DONE_STEP : items.length, scroller, end);
+  const shown = useGrowingList(items.length, meta.col === "done" ? DONE_STEP : Number.POSITIVE_INFINITY, scroller, end);
   return (
     <div
       ref={setNodeRef}

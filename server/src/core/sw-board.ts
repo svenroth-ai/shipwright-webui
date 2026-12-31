@@ -12,6 +12,8 @@
  *   a check blocks            -> idle, task state "blocked" (a fix a run works on is not blocked)
  */
 
+import { getConfig } from "../config.js";
+import { swLateCardNotes } from "./sw-late-failures.js";
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import type { Campaign, CampaignStep, CampaignStepStatus } from "./campaign-types.js";
 import { swApprovalWait } from "./sw-approval.js";
@@ -169,6 +171,7 @@ export function swTaskCards(
   project: SwProject,
   snapshot: SwSnapshot,
   board: Pick<SwBoardStore, "load"> = getSharedSwBoardStore(),
+  dataDir: string = getConfig().registryDir,
 ): SwTaskCard[] {
   const notices: SwTaskCard[] = [];
   if (snapshot.error) {
@@ -185,7 +188,8 @@ export function swTaskCards(
     if (campaign.reason) notices.push(noticeCard(project, `campaign:${campaign.id}`, campaign.reason, true));
   }
   const kept = board.load(project.path);
-  const cards = [...notices, ...status.changes.map((change) => ({ ...changeCard(project, change), ...kept[change.id] }))];
+  const failed = swLateCardNotes(dataDir, project.id);
+  const cards = [...notices, ...status.changes.map((change: ExportedChange) => ({ ...changeCard(project, change), ...kept[change.id], ...failed(change) }))];
   const { readAt } = snapshot;
   return readAt ? cards.map((c) => ({ ...c, statusReadAt: readAt })) : cards;
 }
@@ -225,6 +229,8 @@ function memberFacts(
 export interface SwCampaignRuns {
   client: SwClient;
   last: (campaignId: string) => SwCampaignLastRun | null;
+  /** Why an early-answered start did not work, unless a member moved since. */
+  late?: (campaignId: string, activity: Array<number | undefined>) => string | null;
 }
 
 function campaignView(
@@ -251,6 +257,7 @@ function campaignView(
   const done = steps.filter((s) => s.status === "complete").length;
   const startable = campaign.changes.find((m) => m.state === "can start now")?.id;
   const next = steps.find((s) => s.id === startable);
+  const activity = campaign.changes.map((member) => movedMs(changes.get(member.id)));
   return {
     slug: campaign.id,
     intent: "",
@@ -263,11 +270,7 @@ function campaignView(
     total: steps.length,
     nextPending: next ? { id: next.id, specPath: null } : null,
     readOnly: true,
-    ...swCampaignRun(campaign, runs.client, {
-      last: runs.last(campaign.id),
-      readAt,
-      activity: campaign.changes.map((member) => movedMs(changes.get(member.id))),
-    }),
+    ...swCampaignRun(campaign, runs.client, { last: runs.last(campaign.id), readAt, activity, late: runs.late?.(campaign.id, activity) }),
   };
 }
 
