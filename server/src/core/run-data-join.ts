@@ -17,7 +17,7 @@
  *     here — that stays with `compliance-reader.ts`; this file adds the trend.
  */
 
-import { readAssembledEventLog } from "./event-log-files.js";
+import { eventLogFingerprint, readAssembledEventLog } from "./event-log-files.js";
 import { recordsFromLines } from "./jsonl-records.js";
 import { deriveTestsGate } from "./tests-gate.js";
 import {
@@ -266,10 +266,19 @@ export function readRunData(
   projectRoot: string,
   opts: ReadRunDataOptions = {},
 ): RunDataBundle {
+  // Assembling a long log takes the server's only thread for a tenth of a second, and every
+  // page asks: the answer is kept while no file of the log has moved (stamped BEFORE the read).
+  const stamp = opts.runId ? null : eventLogFingerprint(projectRoot);
+  const last = stamp === null ? undefined : bundles.get(projectRoot);
+  if (last && last.stamp === stamp) return last.bundle;
   const log = readAssembledEventLog(projectRoot);
   if (!log || log.absent) return emptyBundle();
-  return projectRunData(log.effectiveLines, opts);
+  const bundle = projectRunData(log.effectiveLines, opts);
+  if (stamp !== null) bundles.set(projectRoot, { stamp, bundle });
+  return bundle;
 }
+
+const bundles = new Map<string, { stamp: string; bundle: RunDataBundle }>();
 
 /**
  * Detail helper: the single run joined for `runId`, or `null` when no

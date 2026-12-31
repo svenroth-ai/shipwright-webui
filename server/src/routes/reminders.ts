@@ -31,6 +31,7 @@ import {
   type ReminderDueResult,
   type ReminderWriteResult,
 } from "../core/reminder-cli-runner.js";
+import { createReminderDueKept } from "../core/reminder-due-kept.js";
 import { comparableStoreKey, createReminderDueCache, SWEEP_EVERY_MS } from "../core/reminder-due-cache.js";
 import type { ReminderDueItem } from "../core/reminder-contract.js";
 import { parseAddBody, parseReminderId, parseSnoozeBody } from "../core/reminder-validation.js";
@@ -53,6 +54,8 @@ export interface ReminderRoutesDeps {
   runReminderWrite?: typeof runReminderWrite;
   /** Applied to each cached answer on its way out (the 2.0 triage filter): never cached itself. */
   viewDue?: (read: (projectPath: string) => Promise<ReminderDueResult>) => (projectPath: string) => Promise<ReminderDueResult>;
+  /** Where the last good answers are kept between restarts. */
+  keptFile?: string;
   /** Production only: read every project at start and keep the answers current while nobody asks. */
   keepWarm?: boolean;
 }
@@ -68,7 +71,7 @@ function dueResponse(result: ReminderDueResult): { status: 200 | 502 | 503; body
     case "ok": {
       const { triageError, reminderCorruptLines } = result.view;
       const degraded = triageError !== null || reminderCorruptLines > 0;
-      return { status: 200, body: { state: degraded ? "degraded" : "ok", ...result.view } };
+      return { status: 200, body: { state: degraded ? "degraded" : "ok", ...result.view, ...(result.lastKnown ? { lastKnown: true } : {}) } };
     }
     case "engine-unavailable":
       return { status: 503, body: { state: "engine-unavailable", reason: result.reason, repairCommand: result.repairCommand, notInstalled: result.notInstalled } };
@@ -126,7 +129,8 @@ export function createReminderRoutes(deps: ReminderRoutesDeps): Hono {
     }
   }
 
-  const due = createReminderDueCache({ read: (p) => limited(() => runDue(p)) });
+  const kept = deps.keptFile ? createReminderDueKept(deps.keptFile) : undefined;
+  const due = createReminderDueCache({ read: (p) => limited(() => runDue(p)), kept });
   const view = deps.viewDue ?? ((read) => read);
   const readDue = view((p) => due.read(p));
   const readDueFresh = view((p) => due.read(p, true));

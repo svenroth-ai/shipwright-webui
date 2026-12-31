@@ -31,7 +31,7 @@ import { useDetailPanel } from "../hooks/useDetailPanel";
 import { useForgetDraftsOnLeave } from "../lib/useDraft";
 import { useForgetDecisionFailuresOnLeave } from "../lib/heldDecision";
 import { useWidthClass } from "../hooks/useWidthClass";
-import { SwRefreshingLine } from "../components/common/SwRefreshingLine";
+import { SwKeptLine, SwRefreshingLine } from "../components/common/SwRefreshingLine";
 import { InboxFilterBar } from "./inbox/InboxFilterBar";
 import { InboxGroupList } from "./inbox/InboxGroupList";
 import { InboxEmptyState } from "./inbox/InboxEmptyState";
@@ -237,7 +237,7 @@ export default function InboxPage() {
         <div className="inbox-body flex min-h-0 flex-1">
           <div className="inbox-scroll sb-on-dark min-w-0 flex-1 overflow-y-auto pt-4 pb-10 md:pt-6">
             <div className="page-container density-surface inbox-column" data-testid="inbox-list-column" data-stack={withPanel ? undefined : ""}>
-              <SwRefreshingLine />
+              {reminders.lastKnown ? <SwKeptLine /> : <SwRefreshingLine />}
               {isLoading && <Skeleton rows={4} label="Loading inbox" text="Loading…" testId="inbox-skeleton" />}
               {!isLoading && (
                 <>

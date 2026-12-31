@@ -43,6 +43,8 @@ export interface ReminderProjectDue {
     | "failed"
     | (string & {});
   on?: string;
+  /** Read by an earlier server, shown until this one has asked the tool. */
+  lastKnown?: boolean;
   reminderCorruptLines?: number;
   triageError?: string | null;
   items?: ReminderItem[];

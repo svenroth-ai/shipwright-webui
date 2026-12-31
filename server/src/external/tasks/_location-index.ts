@@ -14,12 +14,15 @@
  *     call, or a call asking for many sessions never walked for.
  * A task with a live terminal and no file is looked for where Claude would put
  * it, on every call, and keeps the walk at the short interval.
+ * What the walk found is kept in the server's data folder, so the first page after a
+ * restart is answered from it and the walk runs behind it.
  * A vanished file is dropped by the `stat` or the next walk; a file that could
  * not be read keeps its last answer. Keys are session
  * UUIDs, so an answer can never belong to another task.
  */
 
-import { stat } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { PROJECTS_DIR, type JsonlLocation, type SessionWatcher } from "../../core/session-watcher.js";
@@ -39,12 +42,44 @@ export class SessionLocationIndex {
   private readonly missingSince = new Map<string, number>();
   private walkedAt: number | null = null;
   private inflight: Promise<void> | null = null;
+  private keptIn: string | null = null;
+  private kept = "";
+  private restored = false;
 
   constructor(
     private readonly watcher: Pick<SessionWatcher, "findManyByUuid">,
     private readonly now: () => number = Date.now,
     private readonly projectsDir: string = PROJECTS_DIR,
   ) {}
+
+  /** Takes what an earlier server found and keeps what this one finds in `file`. */
+  keepIn(file: string): void {
+    this.keptIn = file;
+    try {
+      const { covered, found } = JSON.parse(readFileSync(file, "utf-8")) as { covered: string[]; found: Array<[string, JsonlLocation]> };
+      for (const [u, loc] of found) {
+        // Only a session file of this session, where the walk itself would have found it.
+        if (path.basename(loc.encodedCwd) !== loc.encodedCwd) continue;
+        if (loc.path.toLowerCase() !== path.join(this.projectsDir, loc.encodedCwd, `${u}.jsonl`).toLowerCase()) continue;
+        this.locations.set(u, loc);
+      }
+      for (const u of covered) {
+        this.covered.add(u);
+        this.wanted.add(u);
+      }
+      this.restored = covered.length > 0;
+    } catch {
+      /* nothing kept yet, or not readable: the first call waits for the walk */
+    }
+  }
+
+  private save(): void {
+    if (!this.keptIn) return;
+    const next = JSON.stringify({ covered: [...this.covered], found: [...this.locations] });
+    if (next === this.kept) return;
+    this.kept = next;
+    void writeFile(this.keptIn, next, { mode: 0o600 }).catch(() => (this.kept = ""));
+  }
 
   /** Keys of the answer are LOWERCASE uuids; a session without a file is absent. */
   async locate(
@@ -56,7 +91,7 @@ export class SessionLocationIndex {
     const asked = Array.from(uuids, (u) => u.toLowerCase());
     for (const u of asked) this.wanted.add(u);
     const uncovered = () => asked.filter((u) => !this.covered.has(u)).length;
-    const mustWait = () => uncovered() > (this.walkedAt === null ? 0 : NEW_SESSION_TOLERANCE);
+    const mustWait = () => uncovered() > (this.walkedAt === null && !this.restored ? 0 : NEW_SESSION_TOLERANCE);
     // A walk already running may predate these sessions: then one more.
     if (mustWait()) await this.walk();
     if (mustWait()) await this.walk();
@@ -92,7 +127,8 @@ export class SessionLocationIndex {
       }
     }
     const due = expecting ? MISSING_WALK_EVERY_MS : WALK_EVERY_MS;
-    if (this.walkedAt !== null && this.now() - this.walkedAt >= due) void this.walk();
+    // Answered from what was kept: the walk that confirms it starts now.
+    if (this.walkedAt === null ? this.restored : this.now() - this.walkedAt >= due) void this.walk();
 
     const out = new Map<string, JsonlLocation>();
     for (const u of asked) {
@@ -130,6 +166,7 @@ export class SessionLocationIndex {
           else if (last && !hidden(last)) this.locations.delete(u);
           this.covered.add(u);
         }
+        this.save();
       } catch (err) {
         console.warn(JSON.stringify({ level: "warn", message: "session walk failed", error: String(err).slice(0, 200) }));
       } finally {

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { JsonlLocation } from "../../core/session-watcher.js";
 import { SessionWatcher } from "../../core/session-watcher.js";
@@ -145,5 +145,23 @@ describe("SessionLocationIndex, late and unreadable files", () => {
     fail = null;
     gone = true;
     expect(await again()).toBe(0);
+  });
+});
+
+// @covers FR-01.01
+describe("what an earlier server found", () => {
+  it("answers the first call without waiting for the walk, and takes only session files", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "loc-kept-"));
+    const projects = path.join(dir, "projects");
+    const file = path.join(dir, "kept.json");
+    const loc = (u: string, p: string) => [u, { path: p, encodedCwd: "c", mtimeMs: 1, sizeBytes: 1 }];
+    writeFileSync(file, JSON.stringify({ covered: ["a", "b", "draft"], found: [loc("a", path.join(projects, "c", "a.jsonl")), loc("b", path.join(dir, "secret.txt"))] }));
+    const walk = vi.fn(() => new Promise<Map<string, never>>(() => {}));
+    const index = new SessionLocationIndex({ findManyByUuid: walk }, () => 1_000_000_000, projects);
+    index.keepIn(file);
+    const found = await index.locate(["a", "b", "draft"]);
+    expect([...found.keys()]).toEqual(["a"]);
+    expect(walk).toHaveBeenCalledTimes(1);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

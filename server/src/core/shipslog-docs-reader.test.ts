@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, afterEach } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, utimesSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
@@ -140,5 +140,19 @@ describe("readShipsLogDocs", () => {
     expect(bundle.skippedDocUpdates).toBe(2);
     expect(bundle.pendingDocUpdatesUnreadable).toBe(false);
     expect(bundle.agentDocs).toEqual([]); // the bullets never appear as an agent doc
+  });
+});
+
+// @covers FR-01.01
+describe("an iterate folder that leads out of the project", () => {
+  it("lists nothing: the folder is checked once, for all its files", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "shipslogdocs-link-"));
+    const outside = mkdtempSync(path.join(os.tmpdir(), "shipslogdocs-out-"));
+    writeFileSync(path.join(outside, "secret.md"), "x");
+    mkdirSync(path.join(root, ".shipwright", "planning"), { recursive: true });
+    symlinkSync(outside, path.join(root, ".shipwright", "planning", "iterate"), "junction");
+    expect((await readShipsLogDocs(root)).iterateSpecs).toEqual([]);
+    rmSync(root, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
   });
 });

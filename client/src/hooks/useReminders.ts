@@ -35,7 +35,8 @@ export function useRemindersDue() {
   return useQuery<RemindersDueResponse>({
     queryKey: REMINDERS_KEY,
     queryFn: () => fetchRemindersDue(freshNext.delete(qc)),
-    refetchInterval: POLL_MS,
+    // Last known values are being confirmed: ask again soon.
+    refetchInterval: (query) => (query.state.data?.projects.some((p) => p.lastKnown) ? 1_000 : POLL_MS),
     refetchIntervalInBackground: false,
     staleTime: 60_000, // a tab refocus must not start a burst of tool runs (writes invalidate explicitly)
     retry: false,

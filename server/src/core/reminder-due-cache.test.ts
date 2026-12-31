@@ -1,7 +1,8 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createReminderDueKept } from "./reminder-due-kept.js";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ReminderDueResult } from "./reminder-cli-runner.js";
 import { createReminderDueCache, reminderSourceStamp, MAX_AGE_MS, MIN_REFRESH_GAP_MS } from "./reminder-due-cache.js";
@@ -193,5 +194,29 @@ describe("reminderSourceStamp", () => {
       seen.add(await reminderSourceStamp(root, null));
     }
     expect(seen.size).toBe(4);
+  });
+});
+
+// @covers FR-01.01
+describe("the answers of an earlier server", () => {
+  const view = { items: [], triageError: null, reminderCorruptLines: 0 } as never;
+  const ok = { kind: "ok" as const, view, storeKey: null };
+
+  it("are served marked while the CLI is asked, and never after a write", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "due-kept-"));
+    const file = path.join(dir, "kept.json");
+    createReminderDueKept(file).save("/p", ok);
+    await vi.waitFor(() => expect(createReminderDueKept(file).load("/p")).toEqual(ok));
+    let release = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    const read = vi.fn(async () => (await gate, ok));
+    const cache = createReminderDueCache({ read, kept: createReminderDueKept(file), sourceStamp: async () => "" });
+    expect(await cache.read("/p")).toEqual({ ...ok, lastKnown: true });
+    expect(read).toHaveBeenCalledTimes(1);
+    release();
+    await vi.waitFor(async () => expect(await cache.read("/p")).toEqual(ok));
+    cache.invalidate("/p");
+    expect(createReminderDueKept(file).load("/p")).toBeNull();
+    rmSync(dir, { recursive: true, force: true });
   });
 });

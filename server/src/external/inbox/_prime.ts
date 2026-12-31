@@ -11,7 +11,9 @@ import type { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { locationIndexFor } from "../tasks/_location-index.js";
 import { deriveInboxFromJsonl } from "./_derive.js";
 
-export async function primeSlowReads(args: { store: SdkSessionsStore; watcher: SessionWatcher }): Promise<void> {
+export async function primeSlowReads(args: { store: SdkSessionsStore; watcher: SessionWatcher; locationsFile?: string }): Promise<void> {
+  // Before the first wait, so no request can ask ahead of it.
+  if (args.locationsFile) locationIndexFor(args.watcher).keepIn(args.locationsFile);
   try {
     await new Promise((resolve) => setImmediate(resolve)); // let the server finish mounting first
     await locationIndexFor(args.watcher).locate(args.store.list().map((t) => t.sessionUuid));
