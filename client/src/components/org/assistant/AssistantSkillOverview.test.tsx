@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 
 import { AssistantSkillOverview } from "./AssistantSkillOverview";
 
@@ -12,7 +13,7 @@ function show(responses: Response[]) {
   });
   vi.stubGlobal("fetch", fetcher);
   render(<QueryClientProvider client={new QueryClient()}>
-    <AssistantSkillOverview id="planner" skill="studio" />
+    <MemoryRouter><AssistantSkillOverview id="planner" skill="studio" /></MemoryRouter>
   </QueryClientProvider>);
   return fetcher;
 }
@@ -51,6 +52,7 @@ it("keeps unknown distinct from absence and can report a failed explicit check",
   const calls = show([Response.json({ skill: "studio", baseline: "unknown", intent }),
     Response.json({ error: "leadwright_busy" }, { status: 429 })]);
   expect(await screen.findByText("Approved baseline status is unavailable.")).toBeVisible();
+  expect(screen.getByRole("link",{name:"Review whole skill"})).toHaveAttribute("href",expect.stringMatching(/^\/org\/assistants\/planner\/creator\/[^?]+\?mode=maintenance$/));
   expect(screen.getByText("No purpose described yet.")).toBeVisible();
   expect(screen.getByText("Written intent awaiting confirmation")).toBeVisible();
   expect(screen.getByText("Examples", { selector: "summary" })).toBeVisible();
