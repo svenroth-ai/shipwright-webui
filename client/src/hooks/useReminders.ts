@@ -35,7 +35,8 @@ export function useRemindersDue() {
   return useQuery<RemindersDueResponse>({
     queryKey: REMINDERS_KEY,
     queryFn: () => fetchRemindersDue(freshNext.delete(qc)),
-    refetchInterval: POLL_MS,
+    // Last known values are being confirmed: ask again soon.
+    refetchInterval: (query) => (query.state.data?.projects.some((p) => p.lastKnown) ? 1_000 : POLL_MS),
     refetchIntervalInBackground: false,
     staleTime: 60_000, // a tab refocus must not start a burst of tool runs (writes invalidate explicitly)
     retry: false,
@@ -51,10 +52,10 @@ export function useRemindersRecheck(): () => Promise<void> {
   }, [qc]);
 }
 
-/** Items the operator has to look at: due reminders + expired parked triage. */
+/** Items the operator has to look at: due reminders + expired parked triage. Confirmed answers only: a bare number carries no mark. */
 export function countDueItems(projects: readonly ReminderProjectDue[] | undefined): number {
   let n = 0;
-  for (const p of projects ?? []) if (hasData(p)) n += p.items?.length ?? 0;
+  for (const p of projects ?? []) if (hasData(p) && !p.lastKnown) n += p.items?.length ?? 0;
   return n;
 }
 

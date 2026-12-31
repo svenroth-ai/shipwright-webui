@@ -144,4 +144,5 @@ export interface CreateExternalRoutesArgs {
   watchedSessions?: WatchedSessions;
   /** Production only: read the inbox's and board's slow parts right after server start. */
   primeOnStart?: boolean;
+  locationsFile?: string;
 }

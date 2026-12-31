@@ -80,6 +80,7 @@ export function registerTasksListGet(
       filtered.map((t) => t.sessionUuid),
       claude.filter((t) => (t.state !== "done" && t.state !== "draft") || ptyManager.get(t.taskId) !== undefined).map((t) => t.sessionUuid),
       new Map(claude.filter((t) => ptyManager.get(t.taskId) !== undefined).map((t) => [t.sessionUuid, t.cwd])),
+      new Map(claude.map((t) => [t.sessionUuid, t.cwd])),
     );
     const tasks = filtered.map((t) =>
       withLiveJsonlMtime(
