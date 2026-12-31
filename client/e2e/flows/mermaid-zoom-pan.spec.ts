@@ -38,6 +38,8 @@ test.beforeAll(async ({ request }) => {
       ...Object.fromEntries(SIZES.map((n) => [`docs/l${n}.md`, `# Lineage ${n}\n\n${fence(lineage(n))}\n\nAfter the diagram.\n`])),
       "docs/l100.mmd": lineage(100),
       "docs/over.md": `# Over\n\n${fence(OVER_EDGES)}\n`,
+      "docs/pie.md": `# Pie\n\n${fence('pie showData\n  title Rows by layer\n  "Source" : 40\n  "Staging" : 30\n  "Mart" : 30')}\n`,
+      "docs/mind.md": `# Mind\n\n${fence("mindmap\n  root((warehouse))\n    Source\n      Contracts\n    Mart\n      Premiums")}\n`,
     },
   });
 });
@@ -69,6 +71,9 @@ const state = (page: Page) =>
       scrolls: { x: vp.scrollWidth > vp.clientWidth, y: vp.scrollHeight > vp.clientHeight },
       firstSeen: first.left < box.right && first.right > box.left && first.top < box.bottom && first.bottom > box.top,
       same: (vp.querySelector("svg") as SVGSVGElement & { kept?: boolean }).kept === true,
+      // How far the first node sits from the top left corner of the box, and whether the drawing can scroll further.
+      firstAt: { x: first.left - box.left, y: first.top - box.top },
+      atEnd: { x: vp.scrollLeft >= vp.scrollWidth - vp.clientWidth - 1, y: vp.scrollTop >= vp.scrollHeight - vp.clientHeight - 1 },
     };
   });
 /** Frame times while `steps` run, one step per animation frame. */
@@ -93,7 +98,8 @@ for (const [label, size] of [["desktop", { width: 1440, height: 900 }], ["phone"
     test.use({ viewport: size, hasTouch: label === "phone" });
 
     for (const nodes of SIZES) {
-      test(`${nodes} nodes: capped box, first node in view, zoom and drag move it without drawing again`, async ({ page }) => {
+      const tag = label === "desktop" && nodes === 30 ? ["@smoke"] : [];
+      test(`${nodes} nodes: capped box, first node in view, zoom and drag move it without drawing again`, { tag }, async ({ page }) => {
         test.setTimeout(180_000);
         await open(page, `l${nodes}.md`);
         await expect(viewport(page).locator("svg")).toBeVisible({ timeout: 90_000 });
@@ -102,7 +108,15 @@ for (const [label, size] of [["desktop", { width: 1440, height: 900 }], ["phone"
         expect(start.height).toBeLessThanOrEqual(start.screen * 0.75 + 1);
         expect(start.scrolls).toEqual({ x: true, y: true });
         expect(start.firstSeen).toBe(true);
+        expect(start.firstAt.x <= 40 || start.atEnd.x).toBe(true);
+        expect(start.firstAt.y <= 40 || start.atEnd.y).toBe(true);
         await shot(page, `${label}-${nodes}-1-start`);
+
+        await page.getByTestId("smart-viewer-mermaid-fit").click();
+        await page.getByTestId("smart-viewer-mermaid-fit").click();
+        const again = await state(page);
+        expect([again.left, again.top, again.firstSeen]).toEqual([start.left, start.top, true]);
+        await shot(page, `${label}-${nodes}-1b-fit-off`);
 
         await page.getByTestId("smart-viewer-mermaid-zoom-out").click();
         await page.getByTestId("smart-viewer-mermaid-zoom-out").click();
@@ -149,6 +163,21 @@ for (const [label, size] of [["desktop", { width: 1440, height: 900 }], ["phone"
       });
     }
 
+    for (const [name, file] of [["pie", "pie.md"], ["mindmap", "mind.md"]]) {
+      test(`${name}: zoom starts from the size on screen`, async ({ page }) => {
+        await open(page, file);
+        const svg = viewport(page).locator("svg");
+        await expect(svg).toBeVisible({ timeout: 30_000 });
+        const width = () => svg.evaluate((el) => el.getBoundingClientRect().width);
+        const before = await width();
+        await page.getByTestId("smart-viewer-mermaid-zoom-in").click();
+        expect(await width()).toBeCloseTo(before * 1.25, 0);
+        await shot(page, `${label}-${name}-zoomed`);
+        await page.getByTestId("smart-viewer-mermaid-zoom-out").click();
+        expect(await width()).toBeCloseTo(before, 0);
+      });
+    }
+
     test("in the chat: the box stays inside the message, and a plain wheel scrolls it without zooming", async ({ page, request }) => {
       test.setTimeout(120_000);
       await withChatTask(request, "Diagram chat", true, async (taskId) => {
@@ -169,10 +198,31 @@ for (const [label, size] of [["desktop", { width: 1440, height: 900 }], ["phone"
         await expect.poll(async () => (await state(page)).top).toBeGreaterThan(start.top);
         expect((await state(page)).svgWidth).toBe(start.svgWidth);
         await shot(page, `${label}-chat`);
+
+        // Near the end of the transcript, full width and back leaves the reader where he was.
+        await say(page, "one more line");
+        await idle(page);
+        const place = () => viewport(page).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+        await page.getByTestId("smart-viewer-mermaid-wide").scrollIntoViewIfNeeded();
+        await page.waitForTimeout(500);
+        const was = await place();
+        await page.getByTestId("smart-viewer-mermaid-wide").click();
+        await page.waitForTimeout(500);
+        if (label === "desktop") {
+          // The tooltip must lie in the top layer with the diagram, or the diagram covers it.
+          await page.getByTestId("smart-viewer-mermaid-zoom-in").hover();
+          const tip = page.getByTestId("icon-tooltip");
+          await expect(tip).toHaveText("Zoom in");
+          expect(await tip.evaluate((el) => el.closest("[popover]") !== null && el.getBoundingClientRect().width > 0)).toBe(true);
+        }
+        await shot(page, `${label}-full-width-tooltip`);
+        await page.getByTestId("smart-viewer-mermaid-wide").click();
+        await page.waitForTimeout(500);
+        expect(Math.abs((await place()) - was)).toBeLessThanOrEqual(2);
       });
     });
 
-    test("in the pop-out dialog, Escape leaves the full width and keeps the dialog", async ({ page }) => {
+    test("in the pop-out dialog, Escape leaves the full width and keeps the dialog", { tag: label === "desktop" ? ["@smoke"] : [] }, async ({ page }) => {
       await open(page, "l30.md");
       await page.getByRole("button", { name: "Pop out" }).click();
       const dialog = page.getByTestId("smart-viewer-modal");
@@ -186,7 +236,7 @@ for (const [label, size] of [["desktop", { width: 1440, height: 900 }], ["phone"
       await expect.poll(width).toBeLessThan(size.width - 24);
     });
 
-    test("over the connection limit: the reason and the source", async ({ page }) => {
+    test("over the connection limit: the reason and the source", { tag: label === "desktop" ? ["@smoke"] : [] }, async ({ page }) => {
       await open(page, "over.md");
       await expect(page.getByTestId("smart-viewer-mermaid-error")).toContainText("more than 500 connections", { timeout: 30_000 });
       await expect(page.getByTestId("smart-viewer-mermaid-source")).toContainText("A519 --> A520");
@@ -201,6 +251,8 @@ test.describe("large diagrams, a .mmd file and touch", { tag: ["@FR-01.02"] }, (
   test("two fingers zoom, one finger scrolls", async ({ page }) => {
     await open(page, "l100.mmd");
     await expect(viewport(page).locator("svg")).toBeVisible({ timeout: 60_000 });
+    // Opened alone it takes the whole pane, not three quarters of the screen.
+    expect((await state(page)).height).toBeGreaterThan(844 * 0.75);
     const start = await state(page);
     expect(start.firstSeen).toBe(true);
     const cdp = await page.context().newCDPSession(page);

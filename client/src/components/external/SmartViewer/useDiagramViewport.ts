@@ -3,19 +3,38 @@
  * on the drawn SVG (and the size of the box around it, so the scrollbars stay true); mermaid is never asked
  * again. Moving is scrolling: the mouse drags, a finger pans natively, two fingers pinch.
  */
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 
 const MAX_SCALE = 4;
 const MIN_SCALE = 0.1;
 const START_MARGIN = 24;
 export const ZOOM_STEP = 1.25;
 
+/** For a drawing sized in percent: what it measured on screen before the first zoom. */
+const onScreen = new WeakMap<Element, { w: number; h: number }>();
+
+/** The size that counts as 100%. Pie, mindmap and others say width="100%": their size on screen is it. */
 function naturalSize(content: HTMLElement): { w: number; h: number } | null {
   const svg = content.querySelector("svg");
   if (!svg) return null;
   const box = (svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
-  const w = parseFloat(svg.getAttribute("width") ?? "") || box[2];
-  const h = parseFloat(svg.getAttribute("height") ?? "") || box[3];
+  const length = (name: string) => {
+    const value = svg.getAttribute(name) ?? "";
+    return value.includes("%") ? Number.NaN : parseFloat(value);
+  };
+  let w = length("width");
+  let h = length("height");
+  if (!(w > 0)) {
+    // Not zoomed: measure now (the box may have been widened since). Zoomed: keep what was measured.
+    if (!content.style.transform) {
+      const seen = svg.getBoundingClientRect().width;
+      onScreen.set(svg, seen > 0 ? { w: seen, h: (seen * box[3]) / box[2] } : { w: box[2], h: box[3] });
+    }
+    const kept = onScreen.get(svg);
+    w = kept?.w ?? box[2];
+    h = kept?.h ?? box[3];
+  }
+  if (!(h > 0)) h = (w * box[3]) / box[2];
   return w > 0 && h > 0 ? { w, h } : null;
 }
 
@@ -37,6 +56,12 @@ export function useDiagramViewport(
   const onZoomRef = useRef(onZoom);
   onZoomRef.current = onZoom;
 
+  /** There is something to move: the drawing overflows its box, or it was zoomed in. */
+  const movable = useCallback(() => {
+    const vp = viewportRef.current;
+    return !!vp && (scale.current > 1 || vp.scrollWidth > vp.clientWidth || vp.scrollHeight > vp.clientHeight);
+  }, [viewportRef]);
+
   const apply = useCallback(
     (next: number) => {
       const sizer = sizerRef.current;
@@ -44,12 +69,13 @@ export function useDiagramViewport(
       if (!sizer || !content) return;
       const size = naturalSize(content);
       scale.current = next;
+      if (viewportRef.current) viewportRef.current.style.cursor = "";
       // At 100% nothing is set: the drawing lies in the page as mermaid made it.
       const zoomed = next !== 1 && size !== null;
       Object.assign(sizer.style, zoomed ? { width: `${size.w * next}px`, height: `${size.h * next}px`, overflow: "hidden" } : { width: "", height: "", overflow: "" });
       Object.assign(content.style, zoomed ? { width: `${size.w}px`, transformOrigin: "0 0", transform: `scale(${next})` } : { width: "", transformOrigin: "", transform: "" });
     },
-    [sizerRef, contentRef],
+    [viewportRef, sizerRef, contentRef],
   );
 
   /** Scales by `factor`, keeping the point under (clientX, clientY) - default: the middle of the box - in place. */
@@ -88,12 +114,13 @@ export function useDiagramViewport(
       vp.scrollTop = 0;
       const node = firstNode(content);
       if (!node) return;
+      // The first node goes to the top left of the box, as far as the drawing can scroll.
       const box = vp.getBoundingClientRect();
       const at = node.getBoundingClientRect();
       const left = at.left - box.left;
       const top = at.top - box.top;
-      if (left + at.width > vp.clientWidth) vp.scrollLeft = left - START_MARGIN;
-      if (top + at.height > vp.clientHeight) vp.scrollTop = top - Math.max(START_MARGIN, (vp.clientHeight - at.height) / 2);
+      if (vp.scrollWidth > vp.clientWidth) vp.scrollLeft = left - START_MARGIN;
+      if (vp.scrollHeight > vp.clientHeight) vp.scrollTop = top - START_MARGIN;
     };
     if (vp.clientWidth > 0 || typeof ResizeObserver === "undefined") return place();
     // Drawn in a pane that is not shown yet: place it when the box gets a size.
@@ -116,6 +143,9 @@ export function useDiagramViewport(
     };
     let spread = 0;
     const gap = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const lift = () => {
+      spread = 0;
+    };
     const touch = (e: TouchEvent) => {
       if (e.touches.length !== 2) {
         spread = 0;
@@ -131,17 +161,19 @@ export function useDiagramViewport(
     const down = (e: PointerEvent) => {
       dragged = false;
       const box = vp.getBoundingClientRect();
-      // Not on a scrollbar; a finger or pen scrolls natively.
-      if (e.pointerType !== "mouse" || e.button !== 0 || e.clientX - box.left >= vp.clientWidth || e.clientY - box.top >= vp.clientHeight) return;
+      // Not on a scrollbar; a finger or pen scrolls natively; a drawing that fits keeps selectable text.
+      if (!movable() || e.pointerType !== "mouse" || e.button !== 0 || e.clientX - box.left >= vp.clientWidth || e.clientY - box.top >= vp.clientHeight) return;
       drag = { x: e.clientX, y: e.clientY, left: vp.scrollLeft, top: vp.scrollTop, moved: false };
       e.preventDefault(); // no text selection while moving
       vp.focus({ preventScroll: true });
     };
     const move = (e: PointerEvent) => {
       if (!drag) return;
+      if (!(e.buttons & 1)) return up(); // released where we could not see it
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
       if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      if (!drag.moved) vp.setPointerCapture?.(e.pointerId);
       drag.moved = true;
       vp.style.cursor = "grabbing";
       vp.scrollLeft = drag.left - dx;
@@ -151,6 +183,9 @@ export function useDiagramViewport(
       dragged = drag?.moved ?? false;
       drag = null;
       vp.style.cursor = "";
+    };
+    const hover = () => {
+      if (!drag) vp.style.cursor = movable() ? "grab" : "";
     };
     // A drag that ends on a linked node is not a click on it.
     const click = (e: MouseEvent) => {
@@ -162,6 +197,9 @@ export function useDiagramViewport(
     vp.addEventListener("wheel", wheel, { passive: false });
     vp.addEventListener("touchstart", touch, { passive: false });
     vp.addEventListener("touchmove", touch, { passive: false });
+    vp.addEventListener("touchend", lift);
+    vp.addEventListener("touchcancel", lift);
+    vp.addEventListener("pointerover", hover);
     vp.addEventListener("pointerdown", down);
     vp.addEventListener("click", click, true);
     window.addEventListener("pointermove", move);
@@ -171,13 +209,16 @@ export function useDiagramViewport(
       vp.removeEventListener("wheel", wheel);
       vp.removeEventListener("touchstart", touch);
       vp.removeEventListener("touchmove", touch);
+      vp.removeEventListener("touchend", lift);
+      vp.removeEventListener("touchcancel", lift);
+      vp.removeEventListener("pointerover", hover);
       vp.removeEventListener("pointerdown", down);
       vp.removeEventListener("click", click, true);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
     };
-  }, [viewportRef, zoomBy]);
+  }, [viewportRef, zoomBy, movable]);
 
-  return { apply, zoomBy, toStart };
+  return useMemo(() => ({ apply, zoomBy, toStart }), [apply, zoomBy, toStart]);
 }
