@@ -85,7 +85,9 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
         setAdvancedOpen={form.setAdvancedOpen}
       />
 
-      {/* 2.0: board fields and its own command; models and parameters are those of 1.0. */}
+      {/* 2.0: board fields and its own command; models and parameters are those of 1.0.
+          A campaign has none of these: no board fields, no command of one change. */}
+      {form.mode !== "new-campaign" && (
       <MoreOptionsDisclosure
         open={form.moreOptionsOpen}
         onToggle={() => form.setMoreOptionsOpen((v) => !v)}
@@ -152,6 +154,7 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
         </FieldLabel>
         </>)}
       </MoreOptionsDisclosure>
+      )}
     </>
   );
 }

@@ -71,7 +71,7 @@ function Tile({ bg = "var(--color-muted-bg)", fg = "var(--color-text)", children
 }
 
 function ActionEntry({ action, testId, onClick }: { action: ActionDefinition; testId: string; onClick: () => void }) {
-  const v = actionVisual(action.id);
+  const v = actionVisual(action.id, action.campaign);
   const Icon = v.icon;
   return (
     <Entry

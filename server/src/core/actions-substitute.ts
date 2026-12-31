@@ -42,6 +42,7 @@
  *   `--plugin-dir <escaped>` pairs.
  */
 
+import { campaignPrompt } from "./sw-actions.js";
 import { qPs, qCmd, qPosix, toPosixPath, buildCdPrefix } from "./launcher.js";
 import type { ResolvedParam } from "../types/action-schema.js";
 import { slugifyTitle, shortTaskId } from "./task-slug.js";
@@ -76,6 +77,8 @@ export interface SubstitutionContext {
    * a mismatch.
    */
   allowedPhaseIds: Set<string>;
+  /** The launch is the built-in "New campaign" of a 2.0 project: its prompt is the action's own instruction. */
+  campaign?: boolean;
   /**
    * The action id being substituted — used only for error reporting
    * (so InvalidPlaceholderError can surface actionId alongside the
@@ -267,6 +270,8 @@ export function initialPromptText(ctx: SubstitutionContext): string {
   if (ctx.actionId === "new-task" && ctx.task.phase && !ctx.allowedPhaseIds.has(ctx.task.phase)) {
     throw new UnknownPhaseError(ctx.task.phase);
   }
+  // A campaign planning session runs no skill: its instruction is the action's own sentence.
+  if (ctx.campaign) return flattenDescription(campaignPrompt(ctx.task.title, ctx.task.description));
   const slash = buildSlashCommand(ctx.actionId, ctx.task.phase, ctx.slashCommand);
   if (!slash) throw new UnknownActionError(ctx.actionId);
   let inner = slash;
@@ -391,6 +396,8 @@ function substituteOne(
         composed = `Pipeline: ${title}`;
       } else if (ctx.actionId === "new-iterate") {
         composed = `Iterate: ${title}`;
+      } else if (ctx.campaign) {
+        composed = `Campaign: ${title}`;
       } else if (ctx.actionId === "new-task") {
         const label = ctx.task.phase_label.trim();
         composed = label ? `${label}: ${title}` : title;

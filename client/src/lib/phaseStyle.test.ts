@@ -199,3 +199,14 @@ describe("resolveTaskPhase (2026-05-27 — actionId-aware phase resolution)", ()
     expect(resolveTaskPhase({ phaseLabel: "Delivery audit", title: "Release notes" })).toBeNull();
   });
 });
+
+// @covers FR-01.01
+describe("a campaign planning task", () => {
+  it("reads Campaign planning whatever its title says", () => {
+    expect(resolveTaskPhase({ actionId: "new-campaign", title: "Fix the plan" })?.label).toBe("Campaign planning");
+  });
+
+  it("reads as any task does where the id is a 1.0 project's own action", () => {
+    expect(resolveTaskPhase({ actionId: "new-campaign", title: "Fix the plan" }, { campaignAction: false })?.label).toBe("Plan");
+  });
+});

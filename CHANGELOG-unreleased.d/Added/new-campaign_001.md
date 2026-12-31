@@ -1,0 +1,1 @@
+- "New campaign" in the New menu of a Shipwright 2.0 project: its own action. It opens a Claude or Codex session that plans the campaign with you as the project guide says; the task is shown as "Campaign planning".
