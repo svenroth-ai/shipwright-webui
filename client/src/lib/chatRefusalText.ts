@@ -21,6 +21,8 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   chat_cli_unsupported: "The installed Claude Code is too old for chat. Update it and try again.",
   cli_not_found: "Claude Code is not installed on this computer, or it cannot be found.",
   spawn_failed: "Claude could not be started. Try again in a moment.",
+  handshake_failed: "The chat could not be started. Try again in a moment.",
+  thread_mismatch: "This task already belongs to another conversation, so the chat was not started.",
   chat_session_running: "A chat is already running for this task.",
   invalid_frame: "The message could not be understood by the server.",
   frame_too_large: "That message is too large to send.",

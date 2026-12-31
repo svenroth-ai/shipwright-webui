@@ -8,6 +8,7 @@ import type { StartPlan } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { planOf } from "./chat-driver.js";
 import type { EndedHints } from "./chat-ended-hint.js";
+import { settleHandshake } from "./chat-handshake.js";
 import { survivesSpawn } from "./chat-known-models.js";
 import type { Entry } from "./chat-manager-entry.js";
 import { ChatProcess } from "./chat-process.js";
@@ -24,6 +25,7 @@ export interface LaunchPorts {
   onFault(e: Entry, err: Error): void;
   /** The child exists: called right after the spawn. */
   started(e: Entry, spawned: { mode: ChatMode; model: string | null }): void;
+  kill(e: Entry): void;
 }
 
 /** Re-check the cancel flag, the task and the pty state right before the spawn (E-6), then spawn. */
@@ -58,10 +60,12 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void | P
   e.session.bindTools(false, line => proc.write(line));
   p.started(e, spawned);
   p.hints.forget(e.taskId);
-  const opened = e.session.driver.open(e.session, (l) => proc.write(l));
+  const opened = e.session.driver.open(e.session, (l) => (proc.isHeld ? proc.writeThrough(l) : proc.write(l)));
+  if (opened) proc.hold(); // until the client is ready, only its handshake is written
+  e.session.handshaking = () => proc.isHeld;
   if (e.session.driver.capabilities.remoteControl) p.remote.attach(e.taskId, (l) => proc.write(l)); // an effective wish switches Remote Control on right after the spawn (R-3)
   e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
   e.kills = 0; // the cap is per child
   e.killNoticed = false;
-  return opened;
+  return opened ? settleHandshake(p, e, proc, opened) : undefined;
 }

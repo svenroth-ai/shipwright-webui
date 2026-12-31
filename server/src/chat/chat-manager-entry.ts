@@ -5,7 +5,7 @@ import { commandKey, type CommandMemory } from "./chat-command-memory.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatProcess } from "./chat-process.js";
 import type { HistoryDeps, OwnFingerprint } from "./chat-history-load.js";
-import type { ChatHistory } from "./chat-driver.js";
+import { conversationIdOf, type ChatHistory } from "./chat-driver.js";
 import { driverFor } from "./chat-drivers.js";
 import { bindPictureSink } from "./chat-picture-live.js";
 import { ChatSession } from "./chat-session.js";
@@ -53,7 +53,7 @@ export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, 
   const session = new ChatSession(taskId, deps.now, driverFor(task?.runtime === "codex" ? undefined : task));
   bindPictureSink(session, deps); // live results: copy the pictures and patch the item
   if (task) {
-    session.boundSessionId = task.sessionUuid;
+    session.boundSessionId = conversationIdOf(session.driver, task) ?? null;
     const key = commandKey(task);
     const known = memory.recall(key);
     if (known) session.cmds.set(known, false);
@@ -64,7 +64,7 @@ export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, 
   const tail = (): ChatItem[] => [...Array.from(kept.values(), (k) => structuredClone(k.item)), ...[endedHint() ?? []].flat()];
   // The file is read once per session when its entry is made (E-7); a loaded session is never read again (E-8), except a grown cut off one (chat-history-retry.ts).
   let entry: Entry;
-  const history = session.driver.history({ deps, session, sessionId: task?.sessionUuid, spawned: () => entry.proc !== null || entry.starting !== null, tail, lastOwn, ownPid: () => entry.proc?.pid, hasChild: () => entry.proc !== null });
+  const history = session.driver.history({ deps, session, sessionId: task && conversationIdOf(session.driver, task), spawned: () => entry.proc !== null || entry.starting !== null, tail, lastOwn, ownPid: () => entry.proc?.pid, hasChild: () => entry.proc !== null });
   entry = { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false, history };
   history.start();
   return entry;

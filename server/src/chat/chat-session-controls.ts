@@ -41,15 +41,19 @@ export class ChatControls {
     return this.driver.interrupt(id);
   }
 
-  mode(mode: ChatMode): string {
-    const id = `mode-${randomUUID()}`;
-    this.pending.set(id, "mode");
-    return this.driver.setMode(id, mode);
+  /** null: no line goes out, so no answer is awaited. */
+  mode(mode: ChatMode): string | null {
+    return this.awaiting("mode", (id) => this.driver.setMode(id, mode));
   }
 
-  model(model: string): string {
-    const id = `model-${randomUUID()}`;
-    this.pending.set(id, "model");
-    return this.driver.setModel(id, model);
+  model(model: string): string | null {
+    return this.awaiting("model", (id) => this.driver.setModel(id, model));
+  }
+
+  private awaiting(kind: ControlKind, build: (id: string) => string | null): string | null {
+    const id = `${kind}-${randomUUID()}`;
+    const line = build(id);
+    if (line !== null) this.pending.set(id, kind);
+    return line;
   }
 }

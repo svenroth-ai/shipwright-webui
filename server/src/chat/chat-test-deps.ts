@@ -41,6 +41,11 @@ export function harness(over: Partial<ExternalTask> = {}): Harness {
   const deps: ChatDeps = {
     getTask: (id) => tasks.get(id),
     markLaunched: async (id) => void launched.push(id),
+    saveThreadId: async (id, threadId) => {
+      const t = tasks.get(id);
+      if (t && !t.threadId) tasks.set(id, { ...t, threadId });
+      return tasks.get(id)?.threadId ?? threadId;
+    },
     pty: { has: (id) => pty.has.has(id), stoppingSince: (id) => pty.stopping.get(id) ?? null, preflight: (id) => pty.preflight(id) },
     sessionHeld: async () => false,
     classifyAssistant: () => ({ kind: state.verdict }) as ReturnType<ChatDeps["classifyAssistant"]>,

@@ -41,6 +41,8 @@ export class ChatSession extends ChatTranscript {
   readonly driver: ChatDriver; // the client behind the chat (chat-driver.ts)
   /** The session id the task is bound to; a start line with another one ends the chat (E-7). */
   boundSessionId: string | null = null;
+  /** True while the child's handshake is pending, whatever the status says (chat-handshake.ts). */
+  handshaking: () => boolean = () => false;
   private diagnosticItems = 0;
   /** Activity text, background tasks and the unknown-line kinds (chat-session-status.ts). */
   readonly st = new SessionStatus(() => this.emit({ type: "status", meta: this.meta() }), () => this.now(), () => this.status === "running");
@@ -156,16 +158,21 @@ export class ChatSession extends ChatTranscript {
   }
 
   static checkMode(mode: string): ChatMode { return checkMode(mode); } static checkModel(model: string): string { return checkModel(model); } dropModel(): void { this.model = null; } // chat-value-check.ts; dropModel: a remembered model the CLI no longer offers
-  setMode(raw: string): string {
+  /** null: the client needs no line, the change is confirmed here. */
+  setMode(raw: string): string | null {
     const mode = ChatSession.checkMode(raw);
     this.assertLive();
-    return this.controls.mode(mode);
+    const line = this.controls.mode(mode);
+    if (line === null) this.setConfirmed(null, mode, null);
+    return line;
   }
 
-  setModel(model: string): string {
+  setModel(model: string): string | null {
     const clean = ChatSession.checkModel(model);
     this.assertLive();
-    return this.controls.model(clean);
+    const line = this.controls.model(clean);
+    if (line === null) this.setConfirmed(clean, null, null);
+    return line;
   }
 
   /**
