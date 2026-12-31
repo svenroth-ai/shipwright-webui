@@ -13,6 +13,8 @@ export interface SwChatFrame {
   /** The step a run works on now. */
   working?: string;
   entries: SwQuestionInboxItem[];
+  /** The chat of the change's session is mounted around these. */
+  live?: boolean;
   /** The change is not read yet. */
   pending?: boolean;
 }

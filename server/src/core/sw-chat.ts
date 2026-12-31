@@ -25,6 +25,8 @@ const MAX_RUNS = 5;
 const MAX_LINES = 200;
 
 export interface SwChatFrame {
+  /** The chat of the change's session is mounted around these (chat/chat-sw.ts). */
+  live?: boolean;
   items: SwChatItem[];
   entries: SwInboxEntry[];
   /** The step a run works on now; absent: none is known to. */

@@ -113,7 +113,10 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
         }
         expireChange();
         await readAgain(project.path, reader); // the refusal may follow a partial change
-        const error = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
+        const said = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
+        // The reviewed text moved on: the card shows the new one with a new Yes.
+        const error = said.includes("Confirm the reviewed proposal against the current delta")
+          ? "The proposal has changed. Read it again and confirm." : said;
         const unknown = err instanceof SwOutcomeUnknown ? { outcomeUnknown: true } : {};
         return c.json({ error, ...(half ? { recorded: true } : {}), ...unknown }, 409);
       }

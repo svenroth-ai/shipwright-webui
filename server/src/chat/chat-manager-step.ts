@@ -28,6 +28,8 @@ export function hostStep(host: StepHost, taskId: string, request: TurnRequest, o
     if (outcome.mayStillRun) e.proc = null;
   }).finally(() => {
     e.step = undefined;
+    // With a page attached the chat stays usable between steps; without one the entry goes and is read again.
+    if (e.session.listenerCount > 0) e.session.revive("idle");
     host.dropIfIdle(e);
   });
   return handle;

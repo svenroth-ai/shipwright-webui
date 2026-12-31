@@ -96,7 +96,10 @@ function ChatPaneBody(props: ChatPaneProps) {
     props.conversation?.contextId,props.conversation?.contextRevision]);
   return (
     <ChatAppearanceContext.Provider value={appearance}>
-      {isSwTaskId(props.taskId) ? <SwChatPane key={props.taskId} taskId={props.taskId} active={props.active} appearance={appearance} /> : <ChatPaneInner key={sessionScope} {...props} appearance={appearance} />}
+      {isSwTaskId(props.taskId)
+        ? <SwChatPane key={props.taskId} taskId={props.taskId} active={props.active} appearance={appearance}
+            live={(conversationWork) => <ChatPaneInner key={sessionScope} {...props} conversationWork={conversationWork} appearance={appearance} />} />
+        : <ChatPaneInner key={sessionScope} {...props} appearance={appearance} />}
     </ChatAppearanceContext.Provider>
   );
 }
@@ -196,7 +199,8 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
 
   return (
     <ConversationSurface testId="chat-pane" status={status} appearance={appearance}>
-      <TakeBackContext.Provider value={managed ? null : takeBack.api}>
+      {/* A 2.0 chat's waiting message is with `sw`: it cannot be taken back. */}
+      <TakeBackContext.Provider value={managed || isSwTaskId(taskId) ? null : takeBack.api}>
       <ChatFeed
         items={items}
         running={status === "running"}

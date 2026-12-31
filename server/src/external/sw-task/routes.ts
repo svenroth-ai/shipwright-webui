@@ -25,6 +25,8 @@ import { swRunAgain } from "../../core/sw-start.js";
 import type { SwStartRun } from "../../core/sw-runner.js";
 import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
 import { getSharedSwTurnReader, type SwTurnReader } from "../../core/sw-turns.js";
+import { SW_TURN_SETTING } from "../../core/sw-turn-grants.js";
+import { markSwDelivered, swChatLive } from "../../chat/chat-sw.js";
 import { getSharedSwStatusReader, type SwStatusFreshness, type SwStatusReader, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
@@ -56,6 +58,9 @@ export interface SwTaskRouterDeps {
   /** The changes being written to; shared with the Inbox answer route. */
   busy?: Set<string>;
 }
+
+export const SW_STARTING = "The change is starting. The chat opens once its author session exists.";
+const swRunnerOn = (): boolean => process.env[SW_TURN_SETTING] === "1";
 
 /** `sw:<project>:<change>`; a key starting with ":" is a notice card, not a change. */
 export function parseSwTaskId(id: string): { projectId: string; changeId: string } | null {
@@ -143,8 +148,13 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       const turns = snapshot.change
         ? (deps.turns ?? getSharedSwTurnReader()).read(project.path!, changeId, snapshot.change.run_active === true, snapshot.change.last_activity)
         : undefined;
+      if (turns) markSwDelivered(id, turns.entries);
       // While `sw` is written to, what the last attempt said is not shown.
       const frame = swChatFrame(project.id, snapshot, runs, stopping, turns, writing(project.path, changeId));
+      if (swChatLive(snapshot.change)) frame.live = true;
+      else if (swRunnerOn() && snapshot.change?.client === "claude" && snapshot.change.run_active === true) {
+        frame.items.push({ kind: "notice", id: "sw-starting", level: "info", text: SW_STARTING });
+      }
       return c.json(!snapshot.change && !snapshot.error ? { ...frame, pending: true } : frame);
     }
     if (sub === "session-info") return c.json({ status: "missing" });

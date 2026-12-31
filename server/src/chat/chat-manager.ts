@@ -33,6 +33,7 @@ import { takenReasonOf } from "./chat-facts.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
 import { ChatRefusal, type ChatEndReason, type ChatClientFrame } from "./chat-types.js";
 import { handleClientFrame, type FrameContext } from "./chat-frames.js";
+import { isSwChatId, swSendRefusal } from "./chat-sw.js";
 import { runServerStart, type ServerStartResult } from "./chat-server-start.js";
 
 export class ChatManager {
@@ -149,6 +150,11 @@ export class ChatManager {
     const reg = this.entries.get(taskId);
     if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply); // a session the registry no longer holds creates nothing: the socket must reconnect
     const e = this.entry(taskId);
+    // A 2.0 chat: what the operator sends goes to `sw message`, also while a step runs.
+    if (frame.type === "send" && this.deps.swSend && isSwChatId(taskId)) {
+      e.lastActivity = this.deps.now();
+      return swSendRefusal(e.taskId, e.session, frame, { send: this.deps.swSend, imageOk: (p) => taskImageOk(this.deps, e.taskId, p) });
+    }
     // Unattended: nobody approves, changes mode or model, or writes into a running step through a page.
     if (e.step) return new ChatRefusal("turn_running", "A Shipwright step runs unattended here; nothing can be approved or changed until it ends.");
     if (isConversationKey(taskId)) {

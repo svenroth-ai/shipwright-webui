@@ -229,6 +229,8 @@ export const CHAT_ERROR_CODES = [
   "image_not_allowed",
   "process_ended",
   "session_ended",
+  /** `sw` refused a message of a 2.0 change; the sentence is its own. */
+  "sw_refused",
   "start_cancelled",
   "too_many_frames",
   "session_clear_refused",

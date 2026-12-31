@@ -148,4 +148,15 @@ describe("the chat frame of a 2.0 change", () => {
     expect(screen.queryByTestId("chat-question-card")).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-plan-card")).not.toBeInTheDocument();
   });
+
+  it("shows the chat with its message field once the change names a session, with the cards inside it", async () => {
+    vi.stubGlobal("WebSocket", class { readyState = 0; send() {} close() {} addEventListener() {} });
+    show({ live: true, items: [line, { kind: "notice", id: "w", level: "warn", text: "The last read failed: x" }], working: "Implement: Build it",
+      entries: [entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } })] }, "claude");
+    expect(await screen.findByRole("textbox", { name: /message/i })).toBeEnabled();
+    expect(screen.getByTestId("chat-question-card")).toHaveTextContent("Claude asks");
+    expect(screen.getByTestId("sw-chat-working")).toHaveTextContent("Implement: Build it");
+    expect(screen.getByTestId("chat-pane")).toHaveTextContent("The last read failed: x");
+    expect(screen.queryByText("Plan: Write the plan")).not.toBeInTheDocument();
+  });
 });

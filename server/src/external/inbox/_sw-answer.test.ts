@@ -95,6 +95,13 @@ describe("POST /api/external/inbox/sw/:projectId/:changeId", () => {
   });
 
   // @covers FR-01.04
+  it("says in its own words that the proposal moved on, so the card asks again", async () => {
+    const { post } = app({ swRunCommands: vi.fn(async () => { throw new Error("Confirm the reviewed proposal against the current delta"); }) });
+    const res = await post();
+    expect([res.status, await res.json()]).toEqual([409, { error: "The proposal has changed. Read it again and confirm." }]);
+  });
+
+  // @covers FR-01.04
   it("records nothing without the guard, outside 2.0, for a stale digest or a bad id", async () => {
     const unguarded = app({ operatorGuard: undefined });
     expect((await unguarded.post()).status).toBe(503);

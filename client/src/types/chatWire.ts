@@ -223,6 +223,7 @@ export const CHAT_ERROR_CODES = [
   "image_not_allowed",
   "process_ended",
   "session_ended",
+  "sw_refused",
   "start_cancelled",
   "too_many_frames",
   "session_clear_refused",

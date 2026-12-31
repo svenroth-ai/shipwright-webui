@@ -23,6 +23,8 @@ export interface ChatDeps {
   getTask(taskId: string): ExternalTask | undefined;
   /** A saved 2.0 draft (core/sw-draft.ts): no chat child starts for it; absent where no projects exist. */
   isSwDraft?(task: ExternalTask): boolean;
+  /** Hands a message of a 2.0 chat to `sw message` (chat-sw.ts). */
+  swSend?: import("./chat-sw.js").SwSend;
   assistantConversations?: import("./assistant-conversation.js").AssistantConversationRuntime;
   /** The row re-read from disk (a claim written by another process never reaches this process's memory); absent in tests. */
   refreshTask?(taskId: string): Promise<ExternalTask | undefined>;
