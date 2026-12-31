@@ -4,9 +4,9 @@
  */
 import { mkdirSync } from "node:fs";
 
-import { buildChatArgv, planOf } from "./chat-argv.js";
 import type { StartPlan } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
+import { planOf } from "./chat-driver.js";
 import type { EndedHints } from "./chat-ended-hint.js";
 import { survivesSpawn } from "./chat-known-models.js";
 import type { Entry } from "./chat-manager-entry.js";
@@ -27,7 +27,7 @@ export interface LaunchPorts {
 }
 
 /** Re-check the cancel flag, the task and the pty state right before the spawn (E-6), then spawn. */
-export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void {
+export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void | Promise<void> {
   const { deps } = p;
   const { pty } = deps;
   if (e.cancelled) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
@@ -44,7 +44,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void {
     if (e.session.meta().model !== null && !survivesSpawn(e.session.meta().model!, e.session.st.models)) e.session.dropModel(); // O-6: a model the CLI no longer lists starts as the default, the message is not refused
     const meta = e.session.meta();
     spawned = { mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model ?? (e.session.hasModelSelection ? null : plan.defaultModel ?? null) };
-    const argv = [...plan.cli.prefix, ...buildChatArgv({ task: plan.task, sessionExists: plan.sessionExists, ...spawned, extraAddDirs: central ? [dir] : [] })];
+    const argv = [...plan.cli.prefix, ...e.session.driver.launchArgs({ task: plan.task, sessionExists: plan.sessionExists, ...spawned, extraAddDirs: central ? [dir] : [] })];
     proc = new ChatProcess(deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: deps.env() }, {
       onLine: (line) => { if (e.proc === proc) p.onLine(e, line); },
       onOversize: (bytes) => e.session.noteUnknown("line over the size limit", `${bytes} bytes`),
@@ -58,9 +58,10 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void {
   e.session.bindTools(false, line => proc.write(line));
   p.started(e, spawned);
   p.hints.forget(e.taskId);
-  try { proc.write(e.session.requestCommands()); } catch { e.session.cancelCommands(); /* a dead child shows on the first message; the list is only a convenience (E-1) */ }
-  p.remote.attach(e.taskId, (l) => proc.write(l)); // an effective wish switches Remote Control on right after the spawn (R-3)
+  const opened = e.session.driver.open(e.session, (l) => proc.write(l));
+  if (e.session.driver.capabilities.remoteControl) p.remote.attach(e.taskId, (l) => proc.write(l)); // an effective wish switches Remote Control on right after the spawn (R-3)
   e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
   e.kills = 0; // the cap is per child
   e.killNoticed = false;
+  return opened;
 }

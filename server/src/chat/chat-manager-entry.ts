@@ -5,7 +5,8 @@ import { commandKey, type CommandMemory } from "./chat-command-memory.js";
 import type { ChatDeps } from "./chat-deps.js";
 import type { ChatProcess } from "./chat-process.js";
 import type { HistoryDeps, OwnFingerprint } from "./chat-history-load.js";
-import { HistorySeeder } from "./chat-history-retry.js";
+import type { ChatHistory } from "./chat-driver.js";
+import { driverFor } from "./chat-drivers.js";
 import { bindPictureSink } from "./chat-picture-live.js";
 import { ChatSession } from "./chat-session.js";
 import type { KeptMessages, TakeBackReply } from "./chat-take-back.js";
@@ -31,7 +32,7 @@ export interface Entry {
   /** The last spawn found no session file, i.e. it began a brand-new conversation (E-6). */
   freshSpawn: boolean;
   /** The earlier conversation of the session: its read, retries and seeding (chat-history-retry.ts). A page's first snapshot waits for it, a start for a read in flight. */
-  history: HistorySeeder;
+  history: ChatHistory;
   /** Set while the process was started WITHOUT a message for Remote Control: the user-message count when that start finished (null while it is under way). */
   remoteStart?: { baseline: number | null };
   /** Starts still checking before they register themselves: the entry is not dropped as idle meanwhile. */
@@ -47,9 +48,9 @@ export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc
  * the folder's last chat learned (E-6); a list Claude gives this session is remembered for the folder.
  */
 export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, memory: CommandMemory, taskId: string, endedHint: () => ChatItem | null = () => null, kept: KeptMessages = new Map(), lastOwn?: OwnFingerprint): Entry {
-  const session = new ChatSession(taskId, deps.now);
-  bindPictureSink(session, deps); // live results: copy the pictures and patch the item
   const task = deps.getTask(taskId);
+  const session = new ChatSession(taskId, deps.now, driverFor(task));
+  bindPictureSink(session, deps); // live results: copy the pictures and patch the item
   if (task) {
     session.boundSessionId = task.sessionUuid;
     const key = commandKey(task);
@@ -62,7 +63,7 @@ export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, 
   const tail = (): ChatItem[] => [...Array.from(kept.values(), (k) => structuredClone(k.item)), ...[endedHint() ?? []].flat()];
   // The file is read once per session when its entry is made (E-7); a loaded session is never read again (E-8), except a grown cut off one (chat-history-retry.ts).
   let entry: Entry;
-  const history = new HistorySeeder(deps, session, task?.sessionUuid, () => entry.proc !== null || entry.starting !== null, tail, lastOwn, undefined, () => entry.proc?.pid, () => entry.proc !== null);
+  const history = session.driver.history({ deps, session, sessionId: task?.sessionUuid, spawned: () => entry.proc !== null || entry.starting !== null, tail, lastOwn, ownPid: () => entry.proc?.pid, hasChild: () => entry.proc !== null });
   entry = { taskId, session, proc: null, starting: null, discardOnExit: false, lastActivity: deps.now(), cancelled: false, kills: 0, killNoticed: false, onDiscard: new Set(), freshSpawn: false, history };
   history.start();
   return entry;

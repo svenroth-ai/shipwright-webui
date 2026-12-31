@@ -4,7 +4,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { encodeInterrupt, encodeSetModel, encodeSetPermissionMode } from "./chat-protocol.js";
+import type { ChatDriver } from "./chat-driver.js";
 import type { ChatMode } from "./chat-types.js";
 
 export type ControlKind = "model" | "mode" | "interrupt";
@@ -14,6 +14,8 @@ export class ChatControls {
   private readonly pending = new Map<string, ControlKind>();
   /** The user stopped the running turn: set when the interrupt is written, dropped at the result or the next start line. */
   stopped = false;
+
+  constructor(private readonly driver: ChatDriver) {}
 
   /** The CLI's answer to a control request of ours; undefined when it was not one we track (the echo of a response). */
   take(requestId: string): ControlKind | undefined {
@@ -36,18 +38,18 @@ export class ChatControls {
     const id = `int-${randomUUID()}`;
     this.pending.set(id, "interrupt");
     this.stopped = true;
-    return encodeInterrupt(id);
+    return this.driver.interrupt(id);
   }
 
   mode(mode: ChatMode): string {
     const id = `mode-${randomUUID()}`;
     this.pending.set(id, "mode");
-    return encodeSetPermissionMode(id, mode);
+    return this.driver.setMode(id, mode);
   }
 
   model(model: string): string {
     const id = `model-${randomUUID()}`;
     this.pending.set(id, "model");
-    return encodeSetModel(id, model);
+    return this.driver.setModel(id, model);
   }
 }
