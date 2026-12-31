@@ -84,6 +84,20 @@ test.describe("worker on the desktop", { tag: ["@FR-01.38"] }, () => {
     expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
   });
 
+  test("offline, the stored shell keeps the page's content policy", async ({ page, context }) => {
+    await controlled(page, "/");
+    const policy = (await page.goto("/settings"))!.headers()["content-security-policy"];
+    expect(policy).toContain("img-src 'self' data: blob:");
+    await context.setOffline(true);
+    try {
+      const offline = (await page.goto("/settings"))!;
+      await expect(page.getByTestId("offline-banner")).toBeVisible();
+      expect(offline.headers()["content-security-policy"]).toBe(policy);
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
   test("offline, a deep link opens the shell with an offline notice and none of the user's data", async ({ page, context }) => {
     await controlled(page, "/inbox");
     await controlled(page, "/");

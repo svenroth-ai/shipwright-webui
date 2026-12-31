@@ -10,7 +10,6 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { idle, PNG, say, serverBase, withChatTask } from "../helpers/chat-task";
 import { cleanupProject, seedProject, setActiveProject } from "../helpers/fixtures";
-import { controlled } from "../helpers/sw-page";
 
 const FOREIGN = "https://foreign.test";
 const WOFF2 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2");
@@ -228,26 +227,5 @@ test.describe("pages load passive resources from the own server only", () => {
     await settle(page);
     expect(found).toEqual([]);
     expect(foreign).toEqual([]);
-  });
-});
-
-test.describe("the stored shell of the service worker", () => {
-  test.use({ serviceWorkers: "allow" });
-
-  // @covers FR-01.38
-  test("keeps the policy when the server cannot be reached", async ({ page, context }) => {
-    test.setTimeout(90_000);
-    await controlled(page, `${serverBase()}/`);
-    const online = (await page.goto(`${serverBase()}/settings`))!;
-    const policy = online.headers()["content-security-policy"];
-    expect(policy).toContain("img-src 'self' data: blob:");
-    await context.setOffline(true);
-    try {
-      const offline = (await page.goto(`${serverBase()}/settings`))!;
-      await expect(page.getByTestId("offline-banner")).toBeVisible();
-      expect(offline.headers()["content-security-policy"]).toBe(policy);
-    } finally {
-      await context.setOffline(false);
-    }
   });
 });
