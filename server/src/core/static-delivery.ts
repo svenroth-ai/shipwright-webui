@@ -19,6 +19,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { isServiceWorkerKilled, KILL_WORKER_SOURCE } from "./sw-kill.js";
+import { APP_CSP, DNS_PREFETCH_HEADER, DNS_PREFETCH_OFF } from "./app-csp.js";
 
 export const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 export const REVALIDATE_CACHE = "no-cache";
@@ -103,6 +104,8 @@ export function createStaticDelivery(root: string, killed: () => boolean = () =>
       }
     }
     c.header("Content-Type", "text/html; charset=UTF-8");
+    c.header("Content-Security-Policy", APP_CSP);
+    c.header(DNS_PREFETCH_HEADER, DNS_PREFETCH_OFF);
     c.header("Cache-Control", REVALIDATE_CACHE);
     c.header("Vary", "Accept-Encoding", { append: true });
     if (encoding) c.header("Content-Encoding", encoding);
@@ -114,7 +117,9 @@ export function createStaticDelivery(root: string, killed: () => boolean = () =>
 
   const files: MiddlewareHandler = async (c, next) => {
     if (c.req.method !== "GET" && c.req.method !== "HEAD") return next();
-    if (c.req.path === "/" || c.req.path === "/index.html") {
+    // Lower-case: a case-insensitive file system finds index.html under any spelling.
+    const spelled = c.req.path.toLowerCase();
+    if (spelled === "/" || spelled === "/index.html") {
       return (await sendShell(c)) ?? next();
     }
     if (c.req.path === "/sw.js" && killed()) {
@@ -129,6 +134,9 @@ export function createStaticDelivery(root: string, killed: () => boolean = () =>
     });
     if (!passed && res) {
       res.headers.set("Cache-Control", cachePolicyFor(c.req.path));
+      // Every file too: a file system has more spellings for index.html than the check above knows.
+      res.headers.set("Content-Security-Policy", APP_CSP);
+      res.headers.set(DNS_PREFETCH_HEADER, DNS_PREFETCH_OFF);
       ensureVaryOnResponse(res);
       return res;
     }

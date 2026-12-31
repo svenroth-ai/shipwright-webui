@@ -6,8 +6,10 @@
  * `allow-same-origin`, so it gets an opaque origin and can never reach the
  * webui's cookies, storage or /api. Scripts may run (boards are interactive),
  * but an injected CSP forbids fetch/XHR/WebSocket connections and form
- * submission, so a rendered page cannot save anything back to the app. It can
- * still make outbound requests (https images/fonts, navigation, popups), and the
+ * submission, so a rendered page cannot save anything back to the app. The app
+ * page's own policy, which the srcdoc inherits, refuses foreign images, styles,
+ * scripts, media and frames (Google Fonts excepted). It does not close the frame:
+ * a popup the browser lets through, or WebRTC, still reaches a foreign host, and the
  * resources the viewer embeds for it (below) are readable by its scripts: what
  * is at stake is the page's own content PLUS the images / stylesheets / fonts it
  * names in its own folder tree (accepted residual risk, ADR of
@@ -37,7 +39,7 @@ import { inlineHtmlResources } from "./inlineHtmlResources";
 
 const CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; " +
-  "font-src data: https://fonts.gstatic.com; img-src data: blob: https:; media-src data: blob:; " +
+  "font-src data: https://fonts.gstatic.com; img-src data: blob:; media-src data: blob:; " +
   "connect-src 'none'; form-action 'none'";
 
 /** Prepends the CSP meta + `<base target=_blank>` so they precede any author markup. */

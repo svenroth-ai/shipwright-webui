@@ -22,6 +22,8 @@ const PRECACHE = __PRECACHE__;
 const CACHE_PREFIX = "shipwright-precache-";
 const CACHE = CACHE_PREFIX + VERSION;
 const SHELL = "/";
+/** What the server sends with a page to keep it from loading or looking up foreign hosts. */
+const PAGE_HEADERS = ["content-security-policy", "x-dns-prefetch-control"];
 /** A proxy in front of a stopped server answers these; for the app that is the same as being offline. */
 const UNREACHABLE = new Set([502, 503, 504]);
 /** The stored shell carries this marker when it was served because the server could not be reached (OfflineBanner reads it). */
@@ -37,11 +39,16 @@ function isExcluded(path) {
   return path === "/api" || path.startsWith("/api/") || path === "/sw.js";
 }
 
-/** A stored copy without the transfer headers of the network answer: the body is already decoded, and a stale content-encoding breaks Safari. */
+/**
+ * A stored copy without the transfer headers of the network answer: the body is already decoded, and a stale content-encoding breaks Safari.
+ * The page's protective headers stay with it: the stored shell must not be a page without them.
+ */
 async function plain(response) {
   const headers = new Headers();
-  const type = response.headers.get("content-type");
-  if (type) headers.set("content-type", type);
+  for (const name of ["content-type", ...PAGE_HEADERS]) {
+    const value = response.headers.get(name);
+    if (value) headers.set(name, value);
+  }
   return new Response(await response.arrayBuffer(), { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -52,6 +59,8 @@ async function precache() {
       PRECACHE.map(async ({ url, revalidate }) => {
         const response = await fetch(url, revalidate ? { cache: "no-cache" } : undefined);
         if (!response.ok || response.redirected) throw new Error("precache: " + url + " answered " + response.status);
+        // A shell without the policy would later be served offline as an unprotected page.
+        if (url === SHELL && !response.headers.get("content-security-policy")) throw new Error("precache: / came without a content policy");
         await cache.put(url, await plain(response));
       }),
     );
@@ -93,7 +102,12 @@ async function storedShell() {
   const hit = await caches.match(SHELL, { cacheName: CACHE });
   if (!hit) return undefined;
   const html = await hit.text();
-  return new Response(html.replace("</head>", OFFLINE_MARK + "</head>"), { status: 200, headers: { "content-type": "text/html; charset=UTF-8" } });
+  const headers = { "content-type": "text/html; charset=UTF-8" };
+  for (const name of PAGE_HEADERS) {
+    const value = hit.headers.get(name);
+    if (value) headers[name] = value;
+  }
+  return new Response(html.replace("</head>", OFFLINE_MARK + "</head>"), { status: 200, headers });
 }
 
 /** The network first; the stored shell only when the server cannot be reached. A real answer, even an error, is never replaced. */

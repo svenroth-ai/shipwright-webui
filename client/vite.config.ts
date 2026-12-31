@@ -8,6 +8,7 @@ import { resolveProxyTarget } from './src/lib/resolveProxyTarget';
 // @ts-expect-error plain .mjs build helper without type declarations
 import { deliveryPlugin } from './build/deliveryPlugin.mjs';
 import type { TailscaleIpExec } from './src/lib/resolveTailscaleIp';
+import { APP_CSP, DNS_PREFETCH_HEADER, DNS_PREFETCH_OFF } from '../server/src/core/app-csp';
 
 // Dev-server bind + /api proxy target both follow:
 //   1. Explicit VITE_HOST / HONO_HOST (backward compat)
@@ -74,7 +75,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), tailwindcss(), deliveryPlugin()],
+    plugins: [react(), tailwindcss(), deliveryPlugin({ policy: `${APP_CSP}\n${DNS_PREFETCH_HEADER}: ${DNS_PREFETCH_OFF}` })],
     envDir: repoRoot,
     resolve: {
       alias: {
@@ -84,6 +85,8 @@ export default defineConfig(({ mode }) => {
     server: {
       port: parseInt(env.VITE_PORT || '5173', 10),
       strictPort: true,
+      // The app page's content policy, the same one the built server sends.
+      headers: { 'Content-Security-Policy': APP_CSP, [DNS_PREFETCH_HEADER]: DNS_PREFETCH_OFF },
       ...(hostConfig
         ? { host: hostConfig.host, allowedHosts: hostConfig.allowedHosts }
         : {}),

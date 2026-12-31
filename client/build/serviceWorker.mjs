@@ -32,25 +32,26 @@ export async function listPrecache(distDir) {
   return entries.sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
 }
 
-export function versionOf(entries, template = '') {
+export function versionOf(entries, template = '', policy = '') {
   const h = createHash('sha256');
   h.update(`${template}\0`); // any byte of the worker's own code gives a new cache name too
+  h.update(`${policy}\0`); // the stored shell keeps its headers, so changed headers need a new cache
   for (const e of entries) h.update(`${e.url}\0${e.hash}\0`);
   return h.digest('hex').slice(0, 16);
 }
 
-export function renderServiceWorker(template, entries) {
+export function renderServiceWorker(template, entries, policy = '') {
   const list = entries.map(({ url, revalidate }) => ({ url, revalidate }));
   return template
-    .replace('__VERSION__', () => versionOf(entries, template))
+    .replace('__VERSION__', () => versionOf(entries, template, policy))
     .replace('__PRECACHE__', () => JSON.stringify(list, null, 1));
 }
 
-export async function writeServiceWorker(distDir) {
+export async function writeServiceWorker(distDir, policy = '') {
   const entries = await listPrecache(distDir);
   if (!entries.some((e) => e.url === '/')) throw new Error(`service worker: ${path.join(distDir, 'index.html')} not found`);
   const template = await fsp.readFile(TEMPLATE, 'utf8');
-  const source = renderServiceWorker(template, entries);
+  const source = renderServiceWorker(template, entries, policy);
   await fsp.writeFile(path.join(distDir, SW_NAME), source);
-  return { version: versionOf(entries, template), entries };
+  return { version: versionOf(entries, template, policy), entries };
 }
