@@ -1,13 +1,16 @@
 """Run the client of a Shipwright step so that nothing it starts outlives it (turn-runner.ts).
 
-Usage: python -I turn-guard.py <program> [arguments...]. Standard input and output are the program's own.
+Usage: python -I turn-guard.py <server pid> <program> [arguments...]. Standard input and output are the program's own.
 
 Windows: this process and everything started below it are one job object; ending the job, also when this process is
 killed (the server died: Node ends its direct children), ends them all. POSIX: this process leads a process group and
 on Linux adopts orphans; after the program ends, on SIGTERM and when the server is gone, the whole tree is killed.
 """
-import ctypes
 import os
+
+PARENT = os.getppid()  # read before anything else: a server that dies during the imports is still noticed
+
+import ctypes
 import signal
 import subprocess
 import sys
@@ -42,14 +45,16 @@ def windows_job():
 
 
 def descendants():
-    """The process ids below this one, from /proc; empty where there is none."""
+    """The process ids below this one that still run, from /proc; empty where there is none."""
     parents = {}
     try:
         for name in os.listdir("/proc"):
             if name.isdigit():
                 try:
                     with open(f"/proc/{name}/stat", "rb") as stat:
-                        parents[int(name)] = int(stat.read().rsplit(b")", 1)[1].split()[1])
+                        state, parent = stat.read().rsplit(b")", 1)[1].split()[:2]
+                    if state != b"Z":
+                        parents[int(name)] = int(parent)
                 except (OSError, ValueError, IndexError):
                     pass
     except OSError:
@@ -64,18 +69,25 @@ def descendants():
     return [pid for pid in found if pid != os.getpid()]
 
 
+def kill_descendants():
+    """Again until none is left (one may start another while it is killed); bounded for one that cannot be killed."""
+    end = time.monotonic() + 10
+    while (left := descendants()) and time.monotonic() < end:
+        for pid in left:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        time.sleep(0.02)
+
+
 def kill_tree():
-    for pid in descendants():
-        try:
-            os.kill(pid, signal.SIGKILL)
-        except OSError:
-            pass
+    kill_descendants()
     os.killpg(os.getpgrp(), signal.SIGKILL)  # ends this process too
 
 
-def main(command):
+def main(server, command):
     end_job = None
-    server = os.getppid()
     if os.name == "nt":
         end_job = windows_job()
     else:
@@ -84,18 +96,16 @@ def main(command):
         if sys.platform.startswith("linux"):
             ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)  # PR_SET_CHILD_SUBREAPER: orphans stay below this process
         signal.signal(signal.SIGTERM, lambda *_: kill_tree())
+        if PARENT != server:
+            sys.exit("turn-guard: the server is already gone")
     child = subprocess.Popen(command, stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr)
     while (code := child.poll()) is None:
-        if end_job is None and os.getppid() != server:
+        if end_job is None and os.getppid() != PARENT:
             kill_tree()
         time.sleep(0.2)
     if end_job is not None:
         end_job(code & 0xFFFFFFFF)  # ends this process too, with the client's exit code
-    for pid in descendants():
-        try:
-            os.kill(pid, signal.SIGKILL)
-        except OSError:
-            pass
+    kill_descendants()
     if end_job is None and not sys.platform.startswith("linux"):
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
         os.killpg(os.getpgrp(), signal.SIGTERM)
@@ -103,4 +113,4 @@ def main(command):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(int(sys.argv[1]), sys.argv[2:]))

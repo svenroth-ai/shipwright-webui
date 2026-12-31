@@ -10,6 +10,10 @@
  *        {"type":"outcome","ok","subtype","failure","session","usage":{"input","cached_input","output"}|null,
  *         "declined":[],"not_taken":[],"may_still_run"?}
  *
+ * The runner program exits 0 (ok), 1 (not ok; ended or never started) or 3 (may_still_run: the end of the step is not
+ * confirmed). No outcome line, or any other exit code, is to be read like 3. No second author starts in that working
+ * copy then.
+ *
  * The prompt and every input reach the client as plain text, never as a command. The server sets SW_AUTHOR_CHANGE.
  */
 export interface PermissionSet {
@@ -46,7 +50,7 @@ export interface TurnOutcome {
   notTaken: string[];
   /** Tool requests the client put to us, all declined. */
   declined: string[];
-  /** The client could not be confirmed as ended. */
+  /** The end of the client is not confirmed. */
   mayStillRun?: boolean;
 }
 

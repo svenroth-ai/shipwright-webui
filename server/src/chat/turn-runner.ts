@@ -23,6 +23,7 @@ import { CHAT_LIMITS } from "./chat-limits.js";
 import { ChatProcess, realSpawn, type ChatChild, type ChatSpawnFn } from "./chat-process.js";
 import { ChatSession } from "./chat-session.js";
 import type { ChatMode } from "./chat-types.js";
+import { NO_PYTHON, swPython } from "../core/sw-python.js";
 import { guarded, processEnder } from "./turn-process.js";
 import { plainText, turnEnv, usageOf } from "./turn-rules.js";
 import type { TurnOutcome, TurnRequest } from "./turn-wire.js";
@@ -106,7 +107,11 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     "--allowedTools", ...request.permissions.allowed,
     "--disallowedTools", ...request.permissions.denied,
   ];
-  const command = guarded(cli.file, clientArgs);
+  // Both absolute: the guard and the client start in the working copy.
+  const python = swPython.path(request.folder);
+  if (!python) return refused(NO_PYTHON);
+  if (!path.isAbsolute(cli.file)) return refused("the client's program is not an absolute path");
+  const command = guarded(python, cli.file, clientArgs);
 
   const session = options.session ?? new ChatSession(`step-${expected}`, Date.now, claudeDriver);
   session.boundSessionId = expected;
@@ -206,7 +211,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   };
 
   try {
-    proc = new ChatProcess(spawnFn, command.file, command.args, { cwd: request.folder, env: turnEnv(options.env ?? process.env, request.env) }, {
+    proc = new ChatProcess(spawnFn, command.file, command.args, { cwd: request.folder, env: turnEnv(options.env ?? process.env, request.env), guarded: true }, {
       onLine,
       onOversize: (bytes) => fail(`line over ${CHAT_LIMITS.stdoutLineBytes} bytes (${bytes})`),
       onExit: (info) => { exitCode = info.code; settle(); },

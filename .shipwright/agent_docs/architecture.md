@@ -386,6 +386,7 @@ Current-state rules, one line per rule, grouped by area. The reasoning behind ea
 
 - A `sw loop` may run one author step inside the chat engine (`chat/turn-runner.ts`, `turn-routes.ts`, `turn-runner-main.mjs`, secret in `core/sw-turn-grants.ts`): unattended, the core's permission set, independent of the `taskView` setting, off unless `SHIPWRIGHT_SW_TURN_RUNNER=1` (no route otherwise).
 - A step never outlives its loop or the server: end of the runner's input or end of the loop's run stops it, and the client runs under `chat/turn-guard.py` (Windows job object; POSIX process group, child subreaper on Linux). Prompt and inputs are plain text, never commands or file mentions.
+- Every Python the server starts for `sw` or the guard is an absolute path outside all project folders and working copies (`core/sw-python.ts`): Windows searches a child's working folder before PATH.
 
 ## See also
 

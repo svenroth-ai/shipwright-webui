@@ -40,13 +40,19 @@ function fromThisMachine(c: Context): boolean {
 export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
   const app = new Hono();
   const running = new Map<string, { handle: TurnHandle; grant: SwTurnGrant }>();
-  app.use("/api/internal/sw-turns/*", bodyLimit({ maxSize: SW_TURN_BODY_BYTES, onError: (c) => c.json({ error: "the request is too large" }, 413) }));
+  const limit = bodyLimit({ maxSize: SW_TURN_BODY_BYTES, onError: (c) => c.json({ error: "the request is too large" }, 413) });
 
   const admit = (c: Context): SwTurnGrant | Response => {
     if (c.req.header("origin") !== undefined || !fromThisMachine(c)) return c.json({ error: "not for this caller" }, 403);
     // One answer for a missing, wrong, ended and another change's secret.
     return deps.grants.verify(c.req.param("changeId") ?? "", c.req.header(SW_TURN_SECRET_HEADER)) ?? c.json({ error: "no valid secret for this change" }, 401);
   };
+
+  // Before a byte of the body is read: the limit reads a chunked body to its end.
+  app.use("/api/internal/sw-turns/:changeId/*", async (c, next) => {
+    const grant = admit(c);
+    return grant instanceof Response ? grant : limit(c, next);
+  });
 
   app.post("/api/internal/sw-turns/:changeId", async (c) => {
     const grant = admit(c);

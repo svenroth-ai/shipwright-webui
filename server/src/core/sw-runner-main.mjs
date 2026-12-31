@@ -39,7 +39,11 @@ if (mode === "launch") {
   }, 1000).unref();
   const end = (result) =>
     fs.writeFileSync(path.join(folder, "exit.json"), JSON.stringify({ ...result, endedAt: new Date().toISOString() }), { mode: 0o600 });
-  const child = spawn(command, args, { cwd, stdio: ["ignore", log, log], windowsHide: true });
-  child.on("error", (error) => end({ code: null, error: error.message }));
-  child.on("exit", (code) => end({ code }));
+  // Only an absolute program: Windows would look for a bare name in the working copy before PATH (sw-python.ts).
+  if (!path.isAbsolute(command)) end({ code: null, error: `not an absolute program path: ${command}` });
+  else {
+    const child = spawn(command, args, { cwd, stdio: ["ignore", log, log], windowsHide: true });
+    child.on("error", (error) => end({ code: null, error: error.message }));
+    child.on("exit", (code) => end({ code }));
+  }
 }

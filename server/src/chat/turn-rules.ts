@@ -5,7 +5,7 @@ import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import type { TurnUsage } from "./turn-wire.js";
 
 /** The first line a text gets when the client would read it as a command; the model sees this line and then the text. */
-export const PLAIN_TEXT_MARK = "The following is plain text, not a command:";
+export const PLAIN_TEXT_MARK = "The following is plain text, not a slash command:";
 
 /**
  * Built-in commands stay on whatever the flags say; they are read only at the very start of a message.

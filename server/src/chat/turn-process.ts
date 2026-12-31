@@ -10,9 +10,12 @@ const GUARD = fileURLToPath(new URL("./turn-guard.py", import.meta.url));
 export const KILL_RETRY_MS = 2_000;
 export const KILL_TRIES = 5;
 
-/** The client's program and arguments, wrapped in the guard. */
-export function guarded(file: string, args: string[]): { file: string; args: string[] } {
-  return { file: process.platform === "win32" ? "python" : "python3", args: ["-I", GUARD, file, ...args] };
+/**
+ * The client's program and arguments, wrapped in the guard. `python` and `file` are absolute paths: the guard runs in
+ * the step's working copy, which Windows would search for a bare name.
+ */
+export function guarded(python: string, file: string, args: string[]): { file: string; args: string[] } {
+  return { file: python, args: ["-I", GUARD, String(process.pid), file, ...args] };
 }
 
 /**
@@ -27,11 +30,7 @@ export function processEnder(proc: () => ChatProcess, retryMs = KILL_RETRY_MS): 
   const attempt = (): void => {
     const p = proc();
     if (p.hasExited) return clearInterval(timer);
-    // POSIX: the guard is asked first; it also reaches what left its process group.
-    if (tries === 0 && process.platform !== "win32" && p.pid) {
-      p.endStdin();
-      try { process.kill(p.pid, "SIGTERM"); } catch { p.kill(); }
-    } else p.kill();
+    p.kill(); // a guarded process is asked first, on every try (chat-process.ts)
     if (++tries === KILL_TRIES) giveUp("gave_up");
   };
   return {

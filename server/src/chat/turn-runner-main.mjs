@@ -5,7 +5,8 @@
  * step itself runs in the WebUI server, which this program reaches with the loop's secret from the environment:
  * SHIPWRIGHT_TURN_URL, SHIPWRIGHT_TURN_CHANGE, SHIPWRIGHT_TURN_SECRET. Nothing is taken from the command line.
  *
- * The last line is always the outcome; exit code 0 exactly when it says ok. The end of standard input is a stop: the
+ * The last line is always the outcome. Exit code 0: ok. 1: not ok, and the step has ended or never started. 3: not ok and
+ * the end of the step is not confirmed (the outcome says may_still_run): no second author in that working copy. The end of standard input is a stop: the
  * loop holds it open until the outcome, so a loop that died ends its step.
  */
 import http from "node:http";
@@ -38,11 +39,20 @@ function finish(outcome) {
   over = true;
   setTimeout(() => {
     const notTaken = [...inputs].filter((id) => !taken.has(id));
-    write({ ...outcome, not_taken: notTaken }, () => process.exit(outcome.ok ? 0 : 1));
+    write({ ...outcome, not_taken: notTaken }, () => process.exit(outcome.may_still_run ? MAY_STILL_RUN : outcome.ok ? 0 : 1));
   }, DRAIN_MS);
 }
 
-const failed = (failure) => finish({ type: "outcome", ok: false, subtype: null, failure, session, usage: null, declined: [] });
+/** The exit code for a step whose end is not confirmed. */
+const MAY_STILL_RUN = 3;
+/** True from the moment the request may have reached the server until the server refuses it. */
+let sent = false;
+
+/** A failure of this program; once the request is on its way it cannot say that the step has ended. */
+const failed = (failure) =>
+  finish({ type: "outcome", ok: false, subtype: null, failure, session, usage: null, declined: [], ...(sent ? { may_still_run: true } : {}) });
+
+const NEVER_CONNECTED = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EADDRNOTAVAIL", "EHOSTUNREACH", "ENETUNREACH"]);
 
 function post(path, body, onResponse) {
   const data = JSON.stringify(body);
@@ -50,7 +60,11 @@ function post(path, body, onResponse) {
     method: "POST",
     headers: { "content-type": "application/json", "content-length": Buffer.byteLength(data), "x-sw-turn-secret": secret },
   }, onResponse);
-  req.on("error", (err) => { if (path === "") failed(`the WebUI server is not reachable: ${err.code ?? err.message}`); });
+  req.on("error", (err) => {
+    if (path !== "") return;
+    if (NEVER_CONNECTED.has(err.code)) sent = false;
+    failed(`the WebUI server is not reachable: ${err.code ?? err.message}`);
+  });
   req.end(data);
   return req;
 }
@@ -70,6 +84,7 @@ function answer(line) {
 
 function start(request) {
   post("", request, (res) => {
+    if (res.statusCode !== 200) sent = false; // refused: nothing was started
     res.setEncoding("utf8");
     let pending = "";
     res.on("data", (chunk) => {
@@ -92,6 +107,7 @@ function start(request) {
     turnId = res.headers["x-sw-turn-id"] ?? null;
     if (turnId) for (const line of early.splice(0)) forward(line);
   });
+  sent = true;
 }
 
 /** One call at a time, so inputs reach the client in the order given. */

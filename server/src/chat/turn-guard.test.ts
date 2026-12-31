@@ -1,17 +1,27 @@
-/* The guard with real processes: what a client leaves behind, and a server that dies. */
+/*
+ * The guard with real processes: what a client leaves behind, a server that dies, and an orderly server shutdown.
+ * On Windows these run against the real job object (`npm run test:windows`), on Linux against the subreaper.
+ */
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { swPython } from "../core/sw-python.js";
+import { ChatManager } from "./chat-manager.js";
+import { realSpawn } from "./chat-process.js";
+import { harness } from "./chat-test-deps.js";
 import { guarded } from "./turn-process.js";
+import { parseTurnRequest, type TurnRequest } from "./turn-wire.js";
 
 const alive = (pid: number): boolean => { try { process.kill(pid, 0); return !zombie(pid); } catch { return false; } };
 const zombie = (pid: number): boolean => { try { return /\) Z /.test(readFileSync(`/proc/${pid}/stat`, "utf8")); } catch { return false; } };
+const python = (folder: string): string => swPython.path(folder)!;
+const detached = process.platform !== "win32";
 
 async function until(read: () => boolean): Promise<void> {
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < 1000; i++) {
     if (read()) return;
     await new Promise((r) => setTimeout(r, 20));
   }
@@ -39,8 +49,8 @@ function scripts(stay: boolean) {
 describe("turn guard", () => {
   it("passes input, output and the exit code through, and ends what the client left running", async () => {
     const s = scripts(false);
-    const g = guarded(process.execPath, [s.client]);
-    const child = spawn(g.file, g.args, { stdio: ["pipe", "pipe", "inherit"], detached: process.platform !== "win32" });
+    const g = guarded(python(s.dir), process.execPath, [s.client]);
+    const child = spawn(g.file, g.args, { stdio: ["pipe", "pipe", "inherit"], detached });
     let out = "";
     child.stdout.on("data", (d) => (out += String(d)));
     await until(s.ready);
@@ -48,14 +58,15 @@ describe("turn guard", () => {
     const code = await new Promise((resolve) => child.on("close", resolve));
     expect([code, out]).toEqual([7, "line\n"]);
     await until(() => !alive(s.sleeper()));
-  });
+  }, 30_000);
 
   it("ends the client's tree when the server that started it is killed", async () => {
     const s = scripts(true);
-    const g = guarded(process.execPath, [s.client]);
     const server = path.join(s.dir, "server.cjs");
+    // The "server" names its own pid to the guard, as turn-process.ts does.
     writeFileSync(server, `
-      require("node:child_process").spawn(${JSON.stringify(g.file)}, ${JSON.stringify(g.args)}, { stdio: "pipe", detached: process.platform !== "win32" });
+      const args = ["-I", ${JSON.stringify(guarded("", "", []).args[1])}, String(process.pid), process.execPath, ${JSON.stringify(s.client)}];
+      require("node:child_process").spawn(${JSON.stringify(python(s.dir))}, args, { stdio: "pipe", detached: process.platform !== "win32" });
       setTimeout(() => {}, 60000);
     `);
     const parent = spawn(process.execPath, [server], { stdio: "ignore" });
@@ -63,5 +74,30 @@ describe("turn guard", () => {
     expect(alive(s.sleeper())).toBe(true);
     parent.kill("SIGKILL");
     await until(() => !alive(s.sleeper()));
-  });
+  }, 30_000);
+
+  it.skipIf(process.platform === "win32")("starts nothing when the server is gone before the guard looks", async () => {
+    const s = scripts(true);
+    const g = guarded(python(s.dir), process.execPath, [s.client]);
+    g.args[2] = "1"; // the pid of a server that is not this process's parent
+    const child = spawn(g.file, g.args, { stdio: "ignore", detached });
+    expect(await new Promise((resolve) => child.on("close", resolve))).toBe(1);
+    expect(s.ready()).toBe(false);
+  }, 30_000);
+
+  it("ends the whole tree on an orderly server shutdown", async () => {
+    const s = scripts(true);
+    const h = harness();
+    h.deps.spawn = realSpawn;
+    h.state.cli = { ok: true, file: process.execPath, prefix: [s.client], version: null };
+    const manager = new ChatManager(h.deps);
+    const request = parseTurnRequest({ type: "request", client: "claude", folder: h.cwd, session: null, prompt: "p", model: "m", permissions: { tools: "Read", allowed: ["Edit(/**)"], denied: ["Bash(x *)"] }, deadline_seconds: 60 }) as TurnRequest;
+    // The stand-in only echoes, so the step's own judging is not the point here.
+    const handle = manager.runStep("sw:p:c", request, { env: process.env, onRawLine: () => undefined });
+    await until(s.ready);
+    expect(alive(s.sleeper())).toBe(true);
+    manager.killAll();
+    await until(() => !alive(s.sleeper()));
+    await handle.done;
+  }, 30_000);
 });

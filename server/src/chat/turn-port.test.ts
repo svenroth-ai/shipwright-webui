@@ -3,6 +3,7 @@ import { spawn as spawnProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
+import http from "node:http";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -15,6 +16,7 @@ import { harness } from "./chat-test-deps.js";
 import { ChatManager } from "./chat-manager.js";
 import { pickToMakeRoom } from "./chat-room.js";
 import { createSwTurnRoutes } from "./turn-routes.js";
+import type { TurnOptions } from "./turn-runner.js";
 import { parseTurnRequest, type TurnRequest } from "./turn-wire.js";
 
 const RUNNER = fileURLToPath(new URL("./turn-runner-main.mjs", import.meta.url));
@@ -22,11 +24,12 @@ const ON = { SHIPWRIGHT_SW_TURN_RUNNER: "1" };
 let server: ServerType | undefined;
 afterEach(() => { server?.close(); });
 
-async function port() {
+async function port(options: TurnOptions = {}) {
   const h = harness();
+  h.state.cli = { ok: true, file: path.resolve("claude"), prefix: [], version: null };
   const manager = new ChatManager(h.deps);
   const grants = new SwTurnGrants();
-  const app = createSwTurnRoutes({ grants, manager, options: { env: { PATH: "x" } } });
+  const app = createSwTurnRoutes({ grants, manager, options: { env: { PATH: "x" }, ...options } });
   const url = await new Promise<string>((resolve) => {
     server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(loopbackUrl("127.0.0.1", info.port)));
   });
@@ -202,6 +205,57 @@ describe("turn port", () => {
     await r.exit;
     expect(r.lines.at(-1)).toMatchObject({ type: "outcome", ok: false, not_taken: ["late"] });
     expect(r.lines.filter((l) => l.type === "taken")).toEqual([]);
+  });
+
+  it("answers a caller without the secret before reading a byte of a chunked body", async () => {
+    const p = await port();
+    const status = await new Promise<number | undefined>((resolve, reject) => {
+      // No content-length and never ended: only an answer that does not wait for the body arrives.
+      const req = http.request(`${p.url}/api/internal/sw-turns/c1`, { method: "POST", headers: { "x-sw-turn-secret": "wrong" } }, (res) => {
+        resolve(res.statusCode);
+        req.destroy();
+      });
+      req.on("error", reject);
+      req.write("x".repeat(1024));
+    });
+    expect(status).toBe(401);
+  });
+
+  it("exits 3 and says may_still_run when the end of the step is not confirmed", async () => {
+    // A server that takes the request and breaks the connection.
+    const broken = http.createServer((req, res) => { res.writeHead(200, { "x-sw-turn-id": "t" }); res.flushHeaders(); setTimeout(() => res.destroy(), 50); });
+    await new Promise<void>((resolve) => broken.listen(0, "127.0.0.1", resolve));
+    const p = await port();
+    const r = runner({ ...p.env, SHIPWRIGHT_TURN_URL: loopbackUrl("127.0.0.1", (broken.address() as AddressInfo).port) });
+    r.send(p.request);
+    await expect(r.exit).resolves.toBe(3);
+    expect(r.lines.at(-1)).toMatchObject({ ok: false, may_still_run: true });
+    broken.close();
+  });
+
+  it("exits 1 without may_still_run when the step never started", async () => {
+    const p = await port();
+    const gone = runner({ ...p.env, SHIPWRIGHT_TURN_URL: "http://127.0.0.1:1" });
+    const refused = runner({ ...p.env, SHIPWRIGHT_TURN_SECRET: "wrong" });
+    for (const r of [gone, refused]) {
+      r.send(p.request);
+      await expect(r.exit).resolves.toBe(1);
+      expect(r.lines.at(-1)).not.toHaveProperty("may_still_run");
+    }
+  });
+
+  it("exits 3 when the server could not confirm that the client ended", async () => {
+    const p = await port({ killRetryMs: 5 });
+    const r = runner(p.env);
+    r.send(p.request);
+    const c = await client(p.h);
+    c.init();
+    await until(() => r.lines.find((l) => l.type === "started"));
+    c.child.kill = () => true;
+    r.send({ type: "stop" });
+    await expect(r.exit).resolves.toBe(3);
+    expect(r.lines.at(-1)).toMatchObject({ may_still_run: true });
+    c.child.emitExit(null, "SIGKILL");
   });
 
   it("refuses a request over the size limit", async () => {

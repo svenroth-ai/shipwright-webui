@@ -8,6 +8,7 @@ import { PLAIN_TEXT_MARK } from "./turn-rules.js";
 import { runTurn, type TurnOptions } from "./turn-runner.js";
 import { parseTurnRequest, type TurnRequest } from "./turn-wire.js";
 
+const CLIENT = path.resolve("claude");
 const SESSION = "11111111-2222-4333-8444-555555555555";
 const init = { type: "system", subtype: "init", model: "m", permissionMode: "dontAsk", session_id: SESSION };
 const result = { type: "result", subtype: "success", is_error: false, session_id: SESSION, usage: { input_tokens: 1, cache_creation_input_tokens: 2, cache_read_input_tokens: 3, output_tokens: 4 } };
@@ -19,7 +20,7 @@ function start(options: TurnOptions = {}, over: Partial<TurnRequest> = {}) {
   const folder = over.folder ?? mkdtempSync(path.join(os.tmpdir(), "turn-"));
   const request = { ...(parseTurnRequest(wire) as TurnRequest), folder, env: { SW_AUTHOR_CHANGE: "c1" }, ...over };
   const env = { ANTHROPIC_API_KEY: "x", CLAUDE_CODE_USE_BEDROCK: "1", SHIPWRIGHT_TURN_SECRET: "s", PATH: "x" };
-  const handle = runTurn(request, { spawn: fake.spawn, cli: { file: "claude", prefix: [] }, env, ...options });
+  const handle = runTurn(request, { spawn: fake.spawn, cli: { file: CLIENT, prefix: [] }, env, ...options });
   const child = () => fake.children[0];
   const lines = async (...all: unknown[]) => { for (const l of all) child().line(l); await tick(); };
   const leave = async (code = 0) => { await tick(); child().stdout.end(); child().emitExit(code); return handle.done; };
@@ -30,6 +31,12 @@ function start(options: TurnOptions = {}, over: Partial<TurnRequest> = {}) {
 }
 
 describe("turn runner", () => {
+  it("refuses a client program that is not an absolute path", async () => {
+    const t = start({ cli: { file: "claude", prefix: [] } });
+    await expect(t.handle.done).resolves.toMatchObject({ ok: false, failure: "the client's program is not an absolute path" });
+    expect(t.fake.calls).toEqual([]);
+  });
+
   it("returns one outcome with session id and the core's usage, in the core's environment", async () => {
     const t = start();
     await t.lines(init, result);
@@ -83,8 +90,8 @@ describe("turn runner", () => {
 
   it("runs the client under the guard", async () => {
     const t = start();
-    expect(t.fake.calls[0].file).toMatch(/^python3?$/);
-    expect(t.fake.calls[0].argv.slice(0, 3)).toEqual(["-I", expect.stringContaining("turn-guard.py"), "claude"]);
+    expect(path.isAbsolute(t.fake.calls[0].file)).toBe(true);
+    expect(t.fake.calls[0].argv.slice(0, 4)).toEqual(["-I", expect.stringContaining("turn-guard.py"), String(process.pid), CLIENT]);
     await t.handle.stop();
   });
 
