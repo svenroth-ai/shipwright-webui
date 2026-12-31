@@ -1,0 +1,156 @@
+/* The turn port end to end: the runner program against a real HTTP server, the chat manager and a fake client. */
+import { spawn as spawnProcess } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { serve, type ServerType } from "@hono/node-server";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { runEnvironment } from "../core/sw-runner.js";
+import { loopbackUrl, SwTurnGrants } from "../core/sw-turn-grants.js";
+import { harness } from "./chat-test-deps.js";
+import { ChatManager } from "./chat-manager.js";
+import { createSwTurnRoutes } from "./turn-routes.js";
+
+const RUNNER = fileURLToPath(new URL("./turn-runner-main.mjs", import.meta.url));
+const ON = { SHIPWRIGHT_SW_TURN_RUNNER: "1" };
+let server: ServerType | undefined;
+afterEach(() => { server?.close(); });
+
+async function port() {
+  const h = harness();
+  const manager = new ChatManager(h.deps);
+  const grants = new SwTurnGrants();
+  const app = createSwTurnRoutes({ grants, manager, options: { env: { PATH: "x" } } });
+  const url = await new Promise<string>((resolve) => {
+    server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(loopbackUrl("127.0.0.1", info.port)));
+  });
+  grants.configure(url);
+  const folder = path.join(mkdtempSync(path.join(os.tmpdir(), "run-")), "proj", "c1", "stamp");
+  const env = grants.forRun("c1", h.cwd, folder, ON)!;
+  const request = { type: "request", client: "claude", folder: h.cwd, session: null, prompt: "p", model: "m", permissions: { tools: "Read", allowed: ["Edit(/**)"], denied: ["Bash(x *)"] }, deadline_seconds: 20, env: { SW_AUTHOR_CHANGE: "c1" } };
+  return { h, manager, grants, url, env, folder, request };
+}
+
+type Line = Record<string, unknown>;
+
+function runner(env: Record<string, string>) {
+  const child = spawnProcess(process.execPath, [RUNNER], { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"] });
+  const lines: Line[] = [];
+  createInterface({ input: child.stdout }).on("line", (l) => lines.push(JSON.parse(l) as Line));
+  const exit = new Promise<number | null>((resolve) => child.on("close", resolve));
+  return { child, lines, exit, send: (l: unknown) => child.stdin.write(`${JSON.stringify(l)}\n`) };
+}
+
+async function until<T>(read: () => T | undefined | false): Promise<T> {
+  for (let i = 0; i < 1000; i++) {
+    const v = read();
+    if (v) return v;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error("timed out");
+}
+
+/** The fake client's side of a started step. */
+async function client(h: Awaited<ReturnType<typeof port>>["h"]) {
+  const child = await until(() => h.children[0]);
+  const session = h.calls[0].argv[h.calls[0].argv.indexOf("--session-id") + 1];
+  const users = () => child.sent.filter((m) => m.type === "user");
+  return {
+    child, session, users,
+    init: () => child.line({ type: "system", subtype: "init", model: "m", permissionMode: "dontAsk", session_id: session }),
+    result: () => child.line({ type: "result", subtype: "success", is_error: false, session_id: session, usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 } }),
+    leave: () => { child.stdout.end(); child.emitExit(0); },
+  };
+}
+
+describe("turn port", () => {
+  it("streams started, taken and the outcome; exit code and last line agree", async () => {
+    const p = await port();
+    const r = runner(p.env);
+    r.send(p.request);
+    const c = await client(p.h);
+    c.init();
+    await until(() => r.lines.find((l) => l.type === "started"));
+
+    // An attached page cannot approve, change the mode or model, or write; the server's other ends leave the step alone.
+    const page = p.manager.attach("sw:proj:c1", () => undefined);
+    for (const frame of [{ type: "permission", id: "req:1", decision: "allow" }, { type: "set_mode", mode: "acceptEdits" }, { type: "set_model", model: "opus" }, { type: "send", text: "hi" }, { type: "stop" }] as const) {
+      await expect(p.manager.handle("sw:proj:c1", frame as never, page.session)).resolves.toMatchObject({ code: "turn_running" });
+    }
+    p.manager.endAll("view_switched");
+    expect(c.child.killed).toBe(false);
+
+    r.send({ type: "input", id: "m1", payload: "also this" });
+    const second = await until(() => c.users()[1]);
+    c.child.line({ type: "command_lifecycle", state: "started", command_uuid: second.uuid, session_id: c.session });
+    await until(() => r.lines.find((l) => l.type === "taken"));
+    c.result();
+    await until(() => c.child.stdin.writableEnded);
+    c.leave();
+    await expect(r.exit).resolves.toBe(0);
+    expect(r.lines.at(-1)).toMatchObject({ type: "outcome", ok: true, session: c.session, not_taken: [], usage: { input: 1, cached_input: 0, output: 1 } });
+    page();
+  });
+
+  it("stop ends the client's process", async () => {
+    const p = await port();
+    const r = runner(p.env);
+    r.send(p.request);
+    const c = await client(p.h);
+    c.init();
+    await until(() => r.lines.find((l) => l.type === "started"));
+    r.send({ type: "stop" });
+    await expect(r.exit).resolves.toBe(1);
+    expect(c.child.killed).toBe(true);
+    expect(r.lines.at(-1)).toMatchObject({ type: "outcome", ok: false, failure: "stopped by the caller" });
+  });
+
+  it("stops the step when its caller goes away", async () => {
+    const p = await port();
+    const r = runner(p.env);
+    r.send(p.request);
+    const c = await client(p.h);
+    c.init();
+    await until(() => r.lines.find((l) => l.type === "started"));
+    r.child.kill();
+    await until(() => c.child.killed);
+  });
+
+  it.each([
+    ["a missing secret", (): Record<string, string> => ({ SHIPWRIGHT_TURN_SECRET: "" }), "must be set"],
+    ["a wrong secret", () => ({ SHIPWRIGHT_TURN_SECRET: "wrong" }), "401"],
+    ["another change", () => ({ SHIPWRIGHT_TURN_CHANGE: "c2" }), "401"],
+  ])("refuses %s", async (_name, over, why) => {
+    const p = await port();
+    const r = runner({ ...p.env, ...over() });
+    r.send(p.request);
+    await expect(r.exit).resolves.toBe(1);
+    expect(r.lines).toEqual([expect.objectContaining({ type: "outcome", ok: false, failure: expect.stringContaining(why), not_taken: [] })]);
+    expect(p.h.calls).toEqual([]);
+  });
+
+  it("refuses a secret once its loop ended, another folder, and a browser page", async () => {
+    const p = await port();
+    const post = (body: unknown, headers: Record<string, string> = {}) =>
+      fetch(`${p.url}/api/internal/sw-turns/c1`, { method: "POST", headers: { "x-sw-turn-secret": p.env.SHIPWRIGHT_TURN_SECRET, ...headers }, body: JSON.stringify(body) });
+    expect((await post({ ...p.request, folder: os.tmpdir() })).status).toBe(403);
+    expect((await post(p.request, { origin: "http://localhost:5173" })).status).toBe(403);
+    expect((await post({ ...p.request, env: { SW_AUTHOR_CHANGE: "c2" } })).status).toBe(403);
+    mkdirSync(p.folder, { recursive: true });
+    writeFileSync(path.join(p.folder, "exit.json"), "{}");
+    expect((await post(p.request)).status).toBe(401);
+    expect(p.h.calls).toEqual([]);
+  });
+
+  it("is off by default and never passed on from the server's own environment", () => {
+    const grants = new SwTurnGrants();
+    grants.configure("http://127.0.0.1:1");
+    expect(grants.forRun("c1", "/w", "/d/proj/c1/s", {})).toBeNull();
+    const env = runEnvironment({ PATH: "x", SHIPWRIGHT_TURN_SECRET: "old", SHIPWRIGHT_TURN_URL: "u" });
+    expect(Object.keys(env).filter((k) => k.startsWith("SHIPWRIGHT_TURN_"))).toEqual([]);
+  });
+});

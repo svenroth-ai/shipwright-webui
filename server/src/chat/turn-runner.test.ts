@@ -1,0 +1,133 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { fakeSpawn } from "./chat-fake-child.js";
+import { runTurn, type TurnOptions } from "./turn-runner.js";
+import { parseTurnRequest, type TurnRequest } from "./turn-wire.js";
+
+const SESSION = "11111111-2222-4333-8444-555555555555";
+const init = { type: "system", subtype: "init", model: "m", permissionMode: "dontAsk", session_id: SESSION };
+const result = { type: "result", subtype: "success", is_error: false, session_id: SESSION, usage: { input_tokens: 1, cache_creation_input_tokens: 2, cache_read_input_tokens: 3, output_tokens: 4 } };
+const tick = () => new Promise((r) => setTimeout(r, 10));
+const wire = { type: "request", client: "claude", folder: "/f", session: SESSION, prompt: "p", model: "m", permissions: { tools: "Read", allowed: ["Edit(/**)"], denied: ["Bash(x *)"] }, deadline_seconds: 5 };
+
+function start(options: TurnOptions = {}, over: Partial<TurnRequest> = {}) {
+  const fake = fakeSpawn();
+  const folder = over.folder ?? mkdtempSync(path.join(os.tmpdir(), "turn-"));
+  const request = { ...(parseTurnRequest(wire) as TurnRequest), folder, env: { SW_AUTHOR_CHANGE: "c1" }, ...over };
+  const env = { ANTHROPIC_API_KEY: "x", CLAUDE_CODE_USE_BEDROCK: "1", SHIPWRIGHT_TURN_SECRET: "s", PATH: "x" };
+  const handle = runTurn(request, { spawn: fake.spawn, cli: { file: "claude", prefix: [] }, env, ...options });
+  const child = () => fake.children[0];
+  const lines = async (...all: unknown[]) => { for (const l of all) child().line(l); await tick(); };
+  const leave = async (code = 0) => { await tick(); child().stdout.end(); child().emitExit(code); return handle.done; };
+  /** The message id the engine gave the n-th user line it wrote. */
+  const uuid = (n: number) => child().sent.filter((m) => m.type === "user")[n].uuid as string;
+  const started = (n: number) => ({ type: "command_lifecycle", state: "started", command_uuid: uuid(n), session_id: SESSION });
+  return { handle, child, lines, leave, started, fake };
+}
+
+describe("turn runner", () => {
+  it("returns one outcome with session id and the core's usage, in the core's environment", async () => {
+    const t = start();
+    await t.lines(init, result);
+    await expect(t.leave()).resolves.toMatchObject({ ok: true, sessionId: SESSION, usage: { input: 6, cachedInput: 3, output: 4 }, notTaken: [] });
+    const { env } = t.fake.calls[0].opts;
+    expect(Object.keys(env).filter((k) => /^(ANTHROPIC_|CLAUDE_CODE_USE_|SHIPWRIGHT_TURN_)/.test(k))).toEqual([]);
+    expect(env).toMatchObject({ SW_AUTHOR_CHANGE: "c1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1", CLAUDE_CODE_DISABLE_CRON: "1", GIT_TERMINAL_PROMPT: "0" });
+    expect(t.fake.calls[0].argv).toEqual(expect.arrayContaining(["dontAsk", "stdio", "--strict-mcp-config", "--resume", SESSION]));
+  });
+
+  it("runs a late input in the client's follow-on turn and sums the usage", async () => {
+    const taken: string[] = [];
+    const t = start({ onTaken: (id) => taken.push(id) });
+    await t.lines(init);
+    expect(t.handle.say("m1", "one more thing")).toBe(true);
+    await t.lines(result);
+    expect(t.child().stdin.writableEnded).toBe(false); // the client is not told to leave yet
+    await t.lines(t.started(1), init, result);
+    expect(taken).toEqual(["m1"]);
+    expect(t.handle.say("m2", "too late")).toBe(false);
+    expect(t.child().sent.filter((m) => m.type === "user")).toHaveLength(2); // the refused one never reaches the client
+    await expect(t.leave()).resolves.toMatchObject({ ok: true, usage: { input: 12, cachedInput: 6, output: 8 }, notTaken: [] });
+  });
+
+  it("takes an input up inside the running turn", async () => {
+    const t = start();
+    await t.lines(init);
+    t.handle.say("m1", "also this");
+    await t.lines(t.started(1), result);
+    await expect(t.leave()).resolves.toMatchObject({ ok: true, notTaken: [] });
+  });
+
+  it("gives up on a follow-on turn that never starts and reports the input", async () => {
+    const t = start({ followOnMs: 20 });
+    await t.lines(init);
+    t.handle.say("m1", "late");
+    await t.lines(result);
+    await expect(t.handle.done).resolves.toMatchObject({ ok: true, notTaken: ["m1"] });
+    expect(t.child().killed).toBe(true);
+  });
+
+  it("refuses an input that would change model, mode or conversation", async () => {
+    const t = start();
+    await t.lines(init);
+    for (const text of ["/model opus", " /permissions", "/clear", "/add-dir /", "/plan"]) expect(t.handle.say("x", text)).toBe(false);
+    await t.lines(result);
+    await expect(t.leave()).resolves.toMatchObject({ ok: true });
+    expect(t.child().sent.filter((m) => m.type === "user")).toHaveLength(1);
+  });
+
+  it("declines a request over stdio at once, and it cannot be decided again", async () => {
+    const t = start();
+    await t.lines(init, { type: "control_request", request_id: "r1", request: { subtype: "can_use_tool", tool_name: "Bash", input: { command: "curl x" } } });
+    expect(t.child().sent.at(-1)).toMatchObject({ type: "control_response", response: { request_id: "r1", response: { behavior: "deny" } } });
+    await t.lines(result);
+    await expect(t.leave()).resolves.toMatchObject({ ok: true, declined: ["Bash"] });
+  });
+
+  it.each([
+    ["damaged line", ["{oops"]],
+    ["second start", [init]],
+    ["second start", [result, init]],
+    ["second result", [result, result]],
+    ["foreign session id", [{ type: "system", subtype: "status", session_id: "other" }]],
+  ])("fails on %s", async (why, extra) => {
+    const t = start();
+    await t.lines(init, ...extra);
+    await expect(t.leave()).resolves.toMatchObject({ ok: false, failure: why });
+  });
+
+  it("fails on a failed result, an exit code and a passed deadline", async () => {
+    const a = start();
+    await a.lines(init, { ...result, subtype: "error_max_turns", is_error: true });
+    await expect(a.handle.done).resolves.toMatchObject({ ok: false, subtype: "error_max_turns" });
+    const b = start();
+    await b.lines(init, result);
+    await expect(b.leave(1)).resolves.toMatchObject({ ok: false, failure: "client exited with 1" });
+    const c = start({}, { deadlineMs: 20 });
+    await expect(c.handle.done).resolves.toMatchObject({ ok: false, failure: "deadline passed" });
+  });
+
+  it("stop ends the client", async () => {
+    const t = start();
+    await t.lines(init);
+    await expect(t.handle.stop()).resolves.toMatchObject({ ok: false, failure: "stopped by the caller" });
+    expect(t.child().killed).toBe(true);
+  });
+
+  it("refuses a folder with client settings, as the core does", async () => {
+    const folder = mkdtempSync(path.join(os.tmpdir(), "turn-"));
+    mkdirSync(path.join(folder, ".claude"));
+    writeFileSync(path.join(folder, ".claude", "settings.local.json"), "{}");
+    const t = start({}, { folder });
+    await expect(t.handle.done).resolves.toMatchObject({ ok: false, failure: expect.stringContaining(".claude/settings.local.json") });
+    expect(t.fake.calls).toEqual([]);
+  });
+
+  it("refuses a request that could read as a flag or reach beyond SW_ variables", () => {
+    for (const bad of [{ model: "--x" }, { session: "--resume" }, { env: { PATH: "/tmp" } }, { permissions: { ...wire.permissions, allowed: ["--dangerously-skip-permissions"] } }, { client: "codex" }])
+      expect(typeof parseTurnRequest({ ...wire, ...bad })).toBe("string");
+  });
+});

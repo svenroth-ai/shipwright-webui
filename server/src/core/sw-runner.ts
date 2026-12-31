@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { buildSpawnEnv } from "../terminal/spawn-env.js";
 import { swRunOutcome } from "./sw-last-run.js";
+import { SW_TURN_ENV } from "./sw-turn-grants.js";
 
 export const SW_RUN_LOG = "output.log";
 export const SW_RUN_EXIT = "exit.json";
@@ -37,6 +38,8 @@ export interface SwRunRequest {
   folder: string;
   command: string;
   args: string[];
+  /** Added to the environment of this run only (never the command line): the turn port (sw-turn-grants.ts). */
+  env?: Record<string, string>;
 }
 
 /** Resolves once the run works, else with why it did not. */
@@ -44,6 +47,8 @@ export type SwStartRun = (request: SwRunRequest) => Promise<{ error: string | nu
 
 export function runEnvironment(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return buildSpawnEnv(base as Record<string, string | undefined>, {
+    // A turn port of another loop (a server started from inside one) is never passed on.
+    ...Object.fromEntries(Object.values(SW_TURN_ENV).map((name) => [name, undefined])),
     PYTHONDONTWRITEBYTECODE: "1",
     PYTHONIOENCODING: "utf-8",
     PYTHONUNBUFFERED: "1",
@@ -54,10 +59,10 @@ export function runEnvironment(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 export function createSwStartRun(opts: { settleMs?: number; pollMs?: number; env?: NodeJS.ProcessEnv } = {}): SwStartRun {
   const settleMs = opts.settleMs ?? SW_RUN_SETTLE_MS;
   const pollMs = opts.pollMs ?? 100;
-  return async ({ worktree, folder, command, args }) => {
+  return async ({ worktree, folder, command, args, env }) => {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     const launcher = spawn(process.execPath, [RUNNER_MAIN, "launch", folder, worktree, command, ...args], {
-      env: runEnvironment(opts.env ?? process.env),
+      env: { ...runEnvironment(opts.env ?? process.env), ...env },
       detached: true,
       stdio: "ignore",
       windowsHide: true,

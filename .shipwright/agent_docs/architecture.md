@@ -382,6 +382,10 @@ Current-state rules, one line per rule, grouped by area. The reasoning behind ea
 
 - Moved to [`architecture_areas.md`](architecture_areas.md#pty-host) to keep this always-loaded file under its size limit. Read it before touching `server/src/terminal/` session ownership, the PTY host process or `SHIPWRIGHT_PTY_HOST`, and before touching the chat engine's activity and Remote Control rules, its start without a message, its image route or its reconnect at server start (`server/src/chat/`).
 
+### Shipwright turn port
+
+- A `sw loop` may run one author step inside the chat engine (`chat/turn-runner.ts`, `turn-routes.ts`, `turn-runner-main.mjs`, secret in `core/sw-turn-grants.ts`): unattended, the core's permission set, independent of the `taskView` setting, off unless `SHIPWRIGHT_SW_TURN_RUNNER=1`.
+
 ## See also
 
 - [`README.md`](../../README.md) — quickstart and setup

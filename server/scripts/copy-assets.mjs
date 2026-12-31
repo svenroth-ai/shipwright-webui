@@ -14,4 +14,7 @@ console.log("[build] copied src/vendor -> dist/vendor");
 // The detached processes of a Shipwright 2.0 run; spawned by path (core/sw-runner.ts).
 cpSync("src/core/sw-runner-main.mjs", "dist/core/sw-runner-main.mjs");
 console.log("[build] copied src/core/sw-runner-main.mjs");
+// The turn port's runner program; `sw loop` starts it by path (core/sw-turn-grants.ts).
+cpSync("src/chat/turn-runner-main.mjs", "dist/chat/turn-runner-main.mjs");
+console.log("[build] copied src/chat/turn-runner-main.mjs");
 cpSync("src/core/dictation-worker.py", "dist/core/dictation-worker.py");
