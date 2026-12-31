@@ -1,7 +1,7 @@
 import { describe,expect,it } from "vitest";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { parseBrowserRequest,readConversation,viewReply } from "./org-assistant-chat-contract.js";
+import { beginReply,parseBrowserRequest,readConversation,viewReply } from "./org-assistant-chat-contract.js";
 const now="2026-12-28T08:00:00Z";
 const assistantId="designer";
 const id=randomUUID(),contextId=randomUUID();
@@ -21,6 +21,36 @@ describe("assistant conversation contract",()=>{
   expect(projected).not.toHaveProperty("sessionId");
   expect(projected).toMatchObject({turns:read.turns.slice(-20)});
  });
+ // @covers FR-01.88
+ it("round-trips dotted directories through context edits, history and unavailable references",()=>{
+  const references=[".context/voice.md","Design v1.2/.brand.de/Grüsse.TXT","brief.md"];
+  const saved={...context,references};
+  const request={action:"contextSave" as const,...saved};
+  expect(parseBrowserRequest(request)).toEqual(request);
+  expect(viewReply({context:saved},request)).toEqual({context:saved});
+  const list={contexts:[saved],conversations:[conversation]};
+  expect(viewReply(list,{action:"list"})).toEqual(list);
+  const read={conversation,sessionId:randomUUID(),cwd:path.resolve("synthetic"),policyHash:"a".repeat(64),
+    stale:true,context:saved,contextHistory:[saved],turns:[],work:[],targets:[]};
+  expect(viewReply(read,{action:"read",conversationId:id})).toMatchObject({context:saved,contextHistory:[saved],stale:true});
+  const refresh={action:"refresh" as const,conversationId:id,revision:conversation.revision};
+  expect(parseBrowserRequest(refresh)).toEqual(refresh);
+  expect(viewReply({conversation},refresh)).toEqual({conversation});
+  const turn={turnId:randomUUID(),text:"Test",at:now,status:"running"};
+  const launch={sessionId:read.sessionId,policyHash:read.policyHash,resume:false,cwd:read.cwd,model:"sonnet",
+    appendSystemPrompt:"Synthetic context",maxUsd:0.5,tools:[],missingReferences:references};
+  expect(beginReply({conversation,turn,repeated:false,launch})?.launch?.missingReferences).toEqual(references);
+ });
+ // @covers FR-01.88
+ it("fails closed on invalid directory segments, absolute paths and unsupported files",()=>{
+  for(const path of ["../voice.md","./voice.md",".context/../voice.md","a/./voice.md","a//voice.md","a../voice.md",
+    "/voice.md","C:/voice.md","..\\voice.md","%2e%2e/voice.md","a\u0000/voice.md","voice.md:stream","voice.pdf","a".repeat(238)+".md"]){
+    const unsafe={...context,references:[path]};
+    expect(parseBrowserRequest({action:"contextSave",...unsafe}),path).toBeNull();
+    expect(viewReply({contexts:[unsafe],conversations:[]},{action:"list"}),path).toBeNull();
+  }
+ });
+
  it("rejects browser-only attempts to reserve or settle a turn and cannot save context learnings",()=>{
   expect(parseBrowserRequest({action:"begin",conversationId:id,text:"Synthetic"})).toBeNull();
   expect(parseBrowserRequest({action:"settle",conversationId:id})).toBeNull();
