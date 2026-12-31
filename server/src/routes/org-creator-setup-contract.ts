@@ -44,7 +44,8 @@ export function creatorSetupReply(raw:unknown,request:SetupRequest):unknown|null
       const hasSource = item.sourceAssistantId !== undefined || item.learningCount !== undefined;
       if (hasSource && (typeof item.sourceAssistantId !== "string" || !LEAD_ID_RE.test(item.sourceAssistantId) || !rev(item.learningCount) || (item.learningCount as number)>4096)) return null;
       if (item.savedSkill !== undefined && (!hasSource || typeof item.savedSkill !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(item.savedSkill))) return null;
-      drafts.push({draftId:item.draftId,revision:item.revision,setupRevision:item.setupRevision,title:item.title,workspaceId:item.workspaceId,...(hasSource?{sourceAssistantId:item.sourceAssistantId,learningCount:item.learningCount}:{}),...(typeof item.savedSkill==="string"?{savedSkill:item.savedSkill}:{})});
+      if (item.maintenance !== undefined && (item.maintenance !== true || !hasSource || item.learningCount !== 0)) return null;
+      drafts.push({...(item.maintenance ? {maintenance:true} : {}),draftId:item.draftId,revision:item.revision,setupRevision:item.setupRevision,title:item.title,workspaceId:item.workspaceId,...(hasSource?{sourceAssistantId:item.sourceAssistantId,learningCount:item.learningCount}:{}),...(typeof item.savedSkill==="string"?{savedSkill:item.savedSkill}:{})});
     }
     return {drafts,...(raw.sourceDrafts===true?{sourceDrafts:true}:{})};
   }

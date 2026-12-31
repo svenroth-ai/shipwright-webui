@@ -77,14 +77,14 @@ export function installCreatorChatRuntime(value: CreatorChatRuntime | undefined)
 export function creatorChatRuntime(): CreatorChatRuntime | undefined { return runtime; }
 
 /** Optional model-authored display data only. A changed or linked file is ignored. */
-export function creatorSummaryFile(directory: string): unknown {
+export function creatorSummaryFile(directory: string, limit = 32768): unknown {
   const file = path.join(directory, "summary.json");
   let fd: number | undefined;
   try {
     // Open first, then validate the actual file and its current directory name before reading.
     fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     const opened = fstatSync(fd);
-    if (!opened.isFile() || opened.nlink !== 1 || opened.size > 32768) return null;
+    if (!opened.isFile() || opened.nlink !== 1 || opened.size > limit) return null;
     const named = lstatSync(file);
     if (!named.isFile() || named.isSymbolicLink() || named.nlink !== 1 ||
         named.dev !== opened.dev || named.ino !== opened.ino || named.size !== opened.size) return null;
