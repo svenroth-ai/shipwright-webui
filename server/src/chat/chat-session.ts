@@ -41,6 +41,8 @@ export class ChatSession extends ChatTranscript {
   readonly driver: ChatDriver; // the client behind the chat (chat-driver.ts)
   /** The session id the task is bound to; a start line with another one ends the chat (E-7). */
   boundSessionId: string | null = null;
+  /** True while the child's handshake is pending, whatever the status says (chat-handshake.ts). */
+  handshaking: () => boolean = () => false;
   private diagnosticItems = 0;
   /** Activity text, background tasks and the unknown-line kinds (chat-session-status.ts). */
   readonly st = new SessionStatus(() => this.emit({ type: "status", meta: this.meta() }), () => this.now(), () => this.status === "running");

@@ -87,7 +87,10 @@ export async function runStart(host: StartHost, e: Entry, opts: StartOpts = {}):
       host.remote.set(e.taskId, false);
     }
     const opened = launchChild({ deps: host.deps, remote: host.remote, hints: host.hints, ...host.child, started: (x, spawned) => host.lifecycle.started(x, opts.cause ?? "message", spawned), kill: (x) => host.kill(x) }, e, plan);
-    if (opened) await opened; // only a client with a handshake returns a promise; the continue waits for it
+    if (opened) { // only a client with a handshake returns a promise; the continue waits for it
+      host.ensureReaper(); // one that never settles is still ended once nobody watches it
+      await opened;
+    }
     host.lifecycle.continues.send(e, opts); // without a handshake, no await since the spawn: no message of the user is ahead
   } catch (err) {
     if (!e.proc || e.proc.hasExited) {

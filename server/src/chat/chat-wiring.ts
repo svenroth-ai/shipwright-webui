@@ -15,6 +15,7 @@ import type { ProjectManager } from "../core/project-manager.js";
 import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import type { SessionWatcher } from "../core/session-watcher.js";
 import { classifyAssistantTask } from "../external/assistant-start/assistant-task.js";
+import { saveThreadId } from "./chat-thread-id.js";
 import { markTaskLaunched } from "../external/launch/launch-mark.js";
 import { checkFolderTrust } from "../external/assistant-start/folder-trust.js";
 import { createOperatorRouteGuard, sharedOperatorRouteAudit } from "../lib/operator-route-guard.js";
@@ -82,7 +83,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     refreshTask: (id) => w.store.refreshRowFromDisk(id), // like the launch route: a claim written by the daemon must be seen
     // E-3: like the launch route, so a later terminal Launch resumes this session instead of re-creating it.
     markLaunched: (id) => markTaskLaunched(w.store, id), // a persist failure rejects; the manager turns it into a warning notice
-    saveThreadId: async (id, threadId) => { if (w.store.patch(id, { threadId })) await w.store.persist(); },
+    saveThreadId: (id, threadId) => saveThreadId(w.store, id, threadId),
     pty,
     sessionHeld: sessionHeldProbe(pty),
     classifyAssistant: (task) => classifyAssistantTask(task, w.config.leadsRoot),

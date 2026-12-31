@@ -118,7 +118,7 @@ export function chatWsEvents(manager: Pick<ChatManager, "attachWhenReady" | "han
         void ready.then(() => (session && !closed ? manager.handle(taskId, frame, session) : null)).then((refusal) => { if (refusal) sendFrame(ws, errorFrame(refusal)); }, () => undefined);
         return;
       }
-      const beside = parsed !== null && session && !closed && (parsed.type === "end" || (parsed.type === "stop" && session.meta().status === "starting"));
+      const beside = parsed !== null && session && !closed && (parsed.type === "end" || (parsed.type === "stop" && (session.meta().status === "starting" || session.handshaking())));
       if (parsed && beside && session) {
         void manager.handle(taskId, parsed, session).then((refusal) => { if (refusal) sendFrame(ws, errorFrame(refusal)); }, () => undefined);
         return;

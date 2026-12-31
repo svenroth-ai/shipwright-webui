@@ -74,7 +74,7 @@ export async function handleClientFrame(ctx: FrameContext, frame: ChatClientFram
       ctx.end(); // allowed in every state, `starting` included
       return;
     case "stop":
-      if (session.meta().status === "starting") { // spawned, no init yet: there is no turn to interrupt, so the chat is ended
+      if (session.meta().status === "starting" || session.handshaking()) { // spawned, not ready: there is no turn to interrupt, so the chat is ended
         ctx.end();
         return;
       }

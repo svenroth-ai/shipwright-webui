@@ -210,6 +210,7 @@ export const CHAT_ERROR_CODES = [
   "cli_not_found",
   "spawn_failed",
   "handshake_failed",
+  "thread_mismatch",
   "chat_session_running",
   "invalid_frame",
   "frame_too_large",

@@ -62,6 +62,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void | P
   p.hints.forget(e.taskId);
   const opened = e.session.driver.open(e.session, (l) => (proc.isHeld ? proc.writeThrough(l) : proc.write(l)));
   if (opened) proc.hold(); // until the client is ready, only its handshake is written
+  e.session.handshaking = () => proc.isHeld;
   if (e.session.driver.capabilities.remoteControl) p.remote.attach(e.taskId, (l) => proc.write(l)); // an effective wish switches Remote Control on right after the spawn (R-3)
   e.freshSpawn = planOf(plan.task, plan.sessionExists) === "fresh"; // a fork resumes the parent's history: no start text goes in
   e.kills = 0; // the cap is per child

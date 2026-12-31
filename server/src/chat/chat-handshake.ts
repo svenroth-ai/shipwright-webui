@@ -21,12 +21,15 @@ export async function settleHandshake(p: HandshakePorts, e: Entry, proc: ChatPro
     const result = await Promise.race([opened, gone]);
     if (e.session.isEnded) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
     if (result?.conversationId) {
-      e.session.boundSessionId = result.conversationId;
+      let standing = result.conversationId;
       try {
-        await p.deps.saveThreadId(e.taskId, result.conversationId);
+        standing = await p.deps.saveThreadId(e.taskId, result.conversationId);
       } catch (err) {
         e.session.addNotice(`The conversation id could not be saved (${String((err as Error).message ?? err).slice(0, 120)}); after a restart this chat starts anew.`, "warn");
       }
+      // The task already names another conversation (a terminal's, say): it stays, and this chat does not split off from it.
+      if (standing !== result.conversationId) throw new ChatRefusal("thread_mismatch", "this task already belongs to another conversation");
+      e.session.boundSessionId = result.conversationId;
       if (e.session.isEnded) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
     }
     proc.release();

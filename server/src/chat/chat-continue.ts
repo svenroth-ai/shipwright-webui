@@ -144,7 +144,10 @@ export class ChatContinues {
     throw new ChatRefusal("session_maybe_live_elsewhere", "another process holds the session");
   }
 
-  /** Right after ANY spawn, without an await: takes the token, and sends only for a marked start that no message waits for. */
+  /**
+   * Once after ANY spawn: takes the token, and sends only for a marked start that no message waits for. Without a
+   * handshake it runs with no await since the spawn; with one, it runs after it, so a message that arrived meanwhile wins.
+   */
   send(e: Entry, start: ContinueStart): void {
     this.counted.delete(e.taskId);
     if (!this.pending.delete(e.taskId)) return;

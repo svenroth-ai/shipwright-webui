@@ -9,7 +9,10 @@ import type { ChatDriver, ChatOpened } from "./chat-driver.js";
 import { claudeDriver } from "./chat-driver-claude.js";
 import { ChatManager } from "./chat-manager.js";
 import { mountOlderRoute } from "./chat-older-route.js";
+import type { Entry } from "./chat-manager-entry.js";
+import { writeLine } from "./chat-manager-entry.js";
 import { harness, sendAs } from "./chat-test-deps.js";
+import { saveThreadId } from "./chat-thread-id.js";
 import { ChatRefusal } from "./chat-types.js";
 import { chatWsEvents } from "./chat-ws.js";
 
@@ -64,6 +67,73 @@ describe("a handshake before the first message", () => {
     expect(await Promise.all(sends)).toEqual([null, null]);
     expect(written(h)).toEqual(["hello", "ready", "one", "two"]);
     expect(h.children).toHaveLength(1);
+  });
+
+  it("holds an outside line until the handshake's own lines are out, then writes it in order", async () => { // @covers FR-01.86
+    const client = fakeClient({ capabilities: claudeDriver.capabilities }); // Remote Control writes a control line right after the spawn
+    const { h, mgr } = setup();
+    mgr.remote.set("t1", true);
+    const first = send(mgr, "one");
+    await tick();
+    const entry = (mgr as unknown as { entries: Map<string, Entry> }).entries.get("t1")!;
+    writeLine(entry, `${JSON.stringify({ type: "user", text: "continue" })}\n`); // the way the continue line is written
+    expect(written(h)).toEqual(["hello"]);
+    client.answer();
+    await first;
+    expect(written(h)).toEqual(["hello", "ready", "control_request", "continue", "one"]);
+  });
+
+  it("a message that arrives after the spawn waits for the handshake", async () => { // @covers FR-01.86
+    const client = fakeClient();
+    const { h, mgr } = setup();
+    const first = send(mgr, "one");
+    await tick();
+    expect(h.children).toHaveLength(1);
+    let done = false;
+    const second = send(mgr, "two").then((r) => { done = true; return r; });
+    await tick();
+    expect(done).toBe(false);
+    client.answer();
+    expect(await Promise.all([first, second])).toEqual([null, null]);
+    expect(written(h)).toEqual(["hello", "ready", "one", "two"]);
+  });
+
+  it("one that never settles is reaped once the page is gone, and the place is free", async () => { // @covers FR-01.86
+    vi.useFakeTimers();
+    try {
+      fakeClient();
+      const { h, mgr } = setup();
+      const detach = mgr.attach("t1", () => undefined);
+      const first = mgr.handle("t1", { type: "send", text: "one" }, detach.session);
+      await vi.advanceTimersByTimeAsync(20);
+      detach();
+      h.state.clock += 120_000;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(h.children[0]!.killed).toBe(true);
+      expect((await first)?.code).toBe("start_cancelled");
+      expect(mgr.isLive("t1")).toBe(false);
+      expect(mgr.sessionOf("t1")).toBeUndefined();
+      mgr.killAll();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Stop ends it even when the client has already set the chat idle", async () => { // @covers FR-01.86
+    fakeClient();
+    const { h, mgr } = setup();
+    const sent: { code?: string; type: string }[] = [];
+    const ws = { raw: { readyState: 1, bufferedAmount: 0 }, send: (s: string) => sent.push(JSON.parse(s) as { type: string }), close: () => undefined } as never;
+    const events = chatWsEvents(mgr, "t1");
+    events.onOpen?.({} as never, ws);
+    events.onMessage?.({ data: JSON.stringify({ type: "send", text: "one", clientId: "c-1" }) } as never, ws);
+    await tick();
+    mgr.sessionOf("t1")!.setStatus("idle");
+    events.onMessage?.({ data: JSON.stringify({ type: "stop" }) } as never, ws); // beside the queued send, which waits for the handshake
+    await tick();
+    events.onClose?.({} as never, ws);
+    expect(h.children[0]!.killed).toBe(true);
+    expect(written(h)).toEqual(["hello"]);
   });
 
   it("holds the continue line after a restart", async () => { // @covers FR-01.86
@@ -136,15 +206,44 @@ describe("a handshake before the first message", () => {
   });
 });
 
+describe("a thread id that is already there", () => {
+  it("stays, and the chat is refused with its own code", async () => { // @covers FR-01.86
+    const client = fakeClient();
+    const { h, mgr } = setup();
+    const first = send(mgr, "one");
+    await tick();
+    h.tasks.set("t1", { ...h.tasks.get("t1")!, threadId: "terminal-thread" }); // found by the observer meanwhile
+    client.answer({ conversationId: "thread-7" });
+    expect((await first)?.code).toBe("thread_mismatch");
+    expect(h.tasks.get("t1")!.threadId).toBe("terminal-thread");
+    expect(written(h)).toEqual(["hello", "ready"]);
+  });
+
+  it("is not overwritten in the store", async () => { // @covers FR-01.86
+    const rows = new Map<string, { threadId?: string }>([["has", { threadId: "old" }], ["none", {}]]);
+    const store = {
+      get: (id: string) => rows.get(id),
+      persist: async (underLock?: (sessions: never) => void) => underLock?.(rows as never),
+    } as never;
+    expect(await saveThreadId(store, "has", "new")).toBe("old");
+    expect(await saveThreadId(store, "none", "new")).toBe("new");
+    expect([rows.get("has")!.threadId, rows.get("none")!.threadId]).toEqual(["old", "new"]);
+  });
+});
+
 describe("a change without a line", () => {
   it("is confirmed by the session at once", async () => { // @covers FR-01.86
     fakeClient({ open: () => undefined, setMode: () => null, setModel: () => null });
     const { h, mgr } = setup();
+    const patches: unknown[] = [];
+    mgr.lifecycle.use({ trackRunning: () => undefined, put: () => undefined, patch: (_id: string, part: unknown) => void patches.push(part), snapshot: () => ({ chats: {} }), exitsOf: () => 0, touch: () => undefined, remove: () => false, setChoices: () => undefined, rest: () => undefined, now: () => 0, flush: async () => true } as never, { processStart: async () => null } as never);
     await send(mgr, "one");
     const session = mgr.sessionOf("t1")!;
     session.setStatus("idle");
+    patches.length = 0;
     const lines = h.children[0]!.written.length;
     expect(await sendAs(mgr, "t1", { type: "set_mode", mode: "plan" })).toBeNull();
+    expect(patches).toContainEqual(expect.objectContaining({ mode: "plan" })); // the record follows, though nothing was written
     expect(session.setModel("opus")).toBeNull();
     expect(session.meta()).toMatchObject({ mode: "plan", model: "opus" });
     expect(h.children[0]!.written).toHaveLength(lines);
