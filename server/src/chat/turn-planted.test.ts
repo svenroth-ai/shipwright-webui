@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { swPython } from "../core/sw-python.js";
 import { defaultCliChildSpawn } from "../core/cli-child-spawn.js";
+import { swChangeFolder } from "../core/sw-decide.js";
 import { createSwStartRun, SW_RUN_LOG } from "../core/sw-runner.js";
 import { runSwLoop } from "../core/sw-start.js";
 import { runSw } from "../core/sw-status-reader.js";
@@ -67,6 +68,20 @@ describe.skipIf(process.platform !== "win32")("a python.exe planted in the worki
     const bare = spawnSync(swPython.path(folder)!, ["-c", ask], { cwd: folder, encoding: "utf8" });
     expect(bare.stdout.trim()).toMatch(/^v\d/); // the planted copy of node: the hole
     await expect(runSw(folder, ["-m", "sw"], "probe", defaultCliChildSpawn, 30_000)).resolves.toContain("git version");
+  }, 60_000);
+
+  it("does not let a planted git.exe be started by the server itself", async () => {
+    const project = mkdtempSync(path.join(os.tmpdir(), "planted-git-"));
+    expect(spawnSync("git", ["init", "-q", project]).status).toBe(0);
+    copyFileSync(process.execPath, path.join(project, "git.exe"));
+    // Without the server's start-up line the planted copy of node is started as `git`.
+    await expect(swChangeFolder(project, "c1", defaultCliChildSpawn)).rejects.toThrow("cannot be listed");
+    await import("../core/server-process-env.js");
+    try {
+      await expect(swChangeFolder(project, "c1", defaultCliChildSpawn)).resolves.toBe(project);
+    } finally {
+      delete process.env[GUARD_VARIABLE];
+    }
   }, 60_000);
 
   it("is refused by the run program when it is named without a path", async () => {

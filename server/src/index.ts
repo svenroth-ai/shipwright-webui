@@ -14,7 +14,7 @@
  * Sub-iterate 3 of Plan D'' trims it to ~100 LOC.
  */
 
-import { Hono } from "hono";
+import "./core/server-process-env.js"; import { Hono } from "hono"; // the first import: before any child
 import { createStaticDelivery } from "./core/static-delivery.js";
 import { serve } from "@hono/node-server";
 import fs from "fs";
