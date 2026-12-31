@@ -79,6 +79,8 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   let mayStillRun = false;
   const results: Record<string, unknown>[] = [];
   const declined: string[] = [];
+  /** Inputs taken before the step had started; reported after it. */
+  const early: string[] = [];
   /** Inputs written to the client that it has not started on: its message id -> the caller's id. */
   const waiting = new Map<string, string>();
   let lastByte = "\n";
@@ -181,7 +183,10 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
       clearTimeout(followTimer);
       sessionId = expected;
       announce(expected);
-      if (starts === 1) options.onStarted?.(expected);
+      if (starts === 1) {
+        options.onStarted?.(expected);
+        for (const key of early.splice(0)) options.onTaken?.(key);
+      }
     }
     if (item.type === "result") {
       if (results.length >= starts) return fail("second result");
@@ -193,7 +198,8 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     if (id !== undefined) {
       waiting.delete(taken as string);
       unanswered++;
-      options.onTaken?.(id);
+      if (starts > 0) options.onTaken?.(id);
+      else early.push(id);
     }
 
     const signal = session.feed(session.read(line));

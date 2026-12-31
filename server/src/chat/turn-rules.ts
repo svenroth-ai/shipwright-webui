@@ -50,7 +50,8 @@ export function usageOf(results: Record<string, unknown>[]): TurnUsage | null {
 
 /** The author's own texts and tool names of one line of the client. */
 export function outputs(item: Record<string, unknown>): TurnOutput[] {
-  if (item.type !== "assistant") return [];
+  // A subagent's lines (parent_tool_use_id) are never the author's; the chat drops them too (chat-protocol.ts).
+  if (item.type !== "assistant" || item.parent_tool_use_id) return [];
   const content = (item.message as { content?: unknown } | undefined)?.content;
   return (Array.isArray(content) ? content : []).flatMap((b: { type?: unknown; text?: unknown; name?: unknown } | null): TurnOutput[] => {
     if (b?.type === "text" && typeof b.text === "string" && b.text) return [{ kind: "text", text: b.text }];

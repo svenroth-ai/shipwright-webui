@@ -75,6 +75,7 @@ function post(path, body, onResponse) {
 }
 
 function answer(line) {
+  if (over) return; // no line follows the outcome
   let event;
   try {
     event = JSON.parse(line);
@@ -84,6 +85,7 @@ function answer(line) {
   if (event.type === "outcome") return finish(event);
   if (event.type === "started") session = event.session;
   if (event.type === "taken") {
+    if (taken.has(event.id)) return;
     taken.add(event.id);
     if (!known(event.id)) return;
   }
