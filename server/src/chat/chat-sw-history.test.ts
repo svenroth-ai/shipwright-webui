@@ -1,7 +1,8 @@
 /* A 2.0 chat after a reload: the session file through the real history builder, then what the page shows of it. */
 import { describe, expect, it } from "vitest";
 
-import { swChatItems, type SwOperatorMessage } from "../../../client/src/components/chat/swChatItems.js";
+import { swChatItems } from "../../../client/src/components/chat/swChatItems.js";
+import type { SwOperatorMessage } from "../../../client/src/lib/swChatApi.js";
 import { mapHistory } from "./chat-history.js";
 
 const PICTURE = "img-1766400000000-0123abcd.png";

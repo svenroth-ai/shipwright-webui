@@ -3,15 +3,8 @@
  * loop alone writes user prompts, so none of them is his bubble, whatever it reads. His messages are the ones the
  * turn output names, and what was sent here and is not named yet. Pure.
  */
+import type { SwOperatorMessage } from "../../lib/swChatApi";
 import type { ChatItem } from "../../types/chatWire";
-
-/** An operator message of the turn output (server `core/sw-chat.ts`). */
-export interface SwOperatorMessage {
-  number: number;
-  messageId?: string;
-  text?: string;
-  reply?: string;
-}
 
 /** The bubble of a message sent here (server `chat/chat-sw-id.ts`). */
 export const SW_SENT_ID = "sw-message-";

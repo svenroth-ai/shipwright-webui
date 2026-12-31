@@ -1,7 +1,7 @@
 /* swChat.ts — what the chat pane reads differently for a Shipwright 2.0 change (swChatItems.ts says which items). */
 import { createContext } from "react";
 
-import type { SwOperatorMessage } from "./swChatItems";
+import type { SwOperatorMessage } from "../../lib/swChatApi";
 
 export const SW_WAITING_TEXT = "Waiting for the next step";
 export const SW_MODEL_LINE = "The change's settings decide the model of a step.";
