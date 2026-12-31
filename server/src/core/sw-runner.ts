@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { buildSpawnEnv } from "../terminal/spawn-env.js";
 import { swRunOutcome } from "./sw-last-run.js";
+import { NO_CWD_LOOKUP } from "./sw-python.js";
 import { SW_TURN_ENV } from "./sw-turn-grants.js";
 
 export const SW_RUN_LOG = "output.log";
@@ -53,6 +54,7 @@ export function runEnvironment(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     PYTHONIOENCODING: "utf-8",
     PYTHONUNBUFFERED: "1",
     GIT_TERMINAL_PROMPT: "0",
+    ...NO_CWD_LOOKUP,
   });
 }
 

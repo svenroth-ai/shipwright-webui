@@ -53,8 +53,10 @@ export interface ChatProcessHandlers {
   onFault(err: Error): void;
 }
 
-/** How long a guard has to end its tree before it is killed with its group. */
-export const GUARD_GRACE_MS = 5_000;
+/** How long a guard has to end its tree before it is killed with its group; longer than the guard's own 10 s. */
+export const GUARD_GRACE_MS = 15_000;
+/** The guard's exit code when processes were left that it could not end (turn-guard.py). */
+export const GUARD_NOT_EMPTY = 113;
 
 export class ChatProcess {
   private readonly child: ChatChild;
@@ -73,6 +75,9 @@ export class ChatProcess {
 
   private readonly guard: boolean;
   private hardKill: NodeJS.Timeout | undefined;
+  private forced = false;
+  /** A guarded child ended in a way that does not say its tree is gone. */
+  unconfirmed = false;
 
   /** `guarded`: the child is the guard of a step (turn-guard.py), which has to live to end its tree. */
   constructor(spawnFn: ChatSpawnFn, file: string, argv: string[], opts: { cwd: string; env: NodeJS.ProcessEnv; guarded?: boolean }, private readonly h: ChatProcessHandlers) {
@@ -100,6 +105,9 @@ export class ChatProcess {
     if (this.ended) return;
     this.ended = true;
     clearTimeout(this.hardKill);
+    // A signal ends a guard only when it was killed (on macOS its own tree kill does, so only the forced one counts).
+    const killed = signal !== null && this.child.pid !== undefined && process.platform !== "win32" && (process.platform === "linux" || this.forced);
+    this.unconfirmed = this.guard && (code === GUARD_NOT_EMPTY || killed);
     this.queue.length = 0;
     this.held = null;
     this.markExited();
@@ -212,7 +220,7 @@ export class ChatProcess {
     if (this.guard && process.platform !== "win32" && pid) {
       try {
         process.kill(pid, "SIGTERM");
-        this.hardKill ??= setTimeout(() => this.killTree(), GUARD_GRACE_MS);
+        this.hardKill ??= setTimeout(() => { this.forced = true; this.killTree(); }, GUARD_GRACE_MS);
         this.hardKill.unref?.();
         return;
       } catch { /* gone */ }

@@ -23,7 +23,7 @@ import { CHAT_LIMITS } from "./chat-limits.js";
 import { ChatProcess, realSpawn, type ChatChild, type ChatSpawnFn } from "./chat-process.js";
 import { ChatSession } from "./chat-session.js";
 import type { ChatMode } from "./chat-types.js";
-import { NO_PYTHON, swPython } from "../core/sw-python.js";
+import { swPython } from "../core/sw-python.js";
 import { guarded, processEnder } from "./turn-process.js";
 import { plainText, turnEnv, usageOf } from "./turn-rules.js";
 import type { TurnOutcome, TurnRequest } from "./turn-wire.js";
@@ -109,7 +109,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   ];
   // Both absolute: the guard and the client start in the working copy.
   const python = swPython.path(request.folder);
-  if (!python) return refused(NO_PYTHON);
+  if (!python) return refused(swPython.refusal(request.folder));
   if (!path.isAbsolute(cli.file)) return refused("the client's program is not an absolute path");
   const command = guarded(python, cli.file, clientArgs);
 
@@ -230,8 +230,9 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   }
 
   const done = (async (): Promise<TurnOutcome> => {
-    mayStillRun = (await Promise.race([exited, ender.gaveUp])) === "gave_up" && !proc.hasExited;
-    if (!mayStillRun) ender.clear();
+    const stuck = (await Promise.race([exited, ender.gaveUp])) === "gave_up" && !proc.hasExited;
+    if (!stuck) ender.clear();
+    mayStillRun = stuck || proc.unconfirmed;
     finished = true;
     clearTimeout(deadline);
     clearTimeout(exitTimer);

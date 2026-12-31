@@ -3,7 +3,7 @@
  * On Windows these run against the real job object (`npm run test:windows`), on Linux against the subreaper.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -83,6 +83,28 @@ describe("turn guard", () => {
     const child = spawn(g.file, g.args, { stdio: "ignore", detached });
     expect(await new Promise((resolve) => child.on("close", resolve))).toBe(1);
     expect(s.ready()).toBe(false);
+  }, 30_000);
+
+  it.runIf(process.platform === "linux")("ends a process whose main thread has left while another thread runs", async () => {
+    const s = scripts(true);
+    const pidFile = path.join(s.dir, "threads.pid");
+    const script = path.join(s.dir, "threads.py");
+    writeFileSync(script, [
+      "import ctypes, os, sys, threading, time",
+      "open(sys.argv[1], 'w').write(str(os.getpid()))",
+      "threading.Thread(target=time.sleep, args=(60,)).start()",
+      "ctypes.CDLL(None).pthread_exit(None)",
+    ].join("\n"));
+    writeFileSync(s.client, `
+      require("node:child_process").spawn(${JSON.stringify(python(s.dir))}, [${JSON.stringify(script)}, ${JSON.stringify(pidFile)}], { detached: true, stdio: "ignore" }).unref();
+      setTimeout(() => process.exit(0), 1500);
+    `);
+    const g = guarded(python(s.dir), process.execPath, [s.client]);
+    const child = spawn(g.file, g.args, { stdio: "ignore", detached });
+    const code = await new Promise((resolve) => child.on("close", resolve));
+    const threads = () => { try { return readdirSync(`/proc/${Number(readFileSync(pidFile, "utf8"))}/task`).length; } catch { return 0; } };
+    await until(() => threads() <= 1);
+    expect(code).toBe(0);
   }, 30_000);
 
   it("ends the whole tree on an orderly server shutdown", async () => {

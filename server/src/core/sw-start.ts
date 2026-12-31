@@ -8,7 +8,7 @@ import path from "node:path";
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
 import { createSwStartRun, type SwStartRun } from "./sw-runner.js";
-import { NO_PYTHON, swPython } from "./sw-python.js";
+import { swPython } from "./sw-python.js";
 import { swTurnGrants } from "./sw-turn-grants.js";
 import { runSw } from "./sw-status-reader.js";
 
@@ -120,7 +120,7 @@ export async function runSwLoop(worktree: string, runFolder: string, changeId: s
   const stamp = new Date((deps.now ?? Date.now)()).toISOString().replace(/[:.]/g, "-");
   const folder = path.join(runFolder, stamp);
   const python = swPython.path(worktree);
-  if (!python) return { error: NO_PYTHON };
+  if (!python) return { error: swPython.refusal(worktree) };
   const env = swTurnGrants.forRun(changeId, worktree, folder);
   const result = await (deps.startRun ?? createSwStartRun())({
     worktree,

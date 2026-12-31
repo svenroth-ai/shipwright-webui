@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import type { ChatProcess } from "./chat-process.js";
 
 const GUARD = fileURLToPath(new URL("./turn-guard.py", import.meta.url));
-export const KILL_RETRY_MS = 2_000;
+/** Five tries: given up only after the guard's own grace (chat-process.ts). */
+export const KILL_RETRY_MS = 4_000;
 export const KILL_TRIES = 5;
 
 /**

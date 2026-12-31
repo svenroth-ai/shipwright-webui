@@ -1,6 +1,7 @@
 /*
  * turn-rules.ts — what a step's client is given and how what it reports is counted (FR-01.86, turn-runner.ts).
  */
+import { NO_CWD_LOOKUP } from "../core/sw-python.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import type { TurnUsage } from "./turn-wire.js";
 
@@ -27,6 +28,7 @@ export function turnEnv(source: NodeJS.ProcessEnv, extra: Record<string, string>
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
     CLAUDE_CODE_DISABLE_CRON: "1",
     CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1",
+    ...NO_CWD_LOOKUP,
     ...extra,
   };
 }

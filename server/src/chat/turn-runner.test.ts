@@ -43,7 +43,7 @@ describe("turn runner", () => {
     await expect(t.leave()).resolves.toMatchObject({ ok: true, sessionId: SESSION, usage: { input: 6, cachedInput: 3, output: 4 }, notTaken: [] });
     const { env } = t.fake.calls[0].opts;
     expect(Object.keys(env).filter((k) => /^(ANTHROPIC_|CLAUDE_CODE_USE_|SHIPWRIGHT_TURN_)/.test(k))).toEqual([]);
-    expect(env).toMatchObject({ SW_AUTHOR_CHANGE: "c1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1", CLAUDE_CODE_DISABLE_CRON: "1", GIT_TERMINAL_PROMPT: "0" });
+    expect(env).toMatchObject({ SW_AUTHOR_CHANGE: "c1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1", CLAUDE_CODE_DISABLE_CRON: "1", GIT_TERMINAL_PROMPT: "0", NoDefaultCurrentDirectoryInExePath: "1" });
     expect(t.fake.calls[0].argv).toEqual(expect.arrayContaining(["dontAsk", "stdio", "--strict-mcp-config", "--resume", SESSION]));
   });
 
@@ -128,6 +128,21 @@ describe("turn runner", () => {
     await t.lines(init, result);
     await t.lines({ type: "control_request", request_id: "r9", request: { subtype: "can_use_tool", tool_name: "Bash", input: {} } });
     await expect(t.leave()).resolves.toMatchObject({ ok: true, declined: ["Bash"] });
+  });
+
+  it("says the process may still run when the guard reports processes left", async () => {
+    const t = start();
+    await t.lines(init, result);
+    await expect(t.leave(113)).resolves.toMatchObject({ ok: false, mayStillRun: true });
+  });
+
+  it.runIf(process.platform === "linux")("says so too when the guard itself was killed", async () => {
+    const t = start();
+    t.child().pid = 999_999_999;
+    await t.lines(init, result);
+    t.child().stdout.end();
+    t.child().emitExit(null, "SIGKILL");
+    await expect(t.handle.done).resolves.toMatchObject({ ok: false, mayStillRun: true });
   });
 
   it("retries the kill and says when the process may still run", async () => {

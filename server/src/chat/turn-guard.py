@@ -16,6 +16,8 @@ import subprocess
 import sys
 import time
 
+NOT_EMPTY = 113  # processes are left that could not be ended (chat-process.ts GUARD_NOT_EMPTY)
+
 
 def windows_job():
     from ctypes import wintypes
@@ -53,7 +55,8 @@ def descendants():
                 try:
                     with open(f"/proc/{name}/stat", "rb") as stat:
                         state, parent = stat.read().rsplit(b")", 1)[1].split()[:2]
-                    if state != b"Z":
+                    # A zombie whose other threads run is a running process.
+                    if state != b"Z" or len(os.listdir(f"/proc/{name}/task")) > 1:
                         parents[int(name)] = int(parent)
                 except (OSError, ValueError, IndexError):
                     pass
@@ -70,7 +73,8 @@ def descendants():
 
 
 def kill_descendants():
-    """Again until none is left (one may start another while it is killed); bounded for one that cannot be killed."""
+    """Again until none is left (one may start another while it is killed); bounded for one that cannot be killed.
+    True when none is left."""
     end = time.monotonic() + 10
     while (left := descendants()) and time.monotonic() < end:
         for pid in left:
@@ -79,10 +83,14 @@ def kill_descendants():
             except OSError:
                 pass
         time.sleep(0.02)
+    return not left
 
 
 def kill_tree():
-    kill_descendants()
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)  # asked again while at it
+    empty = kill_descendants()
+    if sys.platform.startswith("linux"):
+        os._exit(1 if empty else NOT_EMPTY)  # every process of the group is below this one
     os.killpg(os.getpgrp(), signal.SIGKILL)  # ends this process too
 
 
@@ -105,7 +113,8 @@ def main(server, command):
         time.sleep(0.2)
     if end_job is not None:
         end_job(code & 0xFFFFFFFF)  # ends this process too, with the client's exit code
-    kill_descendants()
+    if not kill_descendants():
+        return NOT_EMPTY
     if end_job is None and not sys.platform.startswith("linux"):
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
         os.killpg(os.getpgrp(), signal.SIGTERM)

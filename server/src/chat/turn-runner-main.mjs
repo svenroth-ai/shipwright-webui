@@ -22,7 +22,7 @@ let asked = false;
 let over = false;
 /** Lines that came before the server named the step. */
 const early = [];
-process.stdout.on("error", () => { if (over) process.exit(1); });
+process.stdout.on("error", () => { if (over) process.exit(MAY_STILL_RUN); });
 
 function write(line, then) {
   // A loop that is gone reads nothing.
@@ -39,7 +39,9 @@ function finish(outcome) {
   over = true;
   setTimeout(() => {
     const notTaken = [...inputs].filter((id) => !taken.has(id));
-    write({ ...outcome, not_taken: notTaken }, () => process.exit(outcome.may_still_run ? MAY_STILL_RUN : outcome.ok ? 0 : 1));
+    const code = outcome.may_still_run ? MAY_STILL_RUN : outcome.ok ? 0 : 1;
+    // An outcome nobody received confirms nothing.
+    write({ ...outcome, not_taken: notTaken }, (err) => process.exit(err ? MAY_STILL_RUN : code));
   }, DRAIN_MS);
 }
 

@@ -19,7 +19,7 @@ import { createSwKeptStore, type SwKeptStore } from "./sw-kept-store.js";
 
 export { parseSwStatus, SW_STATUS_SCHEMA_VERSION } from "./sw-status-parse.js";
 import type { SwChange, SwStatus } from "./sw-status-types.js";
-import { NO_PYTHON, swPython } from "./sw-python.js";
+import { NO_CWD_LOOKUP, swPython } from "./sw-python.js";
 export type { SwCampaign, SwCampaignMember, SwChange, SwStatus } from "./sw-status-types.js";
 export const SW_STATUS_ARGS: readonly string[] = ["-m", "sw", "status", "--json"];
 /** The status is one more argument list of the kept results. */
@@ -79,7 +79,7 @@ export async function runSw(
 ): Promise<string> {
   // Never a bare name: the working folder is the project's (sw-python.ts).
   const python = swPython.path(cwd);
-  if (!python) throw new Error(NO_PYTHON);
+  if (!python) throw new Error(swPython.refusal(cwd));
   const result = await spawn(python, [...args], {
     cwd,
     timeoutMs,
@@ -93,6 +93,7 @@ export async function runSw(
       PYTHONIOENCODING: "utf-8",
       GIT_OPTIONAL_LOCKS: "0",
       GIT_TERMINAL_PROMPT: "0",
+      ...NO_CWD_LOOKUP,
     },
   });
   if (result.spawnError === "timeout") {

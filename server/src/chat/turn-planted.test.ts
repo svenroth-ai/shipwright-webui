@@ -9,8 +9,10 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { swPython } from "../core/sw-python.js";
+import { defaultCliChildSpawn } from "../core/cli-child-spawn.js";
 import { createSwStartRun, SW_RUN_LOG } from "../core/sw-runner.js";
 import { runSwLoop } from "../core/sw-start.js";
+import { runSw } from "../core/sw-status-reader.js";
 import { runTurn } from "./turn-runner.js";
 import { parseTurnRequest, type TurnRequest } from "./turn-wire.js";
 
@@ -56,6 +58,15 @@ describe.skipIf(process.platform !== "win32")("a python.exe planted in the worki
     expect(error).toBeNull();
     expect(readFileSync(log, "utf8")).toContain(`REAL ${swPython.path(folder)!.slice(0, 2)}`);
     expect(swPython.path(folder)).not.toContain(folder);
+  }, 60_000);
+
+  it("does not let a planted git.exe be started by what runs for sw", async () => {
+    copyFileSync(process.execPath, path.join(folder, "git.exe"));
+    const ask = "import subprocess\nprint(subprocess.run(['git','--version'],capture_output=True,text=True).stdout)\n";
+    writeFileSync(path.join(folder, "sw.py"), ask);
+    const bare = spawnSync(swPython.path(folder)!, ["-c", ask], { cwd: folder, encoding: "utf8" });
+    expect(bare.stdout.trim()).toMatch(/^v\d/); // the planted copy of node: the hole
+    await expect(runSw(folder, ["-m", "sw"], "probe", defaultCliChildSpawn, 30_000)).resolves.toContain("git version");
   }, 60_000);
 
   it("is refused by the run program when it is named without a path", async () => {

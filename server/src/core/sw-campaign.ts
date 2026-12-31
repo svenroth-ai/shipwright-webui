@@ -11,7 +11,7 @@ import path from "node:path";
 import { getConfig } from "../config.js";
 import { readGlobalSettings } from "./settings-reader.js";
 import { swNewestRun, swRunOutcome, swRunStartedAt } from "./sw-last-run.js";
-import { NO_PYTHON, swPython } from "./sw-python.js";
+import { swPython } from "./sw-python.js";
 import { createSwStartRun, type SwStartRun } from "./sw-runner.js";
 import type { SwCampaign, SwCampaignMember } from "./sw-status-types.js";
 import type { GlobalSettings } from "../types/settings.js";
@@ -163,7 +163,7 @@ export function runSwCampaign(
 ): Promise<{ error: string | null }> {
   const stamp = new Date((deps.now ?? Date.now)()).toISOString().replace(/[:.]/g, "-");
   const python = swPython.path(projectPath);
-  if (!python) return Promise.resolve({ error: NO_PYTHON });
+  if (!python) return Promise.resolve({ error: swPython.refusal(projectPath) });
   return (deps.startRun ?? createSwStartRun())({
     worktree: projectPath,
     folder: path.join(runFolder, stamp),

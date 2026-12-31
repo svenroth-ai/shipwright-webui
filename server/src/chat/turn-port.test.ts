@@ -258,6 +258,20 @@ describe("turn port", () => {
     c.child.emitExit(null, "SIGKILL");
   });
 
+  it("never exits 0 when nobody receives the outcome", async () => {
+    const p = await port();
+    const r = runner(p.env);
+    r.send(p.request);
+    const c = await client(p.h);
+    c.init();
+    await until(() => r.lines.find((l) => l.type === "started"));
+    r.child.stdout.destroy(); // the loop no longer reads
+    c.result();
+    await until(() => c.child.stdin.writableEnded);
+    c.leave();
+    await expect(r.exit).resolves.toBe(3);
+  });
+
   it("refuses a request over the size limit", async () => {
     const p = await port();
     const res = await fetch(`${p.url}/api/internal/sw-turns/c1`, { method: "POST", headers: { "x-sw-turn-secret": p.env.SHIPWRIGHT_TURN_SECRET }, body: "x".repeat(6 * 1024 * 1024) });
