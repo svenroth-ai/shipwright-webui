@@ -15,6 +15,7 @@ import type { ManagedChatChoices } from "./ChatChips";
 import { usePrelaunchChoice } from "./usePrelaunchChoice";
 import { hasLiveProcess, modeLabel, modelLabel } from "./chatModelMode";
 import { ChatComposer } from "./ChatComposer";
+import { QueuedTextContext, SW_MODEL_LINE, SW_WAITING_TEXT, swChatItems } from "./swChat";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
 import { ChatToolAccess } from "./ChatToolAccess";
@@ -87,6 +88,9 @@ export function ChatPane(props: ChatPaneProps) {
   );
 }
 
+/** A step runs unattended on the permissions the change's settings give it: no mode to choose. */
+const SW_STEP_MODE = { label: "Unattended step", short: "Step" };
+
 /** The appearance of this chat: the page's one resolution when it provides it, otherwise its own (E-2, E-3). */
 function ChatPaneBody(props: ChatPaneProps) {
   const appearance = useSharedChatAppearance();
@@ -112,12 +116,14 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   const prefix = managed ? "/api/org/assistant-chats" : creator ? "/api/org/skill-creator/chat" : "/api/chat";
   const previews = useImagePreviews(taskId, prefix);
   const draft = useChatDraft(taskId, previews, creatorInitialDraft, managed ? creatorRecovery?.images : undefined);
+  const isSw = isSwTaskId(taskId);
   const items = useMemo(() => {
+    if (isSw) return swChatItems(state.items);
     if (!creator) return state.items;
     const first = state.items.findIndex(item => item.kind === "user");
     return state.items.map((item, index) => index === first && item.kind === "user" && item.text.startsWith("/leadwright-skill-creator ")
       ? { ...item, text: item.text.slice("/leadwright-skill-creator ".length) } : item);
-  }, [creator, state.items]);
+  }, [isSw, creator, state.items]);
   const lastInsertion = useRef<typeof creatorInsert>(undefined);
   useEffect(() => {
     if (creatorInsert && creatorInsert !== lastInsertion.current) {
@@ -128,7 +134,8 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
     // The insertion object is the one-time explicit selection, not the changing draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [creatorInsert]);
-  const older = useOlderPages(taskId, state.olderBefore, state.olderToken, prefix);
+  const olderPages = useOlderPages(taskId, state.olderBefore, state.olderToken, prefix);
+  const older = useMemo(() => (isSw ? { ...olderPages, pages: olderPages.pages.map((page) => swChatItems(page, state.items)) } : olderPages), [isSw, olderPages, state.items]);
   useForgetLostSelection(state.ready, items, older.pages);
   const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, assistantOptions:conversation?.choices?.selection, onManagedRefusal:onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
@@ -200,7 +207,8 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   return (
     <ConversationSurface testId="chat-pane" status={status} appearance={appearance}>
       {/* A 2.0 chat's waiting message is with `sw`: it cannot be taken back. */}
-      <TakeBackContext.Provider value={managed || isSwTaskId(taskId) ? null : takeBack.api}>
+      <QueuedTextContext.Provider value={isSw ? SW_WAITING_TEXT : "Waiting for Claude to finish"}>
+      <TakeBackContext.Provider value={managed || isSw ? null : takeBack.api}>
       <ChatFeed
         items={items}
         running={status === "running"}
@@ -224,13 +232,14 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
         onPlan={(id, decision) => act({ type: "plan", id, decision })}
       />
       </TakeBackContext.Provider>
+      </QueuedTextContext.Provider>
       <ConversationDock task>
         {creatorPrompt}
         {suggestion && !creatorInputDisabled && <div className="chat-focus-suggestion">
           <button type="button" className="chat-notice-btn" onClick={() => onUseSuggestion?.(suggestion)}>Use reply as focus</button>
         </div>}
         <ChatToolAccess ready={ready} meta={state.meta} items={items} />
-        {!managed && ready && prelaunch.notConfirmed && <div className="chat-notice" data-level="warn" role="status" data-testid="chat-choice-unconfirmed">
+        {!managed && !isSw && ready && prelaunch.notConfirmed && <div className="chat-notice" data-level="warn" role="status" data-testid="chat-choice-unconfirmed">
           <span className="chat-notice-text">Your earlier model or mode selection has not been confirmed. Review the current selection before sending.</span>
           {prelaunch.canApply && <button type="button" className="chat-notice-btn" onClick={prelaunch.apply}>Apply selection</button>}
           <button type="button" className="chat-notice-btn" onClick={prelaunch.discard}>Use current</button>
@@ -257,7 +266,9 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
           {unresolvedChoice && <button type="button" className="chat-notice-btn" onClick={()=>setChosenFor(selectionKey)}>Use selected</button>}
         </div>}
         {unavailable && !pending && <ChatNotice level="warn" testId="chat-retry-unavailable">The original model or mode is unavailable. Check the conversation before editing your message to start a new turn.</ChatNotice>}
+        {isSw && <div className="chat-notice-line" data-level="info" data-testid="sw-chat-model-line">{SW_MODEL_LINE}</div>}
         <ChatComposer
+          fixedMode={isSw ? SW_STEP_MODE : undefined}
           choicesLocked={!!chat.managedSubmission}
           draft={draft}
           dictationScope={taskId}
@@ -267,14 +278,14 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
           meta={state.meta}
           commands={state.commands}
           ready={ready && !closedTask}
-          canSubmit={!unavailable && !unresolvedChoice && !closedTask && (managed || !prelaunch.notConfirmed) && (!controlled || (ready && !creatorInputDisabled && (!managed || status !== "running" && status !== "starting")))}
+          canSubmit={!unavailable && !unresolvedChoice && !closedTask && (managed || isSw || !prelaunch.notConfirmed) && (!controlled || (ready && !creatorInputDisabled && (!managed || status !== "running" && status !== "starting")))}
           sending={pending !== null || holdUnconfirmed || waiting}
           focusKey={takeBack.focusKey}
           onSend={send}
           onStop={() => act({ type: "stop" })}
           onCancelStart={() => act({ type: "end" })}
-          onModel={(model) => prelaunch.choose({ type: "set_model", model })}
-          onMode={(mode) => prelaunch.choose({ type: "set_mode", mode })}
+          onModel={(model) => { if (!isSw) prelaunch.choose({ type: "set_model", model }); }}
+          onMode={(mode) => { if (!isSw) prelaunch.choose({ type: "set_mode", mode }); }}
         />
       </ConversationDock>
     </ConversationSurface>

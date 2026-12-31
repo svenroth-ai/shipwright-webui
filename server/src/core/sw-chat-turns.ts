@@ -29,7 +29,8 @@ export function swTurnItems({ entries, error }: SwTurns, earlier: string): SwCha
       items.push({ kind: "notice", id: items.length ? `sw-turn-gap-${entry.number}` : "sw-turn-earlier", level: "info", text: earlier });
     }
     previous = entry.number;
-    if (entry.kind === "other") continue;
+    // The operator's own message is his bubble in the chat (chat/chat-sw.ts), never a step of the author.
+    if (entry.kind === "other" || entry.kind === "operator_message") continue;
     if (entry.step !== step) {
       const first = step === null;
       step = entry.step;

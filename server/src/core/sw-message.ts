@@ -8,6 +8,9 @@ import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js
 import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
 import { runSw } from "./sw-status-reader.js";
 
+/** The command was cut off: whether `sw` recorded the message is not known. */
+export class SwMessageUnknown extends Error {}
+
 /** Rejects with `sw`'s own refusal sentence; resolves with the sentence it printed. */
 export async function sendSwMessage(
   projectPath: string,
@@ -28,7 +31,7 @@ export async function sendSwMessage(
     return (await runSw(worktree, ["-m", "sw", "message", changeId], "message command", watched, SW_WRITE_TIMEOUT_MS, text)).trim();
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
-    if (cutOff) throw new Error(`${reason} It is not known whether the message was recorded.`);
+    if (cutOff) throw new SwMessageUnknown(`${reason} It is not known whether the message was recorded.`);
     throw new Error(reason);
   }
 }

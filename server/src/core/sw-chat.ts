@@ -129,7 +129,7 @@ export function swChatFrame(
   const { lines, working, cut } = stepLines(runs, change);
   const items: SwChatItem[] = lines.map((line) => notice(line.id, "info", words(line)));
   if (cut) items.unshift(notice("sw-earlier", "info", SW_EARLIER));
-  if (!items.length && !turns.entries.some((entry) => entry.kind !== "other")) items.push(notice("sw-no-steps", "info", SW_NO_STEPS));
+  if (!items.length && !turns.entries.some((entry) => entry.kind === "message" || entry.kind === "tool")) items.push(notice("sw-no-steps", "info", SW_NO_STEPS));
   items.push(...swTurnItems(turns, SW_EARLIER));
   const status = { schema_version: 1, changes: [change] } as unknown as SwStatus;
   const entries = swProjectQuestions(projectId, { status, error: null }).filter((entry) => entry.refId === change.id);

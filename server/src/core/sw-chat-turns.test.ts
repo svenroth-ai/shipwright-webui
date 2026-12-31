@@ -17,6 +17,11 @@ describe("the author's entries in the chat frame", () => {
     expect(items[3]).toMatchObject({ status: "done", resultMissing: true, input: {} });
   });
 
+  it("shows nothing for the operator's message: no step row, no heading", () => {
+    const items = swTurnItems({ entries: [{ number: 1, step: "plan", kind: "operator_message", text: "mine" }], error: null }, "earlier");
+    expect(items).toEqual([]);
+  });
+
   it("says where entries are missing, and why the last read failed", () => {
     const items = swTurnItems({ error: "boom", entries: [
       { number: 7, step: "test", kind: "message", text: "a" },

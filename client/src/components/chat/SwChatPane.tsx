@@ -51,13 +51,13 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
     <SwEntry key={`${entry.taskId}:${entry.action?.type === "confirm" ? "confirm" : swRevision(entry.action)}`} entry={entry} client={client} taskId={taskId} />
   ));
   if (data?.live && live) {
-    // The transcript says what was done; of the step lines only warnings are left to say.
-    const warnings = data.items.filter((item) => item.kind === "notice" && item.level !== "info");
+    // The transcript holds what the author said and did. The step lines, reviews and checks among them, are not in it.
+    const lines = data.items.filter((item) => item.kind === "notice" && !item.id.startsWith("sw-turn") && item.id !== "sw-no-steps");
     return (
       <>
         {live(
           <ChatNoDiagramsContext.Provider value={true}>
-            {warnings.map((item) => item.kind === "notice" && <div key={item.id} className="chat-notice-line" data-level={item.level}>{item.text}</div>)}
+            {lines.map((item) => item.kind === "notice" && <div key={item.id} className="chat-notice-line" data-level={item.level}>{item.text}</div>)}
             {data.working && <div className="chat-notice-line" data-level="info" data-testid="sw-chat-working">{data.working}</div>}
             {cards}
           </ChatNoDiagramsContext.Provider>,

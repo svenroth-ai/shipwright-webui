@@ -157,6 +157,23 @@ describe("the chat frame of a 2.0 change", () => {
     expect(screen.getByTestId("chat-question-card")).toHaveTextContent("Claude asks");
     expect(screen.getByTestId("sw-chat-working")).toHaveTextContent("Implement: Build it");
     expect(screen.getByTestId("chat-pane")).toHaveTextContent("The last read failed: x");
-    expect(screen.queryByText("Plan: Write the plan")).not.toBeInTheDocument();
+    // The step lines stay: reviews and checks are among them.
+    expect(screen.getByTestId("chat-pane")).toHaveTextContent("Plan: Write the plan");
+    expect(screen.getByTestId("sw-chat-model-line")).toHaveTextContent("The change's settings decide the model of a step.");
+    expect(screen.getByTestId("chat-chip-mode-fixed")).toHaveTextContent("Unattended step");
+    expect(screen.queryByText("Ask before edits")).not.toBeInTheDocument();
   });
+
+  it("shows the new text with a Yes after sw moved on from the confirmed one", async () => {
+    const confirm = (proposal: string) => entry("swq:p:confirm:one", { text: proposal,
+      action: { type: "confirm", decisionId: "d", digest: proposal, shown: proposal } });
+    show({ items: [line], entries: [confirm("Old proposal")] }, "claude");
+    const yes = await screen.findByRole("button", { name: /approve|yes|confirm/i });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "The proposal has changed. Read it again and confirm." }), { status: 409 })));
+    vi.mocked(fetchSwChatFrame).mockResolvedValue({ items: [line], entries: [confirm("New proposal")] });
+    fireEvent.click(yes);
+    await waitFor(() => expect(screen.getByTestId("chat-pane")).toHaveTextContent("New proposal"), { timeout: 10_000 });
+    expect(screen.getByTestId("chat-pane")).toHaveTextContent("The proposal has changed.");
+    await waitFor(() => expect(screen.getByRole("button", { name: /approve|yes|confirm/i })).toBeEnabled(), { timeout: 8_000 });
+  }, 15_000);
 });

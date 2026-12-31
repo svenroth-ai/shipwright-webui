@@ -1,21 +1,24 @@
 /* The chat of a 2.0 change: mounted on the author's session, no chat client, messages go to `sw message`. */
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
+import { centralDataDir } from "../core/project-data-dir.js";
 import type { SwChangeDetail } from "../core/sw-change-reader.js";
+import { SwMessageUnknown } from "../core/sw-message.js";
 import { harness, sendAs, TASK_UUID } from "./chat-test-deps.js";
 import { centralPicturesDir } from "./chat-pictures.js";
 import { ChatManager } from "./chat-manager.js";
-import { markSwDelivered, messageText, swChatTask } from "./chat-sw.js";
+import { createSwSend, markSwDelivered, messageText, swChatTask, swPastesDir } from "./chat-sw.js";
 import type { ChatItem } from "./chat-types.js";
 
 const change = (over: Partial<SwChangeDetail> = {}) =>
   ({ schema_version: 1, id: "one", client: "claude", session_id: TASK_UUID, worktree: "/w/one", ...over }) as SwChangeDetail;
 
 
-function chat(id: string, send = vi.fn(async (_p: string, _c: string, _t: string) => undefined)) {
+function chat(id: string, send = vi.fn(async (_p: string, _c: string, _t: string) => undefined), held: string[] = []) {
   const h = harness();
   h.tasks.set(id, { ...h.tasks.get("t1")!, taskId: id });
-  h.deps.swSend = send;
+  h.deps.swSend = { send, reported: async () => held };
   const manager = new ChatManager(h.deps);
   const session = manager.attach(id, () => undefined).session;
   const bubbles = () => session.items.filter((i): i is Extract<ChatItem, { kind: "user" }> => i.kind === "user");
@@ -79,6 +82,80 @@ describe("a message in the chat of a 2.0 change", () => {
     session.end("closed");
     session.revive("idle");
     expect(bubbles()).toMatchObject([{ queued: true }]);
+  });
+
+  it("does not take an identical earlier message for the first one sent", async () => {
+    const old = { number: 4, step: "plan", kind: "operator_message" as const, text: "go on" };
+    // Seen by the page before anything was sent here, and held by turn-output at the send.
+    markSwDelivered("sw:p:six", [old]);
+    const seen = chat("sw:p:six");
+    await sendAs(seen.manager, "sw:p:six", { type: "send", text: "go on", clientId: "c-6" });
+    markSwDelivered("sw:p:six", [old]);
+    expect(seen.bubbles()).toMatchObject([{ queued: true }]);
+    // Never polled: the read at the send knows it.
+    const unread = chat("sw:p:seven", undefined, ["4:go on"]);
+    await sendAs(unread.manager, "sw:p:seven", { type: "send", text: "go on", clientId: "c-7" });
+    markSwDelivered("sw:p:seven", [old]);
+    expect(unread.bubbles()).toMatchObject([{ queued: true }]);
+  });
+
+  it("reaches sw once while a second frame with its id arrives, as after a dropped socket", async () => {
+    let release = (): void => undefined;
+    const send = vi.fn(() => new Promise<undefined>((r) => { release = () => r(undefined); }));
+    const { manager, bubbles } = chat("sw:p:eight", send);
+    const frame = { type: "send" as const, text: "once", clientId: "c-8" };
+    const first = sendAs(manager, "sw:p:eight", frame);
+    const second = sendAs(manager, "sw:p:eight", frame);
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    release();
+    await expect(Promise.all([first, second])).resolves.toEqual([null, null]);
+    await sendAs(manager, "sw:p:eight", frame);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(bubbles()).toHaveLength(1);
+  });
+
+  it("shows a cut-off send as given, says it is not known, and never hands it over again", async () => {
+    const send = vi.fn(async () => { throw new SwMessageUnknown("timed out. It is not known whether the message was recorded."); });
+    const { manager, session, bubbles } = chat("sw:p:nine", send);
+    const frame = { type: "send" as const, text: "slow", clientId: "c-9" };
+    await expect(sendAs(manager, "sw:p:nine", frame)).resolves.toBeNull();
+    await sendAs(manager, "sw:p:nine", frame);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(bubbles()).toMatchObject([{ queued: true }]);
+    expect(session.items.at(-1)).toMatchObject({ kind: "notice", text: expect.stringContaining("not known") });
+  });
+
+  it("may be sent again after a refusal", async () => {
+    const send = vi.fn(async () => undefined).mockRejectedValueOnce(new Error("Commit pending changes"));
+    const { manager, bubbles } = chat("sw:p:ten", send);
+    const frame = { type: "send" as const, text: "again", clientId: "c-10" };
+    await expect(sendAs(manager, "sw:p:ten", frame)).resolves.toMatchObject({ code: "sw_refused" });
+    await expect(sendAs(manager, "sw:p:ten", frame)).resolves.toBeNull();
+    expect(bubbles()).toHaveLength(1);
+  });
+
+  it("answers Stop with where a run is stopped", async () => {
+    const { h, manager } = chat("sw:p:eleven");
+    const request = { folder: h.cwd, session: null, prompt: "p", model: "m", permissions: { tools: "Read", allowed: [], denied: [] }, deadlineMs: 5_000, env: {} };
+    const step = manager.runStep("sw:p:eleven", request as never, { env: { PATH: "x" } });
+    await expect(sendAs(manager, "sw:p:eleven", { type: "stop" })).resolves.toMatchObject({ code: "sw_refused", message: expect.stringContaining('"Stop run"') });
+    await step.stop();
+  });
+
+  it("stores a change's pictures under the server's data folder, also in a shared project", () => {
+    const dir = swPastesDir("sw:p:one", () => ({ id: "p", path: "/w", shared: true, settings: { shipwrightVersion: "2.0" as const } }));
+    expect(dir).toBe(path.join(centralDataDir({ id: "p", path: "/w" } as never), "pastes"));
+    expect(dir).not.toContain(path.join("/w", ".shipwright-webui"));
+  });
+
+  it("is handed to sw in the change's working copy, the text on standard input only", async () => {
+    const send = vi.fn(async () => "Message recorded");
+    const project = { id: "p", path: "/p", settings: { shipwrightVersion: "2.0" as const } };
+    const sw = createSwSend(() => project, send, async () => [{ number: 2, step: "plan", kind: "operator_message", text: "hi" }]);
+    await sw.send("p", "one", "hi");
+    expect(send).toHaveBeenCalledWith("/p", "one", "hi");
+    await expect(sw.reported("p", "one")).resolves.toEqual(["2:hi"]);
+    await expect(createSwSend(() => undefined, send).send("p", "one", "hi")).rejects.toThrow("No Shipwright 2.0 project");
   });
 
   it("carries pictures as the chat does: the stored file's path in the text", () => {

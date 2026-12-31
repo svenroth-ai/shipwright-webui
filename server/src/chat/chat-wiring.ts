@@ -47,7 +47,7 @@ import { loopbackUrl, SW_TURN_SETTING, swTurnGrants } from "../core/sw-turn-gran
 import { createSwTurnRoutes } from "./turn-routes.js";
 import { isSwDraft } from "../core/sw-draft.js";
 import { getSharedSwChangeReader } from "../core/sw-change-reader.js";
-import { createSwSend, isSwChatId, swChatTask } from "./chat-sw.js";
+import { createSwSend, isSwChatId, swChatTask, swPastesDir } from "./chat-sw.js";
 import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
 
@@ -87,6 +87,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
   const deps: ChatDeps = {
     getTask: (id) => (isSwChatId(id) ? swTask(id) : w.store.get(id)),
     swSend: createSwSend(projectById),
+    swPastesDir: (id) => swPastesDir(id, projectById),
     isSwDraft: (task) => isSwDraft(task, w.projectManager.getAll().find((pr) => pr.id === task.projectId)),
     refreshTask: (id) => (isSwChatId(id) ? Promise.resolve(swTask(id)) : w.store.refreshRowFromDisk(id)), // like the launch route: a claim written by the daemon must be seen
     // E-3: like the launch route, so a later terminal Launch resumes this session instead of re-creating it.
@@ -98,6 +99,8 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     folderTrust: (folder) => checkFolderTrust(folder),
     findSession: async (uuid) => (await w.sessionWatcher.findByUuid(uuid)) ?? null,
     pastesDir: (task) => {
+      const own = isSwChatId(task.taskId) ? swPastesDir(task.taskId, projectById) : undefined;
+      if (own) return { dir: own, central: true };
       const central = centralRootFor(task);
       return central ? { dir: path.join(central, "pastes"), central: true } : { dir: path.join(realCwdOf(task) ?? task.cwd, PASTES_DIR), central: false };
     },

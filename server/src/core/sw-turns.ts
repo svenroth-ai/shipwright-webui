@@ -87,6 +87,12 @@ export function parseSwTurns(stdout: string, after: number): SwTurnEntry[] {
   return entries;
 }
 
+/** Every entry turn-output holds, read now and kept nowhere. */
+export async function readSwTurnsNow(projectPath: string, changeId: string, spawn: CliChildSpawnFn = defaultCliChildSpawn): Promise<SwTurnEntry[]> {
+  const args = ["-m", "sw", "turn-output", changeId, "--after", "0"];
+  return parseSwTurns(await runSw(projectPath, args, "turn-output command", spawn, SW_TURNS_TIMEOUT_MS), 0);
+}
+
 /** `read` behind `held`, each tool step with the number that names its group. */
 function appended(held: SwTurnEntry[], read: SwTurnEntry[]): SwTurnEntry[] {
   const all = [...held];

@@ -22,6 +22,7 @@ export interface ManagedChatChoices {
 interface Props {
   meta: ChatMeta | null;
   managed?: ManagedChatChoices;
+  fixedMode?: { label: string; short: string };
   /** Both are disabled: a turn runs, the chat is starting, or the snapshot is not there yet. */
   disabled: boolean;
   /** `null` = back to the default model (only before a process exists). */
@@ -29,7 +30,7 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatChips({ meta, managed, disabled, onModel, onMode }: Props) {
+export function ChatChips({ meta, managed, fixedMode, disabled, onModel, onMode }: Props) {
   const model = managed?.selection.model ?? meta?.model ?? null;
   const mode = meta?.mode ?? null;
   const live = hasLiveProcess(meta);
@@ -62,7 +63,11 @@ export function ChatChips({ meta, managed, disabled, onModel, onMode }: Props) {
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
-      <DropdownMenu.Root modal={false}>
+      {fixedMode ? (
+        <span className="chat-pill" aria-label={`Permission mode: ${fixedMode.label}`} data-testid="chat-chip-mode-fixed">
+          <span className="chat-chip-full">{fixedMode.label}</span><span className="chat-chip-short" aria-hidden="true">{fixedMode.short}</span>
+        </span>
+      ) : <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
           <button type="button" className="chat-chip" disabled={disabled} aria-label={`Permission mode: ${modeText?.label ?? modeLabel(mode)}`} data-testid="chat-chip-mode">
             <span className="chat-chip-full">{modeText?.label ?? modeLabel(mode)}</span><span className="chat-chip-short" aria-hidden="true">{modeText?.short ?? modeShort(mode)}</span>
@@ -78,7 +83,7 @@ export function ChatChips({ meta, managed, disabled, onModel, onMode }: Props) {
             ))}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+      </DropdownMenu.Root>}
     </>
   );
 }
