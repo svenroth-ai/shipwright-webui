@@ -148,4 +148,46 @@ describe("the chat frame of a 2.0 change", () => {
     expect(screen.queryByTestId("chat-question-card")).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-plan-card")).not.toBeInTheDocument();
   });
+
+  it("shows the chat with its message field once the change names a session, with the cards inside it", async () => {
+    vi.stubGlobal("WebSocket", class { readyState = 0; send() {} close() {} addEventListener() {} });
+    show({ live: true, items: [line, { kind: "notice", id: "w", level: "warn", text: "The last read failed: x" }], working: "Implement: Build it",
+      entries: [entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } })] }, "claude");
+    expect(await screen.findByRole("textbox", { name: /message/i })).toBeEnabled();
+    expect(screen.getByTestId("chat-question-card")).toHaveTextContent("Claude asks");
+    expect(screen.getByTestId("sw-chat-working")).toHaveTextContent("Implement: Build it");
+    expect(screen.getByTestId("chat-pane")).toHaveTextContent("The last read failed: x");
+    // The step lines stay: reviews and checks are among them.
+    expect(screen.getByTestId("chat-pane")).toHaveTextContent("Plan: Write the plan");
+    expect(screen.getByTestId("sw-chat-model-line")).toHaveTextContent("The change's settings decide the model of a step.");
+    expect(screen.getByTestId("chat-chip-mode-fixed")).toHaveTextContent("Unattended step");
+    expect(screen.queryByText("Ask before edits")).not.toBeInTheDocument();
+  });
+
+  it("shows the new text with a Yes after sw moved on from the confirmed one", async () => {
+    const confirm = (proposal: string) => entry("swq:p:confirm:one", { text: proposal,
+      action: { type: "confirm", decisionId: "d", digest: proposal, shown: proposal } });
+    show({ items: [line], entries: [confirm("Old proposal")] }, "claude");
+    const yes = await screen.findByRole("button", { name: /approve|yes|confirm/i });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "The proposal has changed. Read it again and confirm." }), { status: 409 })));
+    vi.mocked(fetchSwChatFrame).mockResolvedValue({ items: [line], entries: [confirm("New proposal")] });
+    fireEvent.click(yes);
+    await waitFor(() => expect(screen.getByTestId("chat-pane")).toHaveTextContent("New proposal"), { timeout: 10_000 });
+    expect(screen.getByTestId("chat-pane")).toHaveTextContent("The proposal has changed.");
+    await waitFor(() => expect(screen.getByRole("button", { name: /approve|yes|confirm/i })).toBeEnabled(), { timeout: 8_000 });
+  }, 15_000);
+
+  it("says in the live chat that the author output could not be read, and that older messages may be gone", async () => {
+    vi.stubGlobal("WebSocket", class { readyState = 0; send() {} close() {} addEventListener() {} });
+    show({ live: true, items: [line, { kind: "notice", id: "sw-turns-failed", level: "warn", text: "Author output could not be read: x" }], entries: [] }, "claude");
+    expect(await screen.findByText("Author output could not be read: x")).toBeInTheDocument();
+    expect(screen.queryByText("Earlier messages of yours may no longer be shown.")).not.toBeInTheDocument();
+  });
+
+  it("says once that older messages may be gone when the turn output starts later", async () => {
+    vi.stubGlobal("WebSocket", class { readyState = 0; send() {} close() {} addEventListener() {} });
+    show({ live: true, items: [line, { kind: "notice", id: "sw-turn-earlier", level: "info", text: "Earlier activity is not shown." }], entries: [] }, "claude");
+    expect(await screen.findByText("Earlier messages of yours may no longer be shown.")).toBeInTheDocument();
+    expect(screen.queryByText("Earlier activity is not shown.")).not.toBeInTheDocument();
+  });
 });

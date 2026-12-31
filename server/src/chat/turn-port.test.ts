@@ -145,6 +145,25 @@ describe("turn port", () => {
     expect(r.lines.at(-1)).toMatchObject({ type: "outcome", ok: false, failure: "stopped by the caller" });
   });
 
+  it("hands the chat's pictures folder to the step and leaves an attached page usable after it", async () => {
+    const p = await port();
+    const pictures = path.join(mkdtempSync(path.join(os.tmpdir(), "pics-")), "pastes");
+    p.h.deps.swPastesDir = () => pictures;
+    const r = runner(p.env);
+    const page = p.manager.attach("sw:proj:c1", () => undefined);
+    r.send(p.request);
+    const c = await client(p.h);
+    c.init();
+    await until(() => r.lines.find((l) => l.type === "started"));
+    const argv = p.h.calls[0].argv;
+    expect(argv.filter((_, i) => argv[i - 1] === "--add-dir")).toContain(pictures);
+    expect(page.session.meta().stepModel).toBe(p.request.model);
+    c.result();
+    c.leave();
+    await until(() => r.lines.find((l) => l.type === "outcome"));
+    await until(() => page.session.meta().status === "idle");
+  });
+
   it("stops the step when its caller goes away", async () => {
     const p = await port();
     const r = runner(p.env);

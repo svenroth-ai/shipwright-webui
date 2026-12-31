@@ -12,6 +12,7 @@ import type { CliEvent } from "./chat-protocol.js";
 import type { ChatSession } from "./chat-session.js";
 import { TakeBack } from "./chat-take-back.js";
 import type { ChatItem } from "./chat-types.js";
+import { SW_MESSAGE_ID } from "./chat-sw-id.js";
 
 export class UserMessages {
   readonly accepted = new AcceptedIds();
@@ -117,11 +118,13 @@ export class UserMessages {
 
   /** The process is gone: nothing waits any more. What a CLI that names our uuids never started on never ran and is kept as "Not sent". */
   ended(): void {
-    const neverRan = this.honoursUuids ? this.s.items.filter((i) => i.kind === "user" && i.queued === true && !i.remote).map((i) => i.id) : [];
+    // A message of a 2.0 chat waits for the loop's next turn, not for this process (chat-sw.ts).
+    const own = (i: { id: string }) => !i.id.startsWith(SW_MESSAGE_ID);
+    const neverRan = this.honoursUuids ? this.s.items.filter((i) => i.kind === "user" && i.queued === true && !i.remote && own(i)).map((i) => i.id) : [];
     this.takeBack.processEnded(neverRan); // before the flags go: it decides on what still waited
     if (this.discardUnpublished()) logNotContinued(this.s.taskId, "not_confirmed");
     this.ledger.clear();
-    for (const i of this.s.items) if (i.kind === "user" && i.queued) this.s.patch(i.id, { queued: false });
+    for (const i of this.s.items) if (i.kind === "user" && i.queued && own(i)) this.s.patch(i.id, { queued: false });
   }
 
   revived(): void {

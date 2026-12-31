@@ -7,7 +7,7 @@ import { ConversationDock, ConversationSurface } from "../common/ConversationSur
  * server says so: the draft is cleared only when the matching `user` item arrives; an error frame
  * or a lost connection while a send is in flight leaves the draft where it is and shows the reason.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { ChatMarkdownContext } from "../external/MarkdownText";
 import type { AssistantOptions } from "../../types/chatWire";
@@ -15,6 +15,8 @@ import type { ManagedChatChoices } from "./ChatChips";
 import { usePrelaunchChoice } from "./usePrelaunchChoice";
 import { hasLiveProcess, modeLabel, modelLabel } from "./chatModelMode";
 import { ChatComposer } from "./ChatComposer";
+import { QueuedTextContext, SwMessagesContext, SW_MODEL_LINE, SW_WAITING_TEXT } from "./swChat";
+import { swChatItems } from "./swChatItems";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
 import { ChatToolAccess } from "./ChatToolAccess";
@@ -96,7 +98,10 @@ function ChatPaneBody(props: ChatPaneProps) {
     props.conversation?.contextId,props.conversation?.contextRevision]);
   return (
     <ChatAppearanceContext.Provider value={appearance}>
-      {isSwTaskId(props.taskId) ? <SwChatPane key={props.taskId} taskId={props.taskId} active={props.active} appearance={appearance} /> : <ChatPaneInner key={sessionScope} {...props} appearance={appearance} />}
+      {isSwTaskId(props.taskId)
+        ? <SwChatPane key={props.taskId} taskId={props.taskId} active={props.active} appearance={appearance}
+            live={(conversationWork) => <ChatPaneInner key={sessionScope} {...props} conversationWork={conversationWork} appearance={appearance} />} />
+        : <ChatPaneInner key={sessionScope} {...props} appearance={appearance} />}
     </ChatAppearanceContext.Provider>
   );
 }
@@ -109,6 +114,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   const prefix = managed ? "/api/org/assistant-chats" : creator ? "/api/org/skill-creator/chat" : "/api/chat";
   const previews = useImagePreviews(taskId, prefix);
   const draft = useChatDraft(taskId, previews, creatorInitialDraft, managed ? creatorRecovery?.images : undefined);
+  const isSw = isSwTaskId(taskId);
   const items = useMemo(() => {
     if (!creator) return state.items;
     const first = state.items.findIndex(item => item.kind === "user");
@@ -125,7 +131,14 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
     // The insertion object is the one-time explicit selection, not the changing draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [creatorInsert]);
-  const older = useOlderPages(taskId, state.olderBefore, state.olderToken, prefix);
+  const olderPages = useOlderPages(taskId, state.olderBefore, state.olderToken, prefix);
+  const messages = useContext(SwMessagesContext);
+  // A 2.0 change: the older pages and the live items are read as one, so a message stands once.
+  const { older, rows } = useMemo(() => {
+    if (!isSw) return { older: olderPages, rows: items };
+    const lists = swChatItems([...olderPages.pages, items], messages);
+    return { older: { ...olderPages, pages: lists.slice(0, -1).filter((page) => page.length > 0) }, rows: lists.at(-1)! };
+  }, [isSw, olderPages, items, messages]);
   useForgetLostSelection(state.ready, items, older.pages);
   const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, assistantOptions:conversation?.choices?.selection, onManagedRefusal:onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;
@@ -196,9 +209,11 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
 
   return (
     <ConversationSurface testId="chat-pane" status={status} appearance={appearance}>
-      <TakeBackContext.Provider value={managed ? null : takeBack.api}>
+      {/* A 2.0 chat's waiting message is with `sw`: it cannot be taken back. */}
+      <QueuedTextContext.Provider value={isSw ? SW_WAITING_TEXT : "Waiting for Claude to finish"}>
+      <TakeBackContext.Provider value={managed || isSw ? null : takeBack.api}>
       <ChatFeed
-        items={items}
+        items={rows}
         running={status === "running"}
         loading={!closedTask && !problem ? ((!connected && !everConnected.current) || (connected && !state.ready) ? { text: "Connecting…", id: "chat-connecting" } : status === "starting" ? { text: "Starting Claude Code…", id: "chat-starting" } : pending && status === "idle" ? { text: "Waiting for Claude…", id: "chat-sending" } : undefined) : undefined}
         ready={ready}
@@ -220,13 +235,14 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
         onPlan={(id, decision) => act({ type: "plan", id, decision })}
       />
       </TakeBackContext.Provider>
+      </QueuedTextContext.Provider>
       <ConversationDock task>
         {creatorPrompt}
         {suggestion && !creatorInputDisabled && <div className="chat-focus-suggestion">
           <button type="button" className="chat-notice-btn" onClick={() => onUseSuggestion?.(suggestion)}>Use reply as focus</button>
         </div>}
         <ChatToolAccess ready={ready} meta={state.meta} items={items} />
-        {!managed && ready && prelaunch.notConfirmed && <div className="chat-notice" data-level="warn" role="status" data-testid="chat-choice-unconfirmed">
+        {!managed && !isSw && ready && prelaunch.notConfirmed && <div className="chat-notice" data-level="warn" role="status" data-testid="chat-choice-unconfirmed">
           <span className="chat-notice-text">Your earlier model or mode selection has not been confirmed. Review the current selection before sending.</span>
           {prelaunch.canApply && <button type="button" className="chat-notice-btn" onClick={prelaunch.apply}>Apply selection</button>}
           <button type="button" className="chat-notice-btn" onClick={prelaunch.discard}>Use current</button>
@@ -253,7 +269,9 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
           {unresolvedChoice && <button type="button" className="chat-notice-btn" onClick={()=>setChosenFor(selectionKey)}>Use selected</button>}
         </div>}
         {unavailable && !pending && <ChatNotice level="warn" testId="chat-retry-unavailable">The original model or mode is unavailable. Check the conversation before editing your message to start a new turn.</ChatNotice>}
+        {isSw && <div className="chat-notice-line" data-level="info" data-testid="sw-chat-model-line">{SW_MODEL_LINE}</div>}
         <ChatComposer
+          unattended={isSw}
           choicesLocked={!!chat.managedSubmission}
           draft={draft}
           dictationScope={taskId}
@@ -263,14 +281,14 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
           meta={state.meta}
           commands={state.commands}
           ready={ready && !closedTask}
-          canSubmit={!unavailable && !unresolvedChoice && !closedTask && (managed || !prelaunch.notConfirmed) && (!controlled || (ready && !creatorInputDisabled && (!managed || status !== "running" && status !== "starting")))}
+          canSubmit={!unavailable && !unresolvedChoice && !closedTask && (managed || isSw || !prelaunch.notConfirmed) && (!controlled || (ready && !creatorInputDisabled && (!managed || status !== "running" && status !== "starting")))}
           sending={pending !== null || holdUnconfirmed || waiting}
           focusKey={takeBack.focusKey}
           onSend={send}
           onStop={() => act({ type: "stop" })}
           onCancelStart={() => act({ type: "end" })}
-          onModel={(model) => prelaunch.choose({ type: "set_model", model })}
-          onMode={(mode) => prelaunch.choose({ type: "set_mode", mode })}
+          onModel={(model) => { if (!isSw) prelaunch.choose({ type: "set_model", model }); }}
+          onMode={(mode) => { if (!isSw) prelaunch.choose({ type: "set_mode", mode }); }}
         />
       </ConversationDock>
     </ConversationSurface>

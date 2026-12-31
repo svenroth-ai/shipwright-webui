@@ -42,6 +42,7 @@ export interface TurnOptions {
   cli?: { file: string; prefix: string[] };
   /** The server's environment; the chat child's strips and the core's are applied to it. */
   env?: NodeJS.ProcessEnv;
+  addDirs?: string[]; // outside the working copy, readable by the step (the chat's pictures)
   /** The chat engine's session of the change (chat-manager-step.ts). */
   session?: ChatSession;
   onProcess?(proc: ChatProcess): void;
@@ -106,7 +107,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
       sessionExists: request.session !== null,
       // dontAsk is not one of the chat's modes; the managed assistant turn passes it the same way.
       mode: "dontAsk" as ChatMode,
-      model: request.model,
+      model: request.model, extraAddDirs: options.addDirs ?? [],
     }),
     ...STRICT_FLAGS,
     "--tools", request.permissions.tools,

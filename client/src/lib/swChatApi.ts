@@ -8,11 +8,23 @@ import type { ChatItem } from "../types/chatWire";
 
 export type SwChatItem = ChatItem & { /** What a tool step was run on. */ target?: string };
 
+/** An operator message of the turn output (server `core/sw-chat.ts`). */
+export interface SwOperatorMessage {
+  number: number;
+  messageId?: string;
+  text?: string;
+  reply?: string;
+}
+
 export interface SwChatFrame {
+  /** The operator messages the turn output holds. */
+  messages?: SwOperatorMessage[];
   items: SwChatItem[];
   /** The step a run works on now. */
   working?: string;
   entries: SwQuestionInboxItem[];
+  /** The chat of the change's session is mounted around these. */
+  live?: boolean;
   /** The change is not read yet. */
   pending?: boolean;
 }

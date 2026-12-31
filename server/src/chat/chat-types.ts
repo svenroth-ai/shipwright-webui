@@ -121,6 +121,8 @@ export interface ChatMeta {
   endedReason?: ChatEndReason;
   /** Counts of CLI lines the engine could not interpret (AC-12). */
   unknownLines: number;
+  /** A 2.0 change: the model the last step's request named. */
+  stepModel?: string;
   /** Tasks running in the background (at most 20), also after the turn has ended. */
   background?: ChatBackgroundTask[];
   /** What Claude Code says it is doing right now, or null. */
@@ -229,6 +231,8 @@ export const CHAT_ERROR_CODES = [
   "image_not_allowed",
   "process_ended",
   "session_ended",
+  /** `sw` refused a message of a 2.0 change; the sentence is its own. */
+  "sw_refused",
   "start_cancelled",
   "too_many_frames",
   "session_clear_refused",

@@ -46,6 +46,8 @@ import { swPython } from "../core/sw-python.js";
 import { loopbackUrl, SW_TURN_SETTING, swTurnGrants } from "../core/sw-turn-grants.js";
 import { createSwTurnRoutes } from "./turn-routes.js";
 import { isSwDraft } from "../core/sw-draft.js";
+import { getSharedSwChangeReader } from "../core/sw-change-reader.js";
+import { createSwSend, isSwChatId, swChatTask, swPastesDir, pasteRootOf } from "./chat-sw.js";
 import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
 
@@ -78,14 +80,18 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     remoteStore?.noteSetting(settings.chatRemoteControl === true); // every successful read; the store ignores them once a save happened (R-1)
     return settings;
   };
-  const centralRootFor = (t: { projectId?: string; cwd?: string }) => centralRootForTask(t, () => w.projectManager.getAll());
+  const centralRootFor = pasteRootOf((id) => w.projectManager.getAll().find((p) => p.id === id), (t: { taskId?: string; projectId?: string; cwd?: string }) => centralRootForTask(t, () => w.projectManager.getAll()));
   const pty: ChatDeps["pty"] = { has: (id) => w.ptyManager.get(id) !== undefined, stoppingSince: (id) => w.ptyManager.stoppingSince(id), preflight: (id) => w.ptyManager.preflight(id) };
+  const projectById = (id: string) => w.projectManager.getAll().find((pr) => pr.id === id);
+  const swTask = (id: string) => swChatTask(id, projectById, getSharedSwChangeReader(), env);
   const deps: ChatDeps = {
-    getTask: (id) => w.store.get(id),
+    getTask: (id) => (isSwChatId(id) ? swTask(id) : w.store.get(id)),
+    swSend: createSwSend(projectById),
+    swPastesDir: (id) => swPastesDir(id, projectById),
     isSwDraft: (task) => isSwDraft(task, w.projectManager.getAll().find((pr) => pr.id === task.projectId)),
-    refreshTask: (id) => w.store.refreshRowFromDisk(id), // like the launch route: a claim written by the daemon must be seen
+    refreshTask: (id) => (isSwChatId(id) ? Promise.resolve(swTask(id)) : w.store.refreshRowFromDisk(id)), // like the launch route: a claim written by the daemon must be seen
     // E-3: like the launch route, so a later terminal Launch resumes this session instead of re-creating it.
-    markLaunched: (id) => markTaskLaunched(w.store, id), // a persist failure rejects; the manager turns it into a warning notice
+    markLaunched: (id) => (isSwChatId(id) ? Promise.resolve() : markTaskLaunched(w.store, id)), // a persist failure rejects; the manager turns it into a warning notice
     saveThreadId: (id, threadId) => saveThreadId(w.store, id, threadId),
     pty,
     sessionHeld: sessionHeldProbe(pty),

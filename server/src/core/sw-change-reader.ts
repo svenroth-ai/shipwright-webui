@@ -50,6 +50,10 @@ export interface SwChangeDetail {
   open_decisions?: string[] | null;
   /** Whether a loop works on the change now; null or absent: unknown. */
   run_active?: boolean | null;
+  /** The owner client, its session once a turn created it, and the change's working copy. */
+  client?: string | null;
+  session_id?: string | null;
+  worktree?: string | null;
   last_activity?: unknown;
   reason?: string | null;
   delivery?: { status?: string; date?: string | null; pull_request?: string | null; pull_request_url?: string | null; revision?: string | null } | null;

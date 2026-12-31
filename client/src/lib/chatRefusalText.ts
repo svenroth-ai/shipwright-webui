@@ -35,6 +35,7 @@ export const ERROR_TEXT: Record<ChatErrorCode, string> = {
   image_not_allowed: "One of the images cannot be sent. Add it again.",
   process_ended: "The Claude process has ended.",
   session_ended: "This chat has ended.",
+  sw_refused: "The message was not taken.",
   start_cancelled: "The start was cancelled.",
   too_many_frames: "Too many things were sent at once. Wait a moment and try again.",
   session_clear_refused: "That command would detach this task from its history, so it was not sent. To start over, start a new task.",
@@ -114,7 +115,7 @@ export function errorText(code: string): string {
  * working. The server builds that sentence itself (no user input in it); without one the fixed text shows.
  */
 export function errorTextWith(code: string, serverText: unknown): string {
-  return code === "too_many_chats" && typeof serverText === "string" && serverText.trim() !== "" ? serverText : errorText(code);
+  return (code === "too_many_chats" || code === "sw_refused") && typeof serverText === "string" && serverText.trim() !== "" ? serverText : errorText(code);
 }
 export function endText(reason: string | undefined): string {
   return reason ? (END_TEXT as Record<string, string>)[reason] ?? "The chat has ended." : "The chat has ended.";

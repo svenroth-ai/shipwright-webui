@@ -10,6 +10,7 @@ import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { PtyStrandedError } from "../terminal/pty-create-gate.js";
 import type { CliChoice } from "./chat-cli.js";
 import { driverFor } from "./chat-drivers.js";
+import { isSwChatId, SW_LOOP_ONLY } from "./chat-sw.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { sessionMayBeLiveElsewhere, type SessionFingerprint } from "./chat-live-elsewhere.js";
 import { ChatRefusal, isChatMode } from "./chat-types.js";
@@ -32,6 +33,8 @@ export function upgradeRefusal(deps: Pick<ChatDeps, "getTask" | "folderTrust">, 
   if (!task) return new ChatRefusal("task_not_found");
   const cwd = realCwdOf(task);
   if (!cwd) return new ChatRefusal("task_cwd_unresolvable");
+  // A 2.0 chat starts no client (checkStart), so reading it asks no trust of the working copy.
+  if (isSwChatId(taskId)) return null;
   const trust = deps.folderTrust(cwd);
   if (!trust.trusted) return new ChatRefusal("folder_not_trusted", trust.reason);
   return null;
@@ -70,6 +73,7 @@ export interface StartPlan {
 
 /** Everything a start needs, or the first refusal. `lastOwn` is the JSONL's size and mtime when this server's own chat child of the task last exited. */
 export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: SessionFingerprint | null): Promise<StartPlan> {
+  if (isSwChatId(taskId)) throw new ChatRefusal("turn_running", SW_LOOP_ONLY);
   const refusal = upgradeRefusal(deps, taskId);
   if (refusal) throw refusal;
   if (isHandingOver(taskId)) throw new ChatRefusal("view_switching", "this task is being switched between chat and terminal");

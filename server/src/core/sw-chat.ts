@@ -24,7 +24,40 @@ export const SW_UNREAD_RECORDS = "Some records of this change could not be read.
 const MAX_RUNS = 5;
 const MAX_LINES = 200;
 
+export interface SwChatMessage {
+  number: number;
+  messageId?: string;
+  /** Absent where this machine has no text. */
+  text?: string;
+  /** What the author said next in that step: where the message belongs when no prompt shows it. */
+  reply?: string;
+}
+
+/** The author's words beside a message within its turn: `sw` records it as delivered before or after the first of them. */
+function answerOf(entries: SwTurns["entries"], at: number): string | undefined {
+  for (const step of [1, -1]) {
+    for (let i = at + step; entries[i] && entries[i]!.kind !== "other" && entries[i]!.step === entries[at]!.step; i += step) {
+      if (entries[i]!.kind === "message") return entries[i]!.text;
+    }
+  }
+  return undefined;
+}
+
+/** The operator's messages the turn output holds, each once. */
+export function swChatMessages(entries: SwTurns["entries"]): SwChatMessage[] {
+  const seen = new Set<string>();
+  return entries.flatMap((entry, at) => {
+    if (entry.kind !== "operator_message" || (entry.messageId && seen.has(entry.messageId))) return [];
+    if (entry.messageId) seen.add(entry.messageId);
+    const reply = answerOf(entries, at);
+    return [{ number: entry.number, ...(entry.messageId ? { messageId: entry.messageId } : {}), ...(entry.text !== undefined ? { text: entry.text } : {}), ...(reply ? { reply } : {}) }];
+  });
+}
+
 export interface SwChatFrame {
+  messages?: SwChatMessage[];
+  /** The chat of the change's session is mounted around these (chat/chat-sw.ts). */
+  live?: boolean;
   items: SwChatItem[];
   entries: SwInboxEntry[];
   /** The step a run works on now; absent: none is known to. */
@@ -127,7 +160,7 @@ export function swChatFrame(
   const { lines, working, cut } = stepLines(runs, change);
   const items: SwChatItem[] = lines.map((line) => notice(line.id, "info", words(line)));
   if (cut) items.unshift(notice("sw-earlier", "info", SW_EARLIER));
-  if (!items.length && !turns.entries.some((entry) => entry.kind !== "other")) items.push(notice("sw-no-steps", "info", SW_NO_STEPS));
+  if (!items.length && !turns.entries.some((entry) => entry.kind === "message" || entry.kind === "tool")) items.push(notice("sw-no-steps", "info", SW_NO_STEPS));
   items.push(...swTurnItems(turns, SW_EARLIER));
   const status = { schema_version: 1, changes: [change] } as unknown as SwStatus;
   const entries = swProjectQuestions(projectId, { status, error: null }).filter((entry) => entry.refId === change.id);
@@ -140,5 +173,6 @@ export function swChatFrame(
     ["sw-last-run", stopping ?? late ?? (writing || entries.length ? null : swStandingRunFailure(runs, change))],
   ] as const;
   for (const [id, text] of warnings) if (text) items.push(notice(id, "warn", text));
-  return { items, entries, ...(working ? { working: words(working) } : {}) };
+  const messages = swChatMessages(turns.entries);
+  return { items, entries, ...(messages.length ? { messages } : {}), ...(working ? { working: words(working) } : {}) };
 }

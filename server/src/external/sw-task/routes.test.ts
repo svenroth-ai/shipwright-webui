@@ -69,6 +69,22 @@ const get = async (path: string, a = app()) => {
 };
 
 describe("the task page routes of a 2.0 change", () => {
+  it("says the chat is live once sw names a session and a working copy, and that the change is starting before", async () => {
+    const frame = async (extra: object, active?: boolean) => (await get(`${ID}/sw-chat`, app(undefined, { active, extra }))).body;
+    const named = { client: "claude", session_id: "s", worktree: "/w/one" };
+    expect(await frame(named)).not.toHaveProperty("live");
+    process.env.SHIPWRIGHT_SW_TURN_RUNNER = "1";
+    try {
+      expect(await frame(named)).toMatchObject({ live: true });
+      const starting = await frame({ client: "claude" }, true);
+      expect(starting).not.toHaveProperty("live");
+      expect(starting.items.map((i: { id: string }) => i.id)).toContain("sw-starting");
+      expect((await frame({ client: "codex" }, true)).items.map((i: { id: string }) => i.id)).not.toContain("sw-starting");
+    } finally {
+      delete process.env.SHIPWRIGHT_SW_TURN_RUNNER;
+    }
+  });
+
   // @covers FR-01.66
   it("answers the change as a read-only task with an empty transcript", async () => {
     expect((await get(ID)).body.task).toMatchObject({ taskId: ID, title: "invented-change", readOnly: true });
