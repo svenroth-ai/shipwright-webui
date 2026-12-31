@@ -187,6 +187,16 @@
   border-radius: 0;
 }
 
+/* A diagram is written as a fence, so it sits in a <pre>; it is not code and gets no dark block around it,
+ * only the thin neutral border of an embedded box. */
+.markdown-body pre:has(.smart-viewer-mermaid) {
+  padding: 0;
+  background: transparent;
+  color: var(--color-text, #1a1a1a);
+  border: 1px solid var(--color-border, #e0dbd4);
+  overflow: hidden;
+}
+
 /* Tables — header background, cell padding, outer border, horizontal
  * scroll when wider than the bubble. */
 .markdown-body table {

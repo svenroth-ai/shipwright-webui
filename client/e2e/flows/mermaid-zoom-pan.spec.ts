@@ -35,6 +35,7 @@ test.beforeAll(async ({ request }) => {
     name: "Diagrams",
     dirName: "sw-mermaid-zoom",
     files: {
+      "docs/code.md": `# Code\n\n${"```"}ts\nconst a = 1;\n${"```"}\n\n${fence("flowchart LR\n  A --> B")}\n`,
       ...Object.fromEntries(SIZES.map((n) => [`docs/l${n}.md`, `# Lineage ${n}\n\n${fence(lineage(n))}\n\nAfter the diagram.\n`])),
       "docs/l100.mmd": lineage(100),
       "docs/over.md": `# Over\n\n${fence(OVER_EDGES)}\n`,
@@ -76,6 +77,21 @@ const state = (page: Page) =>
       atEnd: { x: vp.scrollLeft >= vp.scrollWidth - vp.clientWidth - 1, y: vp.scrollTop >= vp.scrollHeight - vp.clientHeight - 1 },
     };
   });
+const CODE_BLOCK = "rgb(31, 41, 55)";
+/** The backgrounds from the diagram up to the text it sits in: none may be the dark code block. */
+async function noDarkFrame(page: Page, box = page.getByTestId("smart-viewer-mermaid").first()) {
+  const dark = await box.evaluate((el) => {
+    const found: string[] = [];
+    for (let n: Element | null = el; n && !n.classList.contains("markdown-body"); n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor;
+      const m = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?/.exec(c);
+      if (m && Number(m[4] ?? 1) > 0.5 && +m[1] + +m[2] + +m[3] < 300) found.push(`${n.tagName} ${c}`);
+      if (n.tagName === "PRE") break;
+    }
+    return found;
+  });
+  expect(dark).toEqual([]);
+}
 /** Frame times while `steps` run, one step per animation frame. */
 const frames = (page: Page, kind: "zoom" | "pan") =>
   viewport(page).evaluate(async (vp, what) => {
@@ -110,6 +126,7 @@ for (const [label, size] of [["desktop", { width: 1440, height: 900 }], ["phone"
         expect(start.firstSeen).toBe(true);
         expect(start.firstAt.x <= 40 || start.atEnd.x).toBe(true);
         expect(start.firstAt.y <= 40 || start.atEnd.y).toBe(true);
+        await noDarkFrame(page);
         await shot(page, `${label}-${nodes}-1-start`);
 
         await page.getByTestId("smart-viewer-mermaid-fit").click();
@@ -197,6 +214,7 @@ for (const [label, size] of [["desktop", { width: 1440, height: 900 }], ["phone"
         await page.mouse.wheel(0, 200);
         await expect.poll(async () => (await state(page)).top).toBeGreaterThan(start.top);
         expect((await state(page)).svgWidth).toBe(start.svgWidth);
+        await noDarkFrame(page);
         await shot(page, `${label}-chat`);
 
         // Near the end of the transcript, full width and back leaves the reader where he was.
@@ -230,16 +248,28 @@ for (const [label, size] of [["desktop", { width: 1440, height: 900 }], ["phone"
       await dialog.getByTestId("smart-viewer-mermaid-wide").click();
       const width = () => dialog.getByTestId("smart-viewer-mermaid-viewport").evaluate((el) => el.getBoundingClientRect().width);
       expect(await width()).toBeGreaterThan(size.width - 24);
+      await noDarkFrame(page, dialog.getByTestId("smart-viewer-mermaid"));
       await dialog.getByTestId("smart-viewer-mermaid-zoom-in").click(); // the controls answer on top of the dialog
       await page.keyboard.press("Escape");
       await expect(dialog).toBeVisible();
       await expect.poll(width).toBeLessThan(size.width - 24);
     });
 
+    test("a diagram has no dark frame; a code block beside it stays as it was", { tag: label === "desktop" ? ["@smoke"] : [] }, async ({ page }) => {
+      await open(page, "code.md");
+      await expect(viewport(page).locator("svg")).toBeVisible({ timeout: 30_000 });
+      await noDarkFrame(page);
+      await expect(page.locator(".markdown-body pre").first()).toHaveCSS("background-color", CODE_BLOCK);
+      await expect(page.locator(".markdown-body pre:has(.smart-viewer-mermaid)")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await shot(page, `${label}-document-with-code`);
+    });
+
     test("over the connection limit: the reason and the source", { tag: label === "desktop" ? ["@smoke"] : [] }, async ({ page }) => {
       await open(page, "over.md");
       await expect(page.getByTestId("smart-viewer-mermaid-error")).toContainText("more than 500 connections", { timeout: 30_000 });
       await expect(page.getByTestId("smart-viewer-mermaid-source")).toContainText("A519 --> A520");
+      await noDarkFrame(page);
+      await noDarkFrame(page, page.getByTestId("smart-viewer-mermaid-source"));
       await shot(page, `${label}-over-limit`);
     });
   });

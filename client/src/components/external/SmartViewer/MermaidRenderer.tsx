@@ -239,7 +239,7 @@ function MermaidRendererImpl({ text, contentHash, fill }: Props) {
           </div>
         )}
         {overLimit && (
-          <div className="mt-2 max-h-[50vh] min-h-0 overflow-auto whitespace-pre rounded border p-2 font-mono text-[12px]" style={{ color: "var(--color-text, #1a1a1a)", background: "var(--color-surface, #ffffff)" }} data-testid="smart-viewer-mermaid-source">
+          <div className="mt-2 max-h-[50vh] min-h-0 overflow-auto whitespace-pre rounded border p-2 font-mono text-[12px]" style={{ color: "var(--color-text, #1a1a1a)", background: "var(--color-surface, #ffffff)", borderColor: "var(--color-border, #e0dbd4)" }} data-testid="smart-viewer-mermaid-source">
             <code style={{ color: "inherit", background: "none" }}>{text}</code>
           </div>
         )}
