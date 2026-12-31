@@ -37,18 +37,28 @@ export class CodexReader implements ChatReader {
     this.usage = NO_USAGE;
   }
 
+  /** Whatever a child line makes go wrong here ends the chat; it never takes the server with it or leaves the chat half. */
   apply(event: unknown): SessionSignal | null {
     if (this.s.isEnded) return null;
-    const m = event as RpcMessage;
+    try {
+      return this.message(event as RpcMessage);
+    } catch {
+      return contractBroken("a line that could not be applied");
+    }
+  }
+
+  private message(m: RpcMessage): SessionSignal | null {
     if (m.kind === "broken") return contractBroken("an unreadable line");
     if (m.kind === "response") {
       const waiting = this.state.waiting.get(m.id);
       this.state.waiting.delete(m.id);
       if (waiting) return this.answered(String(m.id), waiting, m);
       if (!m.error) return null;
-      if (String(m.id).startsWith("turn-")) this.turnRefused(m.error.message);
-      else if (String(m.id).startsWith("steer-")) this.state.notice(this.s, `Codex did not take the message: ${m.error.message}`, "warn");
-      else if (String(m.id).startsWith("int-")) this.stopRefused(m.error.message);
+      const id = String(m.id);
+      if (id.startsWith("int-")) { if (this.s.interruptOutstanding) this.stopRefused(m.error.message); }
+      else if (!this.state.sent.delete(id)) return null;
+      else if (id.startsWith("turn-")) this.turnRefused(m.error.message);
+      else this.state.notice(this.s, `Codex did not take the message: ${m.error.message}`, "error", true);
       return null;
     }
     if (m.kind === "request") return this.request(m.id, m.method, m.params);
@@ -76,8 +86,14 @@ export class CodexReader implements ChatReader {
   }
 
   private request(id: RpcId, method: string, p: Json): SessionSignal | null {
-    // A card stands for this thread's running turn only; anyone else's request is a no.
-    if (CARDS.has(method) && (p.threadId !== this.state.threadId || p.turnId !== this.state.turnId)) {
+    // Before anything else: a used id ends the chat, so no card can answer the same id a second time.
+    if (!this.state.requests.claim(id)) {
+      this.state.write(declined(id, method));
+      return contractBroken("a request id was used twice");
+    }
+    // A card stands for this thread's running turn only, and none after Stop; anyone else's request is a no.
+    const ours = typeof p.turnId === "string" && p.turnId === this.state.turnId && p.threadId === this.state.threadId;
+    if (CARDS.has(method) && (!ours || this.s.controls.stopped)) {
       this.state.write(declined(id, method));
       return null;
     }
@@ -89,7 +105,7 @@ export class CodexReader implements ChatReader {
     this.state.requests.declineOpen(this.state.write); // Stop withdrew their cards, and Codex still waits
     this.s.clearInterrupts();
     this.s.controls.stopped = false;
-    this.state.notice(this.s, `Codex did not stop the turn: ${why}. Press Stop again.`, "error");
+    this.state.notice(this.s, `Codex did not stop the turn: ${why}. Press Stop again.`, "error", true);
   }
 
   private notification(method: string, p: Json): SessionSignal | null {
@@ -176,7 +192,7 @@ export class CodexReader implements ChatReader {
     if (!turn || status === null) return contractBroken("turn/completed");
     if (status === "failed") {
       const why = isObject(turn.error) ? text(turn.error.message) : null;
-      this.state.notice(this.s, `Codex could not finish the turn${why ? `: ${why.slice(0, CHAT_LIMITS.diagnosticSampleChars)}` : "."}`, "error");
+      this.state.notice(this.s, `Codex could not finish the turn${why ? `: ${why.slice(0, CHAT_LIMITS.diagnosticSampleChars)}` : "."}`, "error", true);
     }
     this.close();
     this.s.turnEnded();
@@ -189,7 +205,7 @@ export class CodexReader implements ChatReader {
   private turnRefused(why: string): void {
     this.close();
     this.s.turnEnded();
-    this.state.notice(this.s, `Codex did not take the message: ${why}`, "error");
+    this.state.notice(this.s, `Codex did not take the message: ${why}`, "error", true);
     this.s.setStatus("idle");
   }
 
@@ -200,6 +216,7 @@ export class CodexReader implements ChatReader {
       else if (i.kind === "tool" && i.status === "running") this.s.patch(i.id, { status: "error" });
     }
     this.s.expirePending();
+    this.state.requests.endTurn();
     this.s.clearInterrupts();
     this.state.turnId = null;
   }

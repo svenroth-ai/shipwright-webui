@@ -22,19 +22,29 @@ export class CodexState {
   private nextId = 0;
   private noticed = 0;
 
-  /** A notice about what Codex sent: capped in number and length, like Claude's diagnostics. */
-  notice(s: ChatSession, message: string, level: "warn" | "error"): void {
-    if (this.noticed >= CHAT_LIMITS.diagnosticItems) return;
-    this.noticed++;
+  /**
+   * A notice about what Codex sent: capped in length, and in number like Claude's diagnostics. `kept`: the answer to
+   * something the user did (a stop, a message, the turn), which the cap never swallows.
+   */
+  notice(s: ChatSession, message: string, level: "warn" | "error", kept = false): void {
+    if (!kept && this.noticed++ >= CHAT_LIMITS.diagnosticItems) return;
     s.addNotice(clip(message, NOTICE_CHARS), level);
   }
 
-  id(prefix: string): string { return `${prefix}-${++this.nextId}`; }
+  /** Messages written and not yet refused: an answer to anything else is not news. */
+  readonly sent = new Set<string>();
+
+  id(prefix: string): string {
+    const id = `${prefix}-${++this.nextId}`;
+    this.sent.add(id);
+    return id;
+  }
 
   reset(): void {
     this.threadId = null;
     this.turnId = null;
     this.noticed = 0;
+    this.sent.clear();
     this.requests.clear();
     this.waiting.clear();
   }

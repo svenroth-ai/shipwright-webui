@@ -52,6 +52,107 @@ describe("a request id used twice", () => {
   });
 });
 
+describe("an id reused across turns and threads", () => {
+  it.each([{ turnId: "turn-other" }, { threadId: "thr-other" }])("ends the chat when a foreign request takes an open card's id: %o", async (other) => { // @covers FR-01.86
+    const t = await started();
+    await t.server.request("q1", COMMAND, { itemId: "c1", command: "ls" });
+    const session = t.session();
+    await t.server.request("q1", COMMAND, { itemId: "c1", command: "ls", ...other });
+    expect(session.meta()).toMatchObject({ status: "ended", endedReason: "chat_cli_incompatible" });
+    expect(session.items.filter((i) => i.kind === "permission" && i.state === "pending")).toEqual([]);
+  });
+
+  it("ends the chat when a card asks with the id a foreign request used", async () => { // @covers FR-01.86
+    const t = await started();
+    await t.server.request("q1", COMMAND, { itemId: "c0", command: "ls", turnId: "turn-other" });
+    const session = t.session();
+    await t.server.request("q1", COMMAND, { itemId: "c1", command: "ls" });
+    expect(session.meta().status).toBe("ended");
+    expect(session.items.filter((i) => i.kind === "permission")).toEqual([]);
+  });
+});
+
+describe("what a card names is visible", () => {
+  it("writes hidden and reordering characters as their code point, and keeps a command's line breaks", async () => { // @covers FR-01.86
+    const t = await started();
+    await t.server.request("q1", COMMAND, { itemId: "c1", command: "a\u202Eb\u200Bc\r\nd\te", cwd: "/w\nx\u0007", reason: "r\u2066", networkApprovalContext: { host: "h\uFEFF", protocol: "https" } });
+    expect(cards(t)[0]).toMatchObject({ input: { command: "a\\u{202E}b\\u{200B}c\\u{000D}\nd\te", description: "Allows network access to: https h\\u{FEFF}\nIn: /w\\u{000A}x\\u{0007}" }, description: "r\\u{2066}" });
+    await fileItem(t, [change("a\u202Ets.exe", { type: "update", move_path: "b\nc" })]);
+    await t.server.request("q2", FILE, { itemId: "f1", grantRoot: "/r\u200D" });
+    expect(cards(t)[1]).toMatchObject({ input: { file_path: "RENAME a\\u{202E}ts.exe -> b\\u{000A}c", description: "Also allows writing anywhere under: /r\\u{200D}" } });
+  });
+});
+
+describe("hostile shapes", () => {
+  it.each(["toString", "constructor", "__proto__"])("a request called %s gets an error and the chat goes on", async (method) => { // @covers FR-01.86
+    const t = await started();
+    await t.server.request("q1", method, {});
+    expect(t.server.sent().at(-1)).toMatchObject({ id: "q1", error: { message: "declined by the chat" } });
+    expect(t.session().meta().status).toBe("running");
+  });
+
+  it.each([
+    ["a kind that is not text", COMMAND, { command: "ls", kind: { toString: 1 } }],
+    ["an unknown member of the network context", COMMAND, { command: "ls", networkApprovalContext: { host: "h", protocol: "https", port: 22 } }],
+  ])("declines %s", async (_what, method, over) => { // @covers FR-01.86
+    const t = await started();
+    await t.server.request("q1", method, { itemId: "c1", ...over });
+    expect(cards(t)).toEqual([]);
+    expect(t.server.sent().at(-1)).toEqual({ id: "q1", result: { decision: "decline" } });
+    expect(t.session().meta().status).toBe("running");
+  });
+
+  it.each([
+    ["in the change", [{ ...change("a.ts"), mode: "755" }]],
+    ["in its kind", [change("a.ts", { type: "update", move_path: null, recursive: true })]],
+  ])("declines a file change with an unknown member %s, and still shows its row", async (_what, changes) => { // @covers FR-01.86
+    const t = await started();
+    t.server.child().line({ method: "item/started", params: { threadId: "thr-1", turnId: "turn-a", item: { type: "fileChange", id: "f1", status: "inProgress", changes } } });
+    await settle();
+    await t.server.request("q1", FILE, { itemId: "f1" });
+    expect(cards(t)).toEqual([]);
+    expect(t.session().items.some((i) => i.kind === "tool")).toBe(true);
+  });
+
+  it("ends the chat when applying a line throws", async () => { // @covers FR-01.86
+    const t = await started();
+    const session = t.session();
+    vi.spyOn(session, "add").mockImplementationOnce(() => { throw new Error("boom"); });
+    await t.server.notify("item/agentMessage/delta", { itemId: "m1", delta: "x" });
+    expect(session.meta()).toMatchObject({ status: "ended", endedReason: "chat_cli_incompatible" });
+    expect(t.server.child().killed).toBe(true);
+  });
+});
+
+describe("cards and turns", () => {
+  it("declines a card that arrives after Stop", async () => { // @covers FR-01.86
+    const t = await started();
+    await t.frame({ type: "stop" });
+    await t.server.request("q1", COMMAND, { itemId: "c1", command: "ls" });
+    expect(cards(t)).toEqual([]);
+    expect(t.server.sent().at(-1)).toEqual({ id: "q1", result: { decision: "decline" } });
+  });
+
+  it.each([{ turnId: null }, { turnId: "turn-a" }])("declines a request between turns: %o", async (over) => { // @covers FR-01.86
+    const t = await started();
+    await t.server.notify("turn/completed", { turn: t.server.turn({ status: "completed" }) });
+    t.server.child().line({ id: "q1", method: COMMAND, params: { threadId: "thr-1", itemId: "c1", command: "ls", ...over } });
+    await settle();
+    expect(cards(t)).toEqual([]);
+    expect(t.server.sent().at(-1)).toEqual({ id: "q1", result: { decision: "decline" } });
+  });
+
+  it("keeps nothing open past the turn", async () => { // @covers FR-01.86
+    const t = await started();
+    await fileItem(t, [change("a.ts")]);
+    await t.server.request("q1", FILE, { itemId: "f1" });
+    await t.server.notify("turn/completed", { turn: t.server.turn({ status: "completed" }) });
+    await t.running("again");
+    await fileItem(t, [change("b.ts")]);
+    expect(t.session().meta().status).toBe("running");
+  });
+});
+
 describe("after a new process", () => {
   it("the same ids make a new card, not the old one again", async () => { // @covers FR-01.86
     const t = await started();
@@ -148,6 +249,7 @@ describe("a thread looser than asked", () => {
   it.each([
     ["danger-full-access", { sandbox: { type: "dangerFullAccess" } }],
     ["network in the sandbox", { sandbox: { type: "readOnly", networkAccess: true } }],
+    ["network that is not a plain no", { sandbox: { type: "readOnly", networkAccess: "enabled" } }],
     ["another approval policy", { approvalPolicy: "never" }],
     ["another reviewer", { approvalsReviewer: "auto_review" }],
   ])("ends the chat before anything is sent: %s", async (_what, effective) => { // @covers FR-01.86
@@ -218,6 +320,18 @@ describe("limits", () => {
     await t.server.notify("error", { willRetry: false, error: { message: "y".repeat(5000), codexErrorInfo: null, additionalDetails: null, misalignment: null } });
     expect(notices(t)).toHaveLength(CHAT_LIMITS.diagnosticItems);
     expect(Math.max(...notices(t).map((n) => n.length))).toBeLessThan(600);
+  });
+
+  it("never swallows what answers the user: a failed turn, a refused message", async () => { // @covers FR-01.86
+    const t = await started();
+    for (let i = 0; i < CHAT_LIMITS.diagnosticItems + 5; i++) await t.server.request(`q${i}`, "new/thing", {});
+    await t.send("more");
+    const steer = t.server.sent().at(-1)!;
+    t.server.child().line({ id: steer.id, error: { message: "not now" } });
+    t.server.child().line({ id: steer.id, error: { message: "not now" } }); // said once
+    await t.server.notify("turn/completed", { turn: t.server.turn({ status: "failed", error: { message: "boom", codexErrorInfo: null, additionalDetails: null, misalignment: null } }) });
+    expect(notices(t).filter((n) => n.includes("did not take"))).toHaveLength(1);
+    expect(notices(t).at(-1)).toContain("could not finish");
   });
 
   it("the history answers once, whatever follows the answer", async () => { // @covers FR-01.86

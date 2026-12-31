@@ -7,16 +7,17 @@ import { REQ_PREFIX } from "../chat-requests.js";
 import type { ChatSession } from "../chat-session.js";
 import type { ChatQuestion } from "../chat-types.js";
 import type { ApprovalReply } from "../chat-driver.js";
-import { changeCard, changeKey, fileChanges, type FileChange } from "./codex-changes.js";
+import { cardChanges, changeCard, changeKey, type FileChange } from "./codex-changes.js";
 import { isObject, rpcError, rpcResult, text, type Json, type RpcId } from "./codex-rpc.js";
+import { visible, visibleCommand } from "./codex-visible.js";
 
 interface Open { rpcId: RpcId; method: string; itemId: string; ids?: Map<string, string> }
 
 /** The request fields the card stands for; any other field with a value could grant what nobody saw. */
-const KNOWN: Record<string, string[]> = {
+const KNOWN = new Map<string, string[]>(Object.entries({
   "item/commandExecution/requestApproval": ["kind", "threadId", "turnId", "itemId", "startedAtMs", "approvalId", "environmentId", "reason", "networkApprovalContext", "command", "cwd", "commandActions", "proposedExecpolicyAmendment", "proposedNetworkPolicyAmendments", "availableDecisions"], // the proposals are granted only by decisions the chat never sends
   "item/fileChange/requestApproval": ["threadId", "turnId", "itemId", "startedAtMs", "reason", "grantRoot"],
-};
+}));
 
 /** A value the card shows as text: absent, or a non-empty string. */
 const optional = (x: unknown): string | null | false => (x === undefined || x === null ? null : typeof x === "string" && x !== "" ? x : false);
@@ -43,23 +44,28 @@ export class CodexRequests {
 
   /** The item's changes; `false`: they differ from what a card on screen shows (the contract is broken). */
   noteChanges(itemId: string, list: unknown): boolean {
-    const next = fileChanges(list);
+    const next = cardChanges(list);
     const shown = [...this.open.values()].some((o) => o.itemId === itemId && o.method === "item/fileChange/requestApproval");
     if (shown && changeKey(next) !== changeKey(this.changes.get(itemId) ?? null)) return false;
     this.changes.set(itemId, next);
     return true;
   }
 
+  /** Take the id for this request; `false`: it was used before. Asked first, whatever becomes of the request. */
+  claim(rpcId: RpcId): boolean {
+    const typed = JSON.stringify(rpcId);
+    if (this.seen.has(typed)) return false;
+    this.seen.add(typed);
+    return true;
+  }
+
+  /** The turn is over: nothing of it waits for an answer. */
+  endTurn(): void { this.open.clear(); }
+
   /** Put the request on a card, or answer it with a refusal. A returned text says how the contract was broken. */
   receive(s: ChatSession, rpcId: RpcId, method: string, p: Json, write: (line: string) => void, notice: (text: string) => void): string | null {
-    const typed = JSON.stringify(rpcId);
-    if (this.seen.has(typed)) {
-      write(declined(rpcId, method)); // the card on screen stays with the first request, which ends with the chat
-      return "a request id was used twice";
-    }
-    this.seen.add(typed);
     const itemId = text(p.itemId) ?? "";
-    const known = KNOWN[method];
+    const known = KNOWN.get(method);
     if (method !== "item/tool/requestUserInput" && !known) {
       write(declined(rpcId, method));
       notice(`Codex asked for something the chat does not offer (${method.slice(0, 80)}); it was declined.`);
@@ -82,17 +88,17 @@ export class CodexRequests {
     const card = method === "item/commandExecution/requestApproval" ? commandCard(p) : this.fileCard(itemId, p);
     if ("refused" in card) return refuse(card.refused);
     this.open.set(key, { rpcId, method, itemId });
-    s.add({ kind: "permission", id, ...card, state: "pending", suggestions: [{ type: "codex_session" }], ...(reason ? { description: reason } : {}) });
+    s.add({ kind: "permission", id, ...card, state: "pending", suggestions: [{ type: "codex_session" }], ...(reason ? { description: visible(reason) } : {}) });
     return null;
   }
 
   private fileCard(itemId: string, p: Json): { toolName: string; input: Json } | Refused {
     const changes = this.changes.get(itemId);
-    if (!changes) return { refused: "the files it changes are not known" };
+    if (!changes) return { refused: "the files it changes are not fully known" };
     const root = optional(p.grantRoot);
     if (root === false) return { refused: "grantRoot" };
-    const { toolName, lines } = changeCard(changes);
-    return { toolName, input: { file_path: lines, ...(root ? { description: `Also allows writing anywhere under: ${root}` } : {}) } };
+    const { toolName, lines } = changeCard(changes, visible);
+    return { toolName, input: { file_path: lines, ...(root ? { description: `Also allows writing anywhere under: ${visible(root)}` } : {}) } };
   }
 
   private question(s: ChatSession, open: Open, key: string, p: Json, write: (line: string) => void, notice: (text: string) => void): string | null {
@@ -147,7 +153,7 @@ export class CodexRequests {
 
 /** The card of a command: the command and, below it, everything else "Allow" covers. */
 function commandCard(p: Json): { toolName: "Bash"; input: Json } | Refused {
-  if (p.kind !== undefined && p.kind !== "command" && p.kind !== "humanCommand") return { refused: `kind ${String(p.kind)}` };
+  if (p.kind !== undefined && p.kind !== "command" && p.kind !== "humanCommand") return { refused: typeof p.kind === "string" ? `kind ${p.kind}` : "kind" };
   const command = optional(p.command);
   if (command === false) return { refused: "command" };
   const cwd = optional(p.cwd);
@@ -157,14 +163,15 @@ function commandCard(p: Json): { toolName: "Bash"; input: Json } | Refused {
   let network: string | null = null;
   if (p.networkApprovalContext !== undefined && p.networkApprovalContext !== null) {
     const net = isObject(p.networkApprovalContext) ? p.networkApprovalContext : {};
+    if (Object.keys(net).some((k) => k !== "host" && k !== "protocol")) return { refused: "networkApprovalContext" };
     const host = text(net.host);
     const protocol = text(net.protocol);
     if (!host || !protocol) return { refused: "networkApprovalContext" };
-    network = `Allows network access to: ${protocol} ${host}`;
+    network = `Allows network access to: ${visible(protocol)} ${visible(host)}`;
   }
   if (!command && !network) return { refused: "no command" };
-  const also = [command ? network : null, cwd ? `In: ${cwd}` : null, environment ? `Environment: ${environment}` : null].filter(Boolean).join("\n");
-  return { toolName: "Bash", input: { command: command ?? network!, ...(also ? { description: also } : {}) } };
+  const also = [command ? network : null, cwd ? `In: ${visible(cwd)}` : null, environment ? `Environment: ${visible(environment)}` : null].filter(Boolean).join("\n");
+  return { toolName: "Bash", input: { command: command ? visibleCommand(command) : network!, ...(also ? { description: also } : {}) } };
 }
 
 /** The refusal in the shape the method answers with; a method nobody knows gets an error. */
