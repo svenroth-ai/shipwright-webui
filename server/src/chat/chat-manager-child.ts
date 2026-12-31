@@ -42,14 +42,14 @@ export function childCallbacks(p: ChildPorts): ChildCallbacks {
       p.recordExit(e.taskId);
       p.remote.onExit(e.taskId);
       const tail = redactAddresses(info.stderrTail).trim().slice(-400); // redact first, then cut: an address that straddles the cut must not leak its tail
-      e.session.end("process_ended", `The Claude process ended (${info.signal ?? `exit code ${info.code}`}).${tail ? ` ${tail}` : ""}`);
+      e.session.end("process_ended", `The ${e.session.driver.client === "codex" ? "Codex" : "Claude"} process ended (${info.signal ?? `exit code ${info.code}`}).${tail ? ` ${tail}` : ""}`);
       const reason = e.session.meta().endedReason ?? "process_ended"; // an earlier end (a fault, say) keeps its reason
       p.lifecycle.ended(e, reason, reason === "process_ended" ? info : undefined);
       if (e.discardOnExit || e.session.listenerCount === 0) p.discard(e);
     },
     onFault(e, err) {
       if (e.session.msgs.discardUnpublished()) logNotContinued(e.taskId, "write_failed");
-      e.session.end("process_ended", `The connection to the Claude process broke (${String(err.message).slice(0, 120)}).`);
+      e.session.end("process_ended", `The connection to the ${e.session.driver.client === "codex" ? "Codex" : "Claude"} process broke (${String(err.message).slice(0, 120)}).`);
       p.kill(e);
     },
   };

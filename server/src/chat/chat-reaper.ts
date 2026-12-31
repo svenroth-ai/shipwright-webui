@@ -10,7 +10,7 @@ import type { ChatEndReason } from "./chat-types.js";
 export const KILL_ATTEMPTS = 3;
 
 export interface ReapTarget extends Omit<RoomEntry, "session" | "proc"> {
-  session: Pick<ChatSession, "addNotice"> & RoomEntry["session"];
+  session: Pick<ChatSession, "addNotice" | "driver"> & RoomEntry["session"];
   proc: { hasExited: boolean; kill(): void } | null;
   kills: number;
   killNoticed: boolean;
@@ -22,7 +22,7 @@ export function killEntry(e: ReapTarget): void {
   if (e.kills >= KILL_ATTEMPTS) {
     if (!e.killNoticed && !e.proc.hasExited) {
       e.killNoticed = true;
-      e.session.addNotice("The Claude process did not stop. It may need to be ended by hand.", "error");
+      e.session.addNotice(`The ${e.session.driver.client === "codex" ? "Codex" : "Claude"} process did not stop. It may need to be ended by hand.`, "error");
     }
     return;
   }

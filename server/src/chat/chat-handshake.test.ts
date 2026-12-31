@@ -206,6 +206,18 @@ describe("a handshake before the first message", () => {
   });
 });
 
+describe("a handshake that takes too long", () => {
+  it("is given up by the manager, for any client", async () => { // @covers FR-01.86
+    fakeClient();
+    const { h, mgr } = setup();
+    h.deps.handshakeTimeoutMs = 30;
+    const answer = await send(mgr, "one");
+    expect(answer?.code).toBe("handshake_failed");
+    expect(h.children[0]!.killed).toBe(true);
+    expect(written(h)).toEqual(["hello"]);
+  });
+});
+
 describe("a thread id that is already there", () => {
   it("stays, and the chat is refused with its own code", async () => { // @covers FR-01.86
     const client = fakeClient();

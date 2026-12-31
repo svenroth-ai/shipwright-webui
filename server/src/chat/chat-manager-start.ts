@@ -39,7 +39,7 @@ export async function finishStart(e: Entry, plan: StartPlan, ports: FinishStartP
     } catch (err) {
       e.session.addNotice(`The task could not be marked as launched (${String((err as Error).message ?? err).slice(0, 120)}); the chat continues.`, "warn");
     }
-    if (plan.unverifiedCli) e.session.addNotice(`Claude Code ${plan.unverifiedCli} has not been verified for chat; some things may not work.`, "warn");
+    if (plan.unverifiedCli) e.session.addNotice(`${e.session.driver.client === "codex" ? "Codex" : "Claude Code"} ${plan.unverifiedCli} has not been verified for chat; some things may not work.`, "warn");
     ports.ensureReaper();
   } catch (err) {
     e.session.end("spawn_failed", "The chat could not finish starting.");

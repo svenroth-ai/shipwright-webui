@@ -10,15 +10,23 @@ import type { Entry } from "./chat-manager-entry.js";
 import type { ChatProcess } from "./chat-process.js";
 import { ChatRefusal } from "./chat-types.js";
 
+/** A handshake that has not answered by then is given up, whoever the client is. */
+export const HANDSHAKE_LIMIT_MS = 30_000;
+
 export interface HandshakePorts {
-  deps: Pick<ChatDeps, "saveThreadId">;
+  deps: Pick<ChatDeps, "saveThreadId" | "handshakeTimeoutMs">;
   kill(e: Entry): void;
 }
 
 export async function settleHandshake(p: HandshakePorts, e: Entry, proc: ChatProcess, opened: Promise<ChatOpened | void>): Promise<void> {
   const gone = proc.exited.then(() => { throw new ChatRefusal("process_ended", "the program ended before it was ready"); });
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new ChatRefusal("handshake_failed", "the program did not get ready in time")), p.deps.handshakeTimeoutMs ?? HANDSHAKE_LIMIT_MS);
+    timer.unref?.();
+  });
   try {
-    const result = await Promise.race([opened, gone]);
+    const result = await Promise.race([opened, gone, late]).finally(() => clearTimeout(timer));
     if (e.session.isEnded) throw new ChatRefusal("start_cancelled", "the chat was ended while it was starting");
     if (result?.conversationId) {
       let standing = result.conversationId;

@@ -38,6 +38,8 @@ export interface ChatArgvTask {
   title: string;
   pluginDirs: string[];
   parentSessionUuid?: string;
+  /** The id another client gave this conversation (chat-thread-id.ts). */
+  threadId?: string;
 }
 
 export interface ChatLaunchInput {
@@ -126,7 +128,7 @@ export interface ChatDriver {
   /** The arguments that start or resume the conversation, after the program's own prefix. */
   launchArgs(input: ChatLaunchInput): string[];
   /** The first words to a new child. A client that needs a handshake before a message resolves when it is done. */
-  open(session: ChatSession, write: (line: string) => void): void | Promise<ChatOpened | void>;
+  open(session: ChatSession, write: (line: string) => void, input?: ChatLaunchInput): void | Promise<ChatOpened | void>;
   reader(session: ChatSession): ChatReader;
   history(input: ChatHistoryInput): ChatHistory;
   /** The next older section of the conversation, ending at `ask.before`. */
