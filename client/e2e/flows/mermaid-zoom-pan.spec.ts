@@ -35,6 +35,9 @@ test.beforeAll(async ({ request }) => {
     name: "Diagrams",
     dirName: "sw-mermaid-zoom",
     files: {
+      "docs/seq.md": `# Sequence\n\n${fence("sequenceDiagram\n  participant Loader\n  participant Mart\n  Loader->>Mart: load premiums\n  Note over Mart: nightly\n  Mart-->>Loader: done")}\n`,
+      "docs/git.md": `# Git\n\n${fence('gitGraph\n  commit id: "start"\n  branch load\n  commit id: "keys"\n  checkout main\n  merge load\n  commit id: "mart"')}\n`,
+      "docs/forest.md": `# Own theme\n\n${fence('%%{init: {"theme": "forest"}}%%\nflowchart LR\n  subgraph S[Source]\n    A --> B\n  end')}\n`,
       "docs/code.md": `# Code\n\n${"```"}ts\nconst a = 1;\n${"```"}\n\n${fence("flowchart LR\n  A --> B")}\n`,
       ...Object.fromEntries(SIZES.map((n) => [`docs/l${n}.md`, `# Lineage ${n}\n\n${fence(lineage(n))}\n\nAfter the diagram.\n`])),
       "docs/l100.mmd": lineage(100),
@@ -262,6 +265,18 @@ for (const [label, size] of [["desktop", { width: 1440, height: 900 }], ["phone"
       await expect(page.locator(".markdown-body pre").first()).toHaveCSS("background-color", CODE_BLOCK);
       await expect(page.locator(".markdown-body pre:has(.smart-viewer-mermaid)")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await shot(page, `${label}-document-with-code`);
+    });
+
+    test("drawn in mermaid's neutral theme; a diagram with its own theme keeps it", async ({ page }) => {
+      const fill = (selector: string) => viewport(page).locator(selector).first().evaluate((el) => getComputedStyle(el).fill);
+      for (const file of ["seq", "git", "forest", "l30"]) {
+        await open(page, `${file}.md`);
+        await expect(viewport(page).locator("svg")).toBeVisible({ timeout: 30_000 });
+        await shot(page, `${label}-theme-${file}`);
+        if (file === "forest") expect(await fill(".cluster rect")).toBe("rgb(205, 255, 178)");
+        // neutral: a grey subgraph, not the default theme's yellow
+        if (file === "l30") expect(await fill(".cluster rect")).not.toBe("rgb(255, 255, 222)");
+      }
     });
 
     test("over the connection limit: the reason and the source", { tag: label === "desktop" ? ["@smoke"] : [] }, async ({ page }) => {

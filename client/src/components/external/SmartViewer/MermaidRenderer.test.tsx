@@ -152,13 +152,13 @@ describe("MermaidRenderer — large diagram readability", () => {
     await waitFor(() => expect(initSpy).toHaveBeenCalled());
     const cfg = initSpy.mock.calls[0][0];
     expect(cfg.flowchart.useMaxWidth).toBe(false);
-    expect(["dark", "default"]).toContain(cfg.theme);
+    expect(["dark", "neutral"]).toContain(cfg.theme);
   });
 
   // @covers FR-01.02
   it.each([
     ["rgb(17, 24, 39)", "dark"],
-    ["rgb(255, 255, 255)", "default"],
+    ["rgb(255, 255, 255)", "neutral"],
   ])("picks the mermaid theme from the surface colour (%s -> %s)", async (bg, theme) => {
     const wrap = document.createElement("div");
     wrap.style.background = bg;

@@ -57,7 +57,7 @@ function hashSource(input: string): string {
  * Is the surface the diagram sits on dark? Walks up from `el` to the first
  * ancestor with an (at least half) opaque background — the pane's own card,
  * not just <body> — and falls back to the OS preference. Mermaid's default
- * theme is light (white/yellow), unreadable on a dark surface.
+ * themes for light surfaces are unreadable on a dark one (on light: the built-in neutral grey).
  */
 export function prefersDarkSurface(el: Element | null = null): boolean {
   try {
@@ -139,7 +139,7 @@ function MermaidRendererImpl({ text, contentHash, fill }: Props) {
           mermaid.initialize({
             startOnLoad: false,
             securityLevel: "strict",
-            theme: prefersDarkSurface(el) ? "dark" : "default",
+            theme: prefersDarkSurface(el) ? "dark" : "neutral",
             // Natural size: max-width:100% shrank wide graphs to unreadable specks.
             flowchart: { useMaxWidth: false },
             sequence: { useMaxWidth: false },
