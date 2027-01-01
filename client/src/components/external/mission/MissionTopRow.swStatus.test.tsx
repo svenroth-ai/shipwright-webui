@@ -86,22 +86,20 @@ describe("a requested stop", () => {
 
 describe("a change that cannot be read", () => {
   // @covers FR-01.01
-  it("says why and reads again on request; no Resume is offered", async () => {
-    const calls = server(async () => new Response("{}"));
-    page(task({ state: "idle", swUnavailable: "GitHub cannot be read", swResume: false }));
+  it("says why and reads again on request; the control waits as long as the server reads", async () => {
+    const calls = server(async () => new Response("{}"), () => new Response("{}", { status: 202 }));
+    const unread = { state: "idle", swUnavailable: "GitHub cannot be read", swResume: false };
+    const { show } = page(task(unread));
+    const button = () => screen.getByTestId("task-detail-sw-read-again") as HTMLButtonElement;
     expect(screen.getByTestId("task-detail-sw-unread").textContent).toContain("Shipwright 2.0 status could not be read: GitHub cannot be read");
     expect(screen.queryByTestId("cta-sw-resume")).toBeNull();
-    fireEvent.click(screen.getByTestId("task-detail-sw-read-again"));
+    fireEvent.click(button());
     await waitFor(() => expect(calls).toEqual(["/api/external/projects/p1/sw-changes/a-button/read"]));
-    await waitFor(() => expect((screen.getByTestId("task-detail-sw-read-again") as HTMLButtonElement).disabled).toBe(false));
-  });
-
-  // @covers FR-01.01
-  it("shows why a read again failed", async () => {
-    server(async () => new Response("{}"), () => new Response(JSON.stringify({ error: "The status command failed." }), { status: 409 }));
-    page(task({ state: "idle", swUnavailable: "GitHub cannot be read" }));
-    fireEvent.click(screen.getByTestId("task-detail-sw-read-again"));
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("The status command failed."));
+    show(task({ ...unread, swReading: true }));
+    await waitFor(() => expect([button().textContent, button().disabled]).toEqual(["Reading…", true]));
+    show(task({ ...unread, swReadError: "The status command failed." }));
+    await waitFor(() => expect([button().textContent, button().disabled]).toEqual(["Read again", false]));
+    expect(screen.getByRole("alert").textContent).toBe("The status command failed.");
   });
 
   // @covers FR-01.01

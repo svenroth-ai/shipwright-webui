@@ -17,7 +17,7 @@ import { CommandState } from "./chat-command-state.js";
 import { UserMessages } from "./chat-user-messages.js";
 import { SessionTools } from "./chat-tool-access.js";
 import type { ChatDriver, ChatReader } from "./chat-driver.js";
-import { isSwChatId } from "./chat-sw.js";
+import { isSwChatId, isSwSilentStatus } from "./chat-sw.js";
 import { driverFor } from "./chat-drivers.js";
 import { ChatControls, type ControlKind } from "./chat-session-controls.js";
 import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
@@ -108,8 +108,7 @@ export class ChatSession extends ChatTranscript {
   noteUnknown(reason: string, sample: string): void {
     this.unknownLines++;
     const said = this.diagnosticItems < CHAT_LIMITS.diagnosticItems ? this.st.noticeFor(reason, sample) : null; // one quiet line per kind of status line (E-8)
-    // A 2.0 change's chat is read by its product owner: a client status line this version does not know says nothing to him.
-    const notice = said?.level === "info" && isSwChatId(this.taskId) ? null : said;
+    const notice = isSwChatId(this.taskId) && isSwSilentStatus(reason) ? null : said;
     if (notice) {
       this.diagnosticItems++;
       this.addNotice(notice.text, notice.level);

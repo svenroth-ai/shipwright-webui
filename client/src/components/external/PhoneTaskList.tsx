@@ -14,7 +14,7 @@ import { taskLastModifiedMs } from "../../lib/taskSort";
 import { groupByColumn } from "./boardGrouping";
 import { orderPhoneList, type PhoneListSort } from "./phoneListSort";
 import { iconClass, StatePill, stateIcon } from "./taskCardState";
-import { isReadOnlyTask, opensTaskPage } from "../../lib/swBoard";
+import { isReadOnlyTask, opensTaskPage, swUnavailable } from "../../lib/swBoard";
 import { useTaskActions } from "./useTaskActions";
 import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
 import { TaskStateBadge } from "./TaskStateBadge";
@@ -71,6 +71,11 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
               <TaskCardPhaseBadge task={task} testId={`task-list-phase-${task.taskId}`} />
               {stamp ? <span>{ago(stamp)}</span> : null}
             </span>
+            {swUnavailable(task) && (
+              <span className="phone-list-meta" data-testid={`task-list-sw-unread-${task.taskId}`}>
+                <span className="whitespace-normal break-words">Shipwright 2.0 status could not be read: {swUnavailable(task)}</span>
+              </span>
+            )}
           </span>
         </OpenArea>
         {primary && !readOnly && (

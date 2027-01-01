@@ -136,6 +136,9 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       const current = swCurrentTask(bound, snapshot, dataDir());
       // The page says it shows the last known values, as the other 2.0 pages do.
       if ((deps.changes ?? getSharedSwChangeReader()).kept?.(project.path, changeId)) Object.assign(current, { swKept: true });
+      const asked = (deps.changes ?? getSharedSwChangeReader()).asked?.(project.path, changeId);
+      if (asked?.reading) Object.assign(current, { swReading: true });
+      if (asked?.error) Object.assign(current, { swReadError: asked.error });
       // Asked once: sw holds after the step it works on, and the page says so until the change shows the stop.
       if (stopping) Object.assign(current, { swStop: false, swStopping: true });
       // "Resume" was answered and `sw` is at it: the change is not idle and is not resumed twice.

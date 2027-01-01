@@ -9,7 +9,7 @@ import { detailKey } from "../../../hooks/useExternalTasks";
 import { contextKey } from "../../../hooks/useMissionContext";
 import type { ExternalTask } from "../../../lib/externalApi";
 import { swChatKey } from "../../../lib/swChatApi";
-import { swStopping, swUnavailable } from "../../../lib/swBoard";
+import { swReadError, swReading, swStopping, swUnavailable } from "../../../lib/swBoard";
 import { readSwChange } from "../../../lib/swStart";
 
 export const SW_STOP_REQUESTED = "Stop requested. It takes effect when the running step ends.";
@@ -25,21 +25,23 @@ interface Props {
 
 export function SwHeaderStatus({ task, stopSent, onError }: Props) {
   const queryClient = useQueryClient();
-  const [reading, setReading] = useState(false);
+  const [sending, setSending] = useState(false);
   const unread = swUnavailable(task);
+  const reading = sending || swReading(task);
+  const failed = swReadError(task);
   const stopping = stopSent || swStopping(task);
   if (!unread && !stopping) return null;
 
   const readAgain = async () => {
     onError(null);
-    setReading(true);
+    setSending(true);
     try {
       await readSwChange(task.projectId, task.taskId.split(":")[2]);
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     }
     await Promise.all([detailKey(task.taskId), contextKey(task.taskId), swChatKey(task.taskId)].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-    setReading(false);
+    setSending(false);
   };
 
   return (
@@ -59,6 +61,7 @@ export function SwHeaderStatus({ task, stopSent, onError }: Props) {
           >
             {reading ? "Reading…" : "Read again"}
           </button>
+          {failed && !reading && <span className="w-full break-words text-err" role="alert">{failed}</span>}
         </div>
       )}
     </div>

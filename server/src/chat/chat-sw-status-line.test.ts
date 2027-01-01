@@ -1,6 +1,6 @@
 /*
- * A status line this version does not know (FR-01.86): quiet info in a 1.0 chat, not shown in the chat of a 2.0 change,
- * whose reader is its product owner. A line it cannot understand is warned about in both.
+ * A status line this version does not know (FR-01.86): noted in a 1.0 chat; in the chat of a 2.0 change only the kinds
+ * named as silent are dropped. Every other one, and a damaged line, shows as it does in 1.0.
  */
 import { describe, expect, it } from "vitest";
 
@@ -24,6 +24,13 @@ describe("a status line of an unknown kind", () => {
   // @covers FR-01.86
   it("is not shown in the chat of a 2.0 change", () => {
     expect(notices("sw:p1:a-button", unknown)).toEqual([]);
+  });
+
+  // @covers FR-01.86
+  it("shows any other unknown kind in a 2.0 chat as in 1.0", () => {
+    const other = JSON.stringify({ type: "system", subtype: "permission_denied_later" });
+    expect(notices("sw:p1:a-button", other)).toEqual(notices("t1", other));
+    expect(notices("sw:p1:a-button", other)).toHaveLength(1);
   });
 
   // @covers FR-01.86

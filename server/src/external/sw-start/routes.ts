@@ -7,7 +7,7 @@
  * POST .../sw-changes/preview gives the command as text; it runs nothing.
  * POST .../sw-changes/:changeId/continue is "Resume" on its task page,
  * POST .../sw-changes/:changeId/stop its "Stop run",
- * POST .../sw-changes/:changeId/read its "Read again": one `sw status` of the change, nothing written.
+ * POST .../sw-changes/:changeId/read its "Read again": starts or joins one `sw status` of the change.
  * "Start campaign" is registered here too (campaign-start.ts).
  * Start, continue and stop sit behind the operator-route guard and are refused when no
  * guard is wired.
@@ -25,6 +25,7 @@ import { isSwDraft } from "../../core/sw-draft.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { parseSwStartRequest, startSwChange, swChangeId, swStartPreview, SwRunFailed, SwStartUnknown } from "../../core/sw-start.js";
 import { getSharedSwStatusReader } from "../../core/sw-status-reader.js";
+import { getSharedSwChangeReader } from "../../core/sw-change-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import { checkClaimHolderGate } from "../launch/claim-holder-gate.js";
 import { registerSwCampaignStart, type SwCampaignStartDeps } from "./campaign-start.js";
@@ -48,7 +49,7 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
   const app = new Hono();
   const running = deps.busy ?? swBusy;
   const stops = deps.stops ?? sharedSwStopRequests;
-  const { readChange, show, stands, readAgain, continueChange, refusedNow, continueLater, forgetFailure } = createSwContinue(deps);
+  const { readChange, show, readAgain, continueChange, refusedNow, continueLater, forgetFailure } = createSwContinue(deps);
   const guard: MiddlewareHandler = async (c, next) =>
     deps.operatorGuard ? deps.operatorGuard(c, next) : c.json({ error: "operator_route_unavailable" }, 503);
 
@@ -182,16 +183,13 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     }
   });
 
+  // Never waits for `sw`: the task page asks until the read is over. A write at the change reads it itself.
   app.post("/api/external/projects/:id/sw-changes/:changeId/read", guard, async (c) => {
     const found = named(c);
     if ("refused" in found) return found.refused;
     const { project, changeId } = found;
-    try {
-      stands(project.path, await readChange(project.path, changeId));
-    } catch (err) {
-      return c.json({ error: swReasonOf(err) }, 409);
-    }
-    return c.json({ changeId });
+    if (!running.has(swBusyKey(project.path, changeId))) (deps.changes ?? getSharedSwChangeReader()).readNow?.(project.path, changeId);
+    return c.json({ changeId }, 202);
   });
 
   app.post("/api/external/projects/:id/sw-changes/:changeId/stop", guard, async (c) => {

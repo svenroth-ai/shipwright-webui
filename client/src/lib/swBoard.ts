@@ -84,3 +84,7 @@ export function swFetchFailedCard(projectId: string, reason: string): ExternalTa
     readOnlyNote: title,
   } as ExternalTask;
 }
+
+/** "Read again" was asked and `sw` is still reading; or why that read failed. */
+export const swReading = (task: ExternalTask): boolean => Boolean((task as { swReading?: boolean }).swReading);
+export const swReadError = (task: ExternalTask): string | undefined => (task as { swReadError?: string }).swReadError;

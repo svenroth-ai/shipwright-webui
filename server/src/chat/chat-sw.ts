@@ -135,6 +135,10 @@ export function pasteRootOf<T extends { taskId?: string }>(getProjectById: (id: 
   return (task) => (task.taskId ? swDataRoot(task.taskId, getProjectById) : undefined) ?? others(task);
 }
 
+/** Status kinds a 2.0 step's chat does not mention, by name; any other unknown one is warned about as in 1.0. */
+const SW_SILENT_SYSTEM_SUBTYPES = ["permission_denied"]; // the denial also arrives as the tool's failed result
+export const isSwSilentStatus = (reason: string): boolean => SW_SILENT_SYSTEM_SUBTYPES.some((s) => reason === `unknown system subtype ${s}`);
+
 export const SW_STOP_RUN = 'This step runs on its own. Use "Stop run after this step" at the top of the page to stop it.';
 
 /** `handleSwSend` as the manager answers a frame: the refusal, or null. */
