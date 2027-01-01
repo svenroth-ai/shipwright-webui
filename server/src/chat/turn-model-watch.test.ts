@@ -89,8 +89,21 @@ describe("a core that takes every model of a step", () => {
     expect(yes.answer(true)).toBeNull();
     expect(yes.models()).toEqual(["sonnet", "opus"]);
     const no = run();
-    expect(no.models()).toBeUndefined();
+    expect(no.models()).toEqual(["sonnet", "opus"]);
     expect(no.answer(false)).toContain("then ran opus");
     expect(no.models()).toBeUndefined();
+  });
+
+  // @covers FR-01.86
+  it("names them where a second one ran and the answer is not there, and nothing where none ran", () => {
+    const told: string[][] = [];
+    const watch = modelWatch(null, (models) => told.push(models));
+    watch(init("claude-sonnet-5-5"));
+    expect(watch.models()).toBeUndefined();
+    watch(answer("claude-opus-5-5"));
+    watch(answer("claude-opus-5-5"));
+    watch(answer("claude-haiku-5-5"));
+    expect(watch.models()).toEqual(["sonnet", "opus", "haiku"]);
+    expect(told).toEqual([["sonnet", "opus"], ["sonnet", "opus", "haiku"]]);
   });
 });

@@ -87,6 +87,19 @@ describe("a capability of the core in a change's working copy", () => {
   });
 
   // @covers FR-01.86
+  it("gives git and the status one bound together", async () => {
+    let now = 0;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const spawn = vi.fn<CliChildSpawnFn>(async (command) => {
+      if (command === "git") now += 30;
+      return ok(command === "git" ? "a\n" : listing);
+    });
+    await swWorktreeLists(copy(), "runner-outcome-models", spawn, 100);
+    clock.mockRestore();
+    expect(spawn.mock.calls.map(([, , options]) => options.timeoutMs)).toEqual([100, 70]);
+  });
+
+  // @covers FR-01.86
   it("is a no where the read times out or HEAD cannot be told", async () => {
     const slow: CliChildSpawnFn = async (command) =>
       command === "git" ? ok("a\n") : { code: null, stdout: "", stderr: "", spawnError: "timeout" };

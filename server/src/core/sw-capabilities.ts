@@ -7,24 +7,21 @@
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import {
   getSharedSwStatusReader, parseSwStatus, runSwStatus,
-  type SwStatus, type SwStatusFreshness, type SwStatusPeek, type SwStatusRefresher,
+  type SwStatusFreshness, type SwStatusPeek, type SwStatusRefresher,
 } from "./sw-status-reader.js";
 
 export type SwCapability = "start-fix" | "runner-outcome-models";
 
 export type SwCapabilitySource = SwStatusPeek & SwStatusFreshness & SwStatusRefresher;
 
-const lists = (status: SwStatus | null, capability: SwCapability): boolean => {
-  const listed: unknown = status?.capabilities;
-  return Array.isArray(listed) && listed.includes(capability);
-};
+const lists = (listed: unknown, capability: SwCapability): boolean => Array.isArray(listed) && listed.includes(capability);
 
 /**
  * Whether the status the reader holds now lists it; starts no read. A status kept from before the server start or
  * older than a failed read confirms nothing: the core may have changed since.
  */
 function confirmed(reader: SwCapabilitySource, projectPath: string, capability: SwCapability): boolean {
-  return !reader.kept(projectPath) && lists(reader.known(projectPath).status, capability);
+  return !reader.kept(projectPath) && lists(reader.known(projectPath).status?.capabilities, capability);
 }
 
 /**
@@ -45,7 +42,7 @@ export async function swRequireCapability(
 export const SW_WORKTREE_STATUS_TIMEOUT_MS = 90_000;
 
 /** One read per working copy and HEAD: a sync with main moves HEAD, and the core's code with it. */
-const worktreeReads = new Map<string, { head: string; status: Promise<SwStatus> }>();
+const worktreeReads = new Map<string, { head: string; capabilities: Promise<unknown> }>();
 
 /**
  * Whether the core in this working copy lists it. Read with that core (`sw status --json` there); anything that
@@ -58,18 +55,20 @@ export async function swWorktreeLists(
   timeoutMs = SW_WORKTREE_STATUS_TIMEOUT_MS,
 ): Promise<boolean> {
   try {
+    const started = Date.now(); // one bound for git and the status together
     const git = await spawn("git", ["rev-parse", "HEAD"], { cwd: worktree, timeoutMs, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
     const head = git.code === 0 && !git.spawnError ? git.stdout.trim() : "";
     if (!head) return false;
     let read = worktreeReads.get(worktree);
     if (read?.head !== head) {
-      const status = runSwStatus(worktree, spawn, timeoutMs).then(parseSwStatus);
-      read = { head, status };
+      const left = Math.max(1, timeoutMs - (Date.now() - started));
+      const capabilities = runSwStatus(worktree, spawn, left).then((out): unknown => parseSwStatus(out).capabilities);
+      read = { head, capabilities };
       worktreeReads.set(worktree, read);
       // A failed read is tried again at the next step.
-      status.catch(() => { if (worktreeReads.get(worktree)?.status === status) worktreeReads.delete(worktree); });
+      capabilities.catch(() => { if (worktreeReads.get(worktree)?.capabilities === capabilities) worktreeReads.delete(worktree); });
     }
-    return lists(await read.status, capability);
+    return lists(await read.capabilities, capability);
   } catch {
     return false;
   }

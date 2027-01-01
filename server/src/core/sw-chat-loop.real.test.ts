@@ -172,7 +172,7 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
   };
 
   /** One hosted step whose client also runs a second model; what the core recorded and what the loop printed. */
-  const switched = async (name: string, prepare: (copy: string) => void = () => undefined) => {
+  const switched = async (name: string, prepare: (copy: string) => void = () => undefined, ending: "success" | "error" | "hang" = "success") => {
     run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", name, "Change it on the chat engine"], project);
     const copy = path.join(project, ".worktrees", name);
     prepare(copy);
@@ -184,7 +184,8 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
       "print(json.dumps({'type': 'system', 'subtype': 'init', 'session_id': session, 'permissionMode': 'dontAsk', 'model': 'claude-sonnet-5-5'}), flush=True)",
       "print(json.dumps({'type': 'assistant', 'session_id': session, 'message': {'model': 'claude-opus-5-5', 'content': [{'type': 'text', 'text': 'ok'}]}}), flush=True)",
       "usage = {'input_tokens': 1, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0, 'output_tokens': 1}",
-      "print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False, 'session_id': session, 'usage': usage}), flush=True)",
+      ending === "hang" ? "import time; time.sleep(600)"
+        : `print(json.dumps({'type': 'result', 'subtype': '${ending === "error" ? "error_max_turns" : "success"}', 'is_error': ${ending === "error" ? "True" : "False"}, 'session_id': session, 'usage': usage}), flush=True)`,
     ].join("\n"));
     const h = harness();
     h.deps.spawn = realSpawn;
@@ -213,12 +214,39 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     }
   };
 
+  /** Whether the core in this copy refuses `model` as the change's reviewer, by its own review route. */
+  const barred = (name: string, model: string) => run(["-c", [
+    "import sys; from sw import Change; from tools import sw_reviewer as r",
+    "r.review_model_setting = lambda author, step: (sys.argv[2], 'stub')",
+    "try:\n r.review_route(Change(sys.argv[1]), 'review-code'); print('allowed')\nexcept ValueError:\n print('barred')",
+  ].join("\n"), name, model], path.join(project, ".worktrees", name)).trim() === "barred";
+
   // Last: the turn port stays configured for the loops that follow it.
   it("records the model a hosted step runs, and every further one, under the names the core's configuration uses", async () => {
     const { started, named } = await switched("hosted");
     expect(started).toContain("sonnet");
     // The outcome named both, and the core accepted it.
     expect(named.slice(0, 2)).toEqual(["sonnet", "opus"]);
+  }, 180_000);
+
+  it("has the core record and bar both models of a step whose outcome is a failure", async () => {
+    const { log, named } = await switched("failed", undefined, "error");
+    expect(log).toContain("Claude runner turn failed");
+    expect(named).toEqual(["sonnet", "opus"]);
+    expect([barred("failed", "sonnet"), barred("failed", "opus"), barred("failed", "haiku")]).toEqual([true, true, false]);
+  }, 180_000);
+
+  it("ends a hanging step before the core's deadline, so the core still records both models", async () => {
+    const { log, named } = await switched("hanging", (copy) => {
+      // A turn of 40 s: the server ends it after 20 s.
+      const file = path.join(copy, ".shipwright", "config.json");
+      const config = JSON.parse(readFileSync(file, "utf-8")) as { loop: Record<string, unknown> };
+      config.loop.turn_seconds = 40;
+      writeFileSync(file, JSON.stringify(config));
+      run(["-c", "import subprocess; subprocess.run(['git', 'commit', '-qam', 'A short turn'], check=True)"], copy);
+    }, "hang");
+    expect(log).not.toContain("turn timed out");
+    expect(named).toEqual(["sonnet", "opus"]);
   }, 180_000);
 
   it("stops a second model where the working copy's core lacks the capability, whatever the project's has", async () => {

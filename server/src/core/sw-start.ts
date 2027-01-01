@@ -55,8 +55,8 @@ const swStartArgs = (changeId: string, request: SwStartRequest): string[] => [
 async function requireFixOption(projectPath: string, reader: SwCapabilitySource | undefined): Promise<void> {
   const { listed, error } = await swRequireCapability(projectPath, "start-fix", reader);
   if (listed) return;
-  const why = error ? ` Its status could not be read: ${error}` : "";
-  throw new Error(`Nothing was started: Shipwright 2.0 of this project does not support "Bug fix".${why}`);
+  if (error) throw new Error(`Nothing was started: the status of Shipwright 2.0 of this project could not be read, so "Bug fix" is not confirmed. ${error}`);
+  throw new Error('Nothing was started: Shipwright 2.0 of this project does not support "Bug fix".');
 }
 
 /** The command "New change" runs, as text: built from the same argument array. */

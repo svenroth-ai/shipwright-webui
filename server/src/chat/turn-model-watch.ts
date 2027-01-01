@@ -8,7 +8,8 @@
  * the main session alone. Where no entry equals it (two models in one turn), the reported model must at least appear.
  *
  * A core that lists `runner-outcome-models` takes every model that ran and bars each from reviewing the change, so
- * there a step whose model changes goes on and its outcome names them all (the owner may switch it in the chat).
+ * there a step whose client goes on with another model is not stopped and its outcome names them all. No page can
+ * switch the model of a running step (chat-manager.ts); what changes it is the client itself.
  */
 import { coreModelName } from "./turn-model.js";
 
@@ -51,22 +52,27 @@ export interface ModelWatch {
   answer(takesAll: boolean): string | null;
   /** Whether a second model ran. */
   deviated(): boolean;
-  /** The reported model first, then the others in order of first appearance; undefined: the core takes no list. */
+  /**
+   * The reported model first, then the others in order of first appearance; undefined: the core takes no list.
+   * With a second model and no answer yet they are named: a core that takes no list ignores the field.
+   */
   models(): string[] | undefined;
 }
 
 /**
  * `takesAll` null: not known yet. A second model is then kept, and `answer` judges it when it is; without
- * that answer it is judged as it comes.
+ * that answer it is judged as it comes. `onSecond` is told the models each time a further one is kept.
  */
-export function modelWatch(takesAll: boolean | null = false): ModelWatch {
+export function modelWatch(takesAll: boolean | null = false, onSecond?: (models: string[]) => void): ModelWatch {
   let reported: string | null = null;
   const others: string[] = [];
   const differs = (other: string) => `The step's client reported the model ${reported} and then ran ${other}, so the step is stopped.`;
   const check = (name: string) => {
     if (same(name, reported as string)) return null;
     if (takesAll === false) return differs(name);
-    if (!others.some((other) => same(other, name))) others.push(name);
+    if (others.some((other) => same(other, name))) return null;
+    others.push(name);
+    onSecond?.([reported as string, ...others]);
     return null;
   };
   const watch = (item: Line): string | null => {
@@ -95,6 +101,6 @@ export function modelWatch(takesAll: boolean | null = false): ModelWatch {
       return !yes && others.length > 0 ? differs(others[0]!) : null;
     },
     deviated: () => others.length > 0,
-    models: () => (takesAll === true && reported !== null ? [reported, ...others] : undefined),
+    models: () => (reported !== null && (takesAll === true || (takesAll === null && others.length > 0)) ? [reported, ...others] : undefined),
   });
 }

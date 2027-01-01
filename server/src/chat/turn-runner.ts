@@ -20,7 +20,7 @@ import { ChatSession } from "./chat-session.js";
 import { clientCommand } from "./turn-client.js";
 import { modelWatch } from "./turn-model-watch.js";
 import { processEnder } from "./turn-process.js";
-import { outputs, plainText, turnEnv, usageOf } from "./turn-rules.js";
+import { outputs, plainText, stepDeadlineMs, turnEnv, usageOf } from "./turn-rules.js";
 import type { TurnOutcome, TurnOutput, TurnRequest } from "./turn-wire.js";
 
 export interface TurnHandle {
@@ -40,6 +40,8 @@ export interface TurnOptions {
   addDirs?: string[]; // outside the working copy, readable by the step (the chat's pictures)
   /** Whether the core that reads the outcome takes every model a step ran; absent: it does not. */
   namesAllModels?: Promise<boolean>;
+  /** A second model has run: every model so far, for whoever writes the outcome if this connection is lost. */
+  onModels?(models: string[]): void;
   /** The chat engine's session of the change (chat-manager-step.ts). */
   session?: ChatSession;
   onProcess?(proc: ChatProcess): void;
@@ -74,7 +76,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   /** Inputs the client started on that no result has followed yet. */
   let unanswered = 0;
   let mayStillRun = false;
-  const otherModel = modelWatch(options.namesAllModels ? null : false);
+  const otherModel = modelWatch(options.namesAllModels ? null : false, options.onModels);
   const results: Record<string, unknown>[] = [];
   const declined: string[] = [];
   /** Inputs taken before the step had started; reported after it. */
@@ -142,12 +144,14 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
 
   const onLine = (line: string): void => {
     options.onRawLine?.(line);
-    if (cut || failure) return; // a failed step is not judged further and reports nothing more as taken
     let item: Record<string, unknown> | null = null;
     try {
       const parsed: unknown = JSON.parse(line);
       if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) item = parsed as Record<string, unknown>;
     } catch { /* damaged */ }
+    // Every line, also of a step already failed or cut off: the core has to learn what ran.
+    const model = item ? otherModel(item) : null;
+    if (cut || failure) return; // a failed step is not judged further and reports nothing more as taken
     if (!item) return fail("damaged line");
     const other = item.session_id;
     if (typeof other === "string" && other !== "" && other !== expected) return fail("foreign session id");
@@ -182,7 +186,6 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
 
     const signal = session.feed(session.read(line));
     if (signal) return fail(signal.detail);
-    const model = otherModel(item);
     if (model) return fail(model);
     if (starts > 0) for (const output of outputs(item)) options.onOutput?.(output);
 
@@ -214,7 +217,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   }
   options.onProcess?.(proc);
 
-  const deadline = setTimeout(() => fail("deadline passed"), request.deadlineMs);
+  const deadline = setTimeout(() => fail("deadline passed"), stepDeadlineMs(request.deadlineMs));
   try {
     proc.write(session.addUserMessage(plainText(request.prompt)));
   } catch (err) {
@@ -239,8 +242,8 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     clearTimeout(followTimer);
     // 'exit' can come before the last output is read.
     await Promise.race([stdoutClosed, new Promise((r) => setTimeout(r, 500))]);
-    // A step that failed with one model has nothing left to judge or name.
-    if (!failure || otherModel.deviated()) await answered;
+    // Only a second model has to be judged. A failed step is not held up: it names what ran (turn-model-watch.ts).
+    if (!failure && otherModel.deviated()) await answered;
     session.end(failure ? "stopped" : "closed");
     const bad = results.find((r) => !succeeded(r));
     const usage = usageOf(results);

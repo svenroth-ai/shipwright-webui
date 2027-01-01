@@ -85,6 +85,8 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
         onStarted: (session, model) => send({ type: "started", session, model: coreModelName(model) }),
         onOutput: (output) => send(outputLine(output)),
         onTaken: (id) => send({ type: "taken", id }),
+        // For the runner program only: it names them if this connection is lost.
+        onModels: (models) => send({ type: "model", models }),
       });
     } catch (err) {
       if (err instanceof ChatRefusal) return c.json({ error: err.message }, 409);

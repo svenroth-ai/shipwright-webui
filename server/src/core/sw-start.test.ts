@@ -92,7 +92,7 @@ describe("a 2.0 change started as a bug fix", () => {
   it.each([
     ["the field is absent", lists(), 'does not support "Bug fix".'],
     ["the identifier is absent", lists(["runner-outcome-models"]), 'does not support "Bug fix".'],
-    ["the status cannot be read", holding(async () => { throw new Error("sw answered nothing"); }), "Its status could not be read: sw answered nothing"],
+    ["the status cannot be read", holding(async () => { throw new Error("sw answered nothing"); }), 'could not be read, so "Bug fix" is not confirmed. sw answered nothing'],
   ])("starts nothing where %s", async (_what, statusReader, said) => {
     const spawn = core();
     await expect(startSwChange("/p", "/d", "a", fix, { spawn, startRun, statusReader })).rejects.toThrow(said);

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { fakeSpawn } from "./chat-fake-child.js";
 import { PLAIN_TEXT_MARK } from "./turn-rules.js";
@@ -214,5 +214,52 @@ describe("turn runner", () => {
   it("refuses a request that could read as a flag or reach beyond SW_ variables", () => {
     for (const bad of [{ model: "--x" }, { session: "--resume" }, { env: { PATH: "/tmp" } }, { permissions: { ...wire.permissions, allowed: ["--dangerously-skip-permissions"] } }, { client: "codex" }])
       expect(typeof parseTurnRequest({ ...wire, ...bad })).toBe("string");
+  });
+});
+
+describe("a step of a core that takes every model names them however it ends", () => {
+  const sonnet = { ...init, model: "claude-sonnet-5-5" };
+  const opus = { type: "assistant", session_id: SESSION, message: { model: "claude-opus-5-5", content: [] } };
+  const yes = () => Promise.resolve(true);
+  const never = () => new Promise<boolean>(() => undefined);
+
+  // @covers FR-01.86
+  it("also one first seen in a line that came after the stop or the failure", async () => {
+    for (const end of [(t: ReturnType<typeof start>) => void t.handle.stop(), (t: ReturnType<typeof start>) => t.child().line("not json")]) {
+      const t = start({ namesAllModels: yes() });
+      await t.lines(sonnet);
+      end(t);
+      await t.lines(opus);
+      await expect(t.leave()).resolves.toMatchObject({ ok: false, models: ["sonnet", "opus"] });
+    }
+  });
+
+  // @covers FR-01.86
+  it("ends a minute before the core's deadline, and names them without waiting for the answer", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = start({ namesAllModels: never() }, { deadlineMs: 1_800_000 });
+      t.child().line(sonnet);
+      t.child().line(opus);
+      await vi.advanceTimersByTimeAsync(1_739_000);
+      expect(t.child().killed).toBe(false);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(t.child().killed).toBe(true);
+      t.child().stdout.end();
+      t.child().emitExit(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(t.handle.done).resolves.toMatchObject({ ok: false, failure: "deadline passed", models: ["sonnet", "opus"] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // @covers FR-01.86
+  it("does not hold up a successful step with one model for an answer that is not there", async () => {
+    const t = start({ namesAllModels: never() });
+    await t.lines(sonnet, result);
+    const outcome = await t.leave();
+    expect(outcome).toMatchObject({ ok: true });
+    expect(outcome).not.toHaveProperty("models");
   });
 });
