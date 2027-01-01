@@ -11,7 +11,7 @@ import { ApiError } from "../../../lib/externalApi";
 import { creatorWorkspaceSummary, openCreatorChat, skillDraft, type DraftRequest, type CreatorLearningSource, type CreatorLibrarySkill } from "../../../lib/skillCreatorApi";
 import { OverviewRow, OverviewPhase, SkillCapabilities, SkillReview, SkillSources } from "./CreatorOverview";
 import { MaintenanceReviewPanel } from "./MaintenanceReview";
-import { CreatorSetupSummary } from "./CreatorSetupSummary";
+import { CreatorSetupSummary, useCreatorSetupDraft } from "./CreatorSetupSummary";
 import { CreatorLibraryPicker } from "./CreatorLibraryPicker";
 import { readCreatorUnsent, storeCreatorUnsent, pendingCreatorAttachment, markCreatorAttachment, creatorDraftScope } from "./creatorDraftStorage";
 import { ReferenceAmendment } from "./ReferenceAmendment";
@@ -54,6 +54,7 @@ type Props = { draftId?:string; assistantSetup?:boolean; maintenance?:boolean; o
   learning?: { source: CreatorLearningSource; assistantName: string; activeSkill?: string; hasLearningFocus?: boolean; labels?: Record<number,string>; evidence?: Record<number,string>; assistantRevision: number; exclude?: (lines: number[]) => void; activated: () => void } };
 
 export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSetupSuggestion, onContinueSetup, base, back, useSkill, learning, onBusy }: Props) {
+  const setupDraft = useCreatorSetupDraft(assistantSetup ? draftId : undefined);
   const [writing, setWriting] = useState(false);
   const [running, setRunning] = useState(false);
   const [activity, setActivity] = useState<string | null>(null);
@@ -274,7 +275,7 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
         <div className="creator-overview-content">
         {!busy && (d?.outcome === "failed") && <button className="btn-outline" type="button" onClick={() => void retry()}>Check saved draft</button>}
         {!mismatch && d && <>
-          {assistantSetup && draftId && <CreatorSetupSummary draftId={draftId} suggestion={summary?.setup} onContinue={onContinueSetup}/>}
+          {assistantSetup && draftId && <CreatorSetupSummary controller={setupDraft} suggestion={summary?.setup} onContinue={onContinueSetup}/>}
           {baseName && <p>Based on <strong title={baseName}>{maintenance ? baseName.replace(/-v-[a-f0-9]{16}$/, "") : baseName}</strong></p>}
           {d.maintenance && <MaintenanceReviewPanel state={d.maintenance} review={summary?.maintenance} busy={busy || staleRevision || !!unsent.trim() || !chatId || d.ready || !!d.folder} saved={!!d.folder || d.ready}
             onSelect={(review, selected) => { if (d.workspace) change.mutate({action:"maintenance-select",revision:latestRevision,workspaceId:d.workspace.id,review,selected}); }} />}
