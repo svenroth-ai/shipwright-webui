@@ -3,7 +3,7 @@
  * Same items, gating and testids as TaskCardMenu. "Move to…" and "Task state…"
  * open a second page of the sheet, so every entry of the menu fits on screen.
  */
-import { ArchiveRestore, Check, Move, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { ArchiveRestore, Check, ExternalLink, Move, Pencil, Play, RotateCcw, Square, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Sheet } from "../common/Sheet";
@@ -49,6 +49,13 @@ export function TaskCardActionSheet(p: Props) {
     <Sheet open={p.open} onOpenChange={p.onOpenChange} title={title} testId="task-card-action-sheet">
       <TaskSheetViewContext.Provider value={{ view, setView }}>
         <div className="sw-actions">
+          {p.sw ? (
+            <>
+              {item("task-card-sw-open", <ExternalLink size={20} />, "Open", p.sw.onOpen)}
+              {p.sw.onResume && item("task-card-sw-resume", <Play size={20} />, "Resume", p.sw.onResume)}
+              {p.sw.onStop && item("task-card-sw-stop", <Square size={20} />, "Stop run", p.sw.onStop)}
+            </>
+          ) : <>
           {view === "root" && (
             <>
               {item("task-card-edit", <Pencil size={20} />, "Edit task", p.onEdit)}
@@ -80,6 +87,7 @@ export function TaskCardActionSheet(p: Props) {
                 })}
               </div>
             ))}
+          </>}
         </div>
         <div className="sw-sheet-cancel">
           <button type="button" className="btn-outline" onClick={() => p.onOpenChange(false)} data-testid="task-card-action-cancel">

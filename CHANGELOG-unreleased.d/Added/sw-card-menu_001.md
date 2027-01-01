@@ -1,0 +1,1 @@
+- The board card of a Shipwright 2.0 change has the card menu (Open, Resume, Stop run) and can be dragged. The column still follows the 2.0 status: in terminal view a drop on Backlog stops a working change and a saved 2.0 draft dropped on In Progress is started; every other drop leaves the card and says so.

@@ -15,6 +15,7 @@ import type { Hono } from "hono";
 import { SessionWatcher } from "../../core/session-watcher.js";
 import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { swCardsFor, type SwProject } from "../../core/sw-board.js";
+import { withSwCardActions } from "./sw-card-actions.js";
 import { sharedSwFindingLinks } from "../../core/sw-finding-links.js";
 import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
 import {
@@ -53,7 +54,7 @@ export function registerTasksListGet(
       const reader = deps.swReader ?? getSharedSwStatusReader();
       const tasks = changes === "linked"
         ? sharedSwFindingLinks.linkedCards(projects, reader)
-        : sharedSwFindingLinks.decorate(projects, swCardsFor(projects, reader), reader);
+        : withSwCardActions(projects, sharedSwFindingLinks.decorate(projects, swCardsFor(projects, reader), reader), reader);
       return sendListJson(c, { tasks });
     }
     // iterate-2026-08-16-v1-lead-fields-tag-filter — optional exact-match

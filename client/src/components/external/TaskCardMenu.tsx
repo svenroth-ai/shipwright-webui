@@ -14,17 +14,19 @@
  *
  * On a phone the same actions open as a bottom sheet (TaskCardActionSheet).
  *
+ * A Shipwright 2.0 change card (`sw`) offers Open, Resume and "Stop run" only.
+ *
  * Every item stops click propagation so the card's navigate-to-detail
  * handler doesn't double-fire. Testids preserved verbatim from TaskCard.tsx
  * (task-card-menu/-edit/-backlog/-close/-delete) for existing specs.
  */
 import { useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ArchiveRestore, Check, ChevronRight, MoreHorizontal, Move, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { ArchiveRestore, Check, ChevronRight, ExternalLink, MoreHorizontal, Move, Pencil, Play, RotateCcw, Square, Trash2 } from "lucide-react";
 
 import { useWidthClass } from "../../hooks/useWidthClass";
 import { TaskCardActionSheet } from "./TaskCardActionSheet";
-import { MOVE_COLUMNS, type TaskCardMenuProps } from "./taskCardMenuModel";
+import { MOVE_COLUMNS, type SwCardMenuEntries, type TaskCardMenuProps } from "./taskCardMenuModel";
 import { menuLayer } from "../../lib/menuLayer";
 
 const ITEM_CLASS =
@@ -32,6 +34,27 @@ const ITEM_CLASS =
 
 const TRIGGER_CLASS =
   "rounded p-1 text-[var(--color-muted)] transition-colors hover:bg-[var(--color-muted-bg)] hover:text-[var(--color-text)]";
+
+function SwItems({ taskId, sw }: { taskId: string; sw: SwCardMenuEntries }) {
+  const entries = [
+    { id: "open", label: "Open", Icon: ExternalLink, run: sw.onOpen },
+    { id: "resume", label: "Resume", Icon: Play, run: sw.onResume },
+    { id: "stop", label: "Stop run", Icon: Square, run: sw.onStop },
+  ];
+  return entries.map(({ id, label, Icon, run }) =>
+    run ? (
+      <DropdownMenu.Item
+        key={id}
+        onClick={(ev) => ev.stopPropagation()}
+        onSelect={run}
+        className={ITEM_CLASS}
+        data-testid={`task-card-sw-${id}-${taskId}`}
+      >
+        <Icon size={16} aria-hidden="true" /> {label}
+      </DropdownMenu.Item>
+    ) : null,
+  );
+}
 
 export function TaskCardMenu(props: TaskCardMenuProps) {
   const compact = useWidthClass() === "compact";
@@ -91,6 +114,7 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
           sideOffset={4}
           className="task-card-menu z-50 min-w-[160px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
         >
+          {props.sw ? <SwItems taskId={taskId} sw={props.sw} /> : <>
           {/* Edit a task's fields. Available in every state; the dialog
               itself greys out the launch-shaping fields once started. */}
           <DropdownMenu.Item
@@ -178,6 +202,7 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
           >
             <Trash2 size={16} className="shrink-0" aria-hidden="true" /> Delete (remove from board)
           </DropdownMenu.Item>
+          </>}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

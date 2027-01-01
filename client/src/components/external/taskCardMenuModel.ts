@@ -3,7 +3,16 @@ import type { ReactNode } from "react";
 
 import type { BoardColumn } from "../../lib/boardColumnApi";
 
+/** The menu of a Shipwright 2.0 change; an entry without a handler is not offered now. */
+export interface SwCardMenuEntries {
+  onOpen: () => void;
+  onResume?: () => void;
+  onStop?: () => void;
+}
+
 export interface TaskCardMenuProps {
+  /** A 2.0 change card: these entries replace all of the 1.0 ones. */
+  sw?: SwCardMenuEntries;
   taskId: string;
   /** Heads the phone's action sheet. */
   title?: string;

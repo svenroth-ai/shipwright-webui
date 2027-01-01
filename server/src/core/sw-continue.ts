@@ -49,6 +49,14 @@ export function swWhyNotResumable(change: SwChangeDetail): string | null {
   return change.next_step === "stop" ? whyStopStays(change) : null;
 }
 
+/** What "Resume" and "Stop run" are offered for, on the task page and on the board card alike. */
+export function swOfferedActions(change: SwChangeDetail): { swResume: boolean; swStop: boolean } {
+  return {
+    swResume: change.run_active === false && swWhyNotResumable(change) === null,
+    swStop: change.run_active === true && change.next_step !== "stop" && change.delivery?.status !== "delivered",
+  };
+}
+
 /** After an answer: why a stop that stands now is not resumed over; null where no stop stands. */
 export function swWhyNothingStarts(change: SwChangeDetail): string | null {
   if (change.next_step !== "stop") return null;

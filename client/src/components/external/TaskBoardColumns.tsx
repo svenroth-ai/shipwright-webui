@@ -41,7 +41,8 @@ import { useGrowingList } from "../../hooks/useGrowingList";
 import type { AssistantChatWork } from "../../lib/assistantChatApi";
 import { AssistantAssignmentCard, assignmentColumn } from "./AssistantAssignmentCard";
 import { TaskCard } from "./TaskCard";
-import { isReadOnlyTask } from "../../lib/swBoard";
+import { isReadOnlyTask, isSwChangeCard } from "../../lib/swBoard";
+import { useSwCardMove } from "../../hooks/useSwCardActions";
 
 import { COLUMN_META, COLUMN_STYLES, type ColumnMeta } from "./boardColumnStyles";
 import { useTabletBoardPaging } from "../../hooks/useWidthClass";
@@ -72,9 +73,9 @@ function ownDomOnly(
   return out as NonNullable<typeof listeners>;
 }
 
-/** A read-only card (Shipwright 2.0) has no column of the user's to move it to. */
+/** A card that stands for a 2.0 project has nothing to drag; a 2.0 change card has (useSwCardMove). */
 function BoardCard({ task, column }: { task: ExternalTask; column: BoardColumn }) {
-  return isReadOnlyTask(task) ? <TaskCard task={task} /> : <DraggableCard task={task} column={column} />;
+  return isReadOnlyTask(task) && !isSwChangeCard(task) ? <TaskCard task={task} /> : <DraggableCard task={task} column={column} />;
 }
 
 /** A TaskCard wrapped in a dnd-kit draggable. The 8 px activation distance
@@ -189,6 +190,7 @@ export function TaskBoardColumns({ tasks, assignments = [] }: { tasks: ExternalT
   // the memo and re-sorts.
   const columns = useMemo(() => groupByColumn(tasks), [tasks]);
   const done = useDoneGuard();
+  const moveSw = useSwCardMove();
   const [activeTask, setActiveTask] = useState<ExternalTask | null>(null);
   const paged = useTabletBoardPaging();
   const touchDrag = useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } });
@@ -223,7 +225,7 @@ export function TaskBoardColumns({ tasks, assignments = [] }: { tasks: ExternalT
     // new column (board-drag-done-reopen). Live cards stay a pure column move;
     // useDoneGuard holds both rules, and the assistant work card's (FR-01.82).
     const task = tasks.find((t) => t.taskId === String(active.id));
-    if (task) done.move(task, target);
+    if (task && !moveSw(task, target)) done.move(task, target);
   };
 
   const panels = COLUMN_META.map((meta) => (
