@@ -36,11 +36,10 @@ describe("the message field", () => {
 });
 
 describe("a Codex card", () => {
-  it("names Codex, offers the session in words that fit a command, and shows the rest above the command", () => { // @covers FR-01.86
+  it("names Codex, and shows the rest above the command", () => { // @covers FR-01.86
     const item = card({ client: "codex" });
     render(<ChatPermissionCard item={item} ready onDecide={() => undefined} />);
     expect(screen.getByText(/^Codex wants to:/)).toBeTruthy();
-    expect(screen.getByTestId("chat-permission-remember").textContent).toBe("Allow for this session");
     expect(screen.getByTestId("chat-permission-covers").textContent).toBe("Allows network access to: https h\nIn: /w");
     expect(screen.getByText("Codex wants to: run a command")).toBeTruthy();
     expect(permissionPreview(item)).toBe("x".repeat(4000).slice(0, permissionPreview(item).length)); // the command alone
@@ -56,6 +55,30 @@ describe("a Codex card", () => {
     };
     expect(order("codex")).toBe(true);
     expect(order()).toBe(false);
+  });
+
+  it.each([
+    ["command", "Allow this command for this session"],
+    ["host", "Allow this host for this session"],
+    ["files", "Allow these files for this session"],
+    ["folder", "Allow writing under this folder for this session"],
+  ])("offers for a %s request what Codex grants, and Claude's card keeps its words", (scope, words) => { // @covers FR-01.86
+    const item = card({ suggestions: [{ type: "codex_session", scope }] });
+    const view = render(<ChatPermissionCard item={{ ...item, client: "codex" }} ready onDecide={() => undefined} />);
+    expect(screen.getByTestId("chat-permission-remember").textContent).toBe(words);
+    view.unmount();
+    render(<ChatPermissionCard item={item} ready onDecide={() => undefined} />);
+    expect(screen.getByTestId("chat-permission-remember").textContent).toBe("Allow and accept edits for this session");
+  });
+
+  it("scrolls only what is asked: every choice stands outside that part", () => { // @covers FR-01.86
+    const view = render(<ChatPermissionCard item={card({ client: "codex", description: "Why" })} ready onDecide={() => undefined} />);
+    const body = view.container.querySelector(".chat-permission-body")!;
+    expect(body.contains(screen.getByTestId("chat-permission-preview"))).toBe(true);
+    expect(body.contains(screen.getByText("Why"))).toBe(true);
+    for (const id of ["deny", "allow", "remember"]) expect(body.contains(screen.getByTestId(`chat-permission-${id}`))).toBe(false);
+    view.unmount();
+    expect(render(<ChatPermissionCard item={card()} ready onDecide={() => undefined} />).container.querySelector(".chat-permission-body")).toBeNull();
   });
 
   it.each([["Delete", "delete files"], ["Rename", "rename files"], ["Edit", "edit files"]])("says what %s does to several files", (toolName, words) => { // @covers FR-01.86

@@ -90,10 +90,11 @@ export class CodexRequests {
     if (unknown) return refuse(`unknown field ${unknown}`);
     const reason = optional(p.reason);
     if (reason === false) return refuse("reason");
-    const card = method === "item/commandExecution/requestApproval" ? commandCard(p, this.mark) : this.fileCard(itemId, p);
-    if ("refused" in card) return refuse(card.refused);
+    const asked = method === "item/commandExecution/requestApproval" ? commandCard(p, this.mark) : this.fileCard(itemId, p);
+    if ("refused" in asked) return refuse(asked.refused);
+    const { scope, ...card } = asked;
     this.open.set(key, { rpcId, method, itemId });
-    s.add({ kind: "permission", id, client: "codex", ...card, state: "pending", suggestions: [{ type: "codex_session" }], ...(reason ? { description: visible(reason) } : {}) });
+    s.add({ kind: "permission", id, client: "codex", ...card, state: "pending", suggestions: [{ type: "codex_session", scope }], ...(reason ? { description: visible(reason) } : {}) });
     return null;
   }
 
@@ -104,13 +105,13 @@ export class CodexRequests {
     return outside ? `${visible(target)} (outside the project)` : visible(target);
   };
 
-  private fileCard(itemId: string, p: Json): { toolName: string; input: Json } | Refused {
+  private fileCard(itemId: string, p: Json): Card | Refused {
     const changes = this.changes.get(itemId);
     if (!changes) return { refused: "the files it changes are not fully known" };
     const root = optional(p.grantRoot);
     if (root === false) return { refused: "grantRoot" };
     const { toolName, lines } = changeCard(changes, this.mark);
-    return { toolName, input: { file_path: lines, ...(root ? { description: `Also allows writing anywhere under: ${visible(root)}` } : {}) } };
+    return { toolName, scope: root ? "folder" : "files", input: { file_path: lines, ...(root ? { description: `Also allows writing anywhere under: ${visible(root)}` } : {}) } };
   }
 
   private question(s: ChatSession, open: Open, key: string, p: Json, write: (line: string) => void, notice: (text: string) => void): string | null {
@@ -163,8 +164,11 @@ export class CodexRequests {
   }
 }
 
+/** What "for this session" grants, by the kind of the request: Codex's own scope, not ours. */
+type Card = { toolName: string; scope: "command" | "host" | "files" | "folder"; input: Json };
+
 /** The card of a command: the command and, below it, everything else "Allow" covers. */
-function commandCard(p: Json, mark: (target: string) => string): { toolName: "Bash"; input: Json } | Refused {
+function commandCard(p: Json, mark: (target: string) => string): Card | Refused {
   if (p.kind !== undefined && p.kind !== "command" && p.kind !== "humanCommand") return { refused: typeof p.kind === "string" ? `kind ${p.kind}` : "kind" };
   const command = optional(p.command);
   if (command === false) return { refused: "command" };
@@ -187,7 +191,7 @@ function commandCard(p: Json, mark: (target: string) => string): { toolName: "Ba
     .flatMap((a) => (isObject(a) && a.action === "allow" && typeof a.host === "string" && a.host !== "" ? [visible(a.host)] : [])))];
   const goes = !network && hosts.length > 0 ? `Goes to the network: ${hosts.join(", ")}` : null;
   const also = [command ? network : null, goes, cwd ? `In: ${mark(cwd)}` : null, environment ? `Environment: ${visible(environment)}` : null].filter(Boolean).join("\n");
-  return { toolName: "Bash", input: { command: command ? visibleCommand(command) : network!, ...(also ? { description: also } : {}) } };
+  return { toolName: "Bash", scope: network ? "host" : "command", input: { command: command ? visibleCommand(command) : network!, ...(also ? { description: also } : {}) } };
 }
 
 /** The refusal in the shape the method answers with; a method nobody knows gets an error. */

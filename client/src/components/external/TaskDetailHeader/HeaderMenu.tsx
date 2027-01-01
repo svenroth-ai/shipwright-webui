@@ -36,6 +36,7 @@ import { contextKey } from "../../../hooks/useMissionContext";
 import { isReadOnlyTask } from "../../../lib/swBoard";
 import { stopSwRun } from "../../../lib/swStart";
 import { copyText } from "../../../lib/clipboard";
+import { resumeSessionId } from "../../../lib/resumeSessionId";
 import { ConfirmClearHistoryDialog } from "./ConfirmClearHistoryDialog";
 import { HeaderMenuItems } from "./HeaderMenuItems";
 import { HeaderMenuSheet } from "./HeaderMenuSheet";
@@ -158,9 +159,7 @@ export function HeaderMenu({
 
   const handleCopyUuid = useCallback(async () => {
     try {
-      // A Codex task's conversation is its thread: `codex resume` takes that id, not the task's own.
-      const codex = task.runtime === "codex" && task.codexIntegrationMode !== "codextender";
-      const id = codex ? task.threadId : task.sessionUuid;
+      const id = resumeSessionId(task, task.sessionUuid);
       if (!id) {
         flashMenuNotice("err", "Codex has not given this task a session id yet");
         return;
@@ -173,7 +172,7 @@ export function HeaderMenu({
         `Copy failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
-  }, [task.sessionUuid, task.runtime, task.codexIntegrationMode, task.threadId, flashMenuNotice]);
+  }, [task, flashMenuNotice]);
 
   const handleCopyResumeCommand = useCallback(async () => {
     try {

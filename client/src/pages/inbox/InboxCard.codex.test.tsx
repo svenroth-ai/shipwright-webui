@@ -131,3 +131,20 @@ describe("InboxCard — codex_watcher (Codex Light AC6)", () => {
     expect(screen.queryByTestId("inbox-resume-cw-task-1")).not.toBeInTheDocument();
   });
 });
+
+// @covers FR-01.04
+describe("InboxCard — the session id of a Codex row", () => {
+  it("copies the thread id `codex resume` takes, and offers none before there is one", async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const item = makeCodexErrorItem();
+    const task = makeTask({ taskId: "task-1", runtime: "codex", threadId: "0199-thread" });
+    const view = renderCard(<InboxCard item={item} task={task} />);
+    const key = inboxItemKey(item);
+    fireEvent.click(screen.getByTestId(`inbox-row-${key}-copy`));
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith("0199-thread"));
+    view.unmount();
+    renderCard(<InboxCard item={item} task={{ ...task, threadId: undefined }} />);
+    expect(screen.queryByTestId(`inbox-row-${key}-copy`)).toBeNull();
+  });
+});

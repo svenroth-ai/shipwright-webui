@@ -119,6 +119,21 @@ describe("what a card names", () => {
     expect(card(t).input.description).toBe(`In: ${path.dirname(t.h.cwd)} (outside the project)`);
   });
 
+  it("says by the kind of the request what for this session grants", async () => { // @covers FR-01.86
+    const t = setup();
+    await t.running();
+    const scope = () => (t.session().items.findLast((i) => i.kind === "permission") as never as { suggestions: { scope: string }[] }).suggestions[0].scope;
+    await t.server.request("q1", COMMAND, { itemId: "c1", command: "ls" });
+    expect(scope()).toBe("command");
+    await t.server.request("q2", COMMAND, { itemId: "c2", command: "curl h", networkApprovalContext: { host: "h", protocol: "https" } });
+    expect(scope()).toBe("host");
+    await t.server.notify("item/started", { item: t.server.item({ type: "fileChange", id: "f1", status: "inProgress", changes: [{ path: "in.txt", kind: { type: "add" }, diff: "" }] }) });
+    await t.server.request("q3", "item/fileChange/requestApproval", { itemId: "f1" });
+    expect(scope()).toBe("files");
+    await t.server.request("q4", "item/fileChange/requestApproval", { itemId: "f1", grantRoot: t.h.cwd });
+    expect(scope()).toBe("folder");
+  });
+
   it("says where a command goes when Codex only proposes to let the host through", async () => { // @covers FR-01.86
     const t = setup();
     await t.running();

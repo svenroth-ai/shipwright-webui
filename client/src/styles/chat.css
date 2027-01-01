@@ -117,6 +117,9 @@
 .chat-card { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--chat-line-strong); border-radius: 12px; background: var(--chat-card); color: var(--chat-body); min-width: 0; }
 .chat-permission, .chat-question, .chat-plan { border-color: var(--chat-accent); }
 .chat-permission { max-height: 45dvh; overflow-y: auto; }
+.chat-permission-codex { display: flex; flex-direction: column; }
+.chat-permission-codex > * { flex-shrink: 0; }
+.chat-permission-codex > .chat-permission-body { display: grid; gap: 10px; align-content: start; flex-shrink: 1; min-height: 48px; overflow-y: auto; }
 .chat-card-title { font-size: 14px; font-weight: 600; color: var(--chat-ink); overflow-wrap: anywhere; }
 .chat-card-desc { margin: 0; color: var(--chat-body); overflow-wrap: anywhere; }
 .chat-card-covers { white-space: pre-line; }

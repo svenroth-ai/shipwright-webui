@@ -11,6 +11,19 @@ import { toolLine } from "./chatToolSummary";
 
 type Permission = Extract<ChatItem, { kind: "permission" }>;
 
+/** What Codex grants "for this session", by the kind of its request. */
+const CODEX_REMEMBER: Record<string, string> = {
+  command: "Allow this command for this session",
+  host: "Allow this host for this session",
+  files: "Allow these files for this session",
+  folder: "Allow writing under this folder for this session",
+};
+
+function codexRemember(item: Permission): string {
+  const first = item.suggestions?.[0] as { scope?: string } | undefined;
+  return CODEX_REMEMBER[first?.scope ?? ""] ?? "Allow for this session";
+}
+
 interface Props {
   item: Permission;
   /** The snapshot of the current socket was applied (E-5). */
@@ -42,23 +55,30 @@ function title(item: Permission): string {
 export function ChatPermissionCard({ item, ready, onDecide }: Props) {
   const offersRemember = Array.isArray(item.suggestions) && item.suggestions.length > 0;
   const covers = item.client === "codex" && typeof item.input.description === "string" ? item.input.description : null;
-  return (
-    <div className="chat-card chat-permission" role="group" aria-label="Permission request" data-testid="chat-permission-card">
-      <div className="chat-card-head">
-        <span className="chat-card-title">{title(item)}</span>
-      </div>
+  const codex = item.client === "codex";
+  const asked = (
+    <>
       {item.remote && <ChatRemoteLabel />}
-      {item.description && item.client !== "codex" && <p className="chat-card-desc">{item.description}</p>}
+      {item.description && !codex && <p className="chat-card-desc">{item.description}</p>}
       {covers && <p className="chat-card-desc chat-card-covers" data-testid="chat-permission-covers">{covers}</p>}
       <pre className="chat-card-preview" data-testid="chat-permission-preview" tabIndex={0}>{permissionPreview(item)}</pre>
       {/* Codex's own words come after what is asked: they may not name it at all. */}
-      {item.description && item.client === "codex" && <p className="chat-card-desc">{item.description}</p>}
+      {item.description && codex && <p className="chat-card-desc">{item.description}</p>}
+    </>
+  );
+  return (
+    <div className={`chat-card chat-permission${codex ? " chat-permission-codex" : ""}`} role="group" aria-label="Permission request" data-testid="chat-permission-card">
+      <div className="chat-card-head">
+        <span className="chat-card-title">{title(item)}</span>
+      </div>
+      {/* On a Codex card only this part scrolls: every choice stays in sight. */}
+      {codex ? <div className="chat-permission-body">{asked}</div> : asked}
       <div className="chat-actions">
         <button type="button" className="chat-btn chat-btn-deny" disabled={!ready} onClick={() => onDecide(item.id, "deny", false)} data-testid="chat-permission-deny">Deny</button>
         <button type="button" className="chat-btn chat-btn-primary" disabled={!ready} onClick={() => onDecide(item.id, "allow", false)} data-testid="chat-permission-allow">Allow</button>
         {offersRemember && (
           <button type="button" className="chat-btn chat-btn-quiet" disabled={!ready} onClick={() => onDecide(item.id, "allow", true)} data-testid="chat-permission-remember">
-            {item.client === "codex" ? "Allow for this session" : "Allow and accept edits for this session"}
+            {codex ? codexRemember(item) : "Allow and accept edits for this session"}
           </button>
         )}
       </div>
