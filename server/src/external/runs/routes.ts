@@ -24,6 +24,7 @@
  * A Shipwright 2.0 project's /runs lists its delivered changes, from the kept
  * `sw status` snapshot (core/sw-runs.ts), and never waits for the command:
  * before the first read ends it says `swPending`; 503 when no read succeeded.
+ * Without `sw.py` in the folder the list is empty.
  * Sourced by core/run-data-join.ts (path-guarded, tolerant JSONL parse).
  */
 
@@ -33,7 +34,7 @@ import {
   readRunData,
   type RunDataBundle,
 } from "../../core/run-data-join.js";
-import { isSwProject, readSwSnapshot } from "../../core/sw-board.js";
+import { isSwProject, readSwSnapshot, SW_MISSING_REASON } from "../../core/sw-board.js";
 import { swRunBundle } from "../../core/sw-runs.js";
 import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
@@ -83,8 +84,8 @@ export function createRunsRouter(deps: RunsRouterDeps): Hono {
     if (!r.sw) return c.json({ status: "ok", ...read(r) });
     const { status, error } = readSwSnapshot(r, deps.swReader ?? getSharedSwStatusReader());
     if (status) return c.json({ status: "ok", ...swRunBundle(status) });
-    if (error) return c.json({ error: "sw_status_unavailable", reason: error }, 503);
-    return c.json({ status: "ok", ...read(r), swPending: true });
+    if (error && error !== SW_MISSING_REASON) return c.json({ error: "sw_status_unavailable", reason: error }, 503);
+    return c.json({ status: "ok", ...read(r), swPending: !error });
   });
 
   app.get("/api/external/projects/:projectId/runs/:runId", (c) => {
