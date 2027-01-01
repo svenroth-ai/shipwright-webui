@@ -23,9 +23,16 @@ function testsOf(evidence: Record<string, unknown>): RunTests | null {
   return { passed, total: passed + failed, skipped: null };
 }
 
-/** Green only for a verified result whose counts show that tests ran and none failed. */
-const testGate = ({ result, passed, failed }: Record<string, unknown>): GateState =>
-  result === "verified" && typeof passed === "number" && passed > 0 && failed === 0 ? "pass" : "unknown";
+/**
+ * Red for a failed result or a counted failure; green only for a verified one whose
+ * counts show that tests ran and none failed; unknown otherwise.
+ */
+function testGate({ result, passed, failed }: Record<string, unknown>): GateState {
+  if (result === "failed") return "fail";
+  if (result !== "verified" || typeof passed !== "number" || typeof failed !== "number") return "unknown";
+  if (failed > 0) return "fail";
+  return passed > 0 ? "pass" : "unknown";
+}
 
 /** The requirement of each `FR-xx.yy/ACn` or bare `FR-xx.yy` identifier, once. */
 function requirements(impact: unknown): string[] {

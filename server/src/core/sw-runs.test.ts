@@ -61,13 +61,17 @@ describe("swRunBundle", () => {
 
   // @covers FR-01.60
   it.each([
-    ["a failed result", { result: "failed", passed: 1, failed: 2 }],
-    ["no test ran", { result: "verified", passed: 0, failed: 0 }],
-    ["something failed", { result: "verified", passed: 3, failed: 1 }],
-    ["no counts", { result: "verified" }],
-  ])("leaves the Tests lamp unknown: %s", (_name, evidence) => {
+    ["a failed result", "fail", { result: "failed", passed: 1, failed: 2 }],
+    ["a failed result without counts", "fail", { result: "failed" }],
+    ["a counted failure", "fail", { result: "verified", passed: 3, failed: 1 }],
+    ["verified, tests ran", "pass", { result: "verified", passed: 3, failed: 0 }],
+    ["verified, no test ran", "unknown", { result: "verified", passed: 0, failed: 0 }],
+    ["verified, no counts", "unknown", { result: "verified" }],
+    ["an unrecognised result", "unknown", { result: "other", passed: 3, failed: 0 }],
+    ["no result", "unknown", { passed: 3, failed: 0 }],
+  ])("sets the Tests lamp: %s is %s", (_name, lamp, evidence) => {
     const [run] = bundle(change("c", { evidence })).runs;
-    expect(run.gates?.test).toBe("unknown");
+    expect(run.gates?.test).toBe(lamp);
   });
 
   // @covers FR-01.60
