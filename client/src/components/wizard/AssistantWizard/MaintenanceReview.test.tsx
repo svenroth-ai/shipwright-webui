@@ -61,3 +61,13 @@ it("puts the explicitly chosen recommendation before the other findings in a pre
   fireEvent.click(screen.getByText("Other findings (1)"));
   expect(screen.getByText(other.title)).toBeVisible();
 });
+
+it("keeps brief recommendations visible and preserves the full text of longer explanations", () => {
+  const long = "Explain how to keep the original keyboard behavior when adjusting the interaction. ".repeat(4);
+  const extended = {...finding, id: "F2", title: "Review interaction", recommendation: long};
+  render(<MaintenanceReviewPanel state={state} review={{...review, findings: [finding, extended]}} busy={false} saved={false} onSelect={vi.fn()}/>);
+  expect(screen.getByText(finding.recommendation)).toBeVisible();
+  expect(screen.getByText(long.trim())).not.toBeVisible();
+  fireEvent.click(screen.getByText("Recommendation and sources (1)"));
+  expect(screen.getByText(long.trim())).toBeVisible();
+});

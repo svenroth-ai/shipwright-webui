@@ -160,7 +160,7 @@ it("opens the improvement conversation for an existing assistant without learnin
   const { unmount } = render(<QueryClientProvider client={cache}><LearningSkillButton skill="briefs" id="planner" lines={[]} disabled={false} onActivated={vi.fn()} /></QueryClientProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Improve current skill" })); fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
   expect(await screen.findByLabelText("Message Claude")).toBeVisible();
-  expect(screen.getByText("Attach a skill reference")).toBeVisible();
+  expect(screen.getByText("Attach a single reference file")).toBeVisible();
   unmount(); cache.clear();
 });
 
@@ -224,8 +224,8 @@ it("explicitly attaches a named local reference without sending the unsent goal"
   const { cache, unmount } = mount(); await openCreator();
   const message = "Recherchiere aktuelle UX-Best-Practices und ergänze die Referenzdatei";
   const field = await screen.findByLabelText("Message Claude"); fireEvent.change(field, { target: { value: message } });
-  fireEvent.click(screen.getByText("Attach a skill reference"));
-  fireEvent.change(screen.getByLabelText(/Include a skill reference/), { target: { value: "briefs/references/style.md" } });
+  fireEvent.click(screen.getByText("Attach a single reference file"));
+  fireEvent.change(screen.getByLabelText(/Reference file from a skill/), { target: { value: "briefs/references/style.md" } });
   fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
   await waitFor(() => expect(field).toHaveValue(message + "\n\nUse the attached reference style.md (reference.json)."));
   expect(sent).toHaveLength(0); expect(staged).toEqual([{ action: "attach", revision: 0, workspaceId: workspace.id, reference: "briefs/references/style.md" }]);
