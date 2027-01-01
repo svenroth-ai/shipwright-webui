@@ -4,7 +4,7 @@
  * the entry and leaves an audit record, so it asks first; the confirm
  * button is disabled while the request is in flight (double click = one).
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const BTN =
   "rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px] hover:bg-[var(--color-muted-bg,#ede8e1)] disabled:opacity-50";
@@ -16,6 +16,8 @@ export function DecisionRejectControl({
   onReject,
   sharedButtons = false,
   learning = false,
+  confirming,
+  setConfirming,
 }: {
   rowKey: string;
   /** An action on this row is running. */
@@ -25,8 +27,10 @@ export function DecisionRejectControl({
   onReject: (reason: string) => void;
   sharedButtons?: boolean;
   learning?: boolean;
+  confirming: boolean;
+  setConfirming: (value: boolean) => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [reason, setReason] = useState("");
   const Reason = learning ? "textarea" : "input";
   const buttonClass = sharedButtons ? "btn-outline btn-row-level" : BTN;
@@ -37,6 +41,7 @@ export function DecisionRejectControl({
         type="button"
         data-testid={`org-decisions-proposed-reject-${rowKey}`}
         disabled={pending || locked}
+        ref={trigger}
         onClick={() => setConfirming(true)}
         className={buttonClass}
       >
@@ -51,10 +56,12 @@ export function DecisionRejectControl({
       className="col-span-full flex w-full flex-col gap-1.5"
       data-testid={`org-decisions-proposed-reject-confirm-${rowKey}`}
     >
+      {learning && <strong>Reject this learning?</strong>}
       <label className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
         Reason for rejection (optional)
         <span className="mt-1 block font-normal">Assistants can read the reason. Use your own words.</span>
         <Reason
+          autoFocus={learning}
           maxLength={600}
           value={reason}
           disabled={pending || locked}
@@ -69,11 +76,15 @@ export function DecisionRejectControl({
           data-testid={`org-decisions-proposed-reject-confirm-btn-${rowKey}`}
           disabled={pending || locked}
           onClick={() => onReject(reason)}
-          className={buttonClass}
+          className={learning ? buttonClass + " btn-outline--danger" : buttonClass}
         >
-          {pending ? "Rejecting…" : "Confirm reject"}
+          {pending ? "Rejecting…" : learning ? "Reject learning" : "Confirm reject"}
         </button>
-        <button type="button" disabled={pending} onClick={() => setConfirming(false)} className={buttonClass}>
+        <button type="button" disabled={pending} onClick={() => {
+          if (learning) setReason("");
+          setConfirming(false);
+          if (learning) requestAnimationFrame(() => trigger.current?.focus());
+        }} className={buttonClass}>
           Cancel
         </button>
       </div>

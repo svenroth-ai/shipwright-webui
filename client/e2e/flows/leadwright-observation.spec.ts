@@ -73,6 +73,7 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   await expect(sources.getByText("0", { exact: true })).toBeVisible();
 
   await page.getByRole("radio", {name:"Settings",exact:true}).click();
+  await page.getByTestId("settings-nav-budget").or(page.getByTestId("nav-row-budget")).click();
   await page.getByTestId("assistant-edit-budget").click();
   const edit = page.getByTestId("assistant-edit-dialog-budget");
   await edit.getByTestId("assistant-wizard-budget").fill("15");
@@ -121,7 +122,10 @@ for (const width of [390, 820, 1180, 1440]) {
       const opener = page.getByTestId("inbox-assistant-item-title-assignment");
       await expect(opener).toBeVisible();
       await page.getByRole("radio", { name: "Settings", exact: true }).click();
+      await page.getByTestId("settings-nav-communication").or(page.getByTestId("nav-row-communication")).click();
       await expect(page.getByText("Can contact: Marketing Assistant")).toBeVisible();
+      if (width === 390) await page.getByRole("button", { name: "Back to Assistant settings" }).click();
+      await page.getByTestId("settings-nav-skill").or(page.getByTestId("nav-row-skill")).click();
       await expect(page.getByText("Confirmed intent")).toBeVisible();
       await page.getByRole("radio", { name: "Overview", exact: true }).click();
       await page.evaluate(() => document.fonts.ready);
@@ -278,6 +282,7 @@ for (const width of [390, 820, 1180, 1440]) {
       expect(access.enabled).toBe(false);
       await scope.getByText("Cancel").click();
       await page.getByRole("radio", { name: "Settings", exact: true }).click();
+      await page.getByTestId("settings-nav-communication").or(page.getByTestId("nav-row-communication")).click();
       await messages.getByText("Manage communication").click();
       await messages.getByLabel("Allow messages").check();
       await messages.getByLabel("Marketing Assistant").check();

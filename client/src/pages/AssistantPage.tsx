@@ -18,7 +18,7 @@
  * sideways a waiting item's details open beside it, as in the Inbox.
  */
 
-import { Activity, ArrowRight, BookOpen, CircleDot, History, MessagesSquare, Sparkles } from "lucide-react";
+import { Activity, ArrowRight, BookOpen, CircleDot, History, MessagesSquare } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -167,11 +167,13 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
       <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} onActivity={() => {focusAfterTab.current=true;setTab("overview");}} />
     </div>
     <div hidden={tab !== "learning"} className="assistant-profile-section studio-panel studio-learning">
-      <OrgDecisionsProposedModal open={tab === "learning"} onOpenChange={()=>{}} learningOnly assistantId={view.id} inline preferredKind={params.get("review")==="plugin"?"plugin":params.get("review")==="learning"?"learning":undefined} />
+      <OrgDecisionsProposedModal open={tab === "learning"} onOpenChange={()=>{}} learningOnly assistantId={view.id} inline hideEmpty={!learnings.isError && !!learnings.data?.lines.length} preferredKind={params.get("review")==="plugin"?"plugin":params.get("review")==="learning"?"learning":undefined} />
       <div className="studio-overview-grid">
         <Sheet title="Confirmed learnings" testId="assistant-confirmed-learning-summary" bare studio>
           <details ref={confirmedDetail} className="assistant-confirmed-detail">
-            <summary className="assistant-summary-row"><ProfileRowContent icon={Sparkles} title={view.bundledObserver ? "Create skill from learnings" : "Improve the skill"} description={learnings.isError ? "Confirmed learnings could not be loaded" : learnings.isPending ? "Loading confirmed learnings…" : confirmedLearnings ? confirmedLearnings + (confirmedLearnings === 1 ? " learning ready for review" : " learnings ready for review") : "Review confirmed learnings"} /></summary>
+            <summary className="assistant-summary-row"><ProfileRowContent icon={History} title="Rules and sources" description={learnings.isError ? "Confirmed learnings could not be loaded" : learnings.isPending ? "Loading confirmed learnings…" : confirmedLearnings ? (
+              <span className="assistant-skill-hint">{confirmedLearnings} confirmed · {view.bundledObserver ? "Create a skill" : "Improve your skill"}</span>
+            ) : "View learning history"} /></summary>
             <AssistantLearned id={view.id} showArchive={false} bundledObserver={view.bundledObserver} skill={view.bundledObserver ? undefined : view.skill} />
           </details>
           {!learnings.isError && <AssistantLearningArchive lines={learnings.data?.lines.filter(line=>!!line.archivedBy) ?? []}/>}
