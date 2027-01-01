@@ -11,15 +11,17 @@ import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js
 import { swConfirmAction, swStopDecision } from "./sw-inbox.js";
 import { runSw, type SwStatus } from "./sw-status-reader.js";
 import { NO_CWD_LOOKUP } from "./sw-python.js";
+import { SW_CORE_QUESTION_GONE, SW_QUESTION_GONE, swStopIdOf } from "./sw-stop-id.js";
 
 export const SW_WRITE_TIMEOUT_MS = 180_000;
 export const SW_ANSWER_MAX_CHARS = 10_000;
 /** The record ID rule of `sw`; also keeps an id from being read as an option. */
 export const SW_CHANGE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 
-export type SwAnswerRequest =
+export type SwAnswerRequest = (
   | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
-  | { type: "answer"; decisionId: string; question: string; answer: string };
+  | { type: "answer"; decisionId: string; question: string; answer: string }
+) & { stopId?: string };
 
 export interface SwCommand {
   args: string[];
@@ -30,13 +32,15 @@ const str = (v: unknown): v is string => typeof v === "string" && v.trim().lengt
 
 export function parseSwAnswerRequest(body: unknown): SwAnswerRequest | null {
   const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
-  if (!str(b.decisionId)) return null;
+  const stop = swStopIdOf(b.stopId);
+  if (!str(b.decisionId) || stop === null) return null;
+  const on = stop ? { stopId: stop } : {};
   if (b.type === "confirm" && str(b.digest) && str(b.shown)) {
     const fingerprint = str(b.fingerprint) ? { fingerprint: b.fingerprint } : {};
-    return { type: "confirm", decisionId: b.decisionId, digest: b.digest, shown: b.shown, ...fingerprint };
+    return { type: "confirm", decisionId: b.decisionId, digest: b.digest, shown: b.shown, ...fingerprint, ...on };
   }
   if (b.type === "answer" && str(b.question) && str(b.answer) && b.answer.length <= SW_ANSWER_MAX_CHARS) {
-    return { type: "answer", decisionId: b.decisionId, question: b.question, answer: b.answer.trim() };
+    return { type: "answer", decisionId: b.decisionId, question: b.question, answer: b.answer.trim(), ...on };
   }
   return null;
 }
@@ -51,8 +55,14 @@ export function swAnswerCommands(
   const card = (request.type === "confirm" ? change?.confirmation : change?.question) as Record<string, unknown> | null | undefined;
   const changed = { refused: "This question has changed since it was shown. Read it again before answering." };
   if (!card) return changed;
-  const resume: SwCommand = { args: ["-m", "sw", "resume", changeId] };
-  const decide = (record: object): SwCommand => ({ args: ["-m", "sw", "decide", changeId], input: JSON.stringify(record) });
+  // The identifier the browser sent, never the one of the status just read.
+  const { stopId } = request;
+  // The answer leaves the stop open, so its resume is still the one the owner acted on.
+  const resume: SwCommand = { args: ["-m", "sw", "resume", changeId, ...(stopId ? ["--stop-id", stopId] : [])] };
+  const decide = (record: object): SwCommand => ({
+    args: ["-m", "sw", "decide", changeId],
+    input: JSON.stringify(stopId ? { ...record, stop_id: stopId } : record),
+  });
   if (request.type === "confirm") {
     const offered = swConfirmAction(card);
     if (offered?.type !== "confirm") return changed;
@@ -91,6 +101,13 @@ export async function swChangeFolder(projectPath: string, changeId: string, spaw
 /** The decision is recorded and only `resume` failed: it must not be answered a second time. */
 export class SwResumeFailed extends Error {}
 
+/** `sw` refused the first write because another stop is open by now: nothing is recorded. */
+export class SwQuestionGone extends Error {
+  constructor() {
+    super(SW_QUESTION_GONE);
+  }
+}
+
 /** The first write did not finish: it may or may not be recorded. */
 export class SwOutcomeUnknown extends Error {}
 
@@ -116,7 +133,13 @@ export function createSwRunCommands(spawn: CliChildSpawnFn = defaultCliChildSpaw
           const decided = index === 0 && command.args[2] === "decide";
           reason += decided ? " It is not known what was recorded; check the change before answering again." : " It is not known whether it resumed.";
         }
-        if (index === 0) throw unfinished ? new SwOutcomeUnknown(reason) : new Error(reason);
+        const gone = !unfinished && reason === SW_CORE_QUESTION_GONE;
+        if (index === 0) {
+          if (gone) throw new SwQuestionGone();
+          throw unfinished ? new SwOutcomeUnknown(reason) : new Error(reason);
+        }
+        // No command to type: it would resume over whatever stands now.
+        if (gone) throw new SwResumeFailed(`The decision is recorded, but the change was not resumed. ${SW_QUESTION_GONE}`);
         throw new SwResumeFailed(
           `The decision is recorded, but resuming the change failed: ${reason}\nResume it with: python -m sw resume ${changeId}`,
         );

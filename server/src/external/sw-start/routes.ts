@@ -27,9 +27,10 @@ import { parseSwStartRequest, startSwChange, swChangeId, swStartPreview, SwRunFa
 import { getSharedSwStatusReader } from "../../core/sw-status-reader.js";
 import { getSharedSwChangeReader } from "../../core/sw-change-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
+import { swStopIdOf } from "../../core/sw-stop-id.js";
 import { checkClaimHolderGate } from "../launch/claim-holder-gate.js";
 import { registerSwCampaignStart, type SwCampaignStartDeps } from "./campaign-start.js";
-import { createSwContinue, swBusy, swBusyKey, swReasonOf, type SwContinueDeps } from "./continue-change.js";
+import { createSwContinue, swBusy, swBusyKey, swReasonOf, type SwContinued, type SwContinueDeps } from "./continue-change.js";
 
 export interface SwStartRouterDeps extends SwContinueDeps, Pick<SwCampaignStartDeps, "campaigns" | "settings"> {
   operatorGuard?: MiddlewareHandler;
@@ -154,9 +155,13 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     const found = named(c);
     if ("refused" in found) return found.refused;
     const { project, changeId } = found;
-    // The Inbox names the stop it showed; the task page sends no body.
-    const body = (await c.req.json().catch(() => null)) as { question?: unknown } | null;
+    // The Inbox names the stop it showed; page and card send its identifier only, and no body without one.
+    const body = (await c.req.json().catch(() => null)) as { question?: unknown; stopId?: unknown } | null;
     const question = typeof body?.question === "string" ? body.question : undefined;
+    const stopId = swStopIdOf(body?.stopId);
+    if (stopId === null) return c.json({ error: "The stop identifier is not valid." }, 400);
+    const refused = ({ error, outcomeUnknown, stale }: SwContinued) =>
+      c.json({ error, ...(outcomeUnknown ? { outcomeUnknown } : {}), ...(stale ? { stale } : {}) }, 409);
 
     const key = swBusyKey(project.path, changeId);
     if (running.has(key)) return c.json({ error: "This change is already being continued or stopped." }, 409);
@@ -171,13 +176,17 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
       }
       if (now) {
         later = true;
-        void continueLater(project, changeId, question).finally(() => running.delete(key));
-        return c.json({ changeId });
+        let beforeRun = (): void => undefined;
+        const written = new Promise<void>((resolve) => (beforeRun = resolve));
+        const done = continueLater(project, changeId, { question, stopId, beforeRun }).finally(() => running.delete(key));
+        // With an identifier `sw` may refuse the resume: the answer waits for that one command, not for the run.
+        const early = stopId ? await Promise.race([written, done]) : undefined;
+        return early?.error ? refused(early) : c.json({ changeId });
       }
       // A new attempt: what the last one said is over.
       forgetFailure(project.id, changeId);
-      const { error, outcomeUnknown } = await continueChange(project, changeId, { question });
-      return error ? c.json({ error, ...(outcomeUnknown ? { outcomeUnknown } : {}) }, 409) : c.json({ changeId });
+      const done = await continueChange(project, changeId, { question, stopId });
+      return done.error ? refused(done) : c.json({ changeId });
     } finally {
       if (!later) running.delete(key);
     }

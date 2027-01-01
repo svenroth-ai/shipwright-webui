@@ -8,6 +8,7 @@ import { Terminal as TerminalIcon } from "lucide-react";
 
 import { detailKey } from "../../../hooks/useExternalTasks";
 import { contextKey } from "../../../hooks/useMissionContext";
+import { swStopId } from "../../../lib/swBoard";
 import { continueSwChange } from "../../../lib/swStart";
 import type { ResumeCTAProps } from "./ResumeCTA";
 
@@ -21,7 +22,7 @@ export function SwResumeCTA({ task, onError, iconOnly = false, className }: Resu
     onError(null);
     setBusy(true);
     try {
-      await continueSwChange(task.projectId, change);
+      await continueSwChange(task.projectId, change, swStopId(task));
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     } finally {

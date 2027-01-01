@@ -14,10 +14,14 @@ import { isSwProject, readSwSnapshot, type SwProject } from "./sw-board.js";
 import type { SwChange, SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
 
 /** What the operator may do with an entry: only what `sw` can record, with the values that were shown. */
-export type SwInboxAction =
+export type SwInboxAction = (
   | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
   | { type: "answer"; decisionId: string; question: string }
-  | { type: "resume"; question: string };
+  | { type: "resume"; question: string }
+) & {
+  /** The stop of the status this was drawn from (core/sw-stop-id.ts); absent without one. */
+  stopId?: string;
+};
 
 export interface SwInboxEntry {
   kind: "sw_question";
@@ -75,6 +79,12 @@ export function swStopResume(card: Record<string, unknown>): Extract<SwInboxActi
   return card.answer_kind === "resume" && !text(card.unavailable) && question ? { type: "resume", question } : null;
 }
 
+/** The action with the identifier of the change's stop, as the status it came from names it. */
+function onStop(action: SwInboxAction, change: unknown): SwInboxAction {
+  const stopId = text(obj(change)?.stop_id);
+  return stopId ? { ...action, stopId } : action;
+}
+
 /** The row of a stopped change. `decision` answers it with a decision; every other kind says why it waits. */
 function stopEntry(projectId: string, changeId: string, card: Record<string, unknown>): SwInboxEntry | null {
   if (swIsResuming(projectId, changeId)) return null;
@@ -123,7 +133,7 @@ export function swProjectQuestions(
     };
     const asked = obj((change as { question?: unknown }).question);
     const stopped = asked && stopEntry(projectId, change.id, asked);
-    if (stopped) out.push(stopped);
+    if (stopped) out.push(stopped.action ? { ...stopped, action: onStop(stopped.action, change) } : stopped);
     const card = obj((change as { confirmation?: unknown }).confirmation);
     if (!card) {
       addNote();
@@ -139,7 +149,7 @@ export function swProjectQuestions(
     ]);
     const action = swConfirmAction(card);
     const row = entry(projectId, `change:${change.id}`, change.id, question ?? `${change.id}: confirmation needed`, body);
-    out.push(action ? { ...row, action } : row);
+    out.push(action ? { ...row, action: onStop(action, change) } : row);
     addNote();
   }
   const findings = snapshot.status?.open_findings;

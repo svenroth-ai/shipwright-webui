@@ -29,6 +29,11 @@ export function swResumable(task: ExternalTask): boolean {
   return (task as ExternalTask & { swResume?: boolean }).swResume === true;
 }
 
+/** The stop this card or page was drawn from (`swStopId`), which its "Resume" sends back. */
+export function swStopId(task: ExternalTask): string | undefined {
+  return (task as ExternalTask & { swStopId?: string }).swStopId;
+}
+
 /** A run works on the change, so "Stop run" is offered (`swStop`, its card and task page). */
 export function swStoppable(task: ExternalTask): boolean {
   return (task as ExternalTask & { swStop?: boolean }).swStop === true;

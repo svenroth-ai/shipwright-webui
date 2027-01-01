@@ -70,8 +70,9 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
   const failure = recordedOnly && !sameQuestion ? null : lingering;
   const failed = { confirm: "Couldn't approve — ", answer: "Couldn't send your answer — ", resume: "" }[failure?.sent.type ?? "answer"];
   // A reply that may have run is not known to have failed.
-  // The words of a refused or failed resume stand alone, as on the task page.
-  const prefix = recordedOnly || failure === null || failure.sent.type === "resume" ? "" : swErrorMayHaveRun(failure.error) ? "No confirmation received — " : failed;
+  // The words of a refused or failed resume stand alone, as on the task page; so does "no longer the open one".
+  const stale = failure !== null && failure.error instanceof SwAnswerError && failure.error.stale;
+  const prefix = recordedOnly || stale || failure === null || failure.sent.type === "resume" ? "" : swErrorMayHaveRun(failure.error) ? "No confirmation received — " : failed;
   return {
     pending: decide.pending,
     held: decide.held && !decide.pending,
