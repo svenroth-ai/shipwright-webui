@@ -23,17 +23,20 @@ export function submitted(id: string): {text: string; clientId: string; assistan
 export function rememberSubmitted(id: string, text: string, clientId: string, assistantOptions?:AssistantOptions,images?:string[]) {
   try {
     sessionStorage.setItem(submittedKey(id), JSON.stringify({text,clientId,assistantOptions,images}));
-    if(assistantOptions) sessionStorage.setItem(optionKey(id),JSON.stringify(assistantOptions));
   } catch { /* keep the current input */ }
 }
 export function forgetSubmitted(id: string) {
   try { sessionStorage.removeItem(submittedKey(id)); } catch { /* current input is still available */ }
 }
 export function optionKey(id:string) { return "assistant-chat-options:" + id; }
-export function savedOptions(id:string):AssistantOptions | undefined {
+export function savedOptions(id:string):Partial<AssistantOptions> | undefined {
   try {
     const value=JSON.parse(sessionStorage.getItem(optionKey(id)) ?? "null");
-    if(value && typeof value.model==="string" && (value.mode==="dontAsk"||isChatMode(value.mode))) return value;
+    if (value && typeof value === "object") {
+      const model = typeof value.model === "string" ? value.model : undefined;
+      const mode = value.mode === "dontAsk" || isChatMode(value.mode) ? value.mode : undefined;
+      if (model || mode) return { ...(model ? { model } : {}), ...(mode ? { mode } : {}) };
+    }
   } catch { /* defaults come from current assistant policy */ }
   return undefined;
 }

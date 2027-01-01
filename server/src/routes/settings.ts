@@ -69,6 +69,10 @@ export function createSettingsRoutes(
     if ("taskView" in body && body.taskView !== "terminal" && body.taskView !== "chat") {
       return c.json({ error: "invalid_task_view", detail: 'taskView must be "terminal" or "chat".' }, 400);
     }
+    if ("defaultLearningModel" in body && (typeof body.defaultLearningModel !== "string" ||
+        (body.defaultLearningModel !== "" && !/^[a-zA-Z0-9][a-zA-Z0-9._\[\]-]{0,99}$/.test(body.defaultLearningModel)))) {
+      return c.json({ error: "invalid_learning_model", detail: "Choose a valid learning model or use the assistant's model." }, 400);
+    }
     if ("chatDefaultMode" in body && !CHAT_DEFAULT_MODES.includes(body.chatDefaultMode)) {
       return c.json({ error: "invalid_chat_default_mode", detail: 'chatDefaultMode must be "default", "acceptEdits", "auto" or "plan".' }, 400);
     }

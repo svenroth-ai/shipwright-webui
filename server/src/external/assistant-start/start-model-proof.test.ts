@@ -292,3 +292,20 @@ describe("capped assistant terminal admission", () => {
     expect(h.ready).toBe(false);
   });
 });
+
+it.each([
+  { purpose: "assistant", model: "claude-haiku-5-5" },
+  { purpose: "learning", model: "claude-haiku-5-5" },
+])("rejects a priced but wrong model/purpose before starting a work task", async ({ purpose, model }) => {
+  const record = makeAssistant(ASSISTANT, { budget: { ...budget, learning_model: "claude-haiku-5-5" } });
+  const h = harness(fx, {
+    state: { ok: true, state: { schemaVersion: 1, assistants: { [ASSISTANT]: record as never } } },
+    contract: { kind: "ok", reply: { ok: true, contractVersion: 2, assistantModelsVersion: 1,
+      pricedModels: ["claude-sonnet-5-5", "claude-haiku-5-5"] } } as never,
+    reply: { kind: "ok", reply: specReply(fx, { modelPurpose: purpose, model }) as never },
+  });
+  const result = await h.post(daemon);
+  expect(result.status).toBe(409);
+  expect(await result.json()).toEqual({ error: "assistant_model_unverified" });
+  expect(h.spawn).not.toHaveBeenCalled();
+});

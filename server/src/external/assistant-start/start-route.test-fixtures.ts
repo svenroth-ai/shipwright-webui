@@ -24,7 +24,7 @@ export const TOKEN = "T".repeat(43);
 export const URL = `/api/external/tasks/${TASK_ID}/start-in-terminal`;
 export const BROWSER = { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: "http://localhost:5173", "user-agent": "test" };
 
-export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; readState?: () => LeadwrightStateResult; reply?: LeadwrightCliOutcome; trusted?: boolean; transcript?: boolean; claimAfter?: string; ptyLive?: boolean | string; ptyAppearsDuringSave?: boolean | string; policyEnv?: Record<string, string>; viteDev?: boolean; beforeLock?: (row: ExternalTask) => void; spawnThrows?: Error; preflight?: () => Promise<void>; modelProof?: { waitMs: number; terminalText?: string; echo?: (data: string) => string; spawn: (opts: PtySpawnOpts) => void; writeError?: string; replaceOnWrite?: boolean } } = {}) {
+export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; state?: LeadwrightStateResult; readState?: () => LeadwrightStateResult; reply?: LeadwrightCliOutcome; contract?: LeadwrightCliOutcome; trusted?: boolean; transcript?: boolean; claimAfter?: string; ptyLive?: boolean | string; ptyAppearsDuringSave?: boolean | string; policyEnv?: Record<string, string>; viteDev?: boolean; beforeLock?: (row: ExternalTask) => void; spawnThrows?: Error; preflight?: () => Promise<void>; modelProof?: { waitMs: number; terminalText?: string; echo?: (data: string) => string; spawn: (opts: PtySpawnOpts) => void; writeError?: string; replaceOnWrite?: boolean } } = {}) {
   let row: ExternalTask = { taskId: TASK_ID, sessionUuid: SESSION_UUID, title: "Weekly plan", state: "draft", claimedBy: ASSISTANT, ...over.task } as ExternalTask;
   let refreshes = 0;
   let ptyLive = over.ptyLive;
@@ -65,7 +65,7 @@ export function harness(fx: LeadsFixture, over: { task?: Partial<ExternalTask>; 
   const cfg = path.join(fx.leadsRoot, "daemon-config.json");
   const configDeps = { existsSync: (p: string) => path.resolve(p) === path.resolve(cfg), readFileSync: () => JSON.stringify({ leadsRoot: fx.leadsRoot, sdkSessionsPath: fx.sdkSessionsPath }) };
   const runCli = vi.fn(async () => over.reply ?? ({ kind: "ok", reply: specReply(fx) } as LeadwrightCliOutcome));
-  const checkContract = vi.fn(async () => ({ kind: "ok", reply: { contractVersion: 2, ok: true } }) as LeadwrightCliOutcome);
+  const checkContract = vi.fn(async () => over.contract ?? ({ kind: "ok", reply: { contractVersion: 2, ok: true } }) as LeadwrightCliOutcome);
   const verifyToken = vi.fn((presented: string): DaemonTokenCheck => (presented === TOKEN ? { ok: true } : { ok: false, reason: "token_mismatch", message: "no" }));
   const policy = resolveTrustedOrigins(over.policyEnv ?? {}, vi.fn(() => "100.64.0.1\n"), { viteDev: over.viteDev === true });
   const auth = createStartAuth({ verifyToken, browserGuards: [orgWriteGuard, createOperatorRouteGuard({ policy, audit: () => {} })] });

@@ -66,6 +66,7 @@ export interface AssistantPageView {
   /** USD per rolling 7 days; null: no limit set. */
   budgetUsd: number | null;
   budgetModel?: string;
+  learningModel?: string;
   /** The newest approved or rejected outputs, newest first, at most 100 (the page shows 5, More these). */
   finished: AssistantOutputView[];
   /** How many approved or rejected outputs there are in all; above 100 the list is the newest 100 (WU 14D). */

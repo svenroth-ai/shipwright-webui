@@ -53,7 +53,7 @@
 
 import path from "node:path";
 
-import { BUDGET_MODELS } from "../external/assistant-start/model-proof.js";
+
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { every } from "hono/combine";
@@ -162,8 +162,14 @@ function buildChange(group: AssistantEditGroup, change: Record<string, unknown>,
       if (usd !== null && (typeof usd !== "number" || !Number.isFinite(usd) || usd < 0 || usd > 1e9)) return bad("invalid_budget");
       const budget = isObject(record.budget) ? record.budget : NEW_BUDGET;
       const model = change.launchModel;
-      if (model !== undefined && (typeof model !== "string" || !(BUDGET_MODELS as readonly string[]).includes(model))) return bad("invalid_budget");
-      return { ok: true, change: { budget: { ...budget, usd, ...(model === undefined ? {} : { launch_model: model }) } } };
+      const learning = change.learningModel;
+      const exact = (value: unknown): value is string => typeof value === "string" && value.length <= 100 && /^claude-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+      if (model !== undefined && model !== null && !exact(model)) return bad("invalid_budget");
+      if (learning !== undefined && learning !== "inherit" && learning !== "assistant" && !exact(learning)) return bad("invalid_budget");
+      const next = { ...budget, usd, ...(model === undefined || model === null ? {} : { launch_model: model }),
+        ...(learning === undefined ? {} : { learning_model: learning }) };
+      if (model === null) delete (next as Record<string, unknown>).launch_model;
+      return { ok: true, change: { budget: next } };
     }
     case "status":
       return (STATUSES as readonly unknown[]).includes(change.status) ? { ok: true, change: { status: change.status } } : bad("invalid_status");
@@ -198,6 +204,7 @@ export function settingsSnapshot(record: unknown): AssistantSettingsSnapshot | n
     writeRoots: strings(record.writeRoots),
     budgetUsd: typeof usd === "number" && Number.isFinite(usd) ? usd : null,
     ...(typeof budget.launch_model === "string" ? { budgetModel: budget.launch_model } : {}),
+    ...(typeof budget.learning_model === "string" ? { learningModel: budget.learning_model } : {}),
   };
 }
 

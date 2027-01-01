@@ -10,6 +10,8 @@ export interface GlobalSettings {
   phaseToStatusMapping?: Record<string, string>;
   /** Iterate 14.8.2 — concrete model id used as the default for new tasks. */
   defaultModel?: string;
+  /** Empty or absent: use each assistant's own model for learning. */
+  defaultLearningModel?: string;
   /** Iterate 14.8.2 — permission mode used as the default for new tasks. */
   defaultMode?: string;
   /**

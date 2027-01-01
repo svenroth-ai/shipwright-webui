@@ -15,6 +15,7 @@ export interface LaunchBudget {
   pause_at?: number;
   hard_stop_at?: number;
   launch_model?: string;
+  learning_model?: string;
 }
 
 export interface ModelProof {
@@ -30,17 +31,17 @@ export function launchBudgetOf(assistant: unknown): LaunchBudget {
 }
 
 export function sameLaunchBudget(a: LaunchBudget, b: LaunchBudget): boolean {
-  return (a.usd ?? null) === (b.usd ?? null) &&
+  return (a.usd ?? null) === (b.usd ?? null) && a.learning_model === b.learning_model && a.launch_model === b.launch_model &&
     (a.usd == null || (a.pause_at ?? 0.85) === (b.pause_at ?? 0.85) &&
-      (a.hard_stop_at ?? 0.95) === (b.hard_stop_at ?? 0.95) && a.launch_model === b.launch_model);
+      (a.hard_stop_at ?? 0.95) === (b.hard_stop_at ?? 0.95));
 }
 
-export function checkModelProof(value: unknown, expected: { budget: LaunchBudget; sessionId: string; mode: Mode; now: number; stage: unknown; promptSha256: string | null }): ModelProof | null {
+export function checkModelProof(value: unknown, expected: { budget: LaunchBudget; sessionId: string; mode: Mode; now: number; stage: unknown; promptSha256: string | null; resolvedModel?: string; pricedModels?: readonly string[] }): ModelProof | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
   const { version, model, sessionId, mode, issuedAt, usd, pauseAt, hardStopAt, priceAsOf, stage } = value as Record<string, unknown>;
   const { budget, promptSha256 } = expected;
   if ((value as Record<string, unknown>).promptSha256 !== promptSha256) return null;
-  if (version !== 1 || typeof model !== "string" || !(BUDGET_MODELS as readonly string[]).includes(model) || model !== budget.launch_model ||
+  if (version !== 1 || typeof model !== "string" || !(expected.pricedModels ?? BUDGET_MODELS).includes(model) || model !== (expected.resolvedModel ?? budget.launch_model) ||
       sessionId !== expected.sessionId || mode !== expected.mode || stage !== expected.stage || typeof issuedAt !== "number" || !Number.isSafeInteger(issuedAt) ||
       issuedAt > expected.now || expected.now - issuedAt > PROOF_TTL_MS || typeof budget.usd !== "number" || budget.usd <= 0 ||
       usd !== budget.usd || pauseAt !== (budget.pause_at ?? 0.85) || hardStopAt !== (budget.hard_stop_at ?? 0.95) ||

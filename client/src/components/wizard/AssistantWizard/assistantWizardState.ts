@@ -69,6 +69,7 @@ export interface AssistantWizardAnswers {
   writeRoots: string;
   budgetUsd: string;
   budgetModel: string;
+  learningModel?: string;
   sharedSkills?: SharedSkillRef[];
 }
 
@@ -103,6 +104,7 @@ export const INITIAL_STATE: AssistantWizardState = {
     writeRoots: "",
     budgetUsd: "",
     budgetModel: "",
+    learningModel: "inherit",
   },
 };
 
@@ -196,7 +198,7 @@ export function finishCheck(a: AssistantWizardAnswers, existingIds: readonly str
   if (![...pathLines(a.readRoots), ...pathLines(a.writeRoots)].every(isAbsolutePath)) return no("Every folder must be an absolute path.");
   const usd = budgetUsd(a.budgetUsd);
   if (a.budgetUsd.trim() !== "" && usd === null) return no("The weekly budget must be zero or greater, or empty for no cap.");
-  if (usd !== null && usd > 0 && !isBudgetModel(a.budgetModel)) return no("Choose the Claude model for a positive weekly budget.");
+  if (usd !== null && usd > 0 && !a.learningModel && !isBudgetModel(a.budgetModel)) return no("Choose the Claude model for a positive weekly budget.");
   return { ok: true, blocker: null };
 }
 
@@ -226,7 +228,8 @@ export function buildAssistantRecord(a: AssistantWizardAnswers): { id: string; r
     protectedReadRoots: a.protectedReadRoots.filter((root) => pathLines(a.readRoots).includes(root)),
     writeRoots: pathLines(a.writeRoots),
     budget: { window: "rolling-7d", usd: budgetUsd(a.budgetUsd), pause_at: 0.85, hard_stop_at: 0.95,
-      ...(isBudgetModel(a.budgetModel) ? { launch_model: a.budgetModel } : {}) },
+      ...(isBudgetModel(a.budgetModel) ? { launch_model: a.budgetModel } : {}),
+      ...(a.learningModel === undefined ? {} : { learning_model: a.learningModel }) },
     learnings_path: "learnings.md",
     max_concurrent_tasks: 1,
     model: "balanced",
@@ -256,11 +259,24 @@ export function deriveRows(a: AssistantWizardAnswers): FlightRow[] {
   ];
 }
 
-/** Mirrors the priced launch candidates in the WebUI server and Leadwright. */
-export const BUDGET_MODELS = ["claude-sonnet-5-5"] as const;
-export const isBudgetModel = (model: string) => (BUDGET_MODELS as readonly string[]).includes(model);
+/** Shape of a specific model ID; pricing comes from Leadwright’s catalogue. */
+export const isBudgetModel = (model: string) => model.length <= 100 && /^claude-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(model);
 
 /** A plain nonnegative decimal in dollars, or null (empty or not such a number). */
+export function modelBudgetBlocker(a: AssistantWizardAnswers, defaults: { defaultModel?: string; defaultLearningModel?: string } | undefined, pricedModels: readonly string[] | undefined): string | undefined {
+  const usd = budgetUsd(a.budgetUsd);
+  if (usd === null || usd <= 0) return undefined;
+  if (!pricedModels) return "Model pricing could not be verified. Check again before setting a positive budget.";
+  const assistant = a.budgetModel || defaults?.defaultModel;
+  const learning = a.learningModel === "inherit" ? defaults?.defaultLearningModel || assistant :
+    a.learningModel === "assistant" || a.learningModel === undefined ? assistant : a.learningModel;
+  const assistantValid = !!assistant && pricedModels.includes(assistant);
+  const learningValid = !!learning && pricedModels.includes(learning);
+  if (assistantValid && learningValid) return undefined;
+  const fields = !assistantValid && !learningValid ? "work and learning" : !assistantValid ? "work" : "learning";
+  return `Select a specific model version for ${fields} so Leadwright can check the cost before starting.`;
+}
+
 export function budgetUsd(text: string): number | null {
   const t = text.trim();
   if (!/^\d{1,9}(\.\d{1,2})?$/.test(t)) return null;

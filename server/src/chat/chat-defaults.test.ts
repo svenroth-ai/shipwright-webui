@@ -45,3 +45,12 @@ describe("interactive chat defaults", () => {
     again();
   });
 });
+
+
+it("keeps the backend's assistant preference over the global WebUI default", () => {
+  const policy = { models: ["claude-sonnet-5-6", "claude-haiku-5-5"], modes: ["dontAsk", "default"],
+    defaultModel: "claude-haiku-5-5", defaultMode: "dontAsk", assistantModelsVersion: 1 as const };
+  expect(assistantDefaults(policy, { model: "claude-sonnet-5-6", mode: "default" })).toMatchObject({
+    defaultModel: "claude-haiku-5-5", defaultMode: "default",
+  });
+});

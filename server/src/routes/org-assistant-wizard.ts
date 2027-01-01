@@ -75,6 +75,7 @@ import type { CreateAvailabilityView } from "../types/org-assistant-wizard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 import { projected, REASON_SLUG } from "./org-assistant-wizard-reply.js";
 import { daemonView, mountDaemonControl } from "./org-daemon-control.js";
+import { knownModels } from "../chat/chat-known-models.js";
 import { mountCommunication } from "./org-communication.js";
 import { mountOrgOnboarding } from "./org-onboarding.js";
 
@@ -205,6 +206,42 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
     const reason = String(leadwrightCliHttp(outcome).body.error);
     if (outcome.kind !== "not_configured") console.warn(`[assistant-wizard] leadwright contract check: ${reason}`);
     return answer({ availability: "absent", reason });
+  });
+
+  app.get("/api/org/assistants/model-catalogue", async (c) => {
+    const outcome = await checkContract(deps.leadwrightCheckoutRoot, cliOptions);
+    if (outcome.kind !== "ok") {
+      const response = leadwrightCliHttp(outcome);
+      return c.json(response.body, response.status);
+    }
+    const raw = outcome.reply;
+    if (raw.assistantModelsVersion !== 1 || !Array.isArray(raw.pricedModels) ||
+        !raw.pricedModels.every((id) => typeof id === "string" && /^claude-(?:sonnet|opus|haiku)-[0-9]+-[0-9]+$/.test(id) && id.length <= 100)) {
+      return c.json({ error: "assistant_models_unavailable" }, 503);
+    }
+    const pricedModels = [...new Set(raw.pricedModels)] as string[];
+    const discovered = knownModels().map((entry) => entry.model).filter((id) =>
+      /^claude-(?:sonnet|opus|haiku)-[0-9]+-[0-9]+$/.test(id) && id.length <= 100);
+    return c.json({ pricedModels, models: [...new Set([...pricedModels, ...discovered])] });
+  });
+
+  app.get("/api/org/assistants/model-options", deps.operatorGuard, async (c) => {
+    const assistantId = c.req.query("for") ?? "--new";
+    if (assistantId !== "--new" && !ASSISTANT_ID_RE.test(assistantId)) return c.json({ error: "invalid_assistant_id" }, 400);
+    const models = Object.fromEntries(knownModels().filter(({value, model}) =>
+      ["sonnet", "opus", "haiku"].includes(value) && /^claude-[a-z0-9-]+$/.test(model))
+      .map(({value, model}) => [value, model]));
+    const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, ["assistant", "chat"], {
+      ...operatorOptions, requiredCommandUsage: "assistant chat --stdin",
+      input: { chat: { action: "modelOptions", assistantId, ...(Object.keys(models).length ? { catalogue: models } : {}) } },
+    });
+    return projected(c, "assistant chat", outcome, (reply) => {
+      const view = reply.chat as Record<string, unknown> | undefined;
+      const valid = (value: unknown) => value === null || typeof value === "string" && /^[a-z0-9-]{1,100}$/.test(value);
+      if (!view || typeof view.legacy !== "boolean" || !valid(view.assistantModel) ||
+          !valid(view.learningModel) || !valid(view.assessmentModel)) return null;
+      return { legacy: view.legacy, assistantModel: view.assistantModel, learningModel: view.learningModel, assessmentModel: view.assessmentModel };
+    });
   });
 
   app.get("/api/org/assistants/wake-options", async (c) => {

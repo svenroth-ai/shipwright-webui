@@ -56,7 +56,7 @@ describe("buildAssistantRecord — the `state create` record (AS-13)", () => {
   it("roots are one absolute path per line; an empty budget is no cap", () => {
     const { record } = buildAssistantRecord({ ...READY, readRoots: "C:\\work\\a\n\n  /srv/b  \n", budgetUsd: "" });
     expect(record.readRoots).toEqual(["C:\\work\\a", "/srv/b"]);
-    expect(record.budget).toEqual({ window: "rolling-7d", usd: null, pause_at: 0.85, hard_stop_at: 0.95 });
+    expect(record.budget).toEqual({ window: "rolling-7d", usd: null, pause_at: 0.85, hard_stop_at: 0.95, learning_model: "inherit" });
   });
 });
 
@@ -102,12 +102,14 @@ describe("reducer", () => {
 describe("budgetUsd — an empty field is unlimited and zero stops starts", () => {
   // @covers FR-01.73
   it("preserves zero as a stop and rejects malformed and negative amounts", async () => {
-    const { budgetUsd } = await import("./assistantWizardState");
+    const { budgetUsd, modelBudgetBlocker } = await import("./assistantWizardState");
     expect(budgetUsd("25")).toBe(25);
     expect(budgetUsd("0")).toBe(0);
     expect(buildAssistantRecord({ ...READY, budgetUsd: "0.00" }).record).toMatchObject({ budget: { usd: 0 } });
     expect(finishCheck({ ...READY, budgetUsd: "0" }, [], undefined).ok).toBe(true);
-    expect(finishCheck({ ...READY, budgetUsd: "12" }, [], undefined).ok).toBe(false);
+    expect(modelBudgetBlocker({ ...READY, budgetUsd: "12" }, {}, ["claude-sonnet-5-5"])).toBeTruthy();
+    expect(modelBudgetBlocker({ ...READY, budgetUsd: "12" }, { defaultModel: "sonnet" }, ["claude-sonnet-5-5"])).toBeTruthy();
+    expect(modelBudgetBlocker({ ...READY, budgetUsd: "12" }, { defaultModel: "claude-sonnet-5-5" }, ["claude-sonnet-5-5"])).toBeUndefined();
     const priced = { ...READY, budgetUsd: "12", budgetModel: "claude-sonnet-5-5" };
     expect(finishCheck(priced, [], undefined).ok).toBe(true);
     expect(buildAssistantRecord(priced).record).toMatchObject({ budget: { usd: 12, launch_model: "claude-sonnet-5-5" } });

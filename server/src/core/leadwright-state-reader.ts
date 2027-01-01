@@ -88,6 +88,8 @@ export interface LeadwrightState {
   itemsInvalid?: string;
   watchedBy?: Record<string, LeadwrightWatch>;
   watchedByInvalid?: string;
+  /** Only the identity and learning flag of a daemon-created wake, for launch proof. */
+  wakeTaskModels?: Record<string, { assistant: string; learning: boolean }>;
   // Outside the validated slices: typed `unknown`, validate before use (doubt review).
   messages?: unknown;
   runtime?: unknown;
@@ -229,6 +231,18 @@ function validateParsed(parsed: unknown): LeadwrightStateResult {
   if ("outputs" in doc) Object.assign(slice, outputsSlice(getValidator(), doc.schemaVersion, doc.outputs));
   if ("items" in doc) Object.assign(slice, itemsSlice(getValidator(), doc.schemaVersion, doc.items)); // WU 10
   if ("watchedBy" in doc) Object.assign(slice, watchedBySlice(getValidator(), doc.schemaVersion, doc.watchedBy)); // WU 11
+  // Keep only the wake identity and purpose. Malformed or missing entries
+  // cannot authorize an opted-in wake; unrelated runtime content stays private.
+  const runtime = doc.runtime as { wakeTasks?: unknown } | undefined;
+  if (runtime && typeof runtime.wakeTasks === "object" && runtime.wakeTasks !== null && !Array.isArray(runtime.wakeTasks)) {
+    const entries = Object.entries(runtime.wakeTasks).flatMap(([id, raw]) => {
+      const wake = raw as { assistant?: unknown; learning?: unknown } | null;
+      return /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(id) && wake && typeof wake.assistant === "string" &&
+        /^[a-z0-9][a-z0-9-]*$/.test(wake.assistant) && (wake.learning === undefined || typeof wake.learning === "boolean")
+        ? [[id, { assistant: wake.assistant, learning: wake.learning === true }]] : [];
+    });
+    slice.wakeTaskModels = Object.fromEntries(entries);
+  }
   // Cached and shared by every caller: frozen so no caller can poison the cache (external code review).
   return { ok: true, state: deepFreeze(slice) as unknown as LeadwrightState };
 }

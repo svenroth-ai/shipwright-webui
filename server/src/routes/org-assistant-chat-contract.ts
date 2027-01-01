@@ -118,7 +118,7 @@ export function assistantOptionsReply(raw:unknown) {
       typeof raw.defaultModel!=="string" || !raw.models.includes(raw.defaultModel) || raw.defaultMode!=="dontAsk" ||
       !Array.isArray(raw.modes) || !raw.modes.includes("dontAsk") ||
       !raw.modes.every(m=>m==="dontAsk" || isChatMode(m))) return null;
-  return {models:raw.models,modes:raw.modes,defaultModel:raw.defaultModel,defaultMode:raw.defaultMode};
+  return {models:raw.models,modes:raw.modes,defaultModel:raw.defaultModel,defaultMode:raw.defaultMode,...(raw.assistantModelsVersion===1 ? {assistantModelsVersion:1 as const} : {})};
 }
 export function beginReply(raw: unknown): {conversation: ConversationSummary; turn: Turn; repeated: boolean; launch?: TurnLaunch} | null {
   if (!record(raw) || typeof raw.repeated !== "boolean") return null;
