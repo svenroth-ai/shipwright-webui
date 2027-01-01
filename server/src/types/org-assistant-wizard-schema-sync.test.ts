@@ -36,6 +36,8 @@ const TYPES = [
   "CreateAvailabilityView",
   "WakeOptionView",
   "WakeOptionsView",
+  "AssistantModelCatalogue",
+  "EffectiveAssistantModels",
   "IntentItemView",
   "IntentView",
   "SkillCheckView",

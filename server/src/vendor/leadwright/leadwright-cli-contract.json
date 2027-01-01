@@ -207,6 +207,16 @@
             "type": "number",
             "const": 1
           },
+          "assistantModelsVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "pricedModels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "assistantChatVersion": {
             "type": "number",
             "const": 1
@@ -255,6 +265,10 @@
               {
                 "type": "object",
                 "properties": {
+                  "assistantModelsVersion": {
+                    "type": "number",
+                    "const": 1
+                  },
                   "models": {
                     "type": "array",
                     "items": {
@@ -287,6 +301,46 @@
                   "modes",
                   "defaultModel",
                   "defaultMode"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "legacy": {
+                    "type": "boolean"
+                  },
+                  "assistantModel": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "learningModel": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "assessmentModel": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "pricedModels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "legacy",
+                  "assistantModel",
+                  "learningModel",
+                  "assessmentModel",
+                  "pricedModels"
                 ],
                 "additionalProperties": false
               },
@@ -8152,6 +8206,16 @@
           },
           "mcpConfigPath": {
             "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "modelPurpose": {
+            "type": "string",
+            "enum": [
+              "assistant",
+              "learning"
+            ]
           },
           "modelProof": {
             "type": "object",

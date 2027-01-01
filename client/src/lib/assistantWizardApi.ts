@@ -138,6 +138,34 @@ export async function fetchCreateAvailability(): Promise<CreateAvailabilityView>
   return json(await call(`${BASE}/create-availability`));
 }
 
+export interface AssistantModelCatalogue {
+  models: string[];
+  pricedModels: string[];
+}
+
+export interface EffectiveAssistantModels {
+  legacy: boolean;
+  assistantModel: string | null;
+  learningModel: string | null;
+  assessmentModel: string | null;
+}
+
+export async function fetchEffectiveAssistantModels(assistantId?: string): Promise<EffectiveAssistantModels> {
+  const data = await json<EffectiveAssistantModels>(await call(`${BASE}/model-options${assistantId ? `?for=${encodeURIComponent(assistantId)}` : ""}`));
+  const valid = (value: unknown) => value === null || typeof value === "string" && /^[a-z0-9-]{1,100}$/.test(value);
+  if (typeof data?.legacy !== "boolean" || !valid(data.assistantModel) || !valid(data.learningModel) || !valid(data.assessmentModel))
+    throw new Error("Effective assistant models unavailable");
+  return data;
+}
+
+export async function fetchAssistantModelCatalogue(): Promise<AssistantModelCatalogue> {
+  const data = await json<AssistantModelCatalogue>(await call(`${BASE}/model-catalogue`));
+  if (!Array.isArray(data?.models) || !Array.isArray(data?.pricedModels) ||
+      !data.models.every((id) => typeof id === "string") || !data.pricedModels.every((id) => data.models.includes(id)))
+    throw new Error("Model catalogue unavailable");
+  return data;
+}
+
 /** `forId`: an existing assistant's picker (`wake options <id>`, without its own output; WU 9B). */
 export async function fetchWakeOptions(forId?: string): Promise<WakeOptionsView> {
   return json(await call(`${BASE}/wake-options${forId ? `?for=${encodeURIComponent(forId)}` : ""}`));

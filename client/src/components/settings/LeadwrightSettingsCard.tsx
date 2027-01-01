@@ -5,6 +5,7 @@ import { ORG_CHART_QUERY_KEY } from "../../hooks/useOrgChart";
 import { useOrgChartPresence } from "../../hooks/useOrgChartPresence";
 import { setupAccessHelp, setupFindingText, useOrgOnboardingStatus } from "../../hooks/useOrgOnboardingStatus";
 import type { OnboardingView } from "../../lib/assistantWizardApi";
+import { LearningModelSettingRow } from "./LearningModelSettingRow";
 import { LeadwrightFolderAdditions } from "./LeadwrightFolderAdditions";
 import { settingsCardStyle } from "./settingsCardStyle";
 
@@ -62,6 +63,7 @@ export function LeadwrightSettingsCard({ active }: { active: boolean }) {
           </div>
         </>}
       </div>
+      {active && canAdd && !error && <div className="settings-surface"><LearningModelSettingRow /></div>}
       {active && canAdd && adding && <LeadwrightFolderAdditions />}
     </section>
   );

@@ -15,8 +15,12 @@ export function useSaveSettings() {
   return useMutation({
     mutationFn: (settings: Partial<GlobalSettings>) =>
       apiPut<GlobalSettings>('/settings', settings),
-    onSuccess: () => {
+    onSuccess: (_data, change) => {
       queryClient.invalidateQueries({ queryKey: ['settings'] });
+      if ("defaultModel" in change || "defaultLearningModel" in change) {
+        void queryClient.invalidateQueries({ queryKey: ["org", "assistants", "model-options"] });
+        void queryClient.invalidateQueries({ queryKey: ["assistant-chats", "options"] });
+      }
     },
   });
 }

@@ -9,19 +9,19 @@ import { useState } from "react";
 import { AssistantFormGroup } from "../../org/assistant/AssistantFormGroup";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useProjects } from "../../../hooks/useProjects";
+import { useAssistantModelCatalogue, useEffectiveAssistantModels } from "../../../hooks/useAssistantModelCatalogue";
+import { useSettings } from "../../../hooks/useSettings";
+import { modelLabel } from "../../../lib/chatModelNames";
+import { MenuField } from "../../common/MenuField";
 import { WrappedSelect } from "../../common/WrappedSelect";
 import { SegmentedControl } from "../../common/SegmentedControl";
 
 import { checkReadFolder, wizardErrorText, type WakeOptionsView } from "../../../lib/assistantWizardApi";
-import { BUDGET_MODELS, budgetUsd, isAbsolutePath, pathLines, SCHEDULE_OPTIONS, type AssistantWizardAnswers, type Stage } from "./assistantWizardState";
+import { modelBudgetBlocker, isAbsolutePath, pathLines, SCHEDULE_OPTIONS, type AssistantWizardAnswers, type Stage } from "./assistantWizardState";
 
 type Set = (patch: Partial<AssistantWizardAnswers>) => void;
 
 const STAGES: Stage[] = ["watches", "proposes", "acts"];
-const BUDGET_MODEL_LABELS: Record<(typeof BUDGET_MODELS)[number], string> = {
-  "claude-sonnet-5-5": "Sonnet 5.5",
-};
-
 /** The schedule key of a cron the four presets do not cover (an Edit keeps it unless the operator picks another). */
 export const CURRENT_SCHEDULE_KEY = "current";
 
@@ -251,31 +251,45 @@ export function RootsFields({ answers, set, readOnly = false }: { answers: Assis
   );
 }
 
-export function BudgetField({ answers, set }: { answers: AssistantWizardAnswers; set: Set }) {
+export function BudgetField({ answers, set, assistantId }: { answers: AssistantWizardAnswers; set: Set; assistantId?: string }) {
+  const catalogue = useAssistantModelCatalogue();
+  const effective = useEffectiveAssistantModels(assistantId);
+  const settings = useSettings().data;
+  const models = catalogue.data?.models ?? [];
+  const learning = answers.learningModel ?? "legacy";
+  const dormant = learning === "legacy" && effective.data?.legacy && effective.data.assistantModel === null;
+  const selected = dormant ? "" : answers.budgetModel;
+  const assistantLabel = selected ? modelLabel(selected) : settings?.defaultModel ? modelLabel(settings.defaultModel) : "Claude's default";
+  const inheritedLearning = settings?.defaultLearningModel ? modelLabel(settings.defaultLearningModel) : assistantLabel;
+  const options = (value: string) => [
+    ...models.map(model => ({ value: model, label: modelLabel(model) + (catalogue.data?.pricedModels.includes(model) ? "" : " (price unverified)") })),
+    ...(value && !["legacy", "inherit", "assistant"].includes(value) && !models.includes(value)
+      ? [{ value, label: modelLabel(value) + " (saved)" }] : []),
+  ];
+  const unavailable = catalogue.isPending || catalogue.isError;
+  const unverified = learning !== "legacy" && catalogue.data ? modelBudgetBlocker(answers, settings, catalogue.data.pricedModels) : undefined;
   return (
     <>
-      <label className="aw-label" htmlFor="assistant-wizard-budget">
-        Weekly budget in USD (empty for no cap, 0 to stop starts)
-      </label>
-      <input
-        id="assistant-wizard-budget"
-        className="wz-input wz-line"
-        data-testid="assistant-wizard-budget"
-        inputMode="decimal"
-        value={answers.budgetUsd}
-        onChange={(e) => set({ budgetUsd: e.target.value })}
-      />
-      {(budgetUsd(answers.budgetUsd) ?? 0) > 0 && (
-        <>
-          <label className="aw-label" htmlFor="assistant-budget-model">Claude model for capped starts</label>
-          <WrappedSelect wrap={false} id="assistant-budget-model" className="sw-select wz-input wz-line"
-            value={answers.budgetModel} onChange={(e) => set({ budgetModel: e.target.value })}>
-            <option value="">Choose a model</option>
-            {BUDGET_MODELS.map((model) => <option key={model} value={model}>{BUDGET_MODEL_LABELS[model]}</option>)}
-          </WrappedSelect>
-          <p className="org-meta mt-2">The rolling limit uses API list-price equivalents to check new starts and resumes. Costs can continue during a running session.</p>
-        </>
-      )}
+      <MenuField className="org-control" label="Assistant model" value={selected} disabled={unavailable}
+        onChange={value => set({ budgetModel: value, learningModel: answers.learningModel ?? "inherit" })}
+        options={[{ value: "", label: "Use default (" + (settings?.defaultModel ? modelLabel(settings.defaultModel) : "Claude's default") + ")" }, ...options(selected)]} />
+      <p className="org-meta">Used for chat and work. A conversation can choose its own model.{effective.data?.legacy && !answers.learningModel ? ` Current work: ${effective.data.assistantModel ? modelLabel(effective.data.assistantModel) : "Claude's default"}.` : ""}</p>
+      <MenuField className="org-control" label="Learning model" value={learning}
+        disabled={unavailable || (learning === "legacy" && !effective.data)}
+        onChange={value => set({ learningModel: value, ...(dormant ? { budgetModel: "" } : {}) })}
+        options={[
+          ...(learning === "legacy" ? [{value:"legacy", label:"Keep existing learning behaviour"}] : []),
+          {value:"inherit", label:"Use default (" + inheritedLearning + ")"},
+          {value:"assistant", label:"Same as assistant (" + assistantLabel + ")"},
+          ...options(learning),
+        ]} />
+      {effective.data?.legacy && !answers.learningModel && <p className="org-meta">Current observation: {effective.data.learningModel ? modelLabel(effective.data.learningModel) : "Claude's default"}. Learning assessment: {effective.data.assessmentModel ? modelLabel(effective.data.assessmentModel) : "Claude's default"}.</p>}
+      {catalogue.isError && <p role="status" className="org-meta">Model choices unavailable. <button type="button" className="btn-outline btn-row-level" onClick={() => void catalogue.refetch()}>Retry</button></p>}
+      <label className="aw-label" htmlFor="assistant-wizard-budget">Weekly budget in USD (empty for no cap, 0 to stop starts)</label>
+      <input id="assistant-wizard-budget" className="wz-input wz-line" data-testid="assistant-wizard-budget" inputMode="decimal"
+        value={answers.budgetUsd} onChange={(event) => set({ budgetUsd: event.target.value })} />
+      {unverified && <p role="status" className="org-meta">{unverified}</p>}
+      <p className="org-meta mt-2">One rolling budget covers both models, using API list-price equivalents. This is not your subscription bill. Costs can continue during a running session.</p>
     </>
   );
 }

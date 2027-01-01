@@ -87,20 +87,25 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
   it("replaces a saved older model only when the operator chooses Sonnet 5.5", async () => {
     setup();
     page.mockResolvedValue(view({ budgetModel: "claude-sonnet-4-6" }));
-    const calls = stubFetch({ "POST /api/org/leads/planner/settings/budget": { status: 200, body: { id: "planner", rev: 5, changed: true } } });
+    const calls = stubFetch({ "GET /api/org/assistants/model-catalogue": {status: 200, body: {models:["claude-sonnet-5-5", "claude-haiku-5-5"], pricedModels:["claude-sonnet-5-5", "claude-haiku-5-5"]}}, "POST /api/org/leads/planner/settings/budget": { status: 200, body: { id: "planner", rev: 5, changed: true } } });
     renderPage();
     fireEvent.click(await screen.findByTestId("assistant-edit-budget"));
     const dialog = await screen.findByTestId("assistant-edit-dialog-budget");
-    const model = within(dialog).getByLabelText("Claude model for capped starts");
-    expect(model).toHaveValue("");
-    expect(model).toHaveClass("sw-select", "wz-line");
-    expect(within(model).getByRole("option", { name: "Sonnet 5.5" })).toHaveValue("claude-sonnet-5-5");
-    expect(within(dialog).getByText(/Saved model: claude-sonnet-4-6/)).toBeVisible();
+    const model = within(dialog).getByLabelText("Assistant model");
+    expect(model).toHaveTextContent("Sonnet 4.6");
+    await waitFor(() => expect(model).not.toBeDisabled());
+    fireEvent.click(model);
+    expect(await screen.findByRole("menuitemradio", {name: /Sonnet 4.6.*saved/})).toBeVisible();
+    expect(screen.getByRole("menuitemradio", {name: "Sonnet 5.5"})).toBeVisible();
+    fireEvent.keyDown(screen.getByRole("menu"), {key:"Escape"});
     fireEvent.change(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value: "150" } });
     expect(within(dialog).getByTestId("assistant-edit-save")).toBeDisabled();
-    fireEvent.change(within(dialog).getByLabelText("Claude model for capped starts"), { target: { value: "claude-sonnet-5-5" } });
+    fireEvent.click(model);
+    fireEvent.click(await screen.findByRole("menuitemradio", {name:"Sonnet 5.5"}));
+    fireEvent.click(within(dialog).getByLabelText("Learning model"));
+    fireEvent.click(await screen.findByRole("menuitemradio", {name:"Haiku 5.5"}));
     fireEvent.click(within(dialog).getByTestId("assistant-edit-save"));
-    await waitFor(() => expect(posts(calls)[0]?.body).toEqual({ rev: 4, change: { usd: 150, launchModel: "claude-sonnet-5-5" } }));
+    await waitFor(() => expect(posts(calls)[0]?.body).toEqual({ rev: 4, change: { usd: 150, launchModel: "claude-sonnet-5-5", learningModel: "claude-haiku-5-5" } }));
   });
 
   // @covers FR-01.71

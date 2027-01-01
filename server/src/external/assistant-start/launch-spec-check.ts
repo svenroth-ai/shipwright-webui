@@ -92,6 +92,8 @@ export interface LaunchPlan {
   env: Record<string, string>;
   claudeOnlyEnv: { LEADWRIGHT_ASSISTANT: string };
   firstPromptLine: string;
+  model?: string;
+  modelPurpose?: "assistant" | "learning";
 }
 
 export type LaunchSpecCheck = { ok: true; plan: LaunchPlan } | { ok: false; problem: string };
@@ -246,6 +248,13 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
     const head = (prompt as string).split(" ", 1)[0];
     if (!SKILL_CALL_RE.test(head)) refuse(`firstPromptLine does not start with one skill call (it starts '${head.slice(0, 80)}')`);
 
+    const model = reply.model;
+    const modelPurpose = reply.modelPurpose;
+    if (model !== undefined && (typeof model !== "string" || model.length > 100 || !/^(?:sonnet|opus|haiku|claude-[a-z0-9]+(?:-[a-z0-9]+)*)$/.test(model)))
+      return refuse("invalid launch model");
+    if (modelPurpose !== undefined && modelPurpose !== "assistant" && (modelPurpose !== "learning" || reply.kind !== "wake"))
+      return refuse("invalid launch model purpose");
+
     return {
       ok: true,
       plan: {
@@ -264,6 +273,8 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
         env,
         claudeOnlyEnv: { LEADWRIGHT_ASSISTANT: assistant },
         firstPromptLine: prompt as string,
+        ...(typeof model === "string" ? { model } : {}),
+        ...(modelPurpose === "assistant" || modelPurpose === "learning" ? { modelPurpose } : {}),
       },
     };
   } catch (err) {

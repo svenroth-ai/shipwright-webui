@@ -32,9 +32,9 @@ export async function chatDefaults(settings: Partial<GlobalSettings>, env: NodeJ
     ...(chosen && !valid || mode && !isChatMode(mode) ? {unavailable:true} : {}) };
 }
 
-export function assistantDefaults(policy: {models:string[]; modes:string[];defaultModel:string;defaultMode:string}, prefs: ChatDefaults) {
+export function assistantDefaults(policy: {models:string[]; modes:string[];defaultModel:string;defaultMode:string;assistantModelsVersion?:1}, prefs: ChatDefaults) {
   const resolved = knownModels().find(m=>m.value===prefs.model)?.model ?? prefs.model;
-  const model = policy.models.find(id=>id===resolved || id.startsWith("claude-"+resolved+"-"));
+  const model = policy.assistantModelsVersion === 1 ? policy.defaultModel : policy.models.find(id=>id===resolved || id.startsWith("claude-"+resolved+"-"));
   const mode = policy.modes.includes(prefs.mode) ? prefs.mode : undefined;
   return {...policy,defaultModel:model ?? policy.defaultModel,defaultMode:mode ?? policy.defaultMode,
     ...(prefs.unavailable || prefs.model && !model || !mode ? {adjusted:true} : {})};

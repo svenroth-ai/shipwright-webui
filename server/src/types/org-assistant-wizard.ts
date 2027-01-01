@@ -90,3 +90,16 @@ export interface AssistantCreatedView {
   status: string;
   daemon?: { status: "stopped" | "running" | "unknown"; transition?: "starting" | "stopping"; startFailed?: true };
 }
+
+
+export interface AssistantModelCatalogue {
+  models: string[];
+  pricedModels: string[];
+}
+
+export interface EffectiveAssistantModels {
+  legacy: boolean;
+  assistantModel: string | null;
+  learningModel: string | null;
+  assessmentModel: string | null;
+}

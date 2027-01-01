@@ -35,12 +35,13 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 }
 
-function budgetView(a: LeadwrightAssistant): Pick<AssistantPageView, "budgetUsd" | "budgetModel"> {
-  const budget = a.budget as { usd?: unknown; launch_model?: unknown } | undefined;
+function budgetView(a: LeadwrightAssistant): Pick<AssistantPageView, "budgetUsd" | "budgetModel" | "learningModel"> {
+  const budget = a.budget as { usd?: unknown; launch_model?: unknown; learning_model?: unknown } | undefined;
   const usd = budget?.usd;
   return {
     budgetUsd: typeof usd === "number" && Number.isFinite(usd) ? usd : null,
     ...(typeof budget?.launch_model === "string" ? { budgetModel: budget.launch_model } : {}),
+    ...(typeof budget?.learning_model === "string" ? { learningModel: budget.learning_model } : {}),
   };
 }
 

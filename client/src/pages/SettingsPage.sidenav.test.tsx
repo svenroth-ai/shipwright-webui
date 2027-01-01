@@ -140,6 +140,21 @@ describe("Leadwright discovery in Settings", () => {
     expect(screen.queryByRole("button", { name: "Set up Leadwright" })).not.toBeInTheDocument();
   });
 
+  it("only discovers learning models in available Leadwright settings", async () => {
+    const discovery = vi.fn();
+    server.use(
+      http.get("/api/org/assistants/onboarding", () => HttpResponse.json({setup:"blocked",canSetup:false,findings:["install-missing"]})),
+      http.get("/api/org/assistants/model-catalogue", () => { discovery(); return HttpResponse.json({models:["claude-sonnet-5-6"],pricedModels:["claude-sonnet-5-6"]}); }),
+    );
+    renderAt(820, "/settings");
+    await screen.findByTestId("settings-reminder-mail");
+    expect(discovery).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("settings-nav-leadwright"));
+    await screen.findByText("Leadwright installation unavailable");
+    expect(screen.queryByRole("button",{name:"Default learning model"})).not.toBeInTheDocument();
+    expect(discovery).not.toHaveBeenCalled();
+  });
+
   // @covers FR-01.38
   it("distinguishes a broken chart from absence and retries the chart without starting setup", async () => {
     const probe = vi.fn();
