@@ -23,8 +23,8 @@
  * this reader's job is only to report the count honestly.
  */
 
+import { assistantRelative } from "../../core/leadwright-home-paths.js";
 import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import { LEAD_ID_RE } from "./_helpers.js";
@@ -54,7 +54,7 @@ export function readBeatStepsCore(
     return { status: "unreadable" };
   }
 
-  const guard = pathGuard(leadsRoot, join(leadId, "beats", beatId, "steps.jsonl"));
+  const guard = pathGuard(leadsRoot, assistantRelative(leadsRoot, leadId, "beats", beatId, "steps.jsonl"));
   if (!guard.ok) {
     return { status: "unreadable" };
   }

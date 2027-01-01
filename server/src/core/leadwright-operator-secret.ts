@@ -6,8 +6,8 @@
  * (contractVersion 2, origin/main). Followed exactly:
  *   - folder discovery: LEADWRIGHT_DAEMON_CONFIG (when set and not blank) is
  *     the daemon config; else `<leadsRoot>/daemon-config.json` when it exists,
- *     with `<leadsRoot>` = LEADWRIGHT_LEADS_ROOT, else SHIPWRIGHT_LEADS_ROOT,
- *     else `<home>/.claude/leads`; else no config. A found config's
+ *     with `<leadsRoot>` discovered by the shared home resolver; else no
+ *     config. A found config's
  *     `secretsDir` is the folder, else `<home>/.leadwright-secrets`.
  *   - a config that cannot be read or parsed, a `secretsDir` that is not an
  *     absolute path, and a file that cannot be read all DENY — never a
@@ -25,6 +25,7 @@
 import { existsSync as realExistsSync, readFileSync as realReadFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { resolveLeadwrightHome } from "./leadwright-home.js";
 
 export const OPERATOR_SECRET_FILE = "operator.secret";
 const SECRET_RE = /^[A-Za-z0-9_-]{43}$/;
@@ -57,8 +58,9 @@ export function resolveSecretsDir(deps: OperatorSecretDeps = {}): DirResult {
 
   let configPath = nonBlank(env.LEADWRIGHT_DAEMON_CONFIG);
   if (configPath === undefined) {
-    const leadsRoot =
-      nonBlank(env.LEADWRIGHT_LEADS_ROOT) ?? nonBlank(env.SHIPWRIGHT_LEADS_ROOT) ?? path.join(home, ".claude", "leads");
+    let leadsRoot: string;
+    try { leadsRoot = resolveLeadwrightHome(env, home).root; }
+    catch { return { ok: false, reason: "config_unreadable", message: "Leadwright storage needs attention. Check the configured location and migration status." }; }
     const candidate = path.join(leadsRoot, "daemon-config.json");
     if (exists(candidate)) configPath = candidate;
   }

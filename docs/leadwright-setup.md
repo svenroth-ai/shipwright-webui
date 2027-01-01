@@ -46,6 +46,23 @@ unavailable**, address the installation finding before starting organisation
 setup. See the [Leadwright setup guide](https://github.com/svenroth-ai/leadwright/blob/main/docs/leadwright-setup.md)
 for host prerequisites and configuration.
 
+## Organisation storage
+
+A fresh installation stores Leadwright data in `~/.leadwright` on the host.
+An existing installation in `~/.claude/leads` continues to use that folder
+until it is deliberately migrated. Explicit custom storage settings retain
+their existing location. WebUI and the Leadwright daemon must use the same
+folder and a compatible runtime.
+
+To move an existing organisation, first update both products, finish active
+work and stop WebUI and the Leadwright daemon. Follow the offline migration
+and verification instructions in the Leadwright setup guide linked above.
+The migration is managed by Leadwright, including backup and rollback. Do
+not rename the folders manually. If a migration is interrupted or both
+standard folders exist, resolve the migration before starting either product.
+The production launcher checks storage before replacing a running WebUI.
+The credentials remain outside the organisation folder.
+
 ## Set up the organisation
 
 | Field | What to enter |

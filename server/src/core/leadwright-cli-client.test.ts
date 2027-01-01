@@ -48,6 +48,33 @@ describe("runLeadwrightCli — invocation", () => {
   });
 });
 
+describe("home layout handshake", () => {
+  const home = path.resolve("synthetic-home");
+  const options = { leadsRoot: path.join(home, ".leadwright"), configDeps: { homedir: () => home, existsSync: () => false } };
+
+  it("refuses an old CLI before any access to new storage", async () => {
+    const { spawn, calls } = scriptedSpawn([contractReply()]);
+    expect(await runLeadwrightCli(CHECKOUT, ["state", "list"], { ...options, spawn: spawn as never })).toMatchObject({ kind: "transport_failed", code: "command_unsupported", outcomeUnknown: false });
+    expect(calls.map(call => call.args.slice(1))).toEqual([["contract"]]);
+  });
+
+  it("accepts layout-aware CLI and preserves the original one-shot command", async () => {
+    const { spawn, calls } = scriptedSpawn([
+      { stdout: { ...contractReply().stdout as object, homeLayoutVersion: 2 }, code: 0 },
+      { stdout: { contractVersion: 2, ok: true, command: "state list", assistants: {} }, code: 0 },
+    ]);
+    expect(await runLeadwrightCli(CHECKOUT, ["state", "list"], { ...options, spawn: spawn as never })).toMatchObject({ kind: "ok" });
+    expect(calls.map(call => call.args.slice(1))).toEqual([["contract"], ["state", "list"]]);
+  });
+
+  it("does not dispatch an operator write or secret to an old CLI", async () => {
+    const { spawn, calls } = scriptedSpawn([contractReply()]);
+    expect(await runLeadwrightOperatorCli(CHECKOUT, ["state", "update", "planner"], { ...options, spawn: spawn as never, secretDeps })).toMatchObject({ kind: "transport_failed", code: "command_unsupported", outcomeUnknown: false });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].stdin).toBe("");
+  });
+});
+
 describe("runLeadwrightCli — exit codes are respected and mapped to HTTP", () => {
   async function outcomeFor(code: number | null, stdout: unknown): Promise<LeadwrightCliOutcome> {
     const { spawn } = scriptedSpawn([{ stdout, code }]);

@@ -1,3 +1,4 @@
+import { sharedPath, sharedRelative } from "../core/leadwright-home-paths.js";
 import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, realpathSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -104,7 +105,7 @@ export class AssistantConversationRuntime {
     const scope=createHash("sha256").update(JSON.stringify([b.id,b.scope.assistantId,b.scope.contextId])).digest("hex");
     try {
       let dir=realpathSync(this.opts.leadsRoot);
-      for (const name of [".assistant-chats","attachments",scope,...PASTES_DIR.split(path.sep)]) {
+      for (const name of [sharedRelative(this.opts.leadsRoot, ".assistant-chats"),"attachments",scope,...PASTES_DIR.split(path.sep)]) {
         dir=path.join(dir,name);
         if(create) {
           try { mkdirSync(dir); } catch(err) { if((err as NodeJS.ErrnoException).code!=="EEXIST") throw err; }
@@ -210,10 +211,10 @@ export class AssistantConversationRuntime {
   verifyCwd(launch: TurnLaunch): boolean {
     try {
       const base = realpathSync(this.opts.leadsRoot);
-      const expected = path.join(base,".assistant-chats","sessions",launch.sessionId);
+      const expected = sharedPath(base,".assistant-chats","sessions",launch.sessionId);
       const norm = (p: string) => process.platform === "win32" ? p.toLowerCase() : p;
       if (norm(realpathSync(launch.cwd)) !== norm(expected)) return false;
-      for (const dir of [path.join(base,".assistant-chats"),path.join(base,".assistant-chats","sessions"),expected]) {
+      for (const dir of [sharedPath(base,".assistant-chats"),sharedPath(base,".assistant-chats","sessions"),expected]) {
         if (!lstatSync(dir).isDirectory() || lstatSync(dir).isSymbolicLink()) return false;
       }
       return true;
