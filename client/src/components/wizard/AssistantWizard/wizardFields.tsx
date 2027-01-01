@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 /*
  * wizardFields — the fields of the new-assistant wizard's steps 4 and 5, as
  * pieces both the wizard (WU 9A) and the assistant page's Edit dialogs (WU
@@ -9,19 +10,18 @@ import { useState } from "react";
 import { AssistantFormGroup } from "../../org/assistant/AssistantFormGroup";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useProjects } from "../../../hooks/useProjects";
-import { WrappedSelect } from "../../common/WrappedSelect";
+import { useAssistantModelCatalogue, useEffectiveAssistantModels } from "../../../hooks/useAssistantModelCatalogue";
+import { useSettings } from "../../../hooks/useSettings";
+import { modelLabel } from "../../../lib/chatModelNames";
+import { MenuField } from "../../common/MenuField";
 import { SegmentedControl } from "../../common/SegmentedControl";
 
 import { checkReadFolder, wizardErrorText, type WakeOptionsView } from "../../../lib/assistantWizardApi";
-import { BUDGET_MODELS, budgetUsd, isAbsolutePath, pathLines, SCHEDULE_OPTIONS, type AssistantWizardAnswers, type Stage } from "./assistantWizardState";
+import { modelBudgetBlocker, isAbsolutePath, pathLines, SCHEDULE_OPTIONS, type AssistantWizardAnswers, type Stage } from "./assistantWizardState";
 
 type Set = (patch: Partial<AssistantWizardAnswers>) => void;
 
 const STAGES: Stage[] = ["watches", "proposes", "acts"];
-const BUDGET_MODEL_LABELS: Record<(typeof BUDGET_MODELS)[number], string> = {
-  "claude-sonnet-5-5": "Sonnet 5.5",
-};
-
 /** The schedule key of a cron the four presets do not cover (an Edit keeps it unless the operator picks another). */
 export const CURRENT_SCHEDULE_KEY = "current";
 
@@ -33,34 +33,29 @@ export function WakeFields({
   set,
   options,
   currentCron,
-  wrapSelectedLabels,
 }: {
   answers: AssistantWizardAnswers;
   set: Set;
   options: UseQueryResult<WakeOptionsView>;
   /** An Edit's cron that is none of the presets: offered as "Keep the current schedule". */
   currentCron?: string | null;
-  wrapSelectedLabels?: boolean;
 }) {
   const selectedEvent = answers.wakeEvent ? eventKey(answers.wakeEvent.type, answers.wakeEvent.from) : "";
   const picked = answers.wakeEvent;
   const pickedOption = options.data?.options.find((o) => eventKey(o.type, o.from) === selectedEvent);
   const pickedListed = picked === null || pickedOption !== undefined;
-  const eventLabel = pickedOption ? `${pickedOption.label}${pickedOption.sourceStatus === "inactive" ? " (wakes on an inactive assistant)" : ""}` : picked?.label;
   const keepLabel = currentCron ? `Keep the current schedule (${currentCron})` : undefined;
   return (
     <AssistantFormGroup className="aw-fs" title="When it runs">
       <label className="aw-row">
         <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-schedule" checked={answers.wakeKind === "schedule"} onChange={() => set({ wakeKind: "schedule" })} />
         <span>On a schedule</span>
-        <WrappedSelect
-          wrap={wrapSelectedLabels ?? false}
-          selectedLabel={wrapSelectedLabels && answers.scheduleKey === CURRENT_SCHEDULE_KEY ? keepLabel : undefined}
+        <MenuSelect className="org-control"
           aria-label="Schedule"
           data-testid="assistant-wizard-schedule"
           disabled={answers.wakeKind !== "schedule"}
           value={answers.scheduleKey}
-          onChange={(e) => set({ scheduleKey: e.target.value })}
+          onChange={nextValue => set({ scheduleKey: nextValue })}
         >
           {currentCron ? <option value={CURRENT_SCHEDULE_KEY}>{keepLabel}</option> : null}
           {SCHEDULE_OPTIONS.map((s) => (
@@ -68,20 +63,18 @@ export function WakeFields({
               {s.label}
             </option>
           ))}
-        </WrappedSelect>
+        </MenuSelect>
       </label>
       <label className="aw-row">
         <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-event" checked={answers.wakeKind === "event"} onChange={() => set({ wakeKind: "event" })} />
         <span>When something happens</span>
-        <WrappedSelect
-          wrap={wrapSelectedLabels ?? false}
-          selectedLabel={wrapSelectedLabels ? eventLabel : undefined}
+        <MenuSelect className="org-control"
           aria-label="Event"
           data-testid="assistant-wizard-event"
           disabled={answers.wakeKind !== "event" || !options.data}
           value={selectedEvent}
-          onChange={(e) => {
-            const o = options.data?.options.find((x) => eventKey(x.type, x.from) === e.target.value);
+          onChange={nextValue => {
+            const o = options.data?.options.find((x) => eventKey(x.type, x.from) === nextValue);
             set({ wakeEvent: o ? { type: o.type, from: o.from, label: o.label } : null });
           }}
         >
@@ -94,7 +87,7 @@ export function WakeFields({
               {o.sourceStatus === "inactive" ? " (wakes on an inactive assistant)" : ""}
             </option>
           ))}
-        </WrappedSelect>
+        </MenuSelect>
       </label>
       {options.isPending ? (
         <p className="aw-pending" role="status" data-testid="assistant-wizard-wake-pending">
@@ -148,23 +141,20 @@ export function StageField({ answers, set }: { answers: AssistantWizardAnswers; 
 export function ApproverField({ answers, set, superiorName }: { answers: AssistantWizardAnswers; set: Set; superiorName?: string | null }) {
   const watches = answers.stage === "watches";
   const superiorLabel = superiorName ? `${superiorName}, the assistant above it` : "The assistant above it";
-  const wrappedValue = superiorName && answers.approver === "superior" ? superiorLabel : null;
   return (
     <label className="aw-row">
       <span className="aw-label">Approved by</span>
-      <WrappedSelect
-        wrap={Boolean(superiorName)}
-        selectedLabel={wrappedValue ?? undefined}
+      <MenuSelect className="org-control"
         aria-label="Approved by"
         data-testid="assistant-wizard-approver"
         disabled={watches}
         aria-disabled={watches}
         value={answers.approver}
-        onChange={(e) => set({ approver: e.target.value === "superior" ? "superior" : "you" })}
+        onChange={nextValue => set({ approver: nextValue === "superior" ? "superior" : "you" })}
       >
         <option value="you">You</option>
         {superiorName !== null ? <option value="superior">{superiorLabel}</option> : null}
-      </WrappedSelect>
+      </MenuSelect>
       <span className="aw-muted">never itself</span>
     </label>
   );
@@ -220,12 +210,12 @@ export function RootsFields({ answers, set, readOnly = false }: { answers: Assis
               protectedReadRoots: answers.protectedReadRoots.filter((root) => root !== folder) })} />)}
         </ul>
         {registered.length > 0 && <label className="org-field">Choose a registered project
-          <WrappedSelect className="org-control" value="" onChange={(event) => add(event.target.value)}>
+          <MenuSelect aria-label="Choose a registered project" className="org-control" value="" onChange={nextValue => add(nextValue)}>
             <option value="">Choose project</option>
             {registered.filter((project) => !folders.includes(project.path)).map((project) =>
               <option key={project.id} value={project.path}>{registered.some((other) => other.id !== project.id && other.name === project.name)
                 ? `${project.name} (${project.path})` : project.name}</option>)}
-          </WrappedSelect>
+          </MenuSelect>
         </label>}
         <label className="org-field" htmlFor="assistant-wizard-read-roots">Add a folder by its full path</label>
         <div className="org-actions">
@@ -251,31 +241,45 @@ export function RootsFields({ answers, set, readOnly = false }: { answers: Assis
   );
 }
 
-export function BudgetField({ answers, set }: { answers: AssistantWizardAnswers; set: Set }) {
+export function BudgetField({ answers, set, assistantId }: { answers: AssistantWizardAnswers; set: Set; assistantId?: string }) {
+  const catalogue = useAssistantModelCatalogue();
+  const effective = useEffectiveAssistantModels(assistantId);
+  const settings = useSettings().data;
+  const models = catalogue.data?.models ?? [];
+  const learning = answers.learningModel ?? "legacy";
+  const dormant = learning === "legacy" && effective.data?.legacy && effective.data.assistantModel === null;
+  const selected = dormant ? "" : answers.budgetModel;
+  const assistantLabel = selected ? modelLabel(selected) : settings?.defaultModel ? modelLabel(settings.defaultModel) : "Claude's default";
+  const inheritedLearning = settings?.defaultLearningModel ? modelLabel(settings.defaultLearningModel) : assistantLabel;
+  const options = (value: string) => [
+    ...models.map(model => ({ value: model, label: modelLabel(model) + (catalogue.data?.pricedModels.includes(model) ? "" : " (price unverified)") })),
+    ...(value && !["legacy", "inherit", "assistant"].includes(value) && !models.includes(value)
+      ? [{ value, label: modelLabel(value) + " (saved)" }] : []),
+  ];
+  const unavailable = catalogue.isPending || catalogue.isError;
+  const unverified = learning !== "legacy" && catalogue.data ? modelBudgetBlocker(answers, settings, catalogue.data.pricedModels) : undefined;
   return (
     <>
-      <label className="aw-label" htmlFor="assistant-wizard-budget">
-        Weekly budget in USD (empty for no cap, 0 to stop starts)
-      </label>
-      <input
-        id="assistant-wizard-budget"
-        className="wz-input wz-line"
-        data-testid="assistant-wizard-budget"
-        inputMode="decimal"
-        value={answers.budgetUsd}
-        onChange={(e) => set({ budgetUsd: e.target.value })}
-      />
-      {(budgetUsd(answers.budgetUsd) ?? 0) > 0 && (
-        <>
-          <label className="aw-label" htmlFor="assistant-budget-model">Claude model for capped starts</label>
-          <WrappedSelect wrap={false} id="assistant-budget-model" className="sw-select wz-input wz-line"
-            value={answers.budgetModel} onChange={(e) => set({ budgetModel: e.target.value })}>
-            <option value="">Choose a model</option>
-            {BUDGET_MODELS.map((model) => <option key={model} value={model}>{BUDGET_MODEL_LABELS[model]}</option>)}
-          </WrappedSelect>
-          <p className="org-meta mt-2">The rolling limit uses API list-price equivalents to check new starts and resumes. Costs can continue during a running session.</p>
-        </>
-      )}
+      <MenuField className="org-control" label="Assistant model" value={selected} disabled={unavailable}
+        onChange={value => set({ budgetModel: value, learningModel: answers.learningModel ?? "inherit" })}
+        options={[{ value: "", label: "Use default (" + (settings?.defaultModel ? modelLabel(settings.defaultModel) : "Claude's default") + ")" }, ...options(selected)]} />
+      <p className="org-meta">Used for chat and work. A conversation can choose its own model.{effective.data?.legacy && !answers.learningModel ? ` Current work: ${effective.data.assistantModel ? modelLabel(effective.data.assistantModel) : "Claude's default"}.` : ""}</p>
+      <MenuField className="org-control" label="Learning model" value={learning}
+        disabled={unavailable || (learning === "legacy" && !effective.data)}
+        onChange={value => set({ learningModel: value, ...(dormant ? { budgetModel: "" } : {}) })}
+        options={[
+          ...(learning === "legacy" ? [{value:"legacy", label:"Keep existing learning behaviour"}] : []),
+          {value:"inherit", label:"Use default (" + inheritedLearning + ")"},
+          {value:"assistant", label:"Same as assistant (" + assistantLabel + ")"},
+          ...options(learning),
+        ]} />
+      {effective.data?.legacy && !answers.learningModel && <p className="org-meta">Current observation: {effective.data.learningModel ? modelLabel(effective.data.learningModel) : "Claude's default"}. Learning assessment: {effective.data.assessmentModel ? modelLabel(effective.data.assessmentModel) : "Claude's default"}.</p>}
+      {catalogue.isError && <p role="status" className="org-meta">Model choices unavailable. <button type="button" className="btn-outline btn-row-level" onClick={() => void catalogue.refetch()}>Retry</button></p>}
+      <label className="aw-label" htmlFor="assistant-wizard-budget">Weekly budget in USD (empty for no cap, 0 to stop starts)</label>
+      <input id="assistant-wizard-budget" className="wz-input wz-line" data-testid="assistant-wizard-budget" inputMode="decimal"
+        value={answers.budgetUsd} onChange={(event) => set({ budgetUsd: event.target.value })} />
+      {unverified && <p role="status" className="org-meta">{unverified}</p>}
+      <p className="org-meta mt-2">One rolling budget covers both models, using API list-price equivalents. This is not your subscription bill. Costs can continue during a running session.</p>
     </>
   );
 }

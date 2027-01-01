@@ -1,5 +1,6 @@
+import { changeMenuOrInput } from "../../../test/changeMenuOrInput";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ApiError } from "../../../lib/externalApi";
 import type { AssistantPageView } from "../../../lib/assistantApi";
@@ -35,9 +36,10 @@ it("offers You and unrelated superiors, disambiguates names and saves with the d
   vi.mocked(useOrgChart).mockReturnValue({ data: { leads } } as unknown as ReturnType<typeof useOrgChart>);
   vi.mocked(saveAssistantSettings).mockResolvedValue({ id: "writer", rev: 4, changed: true });
   const { onClose, save, field } = open();
-  expect(within(field).getAllByRole("option").map((option) => option.textContent)).toEqual(["You", "Product owner (product)", "Product owner (backup)"]);
+  fireEvent.click(field);
+  expect(screen.getAllByRole("menuitemradio").map((option) => option.textContent)).toEqual(["You", "Product owner (product)", "Product owner (backup)"]);
   expect(save).toBeDisabled();
-  fireEvent.change(field, { target: { value: "" } });
+  changeMenuOrInput(field, { target: { value: "" } });
   fireEvent.click(save);
   await waitFor(() => expect(saveAssistantSettings).toHaveBeenCalledWith("writer", "reporting", 3, { reportsTo: null }));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -47,7 +49,7 @@ it("keeps a stale move visible and asks for current settings before another save
   vi.mocked(useOrgChart).mockReturnValue({ data: { leads } } as unknown as ReturnType<typeof useOrgChart>);
   vi.mocked(saveAssistantSettings).mockRejectedValueOnce(new ApiError("conflict", 412, { error: "conflict" }));
   const { onClose, save, field } = open();
-  fireEvent.change(field, { target: { value: "backup" } });
+  changeMenuOrInput(field, { target: { value: "backup" } });
   fireEvent.click(save);
   expect(await screen.findByRole("alert")).toHaveTextContent("This assistant changed");
   expect(field).toHaveValue("backup");

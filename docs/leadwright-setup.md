@@ -217,9 +217,17 @@ For changes from learnings, the suggestion and review each reserve up to USD 0.5
   permissions. Remove a source or folder grant from the assistant's settings
   to revoke that access.
 - **Weekly budget in USD.** Leave it blank for no cap, enter `0` to stop starts
-  and resumes, or enter a positive amount and select **Sonnet 5.5** under
-  **Claude model for capped starts**. The rolling seven-day check uses API list-price
-  equivalents for admission. Costs can continue during a running session.
+  and resumes, or enter a positive amount and select specific model versions
+  with verified prices for both work and learning. One rolling seven-day budget
+  covers both using API list-price equivalents for admission. Costs can continue
+  during a running session.
+- **Assistant model** applies to work and chat. An explicit conversation choice
+  takes precedence. Otherwise the assistant preference, the WebUI default, and
+  the native Claude default apply in that order. **Learning model** can inherit
+  the default in Settings > Leadwright, use the assistant model, or use a specific
+  model. The default learning preference follows the assistant model when unset.
+  Existing assistants keep their previous behaviour until their model preferences
+  are explicitly changed. A positive budget requires individually verified prices.
 
 ## Run Leadwright and review its output
 
@@ -634,6 +642,6 @@ In Chat, Recent lists conversations. Switch to Assistants to expand an assistant
 
 When the connected runtime advertises supported models and permission choices, select them in the chat composer. New chats, including Assistant Creator, use the WebUI model and permission settings first. If unset, the host checks the selected Claude profile (and the host model override). An explicit choice belongs to the individual conversation, including an empty draft.
 
-In a native operator conversation, Ask, Accept edits, Auto and Plan run the normal Claude Code session with your configured tools, skills, plugins and MCP servers. Review the requested operation before granting permission. Even in Watches, interactive tools use your operator permissions. This does not change what the assistant may do independently. The assistant stage, team assignments, approvals and explicit skill activation remain separate. Discuss only and legacy Plan have no tools. Attachments are scoped to one conversation. A retry restores the same upload names. Confirmed turns retain their previews outside the temporary buffer of 20 recent uploads. If an unconfirmed file is missing, remove it and attach it again as a new message. A fresh session after interruption may require another upload. A budget-controlled assistant may offer only its configured model. The choice is checked again for each turn, and a denied choice leaves your message in the composer for review. Older runtimes retain their existing assistant policy.
+In a native operator conversation, Ask, Accept edits, Auto and Plan run the normal Claude Code session with your configured tools, skills, plugins and MCP servers. Review the requested operation before granting permission. Even in Watches, interactive tools use your operator permissions. This does not change what the assistant may do independently. The assistant stage, team assignments, approvals and explicit skill activation remain separate. Discuss only and legacy Plan have no tools. Attachments are scoped to one conversation. A retry restores the same upload names. Confirmed turns retain their previews outside the temporary buffer of 20 recent uploads. If an unconfirmed file is missing, remove it and attach it again as a new message. A fresh session after interruption may require another upload. A budget-controlled assistant can offer only models with verified prices within its current policy. The choice is checked again for each turn, and a denied choice leaves your message in the composer for review. Older runtimes retain their existing assistant policy.
 
 If a connection drops before confirmation, check the conversation first. Sending the unchanged message again reuses its ID, model and mode, even after a busy response. The selectors stay locked. Adding spaces or line breaks around the text does not create a new message. Editing the content starts a new turn when you send.

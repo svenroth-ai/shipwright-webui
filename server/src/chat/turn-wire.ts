@@ -3,10 +3,10 @@
  * and the runner program (turn-runner-main.mjs), and the check of what comes in. The request reaches the client's
  * argument list, so nothing in it may read as a flag.
  *
- *   in   {"type":"request","client":"claude","folder","session":uuid|null,"prompt","model",
+ *   in   {"type":"request","client":"claude","folder","session":uuid|null,"prompt","model"?,
  *         "permissions":{"tools","allowed":[],"denied":[]},"deadline_seconds","env":{"SW_…"},"message_ids":[]}
  *        {"type":"input","id","payload":"<message text>"}    {"type":"stop"}; the end of standard input is a stop
- *   out  {"type":"started","session"}    {"type":"taken","id"}
+ *   out  {"type":"started","session","model"?}    {"type":"taken","id"}
  *        {"type":"output","kind":"text","text"}    {"type":"output","kind":"tool","name"}
  *        {"type":"outcome","ok","subtype","failure","session","usage":{"input","cached_input","output"}|null,
  *         "declined":[],"not_taken":[],"may_still_run"?}
@@ -33,7 +33,8 @@ export interface TurnRequest {
   /** null: a new conversation. */
   session: string | null;
   prompt: string;
-  model: string;
+  /** Absent: no model argument, the client's own default. */
+  model?: string;
   permissions: PermissionSet;
   deadlineMs: number;
   /** The core's variables for the step; of the request's only SW_RUNNER_FINALIZE is kept. */
@@ -102,7 +103,7 @@ export function parseTurnRequest(body: unknown): TurnRequest | string {
   if (typeof folder !== "string" || !folder) return "folder is missing";
   if (session !== null && (typeof session !== "string" || !UUID.test(session))) return "session is not a session id";
   if (typeof prompt !== "string" || !prompt.trim() || prompt.length > MAX_PROMPT_CHARS) return "prompt is missing or too long";
-  if (typeof model !== "string" || !MODEL.test(model)) return "model is missing or not a model name";
+  if (model !== undefined && (typeof model !== "string" || !MODEL.test(model))) return "model is not a model name";
   if (!isObj(permissions) || typeof permissions.tools !== "string" || !TOOLS.test(permissions.tools)) return "permissions.tools is not a tool list";
   const allowed = rules(permissions.allowed);
   const denied = rules(permissions.denied);

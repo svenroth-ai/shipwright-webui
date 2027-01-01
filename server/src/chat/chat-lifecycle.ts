@@ -81,6 +81,11 @@ export class ChatLifecycle {
     this.record?.patch(taskId, part);
   }
 
+  /** The model chosen while the chat had no process; null: "Default"; undefined: never chosen. */
+  chosenModel(taskId: string): string | null | undefined {
+    return this.restored.get(taskId)?.model;
+  }
+
   /** A new chat session of a task with restored values starts with them, not with the Settings default. */
   applyRestored(taskId: string, session: ChatSession): void {
     const was = this.restored.get(taskId);

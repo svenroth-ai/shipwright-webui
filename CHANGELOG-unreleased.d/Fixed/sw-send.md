@@ -1,0 +1,1 @@
+- Shipwright 2.0 chat: a message resent after a server restart is recorded once, a send of unknown outcome starts the run once the core lists it, and repeats of a cut-off send give up after 75 seconds each; a message a turn already took starts no run, and a waiting send whose text was edited goes out as a new message.

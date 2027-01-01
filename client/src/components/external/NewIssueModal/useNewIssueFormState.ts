@@ -128,6 +128,8 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
   >("");
   const [leadTagsRaw, setLeadTagsRaw] = useState("");
   const [leadBlockedByRaw, setLeadBlockedByRaw] = useState("");
+  /** "Bug fix" of a 2.0 "New change"; off until ticked. */
+  const [swFix, setSwFix] = useState(false);
 
   // Reset-effect ref pattern (v0.3.0 fix). Read derived inputs through
   // the ref so background refetches don't re-arm the reset effect.
@@ -198,6 +200,7 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
     setLeadComplexityHint("");
     setLeadTagsRaw("");
     setLeadBlockedByRaw("");
+    setSwFix(false);
   }, [open]);
 
   // Re-seed an untouched field once its default resolves after open (the
@@ -268,6 +271,8 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
     setLeadTagsRaw,
     leadBlockedByRaw,
     setLeadBlockedByRaw,
+    swFix,
+    setSwFix,
   };
 }
 

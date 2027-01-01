@@ -1,3 +1,4 @@
+import { changeMenuOrInput } from "../../test/changeMenuOrInput";
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -20,14 +21,16 @@ describe("editable learning destination",()=>{
       return <DecisionLineEditor rowKey="rule" leadId="designer" value={value} original={original} disabled={false} learning onChange={setValue} onSave={()=>onSave(value)} onApprove={()=>onSave(value)} onCancel={()=>undefined}/>;
     }
     render(<QueryClientProvider client={new QueryClient()}><Editor/></QueryClientProvider>);
-    const field=screen.getByRole("combobox",{name:/Where should this learning apply/});
-    await waitFor(()=>expect(screen.getByRole("option",{name:/Design product/})).toBeInTheDocument());
-    expect(screen.queryByRole("option",{name:/Other product/})).toBeNull();
-    fireEvent.change(screen.getByLabelText("What should the assistant learn?"),{target:{value:"Use accessible contrast"}});
-    fireEvent.change(field,{target:{value:`context ${contextId}@4`}});
+    const field=screen.getByRole("button",{name:/Where should this learning apply/});
+    fireEvent.click(field);
+    await waitFor(()=>expect(screen.getByRole("menuitemradio",{name:/Design product/})).toBeInTheDocument());
+    expect(screen.queryByRole("menuitemradio",{name:/Other product/})).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"),{key:"Escape"});
+    changeMenuOrInput(screen.getByLabelText("What should the assistant learn?"),{target:{value:"Use accessible contrast"}});
+    changeMenuOrInput(field,{target:{value:`context ${contextId}@4`}});
     fireEvent.click(screen.getByRole("button",{name:"Save draft"}));
     expect(onSave).toHaveBeenLastCalledWith(`Learning (context ${contextId}@4, importance 3): Use accessible contrast`);
-    fireEvent.change(field,{target:{value:"all"}});
+    changeMenuOrInput(field,{target:{value:"all"}});
     fireEvent.click(screen.getByRole("button",{name:"Save and approve"}));
     expect(onSave).toHaveBeenLastCalledWith("Learning (all leads, importance 3): Use accessible contrast");
   });

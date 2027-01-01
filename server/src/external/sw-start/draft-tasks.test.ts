@@ -41,6 +41,19 @@ describe("a saved draft", () => {
   });
 
   // @covers FR-01.01
+  it("keeps \"Bug fix\" on 2.0 across a reload of the store; 1.0 takes no such field", async () => {
+    for (const version of ["2.0", "1.0"] as const) {
+      const { post, store } = await setup(version);
+      const res = await post("/api/external/tasks", { title: "t", projectId: "p1", actionId: "new-iterate", swFix: true });
+      const { task } = (await res.json()) as { task: { taskId: string } };
+      expect(store.get(task.taskId)?.swFix).toBe(version === "2.0" ? true : undefined);
+      await store.persist();
+      await store.load();
+      expect(store.get(task.taskId)?.swFix).toBe(version === "2.0" ? true : undefined);
+    }
+  });
+
+  // @covers FR-01.01
   it.each([{}, { dryRun: true }, { actionId: "new-plain" }, { resume: true }])(
     "is refused by the 1.0 launch (%j)",
     async (body) => {

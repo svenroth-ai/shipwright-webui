@@ -181,8 +181,10 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
   // The draft is exactly what an unconfirmed send submitted: sending it again reuses that send's id, so the server can drop a duplicate (D-1).
   const sentKeys = draft.attachments.filter((a) => a.path !== null).map((a) => a.key).join();
   // Managed retries compare the transmitted text. Surrounding whitespace never reaches the server.
-  const unchanged = unconfirmed !== null && sentKeys === unconfirmed.submitted.keys.join() &&
-    (managed ? draft.text.trim() === unconfirmed.submitted.text.trim() : draft.text === unconfirmed.submitted.text);
+  // An id stands for one content: a changed draft is another message and needs another id.
+  const sameDraft = (submitted: DraftSnapshot): boolean => sentKeys === submitted.keys.join() &&
+    (managed ? draft.text.trim() === submitted.text.trim() : draft.text === submitted.text);
+  const unchanged = unconfirmed !== null && sameDraft(unconfirmed.submitted);
   // The server may still be receiving the unconfirmed message while a chat starts or a turn runs: wait instead of inviting a duplicate.
   const holdUnconfirmed = unchanged && (status === "starting" || status === "running");
 
@@ -242,7 +244,9 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     if (items.some((i) => i.kind === "user" && i.clientId === waiting.clientId)) { draft.consume(waiting.submitted); armed.drop(); return; }
     if (!hasContent()) { armed.drop(); return; }
     armed.intent.current = null; // taken before the write: a second run of this effect finds nothing
-    if (transmit(waiting.clientId)) armed.drop();
+    // The field was edited while the send waited: the old id may stand for the old content already.
+    const clientId = sameDraft(waiting.submitted) ? waiting.clientId : managed ? assistantChatId() : newClientId();
+    if (transmit(clientId)) armed.drop();
     else armed.intent.current = waiting;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when readiness or what it compares against changes
   }, [sendable, items, draft.text, draft.uploading, taskId]);

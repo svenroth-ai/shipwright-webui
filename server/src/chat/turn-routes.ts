@@ -17,6 +17,7 @@ import { bodyLimit } from "hono/body-limit";
 import { sameFolder, type SwTurnGrant, type SwTurnGrants } from "../core/sw-turn-grants.js";
 import type { ChatManager } from "./chat-manager.js";
 import { ChatRefusal } from "./chat-types.js";
+import { coreModelName } from "./turn-model.js";
 import type { TurnHandle, TurnOptions } from "./turn-runner.js";
 import { outcomeLine, outputLine, parseTurnRequest } from "./turn-wire.js";
 
@@ -27,7 +28,7 @@ const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 export interface TurnRouteDeps {
   grants: Pick<SwTurnGrants, "verify" | "alive">;
-  manager: Pick<ChatManager, "runStep">;
+  manager: Pick<ChatManager, "runStep" | "stepModelOf">;
   options?: TurnOptions;
 }
 
@@ -63,6 +64,8 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
     // The client starts in the grant's own folder, and the author change is the server's to name.
     request.folder = grant.worktree;
     request.env = { ...request.env, SW_AUTHOR_CHANGE: grant.changeId };
+    // The model is the chat's, as everywhere in the WebUI; none: the client's own default. The core's is not used.
+    request.model = await deps.manager.stepModelOf(grant.taskId);
 
     const encoder = new TextEncoder();
     let out: ReadableStreamDefaultController<Uint8Array> | null = null;
@@ -75,7 +78,7 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
       handle = deps.manager.runStep(grant.taskId, request, {
         ...deps.options,
         // From the client's reader itself: a promise would let later lines overtake it.
-        onStarted: (session) => send({ type: "started", session }),
+        onStarted: (session, model) => send({ type: "started", session, model: coreModelName(model) }),
         onOutput: (output) => send(outputLine(output)),
         onTaken: (id) => send({ type: "taken", id }),
       });

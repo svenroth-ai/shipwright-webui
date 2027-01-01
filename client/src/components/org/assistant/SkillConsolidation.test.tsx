@@ -1,3 +1,4 @@
+import { changeMenuOrInput } from "../../../test/changeMenuOrInput";
 // @covers FR-01.83
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -81,7 +82,7 @@ it("names shared owners, blocks an unresolved suggestion and can retire one prev
     return reply({}, "shared");
   });
   fireEvent.click(button("Improve from confirmed learnings"));
-  fireEvent.change(screen.getByRole("combobox", { name: "Who will use this guidance?" }), { target: { value: "shared" } });
+  changeMenuOrInput(screen.getByRole("button", { name: "Who will use this guidance?" }), { target: { value: "shared" } });
   fireEvent.click(button("Find confirmed learnings"));
   expect(await screen.findByText("Studio planner, Studio writer")).toBeVisible();
   fireEvent.click(screen.getByRole("checkbox", { name: one.text }));

@@ -1,10 +1,10 @@
+import { MenuSelect } from "../common/MenuSelect";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { findHistoricalSource, type ObservationHistory, type ObservationHistoryStart, type ObservationSources,
   type WatcherReadFolders } from "../../lib/assistantWizardApi";
 import { observationStartInstants } from "../../lib/observationStartTime";
-import { WrappedSelect } from "../common/WrappedSelect";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const now = { kind: "now" } as const;
@@ -33,18 +33,18 @@ function StartChoice({ action, apply, label = "Start observing", initial = now, 
   const valid = chosen !== undefined && times.includes(chosen) && Date.parse(chosen) <= Date.now();
   return <div className="grid gap-2">
     <label htmlFor={id} className="org-field">{label}</label>
-    <WrappedSelect id={id} className="org-control" value={kind} onChange={(event) => { setKind(event.target.value as ObservationHistoryStart["kind"]); setModified(true); }}>
+    <MenuSelect id={id} className="org-control" value={kind} onChange={nextValue => { setKind(nextValue as ObservationHistoryStart["kind"]); setModified(true); }}>
       <option value="now">From now</option><option value="date">From a date and time</option><option value="all">All available history</option>
-    </WrappedSelect>
+    </MenuSelect>
     {kind === "date" && <>
       <label className="org-field" htmlFor={id + "-local"}>Local date and time ({zone})</label>
       <input id={id + "-local"} type="datetime-local" className="org-control" value={local}
         onChange={(event) => { setLocal(event.target.value); setInstant(""); setModified(true); }} />
       {times.length > 1 && <label className="org-field">This time occurs twice. Choose which one.
-        <WrappedSelect className="org-control" value={instant} onChange={(event) => { setInstant(event.target.value); setModified(true); }}>
+        <MenuSelect aria-label="This time occurs twice. Choose which one." className="org-control" value={instant} onChange={nextValue => { setInstant(nextValue); setModified(true); }}>
           <option value="">Choose an occurrence</option>
           {times.map((at, index) => <option key={at} value={at}>{index === 0 ? "First" : "Second"} ({at.slice(11, 16)} UTC)</option>)}
-        </WrappedSelect>
+        </MenuSelect>
       </label>}
       {local && !valid && times.length < 2 && <p role="status" className="org-muted">Choose a valid local time that is already past.</p>}
     </>}
@@ -81,7 +81,7 @@ export function ObservationHistoryFields({ value, set, projects, scope, seed, on
     setProject("");
     setLookup(undefined);
     details.current.open = true;
-    details.current.querySelector<HTMLSelectElement>(seed.client ? "[data-history-project]" : "[data-history-client]")?.focus();
+    details.current.querySelector<HTMLButtonElement>(seed.client ? "[data-history-project]" : "[data-history-client]")?.focus();
   }, [seed]);
   const [session, setSession] = useState("");
   const [project, setProject] = useState("");
@@ -174,14 +174,14 @@ export function ObservationHistoryFields({ value, set, projects, scope, seed, on
       <div className="grid gap-2">
         {seed && <p className="org-muted">Choose an allowed project to check this session. {client === "" && "Choose the client first."}</p>}
         <label htmlFor={id + "-client"} className="org-field">Client for exact lookup</label>
-        <WrappedSelect id={id + "-client"} data-history-client className="org-control" value={client} onChange={(event) => { setClient(event.target.value as typeof client); setLookup(undefined); }}>
+        <MenuSelect id={id + "-client"} data-history-client className="org-control" value={client} onChange={nextValue => { setClient(nextValue as typeof client); setLookup(undefined); }}>
           <option value="" disabled>Choose a client</option><option value="claude">Claude Code</option><option value="codex">Codex</option>
-        </WrappedSelect>
+        </MenuSelect>
         <label htmlFor={id + "-project"} className="org-field">Allowed project</label>
-        <WrappedSelect id={id + "-project"} data-history-project className="org-control" value={project} onChange={(event) => { setProject(event.target.value); setLookup(undefined); }}>
+        <MenuSelect id={id + "-project"} data-history-project className="org-control" value={project} onChange={nextValue => { setProject(nextValue); setLookup(undefined); }}>
           <option value="">Choose a project</option>
           {[...projects].map(([value, name]) => <option value={value} key={value}>{name}</option>)}
-        </WrappedSelect>
+        </MenuSelect>
         <label htmlFor={id + "-session"} className="org-field">Full session ID</label>
         <input id={id + "-session"} className="org-control" value={session} onChange={(event) => { setSession(event.target.value); setLookup(undefined); }} />
         <button type="button" className="btn-outline self-start" disabled={!client || !uuid.test(session.trim()) || !projects.has(project) || result.isFetching}

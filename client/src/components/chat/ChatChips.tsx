@@ -2,7 +2,7 @@
  * ChatChips — the model and permission-mode controls inside the message field (FR-01.86, AC-6).
  * They show the value the ENGINE confirmed (meta), never a local guess, and are disabled while a
  * turn runs or the chat is starting. Menus sit on the app's menu layer (non-modal, no bare portal). The pills
- * show no arrow; the model pill names family and version, and so does every entry of the model menu (from the ids the CLI listed).
+ * show no arrow; the model pill names family and version, and so does every entry of the model menu (ChatModelMenu.tsx).
  */
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check } from "lucide-react";
@@ -10,7 +10,8 @@ import { Check } from "lucide-react";
 import { useChatAppearanceValue } from "../../hooks/useChatAppearance";
 import { menuLayer } from "../../lib/menuLayer";
 import type { AssistantOptions, ChatMeta, ChatMode } from "../../types/chatWire";
-import { MODE_OPTIONS, hasLiveProcess, modeLabel, modeShort, modelChecked, modelOptionLabel, modelOptions, modelShort, pillLabel, pillModel } from "./chatModelMode";
+import { ChatModelMenu } from "./ChatModelMenu";
+import { MODE_OPTIONS, hasLiveProcess, modeLabel, modeShort, modelOptions, pillLabel } from "./chatModelMode";
 
 export interface ManagedChatChoices {
   models: string[];
@@ -33,7 +34,8 @@ interface Props {
 export function ChatChips({ meta, managed, unattended, disabled, onModel, onMode }: Props) {
   const model = managed?.selection.model ?? meta?.model ?? null;
   const mode = meta?.mode ?? null;
-  const live = hasLiveProcess(meta);
+  // A 2.0 chat's steps each start a process of their own: nothing of an earlier one holds the model.
+  const live = !unattended && hasLiveProcess(meta);
   const options = managed ? managed.models.map(value => ({value, label:pillLabel(value,undefined)})) : modelOptions(meta?.models);
   const managedModes = managed?.modes.map(value => {
     if (value==="dontAsk") return {value,label:"Discuss only",short:"Discuss",hint:"Discuss ideas. Tools remain disabled."};
@@ -42,13 +44,17 @@ export function ChatChips({ meta, managed, unattended, disabled, onModel, onMode
   });
   const modeOptions = managedModes ?? MODE_OPTIONS;
   const modeText = managedModes?.find(o=>o.value===managed?.selection.mode);
-  const pill = pillLabel(model, meta?.models);
   const appearance = useChatAppearanceValue(); // the menus sit outside the card: they carry the attribute themselves (E-3)
+  const modelMenu = (
+    <ChatModelMenu
+      meta={meta} model={model} options={options} disabled={disabled} defaultBlocked={live}
+      onSelect={(value) => { if (!managed) onModel(value); else if (value) managed.onChange({ ...managed.selection, model: value }); }}
+    />
+  );
   if (unattended) {
-    const step = meta?.stepModel;
     return (
       <>
-        {step && <span className="chat-pill" aria-label={`Model: ${pillLabel(step, meta?.models)}`} data-testid="chat-chip-model-fixed">{pillLabel(step, meta?.models)}</span>}
+        {modelMenu}
         <span className="chat-pill" aria-label="Permission mode: Unattended step" data-testid="chat-chip-mode-fixed">
           <span className="chat-chip-full">Unattended step</span><span className="chat-chip-short" aria-hidden="true">Step</span>
         </span>
@@ -57,23 +63,7 @@ export function ChatChips({ meta, managed, unattended, disabled, onModel, onMode
   }
   return (
     <>
-      <DropdownMenu.Root modal={false}>
-        <DropdownMenu.Trigger asChild>
-          <button type="button" className="chat-chip" disabled={disabled} aria-label={`Model: ${pill}`} data-testid="chat-chip-model">
-            <span className="chat-chip-full">{pill}</span><span className="chat-chip-short" aria-hidden="true">{modelShort(pillModel(model, meta?.models))}</span>
-          </button>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal container={menuLayer()}>
-          <DropdownMenu.Content className="chat-menu" data-chat-appearance={appearance} side="top" align="start" sideOffset={6} collisionPadding={8} data-testid="chat-menu-model">
-            {options.map((o) => (
-              <DropdownMenu.Item key={o.value ?? "default"} className="chat-menu-item" disabled={o.value === null && live} onSelect={() => { if(managed && o.value) managed.onChange({...managed.selection,model:o.value}); else if(!managed) onModel(o.value); }} data-testid="chat-menu-model-item">
-                <span className="chat-menu-check">{modelChecked(model, o, options) && <Check size={14} aria-hidden="true" />}</span>
-                <span><span className="chat-menu-label" data-testid="chat-menu-model-name">{modelOptionLabel(o, meta?.models)}</span>{o.value === null && live && <span className="chat-menu-hint">Only before Claude has started</span>}</span>
-              </DropdownMenu.Item>
-            ))}
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+      {modelMenu}
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
           <button type="button" className="chat-chip" disabled={disabled} aria-label={`Permission mode: ${modeText?.label ?? modeLabel(mode)}`} data-testid="chat-chip-mode">

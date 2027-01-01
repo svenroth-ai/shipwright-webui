@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 /*
  * 2-column grid of the 5 leadwright-routing inputs.
  *
@@ -86,10 +87,9 @@ export function LeadwrightFieldsFragment(props: LeadwrightFieldsProps) {
       )}
       {showLeadPriority && (
         <FieldLabel label="Priority" hint="optional">
-          <select
+          <MenuSelect aria-label="Priority"
             value={props.leadPriority}
-            onChange={(e) =>
-              props.setLeadPriority(e.target.value as typeof props.leadPriority)
+            onChange={nextValue => props.setLeadPriority(nextValue as typeof props.leadPriority)
             }
             data-testid="new-issue-priority-select"
             className="w-full rounded-[var(--radius-button,8px)] border-[1.5px] border-[var(--color-border,#e0dbd4)] bg-[var(--color-surface,#fff)] px-3 py-2 text-[13px] outline-none focus:border-[var(--color-primary,#6b5e56)]"
@@ -99,16 +99,15 @@ export function LeadwrightFieldsFragment(props: LeadwrightFieldsProps) {
             <option value="P1">P1 (high)</option>
             <option value="P2">P2 (medium)</option>
             <option value="P3">P3 (low)</option>
-          </select>
+          </MenuSelect>
         </FieldLabel>
       )}
       {showLeadComplexityHint && (
         <FieldLabel label="Complexity hint" hint="optional">
-          <select
+          <MenuSelect aria-label="Complexity hint"
             value={props.leadComplexityHint}
-            onChange={(e) =>
-              props.setLeadComplexityHint(
-                e.target.value as typeof props.leadComplexityHint,
+            onChange={nextValue => props.setLeadComplexityHint(
+                nextValue as typeof props.leadComplexityHint,
               )
             }
             data-testid="new-issue-complexity-hint-select"
@@ -118,7 +117,7 @@ export function LeadwrightFieldsFragment(props: LeadwrightFieldsProps) {
             <option value="small">small</option>
             <option value="medium">medium</option>
             <option value="large">large</option>
-          </select>
+          </MenuSelect>
         </FieldLabel>
       )}
       {showLeadTags && (

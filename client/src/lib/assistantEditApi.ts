@@ -45,6 +45,7 @@ export interface AssistantSettingsSnapshot {
   writeRoots: string[];
   budgetUsd: number | null;
   budgetModel?: string;
+  learningModel?: string;
 }
 
 /** The page's view as the snapshot shape, so a dialog starts from either the same way. */
@@ -64,6 +65,7 @@ export function snapshotFromView(view: AssistantPageView): AssistantSettingsSnap
     writeRoots: view.writeRoots,
     budgetUsd: view.budgetUsd,
     ...(view.budgetModel === undefined ? {} : { budgetModel: view.budgetModel }),
+    ...(view.learningModel === undefined ? {} : { learningModel: view.learningModel }),
   };
 }
 

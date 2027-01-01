@@ -26,7 +26,7 @@ import type { SwStartRun } from "../../core/sw-runner.js";
 import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
 import { getSharedSwTurnReader, type SwTurnReader } from "../../core/sw-turns.js";
 import { SW_TURN_SETTING } from "../../core/sw-turn-grants.js";
-import { markSwDelivered, swChatLive } from "../../chat/chat-sw.js";
+import { markSwDelivered, startSwLost, swChatLive } from "../../chat/chat-sw.js";
 import { getSharedSwStatusReader, type SwStatusFreshness, type SwStatusReader, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
@@ -149,6 +149,7 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
         ? (deps.turns ?? getSharedSwTurnReader()).read(project.path!, changeId, snapshot.change.run_active === true, snapshot.change.last_activity)
         : undefined;
       if (turns) markSwDelivered(id, turns.entries);
+      if (snapshot.change && !writing(project.path, changeId)) startSwLost(id, snapshot.change);
       // While `sw` is written to, what the last attempt said is not shown.
       const frame = swChatFrame(project.id, snapshot, runs, stopping, turns, writing(project.path, changeId));
       if (swChatLive(snapshot.change)) frame.live = true;

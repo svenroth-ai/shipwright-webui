@@ -49,7 +49,8 @@ export function answersFromSnapshot(s: AssistantSettingsSnapshot, nameOf?: (id: 
     protectedReadRoots: s.protectedReadRoots ?? [],
     writeRoots: s.writeRoots.join("\n"),
     budgetUsd: s.budgetUsd === null ? "" : String(s.budgetUsd),
-    budgetModel: s.budgetModel !== undefined && isBudgetModel(s.budgetModel) ? s.budgetModel : "",
+    budgetModel: s.budgetModel ?? "",
+    learningModel: s.learningModel,
   };
 }
 
@@ -82,12 +83,13 @@ export function changeFor(group: Exclude<AssistantEditGroup, "focus" | "skill" |
       return { ok: true, change: { readRoots, writeRoots, protectedReadRoots: a.protectedReadRoots.filter((root) => readRoots.includes(root)) } };
     }
     case "budget": {
-      if (a.budgetUsd.trim() === "") return { ok: true, change: { usd: null } };
       const usd = budgetUsd(a.budgetUsd);
-      if (usd === null) return no("The weekly budget must be zero or greater, or empty for no cap.");
+      if (usd === null && a.budgetUsd.trim() !== "") return no("The weekly budget must be zero or greater, or empty for no cap.");
       const model = isBudgetModel(a.budgetModel) ? a.budgetModel : undefined;
-      if (usd > 0 && model === undefined && (base.budgetUsd === null || usd > base.budgetUsd)) return no("Choose the Claude model for a positive weekly budget.");
-      return { ok: true, change: { usd, ...(model === undefined || usd === 0 ? {} : { launchModel: model }) } };
+      if (usd !== null && usd > 0 && !a.learningModel && model === undefined && (base.budgetUsd === null || usd > base.budgetUsd)) return no("Choose the Claude model for a positive weekly budget.");
+      return { ok: true, change: { usd,
+        ...(a.budgetModel !== (base.budgetModel ?? "") ? { launchModel: model ?? null } : {}),
+        ...(a.learningModel !== base.learningModel && a.learningModel !== undefined ? { learningModel: a.learningModel } : {}) } };
     }
   }
 }

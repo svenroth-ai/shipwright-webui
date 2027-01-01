@@ -31,9 +31,11 @@ import { DialogHeader } from "../../common/DialogHeader";
 import { FormDialog } from "../../common/FormDialog";
 import { ModalScrollBody } from "../../common/ModalScrollBody";
 import { useReturnFocus } from "../../common/useReturnFocus";
+import { useAssistantModelCatalogue } from "../../../hooks/useAssistantModelCatalogue";
+import { useSettings as useGlobalSettings } from "../../../hooks/useSettings";
 import { useWakeOptions } from "../../wizard/AssistantWizard/useAssistantWizardQueries";
 import { ApproverField, BudgetField, OutputField, RootsFields, WakeFields } from "../../wizard/AssistantWizard/wizardFields";
-import { isBudgetModel, type AssistantWizardAnswers } from "../../wizard/AssistantWizard/assistantWizardState";
+import { modelBudgetBlocker, budgetUsd, type AssistantWizardAnswers } from "../../wizard/AssistantWizard/assistantWizardState";
 import { AssistantFormGroup } from "./AssistantFormGroup";
 import { answersFromSnapshot, changeFor, currentCron, snapshotLines } from "./assistantEditState";
 import "../../wizard/IntentWizard/intent-wizard.css";
@@ -51,6 +53,8 @@ export function useSaveSettings(id: string) {
         void qc.invalidateQueries({ queryKey: itemKeys.list });
       }
       void qc.invalidateQueries({ queryKey: ["org-observation-catalog", id] });
+      void qc.invalidateQueries({ queryKey: ["org", "assistants", "model-options", id] });
+      void qc.invalidateQueries({ queryKey: ["assistant-chats", "options", id] });
       for (const queryKey of [assistantKeys.page(id), assistantKeys.skill(id), assistantKeys.overview(id)]) void qc.invalidateQueries({ queryKey });
     },
   });
@@ -147,7 +151,7 @@ const TITLES: Record<SettingsGroup, string> = {
   "wake-output": "When it runs and what it delivers",
   approver: "Who approves its output",
   roots: "What it may read and write",
-  budget: "Its weekly budget",
+  budget: "Models and budget",
 };
 
 /** The groups an Edit dialog changes; stage and status are changed on their rows (mockup 07). */
@@ -163,7 +167,13 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
   const set = (patch: Partial<AssistantWizardAnswers>) => setAnswers((a) => ({ ...a, ...patch }));
   const conflict = save.isError ? conflictSnapshot(save.error) : null;
   const lost = save.isError && isConflict(save.error);
-  const built = changeFor(group, answers, base, view.reportsTo?.id ?? null);
+  const change = changeFor(group, answers, base, view.reportsTo?.id ?? null);
+  const catalogue = useAssistantModelCatalogue(group === "budget");
+  const defaults = useGlobalSettings().data;
+  const increased = (budgetUsd(answers.budgetUsd) ?? 0) > (base.budgetUsd ?? 0);
+  const modelsChanged = answers.budgetModel !== (base.budgetModel ?? "") || answers.learningModel !== base.learningModel;
+  const blocker = group === "budget" && (increased || modelsChanged) ? modelBudgetBlocker(answers, defaults, catalogue.data?.pricedModels) : undefined;
+  const built = blocker ? { ok: false as const, blocker } : change;
 
   const restart = (snap: AssistantSettingsSnapshot) => {
     setBase(snap);
@@ -180,7 +190,7 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
     case "wake-output":
       fields = (
         <>
-          <WakeFields answers={answers} set={set} options={options} currentCron={currentCron(base)} wrapSelectedLabels />
+          <WakeFields answers={answers} set={set} options={options} currentCron={currentCron(base)} />
           <AssistantFormGroup className="aw-fs" title="What it delivers">
             <OutputField answers={answers} set={set} />
           </AssistantFormGroup>
@@ -205,12 +215,7 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
       break;
     case "budget":
       fields = (
-        <>
-          <BudgetField answers={answers} set={set} />
-          {base.budgetUsd !== null && base.budgetUsd > 0 && base.budgetModel && !isBudgetModel(base.budgetModel) ? (
-            <p className="aw-muted">Saved model: {base.budgetModel}. Choose Sonnet 5.5 to allow capped starts and resumes.</p>
-          ) : null}
-        </>
+        <BudgetField answers={answers} set={set} assistantId={view.id} />
       );
       break;
   }
@@ -220,6 +225,7 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
       title={TITLES[group]}
       testId={`assistant-edit-dialog-${group}`}
       onClose={onClose}
+      fit={group === "budget"}
       footer={<SaveButtons onCancel={onClose} onSave={onSave} disabled={!built.ok || lost || (group === "approver" && answers.stage === "watches")} pending={save.isPending} />}
     >
       {fields}

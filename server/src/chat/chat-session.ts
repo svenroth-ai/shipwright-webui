@@ -50,12 +50,13 @@ export class ChatSession extends ChatTranscript {
   private status: ChatStatus = "idle";
   private model: string | null = null;
   private selectedModel = false;
-  get hasModelSelection(): boolean { return this.selectedModel; }
+  private modelFromDefault = false; // the model is the default's, not a choice: a newly saved default replaces it
+  private startedOnDefault?: boolean; // the running process was started without a model chosen by hand
   private mode: ChatMode | null = null;
   private sessionId: string | null = null;
   private endedReason: ChatEndReason | undefined;
   private unknownLines = 0;
-  stepModel?: string; // a 2.0 change: what the last step's request named
+  private hostDefaultModel?: string; // what "Default" stands for while Settings names no model
 
   constructor(readonly taskId: string, readonly now: () => number = Date.now, driver: ChatDriver = driverFor()) {
     super();
@@ -68,7 +69,7 @@ export class ChatSession extends ChatTranscript {
 
   // ---- meta, frames --------------------------------------------------------------------------
   meta(): ChatMeta {
-    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...(this.driver.client === "codex" ? { client: "codex" as const } : {}), ...(this.stepModel ? { stepModel: this.stepModel } : {}), ...this.st.forMeta(), ...this.tools.meta(), ...(this.msgs.takeBack.unsupported || !this.driver.capabilities.takeBack ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
+    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...(this.driver.client === "codex" ? { client: "codex" as const } : {}), ...(this.hostDefaultModel ? { hostDefaultModel: this.hostDefaultModel } : {}), ...(this.startedOnDefault !== undefined ? { startedOnDefault: this.startedOnDefault } : {}), ...this.st.forMeta(), ...this.tools.meta(), ...(this.msgs.takeBack.unsupported || !this.driver.capabilities.takeBack ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
   }
 
   get isEnded(): boolean { return this.status === "ended"; } get isRunning(): boolean { return this.status === "running"; }
@@ -99,7 +100,7 @@ export class ChatSession extends ChatTranscript {
   }
 
   setConfirmed(model: string | null, mode: string | null, sessionId: string | null): void {
-    if (model !== null) this.model = model;
+    if (model !== null) { this.model = model; this.modelFromDefault = false; }
     if (mode !== null) this.mode = isChatMode(mode) ? mode : null;
     if (sessionId !== null) this.sessionId = sessionId;
     this.emit({ type: "status", meta: this.meta() });
@@ -161,7 +162,7 @@ export class ChatSession extends ChatTranscript {
     return this.controls.interrupt();
   }
 
-  static checkMode(mode: string): ChatMode { return checkMode(mode); } static checkModel(model: string): string { return checkModel(model); } dropModel(): void { this.model = null; } // chat-value-check.ts; dropModel: a remembered model the CLI no longer offers
+  static checkMode(mode: string): ChatMode { return checkMode(mode); } static checkModel(model: string): string { return checkModel(model); } dropModel(): void { this.model = null; this.modelFromDefault = false; } // chat-value-check.ts; dropModel: a remembered model the CLI no longer offers
   /** null: the client needs no line, the change is confirmed here. */
   setMode(raw: string): string | null {
     const mode = ChatSession.checkMode(raw);
@@ -175,6 +176,7 @@ export class ChatSession extends ChatTranscript {
     const clean = ChatSession.checkModel(model);
     this.assertLive();
     const line = this.controls.model(clean);
+    this.startedOnDefault = false; // changed on the running process
     if (line === null) this.setConfirmed(clean, null, null);
     return line;
   }
@@ -184,8 +186,13 @@ export class ChatSession extends ChatTranscript {
    * While a start is under way the value would be lost, so it is refused like a change during a turn.
    */
   applyDefaults(prefs: import("./chat-defaults.js").ChatDefaults): void {
+    this.hostDefaultModel = prefs.fallback;
     if (!this.mode) this.storeStartValue("mode",prefs.mode);
-    if (!this.model && !this.selectedModel && prefs.model) this.storeStartValue("model",prefs.model);
+    if (!this.selectedModel && (!this.model || this.modelFromDefault) && (prefs.model ?? null) !== this.model && this.status !== "starting") {
+      this.model = prefs.model ? ChatSession.checkModel(prefs.model) : null;
+      this.modelFromDefault = this.model !== null;
+      this.emit({ type: "status", meta: this.meta() });
+    }
     if (prefs.unavailable && !this.getItem("chat-default-unavailable"))
       this.add({kind:"notice",id:"chat-default-unavailable",level:"warn",text:"A configured chat default is unavailable. Check the model and mode before sending."});
   }
@@ -193,9 +200,12 @@ export class ChatSession extends ChatTranscript {
   storeStartValue(kind: "mode" | "model", raw: string | null): void {
     if (this.status === "starting") throw new ChatRefusal("turn_running", `the ${kind} changes between turns`);
     if (kind === "mode") this.mode = ChatSession.checkMode(raw ?? "");
-    else { this.model = raw === null ? null : ChatSession.checkModel(raw); this.selectedModel = true; } // null clears the stored start model: the process starts without a model argument (E-17)
+    else { this.model = raw === null ? null : ChatSession.checkModel(raw); this.selectedModel = true; this.modelFromDefault = false; } // null clears the stored start model: the process starts without a model argument (E-17)
     this.emit({ type: "status", meta: this.meta() });
   }
+
+  /** A process is about to be started with the session's model. */
+  noteStart(): void { this.startedOnDefault = this.model === null || this.modelFromDefault; }
 
   /** After an end: the same conversation, ready for a new process (resume). Items stay; controls and pending state do not. `next` lets a start go straight to `starting` (one status frame, AC-13). */
   revive(next: "idle" | "starting" = "idle"): void {

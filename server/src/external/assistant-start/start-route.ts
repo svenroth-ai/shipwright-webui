@@ -248,8 +248,31 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
         return c.json({ error: "launch_spec_refused" }, 409);
       }
       const plan = checked.plan;
+      const newModelPolicy = budget.learning_model !== undefined;
+      const expectedPurpose = (currentState: typeof state.state, stage: unknown) => {
+        if (task.leadTaskKind !== "wake") return "assistant";
+        const wake = currentState.wakeTaskModels?.[taskId];
+        if (wake?.assistant !== claimedBy) return undefined;
+        return stage === "watches" || wake.learning ? "learning" : "assistant";
+      };
+      const pricedModels = newModelPolicy && Array.isArray(contract.reply.pricedModels)
+        ? contract.reply.pricedModels.filter((id): id is string => typeof id === "string") : undefined;
+      const explicitModel = plan.modelPurpose === "learning"
+        ? budget.learning_model === "assistant" ? budget.launch_model
+          : budget.learning_model === "inherit" ? undefined : budget.learning_model
+        : budget.launch_model;
+      if (newModelPolicy && (contract.reply.assistantModelsVersion !== 1 || !plan.modelPurpose ||
+          plan.modelPurpose !== expectedPurpose(state.state, originalAssistant?.stage) ||
+          (explicitModel !== undefined && plan.model !== explicitModel) || (capped && (!plan.model || !pricedModels?.includes(plan.model))))) {
+        return c.json({ error: "assistant_model_unverified" }, 409);
+      }
+      if (!newModelPolicy && (plan.model !== undefined || plan.modelPurpose !== undefined)) {
+        return c.json({ error: "launch_spec_refused" }, 409);
+      }
+
       const modelProof = capped ? checkModelProof(outcome.reply.modelProof, { budget, mode, sessionId: sessionUuid, now: now().getTime(), stage: originalAssistant?.stage ?? "watches",
-        promptSha256: sendInitial ? hashOf(plan.firstPromptLine) : null }) : null;
+        promptSha256: sendInitial ? hashOf(plan.firstPromptLine) : null,
+        ...(newModelPolicy ? { resolvedModel: plan.model, pricedModels } : {}) }) : null;
       const receipt = modelProof === null ? null : budgetReceiptPath(plan.settingsPath);
       if ((capped && (modelProof === null || receipt === null)) || (holdInput && (deps.ptyManager.peekTerminalText === undefined ||
           deps.ptyManager.kill === undefined || deps.ptyManager.write === undefined))) {
@@ -266,7 +289,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
 
       let argv: string[];
       try {
-        argv = claudeArgv(plan, sessionUuid, task.title, mode, modelProof?.model, sendInitial);
+        argv = claudeArgv(plan, sessionUuid, task.title, mode, modelProof?.model ?? plan.model, sendInitial);
       } catch (err) {
         console.warn(`[assistant-start] argv for ${taskId} refused: ${(err as Error).message}`);
         return c.json({ error: "launch_spec_refused" }, 409);
@@ -300,6 +323,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
           id !== claimedBy && other.skill === latestAssistant.skill && other.status !== "archived");
       const skillChanged = task.leadTaskKind === "skill-check" && latestAssistant?.skill !== originalAssistant?.skill;
       if (sharedSkill || skillChanged || latestAssistant === undefined || stopped(latestAssistant) || !sameLaunchBudget(budget, latestBudget) ||
+          (newModelPolicy && (!latest.ok || expectedPurpose(latest.state, latestAssistant.stage) !== plan.modelPurpose)) ||
           (capped && (latestAssistant.status !== "active" || latestAssistant.stage !== originalAssistant?.stage))) {
         await releaseStartSlot(deps.store, taskId, claim.record.runId, claim.prior).catch((e: unknown) => console.warn("[assistant-start] start reservation could not be released", e));
         if (!latest.ok) return c.json({ error: "leadwright_state_unusable", reason: latest.reason }, 503);
@@ -342,7 +366,8 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
           if (capped && (row.sessionUuid !== sessionUuid || row.assistantSession.interruptedAt !== undefined)) return false;
           const state = deps.readState(deps.leadsRoot);
           const assistant = state.ok ? state.state.assistants?.[claimedBy] : undefined;
-          return assistant?.status === "active" && assistant.stage === originalAssistant?.stage && sameLaunchBudget(budget, launchBudgetOf(assistant));
+          return assistant?.status === "active" && assistant.stage === originalAssistant?.stage && sameLaunchBudget(budget, launchBudgetOf(assistant)) &&
+            (!newModelPolicy || (state.ok && expectedPurpose(state.state, assistant.stage) === plan.modelPurpose));
         };
         const verified = await awaitModelProof({
           proof: modelProof !== null && receipt !== null ? { filename: receipt, plan: modelProof } : null,

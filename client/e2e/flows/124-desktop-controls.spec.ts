@@ -10,7 +10,7 @@ import { DESKTOP, PHONE, TABLET, TABLET_WIDE, open as openTriage, openDetails } 
 import { expectControlContrast } from "../helpers/desktop-control-contrast";
 import { captureEach, captureVisible, expectOutlinedSelect, provideProjectModelDefaults } from "../helpers/desktop-control-screenshots";
 import { verifySettingsControls } from "../helpers/desktop-control-settings";
-import { capture, verifySegmentKeyboard, verifySwitchKeyboard, tabTo, expectTealFocus, verifySelectKeyboard, verifyWrappedSelect, provideBundledProfiles, verifyForcedColorSelect, verifyForcedColorFocus, openAssistantWakeEdit, verifyAssistantWakeSelects, verifyInitialAssistantApprover } from "../helpers/desktop-control-proof";
+import { capture, verifySegmentKeyboard, verifySwitchKeyboard, tabTo, expectTealFocus, verifySelectKeyboard, verifyWrappedSelect, provideBundledProfiles, verifyForcedColorSelect, verifyForcedColorFocus, openAssistantWakeEdit, verifyAssistantWakeSelects, verifyInitialAssistantApprover, verifyMenuKeyboard } from "../helpers/desktop-control-proof";
 import { touchOf, expectReach } from "../helpers/touch-area";
 
 const leadsRoot = guardedLeadsRoot();
@@ -233,15 +233,15 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         await page.getByTestId("settings-nav-role").or(page.getByTestId("nav-row-role")).click();
         await page.getByRole("button", { name: "Edit approved by", exact: true }).click();
         const approval = page.getByTestId("assistant-edit-dialog-approver");
-        const approver = approval.getByRole("combobox", { name: "Approved by" });
+        const approver = approval.getByRole("button", { name: "Approved by" });
         await verifyInitialAssistantApprover(page, approver, touch);
-        await expect(approver).toHaveValue("superior");
-        await verifyWrappedSelect(page, approver, `${superior}, the assistant above it`);
+        await expect(approver).toHaveAttribute("data-value", "superior");
+        await expect(approver).toContainText(`${superior}, the assistant above it`);
         await tabTo(page, approval.getByRole("button", { name: "Cancel", exact: true }));
         await page.keyboard.press("Enter");
         await expect(approval).toHaveCount(0);
         await page.getByRole("button", { name: "Edit approved by", exact: true }).click();
-        await verifySelectKeyboard(page, approver);
+        await verifyMenuKeyboard(page, approver, "superior");
         await page.route("**/api/org/leads/reviewer/settings/approver", (route) => route.fulfill({ json: {} }));
         const save = page.waitForRequest((req) => req.method() === "POST" && new URL(req.url()).pathname.endsWith("/reviewer/settings/approver"));
         await tabTo(page, approval.getByRole("button", { name: "Save", exact: true }));
@@ -249,8 +249,8 @@ for (const viewport of [PHONE, TABLET, TABLET_WIDE, DESKTOP]) {
         expect((await save).postDataJSON()).toMatchObject({ change: { approver: "recorder" } });
         const dialog = await openAssistantWakeEdit(page);
         await expect(dialog.getByTestId("assistant-wizard-output")).toHaveValue("recorder output");
-        for (const select of await dialog.locator("select").all()) await expectOutlinedSelect(select);
-        await capture(page, "assistant-edit", dialog.locator("select").or(dialog.getByRole("button", { name: /^(Cancel|Save)$/ })));
+        for (const select of await dialog.locator("button[aria-haspopup=menu]").all()) await expectOutlinedSelect(select);
+        await capture(page, "assistant-edit", dialog.locator("button[aria-haspopup=menu]").or(dialog.getByRole("button", { name: /^(Cancel|Save)$/ })));
         await verifyAssistantWakeSelects(page, dialog, touch);
         await page.route("**/api/org/leads/recorder/skill", (route) => route.fulfill({ json: { skill: "recorder", text: "# Recorder\n\nCheck the record.\n", hash: "a".repeat(64) } }));
         await page.goto("/org/assistants/recorder");

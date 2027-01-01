@@ -1,3 +1,4 @@
+import { MenuSelect } from "../common/MenuSelect";
 /*
  * DecisionLineEditor — the operator rewrites the proposed line before countersigning
  * (campaign shadow-proposals-webui, W4). Only this line goes to the decisions log; the
@@ -96,12 +97,12 @@ export function DecisionLineEditor({
       {learning && selectedLabel && leadId && (
         <label className="grid gap-1">
           <span className="font-semibold">Where should this learning apply?</span>
-          <select className="org-control" value={destination} disabled={disabled} onChange={event=>changeDestination(event.target.value)}>
+          <MenuSelect aria-label="Where should this learning apply?" className="org-control" value={destination} disabled={disabled} onChange={nextValue => changeDestination(nextValue)}>
             <option value="lead">This assistant's skill</option>
             <option value="all">Shared profile · all assistants</option>
             {eligible.map(context=><option key={context.contextId} value={`context ${context.contextId}@${context.revision}`}>{context.name} · {context.assistantIds.length} assistants</option>)}
             {destination.startsWith("context ") && !eligible.some(context=>destination===`context ${context.contextId}@${context.revision}`) && <option value={destination}>Selected context changed or unavailable</option>}
-          </select>
+          </MenuSelect>
           <small>Choose a skill for transferable guidance, a context for product-specific guidance, or the shared profile for all assistants.</small>
         </label>
       )}

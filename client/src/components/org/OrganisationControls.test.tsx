@@ -1,3 +1,4 @@
+import { changeMenuOrInput } from "../../test/changeMenuOrInput";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
@@ -70,7 +71,7 @@ describe("organisation controls", () => {
     fireEvent.click(help);
     expect(help).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/Listing a folder grants no access/)).toBeVisible();
-    fireEvent.change(sync, { target: { value: " C:/sync\n" } });
+    changeMenuOrInput(sync, { target: { value: " C:/sync\n" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" }));
     fireEvent.click(screen.getByRole("button", { name: "Set up Leadwright" }));
     expect(await screen.findByText(/Use existing local directories/)).toBeVisible();
@@ -121,7 +122,7 @@ describe("organisation controls", () => {
     show(<Form />);
     const field = screen.getByTestId("assistant-wizard-read-roots");
     for (const folder of ["C:/local", "C:/sync/Briefs"]) {
-      fireEvent.change(field, { target: { value: folder } });
+      changeMenuOrInput(field, { target: { value: folder } });
       fireEvent.click(screen.getByRole("button", { name: "Add folder" }));
     }
     const consent = await screen.findByRole("checkbox", { name: /Allow this exact folder/ });
@@ -170,7 +171,7 @@ describe("organisation controls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Manage observation access" }));
     fireEvent.click(await screen.findByRole("button", { name: "Choose new access" }));
     const codex = within(screen.getByRole("group", { name: "Codex" }));
-    fireEvent.change(codex.getByRole("combobox"), { target: { value: "projects" } });
+    changeMenuOrInput(codex.getByLabelText("Sessions to observe"), { target: { value: "projects" } });
     const first = await codex.findByRole("checkbox", { name: "Alpha C:/Alpha" });
     const second = codex.getByRole("checkbox", { name: "Alpha C:/elsewhere/Alpha" });
     fireEvent.click(first);
@@ -210,15 +211,15 @@ describe("organisation controls", () => {
     show(<AssistantObservationScope id="observer" stage="acts" />);
     fireEvent.click(screen.getByRole("button", { name: "Manage observation access" }));
     fireEvent.click(await screen.findByRole("button", { name: "Choose new access" }));
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find by full session ID" }), { target: { value: session } });
+    changeMenuOrInput(screen.getByRole("searchbox", { name: "Find by full session ID" }), { target: { value: session } });
     await waitFor(() => expect(screen.getByRole("button", { name: "Find session" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Find session" }));
     await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith(`?session=${session}&assistant=observer`))).toBe(true));
-    const mode = within(screen.getByRole("group", { name: "Codex" })).getByRole("combobox");
-    fireEvent.change(mode, { target: { value: "projects" } });
+    const mode = within(screen.getByRole("group", { name: "Codex" })).getByLabelText("Sessions to observe");
+    changeMenuOrInput(mode, { target: { value: "projects" } });
     expect(await screen.findByRole("checkbox", { name: "Registered Alpha C:/Alpha" })).toBeVisible();
     expect(screen.getByRole("checkbox", { name: "Registered Alpha C:/elsewhere/Alpha" })).toBeVisible();
-    fireEvent.change(mode, { target: { value: "sessions" } });
+    changeMenuOrInput(mode, { target: { value: "sessions" } });
     expect(screen.getByText("Title unavailable · 56789abc")).toBeVisible();
     const times = screen.getAllByText("Dec 16, 2026, 09:30");
     expect(times).toHaveLength(3);

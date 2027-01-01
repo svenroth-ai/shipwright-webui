@@ -1,3 +1,4 @@
+import { changeMenuOrInput } from "../../test/changeMenuOrInput";
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -28,9 +29,9 @@ function setup(initial: ObservationSources) {
 }
 
 function querySource(client: "claude" | "codex", id: string) {
-  fireEvent.change(screen.getByLabelText("Client for exact lookup"), { target: { value: client } });
-  fireEvent.change(screen.getByLabelText("Allowed project"), { target: { value: project } });
-  fireEvent.change(screen.getByLabelText("Full session ID"), { target: { value: id } });
+  changeMenuOrInput(screen.getByLabelText("Client for exact lookup"), { target: { value: client } });
+  changeMenuOrInput(screen.getByLabelText("Allowed project"), { target: { value: project } });
+  changeMenuOrInput(screen.getByLabelText("Full session ID"), { target: { value: id } });
   fireEvent.click(screen.getByRole("button", { name: "Check this project" }));
 }
 
@@ -44,19 +45,19 @@ it("adds a permitted moved source, binds common and individual dates, and keeps 
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ assistant: "planner", client: "codex", session, project });
   expect(change).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Add this session" }));
-  const common = screen.getByRole("combobox", { name: "Start for selected sessions" });
-  fireEvent.change(common, { target: { value: "date" } });
+  const common = screen.getByRole("button", { name: "Start for selected sessions" });
+  changeMenuOrInput(common, { target: { value: "date" } });
   const input = screen.getByLabelText(/Local date and time/);
-  fireEvent.change(input, { target: { value: "2099-01-01T10:00" } });
+  changeMenuOrInput(input, { target: { value: "2099-01-01T10:00" } });
   expect(screen.getByRole("button", { name: "Use for selected sessions" })).toBeDisabled();
-  fireEvent.change(input, { target: { value: "2020-01-01T10:00" } });
+  changeMenuOrInput(input, { target: { value: "2020-01-01T10:00" } });
   fireEvent.click(screen.getByRole("button", { name: "Use for selected sessions" }));
   fireEvent.click(screen.getByText("Individual start times and labels"));
   const row = screen.getAllByRole("listitem").find((element) => element.textContent?.includes("56789def"))!;
   fireEvent.click(within(row).getByText("Edit start and label"));
-  fireEvent.change(within(row).getByLabelText("Session label (optional)"), { target: { value: "Handover " } });
+  changeMenuOrInput(within(row).getByLabelText("Session label (optional)"), { target: { value: "Handover " } });
   fireEvent.blur(within(row).getByLabelText("Session label (optional)"));
-  fireEvent.change(within(row).getByLabelText("Start observing"), { target: { value: "all" } });
+  changeMenuOrInput(within(row).getByLabelText("Start observing"), { target: { value: "all" } });
   fireEvent.click(within(row).getByRole("button", { name: "Use for this session" }));
   expect(change).toHaveBeenLastCalledWith({
     claude: { mode: "sessions", sessions: [{ sessionId: claude, project, history: { start: { kind: "date", at: expect.any(String) } } }] },
@@ -73,7 +74,7 @@ it("withholds unavailable results and never replaces a whole-project grant from 
   expect(await screen.findByText(/Update Leadwright to look up older sessions/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Check this project" }));
   expect(await screen.findByRole("button", { name: "Add this session" })).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("Full session ID"), { target: { value: "different" } });
+  changeMenuOrInput(screen.getByLabelText("Full session ID"), { target: { value: "different" } });
   await waitFor(() => expect(screen.queryByRole("button", { name: "Add this session" })).toBeNull());
   expect(change).not.toHaveBeenCalled();
 });
@@ -109,7 +110,7 @@ it("flags a tentative start and discards it without changing the saved window", 
     codex: { mode: "none" },
   });
   const common = screen.getByLabelText("Start for selected sessions");
-  fireEvent.change(common, { target: { value: "all" } });
+  changeMenuOrInput(common, { target: { value: "all" } });
   expect(onPending).toHaveBeenLastCalledWith(true);
   expect(change).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Keep current start" }));

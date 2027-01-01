@@ -17,10 +17,11 @@ export function isSwDraft(task: ExternalTask, project: SwDraftProject): boolean 
   return task.actionId === "new-iterate" && isNeverStarted(task) && !!project && isSwProject(project as SwProject);
 }
 
-/** What a new 2.0 draft keeps beyond a 1.0 one: the chosen mode. Complexity steers the 1.0 run only. */
-export function applySwDraftFields(task: ExternalTask, body: { autonomy?: unknown }, project: SwDraftProject): void {
+/** What a new 2.0 draft keeps beyond a 1.0 one: the chosen mode and "Bug fix". Complexity steers the 1.0 run only. */
+export function applySwDraftFields(task: ExternalTask, body: { autonomy?: unknown; swFix?: unknown }, project: SwDraftProject): void {
   if (!isSwDraft(task, project)) return;
   if (body.autonomy === "guided" || body.autonomy === "autonomous") task.autonomy = body.autonomy;
+  if (body.swFix === true) task.swFix = true;
   delete task.complexityHint;
 }
 

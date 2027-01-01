@@ -53,7 +53,7 @@ export function restoreCreatorWizard(setup: AssistantCreatorSetup | undefined): 
   const answers:Partial<AssistantWizardAnswers> = {};
   if (!object(raw) || !object(raw.answers)) return {answers};
   const input = raw.answers;
-  for (const key of ["purpose","outputName","name","id","readRoots","writeRoots","budgetUsd","budgetModel","scheduleKey"] as const) {
+  for (const key of ["purpose","outputName","name","id","readRoots","writeRoots","budgetUsd","budgetModel","learningModel","scheduleKey"] as const) {
     if (text(input[key])) answers[key]=input[key];
   }
   if (typeof input.idTouched === "boolean") answers.idTouched=input.idTouched;

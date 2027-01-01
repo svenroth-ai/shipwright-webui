@@ -1,19 +1,30 @@
 /*
  * The chat loop against the real Shipwright 2.0 core, in a throwaway repository with stand-in clients first on PATH:
- * message, waiting list, the loop a message starts, turn output and the restart on exit code 6. Runs only where
+ * message, waiting list, the loop a message starts, turn output, the restart on exit code 6 and the model a hosted
+ * step reports to the core. Runs only where
  * SHIPWRIGHT_SW_CORE names a checkout of the core (read only: its sw.py and tools are copied).
  */
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { serve } from "@hono/node-server";
+import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { ChatManager } from "../chat/chat-manager.js";
+import { realSpawn } from "../chat/chat-process.js";
+import { harness } from "../chat/chat-test-deps.js";
+import { createSwTurnRoutes } from "../chat/turn-routes.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
+import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import { swRunFolder } from "./sw-last-run.js";
-import { sendSwMessage } from "./sw-message.js";
+import { sendSwMessage, swMessageKey } from "./sw-message.js";
+import { startSwChange } from "./sw-start.js";
 import { createSwStartRun } from "./sw-runner.js";
+import { loopbackUrl, swTurnGrants } from "./sw-turn-grants.js";
 import { createSwTurnReader } from "./sw-turns.js";
 import { swWaitingMessages } from "./sw-waiting.js";
 
@@ -75,29 +86,107 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     turns.read(project, "fixture", false);
     await expect.poll(() => turns.read(project, "fixture", false).entries, { timeout: 30_000 })
       .toContainEqual(expect.objectContaining({ kind: "operator_message", messageId: id }));
+    // The turn took it: given again under its identifier, it starts no further loop.
+    await flow.wake({ id: "p", path: project }, "fixture", [id!]);
+    expect(readdirSync(runs)).toHaveLength(1);
     expect(existsSync(path.join(worktree, "sw.py"))).toBe(true);
   }, 180_000);
 
-  // Each on a change of its own: the first one has a failed step behind it.
+  it("records one message however often it is given under one identifier, also when the first answer is cut off", async () => {
+    run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "repeated", "Change it once more"], project);
+    const key = randomBytes(16).toString("hex");
+    let answers = 0;
+    // The real command runs and records; the first answer is then reported as cut off.
+    const lossy: CliChildSpawnFn = async (bin, args, options) => {
+      const result = await defaultCliChildSpawn(bin, args, options);
+      return args.includes("message") && ++answers === 1 ? { ...result, code: 1, spawnError: "timeout" } : result;
+    };
+    await expect(sendSwMessage(project, "repeated", "only once", lossy, key)).resolves.toBe(key);
+    expect(answers).toBe(2);
+    await expect(sendSwMessage(project, "repeated", "other words", defaultCliChildSpawn, key)).resolves.toBe(key);
+    expect(swWaitingMessages((await flow.readChange(project, "repeated")).waiting_messages))
+      .toMatchObject([{ messageId: key, text: "only once" }]);
+  }, 180_000);
+
+  it("records a chat message once when a restarted server sends it again under its client id", async () => {
+    run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "resent", "Change it after a restart"], project);
+    const key = swMessageKey("sw:p:resent", "client-1");
+    await sendSwMessage(project, "resent", "once", defaultCliChildSpawn, key);
+    await sendSwMessage(project, "resent", "once", defaultCliChildSpawn, swMessageKey("sw:p:resent", "client-1"));
+    expect(swWaitingMessages((await flow.readChange(project, "resent")).waiting_messages))
+      .toMatchObject([{ messageId: key, text: "once" }]);
+  }, 180_000);
+
+  it("starts a bug fix with sw start --fix, which the status says", async () => {
+    await startSwChange(project, swRunFolder(dataDir, "p", "repair"), "repair",
+      { title: "Repair the product", description: "", client: "claude", mode: "guided", fix: true }, { startRun: async () => ({ error: null }) });
+    const change = (await flow.readChange(project, "repair")) as { fix?: unknown; intent?: unknown };
+    expect(change).toMatchObject({ fix: true, intent: "Repair the product" });
+  }, 180_000);
+
+  // Each on a change of its own: the first one has a failed step behind it. The stub's plan step advances and changes
+  // Shipwright's own code. A guided loop then ends itself with 4 (FR-01.11); the runner's own turning of a guided
+  // 6 into 4 needs code that differs before the first step, which sw-runner.test.ts covers with a stand-in command.
   const changedCode = async (name: string, mode: string) => {
     run(["-m", "sw", "--client", "claude", "--mode", mode, "start", name, "Change it again"], project);
     writeFileSync(path.join(stubs, "touch-code"), "");
     await sendSwMessage(project, name, "again");
     await flow.wake({ id: "p", path: project }, name);
     const result = await ended(1, swRunFolder(dataDir, "p", name));
-    expect(result.log).toContain("Shipwright's own code changed; start the loop again");
-    return result;
+    const lines = result.log.trim().split("\n").flatMap((line) => (line.startsWith("{") ? [JSON.parse(line) as { step: string; reason: string }] : []));
+    const turns = readFileSync(path.join(stubs, "turns"), "utf-8").split(/\r?\n/).filter((turn) => turn === name).length;
+    return { ...result, lines, turns };
   };
 
-  it("hands a guided change back when Shipwright's own code changed in its step", async () => {
-    const { code, log } = await changedCode("second", "guided");
-    expect(log.trimEnd().split("\n").at(-1)).toContain('"restart"');
+  it("passes the core's exit 4 on for a guided change whose step changed Shipwright's own code", async () => {
+    const { code, log, lines, turns } = await changedCode("second", "guided");
     expect(code).toBe(4);
+    expect(lines).toContainEqual({ step: "plan", reason: "verified" });
+    expect(log).not.toContain("start the loop again");
+    // The last line is the core's report of what comes next; one author turn, one run.
+    expect(JSON.parse(log.trim().split("\n").at(-1)!)).toMatchObject({ step: "fix" });
+    expect(turns).toBe(1);
+    expect(readdirSync(swRunFolder(dataDir, "p", "second"))).toHaveLength(1);
   }, 180_000);
 
   it("starts an autonomous change's loop again when Shipwright's own code changed in it", async () => {
-    const { code, log } = await changedCode("third", "autonomous");
-    expect(log.trimEnd().split("\n").at(-1)).not.toContain('"restart"');
+    const { code, lines } = await changedCode("third", "autonomous");
+    expect(lines).toContainEqual({ step: "restart", reason: "Shipwright's own code changed; start the loop again" });
+    expect(lines.at(-1)!.step).not.toBe("restart");
     expect(code).not.toBe(6);
+  }, 180_000);
+
+  // Last: the turn port stays configured for the loops that follow it.
+  it("records the model a hosted step runs, under the name the core's configuration uses", async () => {
+    run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "hosted", "Change it on the chat engine"], project);
+    const client = path.join(stubs, "hosted.py");
+    writeFileSync(client, [
+      "import json, sys",
+      "session = sys.argv[sys.argv.index('--session-id') + 1]",
+      "sys.stdin.readline()",
+      "print(json.dumps({'type': 'system', 'subtype': 'init', 'session_id': session, 'permissionMode': 'dontAsk', 'model': 'claude-sonnet-5-5'}), flush=True)",
+      "usage = {'input_tokens': 1, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0, 'output_tokens': 1}",
+      "print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False, 'session_id': session, 'usage': usage}), flush=True)",
+    ].join("\n"));
+    const h = harness();
+    h.deps.spawn = realSpawn;
+    const interpreter = run(["-c", "import sys; print(sys.executable)"], root).trim();
+    const app = createSwTurnRoutes({ grants: swTurnGrants, manager: new ChatManager(h.deps), options: { env: process.env, cli: { file: interpreter, prefix: [client] } } });
+    let server!: ReturnType<typeof serve>;
+    const port = await new Promise<number>((resolve) => { server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(info.port)); });
+    const setting = process.env.SHIPWRIGHT_SW_TURN_RUNNER;
+    process.env.SHIPWRIGHT_SW_TURN_RUNNER = "1";
+    swTurnGrants.configure(loopbackUrl("127.0.0.1", port));
+    try {
+      await flow.wake({ id: "p", path: project }, "hosted");
+      await ended(1, swRunFolder(dataDir, "p", "hosted"));
+      const events = readFileSync(path.join(project, ".worktrees", "hosted", ".shipwright", "changes", "hosted", "events.jsonl"), "utf-8")
+        .trim().split(/\r?\n/).map((line) => JSON.parse(line) as { effect: string; model?: string });
+      expect(events.filter((event) => event.effect === "runner-started").map((event) => event.model)).toContain("sonnet");
+    } finally {
+      if (setting === undefined) delete process.env.SHIPWRIGHT_SW_TURN_RUNNER;
+      else process.env.SHIPWRIGHT_SW_TURN_RUNNER = setting;
+      server.close();
+    }
   }, 180_000);
 });

@@ -59,6 +59,7 @@ export interface ExternalTask extends WorkSessionFields {
   phaseLabel?: string;
   description?: string;
   autonomy?: "guided" | "autonomous";
+  swFix?: true; // a 2.0 change card that is a defect repair
   /**
    * Codex Light (Spec/codex-light-webui.md §2.1/§3.5) — which CLI this
    * task's launch commands are built for. Non-optional on the SERVER
@@ -70,8 +71,7 @@ export interface ExternalTask extends WorkSessionFields {
    * FROZEN_WHEN_STARTED).
    */
   runtime?: "claude" | "codex";
-  /** How a Codex task runs, fixed at its first launch; "codextender" drives claude, not Codex. */
-  codexIntegrationMode?: "light" | "codextender";
+  codexIntegrationMode?: "light" | "codextender"; // fixed at first launch; "codextender" drives claude, not Codex
   /** Codex Light §4 — the Codex thread id, stored at launch for resume. */
   threadId?: string;
   state: ExternalTaskState;

@@ -24,6 +24,8 @@ import type { AssistantPageView, AssistantWakeView } from "../../../lib/assistan
 import { editErrorText, isConflict } from "../../../lib/assistantEditApi";
 import { NavList } from "../../common/NavList";
 import { SettingsSideNav } from "../../settings/SettingsSideNav";
+import { useEffectiveAssistantModels } from "../../../hooks/useAssistantModelCatalogue";
+import { modelLabel } from "../../../lib/chatModelNames";
 import { useWidthClass } from "../../../hooks/useWidthClass";
 import { SegmentedControl } from "../../common/SegmentedControl";
 import { ProfileRowContent, Sheet } from "./assistantBits";
@@ -195,7 +197,7 @@ const assistantSettingSections = [
   {id:"communication", label:"Communication", icon:MessagesSquare},
   {id:"files", label:"File access", icon:Folder},
   {id:"schedule", label:"Schedule and output", icon:Clock},
-  {id:"budget", label:"Model and budget", icon:Cpu},
+  {id:"budget", label:"Models and budget", icon:Cpu},
   {id:"status", label:"Assistant status", icon:Pause},
   {id:"skill", label:"Skill details", icon:BookOpen},
 ] as const;
@@ -212,6 +214,8 @@ export function AssistantSettings({ view, communication, skillDetails }: { view:
   const sections = assistantSettingSections.filter(section => section.id !== "skill" || skillDetails);
   const chosen = sections.find(section => section.id === (params.get("setting") ?? (params.get("skill") === "improve" ? "skill" : null)));
   const selected = chosen ?? (!phone ? sections[0] : undefined);
+  const models = useEffectiveAssistantModels(view.id, selected?.id === "budget");
+  const effective = (id: string | null | undefined) => id === undefined ? "Checking model..." : id === null ? "Claude's default" : modelLabel(id);
   const destination = (id: string) => "?tab=settings&setting=" + id;
   return <div className="studio-settings-layout" data-testid="assistant-settings">
     {phone ? !selected && <NavList label="Assistant settings" items={sections.map(section=>({...section,to:destination(section.id),state,replace:true}))}/> :
@@ -235,9 +239,13 @@ export function AssistantSettings({ view, communication, skillDetails }: { view:
         <SettingRow icon={Clock} label="Schedule" value={wakeText(view.wake)} edit="wakes" editLabel="Edit when it runs" onEdit={open("wake-output")} />
         <SettingRow icon={Send} label="Delivers" value={view.output} edit="hands on" editLabel="Edit what it delivers" onEdit={open("wake-output")} />
       </Sheet></div>
-      <div hidden={selected.id !== "budget"}><Sheet title="Model and budget" testId="assistant-budget-settings" bare>
-        {view.status === "active" && <Link className="assistant-summary-row" to={"/chat?assistant="+encodeURIComponent(view.id)}><ProfileRowContent icon={Cpu} title="Chat model" description="Choose the model in chat" /></Link>}
-        <SettingRow icon={Wallet} label="Budget and usage" value={budget} edit="budget" onEdit={open("budget")} />
+      <div hidden={selected.id !== "budget"}><Sheet title="Models and budget" testId="assistant-budget-settings" bare>
+        <SettingRow icon={Cpu} label="Assistant model" value={models.isError ? "Could not verify" : effective(models.data?.assistantModel)} edit="assistant model" onEdit={open("budget")} />
+        <SettingRow icon={Cpu} label="Learning model" value={models.isError ? "Could not verify" : effective(models.data?.learningModel)} edit="learning model" onEdit={open("budget")} />
+        {models.data?.legacy && <p className="org-meta">Learning assessment: {effective(models.data.assessmentModel)}. Existing settings are preserved until you choose a model.</p>}
+        {models.isError && <button type="button" className="btn-outline btn-row-level" onClick={() => void models.refetch()}>Check models again</button>}
+        {view.status === "active" && <Link className="assistant-summary-row" to={"/chat?assistant="+encodeURIComponent(view.id)}><ProfileRowContent icon={Cpu} title="Conversation model" description="Choose in chat" /></Link>}
+        <SettingRow icon={Wallet} label="Weekly budget" value={budget} edit="budget" onEdit={open("budget")} />
       </Sheet></div>
       <div hidden={selected.id !== "status"}><Sheet title="Assistant status" testId="assistant-status-settings" bare>
         <SettingDisclosure icon={Pause} label="Pause or archive" value={view.status === "active" ? "Active" : "Inactive"}><StatusActions view={view} /></SettingDisclosure>

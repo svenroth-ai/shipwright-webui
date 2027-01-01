@@ -159,7 +159,7 @@ describe("the chat frame of a 2.0 change", () => {
     expect(screen.getByTestId("chat-pane")).toHaveTextContent("The last read failed: x");
     // The step lines stay: reviews and checks are among them.
     expect(screen.getByTestId("chat-pane")).toHaveTextContent("Plan: Write the plan");
-    expect(screen.getByTestId("sw-chat-model-line")).toHaveTextContent("The change's settings decide the model of a step.");
+    expect(screen.getByTestId("chat-chip-model")).toBeInTheDocument();
     expect(screen.getByTestId("chat-chip-mode-fixed")).toHaveTextContent("Unattended step");
     expect(screen.queryByText("Ask before edits")).not.toBeInTheDocument();
   });

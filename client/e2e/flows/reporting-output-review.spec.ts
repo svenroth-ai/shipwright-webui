@@ -44,7 +44,7 @@ function seed() {
 test.afterEach(() => removeLeadsPath(root));
 
 for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1180, height: 820 }, { width: 1440, height: 900 }]) {
-  test(`reporting and recommendation decisions at ${width}px`, async ({ browser }) => { // @covers FR-01.71
+  test(`reporting and recommendation decisions at ${width}px`, async ({ browser }, info) => { // @covers FR-01.71
     const { doc, save } = seed();
     const touch = width < 1440;
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
@@ -80,7 +80,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       const confirmReject = confirm.getByRole("button", { name: "Reject output" });
       await expect(confirmReject).toHaveCSS("color", "rgb(255, 180, 171)");
       await expectReadable(confirmReject);
-      if (shots) await page.screenshot({ path: path.join(shots, String(width), "reject-output.png"), animations: "disabled" });
+      if (shots) await page.screenshot({ path: path.join(shots, info.project.name, String(width), "reject-output.png"), animations: "disabled" });
       await confirm.getByRole("button", { name: "Cancel" }).click();
       expect(rejected).toBe(0);
       if (touch) await reject.tap();
@@ -100,19 +100,24 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         save();
         await route.fulfill({ json: { id: "development", rev: 2, changed: true } });
       });
-      await page.goto("/org/assistants/development");
-      await page.getByRole("radio", {name:"Settings",exact:true}).click();
+      await page.goto("/org/assistants/development?tab=settings&setting=role");
       const settings = page.getByTestId("assistant-settings");
       await settings.getByTestId("assistant-edit-reports-to").click();
       const editor = page.getByTestId("assistant-edit-dialog-reporting");
-      await expect(editor.getByLabel("Reports to")).toHaveValue("product");
-      await expect(editor.getByRole("option", { name: "Frontend assistant" })).toHaveCount(0);
-      await editor.getByLabel("Reports to").selectOption("");
+      await expect(editor.getByLabel("Reports to")).toHaveAttribute("data-value", "product");
+      const chooser = editor.getByLabel("Reports to");
+      if (touch) await chooser.tap();
+      else await chooser.press("Enter");
+      await expect(page.getByRole("menuitemradio", { name: "You", exact: true })).toBeVisible();
+      await expect(page.getByRole("menuitemradio", { name: "Frontend assistant" })).toHaveCount(0);
+      if (shots) await page.screenshot({ path: path.join(shots, info.project.name, String(width), "reporting-menu.png"), animations: "disabled" });
+      if (touch) await page.getByRole("menuitemradio", {name:"You",exact:true}).tap();
+      else await page.getByRole("menuitemradio", {name:"You",exact:true}).press("Enter");
       await expect(editor).toHaveCSS("background-color", "rgb(237, 234, 231)");
       await expectReadable(editor.getByText("Reports to", { exact: true }));
       await expectReadable(editor.getByRole("button", { name: "Save" }));
       if (touch) await expect(editor.locator("form > :last-child")).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
-      if (shots) await page.screenshot({ path: path.join(shots, String(width), "reporting-line.png"), animations: "disabled" });
+      if (shots) await page.screenshot({ path: path.join(shots, info.project.name, String(width), "reporting-line.png"), animations: "disabled" });
       await editor.getByRole("button", { name: "Save" }).click();
       await expect(editor).toHaveCount(0);
       await expect(settings.getByRole("button",{name:"Edit reports to"})).toContainText("You");
@@ -122,3 +127,37 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
     }
   });
 }
+
+test("long reporting menu scrolls and returns focus on cancel", async ({page}, info) => {
+  const {doc,save}=seed();
+  for (let index=1; index<=35; index++) {
+    const id="reviewer-"+String(index).padStart(2,"0");
+    doc.assistants[id]={...doc.assistants.product,name:"Reviewer "+String(index).padStart(2,"0")+" with a longer descriptive role",reports_to:null};
+  }
+  save();
+  await page.setViewportSize({width:820,height:900});
+  await page.goto("/org/assistants/development?tab=settings&setting=role");
+  await page.getByTestId("assistant-edit-reports-to").click();
+  const field=page.getByTestId("assistant-edit-dialog-reporting").getByLabel("Reports to");
+  await field.press("Enter");
+  const menu=page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const overflow=await menu.evaluate(el=>el.scrollHeight>el.clientHeight);
+  expect(overflow).toBe(true);
+  await page.keyboard.press("End");
+  const last=menu.getByRole("menuitemradio",{name:"Reviewer 35 with a longer descriptive role"});
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport();
+  await page.screenshot({path:info.outputPath("long-menu-820.png"),animations:"disabled"});
+  await page.keyboard.press("Escape");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("data-value","product");
+  await field.press("Enter");
+  await page.keyboard.press("End");
+  await expect(last).toBeFocused();
+  await last.press("Enter");
+  await expect(field).toHaveAttribute("data-value","reviewer-35");
+  await expect(field).toBeFocused();
+  await page.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(page.getByTestId("assistant-edit-reports-to")).toContainText("Product owner");
+});

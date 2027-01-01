@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 import { ChevronRight, MessageSquare, Plus, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -54,10 +55,10 @@ export function CreatorDraftChooser({ compact = false }: { compact?: boolean }) 
             <div className="grid gap-2">
               <label className="grid gap-1">
                 Choose an assistant
-                <select className="org-control" value={assistant} onChange={event => setAssistant(event.target.value)}>
+                <MenuSelect aria-label="Choose an assistant" className="org-control" value={assistant} onChange={nextValue => setAssistant(nextValue)}>
                   <option value="">Select an assistant</option>
                   {assistants.map(([id, lead]) => <option key={id} value={id}>{lead.name}</option>)}
-                </select>
+                </MenuSelect>
               </label>
               {selected && (
                 <div className="flex flex-wrap gap-2">

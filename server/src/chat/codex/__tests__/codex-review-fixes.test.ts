@@ -162,6 +162,14 @@ describe("the Codex chat's child", () => {
     expect((call.opts.env as Record<string, string>).SHIPWRIGHT_SESSION_ID).toBe(t.h.tasks.get("t1")!.sessionUuid);
   });
 
+  it("is passed over when a new default model is saved", async () => { // @covers FR-01.86
+    const t = setup();
+    t.h.deps.chatDefaults = async () => ({ mode: "acceptEdits", model: "opus" }) as never;
+    t.mgr.attach("t1", () => undefined);
+    await t.mgr.defaultModelSaved();
+    expect(t.session().meta()).toMatchObject({ model: null, mode: null });
+  });
+
   it("gets none of Claude's default model and mode in its meta", async () => { // @covers FR-01.86
     const t = setup();
     t.h.deps.chatDefaults = async () => ({ mode: "acceptEdits", model: "opus" }) as never;

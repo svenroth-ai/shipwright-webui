@@ -191,6 +191,28 @@ describe("Settings Routes", () => {
     expect(written.defaultModel).toBe("claude-sonnet-4-6");
   });
 
+  it("persists and clears the learning model independently of the default task model", async () => {
+    const { app, storage } = setup(JSON.stringify({ defaultModel: "sonnet" }));
+    for (const defaultLearningModel of ["claude-sonnet-5-6", ""]) {
+      const response = await app.request("/api/settings", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ defaultLearningModel }),
+      });
+      expect(response.status).toBe(200);
+      expect((await response.json()).data).toMatchObject({ defaultModel: "sonnet", defaultLearningModel });
+      expect(JSON.parse(storage["/tmp/settings.json"])).toMatchObject({ defaultModel: "sonnet", defaultLearningModel });
+    }
+  });
+
+  it.each([null, 42, "--model", "one two", "invalid", "claude-example-9-1", "x".repeat(101)])("rejects an invalid learning model %s", async defaultLearningModel => {
+    const { app } = setup();
+    const response = await app.request("/api/settings", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ defaultLearningModel }),
+    });
+    expect(response.status).toBe(400);
+  });
+
   // @covers FR-01.06
   it("PUT /api/settings with defaultMode persists and returns it", async () => {
     const { app, storage } = setup();

@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { GlobalSettings } from "../types/settings.js";
 import { migrateLegacyRuntimeDefault, withoutRetiredSettings } from "../core/settings-reader.js";
 import { isValidCodextenderPort } from "../core/codextender-proxy-probe.js";
-import { chatRemoteSettingSaved, endAllChats } from "../chat/chat-registry.js";
+import { chatDefaultModelSaved, chatRemoteSettingSaved, endAllChats } from "../chat/chat-registry.js";
 import { noteTaskViewSetting } from "../chat/task-view.js";
 import { noteCodexMode } from "../chat/codex-mode.js";
 import { createTaskStatesRoutes } from "./task-states.js";
@@ -70,6 +70,10 @@ export function createSettingsRoutes(
     if ("taskView" in body && body.taskView !== "terminal" && body.taskView !== "chat") {
       return c.json({ error: "invalid_task_view", detail: 'taskView must be "terminal" or "chat".' }, 400);
     }
+    if ("defaultLearningModel" in body && (typeof body.defaultLearningModel !== "string" ||
+        (body.defaultLearningModel !== "" && !/^claude-(?:sonnet|opus|haiku)-[0-9]{1,2}-[0-9]{1,2}$/.test(body.defaultLearningModel)))) {
+      return c.json({ error: "invalid_learning_model", detail: "Choose a valid learning model or use the assistant's model." }, 400);
+    }
     if ("chatDefaultMode" in body && !CHAT_DEFAULT_MODES.includes(body.chatDefaultMode)) {
       return c.json({ error: "invalid_chat_default_mode", detail: 'chatDefaultMode must be "default", "acceptEdits", "auto" or "plan".' }, 400);
     }
@@ -108,6 +112,7 @@ export function createSettingsRoutes(
       // Inside the save's lock and after the write, so two saves reach the chat store in the order they reached the file (R-2).
       // Only when the persisted value really changed: a repeated save must not clear any chat's own choice.
       if ("chatRemoteControl" in body && (existing.chatRemoteControl === true) !== (merged.chatRemoteControl === true)) chatRemoteSettingSaved(merged.chatRemoteControl === true);
+      if (existing.defaultModel !== merged.defaultModel) chatDefaultModelSaved();
       return merged;
     };
 

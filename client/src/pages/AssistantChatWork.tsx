@@ -1,3 +1,4 @@
+import { MenuSelect } from "../components/common/MenuSelect";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Clock3, FileText, ChevronRight } from "lucide-react";
@@ -77,8 +78,8 @@ export function ConversationWork({read, assistants, changed,requestAssignment,re
     </div>)}
     {assigning && <FormDialog ground="leadwright" className={dialogClass} open onOpenChange={open => { if (!mutation.isPending) setAssigning(open); }} title="Assign work" subtitle="Choose who should do the work and confirm the exact brief." testId="assistant-chat-assign">
       <form className="assistant-chat-new-fields" onSubmit={event=>{event.preventDefault(); if (!mutation.isPending && available.some(a => a.id === target) && brief.trim()) mutation.mutate();}}>
-        <label>Assign to<select value={target} disabled={mutation.isPending} onChange={event=>{setTarget(event.target.value);setRequestId(assistantChatId());}}><option value="">Choose an assistant</option>{available.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-        {read.turns.length>0&&<label>Use a conversation message<select value="" disabled={mutation.isPending} onChange={event=>{const chosen=messages.find(message=>message.id===event.target.value);if(chosen){setBrief(chosen.text);setRequestId(assistantChatId());}}}><option value="">Choose a message</option>{messages.map(message=><option key={message.id} value={message.id}>{message.author}: {message.text.slice(0,90)}</option>)}</select></label>}
+        <label>Assign to<MenuSelect aria-label="Assign to" className="org-control" value={target} disabled={mutation.isPending} onChange={nextValue => {setTarget(nextValue);setRequestId(assistantChatId());}}><option value="">Choose an assistant</option>{available.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</MenuSelect></label>
+        {read.turns.length>0&&<label>Use a conversation message<MenuSelect aria-label="Use a conversation message" className="org-control" value="" disabled={mutation.isPending} onChange={nextValue => {const chosen=messages.find(message=>message.id===nextValue);if(chosen){setBrief(chosen.text);setRequestId(assistantChatId());}}}><option value="">Choose a message</option>{messages.map(message=><option key={message.id} value={message.id}>{message.author}: {message.text.slice(0,90)}</option>)}</MenuSelect></label>}
         <label>Assignment<textarea rows={5} value={brief} maxLength={2000} disabled={mutation.isPending} onChange={event=>{setBrief(event.target.value);setRequestId(assistantChatId());}}/></label>
         {mutation.isError && <p role="alert">The assignment could not be confirmed. Check your permissions or try again with the same brief.</p>}
         <button type="submit" className="btn-primary" disabled={!available.some(a=>a.id===target)||!brief.trim()||mutation.isPending}>Confirm assignment</button>

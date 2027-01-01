@@ -80,3 +80,25 @@ describe("TaskViewSettingRows (E-17, E-20)", () => {
     await waitFor(() => expect(screen.getByTestId("settings-chat-remote-switch")).toBeChecked());
   });
 });
+
+describe("the default model row", () => {
+  // @covers FR-01.86
+  it("shows the stored model, saves a choice and clears it again", async () => {
+    stored = { defaultModel: "sonnet" };
+    mount();
+    await waitFor(() => expect(screen.getByTestId("settings-default-model-sonnet")).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(screen.getByTestId("settings-default-model-opus"));
+    await waitFor(() => expect(puts).toEqual([{ defaultModel: "opus" }]));
+    await waitFor(() => expect(screen.getByTestId("settings-default-model-opus")).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(screen.getByTestId("settings-default-model-claude"));
+    await waitFor(() => expect(puts.at(-1)).toEqual({ defaultModel: "" }));
+  });
+
+  // @covers FR-01.86
+  it("keeps a stored id that is none of the aliases as a segment of its own", async () => {
+    stored = { defaultModel: "claude-fable-5-1" };
+    mount();
+    await waitFor(() => expect(screen.getByTestId("settings-default-model-claude-fable-5-1")).toHaveAttribute("aria-checked", "true"));
+    expect(screen.getByTestId("settings-default-model-claude-fable-5-1")).toHaveTextContent("Fable 5.1");
+  });
+});

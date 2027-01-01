@@ -11,8 +11,8 @@ describe("interactive chat defaults", () => {
     const env={ CLAUDE_CONFIG_DIR:h.cwd };
     writeFileSync(path.join(h.cwd,"settings.json"),JSON.stringify({model:"sonnet",permissions:{defaultMode:"auto"}}));
     const prefs=await chatDefaults({chatDefaultMode:"auto"},env);
-    expect(prefs).toEqual({model:"sonnet",mode:"auto"});
-    expect(await chatDefaults({defaultModel:"haiku",chatDefaultMode:"plan"},env)).toEqual({model:"haiku",mode:"plan"});
+    expect(prefs).toEqual({model:"sonnet",mode:"auto",fallback:"sonnet"});
+    expect(await chatDefaults({defaultModel:"haiku",chatDefaultMode:"plan"},env)).toEqual({model:"haiku",mode:"plan",fallback:"sonnet"});
     const policy={models:["claude-sonnet-5-6"],modes:["auto","dontAsk"],defaultModel:"claude-sonnet-5-6",defaultMode:"dontAsk"};
     expect(assistantDefaults(policy,prefs)).toMatchObject({defaultMode:"auto",defaultModel:policy.defaultModel});
     expect(assistantDefaults(policy,{mode:"plan",model:"opus"})).toMatchObject({defaultMode:"dontAsk",adjusted:true,defaultModel:policy.defaultModel});
@@ -43,5 +43,14 @@ describe("interactive chat defaults", () => {
     expect(args[args.indexOf("--model")+1]).toBe("haiku");
     expect(args[args.indexOf("--permission-mode")+1]).toBe("plan");
     again();
+  });
+});
+
+
+it("keeps the backend's assistant preference over the global WebUI default", () => {
+  const policy = { models: ["claude-sonnet-5-6", "claude-haiku-5-5"], modes: ["dontAsk", "default"],
+    defaultModel: "claude-haiku-5-5", defaultMode: "dontAsk", assistantModelsVersion: 1 as const };
+  expect(assistantDefaults(policy, { model: "claude-sonnet-5-6", mode: "default" })).toMatchObject({
+    defaultModel: "claude-haiku-5-5", defaultMode: "default",
   });
 });

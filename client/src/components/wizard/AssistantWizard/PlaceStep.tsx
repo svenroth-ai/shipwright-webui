@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 /*
  * Step 5 — name, place, roots, budget, and Finish (WU 9A, AS-13). Finish is
  * `leadwright state create <id> --stdin` on the server, with the operator
@@ -13,13 +14,14 @@ import { useEffect, useRef, useState } from "react";
 import { wizardErrorText, writeOutcomeUnknown } from "../../../lib/assistantWizardApi";
 import { daemonStatusLabel, useDaemonStatus } from "../../org/OrgDaemonControls";
 import { completeObservationChoice, ObservationSourceFields } from "../../org/ObservationSourceFields";
-import { WrappedSelect } from "../../common/WrappedSelect";
 import type { ObservationSources } from "../../../lib/assistantWizardApi";
 import type { ExistingAssistant } from "./SkillStep";
 import { WizardStep } from "./WizardStep";
 import { WatcherFrame } from "./WatcherFrame";
 import type { ReactNode } from "react";
-import { buildAssistantRecord, finishCheck, type AssistantWizardAction, type AssistantWizardAnswers } from "./assistantWizardState";
+import { useAssistantModelCatalogue } from "../../../hooks/useAssistantModelCatalogue";
+import { useSettings } from "../../../hooks/useSettings";
+import { buildAssistantRecord, finishCheck, modelBudgetBlocker, type AssistantWizardAction, type AssistantWizardAnswers } from "./assistantWizardState";
 import type { useCreateAssistant } from "./useAssistantWizardQueries";
 import { BudgetField, RootsFields } from "./wizardFields";
 
@@ -45,7 +47,9 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
   const startDaemon = stopped && startRequested;
   const set = (patch: Partial<AssistantWizardAnswers>) => dispatch({ t: "set", patch });
   const check = finishCheck(answers, assistants.map((a) => a.id), taskStatus);
-  const manager = assistants.find((assistant) => assistant.id === answers.reportsTo);
+  const catalogue = useAssistantModelCatalogue();
+  const settings = useSettings().data;
+  const modelBlocker = modelBudgetBlocker(answers, settings, catalogue.data?.pricedModels);
   const submitting = useRef(false);
   const unknown = create.isError && writeOutcomeUnknown(create.error);
   const finish = () => {
@@ -56,10 +60,10 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
   };
 
   const ownReference = answers.sharedSkills?.some(row=>row.name===answers.checkedSkill)??false;
-  const disabled = ownReference || unknown || !check.ok || !completeObservationChoice(sources) || watcher?.validFocus === false || create.isPending || create.isSuccess;
+  const disabled = ownReference || unknown || !!modelBlocker || !check.ok || !completeObservationChoice(sources) || watcher?.validFocus === false || create.isPending || create.isSuccess;
   const blocker = ownReference ? "Remove the assistant’s own skill from its shared references." : unknown ? "Check the Org page before creating another assistant." : create.isPending
     ? "Checking access and creating the assistant. Large histories can take longer." : watcher?.validFocus === false
-    ? "Use one line for the learning focus." : !completeObservationChoice(sources) ? "Choose what to learn for each selected client." : check.blocker;
+    ? "Use one line for the learning focus." : !completeObservationChoice(sources) ? "Choose what to learn for each selected client." : modelBlocker ?? check.blocker;
   const nameField = <>
       <label className="aw-label" htmlFor="assistant-wizard-name">
         Name
@@ -88,14 +92,14 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
       <label className="aw-label" htmlFor="assistant-wizard-reports-to">
         {watcher ? "Reports to" : "Place in the org chart"}
       </label>
-      <WrappedSelect
-        fill
+      <MenuSelect
+
         id="assistant-wizard-reports-to"
         className="sw-select org-control"
         data-testid="assistant-wizard-reports-to"
         value={answers.reportsTo ?? ""}
-        selectedLabel={manager ? `Under ${manager.name}` : "Directly under you"}
-        onChange={(e) => set({ reportsTo: e.target.value === "" ? null : e.target.value })}
+
+        onChange={nextValue => set({ reportsTo: nextValue === "" ? null : nextValue })}
       >
         <option value="">Directly under you</option>
         {assistants.map((a) => (
@@ -103,7 +107,7 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
             Under {a.name}
           </option>
         ))}
-      </WrappedSelect>
+      </MenuSelect>
   </>;
   const schedule = <>
       {watcher && <p className="org-muted">Leadwright checks for new observations about every 10 minutes and schedules a review every 15 minutes.</p>}

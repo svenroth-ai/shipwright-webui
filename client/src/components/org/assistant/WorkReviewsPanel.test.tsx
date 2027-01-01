@@ -1,5 +1,6 @@
+import { changeMenuOrInput } from "../../../test/changeMenuOrInput";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantPageView } from "../../../lib/assistantApi";
@@ -157,7 +158,7 @@ describe("assistant work and reviews", () => {
     expect(screen.getByText("Current card review")).toBeVisible();
     expect(screen.getByRole("link", { name: "Review in Inbox" })).toBeVisible();
     fireEvent.click(screen.getByText("Version history", {exact:true}));
-    fireEvent.change(screen.getByLabelText("View version"), {
+    changeMenuOrInput(screen.getByLabelText("View version"), {
       target: { value: "v1" },
     });
     expect(screen.queryByText("Current card review")).toBeNull();
@@ -171,13 +172,9 @@ describe("assistant work and reviews", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit process" }));
     fireEvent.click(screen.getByRole("button", { name: "Add step" }));
     const choice = screen.getByLabelText("Choose a step");
-    const option = within(choice)
-      .getAllByRole<HTMLOptionElement>("option")
-      .find(
-        (row) =>
-          row.textContent === "Designer · Inspect" && row.parentElement?.getAttribute("label") === "Check",
-      )!;
-    fireEvent.change(choice, { target: { value: option.value } });
+    fireEvent.click(choice);
+    const option = screen.getAllByRole("menuitemradio").find(row => row.textContent === "Designer · Inspect" && row.closest('[role="group"]')?.textContent?.startsWith("Check"))!;
+    fireEvent.click(option);
     fireEvent.click(screen.getByRole("button", { name: "Save process" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("changed in another tab");
     expect(saveWorkPlan).toHaveBeenCalledWith("planner", 7, [first, second, final]);
@@ -248,7 +245,7 @@ describe("assistant work and reviews", () => {
     expect(screen.getAllByRole("link", { name: "Open task" }).length).toBe(2);
     fireEvent.click(screen.getByText("Required reviews", {exact:true}));
     expect(screen.getAllByText("Readable at both sizes").some(node=>node.closest("details[open]"))).toBe(true);
-    fireEvent.change(screen.getByLabelText("Choose work"), {
+    changeMenuOrInput(screen.getByLabelText("Choose work"), {
       target: { value: "card" },
     });
     expect(screen.getByText("Version 2 · File matches this version")).toBeVisible();
@@ -261,15 +258,15 @@ describe("assistant work and reviews", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit process" }));
     fireEvent.click(screen.getByText("Check · Inspect"));
     const when = screen.getByLabelText("When");
-    fireEvent.change(when, { target: { value: "extensions" } });
-    fireEvent.change(screen.getByLabelText("Values (comma-separated)"), {
+    changeMenuOrInput(when, { target: { value: "extensions" } });
+    changeMenuOrInput(screen.getByLabelText("Values (comma-separated)"), {
       target: { value: "svg, svg" },
     });
     expect(
       screen.getByText("Enter unique file extensions or result types, separated by commas."),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Save process" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Values (comma-separated)"), {
+    changeMenuOrInput(screen.getByLabelText("Values (comma-separated)"), {
       target: { value: ".svg, pdf" },
     });
     expect(screen.getByRole("button", { name: "Save process" })).toBeEnabled();

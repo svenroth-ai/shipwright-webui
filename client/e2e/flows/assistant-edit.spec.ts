@@ -52,14 +52,17 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
 
   // @covers FR-01.71
   test("a budget change another writer beat shows 412 and the assistant as it is now; Start again loads the new state", async ({ page }) => {
-    await page.goto("/org/assistants/planner");
-    await page.getByRole("radio", { name: "Settings", exact: true }).click();
+    await page.route("**/api/org/assistants/model-catalogue", route => route.fulfill({json:{models:["claude-sonnet-5-5"],pricedModels:["claude-sonnet-5-5"]}}));
+    await page.goto("/org/assistants/planner?tab=settings&setting=budget");
     await expect(page.getByTestId("assistant-title")).toHaveText("Content planner");
     await page.getByTestId("assistant-edit-budget").click();
     const dialog = page.getByTestId("assistant-edit-dialog-budget");
     await expect(dialog).toBeVisible();
     await dialog.getByTestId("assistant-wizard-budget").fill("25");
-    await dialog.getByLabel("Claude model for capped starts").selectOption("claude-sonnet-5-5");
+    await dialog.getByRole("button",{name:"Assistant model",exact:true}).click();
+    await page.getByRole("menuitemradio",{name:"Sonnet 5.5",exact:true}).click();
+    await dialog.getByRole("button",{name:"Learning model",exact:true}).click();
+    await page.getByRole("menuitemradio",{name:/Same as assistant/}).click();
     otherWriterChangesPlanner();
     await dialog.getByTestId("assistant-edit-save").click();
     const conflict = dialog.getByTestId("assistant-edit-conflict");
@@ -100,6 +103,62 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
     await expect(page.getByTestId("assistant-status-archive-confirm")).toContainText("Restore is on the Org page");
     await page.getByTestId("assistant-status-archive-no").click();
     expect(writes).toEqual([]);
+  });
+
+  test("assistant and learning models use distinct choices and one budget on mobile and desktop", async ({page}, info) => {
+    const ids = ["claude-sonnet-5-6", "claude-haiku-5-5", "claude-opus-5-6"];
+    let globalLearning = ids[1];
+    await page.route("**/api/org/assistants/model-catalogue", route => route.fulfill({json:{models:ids,pricedModels:ids}}));
+    await page.route("**/api/org/assistants/model-options?*", route => route.fulfill({json:{legacy:false,assistantModel:ids[0],learningModel:globalLearning,assessmentModel:globalLearning}}));
+    await page.route("**/api/settings", async route => {
+      if (route.request().method() === "PUT") {
+        const change=route.request().postDataJSON();
+        if (change.defaultLearningModel !== undefined) globalLearning=change.defaultLearningModel;
+      }
+      return route.fulfill({json:{data:{defaultModel:ids[0],defaultLearningModel:globalLearning,taskView:"chat"}}});
+    });
+    await page.setViewportSize({width:1440,height:900});
+    await page.goto("/settings/leadwright");
+    const defaultLearning = page.getByLabel("Default learning model");
+    await expect(defaultLearning).toContainText("Haiku 5.5");
+    await defaultLearning.press("Enter");
+    await expect(page.getByRole("menuitemradio",{name:"Opus 5.6"})).toBeVisible();
+    await page.screenshot({path:info.outputPath("global-menu-1440.png"),animations:"disabled"});
+    await page.getByRole("menuitemradio",{name:"Opus 5.6"}).press("Enter");
+    await expect(defaultLearning).toContainText("Opus 5.6");
+    await page.screenshot({path:info.outputPath("global-learning-1440.png"),animations:"disabled"});
+    await page.setViewportSize({width:390,height:844});
+    await expect(defaultLearning).toBeVisible();
+    await page.screenshot({path:info.outputPath("global-learning-390.png"),animations:"disabled"});
+    await page.goto("/org/assistants/planner?tab=settings&setting=budget");
+    const dialog=page.getByTestId("assistant-edit-dialog-budget");
+    for (const width of [1440,820,390]) {
+      await page.setViewportSize({width,height:900});
+      await page.getByTestId("assistant-edit-budget").click();
+      await expect(dialog.getByLabel("Assistant model")).toBeEnabled();
+      const bounds=await dialog.boundingBox();
+      expect(bounds?.width).toBeLessThanOrEqual(width === 390 ? 390 : 640);
+      await dialog.getByLabel("Assistant model").click();
+      await expect(page.getByRole("menuitemradio",{name:"Sonnet 5.6",exact:true})).toBeVisible();
+      await page.screenshot({path:info.outputPath(`assistant-menu-${width}.png`),animations:"disabled"});
+      await page.getByRole("menuitemradio",{name:"Sonnet 5.6",exact:true}).click();
+      await dialog.getByLabel("Learning model").click();
+      await page.getByRole("menuitemradio",{name:"Haiku 5.5",exact:true}).click();
+      await dialog.getByTestId("assistant-wizard-budget").fill("40");
+      await expect(dialog.getByLabel("Assistant model")).toContainText("Sonnet 5.6");
+      await expect(dialog.getByLabel("Learning model")).toContainText("Haiku 5.5");
+      await expect(dialog.getByTestId("assistant-edit-save")).toBeInViewport();
+      await page.screenshot({path:info.outputPath(`assistant-models-${width}.png`),animations:"disabled"});
+      if (width !== 390) await dialog.getByRole("button",{name:"Cancel"}).click();
+    }
+    let saved: unknown;
+    await page.route("**/api/org/leads/planner/settings/budget", route => {
+      saved=route.request().postDataJSON();
+      return route.fulfill({json:{id:"planner",rev:2,changed:true}});
+    });
+    await dialog.getByTestId("assistant-edit-save").click();
+    await expect.poll(()=>saved).toMatchObject({change:{usd:40,launchModel:ids[0],learningModel:ids[1]}});
+    await expect(dialog).toHaveCount(0);
   });
 
   // @covers FR-01.71

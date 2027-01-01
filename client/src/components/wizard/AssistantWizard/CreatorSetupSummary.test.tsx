@@ -1,3 +1,4 @@
+import { changeMenuOrInput } from "../../../test/changeMenuOrInput";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -34,8 +35,8 @@ describe("editable assistant creator summary",()=>{
     expect(screen.getByLabelText("Assistant name")).toHaveValue("Watcher");
     expect(screen.getByRole("button",{name:"Continue setup"})).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent("Saving only updates the draft.");
-    fireEvent.change(screen.getByLabelText("Expected output"),{target:{value:"Advice"}});
-    fireEvent.change(screen.getByLabelText("Stage"),{target:{value:"proposes"}});
+    changeMenuOrInput(screen.getByLabelText("Expected output"),{target:{value:"Advice"}});
+    changeMenuOrInput(screen.getByLabelText("Stage"),{target:{value:"proposes"}});
     vi.mocked(saveCreatorSetup).mockResolvedValue({draftId,setupRevision:3,setup:{name:"Watcher",stage:"proposes",mode:"watcher",outputName:"Advice"}});
     fireEvent.click(screen.getByRole("button",{name:"Save setup"}));
     await waitFor(()=>expect(screen.getByRole("button",{name:"Continue setup"})).toBeEnabled());
@@ -47,7 +48,7 @@ describe("editable assistant creator summary",()=>{
   it("keeps edits and one in-flight save through presentation remounts, scoped to the draft", async () => {
     const {show,onContinue}=open();
     await waitFor(()=>expect(screen.getByLabelText("Assistant name")).toHaveValue("Designer"));
-    fireEvent.change(screen.getByLabelText("Assistant name"),{target:{value:"Edited designer"}});
+    changeMenuOrInput(screen.getByLabelText("Assistant name"),{target:{value:"Edited designer"}});
     show("mobile");
     expect(screen.getByLabelText("Assistant name")).toHaveValue("Edited designer");
     expect(screen.getByRole("button",{name:"Continue setup"})).toBeDisabled();
@@ -65,7 +66,7 @@ describe("editable assistant creator summary",()=>{
     expect(saveCreatorSetup).toHaveBeenCalledWith(draftId,2,stored.setup);
     expect(onContinue).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText("Assistant name"),{target:{value:"Unsaved only in first draft"}});
+    changeMenuOrInput(screen.getByLabelText("Assistant name"),{target:{value:"Unsaved only in first draft"}});
     vi.mocked(readCreatorSetup).mockResolvedValue({draftId:"another-draft",setupRevision:1,setup:{name:"Another assistant"}});
     show("mobile","another-draft");
     await waitFor(()=>expect(screen.getByLabelText("Assistant name")).toHaveValue("Another assistant"));
@@ -75,8 +76,8 @@ describe("editable assistant creator summary",()=>{
   it.each(["assistant","watcher","skill","improve","learnings"] as const)("preserves the %s starting point across both presentations", async mode => {
     const {show}=open();
     await waitFor(()=>expect(screen.getByLabelText("Assistant name")).toHaveValue("Designer"));
-    fireEvent.change(screen.getByLabelText("Starting point"),{target:{value:mode}});
-    fireEvent.change(screen.getByLabelText("Stage"),{target:{value:"acts"}});
+    changeMenuOrInput(screen.getByLabelText("Starting point"),{target:{value:mode}});
+    changeMenuOrInput(screen.getByLabelText("Stage"),{target:{value:"acts"}});
     show("mobile");
     expect(screen.getByLabelText("Starting point")).toHaveValue(mode);
     expect(screen.getByLabelText("Stage")).toHaveValue("acts");
@@ -89,7 +90,7 @@ describe("editable assistant creator summary",()=>{
   it("does not clear another draft's edit when a prior draft's save completes", async () => {
     const {show,client}=open();
     await waitFor(()=>expect(screen.getByLabelText("Assistant name")).toHaveValue("Designer"));
-    fireEvent.change(screen.getByLabelText("Assistant name"),{target:{value:"First saved name"}});
+    changeMenuOrInput(screen.getByLabelText("Assistant name"),{target:{value:"First saved name"}});
     const result = {draftId,setupRevision:3,setup:{name:"First saved name",mode:"assistant" as const,wizard:{step:"skill" as const}}};
     let resolveSave!: (value: typeof result) => void;
     vi.mocked(saveCreatorSetup).mockImplementation(()=>new Promise(resolve => {resolveSave=resolve;}));
@@ -98,7 +99,7 @@ describe("editable assistant creator summary",()=>{
     vi.mocked(readCreatorSetup).mockResolvedValue({draftId:"second",setupRevision:8,setup:{name:"Second original"}});
     show("mobile","second");
     await waitFor(()=>expect(screen.getByLabelText("Assistant name")).toHaveValue("Second original"));
-    fireEvent.change(screen.getByLabelText("Assistant name"),{target:{value:"Second local edit"}});
+    changeMenuOrInput(screen.getByLabelText("Assistant name"),{target:{value:"Second local edit"}});
     resolveSave(result);
     await waitFor(()=>expect(client.getQueryData(["assistant-creator-setup",draftId])).toEqual(result));
     expect(screen.getByLabelText("Assistant name")).toHaveValue("Second local edit");
@@ -111,7 +112,7 @@ describe("editable assistant creator summary",()=>{
   it("retains edited fields after a stale save without continuing",async()=>{
     const {onContinue}=open();
     await waitFor(()=>expect(screen.getByLabelText("Assistant name")).toHaveValue("Designer"));
-    fireEvent.change(screen.getByLabelText("Assistant name"),{target:{value:"Changed"}});
+    changeMenuOrInput(screen.getByLabelText("Assistant name"),{target:{value:"Changed"}});
     vi.mocked(saveCreatorSetup).mockRejectedValue(new Error("stale"));
     fireEvent.click(screen.getByRole("button",{name:"Save setup"}));
     await screen.findByRole("alert");

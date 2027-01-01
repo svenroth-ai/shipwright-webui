@@ -55,6 +55,8 @@ export interface UseNewIssueFormSubmitInput {
   leadComplexityHint: "" | "small" | "medium" | "large";
   leadTagsRaw: string;
   leadBlockedByRaw: string;
+  /** "Bug fix"; read for a 2.0 project only. */
+  swFix: boolean;
   /** iterate-2026-11-09-triage-fixnow-task — triage item this task is started from. */
   fixNowForTriageId?: string;
   paramValues: Record<string, string | boolean>;
@@ -107,6 +109,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
             description: input.description.trim(),
             client: input.runtime,
             mode: input.autonomy,
+            ...(input.swFix ? { fix: true } : {}),
             findingId: input.fixNowForTriageId, // "Fix now": the server keeps which change it became
             board: boardFields(input),
           });
@@ -134,6 +137,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
           blockedBy?: string[];
           fixNowForTriageId?: string;
           autonomy?: AutonomyValue;
+          swFix?: true;
         } = {
           title: input.title.trim(),
           cwd: input.selectedProject.path,
@@ -151,6 +155,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
         }
         Object.assign(createPayload, boardFields(input));
         if (swChange) createPayload.autonomy = input.autonomy;
+        if (swChange && input.swFix) createPayload.swFix = true;
         if (input.showLeadComplexityHint && input.leadComplexityHint !== "") {
           createPayload.complexityHint = input.leadComplexityHint;
         }
