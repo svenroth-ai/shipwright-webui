@@ -30,6 +30,7 @@ import { intentLabelsForRun } from "../../lib/intentLabels";
 import type { ExternalTask } from "../../lib/externalApi";
 import { buildTaskMissionDeepLink } from "../../lib/taskDeepLink";
 import { LogEntry, SessionEntry, sessionTs } from "./LogEntryRows";
+import { Skeleton } from "../common/Skeleton";
 
 export function LogEntryList({
   projectId,
@@ -46,7 +47,7 @@ export function LogEntryList({
   onOpenIntent?: () => void;
 }) {
   const navigate = useNavigate();
-  const { data: runsData } = useProjectRuns(projectId);
+  const { data: runsData, isLoading } = useProjectRuns(projectId);
   const { data: tasks = [] } = useExternalTasks({ projectId });
 
   // The run→task join (AC3). Keyed by `task.runId == adr_id == run.runId`.
@@ -58,15 +59,17 @@ export function LogEntryList({
 
   const runs = runsData?.status === "ok" ? runsData.runs : [];
   const hasRuns = runs.length > 0;
+  // A 2.0 project whose first status read has not ended: not known yet, so neither "no runs" nor sessions.
+  const pending = Boolean(sw && (isLoading || runsData?.swPending));
 
   // No Shipwright runs but the project has sessions → list the recent sessions
   // (ISO ts sort lexically = chronologically; most-recent first, capped at 12).
   const sessions = useMemo(() => {
-    if (hasRuns) return [] as ExternalTask[];
+    if (hasRuns || pending) return [] as ExternalTask[];
     return [...tasks]
       .sort((a, b) => (sessionTs(b) ?? "").localeCompare(sessionTs(a) ?? ""))
       .slice(0, 12);
-  }, [hasRuns, tasks]);
+  }, [hasRuns, pending, tasks]);
 
   if (!hasRuns && sessions.length > 0) {
     return (
@@ -98,13 +101,16 @@ export function LogEntryList({
         <span className="caption sl-gates-legend">gates: review · tests · security</span>
       </div>
       <div className="sheet-body">
-        {!hasRuns ? (
+        {pending ? (
+          <Skeleton kind="line" testId="shipslog-logbook-loading" />
+        ) : !hasRuns ? (
           <div className="sl-empty" data-testid="shipslog-logbook-empty">
             {sw ? "No runs yet." : "No runs yet. Grade or adopt it to open the logbook."}
           </div>
         ) : (
           runs.map((run, i) => {
-            const taskId = taskByRunId.get(run.runId);
+            // Every 2.0 change has a task page, named by its id (no stored task).
+            const taskId = sw ? `sw:${projectId}:${run.runId}` : taskByRunId.get(run.runId);
             const labels = intentLabelsForRun(intentReport, run.affectedFrs ?? []);
             return (
               <Fragment key={run.runId}>

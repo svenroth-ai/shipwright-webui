@@ -89,6 +89,8 @@ export interface RunsResponse {
   gradeTrend: GradeSnapshot[];
   pipelinePhaseDurations: AggregatedPhase[];
   skippedLines: number;
+  /** A 2.0 project whose first status read has not ended; asked again soon. */
+  swPending?: boolean;
 }
 
 export interface RunDetailResponse {

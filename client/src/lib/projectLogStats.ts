@@ -51,6 +51,9 @@ function byTsAsc<T extends { ts: string | null }>(list: readonly T[]): T[] {
  *   3. one unit bar per run — pure run-count activity (each bar = a real run;
  *      no per-run height is invented).
  */
+/** A 2.0 project has no grade trend, so its bars are per change: the newest of them, as many as the grade trend shows. */
+export const SW_SPARK_BARS = 12;
+
 function buildSparkline(runs: RunsResponse): number[] {
   const trend = byTsAsc(runs.gradeTrend)
     .map((g) => g.score)
@@ -82,6 +85,7 @@ function lastProofOf(list: readonly RunDataJoin[]): string | null {
 export function buildProjectLogModel(
   runs: RunsResponse | undefined,
   complianceScore: number | null | undefined,
+  sw = false,
 ): ProjectLogModel {
   // Gate on ACTUAL run rows, not just the count: a "graded" card must be able to
   // render its sparkline + proof, so a positive `runCount` with an empty `runs`
@@ -101,7 +105,7 @@ export function buildProjectLogModel(
     runs: runs.runCount,
     frCount: frs.size,
     score: typeof complianceScore === "number" ? complianceScore : null,
-    spark: buildSparkline(runs),
+    spark: sw ? buildSparkline(runs).slice(-SW_SPARK_BARS) : buildSparkline(runs),
     lastProof: lastProofOf(runs.runs),
   };
 }
