@@ -8,6 +8,8 @@ export interface SwCardMenuEntries {
   onOpen: () => void;
   onResume?: () => void;
   onStop?: () => void;
+  /** Being sent now: its entry says so and cannot be chosen again. */
+  pending?: "resume" | "stop" | "start";
 }
 
 export interface TaskCardMenuProps {

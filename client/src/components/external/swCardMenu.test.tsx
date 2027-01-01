@@ -122,12 +122,31 @@ describe("menu of a 2.0 card", () => {
   });
 });
 
+describe("while a write runs", () => {
+  // @covers FR-01.01
+  it.each([
+    ["resume", stopped, "Preparing…"],
+    ["stop", running, "Stopping…"],
+  ] as const)("marks the card busy and offers %s no second time", async (kind, task, label) => {
+    const write = kind === "resume" ? continued : stopRun;
+    write.mockReturnValue(new Promise<never>(() => {}));
+    await openMenu(task);
+    await userEvent.click(screen.getByTestId(`task-card-sw-${kind}-${ID}`));
+    await waitFor(() => expect(screen.getByTestId(`task-card-${ID}`)).toHaveAttribute("aria-busy", "true"));
+    await userEvent.click(screen.getByTestId(`task-card-menu-${ID}`));
+    const entry = screen.getByTestId(`task-card-sw-${kind}-${ID}`);
+    expect(entry).toHaveTextContent(label);
+    expect(entry).toHaveAttribute("data-disabled");
+  });
+});
+
 describe("drag of a 2.0 card", () => {
   const drop = (task: ExternalTask, target: BoardColumn, view?: "chat" | "terminal" | "unread") => {
     const { result } = renderHook(() => useSwCardMove(), { wrapper: wrapper(view) });
     return result.current(task, target);
   };
-  const nothingRan = () => {
+  const nothingRan = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20)); // a write would have begun by now
     expect(stopRun).not.toHaveBeenCalled();
     expect(continued).not.toHaveBeenCalled();
     expect(startDraft).not.toHaveBeenCalled();
@@ -145,9 +164,9 @@ describe("drag of a 2.0 card", () => {
     ["terminal", delivered, "backlog"],
     ["terminal", delivered, "in_progress"],
     ["unread", running, "backlog"],
-  ] as const)("in %s view, a drop with no action leaves the card and says so (%#)", (view, task, target) => {
+  ] as const)("in %s view, a drop with no action leaves the card and says so (%#)", async (view, task, target) => {
     expect(drop(task, target, view)).toBe(true);
-    nothingRan();
+    await nothingRan();
     expect(notice).toHaveBeenCalledWith(SW_NOT_MOVED);
   });
 
@@ -159,9 +178,13 @@ describe("drag of a 2.0 card", () => {
   });
 
   // @covers FR-01.01
-  it("treats a Codex change as terminal view, as its task page does", async () => {
-    drop(change({ ...running, runtime: "codex" }), "backlog", "chat");
-    await waitFor(() => expect(stopRun).toHaveBeenCalled());
+  it("decides on the setting alone for a Codex change, as its page does", async () => {
+    const codex = change({ ...running, runtime: "codex" });
+    expect(drop(codex, "backlog", "chat")).toBe(true);
+    await nothingRan();
+    expect(notice).toHaveBeenCalledWith(SW_NOT_MOVED);
+    drop(codex, "backlog", "terminal");
+    await waitFor(() => expect(stopRun).toHaveBeenCalledWith("p1", "matrix"));
   });
 
   // @covers FR-01.01
@@ -172,13 +195,24 @@ describe("drag of a 2.0 card", () => {
 
   // @covers FR-01.01
   it.each([
+    ["before the setting is read", draft, "in_progress", "unread"],
+    ["dropped on Done", draft, "done", "terminal"],
+    ["stored in In Progress and dropped on Backlog", change({ ...draft, boardColumn: "in_progress" }), "backlog", "terminal"],
+    ["stored in Done and dropped on In Progress", change({ ...draft, boardColumn: "done" }), "in_progress", "terminal"],
+  ] as const)("leaves a 2.0 draft and says so when its drop starts nothing: %s", async (_name, task, target, view) => {
+    expect(drop(task, target, view)).toBe(true);
+    await nothingRan();
+    expect(notice).toHaveBeenCalledWith(SW_NOT_MOVED);
+  });
+
+  // @covers FR-01.01
+  it.each([
     ["a 2.0 draft in chat view", draft, "in_progress", "chat"],
-    ["a 2.0 draft before the setting is read", draft, "in_progress", "unread"],
-    ["a 2.0 draft dropped on Done", draft, "done", "terminal"],
+    ["a Codex 2.0 draft in chat view", change({ ...draft, runtime: "codex" }), "in_progress", "chat"],
     ["a 1.0 draft", change({ ...draft, projectId: "one" }), "in_progress", "terminal"],
     ["a 1.0 task", change({ taskId: "t1", readOnly: undefined } as Partial<ExternalTask>), "backlog", "terminal"],
-  ] as const)("leaves the 1.0 move to %s", (_name, task, target, view) => {
+  ] as const)("leaves the 1.0 move to %s", async (_name, task, target, view) => {
     expect(drop(task, target, view)).toBe(false);
-    nothingRan();
+    await nothingRan();
   });
 });

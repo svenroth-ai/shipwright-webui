@@ -37,17 +37,18 @@ const TRIGGER_CLASS =
 
 function SwItems({ taskId, sw }: { taskId: string; sw: SwCardMenuEntries }) {
   const entries = [
-    { id: "open", label: "Open", Icon: ExternalLink, run: sw.onOpen },
-    { id: "resume", label: "Resume", Icon: Play, run: sw.onResume },
-    { id: "stop", label: "Stop run", Icon: Square, run: sw.onStop },
+    { id: "open", label: "Open", Icon: ExternalLink, run: sw.onOpen, busy: false },
+    { id: "resume", label: sw.pending === "resume" ? "Preparing…" : "Resume", Icon: Play, run: sw.onResume, busy: sw.pending === "resume" },
+    { id: "stop", label: sw.pending === "stop" ? "Stopping…" : "Stop run", Icon: Square, run: sw.onStop, busy: sw.pending === "stop" },
   ];
-  return entries.map(({ id, label, Icon, run }) =>
+  return entries.map(({ id, label, Icon, run, busy }) =>
     run ? (
       <DropdownMenu.Item
         key={id}
         onClick={(ev) => ev.stopPropagation()}
         onSelect={run}
-        className={ITEM_CLASS}
+        disabled={busy}
+        className={`${ITEM_CLASS} data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40`}
         data-testid={`task-card-sw-${id}-${taskId}`}
       >
         <Icon size={16} aria-hidden="true" /> {label}

@@ -182,12 +182,13 @@ describe("POST .../sw-changes/:changeId/stop", () => {
         : answer(JSON.stringify({ ...change, ...current }));
     });
     const stops = { remember: vi.fn(), forget: vi.fn(), read: vi.fn() };
+    const add = vi.fn();
     const app = createSwStartRouter({ operatorGuard: (_c, next) => next(),
-      getProjectById: () => project as never, spawn, stops, adder: { add: vi.fn() },
+      getProjectById: () => project as never, spawn, stops, adder: { add },
       changes: { expire: vi.fn(), replace: vi.fn() }, dataDir: "/data", hasEntry: () => true,
     });
     const post = () => app.request("/api/external/projects/p1/sw-changes/a-button/stop", { method: "POST" });
-    return { post, spawn, stops };
+    return { post, spawn, stops, add };
   };
   const stopped = (spawn: ReturnType<typeof vi.fn>) => spawn.mock.calls.filter(([, args]) => (args as string[]).includes("stop")).length;
 
@@ -201,8 +202,10 @@ describe("POST .../sw-changes/:changeId/stop", () => {
 
   // @covers FR-01.01
   it("sends nothing for a change no run works on", async () => {
-    const { post, spawn, stops } = await stop({ run_active: false });
+    const { post, spawn, stops, add } = await stop({ run_active: false });
     expect((await post()).status).toBe(409);
+    // The board's snapshot gets what was just read, so the card stops offering the stop.
+    expect(add).toHaveBeenCalledWith("/p", expect.objectContaining({ run_active: false }));
     expect(stopped(spawn)).toBe(0);
     expect(stops.remember).not.toHaveBeenCalled();
   });

@@ -62,6 +62,7 @@ import { StatePill, stateIcon, iconClass } from "./taskCardState";
 import { workSessionRunning } from "../../lib/workSession";
 import { useTaskActions } from "./useTaskActions";
 import { SwCardMenu } from "./SwCardMenu";
+import { useSwPending } from "../../hooks/useSwCardActions";
 import { useProjects } from "../../hooks/useProjects";
 import { getProjectColor } from "../../lib/projectColor";
 import { taskLastModifiedMs } from "../../lib/taskSort";
@@ -83,6 +84,7 @@ export function TaskCard({ task, dragHandle }: Props) {
   const workRunning = workSessionRunning(task);
   const { menu, primary, dialogs } = useTaskActions(task);
   const { data: projects = [] } = useProjects();
+  const swPending = useSwPending(task.taskId);
 
   const Icon = stateIcon(task.state);
   const stamp = lastActivity(task);
@@ -138,6 +140,7 @@ export function TaskCard({ task, dragHandle }: Props) {
         className={
           "task-card group relative shrink-0 overflow-hidden bg-[var(--color-surface)] " +
           (opens ? "cursor-pointer " : "") +
+          (swPending ? "opacity-60 " : "") +
           // iterate 3.7g (Sven UAT): "Cards ein bisschen weiter auseinander
           // horizontal" — bump horizontal padding 17/14 → 20/18 (+3/+4) for
           // more breathing room; vertical stays 12.
@@ -148,6 +151,7 @@ export function TaskCard({ task, dragHandle }: Props) {
         style={{ borderRadius: "10px" }}
         data-testid={`task-card-${task.taskId}`}
         data-density-row
+        aria-busy={swPending ? true : undefined}
         data-task-state={task.state}
         data-project-id={task.projectId}
         title={readOnly ? readOnlyNote(task) : `UUID ${task.sessionUuid.slice(0, 8)} · cwd ${cwdBase}`}
