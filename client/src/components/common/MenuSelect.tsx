@@ -13,7 +13,8 @@ function choices(children: ReactNode): MenuChoice[] {
     if (!isValidElement<{value?: string | number; label?: string; disabled?: boolean; children?: ReactNode}>(child)) return [];
     if (child.type === Fragment) return choices(child.props.children);
     if (child.type === "optgroup") {
-      return [{ label: child.props.label ?? "", choices: choices(child.props.children).filter((option): option is Choice => "value" in option) }];
+      return [{ label: child.props.label ?? "", choices: choices(child.props.children).filter((option): option is Choice => "value" in option)
+        .map(option => child.props.disabled ? { ...option, disabled: true } : option) }];
     }
     if (child.type !== "option") return [];
     const label = text(child.props.children);

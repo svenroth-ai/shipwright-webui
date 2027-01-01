@@ -11,6 +11,7 @@ it("keeps the external field name, stale selection, grouped and disabled choices
         <option value="blocked" disabled>Unavailable reviewer</option>
         <option value="designer">Design reviewer</option>
       </optgroup>
+      <optgroup label="Archived" disabled><option value="archived">Archived reviewer</option></optgroup>
     </MenuSelect></>);
   const trigger = screen.getByRole("button", {name:"Reviewer"});
   expect(trigger).toHaveTextContent("Selection unavailable");
@@ -18,6 +19,7 @@ it("keeps the external field name, stale selection, grouped and disabled choices
   const group = screen.getByRole("group", {name:"Design"});
   const unavailable = within(group).getByRole("menuitemradio", {name:"Unavailable reviewer"});
   expect(unavailable).toHaveAttribute("aria-disabled","true");
+  expect(screen.getByRole("menuitemradio",{name:"Archived reviewer"})).toHaveAttribute("aria-disabled","true");
   fireEvent.click(unavailable);
   expect(change).not.toHaveBeenCalled();
   fireEvent.click(within(group).getByRole("menuitemradio", {name:"Design reviewer"}));

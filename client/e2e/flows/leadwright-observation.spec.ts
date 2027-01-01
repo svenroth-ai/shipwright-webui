@@ -39,6 +39,8 @@ test.beforeEach(() => {
 test.afterEach(() => removeLeadsPath(leadsRoot));
 
 test("reviews one pending learning, handles withdrawn evidence and shows independent sources", async ({ page }) => {
+  await page.route("**/api/org/assistants/model-catalogue", route => route.fulfill({json:{models:["claude-sonnet-5-5"],pricedModels:["claude-sonnet-5-5"]}}));
+  await page.route("**/api/org/assistants/model-options?*", route => route.fulfill({json:{legacy:true,assistantModel:null,learningModel:null,assessmentModel:"claude-sonnet-5-5"}}));
   let lookups = 0;
   await page.route("**/api/org/decisions/observation-evidence", async (route) => {
     lookups++;
@@ -80,6 +82,7 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   await edit.getByTestId("assistant-wizard-budget").fill("15");
   await expect(edit.getByTestId("assistant-edit-save")).toBeDisabled();
   await chooseMenu(edit.getByLabel("Assistant model"), {label:"Sonnet 5.5"});
+  await chooseMenu(edit.getByLabel("Learning model"), {label:"Same as assistant (Sonnet 5.5)"});
   await expect(edit.getByTestId("assistant-edit-save")).toBeEnabled();
   await edit.getByTestId("assistant-wizard-budget").fill("0");
   await expect(edit.getByTestId("assistant-edit-save")).toBeEnabled();

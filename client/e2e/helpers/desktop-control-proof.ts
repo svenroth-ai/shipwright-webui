@@ -224,10 +224,10 @@ export async function capture(page: Page, name: string, target: Locator) {
     })() : value ? el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - ctx.measureText(value).width : null;
     return {
       id: el.getAttribute("data-testid") ?? el.id,
-      tag: el.tagName, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,
+      tag: el.matches("button[aria-haspopup=menu]") ? "MENU" : el.tagName, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,
       background: css.backgroundColor, selected: active ? getComputedStyle(active).backgroundColor : null,
       selectedShadow: active ? getComputedStyle(active).boxShadow : null, dialogTrack: el.classList.contains("dialog-seg-track") && el.closest('[role="dialog"]') !== null, darkTrack: el.classList.contains("sw-seg--dark"),
-      appearance: css.appearance, outline: `${css.outlineStyle} ${css.outlineColor}`, arrow: css.backgroundImage !== "none", spare, touch: matchMedia("(pointer: coarse)").matches,
+      appearance: css.appearance, outline: `${css.outlineStyle} ${css.outlineColor}`, arrow: css.backgroundImage !== "none" || el.matches("button[aria-haspopup=menu]") && !!el.querySelector("svg"), spare, touch: matchMedia("(pointer: coarse)").matches,
     };
   }));
   expect(rows.length, `${name} controls`).toBeGreaterThan(0);
@@ -244,6 +244,8 @@ export async function capture(page: Page, name: string, target: Locator) {
     } else if (row.tag === "INPUT") {
       expect(row.appearance, `${control} switch`).toBe("none");
       expect([row.width, row.height], `${control} switch track`).toEqual(row.touch && page.viewportSize()!.width < 600 ? [51, 31] : [36, 22]); // only a touch phone keeps the large track
+    } else if (row.tag === "MENU") {
+      expect(row.arrow, `${control} chevron`).toBe(true);
     } else if (row.tag === "SELECT") {
       expect(row.appearance, `${control} select`).toBe("none");
       expect(row.arrow, `${control} chevron`).toBe(true);
@@ -251,7 +253,7 @@ export async function capture(page: Page, name: string, target: Locator) {
     }
     if (name === "edit-task-close") expect(row.outline).toBe("solid rgb(14, 122, 107)");
   }
-  const selects = rows.filter((row) => row.tag === "SELECT");
+  const selects = rows.filter((row) => row.tag === "SELECT" || row.tag === "MENU");
   if (selects.length && await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
     const width = Math.min(...selects.map((row) => row.width));
     const height = Math.min(...selects.map((row) => row.height));

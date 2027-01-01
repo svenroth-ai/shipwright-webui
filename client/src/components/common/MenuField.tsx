@@ -60,7 +60,7 @@ export function MenuField({
             }
           }}
           onClick={() => setOpen(!open)}
-          className={className}
+          className={"sw-menu-field-trigger " + className}
           aria-labelledby={label ? id : triggerProps?.["aria-labelledby"]}
           value={value}
           data-value={value}

@@ -16,7 +16,8 @@ select.sw-select {
 /* The shared focus ring must paint on the first frame. The reduced-motion
    floor supplies a nonzero duration, so opt out of its default transition. */
 html[data-input] :is(.form-sheet, .settings-card, .shared-select-fields) select:focus-visible,
-html[data-input] select.sw-select:focus-visible {
+html[data-input] select.sw-select:focus-visible,
+html[data-input] button.sw-menu-field-trigger:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   transition-property: none;
@@ -57,3 +58,6 @@ select:disabled + .sw-select-value { color: var(--color-muted); }
   .sw-select-value { grid-area: 2 / 1; color: CanvasText; padding: 4px 0; }
   select:disabled + .sw-select-value { color: GrayText; }
 }
+
+button.sw-menu-field-trigger:disabled,
+html[data-input] button.sw-menu-field-trigger.org-control:disabled { color: var(--color-muted); cursor: not-allowed; }
