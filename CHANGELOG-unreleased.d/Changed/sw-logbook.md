@@ -1,0 +1,1 @@
+- Shipwright 2.0: the Ship's Log and the project card list the delivered changes, from the status export, instead of "No runs yet".

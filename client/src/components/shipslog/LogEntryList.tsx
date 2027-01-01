@@ -104,7 +104,8 @@ export function LogEntryList({
           </div>
         ) : (
           runs.map((run, i) => {
-            const taskId = taskByRunId.get(run.runId);
+            // Every 2.0 change has a task page, named by its id (no stored task).
+            const taskId = sw ? `sw:${projectId}:${run.runId}` : taskByRunId.get(run.runId);
             const labels = intentLabelsForRun(intentReport, run.affectedFrs ?? []);
             return (
               <Fragment key={run.runId}>

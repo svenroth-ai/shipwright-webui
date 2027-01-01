@@ -189,3 +189,17 @@ describe("LogEntryList", () => {
     expect(cells("run-2")).toEqual(cells("run-1"));
   });
 });
+
+describe("a Shipwright 2.0 log", () => {
+  // @covers FR-01.60
+  it("opens the change's own task page, with no stored task", () => {
+    runsMock.mockReturnValue({ data: okRuns([run({ runId: "a-change" })]) });
+    tasksMock.mockReturnValue({ data: [] });
+    render(
+      <MemoryRouter>
+        <LogEntryList projectId="p1" sw />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("shipslog-entry-a-change").getAttribute("data-clickable")).toBe("true");
+  });
+});

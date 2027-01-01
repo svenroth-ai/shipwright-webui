@@ -86,7 +86,7 @@ export default function ProjectsPage() {
       const q = runQueries[i];
       m.set(p.id, {
         data: q?.data,
-        resolved: q?.isSuccess ?? false,
+        resolved: (q?.isSuccess ?? false) && !q?.data?.swPending,
         error: q?.isError ?? false,
       });
     });

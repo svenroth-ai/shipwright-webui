@@ -59,14 +59,17 @@ export default function ShipsLogPage() {
 
   const project = projects.find((p) => p.id === projectId);
 
+  const sw = project?.settings?.shipwrightVersion === "2.0";
+
   // The graduation baseline date = the project's FIRST recorded run (A02 returns
   // runs ts-desc, so the last row is the earliest). null → the card hides itself
   // (never a fabricated "Baseline set —").
   const baselineDate = useMemo(() => {
-    if (runsData?.status !== "ok" || runsData.runs.length === 0) return null;
+    // A 2.0 project was never adopted, so its first delivery is no baseline.
+    if (sw || runsData?.status !== "ok" || runsData.runs.length === 0) return null;
     const dated = runsData.runs.filter((r) => r.ts).map((r) => r.ts as string);
     return dated.length ? dated.reduce((a, b) => (a < b ? a : b)) : null;
-  }, [runsData]);
+  }, [sw, runsData]);
 
   function openBoard() {
     setActiveProjectId(projectId);
@@ -162,13 +165,13 @@ export default function ShipsLogPage() {
                   LOW, this iterate). */}
               <div className="sl-main flex-1 overflow-y-auto min-h-0">
                 <SwRefreshingLine projectId={project.id} documents />
-                <CaptainsDrawer projectId={project.id} sw={project.settings?.shipwrightVersion === "2.0"} />
+                <CaptainsDrawer projectId={project.id} sw={sw} />
                 <div className="sl-next">
                   <div className="sl-lead">Start the next change — a new iterate on this project</div>
                   <ScopedIteratePromptbox key={project.id} project={project} />
                 </div>
                 <GraduationCard projectId={project.id} date={baselineDate} />
-                <LogEntryList sw={project.settings?.shipwrightVersion === "2.0"} projectId={project.id} intentReport={intentReport} onOpenIntent={() => setIntentOpen(true)} />
+                <LogEntryList sw={sw} projectId={project.id} intentReport={intentReport} onOpenIntent={() => setIntentOpen(true)} />
               </div>
               <ShipsLogDocumentsPanel projectId={project.id} query={query} onOpenIntent={() => setIntentOpen(true)} />
               {intentOpen ? <IntentReportDialog projectId={project.id} open onOpenChange={setIntentOpen} /> : null}

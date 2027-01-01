@@ -20,6 +20,10 @@
  *   404 { error:"project_not_found", projectId } · 400 { error:"project_path_unavailable", projectId }
  *
  * An absent/unreadable log yields an ok payload with empty runs/[] (graceful).
+ *
+ * A Shipwright 2.0 project's /runs lists its delivered changes, from the kept
+ * `sw status` snapshot (core/sw-runs.ts), and never waits for the command:
+ * before the first read ends it says `swPending`; 503 when no read succeeded.
  * Sourced by core/run-data-join.ts (path-guarded, tolerant JSONL parse).
  */
 
@@ -29,7 +33,9 @@ import {
   readRunData,
   type RunDataBundle,
 } from "../../core/run-data-join.js";
-import { isSwProject } from "../../core/sw-board.js";
+import { isSwProject, readSwSnapshot } from "../../core/sw-board.js";
+import { swRunBundle } from "../../core/sw-runs.js";
+import { getSharedSwStatusReader, type SwStatusReader } from "../../core/sw-status-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 
 export interface RunsRouterDeps {
@@ -43,6 +49,7 @@ export interface RunsRouterDeps {
     projectRoot: string,
     opts?: { runId?: string },
   ) => RunDataBundle;
+  swReader?: SwStatusReader;
 }
 
 export function createRunsRouter(deps: RunsRouterDeps): Hono {
@@ -54,7 +61,7 @@ export function createRunsRouter(deps: RunsRouterDeps): Hono {
       readRunData(projectRoot, opts));
 
   /** Resolve the project or return the matching error Response. */
-  const resolve = (c: Context): { path: string; sw: boolean } | Response => {
+  const resolve = (c: Context): (ExternalRouteProjectView & { sw: boolean }) | Response => {
     const projectId = c.req.param("projectId") ?? "";
     const project = getProjectById?.(projectId);
     if (!project) {
@@ -63,7 +70,7 @@ export function createRunsRouter(deps: RunsRouterDeps): Hono {
     if (!project.path) {
       return c.json({ error: "project_path_unavailable", projectId }, 400);
     }
-    return { path: project.path, sw: isSwProject(project) };
+    return { ...project, sw: isSwProject(project) };
   };
 
   // A 2.0 project has no 1.0 run log; one left in the folder is stale.
@@ -73,8 +80,11 @@ export function createRunsRouter(deps: RunsRouterDeps): Hono {
   app.get("/api/external/projects/:projectId/runs", (c) => {
     const r = resolve(c);
     if (r instanceof Response) return r;
-    const bundle = read(r);
-    return c.json({ status: "ok", ...bundle });
+    if (!r.sw) return c.json({ status: "ok", ...read(r) });
+    const { status, error } = readSwSnapshot(r, deps.swReader ?? getSharedSwStatusReader());
+    if (status) return c.json({ status: "ok", ...swRunBundle(status) });
+    if (error) return c.json({ error: "sw_status_unavailable", reason: error }, 503);
+    return c.json({ status: "ok", ...read(r), swPending: true });
   });
 
   app.get("/api/external/projects/:projectId/runs/:runId", (c) => {
