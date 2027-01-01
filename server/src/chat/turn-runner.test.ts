@@ -61,6 +61,15 @@ describe("turn runner", () => {
     await expect(t.leave()).resolves.toMatchObject({ ok: true, usage: { input: 12, cachedInput: 6, output: 8 }, notTaken: [] });
   });
 
+  // @covers FR-01.86
+  it("fails when the start line of a follow-on turn names another model", async () => {
+    const t = start();
+    await t.lines({ ...init, model: "claude-sonnet-5-5" });
+    t.handle.say("m1", "one more thing");
+    await t.lines(result, t.started(1), { ...init, model: "claude-opus-5-5" });
+    await expect(t.leave()).resolves.toMatchObject({ ok: false, failure: "The step's client reported the model sonnet and then ran opus, so the step is stopped." });
+  });
+
   it("takes an input up inside the running turn", async () => {
     const t = start();
     await t.lines(init);

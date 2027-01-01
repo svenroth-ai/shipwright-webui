@@ -13,18 +13,13 @@
  * second result). An input that arrives after that is refused and so never reaches the session.
  */
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import path from "node:path";
-
-import { chooseCli } from "./chat-cli.js";
 import { claudeDriver } from "./chat-driver-claude.js";
-import type { ChatDeps } from "./chat-deps.js";
 import { CHAT_LIMITS } from "./chat-limits.js";
 import { ChatProcess, realSpawn, type ChatChild, type ChatSpawnFn } from "./chat-process.js";
 import { ChatSession } from "./chat-session.js";
-import type { ChatMode } from "./chat-types.js";
-import { swPython } from "../core/sw-python.js";
-import { guarded, processEnder } from "./turn-process.js";
+import { clientCommand } from "./turn-client.js";
+import { modelWatch } from "./turn-model-watch.js";
+import { processEnder } from "./turn-process.js";
 import { outputs, plainText, turnEnv, usageOf } from "./turn-rules.js";
 import type { TurnOutcome, TurnOutput, TurnRequest } from "./turn-wire.js";
 
@@ -59,7 +54,6 @@ export interface TurnOptions {
   killRetryMs?: number;
 }
 
-const STRICT_FLAGS = ["--setting-sources", "project", "--strict-mcp-config", "--disable-slash-commands"];
 const DECLINE = "Unattended step: this tool call is outside the permission set and nobody will approve it.";
 const FOLLOW_ON_MS = 30_000;
 const EXIT_MS = 15_000;
@@ -78,6 +72,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   /** Inputs the client started on that no result has followed yet. */
   let unanswered = 0;
   let mayStillRun = false;
+  const otherModel = modelWatch();
   const results: Record<string, unknown>[] = [];
   const declined: string[] = [];
   /** Inputs taken before the step had started; reported after it. */
@@ -96,29 +91,9 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     return { started, done: Promise.resolve(outcome), say: () => false, stop: () => Promise.resolve(outcome) };
   };
 
-  const settings = ["settings.json", "settings.local.json"].filter((n) => existsSync(path.join(request.folder, ".claude", n)));
-  if (settings.length > 0) return refused(`Remove before the step starts: ${settings.map((n) => `.claude/${n}`).join(", ")}`);
-
-  const cli = options.cli ?? claudeDriver.program({ resolveCli: () => chooseCli({ env: process.env, host: "127.0.0.1" }) } as ChatDeps).cli;
-  const clientArgs = [
-    ...cli.prefix,
-    ...claudeDriver.launchArgs({
-      task: { sessionUuid: expected, cwd: request.folder, title: "Shipwright step", pluginDirs: [] },
-      sessionExists: request.session !== null,
-      // dontAsk is not one of the chat's modes; the managed assistant turn passes it the same way.
-      mode: "dontAsk" as ChatMode,
-      model: request.model, extraAddDirs: options.addDirs ?? [],
-    }),
-    ...STRICT_FLAGS,
-    "--tools", request.permissions.tools,
-    "--allowedTools", ...request.permissions.allowed,
-    "--disallowedTools", ...request.permissions.denied,
-  ];
-  // Both absolute: the guard and the client start in the working copy.
-  const python = swPython.path(request.folder);
-  if (!python) return refused(swPython.refusal(request.folder));
-  if (!path.isAbsolute(cli.file)) return refused("the client's program is not an absolute path");
-  const command = guarded(python, cli.file, clientArgs);
+  const client = clientCommand(request, options, expected);
+  if ("refusal" in client) return refused(client.refusal);
+  const { command } = client;
 
   const session = options.session ?? new ChatSession(`step-${expected}`, Date.now, claudeDriver);
   session.boundSessionId = expected;
@@ -205,6 +180,8 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
 
     const signal = session.feed(session.read(line));
     if (signal) return fail(signal.detail);
+    const model = otherModel(item);
+    if (model) return fail(model);
     if (starts > 0) for (const output of outputs(item)) options.onOutput?.(output);
 
     // Nothing waits for a person: whatever reached the session as a pending request is declined here and now.

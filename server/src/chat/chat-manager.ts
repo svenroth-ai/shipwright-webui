@@ -22,13 +22,14 @@ import { EndedHints } from "./chat-ended-hint.js";
 import { childCallbacks, type ChildCallbacks } from "./chat-manager-child.js";
 import { ChatLifecycle, type StartCause } from "./chat-lifecycle.js";
 import { isLiveEntry, newEntry, staleRefusal, writeLine, type Entry } from "./chat-manager-entry.js";
-import { runStart, type StartHost, type StartOpts } from "./chat-manager-start.js";
+import { refreshDefaults } from "./chat-manager-defaults.js";
+import { ensureProcess, type EnsureHost } from "./chat-manager-ensure.js";
+import type { StartOpts } from "./chat-manager-start.js";
 import { canConnect, endRemoteOnlyStart, settingSavedForRemote, startWithoutMessage, type RemoteHost } from "./chat-manager-remote.js";
 import { ChatRemote } from "./chat-remote.js";
 import { OwnExitLedger } from "./chat-own-exit.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { IdleReaper, killEntry } from "./chat-reaper.js";
-import { makeRoom, requireRoom } from "./chat-room.js";
 import { takenReasonOf } from "./chat-facts.js";
 import { ChatSession, type FrameListener } from "./chat-session.js";
 import { ChatRefusal, type ChatEndReason, type ChatClientFrame } from "./chat-types.js";
@@ -51,7 +52,7 @@ export class ChatManager {
   readonly lifecycle: ChatLifecycle;
   private readonly child: ChildCallbacks;
   private readonly managed: ManagedHost;
-  private readonly host: StartHost & RemoteHost;
+  private readonly host: EnsureHost & RemoteHost;
 
   constructor(private readonly deps: ChatDeps) {
     this.remote = new ChatRemote(() => deps.now());
@@ -64,7 +65,7 @@ export class ChatManager {
     this.host = {
       deps, remote: this.remote, hints: this.hints, lifecycle: this.lifecycle, ownExit: this.ownExit, child: this.child, entries: this.entries,
       ensureReaper: () => this.reaper.ensure(), kill: (e) => this.kill(e), entry: (id) => this.entry(id), isLive: (id) => this.isLive(id),
-      dropIfIdle: (e) => this.dropIfIdle(e), ensureProcess: (e, opts) => this.ensureProcess(e, opts), endTask: (id, reason) => this.endTask(id, reason),
+      dropIfIdle: (e) => this.dropIfIdle(e), ensureProcess: (e, opts) => this.ensureProcess(e, opts), endTask: (id, reason) => this.endTask(id, reason), discard: (e) => this.discard(e),
     };
   }
 
@@ -234,30 +235,11 @@ export class ChatManager {
   /** Whether "Connect now" makes sense; creates no entry. */
   canConnect(taskId: string): Promise<boolean> { return canConnect(this.host, taskId); }
 
-  /** Single-flight start: a second caller waits for the first (AC-2). `evict: false` never ends another chat for the place. */
-  private async ensureProcess(e: Entry, opts: StartOpts = {}): Promise<void> {
-    if (e.proc && !e.proc.hasExited && !e.proc.isHeld) return; // a child still in its handshake is not ready: wait for the start
-    const joined = e.starting !== null;
-    if (!e.starting) {
-      // At the limit one resting chat ends or this start is refused; no await between that and the registration below (E-1).
-      if (opts.evict === false) requireRoom(this.entries.values(), e.taskId, this.deps.maxProcesses);
-      else makeRoom(this.entries.values(), e.taskId, this.deps.maxProcesses, (id) => this.endTask(id, "made_room"), (id) => this.remote.view(id).on);
-      // Registered before `start` runs a single line, so isLive is already true (race window 1, E-6).
-      e.cancelled = false;
-      e.starting = Promise.resolve().then(() => runStart(this.host, e, opts)).finally(() => {
-        e.starting = null;
-        // The entry stayed registered while the start was awaiting; if the task was ended meanwhile it goes now.
-        if (e.discardOnExit && !(e.proc && !e.proc.hasExited) && this.entries.get(e.taskId) === e) this.discard(e);
-      });
-    }
-    try {
-      await e.starting;
-    } catch (err) {
-      // A message that joined a start begun by Remote Control (needsConversation) is not refused for a missing conversation: it starts on its own terms, once.
-      if (joined && !opts.needsConversation && err instanceof ChatRefusal && err.code === "no_conversation") return this.ensureProcess(e, opts);
-      throw err;
-    }
-  }
+  /** Single-flight start (chat-manager-ensure.ts). */
+  private ensureProcess(e: Entry, opts: StartOpts = {}): Promise<void> { return ensureProcess(this.host, e, opts); }
+
+  /** The saved default model changed: chats that have not chosen or started take it. */
+  defaultModelSaved(): Promise<void> { return refreshDefaults(this.deps, this.entries); }
 
   /** End the chat of a task: tell its clients why, kill the process tree (E-12). Safe when there is none. */
   endTask(taskId: string, reason: ChatEndReason): void {

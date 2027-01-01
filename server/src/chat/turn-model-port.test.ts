@@ -46,8 +46,11 @@ async function until<T>(read: () => T | undefined | false): Promise<T> {
   throw new Error("timed out");
 }
 
+/** What the stub client prints after its start line: further lines, and fields of its result. */
+interface Client { more?: Record<string, unknown>[]; result?: Record<string, unknown> }
+
 /** One whole step whose client starts on `runs`; what the runner printed and the client's `--model`. */
-async function step(p: Awaited<ReturnType<typeof port>>, runs: string, request: Record<string, unknown> = p.request) {
+async function step(p: Awaited<ReturnType<typeof port>>, runs: string, request: Record<string, unknown> = p.request, then: Client = {}) {
   const at = p.h.calls.length;
   const child = spawnProcess(process.execPath, [RUNNER], { env: { ...process.env, ...p.env }, stdio: ["pipe", "pipe", "pipe"] });
   const lines: Record<string, unknown>[] = [];
@@ -58,13 +61,58 @@ async function step(p: Awaited<ReturnType<typeof port>>, runs: string, request: 
   const { argv } = p.h.calls[at]!;
   const session = argv[argv.indexOf("--session-id") + 1];
   client.line({ type: "system", subtype: "init", model: runs, permissionMode: "dontAsk", session_id: session });
-  client.line({ type: "result", subtype: "success", is_error: false, session_id: session, usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 } });
-  await until(() => client.stdin.writableEnded);
+  for (const line of then.more ?? []) client.line({ ...line, session_id: session });
+  client.line({ type: "result", subtype: "success", is_error: false, session_id: session, usage: USAGE, ...then.result });
+  await until(() => client.stdin.writableEnded || client.killed);
   client.stdout.end();
   client.emitExit(0);
   await exit;
   return { lines, model: argv.includes("--model") ? argv[argv.indexOf("--model") + 1] : null };
 }
+
+const USAGE = { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 };
+/** A model usage entry that counts what `usage` counts, and one that does not. */
+const MAIN = { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 };
+const OTHER = { inputTokens: 9, outputTokens: 40, cacheReadInputTokens: 0, cacheCreationInputTokens: 7 };
+const answer = (model: string, parent?: string) => ({ type: "assistant", ...(parent ? { parent_tool_use_id: parent } : {}), message: { model, content: [{ type: "text", text: "ok" }] } });
+const failed = (other: string) => ({ ok: false, failure: `The step's client reported the model sonnet and then ran ${other}, so the step is stopped.` });
+
+describe("a step that runs another model than it reported", () => {
+  // @covers FR-01.86
+  it("fails on an assistant line of the main session, and not on a subagent's or the client's own", async () => {
+    const p = await port();
+    const other = await step(p, "claude-sonnet-5-5", p.request, { more: [answer("claude-sonnet-5-5"), answer("claude-opus-5-5")] });
+    expect(other.lines[0]).toMatchObject({ type: "started", model: "sonnet" });
+    expect(other.lines.at(-1)).toMatchObject(failed("opus"));
+    const same = await step(p, "claude-sonnet-5-5", p.request, { more: [answer("claude-sonnet-5-5"), answer("claude-opus-5-5", "toolu_1"), answer("<synthetic>")] });
+    expect(same.lines.at(-1)).toMatchObject({ ok: true });
+  });
+
+  // @covers FR-01.86
+  it("fails where the result's usage names another model for the main session", async () => {
+    const p = await port();
+    // The reported model appears, but only as an auxiliary entry.
+    const table = { "claude-sonnet-5-5": OTHER, "claude-opus-5-5": MAIN };
+    expect((await step(p, "claude-sonnet-5-5", p.request, { result: { model_usage_since_last_result: table } })).lines.at(-1)).toMatchObject(failed("opus"));
+    expect((await step(p, "claude-sonnet-5-5", p.request, { result: { modelUsage: { "claude-haiku-5-5": OTHER } } })).lines.at(-1)).toMatchObject(failed("haiku"));
+  });
+
+  // @covers FR-01.86
+  it("counts where the main session's entry is the reported model, whatever else the usage lists", async () => {
+    const p = await port();
+    const table = { "claude-haiku-5-5": OTHER, "claude-sonnet-5-5[1m]": MAIN };
+    const done = await step(p, "claude-sonnet-5-5", p.request, { result: { model_usage_since_last_result: table, modelUsage: { "claude-opus-5-5": MAIN } } });
+    expect(done.lines.at(-1)).toMatchObject({ ok: true });
+  });
+
+  // @covers FR-01.86
+  it("fails where the start line names an empty model, as where it names none", async () => {
+    const p = await port();
+    const empty = await step(p, "");
+    expect(empty.lines.at(-1)).toMatchObject({ ok: false, failure: expect.stringContaining("init message") });
+    expect(empty.lines[0]).not.toHaveProperty("model");
+  });
+});
 
 describe("the model of a 2.0 step", () => {
   // @covers FR-01.86

@@ -46,6 +46,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void | P
     const { dir, central } = deps.pastesDir(plan.task);
     if (central) mkdirSync(dir, { recursive: true });
     if (e.session.meta().model !== null && !survivesSpawn(e.session.meta().model!, e.session.st.models)) e.session.dropModel(); // O-6: a model the CLI no longer lists starts as the default, the message is not refused
+    e.session.noteStart();
     const meta = e.session.meta();
     spawned = { mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model ?? plan.defaultModel ?? null }; // "Default" is the WebUI's default (chat-defaults.ts)
     input = { task: plan.task, sessionExists: plan.sessionExists, ...spawned, extraAddDirs: central ? [dir] : [] };

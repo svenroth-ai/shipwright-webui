@@ -1,0 +1,66 @@
+/*
+ * turn-model-watch.ts — holds a step to the model it reported (FR-01.86, turn-runner.ts). The core records that one
+ * name and bars it from reviewing the change, so a step whose client then runs another model must not count.
+ *
+ * Read at three places, by structure only: every later start line, every assistant line of the main session (a
+ * subagent's carries `parent_tool_use_id`), and a result's model usage. The usage also lists auxiliary and subagent
+ * models; the main session's entry is the one whose four token counters equal the result's own `usage`, which counts
+ * the main session alone. Where no entry equals it (two models in one turn), the reported model must at least appear.
+ */
+import { coreModelName } from "./turn-model.js";
+
+type Line = Record<string, unknown>;
+
+/** The client's own mark on an assistant line it wrote itself (an API error): no model ran. */
+const SYNTHETIC = "<synthetic>";
+const NO_MODEL = "The CLI's init message does not have the expected shape (model, permissionMode, session_id).";
+const COUNTERS = [
+  ["input_tokens", "inputTokens"],
+  ["output_tokens", "outputTokens"],
+  ["cache_read_input_tokens", "cacheReadInputTokens"],
+  ["cache_creation_input_tokens", "cacheCreationInputTokens"],
+] as const;
+
+const record = (v: unknown): Line => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Line) : {});
+
+/** The other model a result's usage names for the main session, or null. */
+function otherInUsage(result: Line, reported: string): string | null {
+  const usage = record(result.usage);
+  if (COUNTERS.every(([own]) => !usage[own])) return null; // nothing was run: a local command
+  const since = record(result.model_usage_since_last_result);
+  const entries = Object.entries(Object.keys(since).length > 0 ? since : record(result.modelUsage)).map(([id, v]) => ({ id, ...record(v) }) as Line);
+  const main = entries.filter((e) => COUNTERS.every(([own, theirs]) => e[theirs] === usage[own]));
+  const pool = main.length > 0 ? main : entries;
+  const names = (e: Line) => [coreModelName(e.id), coreModelName(e.canonicalModel)];
+  if (pool.length === 0 || pool.some((e) => names(e).includes(reported))) return null;
+  const busiest = pool.reduce((a, b) => (Number(b.outputTokens) > Number(a.outputTokens) ? b : a));
+  return names(busiest)[0] ?? null;
+}
+
+/** Feed it every line of one step, in order; a sentence back means the step fails with it. */
+export function modelWatch(): (item: Line) => string | null {
+  let reported: string | null = null;
+  const differs = (other: string) => `The step's client reported the model ${reported} and then ran ${other}, so the step is stopped.`;
+  const check = (name: string) => (name === reported ? null : differs(name));
+
+  return (item) => {
+    if (item.type === "system" && item.subtype === "init") {
+      const name = coreModelName(item.model);
+      if (!name) return NO_MODEL;
+      if (reported !== null) return check(name);
+      reported = name;
+      return null;
+    }
+    if (reported === null) return null;
+    if (item.type === "assistant" && !item.parent_tool_use_id) {
+      const model = record(item.message).model;
+      const name = model === SYNTHETIC ? undefined : coreModelName(model);
+      return name ? check(name) : null;
+    }
+    if (item.type === "result") {
+      const other = otherInUsage(item, reported);
+      return other ? differs(other) : null;
+    }
+    return null;
+  };
+}

@@ -33,7 +33,7 @@ const open = () => fireEvent.keyDown(pill(), { key: "Enter" });
 
 describe.each([["a chat", false], ["the chat of a 2.0 change", true]])("the Default model in %s", (_name, unattended) => {
   // @covers FR-01.86
-  it("is the CLI's own while nothing is set, then the server's, then the setting", async () => {
+  it("is the CLI's own while neither the setting nor the server names one", async () => {
     show(meta(), unattended);
     expect(pill()).toHaveTextContent("Opus 5.5");
     open();
