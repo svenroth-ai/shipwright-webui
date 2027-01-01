@@ -14,6 +14,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +25,25 @@ const read = (f: string) => fs.readFileSync(path.join(scripts, f), "utf8");
 
 const swap = read("deploy-swap.mjs"); // the deploy choreography
 const procs = read("deploy-procs.mjs"); // process discovery + termination
+
+describe("the managed daemon hand-off", () => {
+  it("runs the deterministic restart and refusal scenarios at the script boundary", () => {
+    const result = spawnSync(process.execPath, ["--test", path.join(scripts, "deploy-leadwright.test.mjs")], {
+      encoding: "utf8",
+      timeout: 20_000,
+      windowsHide: true,
+    });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+  });
+
+  it("opts in only from the Windows launcher and correlates its final verdict", () => {
+    const ps = read("start-server-production.ps1");
+    expect(ps).toMatch(/Start-Process[^\r\n]+--restart-leadwright[^\r\n]+--deploy-id/);
+    expect(ps).toContain("$s.deployId -eq $deployId");
+    expect(read("start-server-production.sh")).not.toContain("--restart-leadwright");
+    expect(ps.indexOf("tailscale-https.mjs")).toBeLessThan(ps.indexOf("$verdict.leadwright.state -eq 'failed'"));
+  });
+});
 
 describe("the swapper owns every step that must outlive the caller", () => {
   it("kills the old listener", () => {
