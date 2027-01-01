@@ -21,7 +21,7 @@ describe("a command approval", () => {
     await t.running();
     const lines = t.server.sent().length;
     await t.server.request("q1", COMMAND, { itemId: "c1", command: "rm x", cwd: "/w", reason: "cleanup" });
-    expect(card(t)).toMatchObject({ kind: "permission", toolName: "Bash", input: { command: "rm x", description: "In: /w" }, description: "cleanup", state: "pending" });
+    expect(card(t)).toMatchObject({ kind: "permission", toolName: "Bash", input: { command: "rm x", description: "In: /w (outside the project)" }, description: "cleanup", state: "pending" });
     expect(t.server.sent()).toHaveLength(lines); // nothing is answered before the user decides
     await t.frame({ type: "permission", id: card(t).id, decision, remember });
     expect(t.server.sent().at(-1)).toEqual({ id: "q1", result: { decision: answered } });

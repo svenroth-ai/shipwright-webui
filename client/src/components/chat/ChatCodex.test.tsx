@@ -47,6 +47,17 @@ describe("a Codex card", () => {
     expect(permissionPreview(card()).startsWith("xxx")).toBe(true); // Claude's card is as before
   });
 
+  it("puts Codex's own reason below what is asked, and Claude's above it", () => { // @covers FR-01.86
+    const order = (client?: "codex") => {
+      const view = render(<ChatPermissionCard item={{ ...card({ description: "Why" }), ...(client ? { client } : {}) }} ready onDecide={() => undefined} />);
+      const after = screen.getByTestId("chat-permission-preview").compareDocumentPosition(screen.getByText("Why")) & Node.DOCUMENT_POSITION_FOLLOWING;
+      view.unmount();
+      return Boolean(after);
+    };
+    expect(order("codex")).toBe(true);
+    expect(order()).toBe(false);
+  });
+
   it.each([["Delete", "delete files"], ["Rename", "rename files"], ["Edit", "edit files"]])("says what %s does to several files", (toolName, words) => { // @covers FR-01.86
     render(<ChatPermissionCard item={card({ client: "codex", toolName, input: { file_path: "DELETE a\nRENAME b -> c" } })} ready onDecide={() => undefined} />);
     expect(screen.getByText(`Codex wants to: ${words}`)).toBeTruthy();

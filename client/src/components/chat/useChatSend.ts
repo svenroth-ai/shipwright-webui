@@ -161,10 +161,18 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per change of the refusal or of the end reason
   }, [refusalCode, status, endedReason]);
 
+  // The server says "shutting down" while it still runs. "Restarted" is true only once a server answers again.
+  const shutDown = useRef<string | null>(null);
   useEffect(() => {
-    if (status === "ended") setEndedNote(endText(state.meta?.endedReason, state.meta?.client));
-    else setEndedNote(null); // any other status: a fresh chat has begun (it may go starting -> idle between two renders)
-  }, [status, state.meta?.endedReason, state.meta?.client]);
+    if (status === "ended" && endedReason === "server_shutdown") {
+      shutDown.current = taskId;
+      setEndedNote(null);
+    } else if (status === "ended") setEndedNote(endText(state.meta?.endedReason, state.meta?.client));
+    else if (shutDown.current === taskId && ready) {
+      shutDown.current = null;
+      setEndedNote(endText("server_shutdown", state.meta?.client));
+    } else if (shutDown.current !== taskId) setEndedNote(null); // any other status: a fresh chat has begun (it may go starting -> idle between two renders)
+  }, [taskId, ready, status, state.meta?.endedReason, state.meta?.client]);
 
   const act = (frame: ChatClientFrame): void => {
     if (!ready || !sock.send(frame)) setProblem({ text: "Not connected to the chat. Wait a moment and try again." });

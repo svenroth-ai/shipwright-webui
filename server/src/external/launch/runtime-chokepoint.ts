@@ -208,9 +208,8 @@ export async function applyRuntimeChokepoint(args: {
       error: {
         error: "codex_new_pipeline_unsupported",
         detail:
-          "Codex Light doesn't support multi-phase pipeline runs yet (\"Codex " +
-          "Light 2\"). Switch this task's runtime to Claude, or launch each " +
-          "phase as its own task.",
+          "Codex doesn't support multi-phase pipeline runs yet. Switch this " +
+          "task's runtime to Claude, or launch each phase as its own task.",
       },
       status: 400,
     };
@@ -221,9 +220,8 @@ export async function applyRuntimeChokepoint(args: {
       error: {
         error: "codex_campaign_unsupported",
         detail:
-          "Codex Light doesn't support campaign launches yet (\"Codex Light " +
-          "2\"). Switch this task's runtime to Claude to run it as part of a " +
-          "campaign.",
+          "Codex doesn't support campaign launches yet. Switch this task's " +
+          "runtime to Claude to run it as part of a campaign.",
       },
       status: 400,
     };

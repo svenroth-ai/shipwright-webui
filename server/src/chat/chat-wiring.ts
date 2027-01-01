@@ -16,7 +16,7 @@ import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import type { SessionWatcher } from "../core/session-watcher.js";
 import { classifyAssistantTask } from "../external/assistant-start/assistant-task.js";
 import { saveThreadId } from "./chat-thread-id.js";
-import { markTaskLaunched } from "../external/launch/launch-mark.js";
+import { markTaskLaunched, markTaskRunning } from "../external/launch/launch-mark.js";
 import { checkFolderTrust } from "../external/assistant-start/folder-trust.js";
 import { createOperatorRouteGuard, sharedOperatorRouteAudit } from "../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
@@ -92,7 +92,11 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     isSwDraft: (task) => isSwDraft(task, w.projectManager.getAll().find((pr) => pr.id === task.projectId)),
     refreshTask: (id) => (isSwChatId(id) ? Promise.resolve(swTask(id)) : w.store.refreshRowFromDisk(id)), // like the launch route: a claim written by the daemon must be seen
     // E-3: like the launch route, so a later terminal Launch resumes this session instead of re-creating it.
-    markLaunched: (id) => (isSwChatId(id) ? Promise.resolve() : markTaskLaunched(w.store, id)), // a persist failure rejects; the manager turns it into a warning notice
+    markLaunched: async (id, o) => {
+      if (isSwChatId(id)) return;
+      await markTaskLaunched(w.store, id); // a persist failure rejects; the manager turns it into a warning notice
+      if (o?.running) await markTaskRunning(w.store, id);
+    },
     saveThreadId: (id, threadId) => saveThreadId(w.store, id, threadId),
     pty,
     sessionHeld: sessionHeldProbe(pty),
@@ -121,7 +125,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     ...deps,
     getTask: (id) => creatorTasks.get(id) ?? deps.getTask(id),
     refreshTask: (id) => Promise.resolve(creatorTasks.get(id) ?? deps.refreshTask?.(id)),
-    markLaunched: (id) => creatorTasks.get(id) ? Promise.resolve() : deps.markLaunched(id),
+    markLaunched: (id, o) => creatorTasks.get(id) ? Promise.resolve() : deps.markLaunched(id, o),
     isCreatorTask: (id) => creatorTasks.get(id) !== undefined,
     pastesDir: task => creatorTasks.get(task.taskId) ? { dir: path.join(task.cwd, PASTES_DIR), central: false } : deps.pastesDir(task),
   };

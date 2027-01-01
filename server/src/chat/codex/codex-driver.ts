@@ -43,6 +43,8 @@ export function codexDriver(ports: CodexPorts): ChatDriver {
     client: "codex",
     capabilities: { modes: ["default"], planApproval: false, takeBack: false, slashCommands: false, toolAccess: false, remoteControl: false },
 
+    facts: () => ({ model: state.model, tokens: state.contextTokens, compactedSince: state.compacted }),
+
     program: () => codexProgram(exe(), ports.version ?? ((e) => probeCodexVersion(e, ports.env()))),
     // A thread has no file the chat may look at: Codex refuses a second writer itself.
     findConversation: async (_deps, task) => (task.threadId ? { mtimeMs: 0, sizeBytes: 0 } : null),
@@ -50,6 +52,7 @@ export function codexDriver(ports: CodexPorts): ChatDriver {
     open(_session, write, input) {
       state.reset();
       state.write = write;
+      state.requests.folder = input!.task.cwd;
       return open(input!);
     },
     reader: (session) => new CodexReader(session, state),

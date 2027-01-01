@@ -158,7 +158,14 @@ export function HeaderMenu({
 
   const handleCopyUuid = useCallback(async () => {
     try {
-      await copyText(task.sessionUuid);
+      // A Codex task's conversation is its thread: `codex resume` takes that id, not the task's own.
+      const codex = task.runtime === "codex" && task.codexIntegrationMode !== "codextender";
+      const id = codex ? task.threadId : task.sessionUuid;
+      if (!id) {
+        flashMenuNotice("err", "Codex has not given this task a session id yet");
+        return;
+      }
+      await copyText(id);
       flashMenuNotice("ok", "Session UUID copied");
     } catch (err) {
       flashMenuNotice(
@@ -166,7 +173,7 @@ export function HeaderMenu({
         `Copy failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
-  }, [task.sessionUuid, flashMenuNotice]);
+  }, [task.sessionUuid, task.runtime, task.codexIntegrationMode, task.threadId, flashMenuNotice]);
 
   const handleCopyResumeCommand = useCallback(async () => {
     try {

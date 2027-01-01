@@ -70,6 +70,8 @@ export interface ExternalTask extends WorkSessionFields {
    * FROZEN_WHEN_STARTED).
    */
   runtime?: "claude" | "codex";
+  /** How a Codex task runs, fixed at its first launch; "codextender" drives claude, not Codex. */
+  codexIntegrationMode?: "light" | "codextender";
   /** Codex Light §4 — the Codex thread id, stored at launch for resume. */
   threadId?: string;
   state: ExternalTaskState;

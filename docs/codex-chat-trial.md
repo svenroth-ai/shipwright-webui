@@ -27,11 +27,10 @@ The trial uses your real `codex` and your real Codex login, so the conversations
 ## Vorbereitung
 
 - Einen neuen, leeren Testordner anlegen (kein echtes Projekt), darin `git init`.
-- Den Ordner einmal in Claude Code öffnen (`claude` im Ordner starten, Vertrauen bestätigen, beenden). Der Chat prüft
-  dieses Vertrauen auch für Codex-Aufgaben.
+- Den Ordner **nicht** in Claude Code öffnen: eine Codex-Aufgabe braucht dieses Vertrauen nicht.
 - Im Testsystem: Projekt mit diesem Ordner anlegen.
 - Settings, Terminal: "Open tasks as" auf **Chat**.
-- Settings, Codex: "Which runtimes can a task use" auf **Both**, Modus **Codex Light**.
+- Settings, Codex: "Which runtimes can a task use" auf **Both**, Modus **Codex**.
 - `codex --version` notieren. Unter 0.171 wird abgelehnt; neuer als 0.171.x läuft mit dem Hinweis "unverified".
 
 ## Checkliste

@@ -4,7 +4,8 @@
  * (CLAUDE.md DO-NOT #1) — nothing here is ever written back.
  *
  * Outputs are ATTEMPTED-then-not-rejected writes: a tool_use whose result is_error is retracted.
- * Runtime: Claude only (Codex tasks have no such JSONL and answer status "missing").
+ * A Codex chat task answers from its chat session instead (chat/codex/codex-session-info.ts); a Codex terminal task
+ * has neither and answers status "missing".
  *
  * Deliberately absent: a context PERCENTAGE and a context WINDOW SIZE. The
  * window depends on the model/plan and is not recorded in the JSONL; inventing

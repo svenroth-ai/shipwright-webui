@@ -3,7 +3,7 @@
  * (FR-01.86, AC-3). What is asked is wrapped and scrolls inside the card; Deny and Allow, and
  * "allow and accept edits for this session" when the engine offers a suggestion. A Codex card names Codex, and
  * shows what else "Allow" covers (network, folder, environment, write root) in its own lines above the command or
- * the files, so a long command cannot push them out of sight.
+ * the files, so a long command cannot push them out of sight. Codex's reason stands below what is asked.
  */
 import type { ChatItem } from "../../types/chatWire";
 import { ChatRemoteLabel } from "./ChatRemoteLabel";
@@ -48,9 +48,11 @@ export function ChatPermissionCard({ item, ready, onDecide }: Props) {
         <span className="chat-card-title">{title(item)}</span>
       </div>
       {item.remote && <ChatRemoteLabel />}
-      {item.description && <p className="chat-card-desc">{item.description}</p>}
+      {item.description && item.client !== "codex" && <p className="chat-card-desc">{item.description}</p>}
       {covers && <p className="chat-card-desc chat-card-covers" data-testid="chat-permission-covers">{covers}</p>}
       <pre className="chat-card-preview" data-testid="chat-permission-preview" tabIndex={0}>{permissionPreview(item)}</pre>
+      {/* Codex's own words come after what is asked: they may not name it at all. */}
+      {item.description && item.client === "codex" && <p className="chat-card-desc">{item.description}</p>}
       <div className="chat-actions">
         <button type="button" className="chat-btn chat-btn-deny" disabled={!ready} onClick={() => onDecide(item.id, "deny", false)} data-testid="chat-permission-deny">Deny</button>
         <button type="button" className="chat-btn chat-btn-primary" disabled={!ready} onClick={() => onDecide(item.id, "allow", false)} data-testid="chat-permission-allow">Allow</button>

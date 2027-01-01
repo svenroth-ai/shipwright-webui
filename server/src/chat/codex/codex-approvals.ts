@@ -3,6 +3,8 @@
  * permission card, a question the question card. Everything else is declined, never approved. What it sends is
  * untrusted: a card never shows less than "Allow" grants, and an id is never used twice.
  */
+import path from "node:path";
+
 import { REQ_PREFIX } from "../chat-requests.js";
 import type { ChatSession } from "../chat-session.js";
 import type { ChatQuestion } from "../chat-types.js";
@@ -31,6 +33,9 @@ export class CodexRequests {
   private readonly seen = new Set<string>();
   /** The changes of each file item, as last told. */
   private readonly changes = new Map<string, FileChange[] | null>();
+
+  /** The task's folder: a path outside it is marked on the card. */
+  folder = "";
 
   /** Which process this is: the next one starts its ids again, and its cards must not take an old card's id. */
   private process = 0;
@@ -85,19 +90,26 @@ export class CodexRequests {
     if (unknown) return refuse(`unknown field ${unknown}`);
     const reason = optional(p.reason);
     if (reason === false) return refuse("reason");
-    const card = method === "item/commandExecution/requestApproval" ? commandCard(p) : this.fileCard(itemId, p);
+    const card = method === "item/commandExecution/requestApproval" ? commandCard(p, this.mark) : this.fileCard(itemId, p);
     if ("refused" in card) return refuse(card.refused);
     this.open.set(key, { rpcId, method, itemId });
     s.add({ kind: "permission", id, client: "codex", ...card, state: "pending", suggestions: [{ type: "codex_session" }], ...(reason ? { description: visible(reason) } : {}) });
     return null;
   }
 
+  /** A path as the card writes it; one outside the task's folder says so. */
+  private readonly mark = (target: string): string => {
+    const rel = this.folder ? path.relative(this.folder, path.resolve(this.folder, target)) : "";
+    const outside = rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+    return outside ? `${visible(target)} (outside the project)` : visible(target);
+  };
+
   private fileCard(itemId: string, p: Json): { toolName: string; input: Json } | Refused {
     const changes = this.changes.get(itemId);
     if (!changes) return { refused: "the files it changes are not fully known" };
     const root = optional(p.grantRoot);
     if (root === false) return { refused: "grantRoot" };
-    const { toolName, lines } = changeCard(changes, visible);
+    const { toolName, lines } = changeCard(changes, this.mark);
     return { toolName, input: { file_path: lines, ...(root ? { description: `Also allows writing anywhere under: ${visible(root)}` } : {}) } };
   }
 
@@ -152,7 +164,7 @@ export class CodexRequests {
 }
 
 /** The card of a command: the command and, below it, everything else "Allow" covers. */
-function commandCard(p: Json): { toolName: "Bash"; input: Json } | Refused {
+function commandCard(p: Json, mark: (target: string) => string): { toolName: "Bash"; input: Json } | Refused {
   if (p.kind !== undefined && p.kind !== "command" && p.kind !== "humanCommand") return { refused: typeof p.kind === "string" ? `kind ${p.kind}` : "kind" };
   const command = optional(p.command);
   if (command === false) return { refused: "command" };
@@ -170,7 +182,11 @@ function commandCard(p: Json): { toolName: "Bash"; input: Json } | Refused {
     network = `Allows network access to: ${visible(protocol)} ${visible(host)}`;
   }
   if (!command && !network) return { refused: "no command" };
-  const also = [command ? network : null, cwd ? `In: ${visible(cwd)}` : null, environment ? `Environment: ${visible(environment)}` : null].filter(Boolean).join("\n");
+  // No context, but Codex proposes to let these hosts through from now on: the command goes to them.
+  const hosts = [...new Set((Array.isArray(p.proposedNetworkPolicyAmendments) ? p.proposedNetworkPolicyAmendments : [])
+    .flatMap((a) => (isObject(a) && a.action === "allow" && typeof a.host === "string" && a.host !== "" ? [visible(a.host)] : [])))];
+  const goes = !network && hosts.length > 0 ? `Goes to the network: ${hosts.join(", ")}` : null;
+  const also = [command ? network : null, goes, cwd ? `In: ${mark(cwd)}` : null, environment ? `Environment: ${visible(environment)}` : null].filter(Boolean).join("\n");
   return { toolName: "Bash", input: { command: command ? visibleCommand(command) : network!, ...(also ? { description: also } : {}) } };
 }
 

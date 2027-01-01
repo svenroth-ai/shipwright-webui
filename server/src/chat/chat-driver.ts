@@ -119,10 +119,14 @@ export interface ChatOpened {
 export const conversationIdOf = (driver: Pick<ChatDriver, "client">, task: Pick<ExternalTask, "sessionUuid" | "threadId">): string | undefined =>
   driver.client === "claude" ? task.sessionUuid : task.threadId;
 
+export interface ChatContextFacts { model: string | null; tokens: number | null; compactedSince: boolean }
+
 export interface ChatDriver {
   readonly client: "claude" | "codex";
   readonly capabilities: ChatCapabilities;
 
+  /** What the Info panel shows of a conversation whose client writes no file the server reads (Codex). */
+  facts?(): ChatContextFacts;
   /** The program to start, or a `ChatRefusal` (not installed, version too old). */
   program(deps: ChatDeps): ChatProgram;
   /** The task's earlier conversation, or null when it has none. */

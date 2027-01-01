@@ -60,7 +60,7 @@ export function CodexSettingsCardFields({
       className="settings-ctl"
       style={selectStyle}
     >
-      <option value="light">Codex Light</option>
+      <option value="light">Codex</option>
       <option value="codextender">Codextender</option>
     </select>
   );
@@ -77,7 +77,7 @@ export function CodexSettingsCardFields({
         data-testid="settings-codex-light-limitation-hint"
         data-settings-help="settings-codex-integration-mode-select"
       >
-        Codex Light doesn't support campaign or multi-phase pipeline
+        The Codex mode doesn't support campaign or multi-phase pipeline
         launches yet. Use{" "}
         {availability === "codex_only" ? "Codex" : "Claude or Codex"} over
         Codextender for those.
@@ -144,7 +144,7 @@ export function CodexSettingsCardFields({
             How a Codex task actually runs
           </span>
           <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-codex-integration-mode-select">
-            "Codex Light" runs the real Codex CLI in its own terminal.
+            "Codex" runs the real Codex CLI, as a chat or in its own terminal.
             "Codextender" instead runs a normal Claude session pointed at your
             Codex-plan subscription through a local proxy you start yourself —
             same Claude/Codex UX either way, just a different setup happens in

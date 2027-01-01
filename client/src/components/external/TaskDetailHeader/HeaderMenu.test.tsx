@@ -258,6 +258,20 @@ describe("HeaderMenu — action callbacks (edge paths)", () => {
     expect(notice.dataset.kind).toBe("ok");
   });
 
+  it.each([
+    [{ runtime: "codex" as const, threadId: "thr-9" }, "thr-9"],
+    [{ runtime: "codex" as const, codexIntegrationMode: "codextender" as const, threadId: "thr-9" }, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
+  ])("Copy session UUID gives the id the task's client resumes with: %o", async (over, id) => { // @covers FR-01.86
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true, writable: true });
+    renderMenu({ task: makeTask(over) });
+    await user.click(screen.getByTestId("task-detail-menu-trigger"));
+    await user.click(await screen.findByTestId("task-detail-menu-copy-uuid"));
+    await screen.findByTestId("task-detail-menu-notice");
+    expect(writeText).toHaveBeenCalledWith(id);
+  });
+
   it("Clear terminal history → confirm dialog opens (rAF deferral preserved)", async () => {
     const user = userEvent.setup();
     renderMenu();

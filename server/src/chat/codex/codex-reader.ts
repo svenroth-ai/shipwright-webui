@@ -80,6 +80,7 @@ export class CodexReader implements ChatReader {
       }
       // Set here and not after the await: the next line may already be an event of this thread.
       this.state.threadId = isObject(result.thread) ? text(result.thread.id) : null;
+      this.state.model = text(result.model) || this.state.model;
     }
     waiting.resolve(result);
     return null;
@@ -128,6 +129,10 @@ export class CodexReader implements ChatReader {
       case "thread/tokenUsage/updated": {
         const last = isObject(p.tokenUsage) && isObject(p.tokenUsage.last) ? p.tokenUsage.last : null;
         const n = (x: unknown): number => (typeof x === "number" ? x : 0);
+        if (typeof last?.inputTokens === "number") {
+          this.state.contextTokens = last.inputTokens; // cached input is part of it
+          this.state.compacted = false;
+        }
         if (last) this.usage = { inputTokens: n(last.inputTokens), outputTokens: n(last.outputTokens), cacheReadTokens: n(last.cachedInputTokens), cacheCreationTokens: 0 };
         return null;
       }
@@ -159,6 +164,7 @@ export class CodexReader implements ChatReader {
       if (uuid && !completed) this.s.msgs.ownReplay({ kind: "user_replay", uuid, isReplay: true, text: null, toolResults: [] } as never);
       return null;
     }
+    if (item.type === "contextCompaction" && completed) this.state.compacted = true;
     for (const next of chatItemsOf(item, this.s.now())) {
       const open = next.kind === "assistant_text" || next.kind === "thinking" ? { ...next, done: completed, text: completed ? next.text : "" } : next;
       this.put(open as ChatItem);

@@ -111,7 +111,7 @@ describe("CodexSettingsCard", () => {
       expect(screen.getByTestId("settings-codex-light-limitation-hint")).toBeInTheDocument(),
     );
     expect(screen.getByTestId("settings-codex-light-limitation-hint")).toHaveTextContent(
-      "Codex Light doesn't support campaign or multi-phase pipeline launches yet. Use Claude or Codex over Codextender for those.",
+      "The Codex mode doesn't support campaign or multi-phase pipeline launches yet. Use Claude or Codex over Codextender for those.",
     );
   });
 
@@ -127,7 +127,7 @@ describe("CodexSettingsCard", () => {
     // that transient first paint.
     await waitFor(() =>
       expect(screen.getByTestId("settings-codex-light-limitation-hint")).toHaveTextContent(
-        "Codex Light doesn't support campaign or multi-phase pipeline launches yet. Use Codex over Codextender for those.",
+        "The Codex mode doesn't support campaign or multi-phase pipeline launches yet. Use Codex over Codextender for those.",
       ),
     );
   });
