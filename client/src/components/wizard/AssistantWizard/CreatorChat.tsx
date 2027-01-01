@@ -279,8 +279,8 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
           {d.maintenance && <MaintenanceReviewPanel state={d.maintenance} review={summary?.maintenance} busy={busy || staleRevision || !!unsent.trim() || !chatId || d.ready || !!d.folder} saved={!!d.folder || d.ready}
             onSelect={(review, selected) => { if (d.workspace) change.mutate({action:"maintenance-select",revision:latestRevision,workspaceId:d.workspace.id,review,selected}); }} />}
           {summary && !maintenance && !d.ready && !d.folder && <section className="creator-section-stack" aria-label="Conversation summary"><section className="creator-purpose"><h3>Purpose so far</h3><p>{summary.intent || "Still to be discussed"}</p></section>
-            {!!summary.capabilities.length && <section><h3>Capabilities being discussed</h3><ul>{summary.capabilities.map((item, i) => <li key={i}>{item}</li>)}</ul></section>}
-            {!!summary.openQuestions.length && <section><h3>Open questions</h3><ul>{summary.openQuestions.map((item, i) => <li key={i}>{item}</li>)}</ul></section>}
+            {!!summary.capabilities.length && <details open={summary.capabilities.length <= 2}><summary>Capabilities being discussed ({summary.capabilities.length})</summary><ul>{summary.capabilities.map((item, i) => <li key={i}>{item}</li>)}</ul></details>}
+            {!!summary.openQuestions.length && <details open={summary.openQuestions.length <= 2}><summary>Open questions ({summary.openQuestions.length})</summary><ul>{summary.openQuestions.map((item, i) => <li key={i}>{item}</li>)}</ul></details>}
           </section>}
           {d.messages.length > 0 && d.workspace && <details><summary>Earlier saved conversation</summary>{d.messages.map((message, i) => <p key={i}><strong>{message.role === "user" ? "You" : "Claude"}</strong> {message.text}</p>)}</details>}
           {d.plan && !d.folder && !d.ready && <p>An earlier draft is shown below. Prepare the latest skill before reviewing and saving.</p>}
@@ -292,11 +292,11 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
           </SkillSources>
           <SkillReview draft={d} />
           {d.workspace && (d.ready || (maintenance && d.outcome==="failed")) && d.audit && !d.folder && <button type="button" className="btn-outline" disabled={busy} onClick={() => {
-            setInsert(previous => ({ key: (previous?.key ?? 0) + 1, text: "Read review-" + d.revision + ".json as feedback and help me refine the draft." }));
+            setInsert(previous => ({ key: (previous?.key ?? 0) + 1, text: "Please review the latest feedback and help me refine the draft." }));
             setOverview(false);
           }}>Discuss review with Claude</button>}
           {!maintenance && !d.folder && <CreatorLibraryPicker busy={busy} selected={d.librarySkill} onSelect={chooseLibrary} />}
-          {!maintenance && !d.folder && <div className="creator-reference-row"><OverviewRow icon={Paperclip} title="Attach a skill reference"><label>Include a skill reference<input value={reference} disabled={busy} placeholder="my-skill/references/guide.md" maxLength={160} onChange={event => setReference(event.target.value)} /></label><p>Copy this selected reference into the workspace, then add a visible request to consult it. Claude uses the normal tool and permission controls.</p>
+          {!maintenance && !d.folder && <div className="creator-reference-row"><OverviewRow icon={Paperclip} title="Attach a single reference file"><label>Reference file from a skill<input value={reference} disabled={busy} placeholder="my-skill/references/guide.md" maxLength={160} onChange={event => setReference(event.target.value)} /></label><p>Attach one Markdown reference file without the full skill. Claude uses the normal tool and permission controls.</p>
             {d.reference && <p>Reference available in this workspace: {d.reference.split("/").at(-1)}.</p>}<button type="button" className="btn-outline" disabled={busy || !chatId || !/^[a-z][a-z0-9-]{0,63}\/references\/[a-z0-9][a-z0-9_-]{0,63}\.md$/.test(reference.trim())} onClick={chooseReference}>Add to message</button>
             {!d.research && <ReferenceAmendment draftId={draftId} revision={d.revision} canAppend={false} busy={busy} setWriting={setWriting} />}</OverviewRow></div>}
           {!maintenance && d.research && d.plan && <ReferenceAmendment key={d.revision} draftId={draftId} revision={d.revision} canAppend={!!d.audit && (d.ready || !!d.folder && !d.outcome)} busy={busy} setWriting={setWriting} />}

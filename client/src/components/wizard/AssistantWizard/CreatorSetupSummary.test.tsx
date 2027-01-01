@@ -22,11 +22,13 @@ describe("editable assistant creator summary",()=>{
     fireEvent.click(screen.getByRole("button",{name:"Use Claude's suggestions"}));
     expect(screen.getByLabelText("Assistant name")).toHaveValue("Watcher");
     expect(screen.getByRole("button",{name:"Continue setup"})).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Saving only updates the draft.");
     fireEvent.change(screen.getByLabelText("Expected output"),{target:{value:"Advice"}});
     fireEvent.change(screen.getByLabelText("Stage"),{target:{value:"proposes"}});
     vi.mocked(saveCreatorSetup).mockResolvedValue({draftId,setupRevision:3,setup:{name:"Watcher",stage:"proposes",mode:"watcher",outputName:"Advice"}});
     fireEvent.click(screen.getByRole("button",{name:"Save setup"}));
     await waitFor(()=>expect(screen.getByRole("button",{name:"Continue setup"})).toBeEnabled());
+    expect(screen.getByRole("status")).toHaveTextContent("Continue to choose access and confirm creation separately.");
     expect(saveCreatorSetup).toHaveBeenCalledWith(draftId,2,{name:"Watcher",mode:"watcher",stage:"proposes",outputName:"Advice",wizard:undefined});
     fireEvent.click(screen.getByRole("button",{name:"Continue setup"}));
     expect(onContinue).toHaveBeenCalledWith({name:"Watcher",stage:"proposes",mode:"watcher",outputName:"Advice"});
