@@ -13,6 +13,7 @@
     "bin/",
     "lib/",
     "scripts/deploy-swap.mjs",
+    "scripts/deploy-leadwright.mjs",
     "scripts/deploy-procs.mjs",
     "scripts/deploy-logs.mjs",
     "scripts/repair-claude-json.mjs",

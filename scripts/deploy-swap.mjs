@@ -19,6 +19,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { stopOldServer, waitForServerUp } from './deploy-procs.mjs';
 import { keepServerLogs } from './deploy-logs.mjs';
+import { daemonStep } from './deploy-leadwright.mjs';
 
 export { keepServerLogs };
 
@@ -70,7 +71,7 @@ export function parseArgs(argv = [], env = {}) {
  *
  * @param {{ok: unknown, port: unknown, pid?: unknown, ts: unknown, error?: unknown, readiness?: string}} o
  */
-export function buildStatus({ ok, port, pid = null, ts, error = null, readiness = 'listener' }) {
+export function buildStatus({ ok, port, pid = null, ts, error = null, readiness = 'listener', leadwright, deployId }) {
   return {
     ok: Boolean(ok),
     port: Number(port),
@@ -82,6 +83,8 @@ export function buildStatus({ ok, port, pid = null, ts, error = null, readiness 
     // merely still running). The caller reports the verdict, so it must be able
     // to tell the two apart.
     readiness,
+    ...(leadwright ? { leadwright } : {}),
+    ...(deployId ? { deployId } : {}),
   };
 }
 
@@ -181,6 +184,11 @@ function capSwapLog() {
   } catch { /* no log yet, or unreadable — nothing to cap */ }
 }
 
+function deployIdFromArgs(argv) {
+  const value = argv[argv.indexOf('--deploy-id') + 1];
+  return argv.includes('--deploy-id') && /^[a-f0-9-]{36}$/.test(value) ? value : undefined;
+}
+
 async function main() {
   fs.mkdirSync(logDir, { recursive: true });
   capSwapLog();
@@ -189,15 +197,17 @@ async function main() {
   fs.rmSync(STATUS_FILE, { force: true });
 
   const { port } = parseArgs(process.argv.slice(2), process.env);
+  const deployId = deployIdFromArgs(process.argv.slice(2));
   const finish = (ok, extra) => {
-    // The verdict is written BEFORE the (best-effort, possibly slow) heal, so a
-    // caller waiting on it is never blocked by a step that cannot change it.
-    writeStatus(buildStatus({ ok, port, ts: Date.now(), ...extra }));
+    // Only final outcomes are written. The caller may already have died.
+    writeStatus(buildStatus({ ok, port, deployId, ts: Date.now(), ...extra }));
     log(ok ? `OK — ${extra.pid ? `server up on ${port} (pid ${extra.pid})` : 'done'}` : `FAILED — ${extra.error}`);
-    return ok;
+    return ok && extra.leadwright?.state !== 'failed';
   };
 
   log(`swap starting (port ${port}, pid ${process.pid})`);
+
+  const daemonPlan = process.argv.includes('--restart-leadwright') ? daemonStep('probe', port, serverDir) : undefined;
 
   // 1. Stop the old server. From here on the caller may die at any moment — this
   //    kill tears down the ConPTY that hosts it.
@@ -253,7 +263,14 @@ async function main() {
   //    dead and a UI reload has not spawned new ones yet.
   heal('post-restart');
 
+  const leadwright = daemonPlan?.state === 'restart'
+    ? ok && readiness === 'listener'
+      ? daemonStep('restart', port, serverDir, { ...daemonPlan, serverPid: child.pid })
+      : { state: 'failed', message: 'The new WebUI listener was not confirmed. Leadwright was left untouched.' }
+    : daemonPlan;
+  if (leadwright) log(leadwright.message);
   return finish(ok, {
+    leadwright,
     pid: ok ? child.pid : null,
     readiness,
     error: ok
@@ -274,7 +291,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
       // original outage invisible. The record survives even the unexpected.
       try {
         const { port } = parseArgs(process.argv.slice(2), process.env);
-        writeStatus(buildStatus({ ok: false, port, ts: Date.now(), error: `swap crashed: ${String(e)}` }));
+        writeStatus(buildStatus({ ok: false, port, deployId: deployIdFromArgs(process.argv.slice(2)), ts: Date.now(), error: `swap crashed: ${String(e)}` }));
       } catch { /* nothing left to do */ }
       log(`CRASHED — ${String(e)}`);
       process.exit(1);

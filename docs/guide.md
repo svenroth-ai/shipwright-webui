@@ -656,6 +656,20 @@ picked in [§4](#4-installation):
   [§10](#10-troubleshooting)). Re-running `scripts\install-windows.ps1`
   refreshes the autostart build too.
 
+  On Windows, the production launcher also refreshes a running managed
+  Leadwright daemon when its actual installed runtime differs from the newly
+  selected runtime. It waits for the new WebUI listener and health check,
+  requests a cooperative stop (waiting for the current sweep), then starts and
+  confirms the selected runtime. A stopped, unconfigured or unmanaged daemon,
+  an explicit Leadwright checkout, and an already current runtime are left
+  alone. The native status cannot distinguish an unmanaged daemon from an
+  otherwise unknown state, so this state is reported and no action is taken.
+  If the runtime cannot be confirmed, or the stop/start times
+  out, the WebUI remains available and the launcher reports the partial
+  failure in `deploy-status.json` and `deploy-swap.log`. Check the daemon
+  status in Org before using its Start or Stop control. A stop request can
+  still finish after the timeout.
+
   On **macOS / Linux** the same one-step swap lives in its bash twin
   `scripts/start-server-production.sh` (identical rebuild + stop-old +
   start-fresh, and the same best-effort `~/.claude.json` heal). Run it with

@@ -170,6 +170,7 @@ if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Forc
 Write-Host ''
 Write-Host 'Build OK. Handing the restart to the detached swapper...' -ForegroundColor Yellow
 $startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+$deployId = [guid]::NewGuid().ToString()
 # Kept on ONE line on purpose: script path, --port and the detach flag together are
 # the contract, and the structural tests assert it by reading this line.
 #
@@ -184,7 +185,7 @@ $startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 # an escaped quote wrapping a subexpression that itself contains quotes — the whole
 # script then fails to parse and the deploy silently never starts. Keep this
 # 5.1-safe; it is the shell the Command Center actually runs it in.
-Start-Process -FilePath 'node' -ArgumentList ('"' + (Join-Path $PSScriptRoot 'deploy-swap.mjs') + '"'), '--port', $Port -WorkingDirectory $repo -WindowStyle Hidden | Out-Null
+Start-Process -FilePath 'node' -ArgumentList ('"' + (Join-Path $PSScriptRoot 'deploy-swap.mjs') + '"'), '--port', $Port, '--restart-leadwright', '--deploy-id', $deployId -WorkingDirectory $repo -WindowStyle Hidden | Out-Null
 
 # 3. Report the outcome — from the SWAPPER'S OWN VERDICT, never from a weaker
 #    signal. Watching the port ourselves is NOT good enough and would be actively
@@ -193,17 +194,17 @@ Start-Process -FilePath 'node' -ArgumentList ('"' + (Join-Path $PSScriptRoot 'de
 #    deploy that has not happened yet — and if the swap then failed, the operator
 #    would close a success message over a machine with no server. The swapper
 #    checks that the listener belongs to the child IT started, so only its fresh
-#    verdict (ts >= $startedAt) counts. No verdict within the window = FAILURE,
+#    verdict matching this deployment ID and ts >= $startedAt counts. No verdict within the window = FAILURE,
 #    because the swapper writes one in every path it can still run in.
 #    If the swapper's kill already took this process down, nobody reads any of
 #    this — deploy-status.json + deploy-swap.log carry the same verdict on disk.
-Write-Host 'Waiting for the server to come back...' -ForegroundColor Cyan
+Write-Host 'Waiting for WebUI and the managed Leadwright daemon...' -ForegroundColor Cyan
 $verdict = $null
-for ($i = 0; $i -lt 60; $i++) {
+for ($i = 0; $i -lt 520; $i++) {
   Start-Sleep -Milliseconds 500
   if (Test-Path $status) {
     try { $s = Get-Content $status -Raw | ConvertFrom-Json } catch { $s = $null }
-    if ($s -and $null -ne $s.ts -and [int64]$s.ts -ge $startedAt) { $verdict = $s; break }
+    if ($s -and $s.deployId -eq $deployId -and $null -ne $s.ts -and [int64]$s.ts -ge $startedAt) { $verdict = $s; break }
   }
 }
 
@@ -216,18 +217,28 @@ if ($null -ne $verdict -and $verdict.ok) {
   & node (Join-Path $PSScriptRoot 'tailscale-https.mjs') --port $Port
   $global:LASTEXITCODE = 0
   Write-Host ''
+  if ($verdict.leadwright) {
+    if ($verdict.leadwright.state -eq 'failed') {
+      Write-Host "  WebUI is running. Leadwright: $($verdict.leadwright.message)" -ForegroundColor Yellow
+      Write-Host "  Swapper log: $(Join-Path $logDir 'deploy-swap.log')" -ForegroundColor Yellow
+      Read-Host 'Press Enter to close'
+      exit 1
+    }
+    $daemonColor = if ($verdict.leadwright.state -eq "restarted") { "Green" } else { "DarkGray" }
+    Write-Host "  Leadwright: $($verdict.leadwright.message)" -ForegroundColor $daemonColor
+  }
   Write-Host '  This window closes itself in 4s...' -ForegroundColor DarkGray
   Start-Sleep -Seconds 4
 } else {
-  Write-Host "  Server did NOT come up on port $Port." -ForegroundColor Red
   if ($null -ne $verdict) {
+    Write-Host "  Server did NOT come up on port $Port." -ForegroundColor Red
     Write-Host "  deploy-status.json: $($verdict.error)" -ForegroundColor Red
   } else {
-    Write-Host '  The swapper never reported back (it may not have started at all).' -ForegroundColor Red
+    Write-Host '  Deployment completion could not be confirmed. Check the swapper log.' -ForegroundColor Red
     # A listener here means the OLD server is still up — worth saying, so nobody
     # mistakes a surviving old build for a successful deploy.
     if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) {
-      Write-Host "  NOTE: something is still listening on port $Port - most likely the OLD server, not the new build." -ForegroundColor Yellow
+      Write-Host "  NOTE: something is listening on port $Port, but this deployment has no confirmed result." -ForegroundColor Yellow
     }
   }
   Write-Host "  Swapper log: $(Join-Path $logDir 'deploy-swap.log')" -ForegroundColor Red
