@@ -122,6 +122,7 @@ test.describe("org on phone, tablet and desktop", () => {
       const context = await browser.newContext({viewport:{width,height},hasTouch:width<1440,isMobile:width<600});
       try {
         const page = await context.newPage();
+        await page.emulateMedia({ reducedMotion: "reduce" });
         const blocks = Array.from({length:count}, (_, index) => {
           const n = index+1;
           const fence = "\u27e6SHIPWRIGHT-FENCE:"+String(n).padStart(32,"0")+"\u27e7";
@@ -176,12 +177,20 @@ test.describe("org on phone, tablet and desktop", () => {
         await row.getByRole("button",{name:"Cancel",exact:true}).click();
         await row.getByRole("button",{name:"Reject",exact:true}).click();
         const reason = row.getByLabel(/Reason for rejection/);
+        await expect(reason).toBeFocused();
+        await expect(note).toHaveCount(0);
+        await expect(row.getByRole("button", {name:/^(Confirm learning|Edit line|Hide note|Apply learning to)/})).toHaveCount(0);
+        const reject = row.getByRole("button", { name:"Reject learning" });
+        await expect(reject).toBeEnabled();
+        if (width < 1440) expect((await reject.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await reason.fill("A reason for the assistant.\nInclude the intended audience.");
         await expect(reason).toHaveValue("A reason for the assistant. Include the intended audience.");
         expect((await reason.boundingBox())!.height).toBeGreaterThan(90);
         await reason.scrollIntoViewIfNeeded();
         await page.screenshot({path:info.outputPath(width+"-proposal-reject.png")});
         await row.getByRole("button",{name:"Cancel",exact:true}).click();
+        await expect(row.getByRole("button",{name:"Reject",exact:true})).toBeFocused();
+        await expect(note).toHaveValue("Keep this draft note.");
         await page.getByTestId("edit-focus").click();
         const focus = page.getByLabel("New focus");
         await focus.fill("Learn how to prioritise accessibility issues in new product briefs.");
@@ -600,8 +609,13 @@ test.describe("org on phone, tablet and desktop", () => {
         if (name === "org") await expect(page.getByText("Leadwright is running.")).toBeVisible();
         await shot(page, `${size}-${name}`);
         if (name === "assistant") {
+          await page.getByRole("radio", {name:"Settings", exact:true}).click();
+          await page.getByTestId("settings-nav-role").or(page.getByTestId("nav-row-role")).click();
+          await page.locator("summary").filter({hasText:"Autonomy"}).click();
+          await expect(page.getByTestId("assistant-stage")).toBeVisible();
           await page.getByTestId("assistant-stage").scrollIntoViewIfNeeded();
           await shot(page, `${size}-assistant-settings`);
+          await page.getByRole("radio", {name:"Overview", exact:true}).click();
           await page.locator(".org-ground").evaluate((ground) => { ground.scrollTop = 0; });
         }
         // The same page with its scroller unrolled, so the whole content is on one picture.

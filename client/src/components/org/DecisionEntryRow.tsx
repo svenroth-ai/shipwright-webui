@@ -86,6 +86,8 @@ export function DecisionEntryRow({
   const readyNote = !review && noteOpen && note.trim() !== "" ? note : undefined;
   const labelId = `org-proposed-label-${rowKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
   const learning = isLearningEntry(entry.block);
+  const [confirmingReject, setConfirmingReject] = useState(false);
+  const rejectingLearning = learning && confirmingReject;
   const Note = learning ? "textarea" : "input";
   const selectedLabel = profileReview && learning && original ? parseLearningLabel(normalizeLine(saved ?? original)) : null;
   const destination = selectedLabel?.ok ? selectedLabel.label : undefined;
@@ -115,10 +117,10 @@ export function DecisionEntryRow({
     setDraft(draft?.saved === undefined ? undefined : { digest, text: draft.saved, saved: draft.saved });
     closeEditor();
   }
-  const destinationChoice = profileReview && destination && !showEditor && !settled ? <button type="button" className="profile-learning-destination studio-destination" disabled={pending || locked} onClick={()=>setEditing(true)}>
+  const destinationChoice = profileReview && destination && !rejectingLearning && !showEditor && !settled ? <button type="button" className="profile-learning-destination studio-destination" disabled={pending || locked} onClick={()=>setEditing(true)}>
     <Folder size={16} aria-hidden="true"/><span><small>Apply learning to</small><strong>{destinationName}</strong></span><ChevronDown size={16} aria-hidden="true"/>
   </button> : undefined;
-  const noteButton = !settled && !review ? <button
+  const noteButton = !rejectingLearning && !settled && !review ? <button
     type="button"
     data-testid={`org-decisions-proposed-note-${rowKey}`}
     disabled={pending || locked}
@@ -173,7 +175,7 @@ export function DecisionEntryRow({
       </div>
       {detail}
       {!settled && <div className={`mt-3 flex flex-wrap items-start gap-2 ${profileReview ? "studio-learning-actions" : ""} ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
-        {!showEditor && (
+        {!rejectingLearning && !showEditor && (
           <button
             type="button"
             data-testid={`org-decisions-proposed-countersign-${rowKey}`}
@@ -185,7 +187,7 @@ export function DecisionEntryRow({
             {recordText}
           </button>
         )}
-        {hasLine && !showEditor && (
+        {!rejectingLearning && hasLine && !showEditor && (
           <button
             type="button"
             ref={editButton}
@@ -198,11 +200,11 @@ export function DecisionEntryRow({
             {dirty ? "Resume editing" : "Edit"}
           </button>
         )}
-        {!showEditor && <DecisionRejectControl learning={learning} rowKey={rowKey} pending={pending} locked={locked || (hasLine && dirty)} onReject={onReject} sharedButtons />}
+        {!showEditor && <DecisionRejectControl confirming={confirmingReject} setConfirming={setConfirmingReject} learning={learning} rowKey={rowKey} pending={pending} locked={locked || (hasLine && dirty)} onReject={onReject} sharedButtons />}
         {!profileReview && noteButton}
       </div>}
       {dirty && !showEditor && !locked && !settled && <p role="status" className="org-meta mt-2">You have unsaved edits. Resume editing to save or cancel them.</p>}
-      {noteOpen && !settled && !review && (
+      {!rejectingLearning && noteOpen && !settled && !review && (
         <label className="mt-2 block text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
           Note for the decisions log (optional)
           <Note

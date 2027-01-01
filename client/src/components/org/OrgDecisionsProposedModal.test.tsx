@@ -46,6 +46,18 @@ const ENTRY = {
 
 describe("OrgDecisionsProposedModal", () => {
   // @covers FR-01.71
+  it("hides a redundant empty proposal panel but keeps skipped-entry warnings visible", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    qc.setQueryData(PENDING_LEARNINGS_KEY, res([]));
+    render(<QueryClientProvider client={qc}>
+      <OrgDecisionsProposedModal open learningOnly inline hideEmpty assistantId="acme-lead" onOpenChange={() => {}} />
+    </QueryClientProvider>);
+    expect(screen.queryByRole("region", { name: "Review learnings" })).toBeNull();
+    act(() => { qc.setQueryData(PENDING_LEARNINGS_KEY, { entries: [], skipped: { count: 1, leadIds: [] } }); });
+    expect(await screen.findByTestId("org-decisions-proposed-skipped")).toHaveTextContent("1 entry");
+  });
+
+  // @covers FR-01.71
   it("shows one current learning for the selected assistant and resolves the exact suggested context without exposing another assistant's proposal", async () => {
     const contextId = "12345678-1234-4123-8123-123456789abc";
     function proposal(lead: string, n: number, text: string) {

@@ -235,10 +235,12 @@ for (const [width, height, touch] of sizes) {
       await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
       await expect(page.getByText("Learn how I review release notes.")).toBeVisible();
       await page.getByTestId("edit-focus").click();
-      await expect(page.getByText(/Estimated cap of/)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Help me refine" })).toBeVisible();
       expect(calls).toBe(0);
       await page.screenshot({ path: info.outputPath("manual.png"), animations: "disabled" });
-      await page.getByRole("button", { name: "Help me refine" }).click();
+      await page.getByRole("button", { name: "Use guided questions" }).click();
+      await expect(page.getByText(/Estimated cap of/)).toBeVisible();
+      await page.getByRole("button", { name: "Ask Claude" }).click();
       await page.getByLabel("Which edits matter most?").fill("Customer benefits");
       await page.getByRole("button", { name: "Send answer" }).click();
       const draft = page.getByLabel("Suggested focus (editable)");
@@ -251,7 +253,9 @@ for (const [width, height, touch] of sizes) {
       await page.getByTestId("edit-focus").click();
       await expect(page.getByLabel("New focus")).toHaveValue("Learn how I review release notes.");
       await page.route("**/api/org/leads/planner/refine-focus", route => route.fulfill({ status: 503, json: { error: "refinement_unavailable" } }), { times: 1 });
-      await page.getByRole("button", { name: "Help me refine" }).click();
+      await page.getByRole("button", { name: "Use guided questions" }).click();
+      await expect(page.getByText(/Estimated cap of/)).toBeVisible();
+      await page.getByRole("button", { name: "Ask Claude" }).click();
       await expect(page.getByText(/Claude could not help/)).toBeVisible();
       await page.getByLabel("New focus").fill("Review customer benefits.");
       await page.getByTestId("assistant-edit-save").click();
@@ -260,7 +264,9 @@ for (const [width, height, touch] of sizes) {
       await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
       await page.getByTestId("edit-focus").click();
       calls = 0;
-      await page.getByRole("button", { name: "Help me refine" }).click();
+      await page.getByRole("button", { name: "Use guided questions" }).click();
+      await expect(page.getByText(/Estimated cap of/)).toBeVisible();
+      await page.getByRole("button", { name: "Ask Claude" }).click();
       await page.getByLabel("Which edits matter most?").fill("Customer benefits");
       await page.getByRole("button", { name: "Send answer" }).click();
       await draft.fill("Notice concrete customer outcomes.");

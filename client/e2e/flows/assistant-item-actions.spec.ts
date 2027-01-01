@@ -54,7 +54,7 @@ test.describe("Assistant item actions (assistant-sessions WU 14D)", () => {
       await page.getByTestId("inbox-row-item-1-more").click();
       await expectThreeVisible(page, "inbox-row-item-1-menu");
       await page.goto("/org/assistants/planner");
-      await expect(page.getByTestId("assistant-waiting").getByTestId("inbox-assistant-item-item-1")).toBeVisible();
+      await expect(page.getByTestId("assistant-waiting").getByRole("button", { name: "Review output" })).toBeVisible();
       await expect(page.getByTestId("inbox-assistant-item-actions-item-1-approve")).toHaveCount(0);
       await page.getByTestId("inbox-assistant-item-title-item-1").click();
       await expectThreeVisible(page, "inbox-assistant-item-detail-actions-item-1");

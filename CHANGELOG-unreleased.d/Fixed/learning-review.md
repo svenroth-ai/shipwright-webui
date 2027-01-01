@@ -1,0 +1,1 @@
+- Keep rejection separate from learning confirmation and show confirmed learnings without duplicate review prompts.
