@@ -11,7 +11,7 @@ import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js
 import { swConfirmAction, swStopDecision } from "./sw-inbox.js";
 import { runSw, type SwStatus } from "./sw-status-reader.js";
 import { NO_CWD_LOOKUP } from "./sw-python.js";
-import { SW_CORE_QUESTION_GONE, SW_QUESTION_GONE, swStopIdOf } from "./sw-stop-id.js";
+import { swStopIdOf, swStopRefusal } from "./sw-stop-id.js";
 
 export const SW_WRITE_TIMEOUT_MS = 180_000;
 export const SW_ANSWER_MAX_CHARS = 10_000;
@@ -26,6 +26,8 @@ export type SwAnswerRequest = (
 export interface SwCommand {
   args: string[];
   input?: string;
+  /** It carries the identifier of the shown stop. */
+  guarded?: boolean;
 }
 
 const str = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
@@ -58,10 +60,12 @@ export function swAnswerCommands(
   // The identifier the browser sent, never the one of the status just read.
   const { stopId } = request;
   // The answer leaves the stop open, so its resume is still the one the owner acted on.
-  const resume: SwCommand = { args: ["-m", "sw", "resume", changeId, ...(stopId ? ["--stop-id", stopId] : [])] };
+  const guarded = stopId ? { guarded: true } : {};
+  const resume: SwCommand = { args: ["-m", "sw", "resume", changeId, ...(stopId ? ["--stop-id", stopId] : [])], ...guarded };
   const decide = (record: object): SwCommand => ({
     args: ["-m", "sw", "decide", changeId],
     input: JSON.stringify(stopId ? { ...record, stop_id: stopId } : record),
+    ...guarded,
   });
   if (request.type === "confirm") {
     const offered = swConfirmAction(card);
@@ -101,12 +105,8 @@ export async function swChangeFolder(projectPath: string, changeId: string, spaw
 /** The decision is recorded and only `resume` failed: it must not be answered a second time. */
 export class SwResumeFailed extends Error {}
 
-/** `sw` refused the first write because another stop is open by now: nothing is recorded. */
-export class SwQuestionGone extends Error {
-  constructor() {
-    super(SW_QUESTION_GONE);
-  }
-}
+/** The first write, carrying the identifier of the shown stop, failed: nothing is recorded. */
+export class SwStopRefused extends Error {}
 
 /** The first write did not finish: it may or may not be recorded. */
 export class SwOutcomeUnknown extends Error {}
@@ -133,13 +133,13 @@ export function createSwRunCommands(spawn: CliChildSpawnFn = defaultCliChildSpaw
           const decided = index === 0 && command.args[2] === "decide";
           reason += decided ? " It is not known what was recorded; check the change before answering again." : " It is not known whether it resumed.";
         }
-        const gone = !unfinished && reason === SW_CORE_QUESTION_GONE;
+        const refused = command.guarded && !unfinished;
         if (index === 0) {
-          if (gone) throw new SwQuestionGone();
+          if (refused) throw new SwStopRefused(swStopRefusal(reason));
           throw unfinished ? new SwOutcomeUnknown(reason) : new Error(reason);
         }
         // No command to type: it would resume over whatever stands now.
-        if (gone) throw new SwResumeFailed(`The decision is recorded, but the change was not resumed. ${SW_QUESTION_GONE}`);
+        if (refused) throw new SwResumeFailed(`The decision is recorded, but the change was not resumed. ${swStopRefusal(reason)}`);
         throw new SwResumeFailed(
           `The decision is recorded, but resuming the change failed: ${reason}\nResume it with: python -m sw resume ${changeId}`,
         );

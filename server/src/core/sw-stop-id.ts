@@ -12,6 +12,9 @@ export const SW_CORE_QUESTION_GONE = "The question is no longer the open one; ex
 /** What the owner reads instead. */
 export const SW_QUESTION_GONE = "This question is no longer the open one. The page now shows the current state.";
 
+/** What to say when `sw` failed a write that carried the identifier. The text chooses the sentence and nothing else. */
+export const swStopRefusal = (reason: string): string => (reason === SW_CORE_QUESTION_GONE ? SW_QUESTION_GONE : reason);
+
 /** The identifier a request carries; undefined without one (older core); null when it is not one. */
 export function swStopIdOf(value: unknown): string | undefined | null {
   if (value === undefined || value === null) return undefined;

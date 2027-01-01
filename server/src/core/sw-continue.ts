@@ -10,18 +10,14 @@ import type { SwChangeDetail } from "./sw-change-reader.js";
 import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
 import { swStopResume } from "./sw-inbox.js";
 import { runSw } from "./sw-status-reader.js";
-import { SW_CORE_QUESTION_GONE, SW_QUESTION_GONE } from "./sw-stop-id.js";
+import { swStopRefusal } from "./sw-stop-id.js";
 import { runSwLoop, swRunAgain, SwRunFailed, type SwStartDeps } from "./sw-start.js";
 
 /** The change was not continued and nothing was written, with the reason to show. */
 export class SwNotContinued extends Error {}
 
-/** `sw resume` refused: another stop is open than the one the operator was shown. */
-export class SwStopGone extends SwNotContinued {
-  constructor() {
-    super(SW_QUESTION_GONE);
-  }
-}
+/** `sw resume` failed with the identifier of the stop the operator was shown: the change is read again. */
+export class SwStopRefused extends SwNotContinued {}
 
 /** `sw resume` was cut off: it may or may not have cleared the stop, so this is not a refusal. */
 export class SwResumeUnknown extends Error {}
@@ -107,7 +103,7 @@ export async function continueSwChange(
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       if (cutOff) throw new SwResumeUnknown(`${reason} It is not known whether it resumed; check the change.`);
-      if (reason === SW_CORE_QUESTION_GONE) throw new SwStopGone();
+      if (stopId) throw new SwStopRefused(swStopRefusal(reason));
       throw new SwNotContinued(reason);
     }
   }

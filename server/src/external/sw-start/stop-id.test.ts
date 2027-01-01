@@ -10,6 +10,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { createSwRunCommands } from "../../core/sw-decide.js";
 import { swOfferedActions } from "../../core/sw-continue.js";
 import { swProjectQuestions } from "../../core/sw-inbox.js";
+import { buildSwMissionContext } from "../../core/sw-mission.js";
 import { swLateNote } from "../../core/sw-late-failures.js";
 import { swRunFolder } from "../../core/sw-last-run.js";
 import type { SwStatus } from "../../core/sw-status-reader.js";
@@ -31,11 +32,13 @@ const stopped = {
 const refusal = { code: 1, stdout: "", stderr: JSON.stringify({ step: "stop", reason: SW_CORE_QUESTION_GONE }) };
 const ok = { code: 0, stderr: "" };
 
-function continueRoute({ known = false, refuse = false } = {}) {
+const other = { code: 1, stdout: "", stderr: JSON.stringify({ step: "stop", reason: "Commit pending changes" }) };
+
+function continueRoute({ known = false, refuse = false as boolean | typeof other, now = stopped as object } = {}) {
   const spawn = vi.fn(async (command: string, args: string[]) => {
     if (command === "git") return { ...ok, stdout: "worktree /p/w\nbranch refs/heads/change/one\n" };
-    if (args.includes("status")) return { ...ok, stdout: JSON.stringify(stopped) };
-    return refuse ? refusal : { ...ok, stdout: "" };
+    if (args.includes("status")) return { ...ok, stdout: JSON.stringify(now) };
+    return refuse ? (refuse === true ? refusal : refuse) : { ...ok, stdout: "" };
   });
   const startRun = vi.fn(async () => ({ error: null }));
   const replace = vi.fn();
@@ -75,6 +78,30 @@ describe.each([["after a read", false], ["answered early", true]])("Resume with 
     expect(reads()).toBe(2);
     expect(startRun).not.toHaveBeenCalled();
     expect(swLateNote(runs)).toBeNull();
+  });
+});
+
+// @covers FR-01.04
+describe.each([["after a read", false], ["answered early", true]])("a Resume with an identifier that fails otherwise, %s", (_name, known) => {
+  it("reads once more, says the core's own sentence and keeps no late failure", async () => {
+    const { post, reads, startRun, runs } = continueRoute({ known, refuse: other });
+    const res = await post({ stopId: SHOWN });
+    expect([res.status, await res.json()]).toEqual([409, { error: "Commit pending changes", stale: true }]);
+    expect(reads()).toBe(2);
+    expect(startRun).not.toHaveBeenCalled();
+    expect(swLateNote(runs)).toBeNull();
+  });
+
+  it("starts no loop where no stop stands any more, and does as before without an identifier", async () => {
+    const moved = { ...stopped, next_step: "implement", stop_id: null, question: null };
+    const { post, resumes, startRun, runs } = continueRoute({ known, now: moved });
+    const res = await post({ stopId: SHOWN });
+    expect([res.status, await res.json()]).toEqual([409, { error: SW_QUESTION_GONE, stale: true }]);
+    expect(resumes()).toEqual([]);
+    expect(startRun).not.toHaveBeenCalled();
+    expect(swLateNote(runs)).toBeNull();
+    expect((await post()).status).toBe(200);
+    await vi.waitFor(() => expect(startRun).toHaveBeenCalledTimes(1));
   });
 });
 
@@ -148,6 +175,15 @@ describe("an Inbox answer with a stop identifier", () => {
     const { post } = answerRoute("resume");
     const res = await post({ ...answer, stopId: SHOWN });
     expect([res.status, await res.json()]).toEqual([409, { error: `The decision is recorded, but the change was not resumed. ${SW_QUESTION_GONE}`, recorded: true }]);
+  });
+});
+
+// @covers FR-01.04
+describe("the identifier beside the words of the Mission feed", () => {
+  it("is the one of the change the feed was built from, and only at a stop", () => {
+    const record = (change: object) => buildSwMissionContext("one", { change: change as never, error: null }, { available: false }).record;
+    expect(record(stopped).swStopId).toBe(NOW);
+    expect(record({ ...stopped, next_step: "implement" })).not.toHaveProperty("swStopId");
   });
 });
 

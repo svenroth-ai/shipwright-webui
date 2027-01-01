@@ -12,8 +12,9 @@ import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { swBusy, swBusyKey } from "../../core/sw-busy.js";
 import { swChangeFolder } from "../../core/sw-decide.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
-import { continueSwChange, SwNotContinued, SwResumeUnknown, SwStopGone, swWhyNotResumable, swWhyNothingStarts, type SwResumeOptions } from "../../core/sw-continue.js";
+import { continueSwChange, SwNotContinued, SwResumeUnknown, SwStopRefused, swWhyNotResumable, swWhyNothingStarts, type SwResumeOptions } from "../../core/sw-continue.js";
 import { swStopResume } from "../../core/sw-inbox.js";
+import { SW_QUESTION_GONE } from "../../core/sw-stop-id.js";
 import { swNewestRun, swRunFolder, swRunOutcome } from "../../core/sw-last-run.js";
 import { swWaitingMessages } from "../../core/sw-waiting.js";
 import { swForgetFailure, swMarkResuming, swRememberFailure, swRememberResume } from "../../core/sw-late-failures.js";
@@ -51,7 +52,7 @@ export interface SwContinued {
   error?: string;
   /** `sw resume` was cut off: it may or may not have cleared the stop. */
   outcomeUnknown?: boolean;
-  /** `sw` refused: another stop is open than the one shown. */
+  /** A Resume with an identifier was refused: said once, never kept as a late failure. */
   stale?: boolean;
 }
 
@@ -98,6 +99,12 @@ export function createSwContinue(deps: SwContinueDeps) {
       return { error: swReasonOf(err) };
     }
     const stopped = read.next_step === "stop";
+    // The operator acted on a question that is gone: nothing is resumed and no run starts.
+    if (request.stopId && read.next_step && !stopped) {
+      stops.forget(project.path, changeId);
+      stands(project.path, read);
+      return { error: SW_QUESTION_GONE, stale: true };
+    }
     const shown = request.question;
     const standing = stopped && read.question ? swStopResume(read.question as Record<string, unknown>)?.question : undefined;
     const notStarted =
@@ -111,8 +118,8 @@ export function createSwContinue(deps: SwContinueDeps) {
     try {
       await continueSwChange(project.path, runs, read, deps, request);
     } catch (err) {
-      // The change moved on: what was read before is not what stands.
-      if (err instanceof SwStopGone) {
+      // What was read before may not be what stands: read once more.
+      if (err instanceof SwStopRefused) {
         stops.forget(project.path, changeId);
         await readAgain(project.path, changeId);
         return { error: err.message, stale: true };
@@ -130,10 +137,12 @@ export function createSwContinue(deps: SwContinueDeps) {
   };
 
   /** Why "Resume" is refused at once, from what is held; undefined: nothing is held. */
-  const refusedNow = (projectPath: string, changeId: string, question?: string): { refused: string | null } | undefined => {
+  const refusedNow = (projectPath: string, changeId: string, question?: string, stopId?: string): { refused: string | null } | undefined => {
     const held = deps.known?.(projectPath, changeId, question !== undefined);
     // A listing that does not say whether a run works (an older core) cannot be judged on: read first.
     if (!held || held.run_active === undefined) return undefined;
+    // With an identifier and no stop held, what to say depends on the change now: read first.
+    if (stopId && held.next_step !== "stop") return undefined;
     const standing = held.next_step === "stop" && held.question ? (swStopResume(held.question as Record<string, unknown>)?.question ?? null) : null;
     return { refused: question !== undefined && standing !== question ? SW_STOP_CHANGED : swWhyNotResumable(held) };
   };

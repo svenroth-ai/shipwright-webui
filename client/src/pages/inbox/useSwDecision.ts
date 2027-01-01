@@ -13,10 +13,12 @@ import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
 import { showNotice } from "../../lib/undoToast";
 import { sendSwAnswer, SwAnswerError, swErrorMayHaveRun, type SwAnswer, type SwInboxAction } from "../../lib/swInboxApi";
 
-/** What the person saw: the fingerprint of the shown confirmation, else its digest; of a stop, its question. */
+/** What the person saw: the fingerprint of the shown confirmation, else its digest; of a stop, its question. With
+ *  its identifier: the same words asked again are another question. */
 export function swRevision(action: SwInboxAction | SwAnswer | undefined): string {
   if (!action) return "";
-  return action.type === "confirm" ? (action.fingerprint ?? action.digest) : action.question;
+  const words = action.type === "confirm" ? (action.fingerprint ?? action.digest) : action.question;
+  return action.stopId ? `${words} ${action.stopId}` : words;
 }
 
 /*
@@ -25,7 +27,8 @@ export function swRevision(action: SwInboxAction | SwAnswer | undefined): string
  * (one write per change, a fresh status read before it), not this hold.
  */
 export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
-  const resumeError = useRef<string | null>(null);
+  /** Said on its own where the entry is gone: a refused resume, or a refused write that carried an identifier. */
+  const said = useRef<string | null>(null);
   const decide = useHeldDecision<SwAnswer, string>({
     entryKey: item.taskId,
     mutationKey: ["sw-answer", item.taskId],
@@ -33,14 +36,15 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
     rev: swRevision(item.action),
     revOf: swRevision,
     send: (answer) => {
-      resumeError.current = null;
+      said.current = null;
       return sendSwAnswer(item.projectId, item.refId, answer).then(
         (notStarted) => {
           if (notStarted) showNotice(notStarted, { duration: 15_000 });
         },
         (error: Error) => {
+          if (error instanceof SwAnswerError && error.stale) said.current = error.message;
           if (answer.type === "resume") {
-            resumeError.current = error.message;
+            said.current = error.message;
             // Cut off: the row may be gone with the next read, and nothing else would say so.
             if (error instanceof SwAnswerError && error.outcomeUnknown) showNotice(error.message, { duration: 15_000 });
           }
@@ -52,7 +56,7 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
     revAfter: (qc) => {
       const listed = qc.getQueryData<InboxItem[]>(INBOX_QUERY_KEY)?.find((i) => i.taskId === item.taskId);
       // Resumed, but its run stopped at once: the entry is gone, so the words are shown on their own.
-      if (!listed && resumeError.current) showNotice(resumeError.current, { duration: 15_000 });
+      if (!listed && said.current) showNotice(said.current, { duration: 15_000 });
       return listed?.kind === "sw_question" ? swRevision(listed.action) : undefined;
     },
     onDecided: (qc, sent) => {
@@ -63,7 +67,10 @@ export function useSwDecision(item: SwQuestionInboxItem, onSent?: () => void) {
     },
   });
   // A refusal of `sw` stays readable after the re-read brings the changed question: it says why nothing happened.
-  const lingering = decide.lingeringFailure;
+  // One refused for a stop that moved on stands over whatever is shown now, until the next send.
+  const { lastFailure } = decide;
+  const movedOn = lastFailure?.error instanceof SwAnswerError && lastFailure.error.stale;
+  const lingering = movedOn ? lastFailure : decide.lingeringFailure;
   const recordedOnly = lingering !== null && "recorded" in lingering.error && lingering.error.recorded === true;
   // "Recorded, resume it" is about the answered question only.
   const sameQuestion = lingering?.sent.type === "answer" && item.action?.type === "answer" && lingering.sent.question === item.action.question;

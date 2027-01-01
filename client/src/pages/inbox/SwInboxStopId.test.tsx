@@ -2,7 +2,8 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { KEY, confirm, resume, renderInbox, json, rowButton, review } from "./swInbox.testHarness";
+import { listInbox } from "../../lib/externalApi";
+import { KEY, confirm, entry, resume, renderInbox, json, rowButton, review } from "./swInbox.testHarness";
 
 vi.mock("../../hooks/useReminderMail", () => { const r = { isPending: false, data: undefined }; return { useReminderMail: () => r }; });
 vi.mock("../../lib/externalApi", async (orig) => ({ ...(await orig<typeof import("../../lib/externalApi")>()), listInbox: vi.fn() }));
@@ -25,6 +26,28 @@ describe("the stop identifier in the Inbox", () => {
     fireEvent.click(await rowButton());
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(JSON.parse(String((posts()[0]![1] as RequestInit).body))).toEqual({ ...resume, stopId });
+  });
+
+  it("does not carry what was typed for one stop to the same words asked again", async () => {
+    const answer = { type: "answer", decisionId: "d", question: "Which way?" } as const;
+    const { posts, read } = renderInbox(json(200, { ok: true }), { action: { ...answer, stopId } });
+    fireEvent.click(await screen.findByTestId(`inbox-row-title-${KEY}`));
+    fireEvent.change(await screen.findByTestId(`inbox-sw-answer-input-${KEY}`), { target: { value: "Left." } });
+    vi.mocked(listInbox).mockResolvedValue([entry({ ...answer, stopId: "b".repeat(32) })]);
+    await read();
+    await waitFor(() => expect(screen.getByTestId(`inbox-sw-answer-input-${KEY}`)).toHaveValue(""));
+    expect(screen.getByTestId(`inbox-sw-send-${KEY}`)).toBeDisabled();
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("keeps the refusal of an answer over the next stop's question", async () => {
+    const answer = { type: "answer", decisionId: "d", question: "Which way?" } as const;
+    renderInbox(json(409, { error: GONE, stale: true }), { action: { ...answer, stopId } });
+    fireEvent.click(await screen.findByTestId(`inbox-row-title-${KEY}`));
+    fireEvent.change(await screen.findByTestId(`inbox-sw-answer-input-${KEY}`), { target: { value: "Left." } });
+    vi.mocked(listInbox).mockResolvedValue([entry({ ...answer, question: "Another?", stopId: "b".repeat(32) })]);
+    fireEvent.click(screen.getByTestId(`inbox-sw-send-${KEY}`));
+    await waitFor(() => expect(screen.getByTestId(`inbox-sw-error-${KEY}`).textContent).toBe(GONE));
   });
 
   it("goes with an approval, whose refusal stands alone and is not sent again", async () => {

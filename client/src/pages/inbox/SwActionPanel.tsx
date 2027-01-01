@@ -60,7 +60,8 @@ export function SwActionPanel({ item, itemKey, look = "inbox", onSent }: Props) 
   const style = ANSWER_LOOK[look];
   const qc = useQueryClient();
   const action = item.action;
-  const draftKey = `sw:${item.taskId}:${action?.type === "answer" ? action.question : ""}`;
+  // The question with its identifier: what was typed for one stop is never sent with another's.
+  const draftKey = `sw:${item.taskId}:${action?.type === "answer" ? swRevision(action) : ""}`;
   const [text, setText] = useDraft(draftKey, "");
   const decision = useSwDecision(item, () => {
     dropDraft(qc, draftKey);

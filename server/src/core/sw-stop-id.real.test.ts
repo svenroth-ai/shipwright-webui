@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createSwContinue } from "../external/sw-start/continue-change.js";
-import { createSwRunCommands, swAnswerCommands, SwQuestionGone, type SwAnswerRequest } from "./sw-decide.js";
+import { createSwRunCommands, swAnswerCommands, type SwAnswerRequest } from "./sw-decide.js";
 import { swProjectQuestions } from "./sw-inbox.js";
 import type { SwStatus } from "./sw-status-reader.js";
 import { SW_QUESTION_GONE } from "./sw-stop-id.js";
@@ -73,7 +73,7 @@ describe.skipIf(!CORE)("the stop identifier with the real core", () => {
     };
     const send = createSwRunCommands();
     const before = records();
-    await expect(send(project, "fixture", commands({ ...action, answer: "Left.", stopId: OTHER }))).rejects.toThrow(SwQuestionGone);
+    await expect(send(project, "fixture", commands({ ...action, answer: "Left.", stopId: OTHER }))).rejects.toThrow(SW_QUESTION_GONE);
     expect(records()).toBe(before);
     await send(project, "fixture", commands({ ...action, answer: "Left." }));
     expect((await read()).next_step).not.toBe("stop");

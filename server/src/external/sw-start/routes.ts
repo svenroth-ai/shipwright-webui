@@ -169,7 +169,7 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     running.add(key);
     let later = false;
     try {
-      const now = refusedNow(project.path, changeId, question);
+      const now = refusedNow(project.path, changeId, question, stopId);
       if (now?.refused) {
         void readAgain(project.path, changeId).catch(() => undefined);
         return c.json({ error: now.refused }, 409);

@@ -2,6 +2,8 @@
  * useHeaderAlert — the one alert under the task header. An error of Launch or
  * Resume is stale once the task changes state; a refused "Stop run" stays until
  * the next Stop or Resume, because the run it was refused for goes on or ends.
+ * So does a refused "Resume" of a 2.0 change, which comes in through `onStopError`:
+ * the task reads as active while it is asked and idle again after.
  */
 import { useCallback, useEffect, useState } from "react";
 
