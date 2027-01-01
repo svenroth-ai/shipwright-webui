@@ -450,11 +450,11 @@ for (const [width, height, touch] of [
       await chooseMenu(panel.getByLabel("Choose a step"), { label: "You · Final decision" });
       await panel.getByRole("button", { name: "Add step" }).click();
       await panel.getByLabel("Choose a step").scrollIntoViewIfNeeded();
+      await panel.getByLabel("Choose a step").click();
       await page.screenshot({
         path: info.outputPath("work-process-populated-choose.png"),
         animations: "disabled",
       });
-      await panel.getByLabel("Choose a step").click();
       await page.getByRole("group",{name:"Check",exact:true}).getByRole("menuitemradio",{name:"UX/UI Designer · Inspect layout"}).click();
       await expect(panel.getByRole("button", { name: "Save process" })).toBeEnabled();
       await panel.getByRole("button", { name: "Save process" }).scrollIntoViewIfNeeded();

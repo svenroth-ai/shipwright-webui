@@ -21,6 +21,7 @@ export function MenuField({
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const flat = options.flatMap(option => "choices" in option ? option.choices : [option]);
   const selected = flat.find(option => option.value === value);
@@ -37,7 +38,7 @@ export function MenuField({
     </DropdownMenu.RadioItem>
   );
   return (
-    <span className="grid min-w-0 gap-1">
+    <span className="grid min-w-0 max-w-full gap-1">
       {label && <span id={id}>{label}</span>}
       <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>
         <DropdownMenu.Trigger
@@ -47,6 +48,17 @@ export function MenuField({
           // Opening on touch-down lets the same tap dismiss the menu on WebKit.
           // Use the completed click for both pointers. Radix handles keyboard activation.
           onPointerDown={event => event.preventDefault()}
+          onKeyDown={event => {
+            // A rapid follow-up key can arrive while focus is still returning
+            // from the trigger to Radix's newly mounted menu.
+            if (!open || !["Home", "End", "Enter", " "].includes(event.key)) return;
+            event.preventDefault();
+            if (event.key === "Home" || event.key === "End") {
+              const items = content.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]:not([aria-disabled="true"])');
+              const item = event.key === "End" ? items?.[items.length - 1] : items?.[0];
+              item?.focus();
+            }
+          }}
           onClick={() => setOpen(!open)}
           className={className}
           aria-labelledby={label ? id : triggerProps?.["aria-labelledby"]}
@@ -62,9 +74,13 @@ export function MenuField({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={menuLayer()}>
           <DropdownMenu.Content
+            ref={content}
             align="start"
             sideOffset={4}
             collisionPadding={8}
+            onFocusOutside={event => {
+              if (trigger.current?.contains(event.target as Node)) event.preventDefault();
+            }}
             onPointerDownOutside={event => {
               if (trigger.current?.contains(event.target as Node)) event.preventDefault();
             }}

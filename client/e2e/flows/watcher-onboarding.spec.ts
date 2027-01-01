@@ -33,7 +33,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       });
       let created = 0;
       let profileReads = 0;
-      await page.route("**/api/org/principal", (route) => {
+      await page.route("**/api/org/sharedprofile", (route) => {
         expect(route.request().method()).toBe("GET");
         profileReads++;
         return route.fulfill({ json: { revision: null, before: "", approved: "", after: "" } });

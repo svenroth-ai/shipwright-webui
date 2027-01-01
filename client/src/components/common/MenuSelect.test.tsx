@@ -23,3 +23,18 @@ it("keeps the external field name, stale selection, grouped and disabled choices
   fireEvent.click(within(group).getByRole("menuitemradio", {name:"Design reviewer"}));
   expect(change).toHaveBeenCalledExactlyOnceWith("designer");
 });
+
+it("does not let rapid keyboard confirmation toggle the opening trigger", () => {
+  const change = vi.fn();
+  render(<MenuSelect aria-label="Project" value="" onChange={change}>
+    <option value="">Choose a project</option><option value="one">One</option><option value="last">Last</option>
+  </MenuSelect>);
+  const trigger = screen.getByRole("button", {name:"Project"});
+  fireEvent.click(trigger);
+  trigger.focus();
+  fireEvent.keyDown(trigger,{key:"Enter"});
+  expect(change).not.toHaveBeenCalled();
+  expect(trigger).toHaveAttribute("aria-expanded","true");
+  fireEvent.keyDown(trigger,{key:"End"});
+  expect(screen.getByRole("menuitemradio",{name:"Last"})).toHaveFocus();
+});

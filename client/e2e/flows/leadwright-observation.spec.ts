@@ -243,8 +243,8 @@ for (const width of [390, 820, 1180, 1440]) {
       await expect(scope.getByText("The title could not be verified.")).toBeVisible();
       await expect(scope.getByLabel("Allowed project")).toBeFocused();
       await expect(scope.getByLabel("Full session ID", { exact: true })).toHaveValue(sessionId);
-      await expect(scope.getByLabel("Client for exact lookup")).toHaveValue("claude");
-      await expect(scope.getByLabel("Allowed project")).toHaveValue("");
+      await expect(scope.getByLabel("Client for exact lookup")).toHaveAttribute("data-value", "claude");
+      await expect(scope.getByLabel("Allowed project")).toHaveAttribute("data-value", "");
       await scope.getByText("Individual start times and labels", { exact: true }).click();
       await scope.getByText("Edit start and label", { exact: true }).click();
       await scope.getByLabel("Session label (optional)").fill("Marketing handover");
@@ -274,7 +274,7 @@ for (const width of [390, 820, 1180, 1440]) {
       await expect(scope.getByRole("group", { name: "Codex", exact: true }).getByLabel("Follow the work")).toBeChecked();
       await expect(scope.getByRole("group", { name: "Codex", exact: true }).getByLabel("Learn from me")).toBeChecked();
       await scope.getByText("Older sessions and start times", { exact: true }).click();
-      await expect(scope.getByLabel("Start for selected sessions")).toHaveValue("all");
+      await expect(scope.getByLabel("Start for selected sessions")).toHaveAttribute("data-value", "all");
       expect(sources).toMatchObject({
         claude: { sessions: [{ history: { start: { kind: "all" }, alias: "Marketing handover" } }] },
         codex: { sessions: [{ history: { start: { kind: "all" } } }] },
