@@ -4,6 +4,7 @@
  * SHIPWRIGHT_SW_CORE names a checkout of the core (read only: its sw.py and tools are copied).
  */
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -11,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createSwContinue } from "../external/sw-start/continue-change.js";
+import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import { swRunFolder } from "./sw-last-run.js";
 import { sendSwMessage } from "./sw-message.js";
 import { createSwStartRun } from "./sw-runner.js";
@@ -78,26 +80,51 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     expect(existsSync(path.join(worktree, "sw.py"))).toBe(true);
   }, 180_000);
 
-  // Each on a change of its own: the first one has a failed step behind it.
+  it("records one message however often it is given under one identifier, also when the first answer is cut off", async () => {
+    run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "repeated", "Change it once more"], project);
+    const key = randomBytes(16).toString("hex");
+    let answers = 0;
+    // The real command runs and records; the first answer is then reported as cut off.
+    const lossy: CliChildSpawnFn = async (bin, args, options) => {
+      const result = await defaultCliChildSpawn(bin, args, options);
+      return args.includes("message") && ++answers === 1 ? { ...result, code: 1, spawnError: "timeout" } : result;
+    };
+    await expect(sendSwMessage(project, "repeated", "only once", lossy, key)).resolves.toBe(key);
+    expect(answers).toBe(2);
+    await expect(sendSwMessage(project, "repeated", "other words", defaultCliChildSpawn, key)).resolves.toBe(key);
+    expect(swWaitingMessages((await flow.readChange(project, "repeated")).waiting_messages))
+      .toMatchObject([{ messageId: key, text: "only once" }]);
+  }, 180_000);
+
+  // Each on a change of its own: the first one has a failed step behind it. The stub's plan step advances and changes
+  // Shipwright's own code. A guided loop then ends itself with 4 (FR-01.11); the runner's own turning of a guided
+  // 6 into 4 needs code that differs before the first step, which sw-runner.test.ts covers with a stand-in command.
   const changedCode = async (name: string, mode: string) => {
     run(["-m", "sw", "--client", "claude", "--mode", mode, "start", name, "Change it again"], project);
     writeFileSync(path.join(stubs, "touch-code"), "");
     await sendSwMessage(project, name, "again");
     await flow.wake({ id: "p", path: project }, name);
     const result = await ended(1, swRunFolder(dataDir, "p", name));
-    expect(result.log).toContain("Shipwright's own code changed; start the loop again");
-    return result;
+    const lines = result.log.trim().split("\n").flatMap((line) => (line.startsWith("{") ? [JSON.parse(line) as { step: string; reason: string }] : []));
+    const turns = readFileSync(path.join(stubs, "turns"), "utf-8").split(/\r?\n/).filter((turn) => turn === name).length;
+    return { ...result, lines, turns };
   };
 
-  it("hands a guided change back when Shipwright's own code changed in its step", async () => {
-    const { code, log } = await changedCode("second", "guided");
-    expect(log.trimEnd().split("\n").at(-1)).toContain('"restart"');
+  it("passes the core's exit 4 on for a guided change whose step changed Shipwright's own code", async () => {
+    const { code, log, lines, turns } = await changedCode("second", "guided");
     expect(code).toBe(4);
+    expect(lines).toContainEqual({ step: "plan", reason: "verified" });
+    expect(log).not.toContain("start the loop again");
+    // The last line is the core's report of what comes next; one author turn, one run.
+    expect(JSON.parse(log.trim().split("\n").at(-1)!)).toMatchObject({ step: "fix" });
+    expect(turns).toBe(1);
+    expect(readdirSync(swRunFolder(dataDir, "p", "second"))).toHaveLength(1);
   }, 180_000);
 
   it("starts an autonomous change's loop again when Shipwright's own code changed in it", async () => {
-    const { code, log } = await changedCode("third", "autonomous");
-    expect(log.trimEnd().split("\n").at(-1)).not.toContain('"restart"');
+    const { code, lines } = await changedCode("third", "autonomous");
+    expect(lines).toContainEqual({ step: "restart", reason: "Shipwright's own code changed; start the loop again" });
+    expect(lines.at(-1)!.step).not.toBe("restart");
     expect(code).not.toBe(6);
   }, 180_000);
 });

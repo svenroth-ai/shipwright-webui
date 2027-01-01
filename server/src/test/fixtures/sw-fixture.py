@@ -24,12 +24,19 @@ from pathlib import Path
 sys.stdin.read()
 session = "11111111-2222-4333-8444-555555555555"
 print(json.dumps({"type": "system", "subtype": "init", "session_id": session}), flush=True)
+with Path(__file__).with_name("turns").open("a", encoding="utf-8") as f:
+    f.write(Path.cwd().name + "\\n")
 flag = Path(__file__).with_name("touch-code")
-if flag.exists():
+if flag.exists():  # A plan step that advances (its mini-spec) and changes Shipwright's own code on the way.
     flag.unlink()
+    spec = Path(".shipwright/changes") / Path.cwd().name / "spec.md"
+    spec.write_text("# Plan of the stub author\\n", encoding="utf-8")
     with open("tools/sw_run.py", "a", encoding="utf-8") as f:
         f.write("# changed by the stub author\\n")
-    subprocess.run(["git", "commit", "-qam", "Change Shipwright's own code"], check=True)
+    record = "import sys; from sw import Change; c = Change(sys.argv[1]); c.save(risk=c.risk(working=True)); print(c.file)"
+    saved = subprocess.run([sys.executable, "-c", record, Path.cwd().name], check=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "add", saved, str(spec), "tools/sw_run.py"], check=True)
+    subprocess.run(["git", "commit", "-qm", "Plan and change Shipwright's own code"], check=True)
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "session_id": session}), flush=True)
 ''', encoding="utf-8")
 (stubs / "claude.cmd").write_text(f'@"{sys.executable}" "%~dp0stub.py" %*\r\n', encoding="utf-8")
