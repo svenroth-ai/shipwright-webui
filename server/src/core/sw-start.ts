@@ -6,16 +6,15 @@
 import path from "node:path";
 
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
+import { swRequireCapability, type SwCapabilitySource } from "./sw-capabilities.js";
 import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
 import { createSwStartRun, type SwStartRun } from "./sw-runner.js";
 import { swPython } from "./sw-python.js";
 import { swTurnGrants } from "./sw-turn-grants.js";
-import { runSw, SW_STATUS_TIMEOUT_MS } from "./sw-status-reader.js";
+import { runSw } from "./sw-status-reader.js";
 
 export const SW_INTENT_MAX_CHARS = 8_000;
 const SLUG_MAX_CHARS = 60;
-/** What a core that takes `--fix` answers to it on a command that only reads; an older one ignores the option. */
-const FIX_KNOWN = "Use --fix only with sw start";
 
 export interface SwStartRequest {
   title: string;
@@ -52,16 +51,12 @@ const swStartArgs = (changeId: string, request: SwStartRequest): string[] => [
   "-m", "sw", "--mode", request.mode, "--client", request.client, "start", ...(request.fix ? ["--fix"] : []), changeId, "--", swIntent(request),
 ];
 
-/*
- * An older core does not refuse `sw start --fix`: it starts an ordinary change with "--fix" in its intent. So it is
- * asked first, with a command that writes nothing, and only its exact sentence lets the start through.
- */
-async function requireFixOption(projectPath: string, spawn: CliChildSpawnFn): Promise<void> {
-  const answer = await runSw(projectPath, ["-m", "sw", "--fix", "status", "--json"], "status command", spawn, SW_STATUS_TIMEOUT_MS)
-    .then(() => "", (err: unknown) => (err instanceof Error ? err.message : String(err)));
-  if (answer === FIX_KNOWN) return;
-  const said = answer ? ` sw answered: ${answer}` : "";
-  throw new Error(`Nothing was started: Shipwright 2.0 of this project did not confirm that it takes "Bug fix".${said}`);
+/* An older core does not refuse `sw start --fix`: it starts an ordinary change with "--fix" in its intent. */
+async function requireFixOption(projectPath: string, reader: SwCapabilitySource | undefined): Promise<void> {
+  const { listed, error } = await swRequireCapability(projectPath, "start-fix", reader);
+  if (listed) return;
+  if (error) throw new Error(`Nothing was started: the status of Shipwright 2.0 of this project could not be read, so "Bug fix" is not confirmed. ${error}`);
+  throw new Error('Nothing was started: Shipwright 2.0 of this project does not support "Bug fix".');
 }
 
 /** The command "New change" runs, as text: built from the same argument array. */
@@ -92,6 +87,8 @@ export interface SwStartDeps {
   spawn?: CliChildSpawnFn;
   startRun?: SwStartRun;
   now?: () => number;
+  /** Where "Bug fix" asks what the core can do; the server's own status cache by default. */
+  statusReader?: SwCapabilitySource;
 }
 
 /** Creates the change and starts its loop; `runFolder` holds the runs of this change (core/sw-last-run.ts). */
@@ -103,7 +100,7 @@ export async function startSwChange(
   deps: SwStartDeps = {},
 ): Promise<void> {
   const spawn = deps.spawn ?? defaultCliChildSpawn;
-  if (request.fix) await requireFixOption(projectPath, spawn);
+  if (request.fix) await requireFixOption(projectPath, deps.statusReader);
   let cutOff = false;
   const watched: CliChildSpawnFn = async (...args) => {
     const result = await spawn(...args);

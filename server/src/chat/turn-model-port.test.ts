@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loopbackUrl, SwTurnGrants } from "../core/sw-turn-grants.js";
 import { harness } from "./chat-test-deps.js";
 import { ChatManager } from "./chat-manager.js";
+import type { ModelCapabilities } from "./turn-model-watch.js";
 import { createSwTurnRoutes } from "./turn-routes.js";
 
 const RUNNER = fileURLToPath(new URL("./turn-runner-main.mjs", import.meta.url));
@@ -19,14 +20,15 @@ const CHAT = "sw:proj:c1";
 let server: ServerType | undefined;
 afterEach(() => { server?.close(); });
 
-async function port(defaultModel?: string) {
+async function port(defaultModel?: string, takes?: ModelCapabilities | Promise<ModelCapabilities>) {
   const h = harness();
   h.state.cli = { ok: true, file: path.resolve("claude"), prefix: [], version: null };
   const settings = { model: defaultModel };
   h.deps.chatDefaults = async () => ({ mode: "default", ...(settings.model ? { model: settings.model } : {}) });
   const manager = new ChatManager(h.deps);
   const grants = new SwTurnGrants();
-  const app = createSwTurnRoutes({ grants, manager, options: { env: { PATH: "x" } } });
+  const modelCapabilities = takes === undefined ? undefined : async () => takes;
+  const app = createSwTurnRoutes({ grants, manager, options: { env: { PATH: "x" } }, ...(modelCapabilities ? { modelCapabilities } : {}) });
   const url = await new Promise<string>((resolve) => {
     server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(loopbackUrl("127.0.0.1", info.port)));
   });
@@ -111,6 +113,38 @@ describe("a step that runs another model than it reported", () => {
     const empty = await step(p, "");
     expect(empty.lines.at(-1)).toMatchObject({ ok: false, failure: expect.stringContaining("init message") });
     expect(empty.lines[0]).not.toHaveProperty("model");
+  });
+});
+
+/* The lines the runner program prints are what a core reads; no core takes `model` lines yet. */
+describe("a step of a core that takes every model at once and in the outcome", () => {
+  const BOTH = { outcomeModels: true, modelLines: true };
+  const OUTCOME_ONLY = { outcomeModels: true, modelLines: false };
+  const two = { more: [answer("claude-opus-5-5"), answer("claude-opus-5-5", "toolu_1")] };
+
+  // @covers FR-01.86
+  it("goes on with a second model, names it at once before anything of it, and both in its outcome", async () => {
+    const p = await port(undefined, BOTH);
+    const { lines } = await step(p, "claude-sonnet-5-5", p.request, two);
+    const at = lines.findIndex((line) => line.type === "model");
+    expect(lines[at]).toEqual({ type: "model", model: "opus" });
+    expect(lines.filter((line) => line.type === "model")).toHaveLength(1);
+    expect(at).toBeGreaterThan(lines.findIndex((line) => line.type === "started"));
+    expect(at).toBeLessThan(lines.findIndex((line) => line.type === "output"));
+    expect(lines.at(-1)).toMatchObject({ type: "outcome", ok: true, subtype: "success", models: ["sonnet", "opus"] });
+  });
+
+  // @covers FR-01.86
+  it.each([
+    ["takes models only in the outcome", OUTCOME_ONLY, ["sonnet", "opus"]],
+    ["takes none", { outcomeModels: false, modelLines: false }, undefined],
+    ["has not answered yet", new Promise<ModelCapabilities>(() => undefined), ["sonnet", "opus"]],
+  ])("stops at a second model and writes no model line where the core %s", async (_what, takes, named) => {
+    const p = await port(undefined, takes);
+    const { lines } = await step(p, "claude-sonnet-5-5", p.request, two);
+    expect(lines.filter((line) => line.type === "model")).toEqual([]);
+    expect(lines.at(-1)).toMatchObject(failed("opus"));
+    expect(lines.at(-1)!.models).toEqual(named);
   });
 });
 
