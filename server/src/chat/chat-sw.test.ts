@@ -47,7 +47,8 @@ describe("what the chat knows a change as", () => {
     expect(find({ session_id: null })).toBeUndefined();
     expect(find({ worktree: null })).toBeUndefined();
     expect(find({ client: "codex" })).toBeUndefined();
-    expect(find({}, {} as typeof ON)).toBeUndefined();
+    expect(find({}, { SHIPWRIGHT_SW_TURN_RUNNER: "0" })).toBeUndefined();
+    expect(find({}, {} as typeof ON)).toMatchObject({ sessionUuid: TASK_UUID }); // on without the setting
     expect(find({}, ON, "t1")).toBeUndefined();
   });
 });

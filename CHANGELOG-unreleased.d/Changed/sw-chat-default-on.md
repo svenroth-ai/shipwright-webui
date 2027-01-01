@@ -1,0 +1,1 @@
+- The chat of a Shipwright 2.0 change is on by default: the author steps of a Claude change now run through the WebUI's chat engine, with the chat's model choice, and you see and talk to them in its chat. Set `SHIPWRIGHT_SW_TURN_RUNNER=0` (exactly `0`) on the server to switch it off. Shipwright 1.0 projects and Leadwright chats are unchanged.

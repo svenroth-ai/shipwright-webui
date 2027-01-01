@@ -1,1 +1,1 @@
-The server can run an unattended Shipwright 2.0 author step on the chat engine for a `sw loop`, through a small runner program and a per-loop secret. Off unless the server runs with `SHIPWRIGHT_SW_TURN_RUNNER=1`; nothing changes on screen, and the Shipwright core does not use it yet.
+The server can run an unattended Shipwright 2.0 author step on the chat engine for a `sw loop`, through a small runner program and a per-loop secret. On unless the server runs with `SHIPWRIGHT_SW_TURN_RUNNER=0`.

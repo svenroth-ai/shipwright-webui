@@ -344,10 +344,14 @@ describe("turn port", () => {
     expect(p.h.calls).toEqual([]);
   });
 
-  it("is off by default and never passed on from the server's own environment", () => {
+  it("is on by default, off only for exactly 0, and never passed on from the server's own environment", () => {
     const grants = new SwTurnGrants();
     grants.configure("http://127.0.0.1:1");
-    expect(grants.forRun("c1", "/w", "/d/proj/c1/s", {})).toBeNull();
+    const grant = (setting?: string) => grants.forRun("c1", "/w", "/d/proj/c1/s", setting === undefined ? {} : { SHIPWRIGHT_SW_TURN_RUNNER: setting });
+    expect(grant()).toMatchObject({ SHIPWRIGHT_TURN_CHANGE: "c1" });
+    expect(grant("1")).toMatchObject({ SHIPWRIGHT_TURN_CHANGE: "c1" });
+    expect(grant("0")).toBeNull();
+    for (const other of ["", "false", "off", "00", " 0"]) expect(grant(other)).not.toBeNull();
     const env = runEnvironment({ PATH: "x", SHIPWRIGHT_TURN_SECRET: "old", SHIPWRIGHT_TURN_URL: "u" });
     expect(Object.keys(env).filter((k) => k.startsWith("SHIPWRIGHT_TURN_"))).toEqual([]);
   });
