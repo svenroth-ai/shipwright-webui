@@ -492,6 +492,10 @@ it("offers a safe editable repair request for a checked automatic step without s
   fireEvent.click(review);
   expect(await screen.findByRole("button",{name:"Save skill"})).toBeEnabled();
   expect(imports).toBe(2);
+  const discuss = await screen.findByRole("button", { name: "Discuss review with Claude" });
+  fireEvent.click(discuss);
+  await waitFor(() => expect(field).toHaveValue("Please review the latest feedback and help me refine the draft."));
+  expect(sent).toHaveLength(1);
   unmount();cache.clear();
 });
 
