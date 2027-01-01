@@ -22,7 +22,7 @@ export function CodexDefaultModelRow({ active }: { active: boolean }) {
         Default model
       </span>
       <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-codex-default-model-select">
-        Used when the Command Center starts or forks a Codex task. Resuming and Codextender do not use it.
+        Used when the Command Center starts or forks a Codex task. Resuming, Codextender and Shipwright 2.0 changes do not use it.
         {catalog.data?.status === "unavailable" ? " The model list is not available right now." : ""}
       </span>
       <select

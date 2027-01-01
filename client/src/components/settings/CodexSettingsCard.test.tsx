@@ -149,6 +149,18 @@ describe("CodexSettingsCard", () => {
   });
 
   // @covers FR-01.38
+  it("hides the default model row when availability is 'claude_only'", async () => {
+    server.use(
+      http.get("/api/settings", () => HttpResponse.json({ data: { codexAvailability: "claude_only" } })),
+    );
+    renderCard();
+    await waitFor(() =>
+      expect(screen.queryByTestId("settings-codex-default-model")).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId("settings-codex-integration-mode")).not.toBeInTheDocument();
+  });
+
+  // @covers FR-01.38
   it("offers the mode as 'Codex', never 'Codex Light', and keeps the runtime choice off the Codex card", async () => {
     server.use(http.get("/api/settings", () => HttpResponse.json({ data: {} })));
     renderCard();

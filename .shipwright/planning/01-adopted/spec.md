@@ -2126,12 +2126,16 @@ write surface; gated, path-guarded, and concurrency-safe.
   runs is decided outside webui's launch body: a Codex Light task inherits
   whatever model the `codex` CLI itself already has configured (its own
   `/model` selection persists across launches — no `-c model=` flag is
-  ever sent), and a Codextender task always uses
+  sent unless a model is named, see below), and a Codextender task always uses
   `DEFAULT_CODEXTENDER_MODEL_ALIAS` ("sol") since Codextender has no
   concept of a CLI-persisted preference of its own. The two model-catalog
   endpoints stay in place (still backing the Plan review / Review
   datalist under Codex Light), only the Implementation-model consumer of
-  them is gone. **(iterate-2026-09-26-codextender-context-window)** Given
+  them is gone. **(iterate/settings-groups)** When a Codex default model is
+  set in Settings, then a new start or fork of a Codex Light task sends it as
+  `-c model=`; a resume, Codextender and a Shipwright 2.0 change do not, and
+  the row is hidden under "Claude only" availability.
+  **(iterate-2026-09-26-codextender-context-window)** Given
   Claude Code assumes a 200K-token context window for any model id it
   doesn't recognize (the Codex alias) and proactively over-compacts
   against that wrong ceiling, when a Codextender launch/fork's

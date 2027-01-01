@@ -69,7 +69,7 @@ export function CodexSettingsCard({ active = true }: { active?: boolean }) {
           changePort={changePort}
           defaultPort={DEFAULT_CODEXTENDER_PORT}
         />
-        <CodexDefaultModelRow active={active} />
+        {availability !== "claude_only" && <CodexDefaultModelRow active={active} />}
       </div>
     </section>
   );

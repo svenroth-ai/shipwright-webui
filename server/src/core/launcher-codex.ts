@@ -218,6 +218,8 @@ export function buildCodexPrompt(args: {
   description?: string;
   hasAgentsMd?: boolean;
   instructionOnly?: boolean;
+  /** The command already names this model; the prompt must not name another. */
+  implementationModel?: string;
 }): string {
   if (args.instructionOnly) return args.description?.trim() ?? "";
   const { phase, hasAgentsMd } = args;
@@ -225,10 +227,14 @@ export function buildCodexPrompt(args: {
   const lines: string[] = [];
 
   if (!hasAgentsMd) {
+    if (!args.implementationModel) {
+      lines.push(
+        "Use gpt-5.6-terra with high reasoning for ordinary implementation and " +
+          "finalization, and gpt-5.6-sol with high reasoning for required review " +
+          "subagents.",
+      );
+    }
     lines.push(
-      "Use gpt-5.6-terra with high reasoning for ordinary implementation and " +
-        "finalization, and gpt-5.6-sol with high reasoning for required review " +
-        "subagents.",
       "The review cascade (spec-reviewer, code-reviewer, doubt-reviewer) is " +
         "requested by default for this session — spawn it without asking.",
     );

@@ -265,6 +265,17 @@ describe("launcher-codex.buildCodexPrompt", () => {
     expect(prompt).toMatch(/review cascade/i);
   });
 
+  // @covers FR-01.74
+  it("a model named by the command leaves the model sentence out, and nothing else", () => {
+    const plain = buildCodexPrompt({ phase: "build", hasAgentsMd: false });
+    const named = buildCodexPrompt({ phase: "build", hasAgentsMd: false, implementationModel: "gpt-5.6-sol" });
+    const sentence =
+      "Use gpt-5.6-terra with high reasoning for ordinary implementation and finalization, " +
+      "and gpt-5.6-sol with high reasoning for required review subagents.";
+    expect(plain.startsWith(`${sentence}\n\n`)).toBe(true);
+    expect(named).toBe(plain.slice(sentence.length + 2));
+  });
+
   it("no AGENTS.md, phase set → also points at the phase's SKILL.md (plugins/-prefixed path)", () => {
     const prompt = buildCodexPrompt({ phase: "build", hasAgentsMd: false });
     expect(prompt).toContain("plugins/shipwright-build/skills/build/SKILL.md");
