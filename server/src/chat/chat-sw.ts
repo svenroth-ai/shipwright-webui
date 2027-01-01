@@ -4,8 +4,9 @@
  * is the only writer of that session, so no chat child is ever started here (chat-checks.ts), and what the operator
  * sends goes to `sw message`.
  *
- * A sent message shows as a waiting bubble until turn-output reports it as handed to an author turn. Both are held
- * in memory only: `sw` does not list waiting messages yet, so the mark can be lost on reload.
+ * What waits is the core's to say: `waiting_messages` of the status (core/sw-waiting.ts), which the chat frame
+ * carries. The bubble added here bridges the moment until the frame lists it. A message given while no run works
+ * starts the change's loop.
  */
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -17,6 +18,7 @@ import type { SwChangeDetail, SwChangeReader } from "../core/sw-change-reader.js
 import { sendSwMessage, SwMessageUnknown } from "../core/sw-message.js";
 import { SW_TURN_SETTING } from "../core/sw-turn-grants.js";
 import type { SwTurnEntry } from "../core/sw-turns.js";
+import { swWaitingMessages, type SwWaitingMessage } from "../core/sw-waiting.js";
 import type { ChatSession } from "./chat-session.js";
 import { SW_MESSAGE_ID } from "./chat-sw-id.js";
 import { ChatRefusal, type ChatClientFrame, type ChatItem } from "./chat-types.js";
@@ -87,16 +89,51 @@ export const messageText = (text: string, images: string[]): string =>
 export interface SwSend {
   /** Resolves with the message's identifier, null where `sw` names none. */
   send(projectId: string, changeId: string, text: string): Promise<string | null>;
+  /** The core's waiting messages, read now. */
+  waiting?(projectId: string, changeId: string): Promise<SwWaitingMessage[]>;
+  /** Starts the change's loop where no run works on it. */
+  wake?(projectId: string, changeId: string): Promise<void>;
 }
 
-export function createSwSend(getProjectById: (id: string) => Project | undefined, send = sendSwMessage): SwSend {
-  return {
-    send: async (projectId, changeId, text) => {
-      const project = getProjectById(projectId);
-      if (!project?.path || !isSwProject(project)) throw new Error("No Shipwright 2.0 project with this id.");
-      return send(project.path, changeId, text);
-    },
+/** The one way a change goes on (external/sw-start/continue-change.ts). */
+export interface SwFollow {
+  readChange(projectPath: string, changeId: string): Promise<SwChangeDetail>;
+  wake(project: { id: string; path: string }, changeId: string): Promise<void>;
+}
+
+export function createSwSend(getProjectById: (id: string) => Project | undefined, send = sendSwMessage, follow?: SwFollow): SwSend {
+  const found = (projectId: string): Project & { path: string } => {
+    const project = getProjectById(projectId);
+    if (!project?.path || !isSwProject(project)) throw new Error("No Shipwright 2.0 project with this id.");
+    return project as Project & { path: string };
   };
+  return {
+    send: async (projectId, changeId, text) => send(found(projectId).path, changeId, text),
+    ...(follow ? {
+      waiting: async (projectId: string, changeId: string) =>
+        swWaitingMessages((await follow.readChange(found(projectId).path, changeId)).waiting_messages) ?? [],
+      wake: async (projectId: string, changeId: string) => follow.wake(found(projectId), changeId),
+    } : {}),
+  };
+}
+
+/** The clock of the record may be read a moment before this one. */
+const CLOCK_SLACK_MS = 1_000;
+
+/**
+ * A send that was cut off: the one waiting message the core recorded since it began, under no identifier held here, is
+ * it. Identifiers and times only, never the words; none or several: not known.
+ */
+async function recordedSince(taskId: string, since: number, sw: SwSend): Promise<string | null> {
+  const [, projectId, changeId] = ID.exec(taskId)!;
+  try {
+    const held = roomOf(taskId).waiting;
+    const listed = (await sw.waiting?.(projectId!, changeId!)) ?? [];
+    const fresh = listed.filter((m) => m.time !== undefined && m.time >= since - CLOCK_SLACK_MS && !held.has(m.messageId));
+    return fresh.length === 1 ? fresh[0]!.messageId : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Under the server's data folder whatever the project's sharing says: the working copy must stay clean for `sw`. */
@@ -167,13 +204,15 @@ async function deliver(taskId: string, session: ChatSession, sent: Sent, clientI
   const [, projectId, changeId] = ID.exec(taskId)!;
   let messageId: string | null = null;
   let unknown: string | null = null;
+  const since = Date.now();
   try {
     messageId = await sw.send(projectId!, changeId!, messageText(typed, images));
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     // Cut off: it may be recorded, so it is shown as given and never handed over again.
     if (!(err instanceof SwMessageUnknown)) throw new ChatRefusal("sw_refused", reason);
-    unknown = reason;
+    messageId = await recordedSince(taskId, since, sw);
+    if (!messageId) unknown = reason;
   }
   const names = images.map((p) => p.split(/[\\/]/).at(-1)!);
   // Without an identifier nothing could say that it was delivered: it shows no waiting mark.
@@ -187,6 +226,8 @@ async function deliver(taskId: string, session: ChatSession, sent: Sent, clientI
   }
   session.add(sent.item);
   if (unknown) session.addNotice(unknown, "warn");
+  // Not awaited: the message is given whether or not a loop starts.
+  else void sw.wake?.(projectId!, changeId!).catch((err: unknown) => console.warn(`[chat] the loop was not started: ${err instanceof Error ? err.message : String(err)}`));
 }
 
 /** What turn-output holds now: a waiting message whose identifier it names is delivered. */

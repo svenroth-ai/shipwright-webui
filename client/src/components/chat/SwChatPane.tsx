@@ -11,7 +11,7 @@ import { useMemo, useRef, type ReactNode } from "react";
 
 import { useExternalTask } from "../../hooks/useExternalTasks";
 import { fetchSwChatFrame, swChatKey, type SwChatItem } from "../../lib/swChatApi";
-import { SW_EARLIER_MESSAGES, SwMessagesContext } from "./swChat";
+import { SW_EARLIER_MESSAGES, SwMessagesContext, SwWaitingContext } from "./swChat";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
 import type { SwInboxAction } from "../../lib/swInboxApi";
 import { SwActionPanel, useSwappedProposal } from "../../pages/inbox/SwActionPanel";
@@ -59,6 +59,7 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
     return (
       <>
         <SwMessagesContext.Provider value={data.messages}>
+        <SwWaitingContext.Provider value={data.waiting}>
         {live(
           <ChatNoDiagramsContext.Provider value={true}>
             {trimmed && <div className="chat-notice-line" data-level="info">{SW_EARLIER_MESSAGES}</div>}
@@ -67,6 +68,7 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
             {cards}
           </ChatNoDiagramsContext.Provider>,
         )}
+        </SwWaitingContext.Provider>
         </SwMessagesContext.Provider>
       </>
     );

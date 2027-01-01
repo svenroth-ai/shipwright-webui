@@ -1,4 +1,5 @@
 /* A read that leads to no write still replaces what the task page holds of the change. Invented changes only. */
+import { tmpdir } from "node:os";
 import { describe, expect, it, vi } from "vitest";
 
 import { createSwContinue } from "./continue-change.js";
@@ -15,5 +16,33 @@ describe("going on with a 2.0 change", () => {
     const result = await continueChange({ id: "p1", path: "/p" }, "one", { question: "Another stop" });
     expect(result.error).toMatch(/has changed/);
     expect(changes.replace).toHaveBeenCalledWith("/p", change);
+  });
+});
+
+describe("a message to a change no run works on", () => {
+  const idle = { schema_version: 1, id: "one", next_step: "plan", run_active: false };
+  const woken = (status: object) => {
+    const listed = "worktree /p/.worktrees/one\nbranch refs/heads/change/one\n";
+    const spawn = vi.fn(async (command: string, _args: string[]) =>
+      ({ stdout: command === "git" ? listed : JSON.stringify({ ...idle, ...status }), stderr: "", code: 0 }));
+    const startRun = vi.fn(async (_request: { args: string[]; worktree: string }) => ({ error: null }));
+    const flow = createSwContinue({ changes: { expire: vi.fn(), replace: vi.fn() }, adder: { add: vi.fn() }, spawn: spawn as never, startRun, dataDir: tmpdir() });
+    return { flow, startRun, spawn };
+  };
+  const project = { id: "p1", path: "/p" };
+
+  it("starts the one loop in the change's working copy, and nothing else of sw but reads", async () => {
+    const { flow, startRun, spawn } = woken({});
+    await Promise.all([flow.wake(project, "one"), flow.wake(project, "one")]);
+    expect(startRun.mock.calls.map(([r]) => [r.worktree, r.args])).toEqual([["/p/.worktrees/one", ["-m", "sw", "loop", "one"]]]);
+    expect(spawn.mock.calls.filter(([c]) => c !== "git").every(([, args]) => args[2] === "status")).toBe(true);
+  });
+
+  it("starts nothing while a run works, where that is unknown, or for a delivered change", async () => {
+    for (const status of [{ run_active: true }, { run_active: null }, { delivery: { status: "delivered" } }]) {
+      const { flow, startRun } = woken(status);
+      await flow.wake(project, "one");
+      expect(startRun).not.toHaveBeenCalled();
+    }
   });
 });

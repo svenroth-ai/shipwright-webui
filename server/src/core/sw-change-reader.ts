@@ -55,6 +55,8 @@ export interface SwChangeDetail {
   session_id?: string | null;
   worktree?: string | null;
   last_activity?: unknown;
+  /** The operator's messages no author turn has taken yet, in order (core/sw-waiting.ts reads it). */
+  waiting_messages?: unknown;
   reason?: string | null;
   delivery?: { status?: string; date?: string | null; pull_request?: string | null; pull_request_url?: string | null; revision?: string | null } | null;
   planned_impact?: Record<string, unknown> | null;

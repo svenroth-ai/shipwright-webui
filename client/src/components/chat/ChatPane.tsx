@@ -15,7 +15,7 @@ import type { ManagedChatChoices } from "./ChatChips";
 import { usePrelaunchChoice } from "./usePrelaunchChoice";
 import { hasLiveProcess, modeLabel, modelLabel } from "./chatModelMode";
 import { ChatComposer } from "./ChatComposer";
-import { QueuedTextContext, SwMessagesContext, SW_MODEL_LINE, SW_WAITING_TEXT } from "./swChat";
+import { QueuedTextContext, SwMessagesContext, SwWaitingContext, SW_MODEL_LINE, SW_WAITING_TEXT } from "./swChat";
 import { swChatItems } from "./swChatItems";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
@@ -133,12 +133,13 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   }, [creatorInsert]);
   const olderPages = useOlderPages(taskId, state.olderBefore, state.olderToken, prefix);
   const messages = useContext(SwMessagesContext);
+  const stillWaiting = useContext(SwWaitingContext);
   // A 2.0 change: the older pages and the live items are read as one, so a message stands once.
   const { older, rows } = useMemo(() => {
     if (!isSw) return { older: olderPages, rows: items };
-    const lists = swChatItems([...olderPages.pages, items], messages);
+    const lists = swChatItems([...olderPages.pages, items], messages, stillWaiting);
     return { older: { ...olderPages, pages: lists.slice(0, -1).filter((page) => page.length > 0) }, rows: lists.at(-1)! };
-  }, [isSw, olderPages, items, messages]);
+  }, [isSw, olderPages, items, messages, stillWaiting]);
   useForgetLostSelection(state.ready, items, older.pages);
   const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, assistantOptions:conversation?.choices?.selection, onManagedRefusal:onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;

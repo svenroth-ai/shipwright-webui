@@ -1,9 +1,9 @@
 /*
  * swChatItems.ts — what the chat of a Shipwright 2.0 change shows as the operator's (FR-01.86). In its session the
  * loop alone writes user prompts, so none of them is his bubble, whatever it reads. His messages are the ones the
- * turn output names, and what was sent here and is not named yet. Pure.
+ * turn output names, what the core says waits, and what was sent here and is neither yet. Pure.
  */
-import type { SwOperatorMessage } from "../../lib/swChatApi";
+import type { SwOperatorMessage, SwWaitingMessage } from "../../lib/swChatApi";
 import type { ChatItem } from "../../types/chatWire";
 
 /** The bubble of a message sent here (server `chat/chat-sw-id.ts`). */
@@ -34,9 +34,11 @@ function carries(prompt: User, text: string, images: string[]): number {
 
 /**
  * `lists`: the older pages and the current items, in order. Each operator message stands where its prompt stood,
- * else at the end of the step the author answered it in, else at the end. None is dropped.
+ * else at the end of the step the author answered it in, else at the end. None is dropped. What the core lists as
+ * waiting, and the turn output does not name, stands last in the core's order, marked; the identifier makes it one
+ * bubble with what was sent here.
  */
-export function swChatItems(lists: ChatItem[][], messages: SwOperatorMessage[] = []): ChatItem[][] {
+export function swChatItems(lists: ChatItem[][], messages: SwOperatorMessage[] = [], waiting: SwWaitingMessage[] = []): ChatItem[][] {
   const named = new Set(messages.flatMap((m) => (m.messageId ? [`${SW_SENT_ID}${m.messageId}`] : [])));
   const all = lists.flat();
   const prompts = all.filter((i): i is User => i.kind === "user" && !i.id.startsWith(SW_SENT_ID));
@@ -74,17 +76,26 @@ export function swChatItems(lists: ChatItem[][], messages: SwOperatorMessage[] =
     if (anchor) after.set(anchor.id, [...(after.get(anchor.id) ?? []), own]);
     else rest.push(own);
   }
+  const held = waiting.filter((m) => !named.has(`${SW_SENT_ID}${m.messageId}`));
+  const heldIds = new Set(held.map((m) => `${SW_SENT_ID}${m.messageId}`));
+  const marked = held.map((m): User => {
+    const id = `${SW_SENT_ID}${m.messageId}`;
+    const sent = all.find((i): i is User => i.kind === "user" && i.id === id);
+    const own = m.text === undefined ? undefined : parts(m.text);
+    const images = sent?.images ?? own?.images;
+    return { kind: "user", id, text: own?.text ?? sent?.text ?? SW_UNAVAILABLE_TEXT, ts: sent?.ts ?? m.time ?? 0, queued: true, ...(images?.length ? { images } : {}) };
+  });
   const shown = lists.map((list) =>
     list.flatMap((item): ChatItem[] => {
       const here = after.get(item.id) ?? [];
       // A prompt goes; a sent bubble the turn output names stands at its place instead.
-      const gone = item.kind === "user" && (!item.id.startsWith(SW_SENT_ID) || named.has(item.id));
+      const gone = item.kind === "user" && (!item.id.startsWith(SW_SENT_ID) || named.has(item.id) || heldIds.has(item.id));
       return gone ? here : [item, ...here];
     }),
   );
   // What found no place stands before what still waits.
   const last = shown.at(-1) ?? [];
-  const waiting = last.findIndex((i) => i.kind === "user" && i.queued);
-  last.splice(waiting < 0 ? last.length : waiting, 0, ...rest);
+  const pending = last.findIndex((i) => i.kind === "user" && i.queued); // sent here, not listed yet: the newest
+  last.splice(pending < 0 ? last.length : pending, 0, ...rest, ...marked);
   return shown.length ? shown : [last];
 }

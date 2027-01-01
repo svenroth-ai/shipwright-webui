@@ -32,3 +32,31 @@ describe("what the chat of a 2.0 change shows as the operator's", () => {
     expect(lists.map(ids)).toEqual([["sw-entry-1", "r-1"], ["sw-entry-2"]]);
   });
 });
+
+describe("what the core says waits", () => {
+  const id = "sw-message-a";
+  const userTexts = (list: ChatItem[]) => list.flatMap((i) => (i.kind === "user" ? [i.text] : []));
+
+  it("stands last in the core's order, marked, also with nothing sent from here (after a restart)", () => {
+    const [shown] = swChatItems([[reply("r-1", "ok")]], [], [{ messageId: "a", time: 5, text: "first\n" }, { messageId: "b" }]);
+    expect(ids(shown!)).toEqual(["r-1", id, "sw-message-b"]);
+    expect(shown!.slice(1)).toMatchObject([{ text: "first", queued: true }, { text: SW_UNAVAILABLE_TEXT, queued: true }]);
+  });
+
+  it("is one bubble with what was sent here under the same identifier, also when sent again", () => {
+    const [shown] = swChatItems([[sent("a", "blue"), reply("r-1", "ok")]], [], [{ messageId: "a", text: "blue" }]);
+    expect(ids(shown!)).toEqual(["r-1", id]);
+    expect(shown![1]).toMatchObject({ queued: true, text: "blue" });
+  });
+
+  it("stops waiting once the turn output names it, even while the list still holds it", () => {
+    const [shown] = swChatItems([[sent("a", "blue", true)]], [{ number: 1, messageId: "a", text: "blue" }], [{ messageId: "a", text: "blue" }]);
+    expect(userTexts(shown!)).toEqual(["blue"]);
+    expect(shown![0]).not.toHaveProperty("queued");
+  });
+
+  it("matches by identifier only: the same words under another identifier are another message", () => {
+    const [shown] = swChatItems([[sent("new", "blue", true)]], [], [{ messageId: "a", text: "blue" }]);
+    expect(ids(shown!)).toEqual([id, "sw-message-new"]);
+  });
+});

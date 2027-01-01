@@ -12,9 +12,10 @@ import { swStepName, swTurnItems, type SwChatItem } from "./sw-chat-turns.js";
 import type { SwChangeDetail, SwChangeSnapshot } from "./sw-change-reader.js";
 import { swProjectQuestions, type SwInboxEntry } from "./sw-inbox.js";
 import type { SwTurns } from "./sw-turns.js";
+import { swWaitingMessages, type SwWaitingMessage } from "./sw-waiting.js";
 import { swLateChangeNote } from "./sw-late-failures.js";
 import { swReportedLine, swRunTail, swStandingRunFailure } from "./sw-last-run.js";
-import { SW_RUN_EMPTIED, SW_RUN_EXIT } from "./sw-runner.js";
+import { SW_RESTART_EXIT, SW_RUN_EMPTIED, SW_RUN_EXIT } from "./sw-runner.js";
 import type { SwStatus } from "./sw-status-reader.js";
 
 export const SW_NO_STEPS = "No steps reported";
@@ -56,6 +57,8 @@ export function swChatMessages(entries: SwTurns["entries"]): SwChatMessage[] {
 
 export interface SwChatFrame {
   messages?: SwChatMessage[];
+  /** The core's waiting messages; absent where the status does not list them. */
+  waiting?: SwWaitingMessage[];
   /** The chat of the change's session is mounted around these (chat/chat-sw.ts). */
   live?: boolean;
   items: SwChatItem[];
@@ -100,8 +103,11 @@ function reports(folder: string, run: string): Line[] {
 
 /** One run's steps, one line each. `latest`: it may still be working; `working` is then the step it is on. */
 function runLines(folder: string, run: string, latest: boolean, change: SwChangeDetail): { lines: Line[]; working?: Line } {
-  const all = reports(folder, run);
   const ended = exitRecord(folder);
+  const reported = reports(folder, run);
+  // A run restarted because Shipwright's own code changed goes on: only the restart that was its last word stays, as a stop.
+  const all = reported.flatMap((line, i) =>
+    line.step !== "restart" ? [line] : i === reported.length - 1 && ended?.code === SW_RESTART_EXIT ? [{ ...line, step: "stop" }] : []);
   // Handed back (4: guided; 3: a review someone else records), the last step was announced and never run. A reviewer
   // that was unavailable reports under its step (3): that report stays.
   const last = all.at(-1);
@@ -174,5 +180,6 @@ export function swChatFrame(
   ] as const;
   for (const [id, text] of warnings) if (text) items.push(notice(id, "warn", text));
   const messages = swChatMessages(turns.entries);
-  return { items, entries, ...(messages.length ? { messages } : {}), ...(working ? { working: words(working) } : {}) };
+  const waiting = swWaitingMessages(change.waiting_messages);
+  return { items, entries, ...(messages.length ? { messages } : {}), ...(waiting ? { waiting } : {}), ...(working ? { working: words(working) } : {}) };
 }

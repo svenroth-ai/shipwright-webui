@@ -29,6 +29,8 @@ export const SW_RUN_LOG_MAX_BYTES = 256 * 1024;
 export const SW_RUN_EMPTIED = "emptied";
 /** Loop exits that are not a failure to start: delivered, review pending, one step finished. */
 export const ORDERLY_EXITS = [0, 3, 4];
+/** `sw loop` ended because Shipwright's own code changed; the runner starts it again (`sw-runner-main.mjs`). */
+export const SW_RESTART_EXIT = 6;
 
 const RUNNER_MAIN = fileURLToPath(new URL("./sw-runner-main.mjs", import.meta.url));
 

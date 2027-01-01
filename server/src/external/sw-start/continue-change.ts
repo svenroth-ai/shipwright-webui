@@ -2,16 +2,19 @@
  * continue-change.ts — the one way a Shipwright 2.0 change goes on: read it now,
  * `sw resume` where it stands on a stop that only needs resuming, then a new run.
  * "Resume" on the task page and in the Inbox, and an answer given in the Inbox,
- * all come through here; `swBusy` keeps them out of each other's way.
+ * all come through here, and a message to a change no run works on starts its loop here (`wake`);
+ * `swBusy` keeps them out of each other's way.
  */
 import { getConfig } from "../../config.js";
 import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
+import { swBusy, swBusyKey } from "../../core/sw-busy.js";
+import { swChangeFolder } from "../../core/sw-decide.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { continueSwChange, SwNotContinued, SwResumeUnknown, swWhyNotResumable, swWhyNothingStarts } from "../../core/sw-continue.js";
 import { swStopResume } from "../../core/sw-inbox.js";
 import { swRunFolder } from "../../core/sw-last-run.js";
 import { swForgetFailure, swMarkResuming, swRememberFailure, swRememberResume } from "../../core/sw-late-failures.js";
-import type { SwStartDeps } from "../../core/sw-start.js";
+import { runSwLoop, type SwStartDeps } from "../../core/sw-start.js";
 import { checkSwStatus } from "../../core/sw-status-parse.js";
 import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
@@ -29,9 +32,7 @@ export interface SwContinueDeps extends SwStartDeps {
   known?: (projectPath: string, changeId: string, fromInbox: boolean) => SwChangeDetail | null;
 }
 
-/** The changes a write is running on, as `<project path>\0<change id>`. */
-export const swBusy = new Set<string>();
-export const swBusyKey = (projectPath: string, changeId: string): string => `${projectPath}\0${changeId}`;
+export { swBusy, swBusyKey };
 
 export const SW_STOP_CHANGED = "This question has changed since it was shown. Read it again before answering.";
 
@@ -147,5 +148,27 @@ export function createSwContinue(deps: SwContinueDeps) {
     swMarkResuming(project.id, changeId, false);
   };
 
-  return { readChange, show, readAgain, continueChange, refusedNow, continueLater, forgetFailure: (projectId: string, changeId: string) => swForgetFailure(runsOf(projectId, changeId)) };
+  /**
+   * After a message: where `sw` says no run works on the change, one loop starts, whose next author step takes it.
+   * Nothing is resumed: a loop that stops at once leaves the message waiting. A failed start is in the run folder.
+   */
+  const wake = async (project: { id: string; path: string }, changeId: string): Promise<void> => {
+    const key = swBusyKey(project.path, changeId);
+    if (swBusy.has(key)) return; // a write or a start is at it already
+    swBusy.add(key);
+    try {
+      const read = await readChange(project.path, changeId);
+      if (read.run_active !== false || read.delivery?.status === "delivered") return;
+      const worktree = await swChangeFolder(project.path, changeId, deps.spawn ?? defaultCliChildSpawn);
+      if (worktree === project.path) return;
+      await runSwLoop(worktree, runsOf(project.id, changeId), changeId, deps);
+      stops.forget(project.path, changeId);
+      swForgetFailure(runsOf(project.id, changeId));
+      await readAgain(project.path, changeId);
+    } finally {
+      swBusy.delete(key);
+    }
+  };
+
+  return { wake, readChange, show, readAgain, continueChange, refusedNow, continueLater, forgetFailure: (projectId: string, changeId: string) => swForgetFailure(runsOf(projectId, changeId)) };
 }
