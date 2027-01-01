@@ -21,10 +21,10 @@ afterEach(() => vi.useRealTimers());
 // The frame around the live chat (SwChatPane) reads nothing here: the pane under it is what is tested.
 vi.mock("./SwChatPane", () => ({ SwChatPane: ({ live }: { live: (work: null) => React.ReactNode }) => (
   <SwMessagesContext.Provider value={[{ number: 1, messageId: "a", text: "from turn output" }]}>
-    <SwWaitingContext.Provider value={waiting.list}>{live(null)}</SwWaitingContext.Provider>
+    <SwWaitingContext.Provider value={waiting}>{live(null)}</SwWaitingContext.Provider>
   </SwMessagesContext.Provider>
 ) }));
-const waiting = vi.hoisted(() => ({ list: undefined as { messageId: string; text?: string }[] | undefined }));
+const waiting = vi.hoisted(() => ({ list: undefined as { messageId: string; text?: string }[] | undefined, at: undefined as number | undefined }));
 afterEach(() => { waiting.list = undefined; });
 
 const pane = () => render(

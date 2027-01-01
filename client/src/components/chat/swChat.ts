@@ -10,5 +10,5 @@ export const SW_MODEL_LINE = "The change's settings decide the model of a step."
 export const QueuedTextContext = createContext("Waiting for Claude to finish");
 /** The operator messages of the change the chat stands in. */
 export const SwMessagesContext = createContext<SwOperatorMessage[] | undefined>(undefined);
-/** The messages the core says wait. */
-export const SwWaitingContext = createContext<SwWaitingMessage[] | undefined>(undefined);
+/** The messages the core says wait, and when it was read. */
+export const SwWaitingContext = createContext<{ list?: SwWaitingMessage[]; at?: number }>({});

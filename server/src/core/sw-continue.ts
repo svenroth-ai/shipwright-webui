@@ -83,7 +83,7 @@ export async function continueSwChange(
       throw new SwNotContinued(reason);
     }
   }
-  const { error } = await runSwLoop(worktree, runFolder, change.id, deps);
+  const { error } = await runSwLoop(worktree, runFolder, change.id, change.mode, deps);
   if (error) {
     const done = stopped ? "The change was resumed, but" : "The change was not continued:";
     throw new SwRunFailed(`${done} its run stopped at once: ${error}\n${swRunAgain(change.id)}`);

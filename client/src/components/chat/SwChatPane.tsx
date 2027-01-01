@@ -52,6 +52,7 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
     <SwEntry key={`${entry.taskId}:${entry.action?.type === "confirm" ? "confirm" : swRevision(entry.action)}`} entry={entry} client={client} taskId={taskId} />
   ));
   if (data?.live && live) {
+    const waiting = { list: data.waiting, at: data.waitingAt };
     // The transcript holds what the author said and did. The step lines, reviews and checks among them, are not in it.
     const lines = data.items.filter((item) => item.kind === "notice" && !item.id.startsWith("sw-turn-") && item.id !== "sw-no-steps");
     // The turn output keeps a window: what fell out of it takes the operator's messages with it.
@@ -59,7 +60,7 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
     return (
       <>
         <SwMessagesContext.Provider value={data.messages}>
-        <SwWaitingContext.Provider value={data.waiting}>
+        <SwWaitingContext.Provider value={waiting}>
         {live(
           <ChatNoDiagramsContext.Provider value={true}>
             {trimmed && <div className="chat-notice-line" data-level="info">{SW_EARLIER_MESSAGES}</div>}

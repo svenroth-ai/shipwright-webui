@@ -108,7 +108,7 @@ export async function startSwChange(
   try {
     const worktree = await swChangeFolder(projectPath, changeId, spawn);
     if (worktree === projectPath) throw new Error("Its working copy was not found.");
-    ({ error } = await runSwLoop(worktree, runFolder, changeId, deps));
+    ({ error } = await runSwLoop(worktree, runFolder, changeId, request.mode, deps));
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   }
@@ -116,7 +116,7 @@ export async function startSwChange(
 }
 
 /** Starts `sw loop` for a change in its worktree, detached; resolves with why it did not work. */
-export async function runSwLoop(worktree: string, runFolder: string, changeId: string, deps: SwStartDeps = {}): Promise<{ error: string | null }> {
+export async function runSwLoop(worktree: string, runFolder: string, changeId: string, mode: string | null | undefined, deps: SwStartDeps = {}): Promise<{ error: string | null }> {
   const stamp = new Date((deps.now ?? Date.now)()).toISOString().replace(/[:.]/g, "-");
   const folder = path.join(runFolder, stamp);
   const python = swPython.path(worktree);
@@ -127,6 +127,7 @@ export async function runSwLoop(worktree: string, runFolder: string, changeId: s
     folder,
     command: python,
     args: ["-m", "sw", "loop", changeId],
+    mode,
     ...(env ? { env } : {}),
   });
   if (result.error) swTurnGrants.revoke(folder);

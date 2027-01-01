@@ -78,14 +78,25 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     expect(existsSync(path.join(worktree, "sw.py"))).toBe(true);
   }, 180_000);
 
-  it("starts the loop again when Shipwright's own code changed in it", async () => {
-    // A change of its own: the first one has a failed step behind it.
-    run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "second", "Change it again"], project);
+  // Each on a change of its own: the first one has a failed step behind it.
+  const changedCode = async (name: string, mode: string) => {
+    run(["-m", "sw", "--client", "claude", "--mode", mode, "start", name, "Change it again"], project);
     writeFileSync(path.join(stubs, "touch-code"), "");
-    await sendSwMessage(project, "second", "again");
-    await flow.wake({ id: "p", path: project }, "second");
-    const { code, log } = await ended(1, swRunFolder(dataDir, "p", "second"));
-    expect(log).toContain("Shipwright's own code changed; start the loop again");
+    await sendSwMessage(project, name, "again");
+    await flow.wake({ id: "p", path: project }, name);
+    const result = await ended(1, swRunFolder(dataDir, "p", name));
+    expect(result.log).toContain("Shipwright's own code changed; start the loop again");
+    return result;
+  };
+
+  it("hands a guided change back when Shipwright's own code changed in its step", async () => {
+    const { code, log } = await changedCode("second", "guided");
+    expect(log.trimEnd().split("\n").at(-1)).toContain('"restart"');
+    expect(code).toBe(4);
+  }, 180_000);
+
+  it("starts an autonomous change's loop again when Shipwright's own code changed in it", async () => {
+    const { code, log } = await changedCode("third", "autonomous");
     expect(log.trimEnd().split("\n").at(-1)).not.toContain('"restart"');
     expect(code).not.toBe(6);
   }, 180_000);

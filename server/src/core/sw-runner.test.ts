@@ -97,9 +97,9 @@ describe("a loop that asks to be started again", () => {
     ].join("\n"));
     return cwd;
   };
-  const finished = async (cwd: string, args: string[]) => {
+  const finished = async (cwd: string, args: string[], mode: string | null = "autonomous") => {
     const folder = path.join(cwd, "run");
-    await createSwStartRun({ settleMs: 500 })({ worktree: cwd, folder, command: python, args });
+    await createSwStartRun({ settleMs: 500 })({ worktree: cwd, folder, command: python, args, mode });
     while (!existsSync(path.join(folder, "exit.json"))) await new Promise((resolve) => setTimeout(resolve, 100));
     await new Promise((resolve) => setTimeout(resolve, 200));
     return { code: (JSON.parse(readFileSync(path.join(folder, "exit.json"), "utf-8")) as { code: number }).code, starts: readFileSync(path.join(cwd, "starts"), "utf-8").length };
@@ -112,6 +112,11 @@ describe("a loop that asks to be started again", () => {
   it("gives up after 8 restarts in a row and keeps the exit code", async () => {
     expect(await finished(loop("always", "6"), ["-m", "sw", "loop", "one"])).toEqual({ code: 6, starts: 9 });
   }, 60_000);
+
+  it("hands a guided change back after its step: exit 6 counts as 4, and it is not started again", async () => {
+    expect(await finished(loop("guided", "6"), ["-m", "sw", "loop", "one"], "guided")).toEqual({ code: 4, starts: 1 });
+    expect(await finished(loop("unknown-mode", "6"), ["-m", "sw", "loop", "one"], null)).toEqual({ code: 4, starts: 1 });
+  }, 30_000);
 
   it("retries no other exit code and no other command", async () => {
     expect(await finished(loop("stop", "2"), ["-m", "sw", "loop", "one"])).toEqual({ code: 2, starts: 1 });

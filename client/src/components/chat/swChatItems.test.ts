@@ -55,6 +55,13 @@ describe("what the core says waits", () => {
     expect(shown![0]).not.toHaveProperty("queued");
   });
 
+  it("takes the mark off a sent bubble a later read no longer lists, without any turn output", () => {
+    const lists = (at?: number) => swChatItems([[sent("a", "blue", true)]], [], [], at)[0]![0];
+    expect(lists(2)).toMatchObject({ queued: false });
+    expect(lists(1)).toMatchObject({ queued: true }); // read before it was sent: says nothing about it
+    expect(swChatItems([[sent("a", "blue", true)]], [], undefined, 2)[0]![0]).toMatchObject({ queued: true });
+  });
+
   it("matches by identifier only: the same words under another identifier are another message", () => {
     const [shown] = swChatItems([[sent("new", "blue", true)]], [], [{ messageId: "a", text: "blue" }]);
     expect(ids(shown!)).toEqual([id, "sw-message-new"]);

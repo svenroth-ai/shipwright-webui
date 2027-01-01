@@ -36,9 +36,9 @@ function carries(prompt: User, text: string, images: string[]): number {
  * `lists`: the older pages and the current items, in order. Each operator message stands where its prompt stood,
  * else at the end of the step the author answered it in, else at the end. None is dropped. What the core lists as
  * waiting, and the turn output does not name, stands last in the core's order, marked; the identifier makes it one
- * bubble with what was sent here.
+ * bubble with what was sent here. A bubble sent before the list was read (`at`) and not in it waits no more.
  */
-export function swChatItems(lists: ChatItem[][], messages: SwOperatorMessage[] = [], waiting: SwWaitingMessage[] = []): ChatItem[][] {
+export function swChatItems(lists: ChatItem[][], messages: SwOperatorMessage[] = [], waiting?: SwWaitingMessage[], at?: number): ChatItem[][] {
   const named = new Set(messages.flatMap((m) => (m.messageId ? [`${SW_SENT_ID}${m.messageId}`] : [])));
   const all = lists.flat();
   const prompts = all.filter((i): i is User => i.kind === "user" && !i.id.startsWith(SW_SENT_ID));
@@ -76,7 +76,7 @@ export function swChatItems(lists: ChatItem[][], messages: SwOperatorMessage[] =
     if (anchor) after.set(anchor.id, [...(after.get(anchor.id) ?? []), own]);
     else rest.push(own);
   }
-  const held = waiting.filter((m) => !named.has(`${SW_SENT_ID}${m.messageId}`));
+  const held = (waiting ?? []).filter((m) => !named.has(`${SW_SENT_ID}${m.messageId}`));
   const heldIds = new Set(held.map((m) => `${SW_SENT_ID}${m.messageId}`));
   const marked = held.map((m): User => {
     const id = `${SW_SENT_ID}${m.messageId}`;
@@ -90,7 +90,10 @@ export function swChatItems(lists: ChatItem[][], messages: SwOperatorMessage[] =
       const here = after.get(item.id) ?? [];
       // A prompt goes; a sent bubble the turn output names stands at its place instead.
       const gone = item.kind === "user" && (!item.id.startsWith(SW_SENT_ID) || named.has(item.id) || heldIds.has(item.id));
-      return gone ? here : [item, ...here];
+      if (gone) return here;
+      // Sent here and not listed by a read made since: the core no longer has it waiting.
+      const taken = waiting !== undefined && at !== undefined && item.kind === "user" && item.queued === true && item.ts <= at;
+      return [taken ? { ...item, queued: false } : item, ...here];
     }),
   );
   // What found no place stands before what still waits.

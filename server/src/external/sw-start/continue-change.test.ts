@@ -21,8 +21,7 @@ describe("going on with a 2.0 change", () => {
 
 describe("a message to a change no run works on", () => {
   const idle = { schema_version: 1, id: "one", next_step: "plan", run_active: false };
-  const woken = (status: object) => {
-    const listed = "worktree /p/.worktrees/one\nbranch refs/heads/change/one\n";
+  const woken = (status: object, listed = "worktree /p/.worktrees/one\nbranch refs/heads/change/one\n") => {
     const spawn = vi.fn(async (command: string, _args: string[]) =>
       ({ stdout: command === "git" ? listed : JSON.stringify({ ...idle, ...status }), stderr: "", code: 0 }));
     const startRun = vi.fn(async (_request: { args: string[]; worktree: string }) => ({ error: null }));
@@ -36,6 +35,28 @@ describe("a message to a change no run works on", () => {
     await Promise.all([flow.wake(project, "one"), flow.wake(project, "one")]);
     expect(startRun.mock.calls.map(([r]) => [r.worktree, r.args])).toEqual([["/p/.worktrees/one", ["-m", "sw", "loop", "one"]]]);
     expect(spawn.mock.calls.filter(([c]) => c !== "git").every(([, args]) => args[2] === "status")).toBe(true);
+  });
+
+  it("starts nothing at a stop the message did not release", async () => {
+    const { flow, startRun } = woken({ next_step: "stop" });
+    await flow.wake(project, "one");
+    expect(startRun).not.toHaveBeenCalled();
+  });
+
+  it("hands the runner the mode the status names", async () => {
+    const { flow, startRun } = woken({ mode: "autonomous" });
+    await flow.wake(project, "one");
+    expect(startRun.mock.calls[0]![0]).toMatchObject({ mode: "autonomous" });
+  });
+
+  it("rejects where the status or the working copy cannot be read, or the run never began", async () => {
+    const failing = createSwContinue({ changes: { expire: vi.fn(), replace: vi.fn() }, spawn: vi.fn(async () => ({ stdout: "", stderr: "no sw", code: 1 })) as never, dataDir: tmpdir() });
+    await expect(failing.wake(project, "one")).rejects.toThrow();
+    const elsewhere = woken({}, "worktree /p\nbranch refs/heads/main\n");
+    await expect(elsewhere.flow.wake(project, "one")).rejects.toThrow("working copy");
+    const unstarted = woken({});
+    unstarted.startRun.mockResolvedValueOnce({ error: "The run did not start." } as never);
+    await expect(unstarted.flow.wake(project, "one")).rejects.toThrow("did not start");
   });
 
   it("starts nothing while a run works, where that is unknown, or for a delivered change", async () => {

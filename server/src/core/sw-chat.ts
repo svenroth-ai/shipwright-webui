@@ -59,6 +59,8 @@ export interface SwChatFrame {
   messages?: SwChatMessage[];
   /** The core's waiting messages; absent where the status does not list them. */
   waiting?: SwWaitingMessage[];
+  /** When the read that gave `waiting` began: what was sent before it and is not listed waits no more. */
+  waitingAt?: number;
   /** The chat of the change's session is mounted around these (chat/chat-sw.ts). */
   live?: boolean;
   items: SwChatItem[];
@@ -153,7 +155,7 @@ const notice = (id: string, level: "info" | "warn" | "error", text: string): SwC
 /** No items at all: the change is not read yet. `stopping`: sw's answer to a stop that waits for the current step. */
 export function swChatFrame(
   projectId: string,
-  { change, error }: SwChangeSnapshot,
+  { change, error, readAt }: SwChangeSnapshot,
   runs: string,
   stopping: string | null = null,
   turns: SwTurns = { entries: [], error: null },
@@ -181,5 +183,5 @@ export function swChatFrame(
   for (const [id, text] of warnings) if (text) items.push(notice(id, "warn", text));
   const messages = swChatMessages(turns.entries);
   const waiting = swWaitingMessages(change.waiting_messages);
-  return { items, entries, ...(messages.length ? { messages } : {}), ...(waiting ? { waiting } : {}), ...(working ? { working: words(working) } : {}) };
+  return { items, entries, ...(messages.length ? { messages } : {}), ...(waiting ? { waiting, ...(readAt !== undefined ? { waitingAt: readAt } : {}) } : {}), ...(working ? { working: words(working) } : {}) };
 }

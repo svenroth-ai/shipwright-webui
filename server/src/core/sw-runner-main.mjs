@@ -6,8 +6,9 @@
  *       starts `run` detached and exits, so that a tree kill of the server cannot reach it.
  *   node sw-runner-main.mjs run <folder> <cwd> <command> <args...>
  *       runs the command, keeps its output (owner-only, emptied past 256 KB) and writes exit.json.
- *       `sw loop` that ends with exit code 6 (Shipwright's own code changed) is started again, at most 8 times in a
- *       row; after that its last report stands as the run's stop.
+ *       `sw loop` that ends with exit code 6 (Shipwright's own code changed): an autonomous change is started again,
+ *       at most 8 times in a row, after that its last report stands as the run's stop; a guided one hands back after
+ *       its step, as with exit code 4.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -17,6 +18,7 @@ import { fileURLToPath } from "node:url";
 const LOG_MAX_BYTES = 256 * 1024;
 const RESTART_EXIT = 6; // sw-runner.ts SW_RESTART_EXIT
 const MAX_RESTARTS = 8;
+const STEP_DONE_EXIT = 4;
 const [mode, ...rest] = process.argv.slice(2);
 
 if (mode === "launch") {
@@ -48,12 +50,16 @@ if (mode === "launch") {
   else {
     // Only a loop: nothing else says that it must be started again.
     const isLoop = args[0] === "-m" && args[1] === "sw" && args[2] === "loop";
+    const autonomous = process.env.SHIPWRIGHT_SW_LOOP_MODE === "autonomous"; // sw-runner.ts
+    delete process.env.SHIPWRIGHT_SW_LOOP_MODE;
     let restarts = 0;
     const start = () => {
       const child = spawn(command, args, { cwd, stdio: ["ignore", log, log], windowsHide: true });
       child.on("error", (error) => end({ code: null, error: error.message }));
       child.on("exit", (code) => {
-        if (code === RESTART_EXIT && isLoop && restarts < MAX_RESTARTS) {
+        if (code !== RESTART_EXIT || !isLoop) end({ code });
+        else if (!autonomous) end({ code: STEP_DONE_EXIT });
+        else if (restarts < MAX_RESTARTS) {
           restarts += 1;
           start();
         } else end({ code });

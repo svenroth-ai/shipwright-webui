@@ -137,9 +137,9 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   // A 2.0 change: the older pages and the live items are read as one, so a message stands once.
   const { older, rows } = useMemo(() => {
     if (!isSw) return { older: olderPages, rows: items };
-    const lists = swChatItems([...olderPages.pages, items], messages, stillWaiting);
+    const lists = swChatItems([...olderPages.pages, items], messages, stillWaiting.list, stillWaiting.at);
     return { older: { ...olderPages, pages: lists.slice(0, -1).filter((page) => page.length > 0) }, rows: lists.at(-1)! };
-  }, [isSw, olderPages, items, messages, stillWaiting]);
+  }, [isSw, olderPages, items, messages, stillWaiting.list, stillWaiting.at]);
   useForgetLostSelection(state.ready, items, older.pages);
   const chat = useChatSend({ taskId, taskState, sock, draft, onUnsupported, onTaskViewStale, afterTerminal, creator: controlled, managed, assistantOptions:conversation?.choices?.selection, onManagedRefusal:onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery });
   const { connected, everConnected, closedTask, ready, status, pending, holdUnconfirmed, hasUnconfirmed, waiting, cancelWaiting, problem, setProblem, endedNote, setEndedNote, act, send } = chat;

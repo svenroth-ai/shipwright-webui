@@ -207,7 +207,7 @@ describe("a message to a change no run works on", () => {
   it("names a cut-off send by the one message the core recorded since it began, and not by an older one", async () => {
     const waiting = vi.fn(async (): Promise<SwWaitingMessage[]> => [
       { messageId: named(1).messageId, time: Date.now() - 60_000, text: "slow" },
-      { messageId: named(2).messageId, time: Date.now(), text: "other words" },
+      { messageId: named(2).messageId, time: Date.now() + 5, text: "other words" },
     ]);
     const { manager, session, bubbles, wake } = withFollow("sw:p:cut", vi.fn(async () => { throw new SwMessageUnknown("timed out."); }), waiting);
     await sendAs(manager, "sw:p:cut", { type: "send", text: "slow", clientId: "c" });
@@ -216,8 +216,29 @@ describe("a message to a change no run works on", () => {
     expect(wake).toHaveBeenCalledTimes(1);
   });
 
+  it("claims no identifier while another send of the change was under way", async () => {
+    let release = (): void => undefined;
+    const send = vi.fn((_p: string, _c: string, text: string): Promise<string | null> => (text === "lost"
+      ? Promise.reject(new SwMessageUnknown("timed out."))
+      : new Promise((resolve) => { release = () => resolve(named(3).messageId); })));
+    const waiting = vi.fn(async (): Promise<SwWaitingMessage[]> => [{ messageId: named(3).messageId, time: Date.now() + 5, text: "other" }]);
+    const { manager, bubbles } = withFollow("sw:p:beside", send, waiting);
+    const other = sendAs(manager, "sw:p:beside", { type: "send", text: "other", clientId: "c-other" });
+    await sendAs(manager, "sw:p:beside", { type: "send", text: "lost", clientId: "c-lost" });
+    expect(bubbles()).toMatchObject([{ text: "lost", queued: false, id: expect.stringContaining("unnamed") }]);
+    release();
+    await other;
+  });
+
+  it("says in the chat that the run could not be started", async () => {
+    const built = withFollow("sw:p:nowake", ids());
+    built.wake.mockRejectedValueOnce(new Error("The status command failed."));
+    await sendAs(built.manager, "sw:p:nowake", { type: "send", text: "go", clientId: "c" });
+    await vi.waitFor(() => expect(built.session.items.at(-1)).toMatchObject({ kind: "notice", level: "warn", text: expect.stringContaining("could not be started. The status command failed.") }));
+  });
+
   it("claims no identifier where the core lists two since the send began", async () => {
-    const waiting = vi.fn(async (): Promise<SwWaitingMessage[]> => [1, 2].map((n) => ({ messageId: named(n).messageId, time: Date.now() })));
+    const waiting = vi.fn(async (): Promise<SwWaitingMessage[]> => [1, 2].map((n) => ({ messageId: named(n).messageId, time: Date.now() + 5 })));
     const { manager, bubbles } = withFollow("sw:p:cut2", vi.fn(async () => { throw new SwMessageUnknown("timed out."); }), waiting);
     await sendAs(manager, "sw:p:cut2", { type: "send", text: "slow", clientId: "c" });
     expect(bubbles()).toMatchObject([{ queued: false, id: expect.stringContaining("unnamed") }]);

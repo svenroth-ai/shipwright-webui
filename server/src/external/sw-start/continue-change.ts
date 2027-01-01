@@ -5,6 +5,8 @@
  * all come through here, and a message to a change no run works on starts its loop here (`wake`);
  * `swBusy` keeps them out of each other's way.
  */
+import path from "node:path";
+
 import { getConfig } from "../../config.js";
 import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { swBusy, swBusyKey } from "../../core/sw-busy.js";
@@ -12,7 +14,7 @@ import { swChangeFolder } from "../../core/sw-decide.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { continueSwChange, SwNotContinued, SwResumeUnknown, swWhyNotResumable, swWhyNothingStarts } from "../../core/sw-continue.js";
 import { swStopResume } from "../../core/sw-inbox.js";
-import { swRunFolder } from "../../core/sw-last-run.js";
+import { swNewestRun, swRunFolder, swRunOutcome } from "../../core/sw-last-run.js";
 import { swForgetFailure, swMarkResuming, swRememberFailure, swRememberResume } from "../../core/sw-late-failures.js";
 import { runSwLoop, type SwStartDeps } from "../../core/sw-start.js";
 import { checkSwStatus } from "../../core/sw-status-parse.js";
@@ -150,7 +152,8 @@ export function createSwContinue(deps: SwContinueDeps) {
 
   /**
    * After a message: where `sw` says no run works on the change, one loop starts, whose next author step takes it.
-   * Nothing is resumed: a loop that stops at once leaves the message waiting. A failed start is in the run folder.
+   * Nothing is resumed, and at a stop the message did not release nothing starts. Rejects where the start failed and
+   * no run says why.
    */
   const wake = async (project: { id: string; path: string }, changeId: string): Promise<void> => {
     const key = swBusyKey(project.path, changeId);
@@ -158,13 +161,18 @@ export function createSwContinue(deps: SwContinueDeps) {
     swBusy.add(key);
     try {
       const read = await readChange(project.path, changeId);
-      if (read.run_active !== false || read.delivery?.status === "delivered") return;
+      if (read.run_active !== false || read.delivery?.status === "delivered" || read.next_step === "stop") return;
       const worktree = await swChangeFolder(project.path, changeId, deps.spawn ?? defaultCliChildSpawn);
-      if (worktree === project.path) return;
-      await runSwLoop(worktree, runsOf(project.id, changeId), changeId, deps);
+      if (worktree === project.path) throw new Error("The working copy of this change was not found.");
+      const runs = runsOf(project.id, changeId);
+      const before = swNewestRun(runs);
+      const { error } = await runSwLoop(worktree, runs, changeId, read.mode, deps);
       stops.forget(project.path, changeId);
-      swForgetFailure(runsOf(project.id, changeId));
+      swForgetFailure(runs);
       await readAgain(project.path, changeId);
+      const after = swNewestRun(runs);
+      // A run that ended has its report in the chat; one that never got so far has nothing to say for itself.
+      if (error && !(after && after !== before && swRunOutcome(path.join(runs, after)))) throw new Error(error);
     } finally {
       swBusy.delete(key);
     }
