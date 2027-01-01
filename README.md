@@ -179,7 +179,9 @@ helper ships for both platforms — `scripts\start-server-production.ps1`
 (Windows) and `scripts/start-server-production.sh` (macOS / Linux). On Windows,
 run the PowerShell launcher directly to fetch and fast-forward the latest
 trusted WebUI main before rebuilding. Local tracked changes or commits that
-prevent a fast-forward must be resolved first.
+prevent a fast-forward must be resolved first. The Windows launcher also cooperatively
+refreshes a running managed Leadwright daemon after WebUI is ready when its
+installed runtime has changed.
 See [guide §7](docs/guide.md#7-updating-the-command-center).
 
 ## Use it without Shipwright
