@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createSwContinue } from "../external/sw-start/continue-change.js";
+import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import { swRunFolder } from "./sw-last-run.js";
 import { sendSwMessage } from "./sw-message.js";
 import { createSwStartRun } from "./sw-runner.js";
@@ -76,6 +77,22 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     await expect.poll(() => turns.read(project, "fixture", false).entries, { timeout: 30_000 })
       .toContainEqual(expect.objectContaining({ kind: "operator_message", messageId: id }));
     expect(existsSync(path.join(worktree, "sw.py"))).toBe(true);
+  }, 180_000);
+
+  it("records one message however often it is given under one identifier, also when the first answer is cut off", async () => {
+    run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "repeated", "Change it once more"], project);
+    const key = "0123456789abcdef".repeat(2);
+    let answers = 0;
+    // The real command runs and records; the first answer is then reported as cut off.
+    const lossy: CliChildSpawnFn = async (bin, args, options) => {
+      const result = await defaultCliChildSpawn(bin, args, options);
+      return args.includes("message") && ++answers === 1 ? { ...result, code: 1, spawnError: "timeout" } : result;
+    };
+    await expect(sendSwMessage(project, "repeated", "only once", lossy, key)).resolves.toBe(key);
+    expect(answers).toBe(2);
+    await expect(sendSwMessage(project, "repeated", "other words", defaultCliChildSpawn, key)).resolves.toBe(key);
+    expect(swWaitingMessages((await flow.readChange(project, "repeated")).waiting_messages))
+      .toMatchObject([{ messageId: key, text: "only once" }]);
   }, 180_000);
 
   // Each on a change of its own: the first one has a failed step behind it.
