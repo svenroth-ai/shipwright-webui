@@ -49,15 +49,15 @@ describe("CI runs the touch tablet browser project", () => {
   });
 
   // @covers FR-01.86
-  it("only the tablet mode hands the server the stand-in for Claude Code, from the fixtures folder", () => {
+  it("only the two gate modes hand the server the stand-in for Claude Code, from the fixtures folder", () => {
     const sh = read(".github", "scripts", "e2e-stack.sh");
-    const block = sh.slice(sh.indexOf('if [[ "${MODE}" == "tablet" ]]; then'));
+    const block = sh.slice(sh.indexOf('if [[ "${MODE}" == "tablet" || "${MODE}" == "smoke" ]]; then'));
     expect(block.slice(0, block.indexOf("\nfi\n"))).toContain("server/src/chat/fixtures/fake-claude.mjs");
     expect(sh.match(/SHIPWRIGHT_CHAT_CLI_OVERRIDE=/g)).toHaveLength(1);
     // The server's own launch line, not a comment and not the export for Playwright.
     expect(sh).toMatch(/^SHIPWRIGHT_E2E_ISOLATED=1 \\$/m);
     expect(sh.indexOf("unset SHIPWRIGHT_CHAT_CLI_OVERRIDE")).toBeGreaterThan(-1);
-    expect(sh.indexOf("unset SHIPWRIGHT_CHAT_CLI_OVERRIDE")).toBeLessThan(sh.indexOf('if [[ "${MODE}" == "tablet" ]]; then'));
+    expect(sh.indexOf("unset SHIPWRIGHT_CHAT_CLI_OVERRIDE")).toBeLessThan(sh.indexOf('if [[ "${MODE}" == "tablet" || "${MODE}" == "smoke" ]]; then'));
   });
 
   // @covers FR-01.38

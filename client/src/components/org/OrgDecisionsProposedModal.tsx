@@ -48,12 +48,13 @@ interface Props {
   learningOnly?: boolean;
   /** Profile reviews use the same rows and decision actions, scoped to one assistant. */
   assistantId?: string;
+  hideEmpty?: boolean;
   inline?: boolean;
   preferredKind?: "learning" | "plugin";
   onOpenChange: (open: boolean) => void;
 }
 
-export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = false, assistantId, inline = false, preferredKind }: Props) {
+export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = false, assistantId, hideEmpty = false, inline = false, preferredKind }: Props) {
   const { data: result, isLoading, error, refetch } = useQuery({
     queryKey: learningOnly ? PENDING_LEARNINGS_KEY : ["org", "decisions-proposed"],
     queryFn: learningOnly ? fetchPendingLearnings : fetchProposedDecisions,
@@ -144,6 +145,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
   }) : orderedRows;
   const hasPluginReview = learningOnly && (visibleRows.some(({ entry }) => pluginReviewOf(entry) !== null)
     || settledExtras.some(({ entry }) => pluginReviewOf(entry) !== null));
+  const empty = !isLoading && !error && data !== undefined && visibleRows.length === 0 && settledExtras.length === 0;
   const content = (
     <div className={inline ? "profile-learning-review-body" : "min-h-0 flex-1 overflow-auto p-4"}>
             <div role="status" aria-live="polite" className="text-[12px]" data-testid="org-decisions-proposed-notice">{notice}</div>
@@ -166,7 +168,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
                 {inline && <button type="button" className="btn-outline btn-row-level" onClick={()=>void refetch()}>Retry</button>}
               </div>
             )}
-            {!isLoading && !error && data !== undefined && visibleRows.length === 0 && settledExtras.length === 0 && (
+            {empty && (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }} data-testid="org-decisions-proposed-empty">
                 <CheckCircle2 size={20} aria-hidden="true" />
                 <span>{learningOnly ? "No learning proposals waiting." : "No decisions waiting."}</span>
@@ -212,6 +214,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
             </nav>}
           </div>
   );
+  if (inline && hideEmpty && empty && !notice && !result?.skipped.count) return null;
   if (inline) return <section className="org-panel profile-learning-review" aria-label="Review learnings">
     <div className="studio-eyebrow"><BookOpen size={18} aria-hidden="true"/>{hasPluginReview ? "Review proposals" : visibleRows.length ? "New learning" : "Learning review"}</div>
     {content}

@@ -9,6 +9,11 @@
  * document (either a `.mmd` / `.mermaid` file via SmartViewer, or a
  * `\`\`\`mermaid` fence in any markdown rendered via MarkdownText).
  *
+ * Large diagrams: the box is capped in height and scrolls both ways, the view
+ * starts at the first node, and it can be zoomed, dragged and widened to the
+ * screen (useDiagramViewport). Over one of mermaid's limits the reason and the
+ * source are shown instead.
+ *
  * 2026-04-23 — iterate-20260423-mermaid-flicker-fix.
  * The previous implementation tracked the content-hash memo in a useRef
  * and cleared BOTH the container DOM and the ref in the effect cleanup.
@@ -20,13 +25,19 @@
  * async commit lands. Cleanup now only flips the `disposed` flag.
  */
 
-import { memo, useEffect, useRef, useState } from "react";
-import { Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Loader2 } from "lucide-react";
+
+import { DiagramToolbar } from "./DiagramToolbar";
+import { useDiagramFullWidth } from "./useDiagramFullWidth";
+import { useDiagramViewport, ZOOM_STEP } from "./useDiagramViewport";
 
 interface Props {
   text: string;
   /** Optional override; falls back to `text` itself for memoisation. */
   contentHash?: string;
+  /** A diagram opened alone takes the whole pane; inside a document or chat its box is capped in height. */
+  fill?: boolean;
 }
 
 /**
@@ -46,7 +57,7 @@ function hashSource(input: string): string {
  * Is the surface the diagram sits on dark? Walks up from `el` to the first
  * ancestor with an (at least half) opaque background — the pane's own card,
  * not just <body> — and falls back to the OS preference. Mermaid's default
- * theme is light (white/yellow), unreadable on a dark surface.
+ * themes for light surfaces are unreadable on a dark one (on light: the built-in neutral grey).
  */
 export function prefersDarkSurface(el: Element | null = null): boolean {
   try {
@@ -67,13 +78,23 @@ export function prefersDarkSurface(el: Element | null = null): boolean {
 // shows every mermaid block at once) must not share the id mermaid.render uses for its temp node.
 let renderSeq = 0;
 
-function MermaidRendererImpl({ text, contentHash }: Props) {
+/** mermaid's own limits (its defaults, not raised here). */
+const MAX_TEXT = 50_000;
+const MAX_EDGES = 500;
+const OVER_TEXT = `the diagram text is longer than ${MAX_TEXT} characters.`;
+const OVER_EDGES = `the diagram has more than ${MAX_EDGES} connections.`;
+
+function MermaidRendererImpl({ text, contentHash, fill }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   // Wide diagrams (e.g. `flowchart LR` with many subgraphs) render at natural
   // size and scroll; "fit" squeezes them into the pane width instead.
   const [fit, setFit] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const { holderRef, rootRef, wide, toggle: toggleWide } = useDiagramFullWidth();
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const sizerRef = useRef<HTMLDivElement | null>(null);
+  const view = useDiagramViewport(viewportRef, sizerRef, containerRef, () => setFit(false));
 
   useEffect(() => {
     let disposed = false;
@@ -102,6 +123,13 @@ function MermaidRendererImpl({ text, contentHash }: Props) {
     if (!loading) setLoading(true);
     if (error) setError(null);
 
+    // mermaid does not throw for a too long text, it draws a small note: say it here, with the source.
+    if (text.length > MAX_TEXT) {
+      setError(OVER_TEXT);
+      setLoading(false);
+      return;
+    }
+
     const renderId = `mermaid-${hash}-${Date.now().toString(36)}-${++renderSeq}`;
     void import("mermaid")
       .then(async (mod) => {
@@ -111,7 +139,7 @@ function MermaidRendererImpl({ text, contentHash }: Props) {
           mermaid.initialize({
             startOnLoad: false,
             securityLevel: "strict",
-            theme: prefersDarkSurface(el) ? "dark" : "default",
+            theme: prefersDarkSurface(el) ? "dark" : "neutral",
             // Natural size: max-width:100% shrank wide graphs to unreadable specks.
             flowchart: { useMaxWidth: false },
             sequence: { useMaxWidth: false },
@@ -124,10 +152,13 @@ function MermaidRendererImpl({ text, contentHash }: Props) {
           if (disposed || !containerRef.current) return;
           containerRef.current.innerHTML = svg;
           containerRef.current.dataset.mermaidHash = hash;
+          view.apply(1);
+          view.toStart();
           setLoading(false);
         } catch (err) {
           if (disposed) return;
-          setError(err instanceof Error ? err.message : String(err));
+          const message = err instanceof Error ? err.message : String(err);
+          setError(message.startsWith("Edge limit exceeded") ? OVER_EDGES : message);
           setLoading(false);
         }
       })
@@ -151,49 +182,92 @@ function MermaidRendererImpl({ text, contentHash }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, contentHash]);
 
+  const reset = () => {
+    setFit(false);
+    view.apply(1);
+    view.toStart();
+  };
+  // Leaving "fit to width" goes back to the first node, once the drawing has its own size again.
+  const backToStart = useRef(false);
+  const toggleFit = () => {
+    view.apply(1);
+    backToStart.current = fit;
+    setFit(!fit);
+    viewportRef.current?.scrollTo?.(0, 0);
+  };
+  useLayoutEffect(() => {
+    if (!backToStart.current) return;
+    backToStart.current = false;
+    view.toStart();
+  }, [fit, view]);
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // the browser's own zoom
+    if (e.key === "+" || e.key === "=") view.zoomBy(ZOOM_STEP);
+    else if (e.key === "-") view.zoomBy(1 / ZOOM_STEP);
+    else if (e.key === "0") reset();
+    else return;
+    e.preventDefault();
+  };
+  const overLimit = error === OVER_TEXT || error === OVER_EDGES;
+
   return (
-    <div
-      className="smart-viewer-mermaid h-full overflow-auto p-1"
-      style={{ background: "var(--color-surface, #ffffff)" }}
-      data-testid="smart-viewer-mermaid"
-    >
-      {loading && !error && (
-        <div
-          className="flex items-center gap-2 text-[12px]"
-          style={{ color: "var(--color-muted, #6b7280)" }}
-          data-testid="smart-viewer-mermaid-loading"
-        >
-          <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-          Rendering diagram…
-        </div>
-      )}
-      {error && (
-        <div
-          className="rounded-md border border-[var(--color-error,#DC2626)]/40 bg-[var(--color-error,#DC2626)]/10 p-3 text-[12px]"
-          style={{ color: "var(--color-error, #DC2626)" }}
-          data-testid="smart-viewer-mermaid-error"
-        >
-          Mermaid failed to render: {error}
-        </div>
-      )}
-      {!loading && !error && (
-      <button
-        type="button"
-        onClick={() => setFit((v) => !v)}
-        className="mb-2 inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[12px]"
-        style={{ color: "var(--color-muted, #6b7280)", borderColor: "currentColor" }}
-        aria-pressed={fit}
-        data-testid="smart-viewer-mermaid-fit"
-      >
-        {fit ? <Minimize2 size={12} aria-hidden="true" /> : <Maximize2 size={12} aria-hidden="true" />}
-        Fit to width
-      </button>
-      )}
+    <div ref={holderRef} className="h-full">
       <div
-        ref={containerRef}
-        data-testid="smart-viewer-mermaid-svg"
-        className={fit ? "[&_svg]:h-auto [&_svg]:max-w-full" : "[&_svg]:!max-w-none"}
-      />
+        ref={rootRef}
+        className="smart-viewer-mermaid flex h-full flex-col p-1"
+        style={{
+          background: "var(--color-surface, #ffffff)",
+          ...(wide ? { position: "fixed", inset: 0, zIndex: 100, width: "100vw", height: "100dvh", maxWidth: "none", maxHeight: "none", margin: 0, border: 0, padding: 8 } : null),
+        }}
+        {...(wide ? { role: "dialog", "aria-modal": true, "aria-label": "Diagram, full screen width" } : null)}
+        onKeyDown={onKeyDown}
+        data-testid="smart-viewer-mermaid"
+      >
+        {loading && !error && (
+          <div className="flex items-center gap-2 text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }} data-testid="smart-viewer-mermaid-loading">
+            <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+            Rendering diagram…
+          </div>
+        )}
+        {error && (
+          <div
+            className="rounded-md border border-[var(--color-error,#DC2626)]/40 bg-[var(--color-error,#DC2626)]/10 p-3 text-[12px] whitespace-pre-wrap break-words"
+            style={{ color: "var(--color-error, #DC2626)" }}
+            data-testid="smart-viewer-mermaid-error"
+          >
+            Mermaid failed to render: {error}
+          </div>
+        )}
+        {overLimit && (
+          <div className="mt-2 max-h-[50vh] min-h-0 overflow-auto whitespace-pre rounded border p-2 font-mono text-[12px]" style={{ color: "var(--color-text, #1a1a1a)", background: "var(--color-surface, #ffffff)", borderColor: "var(--color-border, #e0dbd4)" }} data-testid="smart-viewer-mermaid-source">
+            <code style={{ color: "inherit", background: "none" }}>{text}</code>
+          </div>
+        )}
+        {(wide || (!loading && !error)) && (
+          <DiagramToolbar
+            fit={fit}
+            wide={wide}
+            onZoomOut={() => view.zoomBy(1 / ZOOM_STEP)}
+            onZoomIn={() => view.zoomBy(ZOOM_STEP)}
+            onReset={reset}
+            onFit={toggleFit}
+            onWide={toggleWide}
+          />
+        )}
+        <div
+          ref={viewportRef}
+          className={`min-h-0 overflow-auto ${wide || fill ? "flex-1" : "max-h-[75vh]"} ${error ? "hidden" : ""}`}
+          style={{ touchAction: "pan-x pan-y" }}
+          tabIndex={0}
+          role="group"
+          aria-label="Diagram"
+          data-testid="smart-viewer-mermaid-viewport"
+        >
+          <div ref={sizerRef}>
+            <div ref={containerRef} data-testid="smart-viewer-mermaid-svg" className={fit ? "[&_svg]:h-auto [&_svg]:max-w-full" : "[&_svg]:!max-w-none"} />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

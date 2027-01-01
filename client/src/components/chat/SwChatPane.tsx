@@ -1,15 +1,17 @@
 /*
  * SwChatPane — the chat frame of a Shipwright 2.0 change: one line per step, what
  * the author said and ran in its last turns (the chat's own reply and step rows),
- * then the open question, confirmation and stop as the chat's own cards. No session
- * stands behind it, so it has no message field. Answering goes the Inbox's way
+ * then the open question, confirmation and stop as the chat's own cards. Once the
+ * change names its author session (`live`), the chat of that session is shown with
+ * its message field, and those cards sit in it. Answering goes the Inbox's way
  * (`useSwDecision`); "Stop run" and "Resume" stay in the header.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 
 import { useExternalTask } from "../../hooks/useExternalTasks";
 import { fetchSwChatFrame, swChatKey, type SwChatItem } from "../../lib/swChatApi";
+import { SW_EARLIER_MESSAGES, SwMessagesContext, SwWaitingContext } from "./swChat";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
 import type { SwInboxAction } from "../../lib/swInboxApi";
 import { SwActionPanel, useSwappedProposal } from "../../pages/inbox/SwActionPanel";
@@ -30,19 +32,49 @@ interface Props {
   taskId: string;
   active: boolean;
   appearance: string;
+  /** The chat of the change's session, with these below its transcript. */
+  live?: (work: ReactNode) => ReactNode;
 }
 
-export function SwChatPane({ taskId, active, appearance }: Props) {
+export function SwChatPane({ taskId, active, appearance, live }: Props) {
   const client = useExternalTask(taskId).data?.runtime === "codex" ? "Codex" : "Claude";
-  const frame = useQuery({ queryKey: swChatKey(taskId), queryFn: () => fetchSwChatFrame(taskId), refetchInterval: active ? POLL_MS : false });
+  const frame = useQuery({ queryKey: swChatKey(taskId), queryFn: () => fetchSwChatFrame(taskId), refetchInterval: active ? (query) => (query.state.data?.pending ? 1_000 : POLL_MS) : false });
   const previews = useImagePreviews(taskId);
   // "Not read yet" answers with nothing while a change is re-read: the cards, and what is typed in them, stay.
   const last = useRef(frame.data);
-  if (frame.data?.items.length) last.current = frame.data;
+  if (frame.data?.items.length || frame.data?.live) last.current = frame.data;
   const data = last.current;
   const items = useMemo(() => data?.items.map(withTarget) ?? [], [data]);
   // The kept window can move on with as many rows as before: the newest one's id says that something came.
   const newest = [...items].reverse().find((item) => item.kind !== "notice")?.id;
+  const cards = data?.entries.map((entry) => (
+    // A new question or proposal is a new card: nothing typed for the old one survives.
+    <SwEntry key={`${entry.taskId}:${entry.action?.type === "confirm" ? "confirm" : swRevision(entry.action)}`} entry={entry} client={client} taskId={taskId} />
+  ));
+  if (data?.live && live) {
+    const waiting = { list: data.waiting, at: data.waitingAt };
+    // The transcript holds what the author said and did. The step lines, reviews and checks among them, are not in it.
+    const lines = data.items.filter((item) => item.kind === "notice" && !item.id.startsWith("sw-turn-") && item.id !== "sw-no-steps");
+    // The turn output keeps a window: what fell out of it takes the operator's messages with it.
+    const trimmed = data.items.some((item) => item.id === "sw-turn-earlier");
+    return (
+      <>
+        <SwMessagesContext.Provider value={data.messages}>
+        <SwWaitingContext.Provider value={waiting}>
+        {live(
+          <ChatNoDiagramsContext.Provider value={true}>
+            {trimmed && <div className="chat-notice-line" data-level="info">{SW_EARLIER_MESSAGES}</div>}
+            {lines.map((item) => item.kind === "notice" && <div key={item.id} className="chat-notice-line" data-level={item.level}>{item.text}</div>)}
+            {data.working && <div className="chat-notice-line" data-level="info" data-testid="sw-chat-working">{data.working}</div>}
+            {cards}
+          </ChatNoDiagramsContext.Provider>,
+        )}
+        </SwWaitingContext.Provider>
+        </SwMessagesContext.Provider>
+      </>
+    );
+  }
+
   return (
     <ConversationSurface testId="chat-pane" appearance={appearance}>
       {!data ? (
@@ -57,10 +89,7 @@ export function SwChatPane({ taskId, active, appearance }: Props) {
             ready
             active={active}
             previews={previews}
-            conversationWork={data.entries.map((entry) => (
-              // A new question or proposal is a new card: nothing typed for the old one survives.
-              <SwEntry key={`${entry.taskId}:${entry.action?.type === "confirm" ? "confirm" : swRevision(entry.action)}`} entry={entry} client={client} taskId={taskId} />
-            ))}
+            conversationWork={cards}
             onAnswer={() => undefined}
             onPlan={() => undefined}
           />

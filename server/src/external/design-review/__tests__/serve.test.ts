@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 
-import { injectFeedbackBridge } from "../serve.js";
+import { injectFeedbackBridge, DESIGN_SANDBOX_CSP } from "../serve.js";
 import { makeApp, PROJECT_ID } from "./_helpers.js";
 
 let dir: string;
@@ -60,7 +60,8 @@ describe("GET /designs/* (viewer host)", () => {
     const app = makeApp(dir);
     const res = await app.request(`/api/external/projects/${PROJECT_ID}/designs/index.html`);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(res.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-modals; frame-ancestors 'self'");
+    expect(res.headers.get("content-security-policy")).toBe(`${DESIGN_SANDBOX_CSP}; frame-ancestors 'self'`);
+    expect(res.headers.get("x-dns-prefetch-control")).toBe("off");
   });
 
   // assistant-sessions WU 14D 3f-bis: the sandbox CSP is on EVERY response, error answers included.
@@ -75,7 +76,8 @@ describe("GET /designs/* (viewer host)", () => {
       setup();
       const res = await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/${rel}`);
       expect(res.status).toBeGreaterThanOrEqual(400);
-      expect(res.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-modals");
+      expect(res.headers.get("content-security-policy")).toBe(DESIGN_SANDBOX_CSP);
+      expect(res.headers.get("x-dns-prefetch-control")).toBe("off");
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     });
   }
@@ -84,7 +86,8 @@ describe("GET /designs/* (viewer host)", () => {
   it("404 for an unknown project carries the sandbox CSP too", async () => {
     const res = await makeApp(dir).request(`/api/external/projects/no-such-project/designs/index.html`);
     expect(res.status).toBe(404);
-    expect(res.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-modals");
+    expect(res.headers.get("content-security-policy")).toBe(DESIGN_SANDBOX_CSP);
+    expect(res.headers.get("x-dns-prefetch-control")).toBe("off");
   });
 
   // @covers FR-01.71
@@ -93,7 +96,8 @@ describe("GET /designs/* (viewer host)", () => {
     writeFileSync(path.join(designsDir, "screens", "index.html"), "<html><body><script>1</script></body></html>");
     const res = await makeApp(dir).request(`/api/external/projects/${PROJECT_ID}/designs/screens/index.html`);
     expect(res.status).toBe(200);
-    expect(res.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-modals");
+    expect(res.headers.get("content-security-policy")).toBe(DESIGN_SANDBOX_CSP);
+    expect(res.headers.get("x-dns-prefetch-control")).toBe("off");
     expect(await res.text()).not.toContain("shipwright:design-feedback");
   });
 

@@ -1,7 +1,8 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createReminderDueKept } from "./reminder-due-kept.js";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ReminderDueResult } from "./reminder-cli-runner.js";
 import { createReminderDueCache, reminderSourceStamp, MAX_AGE_MS, MIN_REFRESH_GAP_MS } from "./reminder-due-cache.js";
@@ -193,5 +194,74 @@ describe("reminderSourceStamp", () => {
       seen.add(await reminderSourceStamp(root, null));
     }
     expect(seen.size).toBe(4);
+  });
+});
+
+// @covers FR-01.01
+describe("the answers of an earlier server", () => {
+  const view = { contractVersion: 1 as const, on: "2026-11-22", reminderCorruptLines: 0, triageError: null };
+  const ok = { kind: "ok" as const, view: { ...view, items: [] }, storeKey: null };
+  const today = new Date().toISOString().slice(0, 10);
+  let dir: string;
+  let file: string;
+  const setUp = () => {
+    dir = mkdtempSync(path.join(os.tmpdir(), "due-kept-"));
+    file = path.join(dir, "kept.json");
+  };
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  const cacheOver = (read: () => Promise<ReminderDueResult>) =>
+    createReminderDueCache({ read, kept: createReminderDueKept(file), sourceStamp: async () => "" });
+
+  it("are served marked while the CLI is asked, and a write drops only that project's", async () => {
+    setUp();
+    const first = createReminderDueKept(file);
+    await Promise.all([first.save("/p", ok, today), first.save("/q", ok, today)]);
+    let release = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    const read = vi.fn(async () => (await gate, ok));
+    const cache = cacheOver(read);
+    expect(await cache.read("/p")).toEqual({ ...ok, lastKnown: true });
+    expect(read).toHaveBeenCalledTimes(1);
+    release();
+    await vi.waitFor(async () => expect(await cache.read("/p")).toEqual(ok));
+    cache.invalidate("/p");
+    expect(createReminderDueKept(file).load("/p", today)).toBeNull();
+    await vi.waitFor(() => expect(createReminderDueKept(file).load("/q", today)).toEqual(ok));
+    expect(createReminderDueKept(file).load("/p", today)).toBeNull();
+  });
+
+  it("are not served from another day, from another contract, or from a corrupt file", async () => {
+    setUp();
+    await createReminderDueKept(file).save("/p", ok, "2000-01-01");
+    expect(await cacheOver(async () => ok).read("/p")).toEqual(ok);
+    writeFileSync(file, JSON.stringify([["/p", today, { ...view, items: [], contractVersion: 2 }]]));
+    expect(createReminderDueKept(file).load("/p", today)).toBeNull();
+    writeFileSync(file, "[[");
+    expect(createReminderDueKept(file).load("/p", today)).toBeNull();
+  });
+
+  it("survive overlapping saves, keeping registered projects only", async () => {
+    setUp();
+    const kept = createReminderDueKept(file, () => ["/p1", "/p2", "/p3"]);
+    await Promise.all(["/p1", "/p2", "/p3", "/unregistered"].map((p) => kept.save(p, ok, today)));
+    const back = createReminderDueKept(file);
+    for (const p of ["/p1", "/p2", "/p3"]) expect(back.load(p, today)).toEqual(ok);
+    expect(back.load("/unregistered", today)).toBeNull();
+    expect(readdirSync(dir)).toEqual(["kept.json"]);
+  });
+
+  it("are not brought back by a save that was under way at the write", async () => {
+    setUp();
+    const kept = createReminderDueKept(file);
+    const saved = kept.save("/p", ok, today);
+    kept.clear(() => true);
+    await saved;
+    await vi.waitFor(() => expect(readFileSync(file, "utf-8")).toBe("[]"));
+  });
+
+  it("never turn a write into an error when the file cannot be removed", () => {
+    setUp();
+    mkdirSync(file);
+    expect(() => createReminderDueKept(file).clear(() => true)).not.toThrow();
   });
 });

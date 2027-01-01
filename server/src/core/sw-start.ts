@@ -8,6 +8,8 @@ import path from "node:path";
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
 import { createSwStartRun, type SwStartRun } from "./sw-runner.js";
+import { swPython } from "./sw-python.js";
+import { swTurnGrants } from "./sw-turn-grants.js";
 import { runSw } from "./sw-status-reader.js";
 
 export const SW_INTENT_MAX_CHARS = 8_000;
@@ -106,7 +108,7 @@ export async function startSwChange(
   try {
     const worktree = await swChangeFolder(projectPath, changeId, spawn);
     if (worktree === projectPath) throw new Error("Its working copy was not found.");
-    ({ error } = await runSwLoop(worktree, runFolder, changeId, deps));
+    ({ error } = await runSwLoop(worktree, runFolder, changeId, request.mode, deps));
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   }
@@ -114,12 +116,20 @@ export async function startSwChange(
 }
 
 /** Starts `sw loop` for a change in its worktree, detached; resolves with why it did not work. */
-export function runSwLoop(worktree: string, runFolder: string, changeId: string, deps: SwStartDeps = {}): Promise<{ error: string | null }> {
+export async function runSwLoop(worktree: string, runFolder: string, changeId: string, mode: string | null | undefined, deps: SwStartDeps = {}): Promise<{ error: string | null }> {
   const stamp = new Date((deps.now ?? Date.now)()).toISOString().replace(/[:.]/g, "-");
-  return (deps.startRun ?? createSwStartRun())({
+  const folder = path.join(runFolder, stamp);
+  const python = swPython.path(worktree);
+  if (!python) return { error: swPython.refusal(worktree) };
+  const env = swTurnGrants.forRun(changeId, worktree, folder);
+  const result = await (deps.startRun ?? createSwStartRun())({
     worktree,
-    folder: path.join(runFolder, stamp),
-    command: process.platform === "win32" ? "python" : "python3",
+    folder,
+    command: python,
     args: ["-m", "sw", "loop", changeId],
+    mode,
+    ...(env ? { env } : {}),
   });
+  if (result.error) swTurnGrants.revoke(folder);
+  return result;
 }

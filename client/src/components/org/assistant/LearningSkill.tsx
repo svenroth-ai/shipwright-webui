@@ -34,13 +34,14 @@ export function LearningSkillButton({ id, lines, disabled, onActivated, skill, b
   const catalogue = useQuery({queryKey:["assistant-creator-drafts"],queryFn:listCreatorDrafts,enabled:!disabled,retry:false});
   const [improveId] = useState(assistantChatId);
   const [learningId] = useState(assistantChatId);
+  const [maintenanceId] = useState(assistantChatId);
   const resumable = saved.data?.source?.assistantId === id && (saved.data.workspace || saved.data.running || saved.data.messages.length > 0 || saved.data.summary) && (!saved.data.folder || saved.data.plan?.name !== skill) ? saved.data : undefined;
   if (catalogue.data?.sourceDrafts === true) {
     const drafts = catalogue.data.drafts.filter(draft => draft.sourceAssistantId === id && (!draft.savedSkill || draft.savedSkill!==skill));
     if (!drafts.length && !eligible.length && (!skill || bundledObserver)) return null;
     return <div className="org-row flex flex-wrap gap-2">
-      {drafts.map(draft=>disabled?<span key={draft.draftId??"legacy"}>{creatorDraftLabel(draft)}</span>:<Link className="btn-outline" key={draft.draftId??"legacy"} to={skillCreatorEntry(id,draft.draftId,draft.learningCount===0?"improve":"learnings")}>{creatorDraftLabel(draft)}</Link>)}
-      {!disabled && skill && !bundledObserver && <Link className="btn-outline" to={skillCreatorEntry(id,improveId,"improve")}>Improve current skill</Link>}
+      {drafts.map(draft=>disabled?<span key={draft.draftId??"legacy"}>{creatorDraftLabel(draft)}</span>:<Link className="btn-outline" key={draft.draftId??"legacy"} to={skillCreatorEntry(id,draft.draftId,draft.maintenance?"maintenance":draft.learningCount===0?"improve":"learnings")}>{creatorDraftLabel(draft)}</Link>)}
+      {!disabled && skill && !bundledObserver && <><Link className="btn-outline" to={skillCreatorEntry(id,improveId,"improve")}>Improve current skill</Link><Link className="btn-outline" to={skillCreatorEntry(id,maintenanceId,"maintenance")}>Review whole skill</Link></>}
       {!disabled && eligible.length>0 && <Link className={bundledObserver?"btn-primary":"btn-outline"} to={skillCreatorEntry(id,learningId,"learnings")}>Create a skill from learnings</Link>}
     </div>;
   }
@@ -62,11 +63,12 @@ export function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft
   const assistant = useQuery({ queryKey: assistantKeys.page(id), queryFn: () => fetchAssistantPage(id), retry: false });
   const log = useQuery({ queryKey: ["org", "shared-doc", "decision_log.md"], queryFn: () => fetchOrgFileText("decision_log.md"), enabled: lines.length > 0, retry: false });
   const decisionLabel = (line: LearningLineView) => decisionReferenceLabel(line.text, log.data) ?? "Source " + line.line;
-  const [selected, setSelected] = useState<CreatorLearningRef[]>(() => resumeDraft?.source?.learnings ?? lines.map(({ line, hash }) => ({ line, hash })));
+  const maintenance = initialMode === "maintenance" || !!resumeDraft?.maintenance;
+  const [selected, setSelected] = useState<CreatorLearningRef[]>(() => maintenance ? [] : resumeDraft?.source?.learnings ?? lines.map(({ line, hash }) => ({ line, hash })));
   const [issues, setIssues] = useState<LearningProblem[]>([]);
   const [failure, setFailure] = useState<string>();
-  const [improve, setImprove] = useState(resumeDraft ? !!resumeDraft.base : initialMode ? initialMode==="improve" : lines.length === 0);
-  const [chat, setChat] = useState(!!resumeDraft);
+  const [improve, setImprove] = useState(resumeDraft ? !!resumeDraft.base : initialMode ? (initialMode==="improve" || initialMode==="maintenance") : lines.length === 0);
+  const [chat, setChat] = useState(!!resumeDraft || maintenance);
   const [busy, setBusy] = useState(false);
   const selection = selected;
   const selectedLines = lines.filter(line => selection.some(ref => ref.line === line.line && ref.hash === line.hash));
@@ -104,7 +106,8 @@ export function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft
     close();
   };
 
-  if (chat && assistant.isSuccess && assistant.data.status === "active") return <CreatorChat draftId={draftId} base={resumeDraft?.base ?? (improvingCurrent ? assistant.data.skill : undefined)} back={() => { if (busy || resumeDraft) close(); else setChat(false); }} onBusy={setBusy}
+  if (maintenance && assistant.isSuccess && (assistant.data.bundledObserver || !assistant.data.skill)) return <div className="org-stack"><p role="alert">This assistant does not have its own skill to review yet. Create a skill from its confirmed learnings first.</p><button className="btn-outline" onClick={close}>Back</button></div>;
+  if (chat && assistant.isSuccess && assistant.data.status === "active") return <CreatorChat maintenance={maintenance} draftId={draftId} base={resumeDraft?.base ?? (improvingCurrent ? assistant.data.skill : undefined)} back={() => { if (busy || resumeDraft || maintenance) close(); else setChat(false); }} onBusy={setBusy}
             learning={{ source: { assistantId: id, learnings: selection }, assistantName: assistant.data.name, activeSkill: assistant.data.skill, hasLearningFocus: Boolean(assistant.data.watcherFocus?.trim()), labels: Object.fromEntries(selectedLines.map(line => [line.line, decisionLabel(line)])), evidence: Object.fromEntries(selectedLines.map(line => [line.line, learningLineWords(line.text) ?? ""])), assistantRevision: assistant.data.rev, activated, exclude: ids => { setSelected(selection.filter(r => !ids.includes(r.line))); setChat(false); } }} />;
   return <FormDialog open ground="leadwright" onOpenChange={(next) => { if (!next && !busy) close(); }}
     testId="learning-skill" title={improvingCurrent ? "Improve current skill" : "Create a skill from learnings"} subtitle="Prepare a reusable skill for this assistant."

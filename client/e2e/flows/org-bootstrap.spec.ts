@@ -1,8 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
 import { LEADWRIGHT_STATE_FILE, leadwrightStateJson } from "../helpers/leadwright-state";
+
+async function expectReporter(page: Page) {
+  const profile = page.getByTestId("org-chart").getByRole("link", { name: /^Release reporter/ });
+  await expect(profile).toBeVisible();
+  await expect(profile).toHaveAttribute("href", "/org/assistants/reporter");
+}
 
 const leadsRoot = guardedLeadsRoot();
 const absent = { status: 404, json: { error: "leadwright_absent" } };
@@ -39,7 +45,7 @@ for (const [width, height] of [[390, 844], [820, 1180], [1180, 820], [1440, 900]
         await expect(page.getByRole("heading", { name: "Create your first assistant" })).toHaveCount(0);
         releaseRoster();
         await expect(page.getByTestId("org-chart")).toBeVisible();
-        await expect(page.getByTestId("lead-card")).toContainText("Release reporter");
+        await expectReporter(page);
         await expect(page.getByTestId("org-page-broken")).toHaveCount(0);
         expect(chartReads).toBe(2);
         expect(bootstrapChecks).toBe(0);
@@ -91,13 +97,13 @@ test("keeps the existing Org on a stale tab and recovers after the isolated serv
   await page.clock.setSystemTime(new Date());
   try {
     await page.goto("/org");
-    await expect(page.getByTestId("lead-card")).toContainText("Release reporter");
+    await expectReporter(page);
     restarting = true;
     await page.clock.setSystemTime(Date.now() + 120_000);
     await page.evaluate(() => { window.dispatchEvent(new Event("visibilitychange")); });
     await expect(page.getByTestId("org-page-broken")).toContainText("server_restarting");
     await expect(page.getByTestId("org-chart")).toBeVisible();
-    await expect(page.getByTestId("lead-card")).toContainText("Release reporter");
+    await expectReporter(page);
     await expect(page.getByRole("heading", { name: "Create your first assistant" })).toHaveCount(0);
 
     await context.setOffline(true);
@@ -107,7 +113,7 @@ test("keeps the existing Org on a stale tab and recovers after the isolated serv
     await context.setOffline(false);
     await expect(page.getByTestId("org-page-broken")).toHaveCount(0);
     await expect(page.getByTestId("org-roster-error")).toHaveCount(0);
-    await expect(page.getByTestId("lead-card")).toContainText("Release reporter");
+    await expectReporter(page);
     await expect(page.getByRole("heading", { name: "Create your first assistant" })).toHaveCount(0);
   } finally {
     await context.setOffline(false);
@@ -124,8 +130,8 @@ test("rechecks a missing roster against a real chart without offering first setu
   try {
     await page.goto("/org");
     await expect(page.getByTestId("org-chart")).toBeVisible();
-    await expect(page.getByTestId("lead-card")).toContainText("Release reporter");
-    expect(reads).toBe(2);
+    await expectReporter(page);
+    await expect.poll(() => reads).toBe(2);
     await expect(page.getByTestId("org-page-broken")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Create your first assistant" })).toHaveCount(0);
   } finally {
@@ -159,7 +165,7 @@ test("does not reuse cached absence when returning to Org after an assistant was
     await expect.poll(() => pendingReads).toBeGreaterThanOrEqual(2);
     await expect(welcome).toHaveCount(0);
     release();
-    await expect(page.getByTestId("lead-card")).toContainText("Release reporter");
+    await expectReporter(page);
     await expect(welcome).toHaveCount(0);
   } finally {
     release();

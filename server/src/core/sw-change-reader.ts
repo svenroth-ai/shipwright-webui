@@ -5,7 +5,11 @@
  * from the last result of that change and starts at most one refresh.
  */
 
+import path from "node:path";
+
 import { defaultCliChildSpawn } from "./cli-child-spawn.js";
+import { centralDataRoot } from "./project-data-dir.js";
+import { createSwKeptStore, type SwKeptStore } from "./sw-kept-store.js";
 import { runSw, SW_STATUS_PAUSE_MS, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS } from "./sw-status-reader.js";
 
 /** A delivered change hardly moves any more. */
@@ -46,7 +50,13 @@ export interface SwChangeDetail {
   open_decisions?: string[] | null;
   /** Whether a loop works on the change now; null or absent: unknown. */
   run_active?: boolean | null;
+  /** The owner client, its session once a turn created it, and the change's working copy. */
+  client?: string | null;
+  session_id?: string | null;
+  worktree?: string | null;
   last_activity?: unknown;
+  /** The operator's messages no author turn has taken yet, in order (core/sw-waiting.ts reads it). */
+  waiting_messages?: unknown;
   reason?: string | null;
   delivery?: { status?: string; date?: string | null; pull_request?: string | null; pull_request_url?: string | null; revision?: string | null } | null;
   planned_impact?: Record<string, unknown> | null;
@@ -64,6 +74,8 @@ export interface SwChangeSnapshot {
   change: SwChangeDetail | null;
   /** Why the latest read failed; null when it succeeded or none finished. */
   error: string | null;
+  /** When the read that gave `change` began; absent for what was kept from before the start. */
+  readAt?: number;
 }
 
 export interface SwChangeReader {
@@ -72,6 +84,14 @@ export interface SwChangeReader {
   expire(projectPath: string, changeId: string): void;
   /** After a write that was followed by a read: that read is the change's state; an older one in flight cannot replace it. */
   replace(projectPath: string, change: SwChangeDetail): void;
+  /** What is held for the change, without starting a read. */
+  peek(projectPath: string, changeId: string): SwChangeDetail | null;
+  /** Served unconfirmed: kept from before the start, or older than a read that failed. */
+  kept(projectPath: string, changeId: string): boolean;
+  /** Drops what is kept of every other change of the project: it is delivered or gone. */
+  keepOnly(projectPath: string, changeIds: ReadonlySet<string>): void;
+  /** The project was removed or set back to 1.0: nothing of it stays. */
+  forget(projectPath: string): void;
 }
 
 const isRecord = (v: unknown): boolean => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -97,15 +117,51 @@ export function parseSwChange(stdout: string, changeId: string): SwChangeDetail 
 }
 
 export function createSwChangeReader(
-  opts: { run?: (cwd: string, changeId: string) => Promise<string>; now?: () => number } = {},
+  opts: { run?: (cwd: string, changeId: string) => Promise<string>; now?: () => number; store?: SwKeptStore } = {},
 ): SwChangeReader {
   const run =
     opts.run ??
     ((cwd: string, changeId: string) =>
       runSw(cwd, ["-m", "sw", "status", changeId, "--json"], "status command", defaultCliChildSpawn, SW_STATUS_TIMEOUT_MS));
   const now = opts.now ?? Date.now;
-  type Entry = SwChangeSnapshot & { running: boolean; finishedAt: number | null; took: number };
+  type Entry = SwChangeSnapshot & { running: boolean; finishedAt: number | null; took: number; fromDisk?: boolean };
   const entries = new Map<string, Entry>();
+  /** Written over since it was kept: what is on disk is not shown again. */
+  const outdated = new Set<string>();
+  const keptAs = (changeId: string) => ["status", changeId, "--json"];
+  const keep = async (projectPath: string, changeId: string, entry: Entry): Promise<void> => {
+    const key = `${projectPath}\n${changeId}`;
+    if (!opts.store || entries.get(key) !== entry || !entry.change) return;
+    // A delivered change asks nothing any more.
+    if (entry.change.delivery?.status === "delivered") {
+      await opts.store.prune(projectPath, (args) => args[1] === changeId);
+      return;
+    }
+    await opts.store.save(projectPath, keptAs(changeId), JSON.stringify(entry.change), new Date(now()).toISOString());
+    outdated.delete(key);
+    // Forgotten while it was written.
+    if (!entries.has(key)) await opts.store.prune(projectPath, (args) => args[1] === changeId);
+  };
+  const entryFor = (projectPath: string, changeId: string): Entry => {
+    const key = `${projectPath}\n${changeId}`;
+    let entry = entries.get(key);
+    if (entry) return entry;
+    const oldest = [...entries].find(([, e]) => !e.running)?.[0];
+    if (entries.size >= MAX_ENTRIES && oldest) entries.delete(oldest);
+    entry = { change: null, error: null, running: false, finishedAt: null, took: 0 };
+    // Shown until the first read of this server ends; `finishedAt` stays null, so that read is due at once.
+    const kept = outdated.has(key) ? null : opts.store?.load(projectPath, keptAs(changeId));
+    if (kept) {
+      try {
+        entry.change = parseSwChange(kept.output, changeId);
+        entry.fromDisk = true;
+      } catch {
+        // Another schema version or shape: as if nothing was kept.
+      }
+    }
+    entries.set(key, entry);
+    return entry;
+  };
 
   const due = (entry: Entry): boolean => {
     if (entry.finishedAt === null) return true;
@@ -118,36 +174,48 @@ export function createSwChangeReader(
     const started = now();
     try {
       entry.change = parseSwChange(await run(projectPath, changeId), changeId);
+      entry.readAt = started;
       entry.error = null;
+      entry.fromDisk = false;
     } catch (err) {
       entry.error = (err instanceof Error ? err.message : String(err)).slice(0, MAX_REASON);
     }
     entry.running = false;
     entry.finishedAt = now();
     entry.took = entry.finishedAt - started;
+    if (!entry.error) await keep(projectPath, changeId, entry);
   };
 
   return {
     expire(projectPath, changeId) {
-      entries.delete(`${projectPath}\n${changeId}`);
+      const key = `${projectPath}\n${changeId}`;
+      entries.delete(key);
+      outdated.add(key);
     },
     replace(projectPath, change) {
-      entries.set(`${projectPath}\n${change.id}`, { change, error: null, running: false, finishedAt: now(), took: 0 });
+      const entry = { change, error: null, running: false, finishedAt: now(), took: 0, readAt: now() };
+      entries.set(`${projectPath}\n${change.id}`, entry);
+      void keep(projectPath, change.id, entry);
+    },
+    peek: (projectPath, changeId) => entryFor(projectPath, changeId).change,
+    kept(projectPath, changeId) {
+      const entry = entries.get(`${projectPath}\n${changeId}`);
+      return Boolean(entry?.change && (entry.fromDisk || entry.error));
+    },
+    keepOnly(projectPath, changeIds) {
+      void opts.store?.prune(projectPath, (args) => !changeIds.has(args[1]));
+    },
+    forget(projectPath) {
+      for (const key of [...entries.keys()]) if (key.startsWith(`${projectPath}\n`)) entries.delete(key);
+      void opts.store?.remove(projectPath);
     },
     read(projectPath, changeId) {
-      const key = `${projectPath}\n${changeId}`;
-      let entry = entries.get(key);
-      if (!entry) {
-        const oldest = [...entries].find(([, e]) => !e.running)?.[0];
-        if (entries.size >= MAX_ENTRIES && oldest) entries.delete(oldest);
-        entry = { change: null, error: null, running: false, finishedAt: null, took: 0 };
-        entries.set(key, entry);
-      }
+      const entry = entryFor(projectPath, changeId);
       if (!entry.running && due(entry)) {
         entry.running = true;
         void refresh(projectPath, changeId, entry);
       }
-      return { change: entry.change, error: entry.error };
+      return { change: entry.change, error: entry.error, ...(entry.readAt !== undefined ? { readAt: entry.readAt } : {}) };
     },
   };
 }
@@ -155,6 +223,7 @@ export function createSwChangeReader(
 let shared: SwChangeReader | null = null;
 
 export function getSharedSwChangeReader(): SwChangeReader {
-  shared ??= createSwChangeReader();
+  // A folder of its own: the status and document reads prune theirs by their own lists.
+  shared ??= createSwChangeReader({ store: createSwKeptStore(path.join(centralDataRoot(), "sw-kept-changes")) });
   return shared;
 }

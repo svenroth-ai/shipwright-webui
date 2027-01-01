@@ -27,7 +27,9 @@ const TASK_ID = /^[A-Za-z0-9_-]+$/;
 
 /** The task's picture folder, under the central data root by task id alone (a task can move between projects); null for an unusable id. */
 export function centralPicturesDir(task: { taskId: string }): string | null {
-  return TASK_ID.test(task.taskId) ? path.join(centralDataRoot(), "chat-pictures", task.taskId) : null;
+  // A 2.0 change's chat id (`sw:<project>:<change>`) holds colons, which no folder name may.
+  const name = task.taskId.startsWith("sw:") ? task.taskId.replaceAll(":", "_") : task.taskId;
+  return TASK_ID.test(name) ? path.join(centralDataRoot(), "chat-pictures", name) : null;
 }
 
 export function pictureKey(kind: "sent" | "result", sessionUuid: string, toolUseId: string, index: number): string | null {

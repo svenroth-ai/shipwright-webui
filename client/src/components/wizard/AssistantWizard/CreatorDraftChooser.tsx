@@ -25,7 +25,7 @@ export function CreatorDraftChooser({ compact = false }: { compact?: boolean }) 
   const draftLinks = savedDrafts.map(draft => {
     const owner = draft.sourceAssistantId;
     const destination = owner
-      ? skillCreatorEntry(owner, draft.draftId, draft.learningCount === 0 ? "improve" : "learnings")
+      ? skillCreatorEntry(owner, draft.draftId, draft.maintenance ? "maintenance" : draft.learningCount === 0 ? "improve" : "learnings")
       : draft.draftId === null ? "/org/new-lead?legacy=1" : `/org/new-lead?draft=${draft.draftId}`;
     return (
       <Link className={compact ? "assistant-chat-topic" : "creator-draft-row"} key={draft.draftId ?? "legacy"} state={returnState} to={destination}>

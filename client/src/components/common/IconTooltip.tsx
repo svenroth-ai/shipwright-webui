@@ -133,6 +133,7 @@ export function IconTooltipLayer() {
     >
       {shown.text}
     </div>,
-    document.body,
+    // A control in the top layer (a popover) would cover a bubble on the body.
+    shown.el.closest("[popover]") ?? document.body,
   );
 }

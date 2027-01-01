@@ -98,6 +98,10 @@ describe("reminderProblems.cannotRead (the sidebar exclamation mark)", () => {
 
 // @covers FR-01.76
 describe("countDueItems (the sidebar alert)", () => {
+  it("leaves out last known values: the number carries no mark", () => {
+    expect(countDueItems([{ projectId: "p", state: "ok", items: [{}], lastKnown: true } as never])).toBe(0);
+  });
+
   it("counts due reminders and expired parks of every readable project, nothing from an unreadable one", () => {
     const n = countDueItems([
       makeDue({ projectId: "a", items: [makeReminderItem(), makeReminderItem({ id: "rem-2" })] }),

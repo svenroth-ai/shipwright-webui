@@ -1,4 +1,7 @@
-import { useId } from "react";
+import { useId, useState } from "react";
+import { Link } from "react-router-dom";
+import { assistantChatId } from "../../../lib/assistantChatApi";
+import { skillCreatorEntry } from "../../../lib/skillCreatorApi";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { assistantKeys, fetchAssistantControl, fetchAssistantSkillOverview, type AssistantSkillOverviewView } from "../../../lib/assistantApi";
@@ -69,6 +72,7 @@ function BaselineCheck({ id, skill }: { id: string; skill: string }) {
 }
 
 export function AssistantSkillOverview({ id, skill, readOnly = false }: { id: string; skill: string; readOnly?: boolean }) {
+  const [reviewId] = useState(assistantChatId);
   const overview = useQuery({
     queryKey: [...assistantKeys.overview(id), skill],
     queryFn: ({ signal }) => fetchAssistantSkillOverview(id, skill, signal),
@@ -90,6 +94,8 @@ export function AssistantSkillOverview({ id, skill, readOnly = false }: { id: st
       </div> : <p className="org-meta">{view.baseline === "present"
         ? "An approved baseline is on file." : "Approved baseline status is unavailable."}</p>)}
       {canCheck && <BaselineCheck key={overview.dataUpdatedAt} id={id} skill={skill} />}
+      <Link className={button + " justify-self-start"} to={skillCreatorEntry(id,reviewId,"maintenance")}>Review whole skill</Link>
+      <p className="org-meta">Discuss overlapping rules and possible improvements before preparing a new version.</p>
     </div>}
   </div>;
 }

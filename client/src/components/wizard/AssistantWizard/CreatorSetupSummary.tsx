@@ -8,34 +8,52 @@ const fields = [
   ["reportsTo","Reports to"],["approver","Approver"],["skill","Skill"],
 ] as const;
 
-export function CreatorSetupSummary({draftId,suggestion,onContinue}:{
-  draftId:string;suggestion?:AssistantCreatorSetup;onContinue?:(setup:AssistantCreatorSetup)=>void;
-}) {
-  const client=useQueryClient();
-  const key=["assistant-creator-setup",draftId];
-  const read=useQuery({queryKey:key,queryFn:()=>readCreatorSetup(draftId),retry:false});
-  const [edit,setEdit]=useState<AssistantCreatorSetup>();
-  const [editRevision,setEditRevision]=useState<number>();
-  function change(setup:AssistantCreatorSetup) {
-    if (editRevision === undefined) setEditRevision(read.data?.setupRevision ?? 0);
-    setEdit(setup.mode!==saved.mode && saved.wizard ? {...setup,wizard:undefined} : setup);
+type SetupEdit = { draftId: string; revision: number; setup: AssistantCreatorSetup };
+
+/** The creator owns the edit and mutation across changes of presentation. */
+export function useCreatorSetupDraft(draftId: string | undefined) {
+  const client = useQueryClient();
+  const key = ["assistant-creator-setup", draftId];
+  const read = useQuery({queryKey: key, queryFn: () => readCreatorSetup(draftId!), enabled: !!draftId, retry: false});
+  const [draftEdit, setDraftEdit] = useState<SetupEdit>();
+  const edit = draftEdit?.draftId === draftId ? draftEdit : undefined;
+  const saved = read.data?.setup ?? {};
+  const current = edit?.setup ?? saved;
+
+  function change(setup: AssistantCreatorSetup) {
+    if (!draftId) return;
+    const revision = edit?.revision ?? read.data?.setupRevision ?? 0;
+    setDraftEdit({draftId, revision, setup: setup.mode !== saved.mode && saved.wizard ? {...setup, wizard: undefined} : setup});
   }
-  const saved=read.data?.setup??{};
-  const current=edit??saved;
-  const mutation=useMutation({
-    mutationFn:(setup:AssistantCreatorSetup)=>saveCreatorSetup(draftId,editRevision??0,setup),
-    onSuccess:result=>{client.setQueryData(key,result);setEdit(undefined);setEditRevision(undefined);},
+
+  const mutation = useMutation({
+    mutationFn: (submitted: SetupEdit) => saveCreatorSetup(submitted.draftId, submitted.revision, submitted.setup),
+    onSuccess: (result, submitted) => {
+      client.setQueryData(["assistant-creator-setup", submitted.draftId], result);
+      setDraftEdit(active => active === submitted ? undefined : active);
+    },
   });
+  const pending = mutation.variables?.draftId === draftId && mutation.isPending;
+  const failed = mutation.variables?.draftId === draftId && mutation.isError;
+  return {read, edit, current, saved, pending, failed, change, save: () => { if (edit && !pending) mutation.mutate(edit); }};
+}
+
+export function CreatorSetupSummary({ controller, suggestion, onContinue }: {
+  controller: ReturnType<typeof useCreatorSetupDraft>;
+  suggestion?: AssistantCreatorSetup;
+  onContinue?: (setup: AssistantCreatorSetup) => void;
+}) {
+  const { read, edit, current, saved, pending, failed, change, save } = controller;
   return <section className="creator-section-stack" aria-label="Assistant setup">
     <h3>Assistant setup</h3>
-    <p>Review and save the information you want to use in the setup wizard. You will choose access and confirm creation separately.</p>
-    {suggestion && <button type="button" className="btn-outline" disabled={mutation.isPending} onClick={()=>change({...saved,...suggestion})}>Use Claude's suggestions</button>}
-    <fieldset disabled={read.isPending||read.isError||mutation.isPending} className="grid gap-2">
+    {suggestion && <button type="button" className="btn-outline" disabled={pending} onClick={()=>change({...saved,...suggestion})}>Use Claude's suggestions</button>}
+    <fieldset disabled={read.isPending||read.isError||pending} className="grid gap-2">
     {fields.map(([field,label])=><label className="grid gap-1" key={field}>{label}<textarea className="org-control" rows={field==="name"?1:2} value={current[field]??""} onChange={event=>change({...current,[field]:event.target.value})} maxLength={6000}/></label>)}
     <label className="grid gap-1">Stage<select className="org-control" value={current.stage??"watches"} onChange={event=>change({...current,stage:event.target.value as AssistantCreatorSetup["stage"]})}><option value="watches">Watches</option><option value="proposes">Proposes</option><option value="acts">Acts</option></select></label>
     <label className="grid gap-1">Starting point<select className="org-control" value={current.mode??"assistant"} onChange={event=>change({...current,mode:event.target.value as AssistantCreatorSetup["mode"]})}><option value="assistant">Assistant</option><option value="watcher">Watcher</option><option value="skill">New skill</option><option value="improve">Improve skill</option><option value="learnings">From learnings</option></select></label>
     </fieldset>
-    {read.isError||mutation.isError?<p role="alert">Could not save or load the setup. Your edits stay here. Check again before continuing.</p>:null}
-    <div className="flex flex-wrap gap-2"><button className="btn-outline" type="button" disabled={!edit||read.isError||read.isPending||mutation.isPending} onClick={()=>mutation.mutate(current)}>Save setup</button>{onContinue&&<button type="button" className="btn-primary" disabled={!!edit||read.isPending||read.isError||mutation.isPending} onClick={()=>onContinue(saved)}>Continue setup</button>}</div>
+    {read.isError||failed?<p role="alert">Could not save or load the setup. Your edits stay here. Check again before continuing.</p>:null}
+    {!read.isPending && !read.isError && !pending && <p role="status">{edit ? "Save your changes to enable Continue setup. Saving only updates the draft." : "Continue to choose access and confirm creation separately."}</p>}
+    <div className="flex flex-wrap gap-2"><button className="btn-outline" type="button" disabled={!edit||read.isError||read.isPending||pending} onClick={save}>Save setup</button>{onContinue&&<button type="button" className="btn-primary" disabled={!!edit||read.isPending||read.isError||pending} onClick={()=>onContinue(saved)}>Continue setup</button>}</div>
   </section>;
 }

@@ -149,3 +149,16 @@ describe("InboxPage - reminders", () => {
   });
 
 });
+
+// @covers FR-01.01
+describe("answers from before the server's restart", () => {
+  it("are marked until they are confirmed", () => {
+    wire([{ projectId: "p1", state: "ok", items: [] }]);
+    const first = renderPage();
+    expect(screen.queryByTestId("sw-refreshing")).toBeNull();
+    first.unmount();
+    wire([{ projectId: "p1", state: "ok", items: [], lastKnown: true }]);
+    renderPage();
+    expect(screen.getByTestId("sw-refreshing")).toHaveTextContent("Showing the last known values.");
+  });
+});

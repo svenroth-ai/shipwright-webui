@@ -155,17 +155,16 @@ async function readIterateSpecs(
   } catch {
     return [];
   }
-  const rows: ShipsLogDocRow[] = [];
-  for (const d of entries) {
-    // Flat files only (per the panel's Iterate tab spec) — a subdirectory
-    // like campaigns/ or a per-run folder is out of scope here.
-    if (!d.isFile() || !d.name.endsWith(".md")) continue;
-    const relPath = `${relDir}/${d.name}`;
-    const abs = verifiedAbsolute(projectRoot, realRoot, relPath);
-    if (!abs) continue;
-    const when = await mtimeIso(abs);
-    rows.push({ path: relPath, label: d.name, when });
-  }
+  // The folder is verified once: a plain file in it cannot lead elsewhere. A realpath per
+  // file cost most of this read in a project with many runs (links are not `isFile`).
+  if (!verifiedAbsolute(projectRoot, realRoot, relDir)) return [];
+  // Flat files only (per the panel's Iterate tab spec) — a subdirectory like campaigns/
+  // or a per-run folder is out of scope here.
+  const rows: ShipsLogDocRow[] = await Promise.all(
+    entries
+      .filter((d) => d.isFile() && d.name.endsWith(".md"))
+      .map(async (d) => ({ path: `${relDir}/${d.name}`, label: d.name, when: await mtimeIso(path.join(guard.absolute, d.name)) })),
+  );
   // Newest first; a row with no readable mtime sorts last rather than
   // fabricating a position it didn't earn.
   rows.sort((a, b) => {

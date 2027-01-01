@@ -109,3 +109,16 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
 .creator-capability-static { display:grid; grid-template-columns:18px minmax(0,1fr); align-items:center; gap:10px; min-height:46px; padding:9px 14px; color:var(--creator-text); font-weight:500; }
 .creator-capability-static > svg { color:var(--creator-muted); }
 .assistant-skill-capability-panel .creator-overview-group > h3 { font-weight:600; }
+
+
+.maintenance-review { min-width: 0; }
+.maintenance-finding { border-top: 1px solid var(--creator-rule); padding-block: 12px; display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.maintenance-finding-title { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.maintenance-finding-title input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--color-accent, #008f83); }
+.maintenance-finding details summary { min-height: 36px; align-content: center; cursor: pointer; }
+.maintenance-finding details ul { display: grid; gap: 10px; padding-left: 16px; }
+.maintenance-finding details li { display: grid; gap: 2px; }
+.maintenance-finding details li small { color: var(--creator-muted); }
+.maintenance-review > button { justify-self: stretch; white-space: normal; }
+
+.maintenance-other-findings > summary { min-height: 44px; align-content: center; cursor: pointer; }

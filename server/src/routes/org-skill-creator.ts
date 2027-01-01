@@ -24,9 +24,9 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
   const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
 
   const args = ["skill", "creator"];
-  const invoke = (creator: object, requireWorkspace = false, timeoutMs = 60_000, draftId?: string) =>
+  const invoke = (creator: object, requireWorkspace = false, timeoutMs = 60_000, draftId?: string, maintenance = false) =>
     run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, requiredCommandUsage: "skill creator --stdin",
-      ...(requireWorkspace ? { requiredCreatorWorkspaceVersion: 1 } : {}), ...(draftId ? {requiredCreatorDraftsVersion:1} : {}), timeoutMs, input: { creator:{...creator,...(draftId ? {draftId} : {})} } });
+      ...(requireWorkspace ? { requiredCreatorWorkspaceVersion: 1 } : {}), ...(draftId ? {requiredCreatorDraftsVersion:1} : {}), ...(maintenance ? {requiredCreatorMaintenanceVersion:1} : {}), timeoutMs, input: { creator:{...creator,...(draftId ? {draftId} : {})} } });
   type Draft = CreatorState & { ready: boolean; workspace?: NonNullable<ReturnType<typeof creatorWorkspace>> };
   const projected = (raw: unknown): Draft | null => {
     const value = view(raw, { action: "read" });
@@ -55,22 +55,22 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
       const rt = creatorChatRuntime();
       if (!rt || !await chatOriginAllows(c)) return c.json({ error: "skill_creator_unavailable" }, 503);
       const raw: unknown = await c.req.json().catch(() => null);
-      if (!record(raw) || !rev(raw.revision) || Object.keys(raw).some(k => !["revision", "base", "source", "resume", "reference", "librarySkill", "draftId", "assistantSetup"].includes(k)) ||
+      if (!record(raw) || !rev(raw.revision) || Object.keys(raw).some(k => !["revision", "base", "source", "resume", "reference", "librarySkill", "draftId", "assistantSetup", "maintenance"].includes(k)) ||
           (raw.resume !== undefined && raw.resume !== true)) return c.json({ error: "invalid_creator" }, 400);
       const { resume, draftId, assistantSetup, ...selection } = raw;
       if (draftId !== undefined && (typeof draftId !== "string" || !UUID.test(draftId))) return c.json({error:"invalid_creator"},400);
       if (assistantSetup !== undefined && (assistantSetup !== true || !draftId)) return c.json({error:"invalid_creator"},400);
       const slot = slotFor(draftId);
       if (!slot) return c.json({error:"creator_busy"},429);
-      const invokeDraft = (request:object, workspace=true) => invoke(request,workspace,60_000,slot.draftId);
+      const invokeDraft = (request:object, workspace=true) => invoke(request,workspace,60_000,slot.draftId,raw.maintenance === true);
       const request = parse({ action: "workspace", ...selection });
       if (!request || request.action !== "workspace") return c.json({ error: "invalid_creator" }, 400);
       if (slot.busy) {
         const id = openId(slot);
         // Reattaching to the same bound session while a send or review is in progress starts nothing.
         if ((slot.reviewing || slot.sending) && id && slot.active?.workspace && slot.active.revision === request.revision &&
-            slot.active.source?.assistantId === request.source?.assistantId &&
-            (resume || sameSelection(slot.active, { base: request.base, source: request.source })) &&
+            slot.active.source?.assistantId === request.source?.assistantId && !!slot.active.maintenance === !!request.maintenance &&
+            (resume || sameSelection(slot.active, { base: request.base, source: request.source, maintenance:request.maintenance })) &&
             !upgradeRefusal(rt.deps, id))
           return c.json({ id, draft: { ...slot.active, reviewing:slot.reviewing } }, 200, { "Cache-Control": "no-store" });
         return c.json({ error: "creator_busy" }, 429);
@@ -79,11 +79,11 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
       try {
         const outcome = await invokeDraft({ action: "read" }, true);
         let draft = outcome.kind === "ok" ? projected(outcome.reply.creator) : null;
-        if (!draft) return c.json({ error: "skill_creator_unavailable" }, 503);
+        if (!draft) return c.json({ error: raw.maintenance ? "creator_maintenance_unsupported" : "skill_creator_unavailable" }, 503);
         if (draft.revision !== request.revision) return c.json({ error: "creator_changed" }, 409);
         const exists = !!(draft.workspace || draft.messages.length || draft.folder || draft.base || draft.source);
-        if (exists && (draft.source?.assistantId !== request.source?.assistantId ||
-            (!resume && !sameSelection(draft, { base: request.base, source: request.source }))))
+        if (exists && (!!draft.maintenance !== !!request.maintenance || draft.source?.assistantId !== request.source?.assistantId ||
+            (!resume && !sameSelection(draft, { base: request.base, source: request.source, maintenance:request.maintenance }))))
           return c.json({ error: "creator_changed" }, 409);
         if (draft.folder) return c.json({ error: "creator_changed" }, 409);
         const preparedRequest = exists ? { action: "workspace" as const, revision: request.revision } : request;
@@ -153,7 +153,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
       const task = rt?.tasks.get(id);
       const slot = slotForTask(id);
       if (!task || !slot || !rt || upgradeRefusal(rt.deps, id) || !await chatOriginAllows(c)) return c.json({ error: "task_not_found" }, 404);
-      return c.json({ summary: creatorSummary(creatorSummaryFile(task.cwd)) ?? null, revision: slot?.active?.revision, reviewing:slot?.reviewing ?? false }, 200, { "Cache-Control": "no-store" });
+      return c.json({ summary: creatorSummary(creatorSummaryFile(task.cwd, slot.active?.maintenance ? 256 * 1024 : 32768)) ?? null, revision: slot?.active?.revision, reviewing:slot?.reviewing ?? false }, 200, { "Cache-Control": "no-store" });
     });
   }
   app.post("/api/org/skill-creator", guard, async c => {
@@ -178,7 +178,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
     try {
       const rt = creatorChatRuntime();
       const id = openId(slot);
-      if ((request.action === "import" || request.action === "attach") && (!id || !slot.active?.workspace || slot.active.workspace.id !== request.workspaceId || !rt?.tasks.get(id)))
+      if ((request.action === "import" || request.action === "attach" || request.action === "maintenance-select") && (!id || !slot.active?.workspace || slot.active.workspace.id !== request.workspaceId || !rt?.tasks.get(id)))
         return c.json({ error: "creator_changed" }, 409);
       if (request.action === "discard" && id && rt) {
         rt.manager.endTask(id, "task_closed");
@@ -186,8 +186,8 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
         while (rt.manager.isLive(id) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
         if (rt.manager.isLive(id)) return c.json({ error: "creator_busy" }, 429);
       }
-      const outcome = await invoke(request, request.action === "import" || request.action === "attach", request.action === "import" ? 405_000 :
-        request.action === "reference" ? 150_000 : ["activate", "restore", "previous"].includes(request.action) ? 255_000 : 60_000, slot.draftId);
+      const outcome = await invoke(request, request.action === "import" || request.action === "attach" || request.action === "maintenance-select", request.action === "import" ? 405_000 :
+        request.action === "reference" ? 150_000 : ["activate", "restore", "previous"].includes(request.action) ? 255_000 : 60_000, slot.draftId, request.action === "maintenance-select" || !!slot.active?.maintenance);
       if (outcome.kind === "transport_failed" && outcome.code === "command_unsupported") return c.json({ error: "skill_creator_unavailable" }, 503);
       const result = answerCliOutcome(c, outcome, args, reply => view(reply.creator, request),
         { checkId: false, write: !readOnly, tag: "org-skill-creator", privateInput: true });

@@ -13,7 +13,7 @@ export function useExternalInbox() {
   return useQuery<InboxItem[]>({
     queryKey: KEY,
     queryFn: listInbox,
-    refetchInterval: 3_000,
+    refetchInterval: (query) => (query.state.data?.some((i) => "notice" in i && i.notice === "loading") ? 1_000 : 3_000),
     refetchIntervalInBackground: false,
   });
 }

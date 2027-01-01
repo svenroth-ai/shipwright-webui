@@ -8,7 +8,7 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { mkdir, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { writeTextAtomic } from "./atomic-text-write.js";
@@ -27,6 +27,12 @@ export interface SwKeptStore {
 const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 32);
 const warn = (what: string, err: unknown) =>
   console.warn(`Shipwright 2.0 result not ${what}: ${err instanceof Error ? err.message : String(err)}`);
+
+const OWNER_ONLY = {
+  writeFile: (file: string, data: string) => writeFile(file, data, { mode: 0o600 }),
+  rename,
+  unlink,
+};
 
 export function createSwKeptStore(dir?: string): SwKeptStore {
   const root = () => dir ?? path.join(centralDataRoot(), "sw-kept");
@@ -47,8 +53,9 @@ export function createSwKeptStore(dir?: string): SwKeptStore {
     },
     async save(projectPath, args, output, readAt) {
       try {
-        await mkdir(folderFor(projectPath), { recursive: true });
-        await writeTextAtomic(fileFor(projectPath, args), JSON.stringify({ projectPath, args, readAt, output }));
+        // Owner only, as the run folders: a change's read holds the words of its question.
+        await mkdir(folderFor(projectPath), { recursive: true, mode: 0o700 });
+        await writeTextAtomic(fileFor(projectPath, args), JSON.stringify({ projectPath, args, readAt, output }), OWNER_ONLY);
       } catch (err) {
         warn("kept", err);
       }

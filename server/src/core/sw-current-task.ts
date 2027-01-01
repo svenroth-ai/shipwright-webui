@@ -14,6 +14,7 @@ export type SwPageTask = SwTaskCard & { swResume?: boolean; swStop?: boolean; sw
 export function swCurrentTask(
   bound: { project: ExternalRouteProjectView; task: SwTaskCard },
   { change, error }: SwChangeSnapshot,
+  dataDir?: string,
 ): SwPageTask {
   // The project is not read yet: its waiting card stays until it is.
   if ((bound.task as SwPageTask).swPending) return bound.task;
@@ -21,7 +22,7 @@ export function swCurrentTask(
   try {
     const status = checkSwStatus({ schema_version: SW_STATUS_SCHEMA_VERSION, changes: [change] });
     const project = { ...bound.project, path: bound.project.path ?? "" };
-    const card = swTaskCards(project, { status, error: null }).find((c) => c.taskId === bound.task.taskId);
+    const card = swTaskCards(project, { status, error: null }, undefined, dataDir).find((c) => c.taskId === bound.task.taskId);
     if (!card) return bound.task;
     const swStop = change.run_active === true && change.next_step !== "stop" && change.delivery?.status !== "delivered";
     return { ...card, swResume: change.run_active === false && swWhyNotResumable(change) === null, swStop };

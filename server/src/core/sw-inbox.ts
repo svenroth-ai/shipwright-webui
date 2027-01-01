@@ -7,8 +7,11 @@
  */
 import { createHash } from "node:crypto";
 
+import { getConfig } from "../config.js";
+import { swRunFolder } from "./sw-last-run.js";
+import { swIsResuming, swLateChangeNote, swLateIds } from "./sw-late-failures.js";
 import { isSwProject, readSwSnapshot, type SwProject } from "./sw-board.js";
-import type { SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
+import type { SwChange, SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
 
 /** What the operator may do with an entry: only what `sw` can record, with the values that were shown. */
 export type SwInboxAction =
@@ -74,6 +77,7 @@ export function swStopResume(card: Record<string, unknown>): Extract<SwInboxActi
 
 /** The row of a stopped change. `decision` answers it with a decision; every other kind says why it waits. */
 function stopEntry(projectId: string, changeId: string, card: Record<string, unknown>): SwInboxEntry | null {
+  if (swIsResuming(projectId, changeId)) return null;
   const question = text(card.question) ?? `${changeId}: stopped`;
   const decision = obj(card.decision);
   const answered = card.answer_kind === "decision" && decision !== null;
@@ -90,10 +94,16 @@ function stopEntry(projectId: string, changeId: string, card: Record<string, unk
   const stop = !answered ? "other" : decision.type === "product" ? "product" : "decision";
   const asks = swStopDecision(card);
   const action: SwInboxAction | null = asks ? { type: "answer", decisionId: asks.id, question: asks.question } : swStopResume(card);
-  return { ...entry(projectId, `stop:${changeId}`, changeId, question, body), stop, ...(action ? { action } : {}) };
+  const row = entry(projectId, `stop:${changeId}`, changeId, question, body);
+  return { ...row, stop, ...(action ? { action } : {}) };
 }
 
-export function swProjectQuestions(projectId: string, snapshot: SwSnapshot): SwInboxEntry[] {
+/** `late`: what failed after an early answer, per change; it goes into the change's entry, else into one of its own. */
+export function swProjectQuestions(
+  projectId: string,
+  snapshot: SwSnapshot,
+  late: (change: SwChange) => string | null = () => null,
+): SwInboxEntry[] {
   const out: SwInboxEntry[] = [];
   if (snapshot.error) {
     const title = "Shipwright 2.0 status cannot be read";
@@ -103,11 +113,22 @@ export function swProjectQuestions(projectId: string, snapshot: SwSnapshot): SwI
     out.push({ ...entry(projectId, "status", "status", title, title), notice: "loading" });
   }
   for (const change of snapshot.status?.changes ?? []) {
+    const first = out.length;
+    const note = late(change);
+    const addNote = () => {
+      if (!note) return;
+      const row = out[first];
+      if (row) out[first] = { ...row, text: blocks([row.text, note]) };
+      else out.push({ ...entry(projectId, `failed:${change.id}`, change.id, change.id, note), notice: "error" });
+    };
     const asked = obj((change as { question?: unknown }).question);
     const stopped = asked && stopEntry(projectId, change.id, asked);
     if (stopped) out.push(stopped);
     const card = obj((change as { confirmation?: unknown }).confirmation);
-    if (!card) continue;
+    if (!card) {
+      addNote();
+      continue;
+    }
     const question = text(card.question);
     const answer = text(card.answer);
     const body = blocks([
@@ -119,6 +140,7 @@ export function swProjectQuestions(projectId: string, snapshot: SwSnapshot): SwI
     const action = swConfirmAction(card);
     const row = entry(projectId, `change:${change.id}`, change.id, question ?? `${change.id}: confirmation needed`, body);
     out.push(action ? { ...row, action } : row);
+    addNote();
   }
   const findings = snapshot.status?.open_findings;
   for (const value of Array.isArray(findings) ? findings : []) {
@@ -141,15 +163,20 @@ export function swProjectQuestions(projectId: string, snapshot: SwSnapshot): SwI
 interface Deps {
   getKnownProjectIds?: () => Iterable<string>;
   getProjectById?: (id: string) => object | undefined;
+  dataDir?: string;
 }
 
 /** The questions of every 2.0 project; one unreadable project never fails the others. */
-export function swInboxEntries(deps: Deps, reader: SwStatusReader): SwInboxEntry[] {
+/** `open`: the Inbox page is showing, so the status is read as often as for the board. */
+export function swInboxEntries(deps: Deps, reader: SwStatusReader, open = false): SwInboxEntry[] {
+  const dataDir = deps.dataDir ?? getConfig().registryDir;
   return [...(deps.getKnownProjectIds?.() ?? [])].flatMap((id) => {
     const project = deps.getProjectById?.(id) as SwProject | undefined;
     if (!project || !isSwProject(project)) return [];
     try {
-      return swProjectQuestions(id, readSwSnapshot(project, reader));
+      const late = swLateIds(dataDir, "sw-runs", id);
+      return swProjectQuestions(id, readSwSnapshot(project, reader, undefined, open), (change) =>
+        late.has(change.id) ? swLateChangeNote(swRunFolder(dataDir, id, change.id), change) : null);
     } catch {
       return [];
     }

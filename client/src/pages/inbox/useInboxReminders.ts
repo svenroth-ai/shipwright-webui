@@ -22,6 +22,8 @@ export interface InboxReminders {
   entries: ReminderEntry[];
   problems: ReminderProblems;
   isLoading: boolean;
+  /** Some answer is from before the server's restart. */
+  lastKnown: boolean;
   refetch: () => void;
 }
 
@@ -31,7 +33,8 @@ export function useInboxReminders(): InboxReminders {
   const projects = q.data?.projects;
   const entries = useMemo(() => (projects ?? []).flatMap(entriesForProject), [projects]);
   const problems = useMemo(() => reminderProblems(projects, q.isError), [projects, q.isError]);
-  return { entries, problems, isLoading: q.isLoading, refetch: () => void recheck() };
+  const lastKnown = (projects ?? []).some((p) => p.lastKnown);
+  return { entries, problems, isLoading: q.isLoading, lastKnown, refetch: () => void recheck() };
 }
 
 /** Put each entry into its project's group (creating the group when the project has no session entries). */

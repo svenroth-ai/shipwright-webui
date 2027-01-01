@@ -1,0 +1,1 @@
+- The chat of a Shipwright 2.0 change is the chat of its author session, with the message field and pictures: what you send is handed to the change and shows as waiting until a step takes it. The prompts Shipwright writes for its steps are not shown as your messages. Only with `SHIPWRIGHT_SW_TURN_RUNNER=1`.

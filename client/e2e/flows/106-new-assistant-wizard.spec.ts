@@ -147,6 +147,20 @@ test.describe("New-assistant wizard", () => {
     await expect(saveSetup).toBeInViewport({ratio:1});
     await expect(saveSetup).toBeEnabled();
     await page.screenshot({path:info.outputPath("creator-summary-actions-390.png")});
+    await page.setViewportSize({width:1440,height:900});
+    const desktopOverview=page.getByRole("complementary",{name:"Skill overview"});
+    await expect(desktopOverview.getByLabel("Requested access")).toHaveValue("C:/Synthetic/design-reference");
+    await expect(desktopOverview.getByRole("button",{name:"Save setup"})).toBeEnabled();
+    await expect(desktopOverview.getByRole("button",{name:"Continue setup"})).toBeDisabled();
+    await desktopOverview.getByRole("button",{name:"Save setup"}).scrollIntoViewIfNeeded();
+    await page.screenshot({path:info.outputPath("creator-summary-resized-1440.png"),animations:"disabled"});
+    await page.setViewportSize({width:390,height:844});
+    await expect(overview).toBeVisible();
+    await expect(overview.getByLabel("Requested access")).toHaveValue("C:/Synthetic/design-reference");
+    await expect(overview.getByRole("button",{name:"Save setup"})).toBeEnabled();
+    await expect(overview.getByRole("button",{name:"Continue setup"})).toBeDisabled();
+    await overview.getByLabel("Requested access").scrollIntoViewIfNeeded();
+    await page.screenshot({path:info.outputPath("creator-summary-resized-390.png"),animations:"disabled"});
     await page.keyboard.press("Escape");
     await page.setViewportSize({width:390,height:844});
     await page.locator(".creator-head").getByRole("button",{name:"Back",exact:true}).click();
@@ -174,6 +188,59 @@ test.describe("New-assistant wizard", () => {
     await expect(creator.getByRole("link",{name:"Saved synthetic setup"})).toHaveCount(0);
     await expect(creator.getByRole("button",{name:"New conversation"})).toBeVisible();
     expect(actions.every(action=>["listDrafts","read","setupRead"].includes(action))).toBe(true);
+  });
+
+  // @covers FR-01.73
+  test("saved skill waits for dirty setup across resize and a failed setup save", async ({page},info) => {
+    await page.setViewportSize({width:390,height:844});
+    const draftId="12345678-1234-4123-8123-123456789abc";
+    const setup={draftId,setupRevision:1,setup:{name:"Original synthetic assistant"}};
+    const plan={name:"synthetic-check",intent:"Check a brief.",capabilities:["Review a brief"],scenarios:["Review a synthetic brief."],instructions:"Check the brief.",boundaries:["Do not publish."]};
+    const saved={revision:3,messages:[],ready:false,costUsd:null,plan,folder:"C:/Synthetic/Skills/synthetic-check"};
+    let attempts=0;
+    let release!:()=>void;
+    const delayed=new Promise<void>(resolve=>{release=resolve;});
+    await page.route("**/api/org/skill-creator",async route=>{
+      const request=route.request().postDataJSON();
+      if(request.action==="setupRead")return route.fulfill({json:setup});
+      if(request.action==="setupSave"){
+        expect(request.draftId).toBe(draftId);
+        expect(request.setupRevision).toBe(1);
+        if(++attempts===1){await delayed;return route.fulfill({status:409,json:{error:"conflict"}});}
+        return route.fulfill({json:{draftId,setupRevision:2,setup:request.setup}});
+      }
+      return route.fulfill({json:saved});
+    });
+    await page.goto("/org/new-lead?draft="+draftId);
+    const sheet=page.getByTestId("creator-overview-sheet");
+    const proceed=page.getByRole("button",{name:"Continue to skill check"});
+    await expect(proceed).toBeEnabled();
+    await sheet.getByLabel("Assistant name").fill("Edited synthetic assistant");
+    await expect(proceed).toBeDisabled();
+    await expect(page.getByText("Save setup above before continuing to the skill check.")).toBeVisible();
+    await page.screenshot({path:info.outputPath("saved-skill-dirty-390.png"),animations:"disabled"});
+    await page.setViewportSize({width:1440,height:900});
+    const desktop=page.locator("aside.creator-overview");
+    await expect(desktop.getByLabel("Assistant name")).toHaveValue("Edited synthetic assistant");
+    await expect(proceed).toBeDisabled();
+    await page.screenshot({path:info.outputPath("saved-skill-dirty-1440.png"),animations:"disabled"});
+    await desktop.getByRole("button",{name:"Save setup"}).click();
+    try {
+      await expect(page.getByText("Wait for the setup draft to finish saving.")).toBeVisible();
+      await page.setViewportSize({width:390,height:844});
+      await expect(sheet).toBeVisible();
+      await expect(proceed).toBeDisabled();
+      release();
+      await expect(page.getByText(/Could not save or load the setup/)).toBeVisible();
+      await expect(sheet.getByLabel("Assistant name")).toHaveValue("Edited synthetic assistant");
+      await expect(proceed).toBeDisabled();
+      await sheet.getByRole("button",{name:"Save setup"}).click();
+      await expect(proceed).toBeEnabled();
+      expect(attempts).toBe(2);
+      await page.screenshot({path:info.outputPath("saved-skill-clean-390.png"),animations:"disabled"});
+      await proceed.click();
+      await expect(page.getByTestId("assistant-wizard-step-check")).toBeVisible();
+    } finally {release();}
   });
 
   // @covers FR-01.73

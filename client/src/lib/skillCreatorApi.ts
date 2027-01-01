@@ -12,11 +12,17 @@ export type CreatorLearningRef = { line: number; hash: string };
 export type CreatorLearningSource = { assistantId: string; learnings: CreatorLearningRef[] };
 export type CreatorLibrarySkill = { name: string; references: string[] };
 export type CreatorPendingAction = { kind: "research"; topic: string; revision: number } | { kind: "build"; revision: number };
-export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[]; setup?: AssistantCreatorSetup };
+export type MaintenanceSource = {id:string;label:string;kind:"skill"|"approved"|"archived"|"shared"|"pending"|"rejected"|"unconfirmed"|"superseded";excerpt:string};
+export type MaintenanceFinding = {id:string;kind:string;title:string;recommendation:string;sources:string[];authority:string[];unresolved:boolean};
+export type MaintenanceReview = {reviewed:string[];findings:MaintenanceFinding[]};
+export type MaintenanceState = {sources:MaintenanceSource[];incomplete:boolean;stale?:true;digest:string;choice?:{token:string;revision:number;review:MaintenanceReview;selected:string[]}};
+export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[]; setup?: AssistantCreatorSetup; maintenance?: MaintenanceReview };
 export interface AssistantCreatorSetup {title?:string;name?:string;id?:string;purpose?:string;context?:string;permissions?:string;observation?:string;outputName?:string;approver?:string;reportsTo?:string;skill?:string;stage?:"watches"|"proposes"|"acts";mode?:"assistant"|"watcher"|"skill"|"improve"|"learnings";contextId?:string;contextRevision?:number;wizard?:Record<string,unknown> }
 export type SkillDraft = {
   workspace?: { id: string; directory: string; draft: "draft.json" };
   reviewing?: boolean;
+  maintenance?: MaintenanceState;
+  maintenanceArtifact?: {token:string;changes:string[];remaps:{finding:string;lines:number[];capability:number;scenario:number;treatment:string}[]};
   summary?: CreatorSummary; pendingAction?: CreatorPendingAction; librarySkill?: CreatorLibrarySkill;
   dependencies?: string[]; before?: string; preview?: string; reference?: string; referenceText?: string;
   candidate?: string; restartRequired?: boolean; outcome?:"failed" | "declined" | "clarifying";
@@ -32,6 +38,7 @@ type DraftAction = { action: "read" } | { action: "discard" | "save"; revision: 
   { action: "turn"; revision: number; message: string; researchTopic?: string; reference?: string; base?: string; source?: CreatorLearningSource } |
   { action: "activate" | "restore"; revision: number; assistantRevision: number } |
   { action: "import"; revision: number; workspaceId: string } |
+  { action: "maintenance-select"; revision:number; workspaceId:string; review:MaintenanceReview; selected:string[] } |
   { action: "attach"; revision: number; workspaceId: string; reference: string } |
   { action: "attach"; revision: number; workspaceId: string; librarySkill: CreatorLibrarySkill };
 
@@ -86,7 +93,7 @@ export async function creatorActivity(revision:number) {
     grouping:"Grouping learnings", chatting:"Talking with Claude" } as Record<string,string>)[activity] ?? null;
 }
 
-export async function openCreatorChat(request: { revision: number; base?: string; source?: CreatorLearningSource; resume?: true; draftId?:string; assistantSetup?:true }): Promise<{ id: string; draft?: SkillDraft }> {
+export async function openCreatorChat(request: { revision: number; base?: string; source?: CreatorLearningSource; resume?: true; draftId?:string; assistantSetup?:true; maintenance?:true }): Promise<{ id: string; draft?: SkillDraft }> {
   const response = await fetch(ORG_API + "/skill-creator/chat", {
     method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
   });
@@ -115,8 +122,8 @@ export async function creatorWorkspaceSummary(id: string): Promise<{ summary: Cr
   return value;
 }
 
-export type SkillCreatorEntryMode = "improve" | "learnings";
-export interface AssistantCreatorDraft {draftId:string|null;revision:number;setupRevision:number;title:string;workspaceId?:string;sourceAssistantId?:string;learningCount?:number;savedSkill?:string}
+export type SkillCreatorEntryMode = "improve" | "learnings" | "maintenance";
+export interface AssistantCreatorDraft {draftId:string|null;revision:number;setupRevision:number;title:string;workspaceId?:string;sourceAssistantId?:string;learningCount?:number;savedSkill?:string;maintenance?:true}
 async function setupRequest<T>(request:object):Promise<T> {
   const response=await fetch(ORG_API+"/skill-creator",{method:"POST",cache:"no-store",headers:{"content-type":"application/json"},body:JSON.stringify(request)});
   if(!response.ok) throw await decodeApiError(response);
@@ -129,7 +136,7 @@ export function creatorDraftLabel(draft:AssistantCreatorDraft,assistantName?:str
   if (!draft.sourceAssistantId) return draft.title || "Saved creator conversation";
   const count=draft.learningCount??0;
   const title=draft.title===draft.sourceAssistantId ? assistantName || "Saved draft" : draft.title;
-  return count===0 ? "Resume improvement · "+title : "Resume skill · "+count+" learning"+(count===1?"":"s")+" · "+title;
+  return draft.maintenance ? "Resume skill review · "+title : count===0 ? "Resume improvement · "+title : "Resume skill · "+count+" learning"+(count===1?"":"s")+" · "+title;
 }
 export const listCreatorDrafts = ()=>setupRequest<{drafts:AssistantCreatorDraft[];sourceDrafts?:true}>({action:"listDrafts"});
 export const readCreatorSetup = (draftId:string)=>setupRequest<{draftId:string;setupRevision:number;setup:AssistantCreatorSetup|null}>({action:"setupRead",draftId});

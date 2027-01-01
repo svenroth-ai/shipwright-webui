@@ -12,7 +12,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { Socket } from "node:net";
 import type { PtyHandleApi, PtySpawnFn } from "../terminal/pty-manager.js";
 import { isClaudeProgram } from "../terminal/shell-kind.js";
-import { buildSpawnEnv } from "../terminal/spawn-env.js";
+import { buildTerminalEnv } from "../terminal/spawn-env.js";
 import {
   HOST_PROTOCOL_VERSION,
   LineSplitter,
@@ -286,7 +286,7 @@ export function createHostSpawnFn(link: HostLink): PtySpawnFn {
     const id = randomUUID();
     const proxy = link.register(id);
     const env: Record<string, string> = {};
-    for (const [k, v] of Object.entries(buildSpawnEnv(process.env as Record<string, string | undefined>, opts.env))) {
+    for (const [k, v] of Object.entries(buildTerminalEnv(process.env as Record<string, string | undefined>, opts.env))) {
       if (v !== undefined) env[k] = v;
     }
     const cols = opts.cols ?? 120;

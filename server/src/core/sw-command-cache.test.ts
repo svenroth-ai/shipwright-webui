@@ -32,7 +32,8 @@ function held() {
 describe("2.0 documents kept across restarts", () => {
   let dir: string;
   beforeEach(() => (dir = mkdtempSync(path.join(tmpdir(), "sw-docs-"))));
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  // A read's write behind the answer can still land while the folder goes (ENOTEMPTY).
+  afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
   const server = (spawn: unknown, now?: () => number) =>
     createSwDocuments({ spawn: spawn as never, hasEntry: () => true, now, store: createSwKeptStore(dir) });

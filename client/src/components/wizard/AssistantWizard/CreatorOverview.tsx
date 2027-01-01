@@ -89,7 +89,7 @@ export function SkillReview({ draft }: { draft: SkillDraft }) {
   const { plan, audit, before, preview, dependencies, reference, referenceText } = draft;
   if (!plan && !before && !preview && !dependencies?.length && !reference) return null;
   return <OverviewGroup title="Review">
-    {audit && <OverviewRow icon={CircleCheck} title="Prompt review" detail="Complete">
+    {audit && <OverviewRow icon={CircleCheck} title="Prompt review" detail={draft.maintenance && draft.outcome === "failed" ? "Action needed" : "Complete"}>
       <p>Claude’s review findings. You can ask for revisions in the chat.</p><pre>{audit}</pre>
     </OverviewRow>}
     {plan && <OverviewRow icon={FileText} title="Skill instructions"><pre>{plan.instructions}</pre></OverviewRow>}

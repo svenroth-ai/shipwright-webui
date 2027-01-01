@@ -70,6 +70,8 @@ export interface InboxRouterDeps extends Pick<SwAnswerRouterDeps, "operatorGuard
   swReader?: SwAnswerRouterDeps["swReader"]; // test seam; default: the shared 2.0 status reader
   /** Production only: read every open transcript after server start, so the first open does not wait. */
   primeOnStart?: boolean;
+  /** Where the found session files are kept between restarts. */
+  locationsFile?: string;
 }
 
 export function createInboxRouter(deps: InboxRouterDeps): Hono {
@@ -78,7 +80,7 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
 
   const swAnswers = createSwAnswerRouter(deps); // the answers of 2.0 questions
 
-  const primed = deps.primeOnStart ? primeSlowReads({ store, watcher }) : null;
+  const primed = deps.primeOnStart ? primeSlowReads({ store, watcher, locationsFile: deps.locationsFile }) : null;
 
   app.get("/api/external/inbox", async (c) => {
     await primed; // a request during the start-up read waits for it instead of reading twice
@@ -101,7 +103,8 @@ export function createInboxRouter(deps: InboxRouterDeps): Hono {
     const listed = new Set(entries.map((e) => e.taskId));
     if (assistantNotices) entries.push(...assistantNotices().filter((n) => !(n.kind === "assistant_session" && n.noticeKind === "waiting" && listed.has(n.taskId))));
     if (storeDirty) await store.persist();
-    const swRows = swInboxEntries(deps, deps.swReader ?? getSharedSwStatusReader());
+    // `x-shipwright-inbox: open`: the Inbox itself is showing, not only the count every page asks for.
+    const swRows = swInboxEntries(deps, deps.swReader ?? getSharedSwStatusReader(), c.req.header("x-shipwright-inbox") === "open");
     swAnswers.observe(swRows);
     return c.json({ items: [...entries, ...swRows] });
   });

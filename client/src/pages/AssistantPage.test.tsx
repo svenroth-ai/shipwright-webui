@@ -137,7 +137,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     expect(screen.getByTestId("assistant-job")).not.toBeVisible();
     fireEvent.click(screen.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}));
     expect(screen.getByText("Watch for accessible form labels.")).toBeVisible();
-    fireEvent.click(screen.getByText("Create skill from learnings", {exact:true}));
+    fireEvent.click(screen.getByText("Rules and sources", {exact:true}));
     expect(screen.getByTestId("assistant-learned")).toBeVisible();
     expect(screen.getByTestId("assistant-doing-now")).not.toBeVisible();
     fireEvent.click(screen.getByRole("radio",{name:"Settings"}));
@@ -161,6 +161,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     fireEvent.click(within(summary).getByText("1 confirmed learning"));
     expect(screen.getByTestId("assistant-confirmed-learning-summary")).toBeVisible();
     expect(document.querySelector(".assistant-confirmed-detail")).toHaveAttribute("open");
+    expect(screen.getByText("1 confirmed · Improve your skill")).toBeInTheDocument();
   });
 
   // @covers FR-01.71

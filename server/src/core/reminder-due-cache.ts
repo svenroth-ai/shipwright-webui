@@ -11,6 +11,8 @@
  *   - in the foreground (the caller waits), when there is none, the UTC day it
  *     was read on is over (the due list changes by the day), or `invalidate`
  *     dropped it after a WebUI write (reminder or triage).
+ * After a restart the last good answer of the earlier server is served, marked,
+ * while the CLI is asked behind it.
  * Keys are project paths: an answer can never belong to another project.
  */
 
@@ -19,6 +21,7 @@ import path from "node:path";
 
 import type { ReminderDueResult } from "./reminder-cli-runner.js";
 import type { runTriageCli } from "./triage-cli-runner.js";
+import type { ReminderDueKept } from "./reminder-due-kept.js";
 import { resolveMainCheckout } from "./reminder-main-root.js";
 
 export const MAX_AGE_MS = 60_000;
@@ -84,6 +87,7 @@ interface Entry {
 
 export interface ReminderDueCacheDeps {
   read: (projectPath: string) => Promise<ReminderDueResult>;
+  kept?: ReminderDueKept;
   sourceStamp?: (projectPath: string, storeKey: string | null) => Promise<string>;
   storeStamp?: (projectPath: string, storeKey: string) => Promise<string>;
   now?: () => number;
@@ -117,6 +121,8 @@ export function createReminderDueCache(deps: ReminderDueCacheDeps) {
   const inflight = new Map<string, Promise<ReminderDueResult>>();
   /** Bumped by every write: a read that started before it is never stored. */
   let epoch = 0;
+  /** Dropped by a write: their next read waits, and the kept answer is not for them. */
+  const dropped = new Set<string>();
 
   const storeKeyOf = (e: Entry | undefined): string | null =>
     e?.result.kind === "ok" ? (e.result.storeKey ?? null) : null;
@@ -139,7 +145,10 @@ export function createReminderDueCache(deps: ReminderDueCacheDeps) {
       const storeKey = result.kind === "ok" ? (result.storeKey ?? null) : null;
       // The first answer names the store file: add only its folder, so the stamp of the others stays the earlier one.
       const stamp = !known && storeKey ? joinStamps(before, await storeStamp(projectPath, storeKey)) : before;
-      if (startedAt === epoch) entries.set(projectPath, { result, readAt: now(), day, stamp });
+      if (startedAt === epoch) {
+        entries.set(projectPath, { result, readAt: now(), day, stamp });
+        if (result.kind === "ok") void deps.kept?.save(projectPath, result, day);
+      }
       return result;
     })();
     const run: Promise<ReminderDueResult> = fetched.finally(() => {
@@ -165,9 +174,20 @@ export function createReminderDueCache(deps: ReminderDueCacheDeps) {
     };
     const store = comparableKeyOf(entries.get(projectPath));
     for (const [p, e] of entries) {
-      if (p === projectPath || !store || comparableKeyOf(e) === store) entries.delete(p);
+      if (p === projectPath || !store || comparableKeyOf(e) === store) {
+        entries.delete(p);
+        dropped.add(p);
+      }
     }
+    dropped.add(projectPath);
     inflight.clear(); // a run from before the write must not be joined
+    // Nor may what an earlier server read come back: this project's, and whatever reads the same store.
+    const keptKey = deps.kept?.storeKey(projectPath);
+    const written = store ?? (keptKey ? comparableStoreKey(keptKey) : null);
+    const main = resolveMainCheckout(projectPath);
+    deps.kept?.clear(
+      (p, key) => p === projectPath || resolveMainCheckout(p) === main || (written !== null && key !== null && comparableStoreKey(key) === written),
+    );
   };
   invalidators.add(invalidate);
 
@@ -175,6 +195,11 @@ export function createReminderDueCache(deps: ReminderDueCacheDeps) {
     /** `fresh`: the operator asked to check again, so a kept failure is not an answer. */
     async read(projectPath: string, fresh = false): Promise<ReminderDueResult> {
       const e = entries.get(projectPath);
+      const last = !e && !fresh && !dropped.has(projectPath) ? deps.kept?.load(projectPath, today()) : null;
+      if (last) {
+        refresh(projectPath);
+        return { ...last, lastKnown: true };
+      }
       if (!e || e.day !== today() || (fresh && e.result.kind !== "ok")) return load(projectPath);
       const age = now() - e.readAt;
       const retry = e.result.kind !== "ok" && age >= MIN_REFRESH_GAP_MS;

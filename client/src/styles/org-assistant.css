@@ -413,6 +413,8 @@ html[data-width="compact"] .assistant-page .studio-priority h2 { overflow-wrap:a
 
 .assistant-page .studio-panel .studio-overview-grid .org-panel-h h2 { font-weight:650; }
 .assistant-page .studio-learning .assistant-confirmed-detail > summary { list-style:none; cursor:pointer; border-top:0; }
+.assistant-confirmed-detail[open] > summary .assistant-skill-hint { display:none; }
+.assistant-confirmed-detail[open] > summary .assistant-row-chevron { transform:rotate(90deg); }
 .assistant-page .studio-learning .assistant-confirmed-detail > summary::-webkit-details-marker { display:none; }
 .assistant-page .studio-learning .assistant-confirmed-detail > .org-panel { border:0; box-shadow:none; background:#fff; padding:4px 0 12px; }
 .assistant-page .studio-learning .assistant-confirmed-detail > .org-panel .org-panel-h { justify-content:flex-start; }

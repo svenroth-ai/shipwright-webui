@@ -92,7 +92,11 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/org/assistants/planner");
       await page.getByRole("radio", { name:/^Learning(?: \(\d+ new\))?$/ }).click();
-      await page.locator(".assistant-confirmed-detail > summary").click();
+      const learningSummary = page.locator(".assistant-confirmed-detail > summary");
+      await expect(learningSummary.getByText("25 confirmed · Create a skill")).toBeVisible();
+      await page.screenshot({path:info.outputPath("watcher-collapsed.png"),animations:"disabled"});
+      await learningSummary.click();
+      await expect(learningSummary.getByText("25 confirmed · Create a skill")).not.toBeVisible();
       const sheet = page.getByTestId("assistant-learned");
       await expect(sheet.getByRole("button", { name: "Retry recovery" })).toHaveCount(0);
       await expect(sheet.getByText("Put the decision first.", { exact: true })).toBeVisible();
@@ -105,7 +109,10 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       expect(await page.getByRole("button", { name: "Suggestions" }).count()).toBe(0);
       expect(await page.getByText("Advanced model task", { exact: true }).count()).toBe(0);
       expect(await page.getByRole("button", { name: "Check against baseline" }).count()).toBe(0);
-      await sheet.scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("org-decisions-proposed-empty")).toHaveCount(0);
+      await expect(page.getByText(/Create (a )?skill from learnings/i)).toHaveCount(1);
+      await expect(sheet.getByText("25 awaiting review")).toBeVisible();
+      await page.locator(".assistant-confirmed-detail > summary").evaluate(el => el.scrollIntoView({block:"start"}));
       expect(prohibited).toEqual([]);
       expect(await overflow(page)).toEqual([]);
       await page.screenshot({ path: info.outputPath("watcher-confirmed.png"), animations: "disabled" });

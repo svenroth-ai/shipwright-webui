@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { swCampaigns } from "../../core/sw-board.js";
 import { swCampaignLastRun, swCampaignRun, swCampaignStartRefusal, swDefaultClient } from "../../core/sw-campaign.js";
 import type { SwCampaign } from "../../core/sw-status-types.js";
+import { swLateNote } from "../../core/sw-late-failures.js";
 import { SW_CAMPAIGN_CHANGED } from "./campaign-start.js";
 import { createSwStartRouter } from "./routes.js";
 
@@ -53,7 +54,7 @@ describe("Start campaign of a 2.0 project", () => {
     expect(request.worktree).toBe("/p");
     expect(request.args).toEqual(["-m", "sw", "campaign", "first", "--client", "codex"]);
     expect(request.folder.replace(/\\/g, "/")).toMatch(/^\/data\/sw-campaign-runs\/p1\/first\//);
-    expect(reader.refresh).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(reader.refresh).toHaveBeenCalledTimes(1));
     expect(reader.refresh.mock.invocationCallOrder[0]).toBeGreaterThan(startRun.mock.invocationCallOrder[0]);
   });
 
@@ -83,9 +84,29 @@ describe("Start campaign of a 2.0 project", () => {
     expect(startRun).not.toHaveBeenCalled();
   });
 
-  it("shows a refusal of sw in its words", async () => {
-    const { post, said } = setup(campaign(), { error: "Campaign first is already running" });
-    expect(await said(await post())).toEqual([409, "Campaign first is already running"]);
+  it("answers before the run has settled, and refuses another tab until it has", async () => {
+    let release = () => {};
+    const { post, said, startRun } = setup(campaign());
+    startRun.mockImplementationOnce(() => new Promise((done) => (release = () => done({ error: null }))));
+    expect((await post()).status).toBe(200);
+    expect(await said(await post())).toEqual([409, "This campaign is already being started."]);
+    release();
+    await vi.waitFor(async () => expect((await post()).status).toBe(200));
+    expect(startRun).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps why a run did not start as the campaign's last run note", async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "sw-campaign-"));
+    const { post } = setup(campaign(), { dataDir, error: "python was not found" });
+    expect((await post()).status).toBe(200);
+    const runs = path.join(dataDir, "sw-campaign-runs", "p1", "first");
+    await vi.waitFor(() => expect(swLateNote(runs)).toBe("python was not found"));
+    // No run is made up for it.
+    expect(swCampaignLastRun(runs)).toBeNull();
+    expect(swCampaignRun(campaign(), "claude", { readAt: READ_AT, late: swLateNote(runs) }).swNote).toBe("python was not found");
+    // A member that moved since ends it.
+    expect(swLateNote(runs, [Date.now() + 1_000])).toBeNull();
+    rmSync(dataDir, { recursive: true, force: true });
   });
 
   it("starts nothing when what is left stands on a stop or waits for one, and says which", async () => {
@@ -99,10 +120,13 @@ describe("Start campaign of a 2.0 project", () => {
   });
 
   it("releases the campaign when startRun throws", async () => {
-    const { post, startRun } = setup(campaign());
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), "sw-campaign-"));
+    const { post, startRun } = setup(campaign(), { dataDir });
     startRun.mockRejectedValueOnce(new Error("invented"));
-    expect((await post()).status).toBe(500);
     expect((await post()).status).toBe(200);
+    await vi.waitFor(() => expect(swLateNote(path.join(dataDir, "sw-campaign-runs", "p1", "first"))).toBe("invented"));
+    expect((await post()).status).toBe(200);
+    rmSync(dataDir, { recursive: true, force: true });
   });
 
   it("does not wait for the read, nor fail with it", async () => {
@@ -162,7 +186,8 @@ describe("what the campaign view carries", () => {
     expect(run({}, "invented")).toEqual(note);
     expect(run({}, "invented", [Date.parse("2026-12-01T00:00:00Z")])).toEqual(note);
     expect(run({}, "invented", [Date.parse("2026-12-03T00:00:00Z")])).toEqual({ swStartable: true, swClient: "claude" });
-    expect(run({}, "Campaign first is already running")).toEqual({ swStartable: true, swClient: "claude" });
+    // The click answers before `sw` can say it.
+    expect(run({}, "Campaign first is already running").swNote).toBe("The last run stopped: Campaign first is already running");
   });
 
   it("counts a delivery as movement, also when the merge came after the last activity", () => {

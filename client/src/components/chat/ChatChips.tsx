@@ -22,6 +22,7 @@ export interface ManagedChatChoices {
 interface Props {
   meta: ChatMeta | null;
   managed?: ManagedChatChoices;
+  unattended?: boolean;
   /** Both are disabled: a turn runs, the chat is starting, or the snapshot is not there yet. */
   disabled: boolean;
   /** `null` = back to the default model (only before a process exists). */
@@ -29,7 +30,7 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatChips({ meta, managed, disabled, onModel, onMode }: Props) {
+export function ChatChips({ meta, managed, unattended, disabled, onModel, onMode }: Props) {
   const model = managed?.selection.model ?? meta?.model ?? null;
   const mode = meta?.mode ?? null;
   const live = hasLiveProcess(meta);
@@ -43,6 +44,17 @@ export function ChatChips({ meta, managed, disabled, onModel, onMode }: Props) {
   const modeText = managedModes?.find(o=>o.value===managed?.selection.mode);
   const pill = pillLabel(model, meta?.models);
   const appearance = useChatAppearanceValue(); // the menus sit outside the card: they carry the attribute themselves (E-3)
+  if (unattended) {
+    const step = meta?.stepModel;
+    return (
+      <>
+        {step && <span className="chat-pill" aria-label={`Model: ${pillLabel(step, meta?.models)}`} data-testid="chat-chip-model-fixed">{pillLabel(step, meta?.models)}</span>}
+        <span className="chat-pill" aria-label="Permission mode: Unattended step" data-testid="chat-chip-mode-fixed">
+          <span className="chat-chip-full">Unattended step</span><span className="chat-chip-short" aria-hidden="true">Step</span>
+        </span>
+      </>
+    );
+  }
   return (
     <>
       <DropdownMenu.Root modal={false}>

@@ -19,6 +19,7 @@ import { createSwKeptStore, type SwKeptStore } from "./sw-kept-store.js";
 
 export { parseSwStatus, SW_STATUS_SCHEMA_VERSION } from "./sw-status-parse.js";
 import type { SwChange, SwStatus } from "./sw-status-types.js";
+import { NO_CWD_LOOKUP, swPython } from "./sw-python.js";
 export type { SwCampaign, SwCampaignMember, SwChange, SwStatus } from "./sw-status-types.js";
 export const SW_STATUS_ARGS: readonly string[] = ["-m", "sw", "status", "--json"];
 /** The status is one more argument list of the kept results. */
@@ -76,7 +77,9 @@ export async function runSw(
   timeoutMs: number,
   input?: string,
 ): Promise<string> {
-  const python = process.platform === "win32" ? "python" : "python3";
+  // Never a bare name: the working folder is the project's (sw-python.ts).
+  const python = swPython.path(cwd);
+  if (!python) throw new Error(swPython.refusal(cwd));
   const result = await spawn(python, [...args], {
     cwd,
     timeoutMs,
@@ -90,6 +93,7 @@ export async function runSw(
       PYTHONIOENCODING: "utf-8",
       GIT_OPTIONAL_LOCKS: "0",
       GIT_TERMINAL_PROMPT: "0",
+      ...NO_CWD_LOOKUP,
     },
   });
   if (result.spawnError === "timeout") {
@@ -110,6 +114,11 @@ export interface SwStatusReader {
 export interface SwStatusFreshness {
   /** True while a snapshot is served that is from before the server start or older than a failed read. */
   kept(projectPath: string): boolean;
+}
+
+export interface SwStatusListener {
+  /** Told after each good read of a project. */
+  onRead(listener: (projectPath: string, status: SwStatus) => void): void;
 }
 
 export interface SwStatusRefresher {
@@ -142,7 +151,8 @@ export interface SwStatusPrimer {
  */
 export function createSwStatusReader(
   opts: { run?: SwRun; now?: () => number; pauseMs?: number; store?: SwKeptStore } = {},
-): SwStatusReader & SwStatusPrimer & SwStatusRefresher & SwStatusFreshness & SwStatusAdder {
+): SwStatusReader & SwStatusPrimer & SwStatusRefresher & SwStatusFreshness & SwStatusAdder & SwStatusListener {
+  const listeners: Array<(projectPath: string, status: SwStatus) => void> = [];
   const run = opts.run ?? ((cwd: string) => runSwStatus(cwd));
   const now = opts.now ?? Date.now;
   const pauseMs = opts.pauseMs ?? SW_STATUS_PAUSE_MS;
@@ -222,6 +232,7 @@ export function createSwStatusReader(
       // After the bookkeeping, so a slow disk neither lengthens `took` nor the pause; still in the queue, so
       // two saves of one project keep their order.
       if (current.forgotten || current.error || !current.status || !current.readAt) return;
+      for (const listener of listeners) listener(projectPath, current.status);
       await opts.store?.save(projectPath, SW_STATUS_KEPT_AS, JSON.stringify(current.status), current.readAt);
       // Forgotten while it was written.
       if (current.forgotten) await opts.store?.remove(projectPath);
@@ -254,6 +265,9 @@ export function createSwStatusReader(
       const current = entryFor(projectPath);
       current.wanted = wanted;
       if (!current.running) schedule(projectPath, current);
+    },
+    onRead(listener) {
+      listeners.push(listener);
     },
     kept(projectPath) {
       const current = entryFor(projectPath);

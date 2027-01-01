@@ -4,7 +4,7 @@
  * user's own message.
  */
 import { writeFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CONTINUE_TEXT } from "./chat-continue-text.js";
 import { initLine, resultLine } from "./chat-fake-child.js";
@@ -192,11 +192,12 @@ describe("a chat whose turn was running", () => {
     h.deps.taskView = async () => { if (++asked > 1) await gate; return real(); }; // 1: the look before the start; then inside the start
     const s = after(h, at);
     const run = s.run();
-    await pause(100);
+    await vi.waitFor(() => expect(asked).toBeGreaterThan(1), { timeout: 5_000 }); // held inside the start
     expect(s.mgr.isLive("t1")).toBe(true); // the continue's own start is under way, no child yet
     expect(h.children).toHaveLength(n);
+    const joining = vi.spyOn(s.mgr as unknown as { ensureProcess: () => Promise<void> }, "ensureProcess");
     const sent = sendAs(s.mgr, "t1", { type: "send", text: "joined" });
-    await pause(20);
+    await vi.waitFor(() => expect(joining).toHaveBeenCalled(), { timeout: 5_000 }); // the message waits for that start
     open();
     await sent;
     await finish(h, n, run);

@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createSwStatusReader, parseSwStatus, runSwStatus, SW_STATUS_ARGS } from "./sw-status-reader.js";
 import { STATUS } from "./sw-status.fixtures.js";
@@ -11,7 +12,8 @@ describe("status command", () => {
     const spawn = vi.fn().mockResolvedValue({ code: 0, stdout: OK, stderr: "" });
     await expect(runSwStatus("/p", spawn)).resolves.toBe(OK);
     const [bin, args, options] = spawn.mock.calls[0];
-    expect(bin).toMatch(/^python3?$/);
+    expect(path.basename(bin)).toMatch(/^python(3|\.exe)$/);
+      expect(path.isAbsolute(bin)).toBe(true);
     expect(args).toEqual([...SW_STATUS_ARGS]);
     expect(options.cwd).toBe("/p");
     expect(options.timeoutMs).toBeGreaterThan(60_000);

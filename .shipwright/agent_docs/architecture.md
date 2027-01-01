@@ -295,7 +295,7 @@ Current-state rules, one line per rule, grouped by area. The reasoning behind ea
 - `pages/RootRoute.tsx` gates `/`: `FirstContact` (redirect to the permanent `/first-contact`) only with 0 projects AND 0 tasks, otherwise the board.
 - User-role records carrying a subagent hand-back or other-session message parse to `kind: "handback"` (`client/src/external/parsers/handback.ts`), never to a user bubble.
 - The markdown editor serializes tables, task lists, images and code fences GFM-safely (`lib/markdownEditorNodes.ts`: aligned tables, HTML fallback for non-GFM tables, collision-proof fences).
-- Every design-review response carries `Content-Security-Policy: sandbox allow-scripts allow-modals` (opaque origin), and the overlay iframe has no `allow-same-origin`.
+- Every design-review response carries `Content-Security-Policy: sandbox allow-scripts allow-modals` (opaque origin) followed by the own-origin sources of `server/src/core/app-csp.ts` (Google Fonts the only foreign hosts, `connect-src 'none'`), and the overlay iframe has no `allow-same-origin`. The app page carries the same sources plus `base-uri`, `form-action` and `frame-ancestors` `'self'`; both send `X-DNS-Prefetch-Control: off`.
 
 ### Preview and profiles
 
@@ -381,6 +381,12 @@ Current-state rules, one line per rule, grouped by area. The reasoning behind ea
 ### PTY host
 
 - Moved to [`architecture_areas.md`](architecture_areas.md#pty-host) to keep this always-loaded file under its size limit. Read it before touching `server/src/terminal/` session ownership, the PTY host process or `SHIPWRIGHT_PTY_HOST`, and before touching the chat engine's activity and Remote Control rules, its start without a message, its image route or its reconnect at server start (`server/src/chat/`).
+
+### Shipwright turn port
+
+- A `sw loop` may run one author step inside the chat engine (`chat/turn-runner.ts`, `turn-routes.ts`, `turn-runner-main.mjs`, secret in `core/sw-turn-grants.ts`): unattended, the core's permission set, independent of the `taskView` setting, off unless `SHIPWRIGHT_SW_TURN_RUNNER=1` (no route otherwise).
+- A step never outlives its loop or the server: end of the runner's input or end of the loop's run stops it, and the client runs under `chat/turn-guard.py` (Windows job object; POSIX process group, child subreaper on Linux). Prompt and inputs are plain text, never commands or file mentions.
+- Every Python the server starts for `sw` or the guard is an absolute path outside all project folders and working copies (`core/sw-python.ts`): Windows searches a child's working folder before PATH.
 
 ## See also
 

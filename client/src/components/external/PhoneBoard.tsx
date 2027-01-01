@@ -7,8 +7,10 @@
  * moves through its menu.
  */
 import { Filter } from "lucide-react";
-import { useMemo, useState, type ComponentProps } from "react";
+import { useMemo, useRef, useState, type ComponentProps, type RefObject } from "react";
 
+import { useGrowingList } from "../../hooks/useGrowingList";
+import type { ExternalTask } from "../../lib/externalApi";
 import type { useBoardFilters } from "../../hooks/useBoardFilters";
 import { BOARD_COLUMNS, type BoardColumn } from "../../lib/boardColumnApi";
 import { BOARD_COLUMN_LABEL as LABEL } from "../../lib/boardColumnLabels";
@@ -40,9 +42,26 @@ type Props = ComponentProps<typeof TaskBoardBody> & {
   onViewChange: (view: TaskBoardView) => void;
 };
 
+const DONE_STEP = 30;
+
+/** The column's cards, mounted as they are scrolled to (Done grows without end). */
+function PhoneCards({ tasks, step, scroller }: { tasks: ExternalTask[]; step: number; scroller: RefObject<HTMLElement | null> }) {
+  const end = useRef<HTMLDivElement>(null);
+  const shown = useGrowingList(tasks.length, step, scroller, end);
+  return (
+    <>
+      {tasks.slice(0, shown).map((t) => (
+        <TaskCard key={t.taskId} task={t} />
+      ))}
+      {tasks.length > shown && <div ref={end} aria-hidden="true" style={{ height: 1, flexShrink: 0 }} />}
+    </>
+  );
+}
+
 export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
   const [column, setColumnState] = useState<BoardColumn>(readColumn);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const pane = useRef<HTMLElement>(null);
   const assignments = body.assignments ?? [];
   const columns = useMemo(() => groupByColumn(body.filteredTasks), [body.filteredTasks]);
   const lanes = useBoardLanePrefs();
@@ -131,6 +150,7 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
 
       {showColumn ? (
         <section
+          ref={pane}
           className="phone-board-pane density-surface"
           aria-label={LABEL[column]}
           data-testid="phone-board-pane"
@@ -142,9 +162,7 @@ export function PhoneBoard({ filters, onViewChange, ...body }: Props) {
             <div className="phone-board-none">{narrowed ? "No tasks match" : "Nothing here yet"}</div>
           )}
           {assignments.filter(work=>assignmentColumn(work)===column).map(work=><AssistantAssignmentCard key={work.id} work={work}/>)}
-          {columns[column].map((t) => (
-            <TaskCard key={t.taskId} task={t} />
-          ))}
+          <PhoneCards key={column} tasks={columns[column]} step={column === "done" ? DONE_STEP : Number.POSITIVE_INFINITY} scroller={pane} />
         </section>
       ) : ready ? (
         <PhoneTaskList assignments={assignments} tasks={body.filteredTasks} labels={LABEL} sort={sort} />

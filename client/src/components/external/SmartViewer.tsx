@@ -254,7 +254,7 @@ function TextFileViewer({ projectId, nav, kind, ext, popOut, sessionTaskId, line
     if (kind === "markdown") return <MarkdownRenderer text={state.text} onDocLinkClick={followLink} scrollToFragment={nav.fragment} onPopOut={popOut ? () => setPopoutOpen(true) : undefined} projectId={scopedProjectId} sessionTaskId={sessionTaskId} path={nav.effectivePath} onSaved={() => setReloadNonce((n) => n + 1)} />;
     if (kind === "code") return <CodeRenderer text={state.text} extension={ext} line={line} focusKey={focusKey} />;
     if (kind === "html") return <HtmlRenderer text={state.text} projectId={scopedProjectId} sessionTaskId={sessionTaskId} path={nav.effectivePath} onPopOut={popOut ? () => setPopoutOpen(true) : undefined} />;
-    if (kind === "mermaid") return <MermaidRenderer text={state.text} />;
+    if (kind === "mermaid") return <MermaidRenderer text={state.text} fill />;
     return <TextRenderer text={state.text} line={line} focusKey={focusKey} />;
   })();
 

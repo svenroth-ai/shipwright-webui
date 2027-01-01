@@ -106,7 +106,7 @@
     "triage dismiss <triage id> --project <folder name> --reason <text>": "an assistant's own session, proposes or acts (a watches assistant is denied); closes an open finding of a start project through the web interface (Leadwright writes no triage log). acts: at once (effect dismissed), except a finding about a pull request, a security, secret or prompt finding or an unknown kind of GitHub card, and any request of a session launched with web tools, which become a proposal. proposes: one card_proposal item naming the finding and the reason; item approve closes it, item decline leaves it open. The reason is one line, at most 300 characters. Refused with nothing stored: while work on the finding is asked for or running, while a request to close it waits, after the operator declined one (30 days), more than 10 in one session",
     "wake show [--part <n>]": "an assistant's own wake session (proposes or acts); what woke it: reasons, answers with their question, messages, event payloads, changed paths, project events, finished tasks, decisions and watched sessions waiting (task id, turnRef for session answer, question and options or the end of the last message). Text the operator did not write is fenced. A long record has several parts (parts, next); what a part serves counts as read, its messages included. Served only to the task the record was made for (otherwise not-found). Content no session read is handed to at most three sessions",
     "observation evidence <assistant-id> <pointer> --stdin": "operator only; rechecks current permission and returns one verified observation; unavailable evidence returns not-found without content",
-    "learning observations": "the current wake task reads its own eligible observations, up to 20 at a time and fair across sessions. Each carries a source, pointer, time and fenced excerpt. Quote only the excerpt text between markers. History contains up to eight acknowledged excerpts for context. Pending counts all current unacknowledged observations including the delivered batch. Close with task done --observation-batch <batchId> after assessing the whole batch. Omit the option for a null batchId",
+    "learning observations": "the current wake task reads its own eligible observations, up to 20 at a time and fair across sessions. Each carries a source, pointer, time and fenced excerpt. Quote only the excerpt text between markers. History contains up to eight acknowledged excerpts for context. Pending counts all current unacknowledged observations including the delivered batch. Close with task done --observation-batch <batchId> after assessing the whole batch. Omit the option for a null batchId. Use learning observations --part 1 --compact and follow knowledge.next with --compact to read the complete bounded prior-learning view without opening or completing a batch. The fenced knowledge.block contains a JSON array of individual kind/text entries; count is its length. An unusually long item may use the original knowledge.rows representation even with --compact. Without --compact the original individually fenced knowledge.rows reply is unchanged. Compare the knowledge revision across parts; restart at part 1 if it changes.",
     "learning propose (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>) [--scope lead|all|plugin]": "an assistant's own session, any stage; opens one learning decision (a learning.* key) in decisions-proposed.md that the operator countersigns; the skill and the learnings file are never written. --evidence-turn must be a turn of the session's own transcript that task turns marks usable; --evidence-quote needs --source (an excerpt pointer session:time:number, checked against the assistant's own observations); no evidence, an unusable turn or a quote without its source is refused and nothing is stored; the same text again is a duplicate (refused). --scope all proposes it for every assistant (default lead). --scope plugin is not a learning: it opens a separate plugin review request (key plugin-review.<digest> of the assistant, the observation pointer and the text; the line starts 'Plugin review only (no policy change): ') in the same inbox, in every stage including watches; it takes only --evidence-quote with --source an existing observation pointer of the caller (never a turn, file, rejected: or decision: pointer; usage error otherwise), the text names the concrete project and plugin, and the operator's countersign only queues it for consideration: no learning, rule, skill or plugin is written. The quote claims its observation passage like a learning (an overlapping or replayed one is refused as a duplicate, also after a decision); the key and wording are reserved (learning propose and decision propose refuse them). Each assistant can have up to 100 open proposals across learnings, decisions and plugin reviews",
     "decision propose --key <key> (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>)": "an assistant's own session, proposes or acts (a watches assistant is denied); opens one decision-log entry in decisions-proposed.md that the operator countersigns; decision_log.md is never written. Evidence as for learning propose; --source may also be a rejected: or decision: pointer, never file: or event:. Refused with nothing stored: a key starting learning. or plugin-review., text starting 'Plugin review only', a key already proposed or decided, more than 4096 bytes of text, a 101st waiting proposal for that assistant",
     "question ask --type <type> (--title <title> | --follow-up <task id>) (--text <text> | --text-file <file>)": "an assistant's own session task, proposes or acts (a watches assistant is denied); types abnahme, entscheidung, anforderungen, info, organisieren, abhängigkeit (anforderungen: the text is JSON with observation{text,evidence}, proposal, openPoints[{question,options,recommendation}], onApproval). acts: puts one never-started task on the board that the WebUI inbox shows as a question (reply taskId); proposes: opens one card_proposal item holding the whole question, and the card is made when the operator approves it (reply itemId; the question must fit 2000 characters). Title at most 200 characters, text at most 4000, no HTML comment. The same title is never asked twice; at most 5 questions wait at once; a budget-paused assistant asks nothing. --follow-up puts the second and last round on the caller's own card, only once its answer reached the assistant, and clears that answer",
@@ -184,6 +184,10 @@
             "const": 1
           },
           "creatorDraftsVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "creatorMaintenanceVersion": {
             "type": "number",
             "const": 1
           },
@@ -680,7 +684,7 @@
                           "items": {
                             "type": "string",
                             "maxLength": 240,
-                            "pattern": "^(?:[\\p{L}\\p{N}_ -]+\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
+                            "pattern": "^(?:(?:\\.?[\\p{L}\\p{N}_ -]+)(?:\\.[\\p{L}\\p{N}_ -]+)*\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
                           }
                         },
                         "learnings": {
@@ -908,7 +912,7 @@
                         "items": {
                           "type": "string",
                           "maxLength": 240,
-                          "pattern": "^(?:[\\p{L}\\p{N}_ -]+\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
+                          "pattern": "^(?:(?:\\.?[\\p{L}\\p{N}_ -]+)(?:\\.[\\p{L}\\p{N}_ -]+)*\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
                         }
                       },
                       "learnings": {
@@ -988,7 +992,7 @@
                           "items": {
                             "type": "string",
                             "maxLength": 240,
-                            "pattern": "^(?:[\\p{L}\\p{N}_ -]+\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
+                            "pattern": "^(?:(?:\\.?[\\p{L}\\p{N}_ -]+)(?:\\.[\\p{L}\\p{N}_ -]+)*\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
                           }
                         },
                         "learnings": {
@@ -1328,7 +1332,7 @@
                         "items": {
                           "type": "string",
                           "maxLength": 240,
-                          "pattern": "^(?:[\\p{L}\\p{N}_ -]+\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
+                          "pattern": "^(?:(?:\\.?[\\p{L}\\p{N}_ -]+)(?:\\.[\\p{L}\\p{N}_ -]+)*\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
                         }
                       }
                     },
@@ -1588,7 +1592,7 @@
                         "items": {
                           "type": "string",
                           "maxLength": 240,
-                          "pattern": "^(?:[\\p{L}\\p{N}_ -]+\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
+                          "pattern": "^(?:(?:\\.?[\\p{L}\\p{N}_ -]+)(?:\\.[\\p{L}\\p{N}_ -]+)*\\/)*[\\p{L}\\p{N}_ -]+\\.(md|txt)$"
                         }
                       },
                       "learnings": {
@@ -4264,6 +4268,10 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991
+                        },
+                        "maintenance": {
+                          "type": "boolean",
+                          "const": true
                         }
                       },
                       "required": [
@@ -4613,6 +4621,252 @@
                     "required": [
                       "name",
                       "references"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maintenance": {
+                    "type": "object",
+                    "properties": {
+                      "sources": {
+                        "maxItems": 4096,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[SLH][1-9]\\d{0,5}$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 240,
+                              "pattern": "^[^\\r\\n]+$"
+                            },
+                            "excerpt": {
+                              "type": "string",
+                              "maxLength": 320
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "skill",
+                                "approved",
+                                "archived",
+                                "shared",
+                                "pending",
+                                "rejected",
+                                "unconfirmed",
+                                "superseded"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "label",
+                            "excerpt",
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "incomplete": {
+                        "type": "boolean"
+                      },
+                      "stale": {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "choice": {
+                        "type": "object",
+                        "properties": {
+                          "token": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "review": {
+                            "type": "object",
+                            "properties": {
+                              "reviewed": {
+                                "maxItems": 4096,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[SLH][1-9]\\d{0,5}$"
+                                }
+                              },
+                              "findings": {
+                                "maxItems": 40,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^F[1-9]\\d{0,3}$"
+                                    },
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "overlap",
+                                        "conflict",
+                                        "superseded",
+                                        "automatic-check",
+                                        "other"
+                                      ]
+                                    },
+                                    "title": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 160,
+                                      "pattern": "^[^\\r\\n]+$"
+                                    },
+                                    "recommendation": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 600,
+                                      "pattern": "^[^\\r\\n]+$"
+                                    },
+                                    "sources": {
+                                      "maxItems": 64,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "pattern": "^[SLH][1-9]\\d{0,5}$"
+                                      }
+                                    },
+                                    "authority": {
+                                      "maxItems": 64,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "pattern": "^[SLH][1-9]\\d{0,5}$"
+                                      }
+                                    },
+                                    "unresolved": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "kind",
+                                    "title",
+                                    "recommendation",
+                                    "sources",
+                                    "authority",
+                                    "unresolved"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "reviewed",
+                              "findings"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "selected": {
+                            "maxItems": 40,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^F[1-9]\\d{0,3}$"
+                            }
+                          }
+                        },
+                        "required": [
+                          "token",
+                          "revision",
+                          "review",
+                          "selected"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "sources",
+                      "incomplete",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maintenanceArtifact": {
+                    "type": "object",
+                    "properties": {
+                      "token": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "changes": {
+                        "maxItems": 40,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^F[1-9]\\d{0,3}$"
+                        }
+                      },
+                      "remaps": {
+                        "maxItems": 4096,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "finding": {
+                              "type": "string",
+                              "pattern": "^F[1-9]\\d{0,3}$"
+                            },
+                            "lines": {
+                              "minItems": 1,
+                              "maxItems": 4096,
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "capability": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 32
+                            },
+                            "scenario": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 32
+                            },
+                            "treatment": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 320,
+                              "pattern": "^[^\\r\\n]+$"
+                            }
+                          },
+                          "required": [
+                            "finding",
+                            "lines",
+                            "capability",
+                            "scenario",
+                            "treatment"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "token",
+                      "changes",
+                      "remaps"
                     ],
                     "additionalProperties": false
                   },
@@ -8913,6 +9167,116 @@
               ],
               "additionalProperties": {}
             }
+          },
+          "knowledge": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "string"
+                  },
+                  "incomplete": {
+                    "type": "boolean"
+                  },
+                  "part": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "next": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "recorded",
+                            "confirmed",
+                            "rejected"
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "text"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  }
+                },
+                "required": [
+                  "revision",
+                  "incomplete",
+                  "part",
+                  "next",
+                  "rows"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "string"
+                  },
+                  "incomplete": {
+                    "type": "boolean"
+                  },
+                  "part": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "next": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "block": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "revision",
+                  "incomplete",
+                  "part",
+                  "next",
+                  "block",
+                  "count"
+                ],
+                "additionalProperties": {}
+              }
+            ]
           }
         },
         "required": [

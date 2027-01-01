@@ -14,6 +14,8 @@ import { getConfig } from "../../config.js";
 import { swChatFrame } from "../../core/sw-chat.js";
 import { isSwProject, readSwSnapshot, swTaskCards, type SwTaskCard } from "../../core/sw-board.js";
 import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-change-reader.js";
+import { swKnownChange } from "../../core/sw-known.js";
+import { swLateChangeNote } from "../../core/sw-late-failures.js";
 import { swCurrentTask } from "../../core/sw-current-task.js";
 import type { SwDocuments } from "../../core/sw-documents.js";
 import { swStandingRunFailure, swNewestRun, swRunFolder } from "../../core/sw-last-run.js";
@@ -23,10 +25,13 @@ import { swRunAgain } from "../../core/sw-start.js";
 import type { SwStartRun } from "../../core/sw-runner.js";
 import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
 import { getSharedSwTurnReader, type SwTurnReader } from "../../core/sw-turns.js";
-import { getSharedSwStatusReader, type SwStatusReader, type SwStatusRefresher } from "../../core/sw-status-reader.js";
+import { SW_TURN_SETTING } from "../../core/sw-turn-grants.js";
+import { markSwDelivered, swChatLive } from "../../chat/chat-sw.js";
+import { getSharedSwStatusReader, type SwStatusFreshness, type SwStatusReader, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { CliChildSpawnFn } from "../../core/cli-child-spawn.js";
+import { swBusy, swBusyKey } from "../sw-start/continue-change.js";
 import { createSwStartRouter, type SwStartRouterDeps } from "../sw-start/routes.js";
 
 const SW_UNREAD_MS = 5 * 60_000;
@@ -36,7 +41,7 @@ export const SW_READ_ONLY_REASON =
 
 export interface SwTaskRouterDeps {
   getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
-  status?: SwStatusReader;
+  status?: SwStatusReader & Partial<SwStatusFreshness>;
   changes?: SwChangeReader;
   turns?: SwTurnReader;
   documents?: SwDocuments;
@@ -50,7 +55,12 @@ export interface SwTaskRouterDeps {
   hasEntry?: (projectPath: string) => boolean;
   drafts?: SwStartRouterDeps["drafts"];
   operatorGuard?: SwStartRouterDeps["operatorGuard"];
+  /** The changes being written to; shared with the Inbox answer route. */
+  busy?: Set<string>;
 }
+
+export const SW_STARTING = "The change is starting. The chat opens once its author session exists.";
+const swRunnerOn = (): boolean => process.env[SW_TURN_SETTING] === "1";
 
 /** `sw:<project>:<change>`; a key starting with ":" is a notice card, not a change. */
 export function parseSwTaskId(id: string): { projectId: string; changeId: string } | null {
@@ -72,6 +82,7 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
   const specs: SwSpecReader = createSwSpecReader({ documents: deps.documents });
   const stops = deps.stops ?? sharedSwStopRequests;
   const dataDir = (): string => deps.dataDir ?? getConfig().registryDir;
+  const writing = (projectPath: string, changeId: string): boolean => (deps.busy ?? swBusy).has(swBusyKey(projectPath, changeId));
 
   /** The change as its board card, from the shared project snapshot; a change the snapshot does not list is unknown. */
   const bind = (taskId: string): Bound | null => {
@@ -121,8 +132,12 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       const snapshot = (deps.changes ?? getSharedSwChangeReader()).read(project.path, changeId);
       // Any read may be the one that shows a remembered stop as over.
       const stopping = snapshot.change ? stops.read(project.path ?? "", snapshot.change, swNewestRun(swRunFolder(dataDir(), project.id, changeId))) : null;
-      const current = swCurrentTask(bound, snapshot);
+      const current = swCurrentTask(bound, snapshot, dataDir());
+      // The page says it shows the last known values, as the other 2.0 pages do.
+      if ((deps.changes ?? getSharedSwChangeReader()).kept?.(project.path, changeId)) Object.assign(current, { swKept: true });
       if (stopping) current.swStop = false; // asked once: sw holds after the step it works on
+      // "Resume" was answered and `sw` is at it: the change is not idle and is not resumed twice.
+      if (writing(project.path, changeId)) Object.assign(current, { swResume: false, state: "active" });
       return c.json(sub === "" ? { task: current } : { status: "missing", task: current });
     }
     if (sub === "sw-chat") {
@@ -133,7 +148,14 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       const turns = snapshot.change
         ? (deps.turns ?? getSharedSwTurnReader()).read(project.path!, changeId, snapshot.change.run_active === true, snapshot.change.last_activity)
         : undefined;
-      return c.json(swChatFrame(project.id, snapshot, runs, stopping, turns));
+      if (turns) markSwDelivered(id, turns.entries);
+      // While `sw` is written to, what the last attempt said is not shown.
+      const frame = swChatFrame(project.id, snapshot, runs, stopping, turns, writing(project.path, changeId));
+      if (swChatLive(snapshot.change)) frame.live = true;
+      else if (swRunnerOn() && snapshot.change?.client === "claude" && snapshot.change.run_active === true) {
+        frame.items.push({ kind: "notice", id: "sw-starting", level: "info", text: SW_STARTING });
+      }
+      return c.json(!snapshot.change && !snapshot.error ? { ...frame, pending: true } : frame);
     }
     if (sub === "session-info") return c.json({ status: "missing" });
     if (sub === "answers") return c.json({ answers: [] });
@@ -143,9 +165,12 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       // A run of this server that ended early left its reason only in its own folder.
       const change = snapshot.change;
       const runs = swRunFolder(dataDir(), project.id, changeId);
-      const failed = change ? swStandingRunFailure(runs, change) : null;
+      const quiet = !change || writing(project.path, changeId);
+      // What failed after an early answer says it itself; else why the last run ended.
+      const late = quiet ? null : swLateChangeNote(runs, change);
+      const failed = quiet || late ? null : swStandingRunFailure(runs, change);
       // While it stands on a stop a new loop would only stop again.
-      const lastRun = failed && change?.next_step !== "stop" ? `${failed}\n${swRunAgain(changeId)}` : failed;
+      const lastRun = late ?? (failed && change?.next_step !== "stop" ? `${failed}\n${swRunAgain(changeId)}` : failed);
       const stopping = change ? stops.read(project.path ?? "", change, swNewestRun(runs)) : null;
       const context = buildSwMissionContext(changeId, snapshot, { available: Boolean(text?.body), error: text?.error }, stopping ?? lastRun);
       if (text === null) context.record.pending = true;
@@ -166,6 +191,9 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
   // "New change": the one write a 2.0 project has here; it is not a task route.
   const { getProjectById, spawn, startRun, refresher, changes } = deps;
   const markUnread = (projectId: string, changeId: string) => void unread.set(`${projectId}:${changeId}`, Date.now() + SW_UNREAD_MS);
-  app.route("/", createSwStartRouter({ getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir, stops, spawn, startRun, refresher, changes, drafts: deps.drafts, operatorGuard: deps.operatorGuard, unread: markUnread }));
+  // What a page shows, held: "Resume" is judged on it without waiting for `sw`.
+  const known = (projectPath: string, changeId: string, fromInbox: boolean) =>
+    swKnownChange(deps.status ?? getSharedSwStatusReader(), deps.changes ?? getSharedSwChangeReader(), projectPath, changeId, fromInbox);
+  app.route("/", createSwStartRouter({ known, busy: deps.busy, getProjectById, hasEntry: deps.hasEntry, dataDir: deps.dataDir, stops, spawn, startRun, refresher, changes, drafts: deps.drafts, operatorGuard: deps.operatorGuard, unread: markUnread }));
   return app;
 }

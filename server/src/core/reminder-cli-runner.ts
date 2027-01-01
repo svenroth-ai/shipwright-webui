@@ -73,7 +73,8 @@ export type ReminderCliFailure =
   | { kind: "failed"; reason: string };
 
 export type ReminderDueResult =
-  | { kind: "ok"; view: ReminderDueView; storeKey: string | null }
+  /** `lastKnown`: read by an earlier server, shown until this one has asked. */
+  | { kind: "ok"; view: ReminderDueView; storeKey: string | null; lastKnown?: true }
   | { kind: "unsupported-version"; contractVersion: unknown }
   | { kind: "unreadable"; reason: string }
   | ReminderCliFailure;

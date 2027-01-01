@@ -1,0 +1,1 @@
+Shipwright 2.0: Resume and Start campaign answer after the local checks and run behind the answer; a failure shows on the card or page as the last run's reason. A change's own status is kept across restarts, pages ask every second while a first read is pending, and an open Inbox reads as often as the board.

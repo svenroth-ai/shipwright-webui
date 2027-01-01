@@ -119,7 +119,7 @@ export function deliveryPlugin(options = {}) {
       const staging = path.resolve(root, stagingDir);
       const target = path.resolve(root, outDir);
       try {
-        await writeServiceWorker(staging);
+        await writeServiceWorker(staging, options.policy);
         await runDelivery(staging, { ...options, emitted });
       } catch (error) {
         error.message = `${error.message}\n[delivery] build gate failed: ${target} was not changed (the rejected build is in ${staging})`;

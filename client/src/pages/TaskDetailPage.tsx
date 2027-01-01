@@ -13,6 +13,7 @@ import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { useExternalTask } from "../hooks/useExternalTasks";
 import { useTaskTranscript } from "../hooks/useTaskTranscript";
 import { TaskDetailHeader } from "../components/external/TaskDetailHeader";
+import { SwKeptLine } from "../components/common/SwRefreshingLine";
 import { TaskDetailThreePane } from "../components/external/TaskDetailThreePane";
 import { TaskCenterPane } from "../components/external/TaskCenterPane";
 import { TaskViewContext } from "../contexts/TaskViewContext";
@@ -332,7 +333,7 @@ function TaskDetailPageBody() {
       data-layout={phone ? "phone" : undefined}
       style={{ background: "var(--color-bg, #f5f0eb)" }}
     >
-      <h1 className="sr-only">{task.title}</h1><TaskDetailHeader task={task} modelName={transcript.modelName} />
+      <h1 className="sr-only">{task.title}</h1><TaskDetailHeader task={task} modelName={transcript.modelName} />{(task as { swKept?: boolean }).swKept && <SwKeptLine className="px-4 pt-2" />}
 
       {/* Mission | Files & Terminal segmented switch + the glass "Open Ship's Log"
           button (A13, MissionTabRow). Files & Terminal stays the mount-default so
