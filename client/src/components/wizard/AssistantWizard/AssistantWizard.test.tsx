@@ -31,7 +31,7 @@ const CHART = { version: 1, po: "you", leads: { "content-planner": { domain: "co
 
 const OWNED_CHART = { ...CHART, leads: { "content-planner": { ...CHART.leads["content-planner"], skill: CHECK.skill } } };
 
-type Route = { status: number; body: unknown } | (() => { status: number; body: unknown } | Promise<{ status: number; body: unknown }>);
+type Route = { status: number; body: unknown } | ((init?: RequestInit) => { status: number; body: unknown } | Promise<{ status: number; body: unknown }>);
 
 function stubFetch(routes: Record<string, Route>) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
@@ -44,7 +44,7 @@ function stubFetch(routes: Record<string, Route>) {
       .sort((a, b) => b.length - a.length)[0];
     if (!key) return { ok: false, status: 404, json: async () => ({ error: "not_stubbed" }) };
     const r = routes[key];
-    const { status, body } = typeof r === "function" ? await r() : r;
+    const { status, body } = typeof r === "function" ? await r(init) : r;
     return { ok: status < 300, status, json: async () => body };
   });
   vi.stubGlobal("fetch", fetchFn);
@@ -56,12 +56,12 @@ function WizardLocation() {
   return <output data-testid="wizard-location">{location.pathname+location.search}</output>;
 }
 
-function renderWizard(startScopedCreator = false) {
+function renderWizard(startScopedCreator = false, draftId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <AssistantWizard startScopedCreator={startScopedCreator} />
+        <AssistantWizard startScopedCreator={startScopedCreator} draftId={draftId} />
         <WizardLocation />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -366,6 +366,52 @@ it("keeps code optional, preserves the unsent message and requires a fresh decis
   expect(calls.filter(c => c.url.endsWith("/skill-creator")).map(c => JSON.parse(String(c.init?.body)))).toEqual([
     { action: "read" }, { action: "save", revision: 7 }, { action: "read" }, { action: "save", revision: 9 },
   ]);
+});
+
+// @covers FR-01.84
+it("keeps the saved skill check blocked until pending setup edits are saved successfully", async () => {
+  const draftId = "12345678-1234-4123-8123-123456789abc";
+  const stored = {draftId, setupRevision:2, setup:{name:"Original assistant"}};
+  let finishRejected!: (value:{status:number;body:unknown}) => void;
+  let attempts=0;
+  const calls = stubFetch({
+    "POST /api/org/skill-creator": init => {
+      const request=JSON.parse(String(init?.body));
+      if(request.action==="setupRead")return {status:200,body:stored};
+      if(request.action==="setupSave"){
+        expect(request.draftId).toBe(draftId);
+        expect(request.setupRevision).toBe(2);
+        if(++attempts===1)return new Promise(resolve=>{finishRejected=resolve;});
+        return {status:200,body:{draftId,setupRevision:3,setup:request.setup}};
+      }
+      return {status:200,body:{...draft,ready:false,folder:"/tmp/brief"}};
+    },
+    "GET /api/org/assistants/skill-check": {status:200,body:CHECK},
+  });
+  mockCreatorSocket(()=>{throw new Error("No paid turn expected");});
+  renderWizard(false,draftId);
+  const name=await screen.findByLabelText("Assistant name");
+  await waitFor(()=>expect(name).toHaveValue("Original assistant"));
+  const proceed=screen.getByRole("button",{name:"Continue to skill check"});
+  await waitFor(()=>expect(proceed).toBeEnabled());
+  fireEvent.change(name,{target:{value:"Edited assistant"}});
+  expect(proceed).toBeDisabled();
+  expect(screen.getByText("Save setup above before continuing to the skill check.")).toBeVisible();
+  fireEvent.click(proceed);
+  expect(screen.queryByTestId("assistant-wizard-check-result")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Save setup"}));
+  await screen.findByText("Wait for the setup draft to finish saving.");
+  expect(proceed).toBeDisabled();
+  finishRejected({status:409,body:{error:"conflict"}});
+  await screen.findByText(/Could not save or load the setup/);
+  expect(name).toHaveValue("Edited assistant");
+  expect(proceed).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Save setup"}));
+  await waitFor(()=>expect(proceed).toBeEnabled());
+  expect(attempts).toBe(2);
+  fireEvent.click(proceed);
+  await screen.findByTestId("assistant-wizard-check-result");
+  expect(calls.some(call=>call.url.includes("/skill-check"))).toBe(true);
 });
 
 // @covers FR-01.84
