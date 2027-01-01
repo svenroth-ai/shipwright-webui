@@ -306,6 +306,6 @@ it.each([
   });
   const result = await h.post(daemon);
   expect(result.status).toBe(409);
-  expect(await result.json()).toEqual({ error: "assistant_model_unverified" });
+  expect(await result.json()).toEqual({ error: purpose === "assistant" ? "assistant_model_unverified" : "launch_spec_refused" });
   expect(h.spawn).not.toHaveBeenCalled();
 });
