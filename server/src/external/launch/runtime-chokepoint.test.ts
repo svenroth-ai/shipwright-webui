@@ -253,3 +253,44 @@ describe("resolveCodexIntegrationModeForLaunch — plan-review HIGH fix (iterate
     expect(resolveCodexIntegrationModeForLaunch(task, undefined)).toBeUndefined();
   });
 });
+
+describe("applyRuntimeChokepoint — the Codex default model of the settings", () => {
+  const launch = async (task: Partial<ExternalTask>, parsed: Partial<ParsedLaunchBody>, codexDefaultModel?: string) => {
+    const result = await applyRuntimeChokepoint({
+      task: makeTask({ runtime: "codex", ...task }),
+      parsed: makeParsed(parsed),
+      project: undefined,
+      commands: CLAUDE_COMMANDS,
+      taskUpdate: {},
+      codexDefaultModel,
+      checkCodexCliAvailable: async () => true,
+    });
+    if ("error" in result) throw new Error(JSON.stringify(result.error));
+    return result.commands.posix;
+  };
+
+  // @covers FR-01.74
+  it("names it on a new Codex conversation", async () => {
+    expect(await launch({}, {}, "gpt-5.6-sol")).toContain('model="gpt-5.6-sol"');
+  });
+
+  // @covers FR-01.74
+  it("names no model without a default, and never an unusable stored value", async () => {
+    expect(await launch({}, {})).not.toContain("model=");
+    expect(await launch({}, {}, "")).not.toContain("model=");
+    expect(await launch({}, {}, 'x" --yolo')).not.toContain("model=");
+  });
+
+  // @covers FR-01.74
+  it("the session's own choice wins, and a resume keeps what the conversation runs with", async () => {
+    const chosen = await launch({}, { codexImplementationModel: "gpt-5.6-terra" }, "gpt-5.6-sol");
+    expect(chosen).toContain('model="gpt-5.6-terra"');
+    expect(chosen).not.toContain("gpt-5.6-sol\"");
+    expect(await launch({ threadId: "thr-1" }, {}, "gpt-5.6-sol")).not.toContain("model=");
+  });
+
+  // @covers FR-01.74
+  it("leaves a Claude task's commands untouched", async () => {
+    expect(await launch({ runtime: "claude" }, {}, "gpt-5.6-sol")).toBe("claude-posix");
+  });
+});

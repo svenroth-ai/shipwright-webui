@@ -6,6 +6,7 @@
  * the route module itself (which owns PUT's lock/write concerns this reader
  * has no business touching).
  */
+import { CODEX_MODEL_SLUG_PATTERN } from "../external/launch/parse-body.js";
 import type { GlobalSettings } from "../types/settings.js";
 
 export const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = {
@@ -43,6 +44,11 @@ export function withoutRetiredSettings(settings: Record<string, unknown>): Recor
   const copy = { ...settings };
   delete copy.codexStallTimeoutMinutes;
   return copy;
+}
+
+/** The stored Codex default model as a value fit for a command line, or undefined (a hand-edited file included). */
+export function usableCodexModel(value: unknown): string | undefined {
+  return typeof value === "string" && CODEX_MODEL_SLUG_PATTERN.test(value) ? value : undefined;
 }
 
 export async function readGlobalSettings(

@@ -31,7 +31,7 @@ function inMemoryDeps(): SdkSessionsStoreDeps {
   };
 }
 
-async function buildApp(checkCodexCliAvailable?: () => Promise<boolean>) {
+async function buildApp(checkCodexCliAvailable?: () => Promise<boolean>, codexDefaultModel?: string) {
   const store = new SdkSessionsStore("/store/sdk-sessions.json", inMemoryDeps());
   await store.load();
   const app = new Hono();
@@ -39,6 +39,7 @@ async function buildApp(checkCodexCliAvailable?: () => Promise<boolean>) {
     store,
     ptyManager: { get: () => undefined },
     checkCodexCliAvailable,
+    getCodexDefaultModel: async () => codexDefaultModel,
   });
   return { app, store };
 }
@@ -58,6 +59,19 @@ describe("POST /tasks/:id/fork — runtime inheritance", () => {
     // A codex-runtime fork emits `codex ...` commands, never claude's `--resume`.
     const { commands } = body as unknown as { commands: { posix: string } };
     expect(commands.posix).toContain("codex ");
+  });
+
+  // @covers FR-01.74
+  it("a codex fork starts on the Codex default model of the settings", async () => {
+    const { app, store } = await buildApp(async () => true, "gpt-5.6-sol");
+    const parent = store.create({ title: "Parent", cwd: "/proj", runtime: "codex" });
+    const res = await app.request(`/api/external/tasks/${parent.taskId}/fork`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    const body = (await res.json()) as { commands: { posix: string } };
+    expect(body.commands.posix).toContain('model="gpt-5.6-sol"');
   });
 
   it("a claude parent's fork stays claude", async () => {

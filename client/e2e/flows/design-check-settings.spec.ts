@@ -50,7 +50,7 @@ for (const { w, h, touch } of SIZES) {
     });
 
     test(`Codex and Terminal fields are white with the same frame (${w})`, async ({ page }) => {
-      await page.goto("/settings/codex");
+      await page.goto("/settings/clients");
       const sel = page.getByTestId("settings-codex-availability-select");
       await expect(sel).toBeVisible();
       const a = await sel.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, b: getComputedStyle(el).borderTopColor }));
@@ -164,7 +164,7 @@ for (const { w, h, touch } of SIZES) {
     });
 
     test(`a disabled field is filled differently from an enabled one (${w})`, async ({ page }) => {
-      await page.goto("/settings/terminal");
+      await page.goto("/settings/claude");
       const select = page.getByTestId("settings-terminal-appearance-select");
       await expect(select).toBeVisible();
       const enabled = await select.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -193,7 +193,7 @@ for (const { w, h, touch } of SIZES) {
 for (const w of [667, 744]) {
   test.describe(`Settings on a medium window (${w})`, { tag: ["@FR-01.38"] }, () => {
     test.use({ viewport: { width: w, height: 900 } });
-    for (const [path, id] of [["terminal", "settings-terminal-appearance-select"], ["reminder-mail", "reminder-mail-summary-time"]] as const) {
+    for (const [path, id] of [["claude", "settings-terminal-appearance-select"], ["reminder-mail", "reminder-mail-summary-time"]] as const) {
       test(`${path}: the label is not squeezed and the control stays inside the card (${w})`, async ({ page }) => {
         await page.goto(`/settings/${path}`);
         const ctl = id.startsWith("settings-") ? page.getByTestId(id) : page.locator(`#${id}`);

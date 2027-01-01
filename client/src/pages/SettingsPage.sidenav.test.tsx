@@ -93,6 +93,44 @@ describe("Settings page head and card structure on a wide screen", () => {
   });
 });
 
+describe("Settings grouped into General and Clients", () => {
+  // @covers FR-01.38
+  it("lists General before Clients, each heading outside its list", async () => {
+    renderAt(1440, "/settings");
+    const nav = await screen.findByTestId("settings-side-nav");
+    expect(within(nav).getAllByRole("heading").map((h) => h.textContent)).toEqual(["General", "Clients"]);
+    for (const heading of within(nav).getAllByRole("heading")) expect(heading.closest("ul")).toBeNull();
+    const rows = (name: string) => within(within(nav).getByRole("list", { name })).getAllByRole("link").map((l) => l.textContent);
+    expect(rows("General")).toEqual(expect.arrayContaining(["Configure actions", "Leadwright"]));
+    expect(rows("Clients")).toEqual(["Clients", "Claude", "Codex"]);
+  });
+
+  // @covers FR-01.38
+  it.each([
+    ["claude", "Claude", "settings-claude"],
+    ["codex", "Codex", "settings-codex"],
+  ])("names the %s section on the page, above its card", async (id, name, testId) => {
+    renderAt(1440, `/settings/${id}`);
+    const card = await screen.findByTestId(testId);
+    const area = screen.getByTestId("settings-card-area");
+    const heading = within(area).getByRole("heading", { level: 3, name });
+    expect(card).toBeVisible();
+    expect(heading).toBeVisible();
+    expect(card).not.toContainElement(heading);
+    expect(heading.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(area).getByRole("heading", { level: 2, name: "Clients" })).toBeVisible();
+  });
+
+  // @covers FR-01.38
+  it("puts the General heading above a general card, which keeps its own title", async () => {
+    renderAt(1440, "/settings/terminal");
+    const card = await screen.findByTestId("settings-terminal");
+    const heading = within(screen.getByTestId("settings-card-area")).getByRole("heading", { level: 2, name: "General" });
+    expect(card).not.toContainElement(heading);
+    expect(card.firstElementChild).toHaveTextContent("Terminal");
+  });
+});
+
 describe("Settings side navigation is wide-only", () => {
   // @covers FR-01.38
   it("a phone has no side navigation", async () => {

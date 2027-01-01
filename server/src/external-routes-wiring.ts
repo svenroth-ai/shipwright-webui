@@ -54,6 +54,7 @@ export interface ExternalRoutesWiringDeps {
   /** Codextender integration Part B.6 — see `CreateExternalRoutesArgs`. */
   getCodexIntegrationMode?: () => Promise<"light" | "codextender" | undefined>;
   getCodextenderPort?: () => Promise<number | undefined>;
+  getCodexDefaultModel?: () => Promise<string | undefined>;
   /** WU 4A1 — the SAME policy object the CORS middleware uses (index.ts); the
    *  one operator-route guard is built on it and fronts every operator route:
    *  the assistant start route (and its liveness GET), fold, approvals (item
@@ -76,6 +77,7 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     codexWatcher,
     getCodexIntegrationMode,
     getCodextenderPort,
+    getCodexDefaultModel,
     trustedOriginPolicy,
   } = deps;
 
@@ -141,6 +143,7 @@ export function buildExternalRoutesArgs(deps: ExternalRoutesWiringDeps): CreateE
     codexWatcher,
     getCodexIntegrationMode,
     getCodextenderPort,
+    getCodexDefaultModel,
     primeOnStart: true,
     locationsFile: config.registryDir ? path.join(config.registryDir, "session-locations.json") : undefined,
     // WU 12: "already answered in the terminal" is read from the watched session's own task row and transcript.

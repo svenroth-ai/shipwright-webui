@@ -133,7 +133,7 @@ test.describe("chat Remote Control", () => {
       await idle(page);
       const settings = await page.context().newPage();
       try {
-        await settings.goto(`${serverBase()}/settings/terminal`);
+        await settings.goto(`${serverBase()}/settings/claude`);
         const sw = settings.getByTestId("settings-chat-remote-switch");
         await expect(sw).toHaveClass(/sw-switch/);
         await expect(settings.getByTestId("settings-chat-remote-help")).toContainText("chats that are running now");

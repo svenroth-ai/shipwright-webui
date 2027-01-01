@@ -4,7 +4,8 @@
  * Phone: Settings is a list that opens one card per page, left again with the back
  * arrow; every control sits below its help text; 16px fields; Diagnostics and
  * More fit the width. Tablet and desktop show the same list as a side navigation
- * beside the chosen card.
+ * beside the chosen card. The list is grouped "General" and "Clients", each
+ * group's heading on the page above its white list.
  */
 import { test, expect } from "@playwright/test";
 import { cleanupBoard, seedBoard, type BoardFixture } from "../helpers/board-fixture";
@@ -21,10 +22,13 @@ const CARDS: Array<[id: string, name: string, testId: string]> = [
   ["task-states", "Task states", "task-states-card"],
   ["terminal", "Terminal", "settings-terminal"],
   ["standalone-view", "Standalone view", "standalone-view-card"],
-  ["codex", "Codex", "settings-codex"],
   ["stack-profiles", "Stack profiles", "settings-stack-profiles"],
   ["actions", "Configure actions", "settings-configure-actions"],
+  ["dictation", "Dictation", "settings-dictation"],
   ["leadwright", "Leadwright", "settings-leadwright"],
+  ["clients", "Clients", "settings-clients"],
+  ["claude", "Claude", "settings-claude"],
+  ["codex", "Codex", "settings-codex"],
 ];
 
 let board: BoardFixture | undefined;
@@ -41,7 +45,8 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
 
   test("every desktop settings card opens on its own page and Back returns to the list", async ({ page }) => {
     await open(page, "/settings");
-    const list = page.getByRole("list", { name: "Settings groups" });
+    const list = page.getByTestId("settings-card-area");
+    await expect(list.getByRole("heading")).toHaveText(["General", "Clients"]);
     await expect(list.getByRole("link")).toHaveCount(CARDS.length);
     for (const [id, name, testId] of CARDS) {
       await list.getByRole("link", { name: new RegExp(`^${name}`) }).click();
@@ -62,7 +67,8 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
 
   test("on each card page: controls below their help, 16px fields, 44px targets, nothing wider than the screen", async ({ page }) => {
     let pairs = 0;
-    for (const [id, , testId] of CARDS) {
+    // Dictation lays its labels around the fields (no help/control pair to measure).
+    for (const [id, , testId] of CARDS.filter(([card]) => card !== "dictation")) {
       await open(page, `/settings/${id}`);
       await expect(page.getByTestId(testId)).toBeVisible();
       const seen = await helpAboveControl(page);
@@ -164,7 +170,7 @@ test.describe("phone", { tag: ["@FR-01.38"] }, () => {
       expect([Math.round(size.width), Math.round(size.height)], testId).toEqual([51, 31]);
       expect(size.x + size.width, `${testId} sits at the end of its row`).toBeGreaterThan(PHONE.width - 40);
     }
-    await open(page, "/settings/codex");
+    await open(page, "/settings/clients");
     const group = page.getByRole("radiogroup", { name: "Runtime" });
     expect((await group.boundingBox())!.width).toBeGreaterThan(300);
     await group.getByRole("radio", { name: "Codex" }).click();
@@ -222,11 +228,11 @@ test.describe("tablet", { tag: ["@FR-01.38"] }, () => {
     for (const button of drawn) expect((await touchOf(button)).areaH).toBeGreaterThanOrEqual(44);
     await open(page, "/settings/stack-profiles");
     expect((await touchOf(page.getByTestId("stack-profiles-create-btn"))).areaH).toBeGreaterThanOrEqual(44);
-    await open(page, "/settings/terminal");
+    await open(page, "/settings/claude");
     const select = page.getByTestId("settings-terminal-appearance-select");
     await expect(select).toHaveCSS("appearance", "none");
     await expect(select).toHaveCSS("background-image", /svg/);
-    await open(page, "/settings/codex");
+    await open(page, "/settings/clients");
     const group = page.getByRole("radiogroup", { name: "Runtime" });
     await expect(group).toHaveCSS("background-color", "rgb(231, 229, 228)");
     await expect(group.getByRole("radio", { checked: true })).toHaveCSS("font-weight", "600");
@@ -267,7 +273,7 @@ test.describe("desktop", { tag: ["@FR-01.38"] }, () => {
     await open(page, "/settings/terminal");
     await expect(page.getByTestId("settings-side-nav").getByRole("link")).toHaveCount(CARDS.length);
     // The list sits on a solid surface, not bare on the photo (the on-photo reset only fixes tokens).
-    const surface = await page.getByTestId("settings-side-nav").locator("ul").evaluate((el) => getComputedStyle(el).backgroundColor);
+    const surface = await page.getByTestId("settings-side-nav").locator("ul").first().evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(surface).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
     for (const [id, , testId] of CARDS) {
       if (id === "terminal") await expect(page.getByTestId(testId)).toBeVisible();

@@ -1,0 +1,1 @@
+- A default model for Codex can be set in Settings. The Command Center uses it when it starts or forks a Codex task; resuming and Codextender do not use it.

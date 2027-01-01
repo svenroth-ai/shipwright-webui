@@ -12,6 +12,17 @@
    title bar, so the title bar still reaches the edge (the shell scroller must not reserve width: DO-NOT #27). */
 .settings-scroll-body { scrollbar-gutter: stable; }
 
+/* Group and client headings stand on the page, above the white lists and cards. The group caption is `.more-group`. */
+.settings-side-nav .more-group { margin: 0 0 8px; }
+.settings-side-nav ul + .more-group { margin-top: 16px; }
+.settings-section-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: -8px; }
+.settings-section-head .more-group { margin: 0; }
+.settings-client-title {
+  margin: 0; padding: 0 4px; font-size: 18px; line-height: 24px; font-weight: 600;
+  color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 8px rgba(0, 0, 0, .65);
+}
+html[data-width="compact"] .settings-client-title { color: var(--g700); text-shadow: none; }
+
 /* navigation and card sit centred together; the card is at most 720px wide */
 html:not([data-width="compact"]) .settings-cards { justify-content: center; }
 .settings-card-area { display: flex; flex-direction: column; flex: 0 1 720px; min-width: 0; gap: 16px; }

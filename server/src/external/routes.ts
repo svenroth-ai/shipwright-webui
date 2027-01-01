@@ -93,7 +93,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
     orgWithDecisionsLock,
     leadwrightCheckoutRoot,
     codexWatcher,
-    getCodexIntegrationMode, getCodextenderPort,
+    getCodexIntegrationMode, getCodextenderPort, getCodexDefaultModel,
   } = args;
   // iterate-2026-05-08 v0.8.7 AC-1 — runtime guard (external code review
   // openai medium): TypeScript-only requirement is bypassable in plain
@@ -127,7 +127,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
       getProjectById,
       scrollbackClearBestEffort,
       snapshotClearBestEffort,
-      getCodextenderPort, launchRefusal: args.assistantStart?.launchRefusal, leadsRoot, operatorGuard: args.assistantStart?.operatorRouteGuard, // WU 4A2: no fork of an assistant's task; WU 4 (wake): leadsRoot is a wake task's default cwd
+      getCodextenderPort, getCodexDefaultModel, launchRefusal: args.assistantStart?.launchRefusal, leadsRoot, operatorGuard: args.assistantStart?.operatorRouteGuard, // WU 4A2: no fork of an assistant's task; WU 4 (wake): leadsRoot is a wake task's default cwd
     }),
   );
   // CLAUDE.md rule 13 — phaseTaskRef re-reads run-config server-side +
@@ -146,7 +146,7 @@ export function createExternalRoutes(args: CreateExternalRoutesArgs) {
       jsonlExistsOnDisk: async (uuid) =>
         (await watcher.findByUuid(uuid)) !== null,
       getCodexIntegrationMode,
-      getCodextenderPort, launchRefusal: args.assistantStart?.launchRefusal, // WU 4A1: no ordinary launch for an assistant's task
+      getCodextenderPort, getCodexDefaultModel, launchRefusal: args.assistantStart?.launchRefusal, // WU 4A1: no ordinary launch for an assistant's task
     }),
   );
   if (args.assistantStart) app.route("/", args.assistantStart.router).route("/", args.assistantStart.livenessRouter); // WU 4A1 POST / WU 4A2 GET .../start-in-terminal

@@ -212,7 +212,7 @@ test.describe("starting a task in the chat", () => {
   test("E-20: the mode chosen in Settings is the mode a new chat starts in, and a skip-everything mode is refused", async ({ page, request }) => {
     test.setTimeout(120_000);
     await withTask(request, { title: "Mode task", description: "begin" }, async (taskId) => {
-      await page.goto(`${serverBase()}/settings/terminal`);
+      await page.goto(`${serverBase()}/settings/claude`);
       await page.getByTestId("settings-chat-mode-plan").click();
       await expect.poll(async () => ((await (await request.get("/api/settings")).json()) as { data: { chatDefaultMode?: string } }).data.chatDefaultMode).toBe("plan");
       const refused = await request.put("/api/settings", { data: { chatDefaultMode: "bypassPermissions" } });

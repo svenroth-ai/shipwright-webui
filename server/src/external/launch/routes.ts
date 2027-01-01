@@ -57,6 +57,7 @@ export interface LaunchRouterDeps {
   /** Codextender Part B.6 — fresh settings reads for the runtime chokepoint. */
   getCodexIntegrationMode?: () => Promise<"light" | "codextender" | undefined>;
   getCodextenderPort?: () => Promise<number | undefined>;
+  getCodexDefaultModel?: () => Promise<string | undefined>;
   /** WU 4A1 — the refusal code for a task the ordinary launch must not start (an assistant's, or Leadwright's state unusable), else null. */
   launchRefusal?: (task: ExternalTask, ignoreLiveChat?: boolean) => string | null;
   /** FR-01.86 unit 3 - the chat engine seen from the launch route; defaults to the installed engine. */
@@ -202,6 +203,7 @@ export function createLaunchRouter(deps: LaunchRouterDeps): Hono {
         await deps.getCodexIntegrationMode?.(),
       ),
       codextenderPort: await deps.getCodextenderPort?.(),
+      codexDefaultModel: await deps.getCodexDefaultModel?.(),
       claimAuthorized,
     });
     if ("error" in runtimeResult) {

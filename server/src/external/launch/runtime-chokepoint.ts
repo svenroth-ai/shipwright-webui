@@ -24,6 +24,7 @@ import {
   resolveCodextenderMaxContextTokens,
 } from "../../core/codextender-proxy-probe.js";
 import { buildCodexCommands } from "../../core/launcher-codex.js";
+import { usableCodexModel } from "../../core/settings-reader.js";
 import { resolveCodextenderAuthToken } from "../../core/launcher-codextender.js";
 import type { CopyCommandForms } from "../../core/launcher.js";
 import { defaultRunShim } from "../../core/readiness-probe-run.js";
@@ -176,6 +177,9 @@ export async function applyRuntimeChokepoint(args: {
    *  `codextender` CLI's own default) when omitted. */
   codextenderPort?: number;
   claimAuthorized?: boolean;
+  /** The `codexDefaultModel` global setting: the model of a new Codex conversation the request names none for. A
+   *  resume keeps what the conversation runs with, and Codextender has its own model names. */
+  codexDefaultModel?: string;
   /** Test seam — defaults to a real `codex --version` probe. */
   checkCodexCliAvailable?: () => Promise<boolean>;
   /** Test seam — defaults to a real `GET /health/liveliness` probe of the
@@ -205,9 +209,8 @@ export async function applyRuntimeChokepoint(args: {
       error: {
         error: "codex_new_pipeline_unsupported",
         detail:
-          "Codex Light doesn't support multi-phase pipeline runs yet (\"Codex " +
-          "Light 2\"). Switch this task's runtime to Claude, or launch each " +
-          "phase as its own task.",
+          "Codex doesn't support multi-phase pipeline runs yet. Switch this " +
+          "task's runtime to Claude, or launch each phase as its own task.",
       },
       status: 400,
     };
@@ -218,9 +221,8 @@ export async function applyRuntimeChokepoint(args: {
       error: {
         error: "codex_campaign_unsupported",
         detail:
-          "Codex Light doesn't support campaign launches yet (\"Codex Light " +
-          "2\"). Switch this task's runtime to Claude to run it as part of a " +
-          "campaign.",
+          "Codex doesn't support campaign launches yet. Switch this task's " +
+          "runtime to Claude to run it as part of a campaign.",
       },
       status: 400,
     };
@@ -272,7 +274,7 @@ export async function applyRuntimeChokepoint(args: {
       : parsed.description ?? task.description,
     instructionOnly: campaign,
     hasAgentsMd,
-    implementationModel: parsed.codexImplementationModel,
+    implementationModel: parsed.codexImplementationModel ?? (resume ? undefined : usableCodexModel(args.codexDefaultModel)),
     planReviewModel: parsed.codexPlanReviewModel,
     reviewModel: parsed.codexReviewModel,
   });

@@ -79,8 +79,11 @@ test("Claude only hides the Codex run-mode and stall-timeout sections", { tag: [
     await expect(page.getByTestId("settings-codextender-port-input")).toBeVisible();
     await expect(page.getByTestId("settings-codex-stall-timeout")).toHaveCount(0);
     const saveAvailability = page.waitForResponse((r) => r.url().endsWith("/api/settings") && r.request().method() === "PUT");
+    await page.getByTestId("settings-nav-clients").click();
     await page.getByTestId("settings-codex-availability-select").selectOption("claude_only");
     expect((await saveAvailability).ok()).toBe(true);
+    await page.getByTestId("settings-nav-codex").click();
+    await expect(page.getByTestId("settings-codex")).toBeVisible();
     await expect(page.getByTestId("settings-codex-integration-mode")).toHaveCount(0);
   } finally {
     await put({ codexAvailability: original.codexAvailability ?? "both", codexIntegrationMode: original.codexIntegrationMode ?? "light" });

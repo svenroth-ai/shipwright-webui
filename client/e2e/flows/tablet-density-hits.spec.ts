@@ -73,7 +73,7 @@ test.describe("taps inside the touch area", () => {
     await setView(request, "chat");
     try {
       await page.setViewportSize(TABLET);
-      await page.goto("/settings/terminal");
+      await page.goto("/settings/claude");
       const sw = page.getByTestId("settings-chat-remote-switch");
       await sw.scrollIntoViewIfNeeded();
       const before = await sw.isChecked();
