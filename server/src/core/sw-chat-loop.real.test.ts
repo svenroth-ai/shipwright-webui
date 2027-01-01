@@ -14,7 +14,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import { swRunFolder } from "./sw-last-run.js";
-import { sendSwMessage } from "./sw-message.js";
+import { sendSwMessage, swMessageKey } from "./sw-message.js";
+import { startSwChange } from "./sw-start.js";
 import { createSwStartRun } from "./sw-runner.js";
 import { createSwTurnReader } from "./sw-turns.js";
 import { swWaitingMessages } from "./sw-waiting.js";
@@ -94,6 +95,22 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     await expect(sendSwMessage(project, "repeated", "other words", defaultCliChildSpawn, key)).resolves.toBe(key);
     expect(swWaitingMessages((await flow.readChange(project, "repeated")).waiting_messages))
       .toMatchObject([{ messageId: key, text: "only once" }]);
+  }, 180_000);
+
+  it("records a chat message once when a restarted server sends it again under its client id", async () => {
+    run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "resent", "Change it after a restart"], project);
+    const key = swMessageKey("sw:p:resent", "client-1");
+    await sendSwMessage(project, "resent", "once", defaultCliChildSpawn, key);
+    await sendSwMessage(project, "resent", "once", defaultCliChildSpawn, swMessageKey("sw:p:resent", "client-1"));
+    expect(swWaitingMessages((await flow.readChange(project, "resent")).waiting_messages))
+      .toMatchObject([{ messageId: key, text: "once" }]);
+  }, 180_000);
+
+  it("starts a bug fix with sw start --fix, which the status says", async () => {
+    await startSwChange(project, swRunFolder(dataDir, "p", "repair"), "repair",
+      { title: "Repair the product", description: "", client: "claude", mode: "guided", fix: true }, { startRun: async () => ({ error: null }) });
+    const change = (await flow.readChange(project, "repair")) as { fix?: unknown; intent?: unknown };
+    expect(change).toMatchObject({ fix: true, intent: "Repair the product" });
   }, 180_000);
 
   // Each on a change of its own: the first one has a failed step behind it. The stub's plan step advances and changes

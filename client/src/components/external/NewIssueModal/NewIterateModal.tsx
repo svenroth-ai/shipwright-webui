@@ -120,7 +120,19 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
           leadBlockedByRaw={form.leadBlockedByRaw}
           setLeadBlockedByRaw={form.setLeadBlockedByRaw}
         />
-        {form.swChange ? <SwCommandPreview form={form} /> : (<>
+        {form.swChange ? (<>
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--ink,#1c1917)] pointer-coarse:min-h-[44px]">
+          <input
+            type="checkbox"
+            data-testid="new-issue-sw-fix"
+            checked={form.swFix}
+            onChange={(e) => form.setSwFix(e.target.checked)}
+            className="h-[16px] w-[16px] flex-shrink-0 cursor-pointer accent-[var(--color-primary,#6b5e56)]"
+          />
+          Bug fix
+        </label>
+        <SwCommandPreview form={form} />
+        </>) : (<>
         <AdvancedParamsFragment
           requiredFields={form.requiredFields}
           advancedFields={remainingAdvancedFields}

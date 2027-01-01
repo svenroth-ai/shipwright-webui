@@ -10,26 +10,31 @@ import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
 import { createSwStartRun, type SwStartRun } from "./sw-runner.js";
 import { swPython } from "./sw-python.js";
 import { swTurnGrants } from "./sw-turn-grants.js";
-import { runSw } from "./sw-status-reader.js";
+import { runSw, SW_STATUS_TIMEOUT_MS } from "./sw-status-reader.js";
 
 export const SW_INTENT_MAX_CHARS = 8_000;
 const SLUG_MAX_CHARS = 60;
+/** What a core that takes `--fix` answers to it on a command that only reads; an older one ignores the option. */
+const FIX_KNOWN = "Use --fix only with sw start";
 
 export interface SwStartRequest {
   title: string;
   description: string;
   client: "claude" | "codex";
   mode: "autonomous" | "guided";
+  /** A defect repair: `sw start --fix`. */
+  fix?: boolean;
 }
 
 export function parseSwStartRequest(body: unknown): SwStartRequest | null {
   const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
-  const { title, description = "", client, mode } = b;
+  const { title, description = "", client, mode, fix = false } = b;
+  if (typeof fix !== "boolean") return null;
   if (typeof title !== "string" || !title.trim() || typeof description !== "string") return null;
   if (client !== "claude" && client !== "codex") return null;
   if (mode !== "autonomous" && mode !== "guided") return null;
   if (title.length + description.length > SW_INTENT_MAX_CHARS) return null;
-  return { title: title.trim(), description: description.trim(), client, mode };
+  return { title: title.trim(), description: description.trim(), client, mode, ...(fix ? { fix } : {}) };
 }
 
 /** The record ID of a title; empty when the title has no letter or digit. */
@@ -44,8 +49,20 @@ export function swIntent({ title, description }: SwStartRequest): string {
 }
 
 const swStartArgs = (changeId: string, request: SwStartRequest): string[] => [
-  "-m", "sw", "--mode", request.mode, "--client", request.client, "start", changeId, "--", swIntent(request),
+  "-m", "sw", "--mode", request.mode, "--client", request.client, "start", ...(request.fix ? ["--fix"] : []), changeId, "--", swIntent(request),
 ];
+
+/*
+ * An older core does not refuse `sw start --fix`: it starts an ordinary change with "--fix" in its intent. So it is
+ * asked first, with a command that writes nothing, and only its exact sentence lets the start through.
+ */
+async function requireFixOption(projectPath: string, spawn: CliChildSpawnFn): Promise<void> {
+  const answer = await runSw(projectPath, ["-m", "sw", "--fix", "status", "--json"], "status command", spawn, SW_STATUS_TIMEOUT_MS)
+    .then(() => "", (err: unknown) => (err instanceof Error ? err.message : String(err)));
+  if (answer === FIX_KNOWN) return;
+  const said = answer ? ` sw answered: ${answer}` : "";
+  throw new Error(`Nothing was started: Shipwright 2.0 of this project did not confirm that it takes "Bug fix".${said}`);
+}
 
 /** The command "New change" runs, as text: built from the same argument array. */
 export function swStartPreview(body: unknown): string {
@@ -56,6 +73,7 @@ export function swStartPreview(body: unknown): string {
     description: typeof b.description === "string" ? b.description.trim().slice(0, SW_INTENT_MAX_CHARS) : "",
     client: b.client === "codex" ? "codex" : "claude",
     mode: b.mode === "autonomous" ? "autonomous" : "guided",
+    ...(b.fix === true ? { fix: true } : {}),
   };
   const args = swStartArgs(swChangeId(title) || "<id>", request);
   const shown = args.map((arg, i) => (i === args.length - 1 || /[\s"]/.test(arg) ? JSON.stringify(arg) : arg));
@@ -85,6 +103,7 @@ export async function startSwChange(
   deps: SwStartDeps = {},
 ): Promise<void> {
   const spawn = deps.spawn ?? defaultCliChildSpawn;
+  if (request.fix) await requireFixOption(projectPath, spawn);
   let cutOff = false;
   const watched: CliChildSpawnFn = async (...args) => {
     const result = await spawn(...args);

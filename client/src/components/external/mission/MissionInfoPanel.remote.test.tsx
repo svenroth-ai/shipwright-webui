@@ -46,3 +46,15 @@ describe("Remote Control row of the info panel", () => {
     }
   });
 });
+
+describe("a 2.0 change in the info panel", () => {
+  it("names a repair \"Bug fix\" and adds nothing to any other task", async () => { // @covers FR-01.01
+    for (const swFix of [true, undefined]) {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ status: "missing" }))));
+      const view = render(<QueryClientProvider client={new QueryClient()}><MissionInfoPanel task={{ ...task, swFix } as ExternalTask} onOpenOutput={() => undefined} /></QueryClientProvider>);
+      if (swFix) expect(screen.getByTestId("env-change-kind")).toHaveTextContent("Bug fix");
+      else expect(screen.queryByTestId("env-change-kind")).toBeNull();
+      view.unmount();
+    }
+  });
+});
