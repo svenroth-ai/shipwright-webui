@@ -4,6 +4,7 @@
  * SHIPWRIGHT_SW_CORE names a checkout of the core (read only: its sw.py and tools are copied).
  */
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -81,7 +82,7 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
 
   it("records one message however often it is given under one identifier, also when the first answer is cut off", async () => {
     run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "repeated", "Change it once more"], project);
-    const key = "0123456789abcdef".repeat(2);
+    const key = randomBytes(16).toString("hex");
     let answers = 0;
     // The real command runs and records; the first answer is then reported as cut off.
     const lossy: CliChildSpawnFn = async (bin, args, options) => {
