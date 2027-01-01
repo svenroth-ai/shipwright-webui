@@ -38,8 +38,8 @@ export interface TurnOptions {
   /** The server's environment; the chat child's strips and the core's are applied to it. */
   env?: NodeJS.ProcessEnv;
   addDirs?: string[]; // outside the working copy, readable by the step (the chat's pictures)
-  /** Whether the project's core takes every model a step ran (turn-model-watch.ts); asked when it matters. */
-  namesAllModels?: () => boolean;
+  /** Whether the core that reads the outcome takes every model a step ran; absent: it does not. */
+  namesAllModels?: Promise<boolean>;
   /** The chat engine's session of the change (chat-manager-step.ts). */
   session?: ChatSession;
   onProcess?(proc: ChatProcess): void;
@@ -74,7 +74,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   /** Inputs the client started on that no result has followed yet. */
   let unanswered = 0;
   let mayStillRun = false;
-  const otherModel = modelWatch(options.namesAllModels);
+  const otherModel = modelWatch(options.namesAllModels ? null : false);
   const results: Record<string, unknown>[] = [];
   const declined: string[] = [];
   /** Inputs taken before the step had started; reported after it. */
@@ -221,6 +221,14 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     fail(`the prompt was not accepted: ${String((err as Error).message).slice(0, 120)}`);
   }
 
+  // Read while the client works; a second model is judged as soon as the answer is there.
+  const answered = options.namesAllModels?.catch(() => false).then((takesAll) => {
+    const why = otherModel.answer(takesAll);
+    if (!why) return;
+    if (proc.hasExited) failure ??= why;
+    else fail(why);
+  });
+
   const done = (async (): Promise<TurnOutcome> => {
     const stuck = (await Promise.race([exited, ender.gaveUp])) === "gave_up" && !proc.hasExited;
     if (!stuck) ender.clear();
@@ -231,6 +239,8 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     clearTimeout(followTimer);
     // 'exit' can come before the last output is read.
     await Promise.race([stdoutClosed, new Promise((r) => setTimeout(r, 500))]);
+    // A step that failed with one model has nothing left to judge or name.
+    if (!failure || otherModel.deviated()) await answered;
     session.end(failure ? "stopped" : "closed");
     const bad = results.find((r) => !succeeded(r));
     const usage = usageOf(results);

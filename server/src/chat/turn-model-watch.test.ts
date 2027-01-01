@@ -16,7 +16,7 @@ const result = (model: string) => ({ type: "result", usage: counters, modelUsage
 const alarms = (...all: Record<string, unknown>[]) => all.map(modelWatch()).filter((a) => a !== null);
 /** The same lines for a core that takes every model. */
 const naming = (...all: Record<string, unknown>[]) => {
-  const watch = modelWatch(() => true);
+  const watch = modelWatch(true);
   return { alarms: all.map(watch).filter((a) => a !== null), models: watch.models() };
 };
 
@@ -79,12 +79,18 @@ describe("a core that takes every model of a step", () => {
   });
 
   // @covers FR-01.86
-  it("keeps the list once a second model was let through, whatever is answered later", () => {
-    let listed = true;
-    const watch = modelWatch(() => listed);
-    watch(init("claude-sonnet-5-5"));
-    watch(answer("claude-opus-5-5"));
-    listed = false;
-    expect(watch.models()).toEqual(["sonnet", "opus"]);
+  it("keeps a second model until the answer is there, then judges it", () => {
+    const run = () => {
+      const watch = modelWatch(null);
+      expect([watch(init("claude-sonnet-5-5")), watch(answer("claude-opus-5-5"))]).toEqual([null, null]);
+      return watch;
+    };
+    const yes = run();
+    expect(yes.answer(true)).toBeNull();
+    expect(yes.models()).toEqual(["sonnet", "opus"]);
+    const no = run();
+    expect(no.models()).toBeUndefined();
+    expect(no.answer(false)).toContain("then ran opus");
+    expect(no.models()).toBeUndefined();
   });
 });

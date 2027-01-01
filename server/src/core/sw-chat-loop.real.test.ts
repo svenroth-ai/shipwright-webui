@@ -20,7 +20,7 @@ import { harness } from "../chat/chat-test-deps.js";
 import { createSwTurnRoutes } from "../chat/turn-routes.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
-import { swCapabilityProbe } from "./sw-capabilities.js";
+import { swRequireCapability, swWorktreeLists } from "./sw-capabilities.js";
 import { swRunFolder } from "./sw-last-run.js";
 import { sendSwMessage, swMessageKey } from "./sw-message.js";
 import { startSwChange } from "./sw-start.js";
@@ -158,9 +158,24 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     expect(code).not.toBe(6);
   }, 180_000);
 
-  // Last: the turn port stays configured for the loops that follow it.
-  it("records the model a hosted step runs, and every further one, under the names the core's configuration uses", async () => {
-    run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "hosted", "Change it on the chat engine"], project);
+  /** A copy of the core stops listing the capability; committed, so its HEAD says so. */
+  const unlist = (copy: string) => {
+    const file = path.join(copy, "tools", "sw_status.py");
+    const source = readFileSync(file, "utf-8");
+    expect(source).toContain('"runner-outcome-models", ');
+    writeFileSync(file, source.replace('"runner-outcome-models", ', ""));
+    run(["-c", "import subprocess; subprocess.run(['git', 'commit', '-qam', 'Core without the capability'], check=True)"], copy);
+    return () => {
+      writeFileSync(file, source);
+      run(["-c", "import subprocess; subprocess.run(['git', 'commit', '-qam', 'Core with the capability'], check=True)"], copy);
+    };
+  };
+
+  /** One hosted step whose client also runs a second model; what the core recorded and what the loop printed. */
+  const switched = async (name: string, prepare: (copy: string) => void = () => undefined) => {
+    run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", name, "Change it on the chat engine"], project);
+    const copy = path.join(project, ".worktrees", name);
+    prepare(copy);
     const client = path.join(stubs, "hosted.py");
     writeFileSync(client, [
       "import json, sys",
@@ -174,28 +189,53 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     const h = harness();
     h.deps.spawn = realSpawn;
     const interpreter = run(["-c", "import sys; print(sys.executable)"], root).trim();
-    // The real core's own `capabilities`, read through the status cache.
-    const reader = createSwStatusReader();
-    await reader.refresh(project);
-    const app = createSwTurnRoutes({ grants: swTurnGrants, manager: new ChatManager(h.deps), options: { env: process.env, cli: { file: interpreter, prefix: [client] } }, namesAllModels: () => swCapabilityProbe(project, "runner-outcome-models", reader) });
+    const app = createSwTurnRoutes({
+      grants: swTurnGrants, manager: new ChatManager(h.deps), options: { env: process.env, cli: { file: interpreter, prefix: [client] } },
+      // As the server wires it: asked of the core in the grant's working copy.
+      namesAllModels: (grant) => swWorktreeLists(grant.worktree, "runner-outcome-models"),
+    });
     let server!: ReturnType<typeof serve>;
     const port = await new Promise<number>((resolve) => { server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(info.port)); });
     const setting = process.env.SHIPWRIGHT_SW_TURN_RUNNER;
     process.env.SHIPWRIGHT_SW_TURN_RUNNER = "1";
     swTurnGrants.configure(loopbackUrl("127.0.0.1", port));
     try {
-      await flow.wake({ id: "p", path: project }, "hosted");
-      await ended(1, swRunFolder(dataDir, "p", "hosted"));
-      const events = readFileSync(path.join(project, ".worktrees", "hosted", ".shipwright", "changes", "hosted", "events.jsonl"), "utf-8")
+      await flow.wake({ id: "p", path: project }, name);
+      const { log } = await ended(1, swRunFolder(dataDir, "p", name));
+      const events = readFileSync(path.join(copy, ".shipwright", "changes", name, "events.jsonl"), "utf-8")
         .trim().split(/\r?\n/).map((line) => JSON.parse(line) as { effect: string; model?: string });
-      expect(events.filter((event) => event.effect === "runner-started").map((event) => event.model)).toContain("sonnet");
-      // The outcome named both, and the core accepted it.
-      const named = events.filter((event) => event.effect === "runner-outcome-model").map((event) => event.model);
-      expect(named.slice(0, 2)).toEqual(["sonnet", "opus"]);
+      const models = (effect: string) => events.filter((event) => event.effect === effect).map((event) => event.model);
+      return { log, started: models("runner-started"), named: models("runner-outcome-model") };
     } finally {
       if (setting === undefined) delete process.env.SHIPWRIGHT_SW_TURN_RUNNER;
       else process.env.SHIPWRIGHT_SW_TURN_RUNNER = setting;
       server.close();
     }
+  };
+
+  // Last: the turn port stays configured for the loops that follow it.
+  it("records the model a hosted step runs, and every further one, under the names the core's configuration uses", async () => {
+    const { started, named } = await switched("hosted");
+    expect(started).toContain("sonnet");
+    // The outcome named both, and the core accepted it.
+    expect(named.slice(0, 2)).toEqual(["sonnet", "opus"]);
+  }, 180_000);
+
+  it("stops a second model where the working copy's core lacks the capability, whatever the project's has", async () => {
+    await expect(swRequireCapability(project, "runner-outcome-models", createSwStatusReader())).resolves.toMatchObject({ listed: true });
+    const { log, named } = await switched("older-copy", (copy) => { unlist(copy); });
+    expect(named).toEqual([]);
+    expect(log).toContain("Claude runner turn failed");
+  }, 180_000);
+
+  it("names both where only the working copy's core has the capability", async () => {
+    let restore!: () => void;
+    const { named } = await switched("newer-copy", (copy) => {
+      // The project's core loses it after this change branched.
+      restore = unlist(project);
+      expect(readFileSync(path.join(copy, "tools", "sw_status.py"), "utf-8")).toContain("runner-outcome-models");
+    });
+    restore();
+    expect(named.slice(0, 2)).toEqual(["sonnet", "opus"]);
   }, 180_000);
 });

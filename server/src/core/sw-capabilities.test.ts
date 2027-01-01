@@ -1,7 +1,8 @@
-/* What the project's core can do is read from `capabilities` of its status, through the reader's cache (FR-01.01). */
+/* What a core can do is read from `capabilities` of its status: the project's core, or a change's working copy. */
 import { describe, expect, it, vi } from "vitest";
 
-import { swCapabilityProbe, swRequireCapability } from "./sw-capabilities.js";
+import type { CliChildSpawnFn } from "./cli-child-spawn.js";
+import { swRequireCapability, swWorktreeLists } from "./sw-capabilities.js";
 import { createSwStatusReader, type SwRun } from "./sw-status-reader.js";
 
 const status = (extra: object = {}) => JSON.stringify({ schema_version: 1, changes: [], ...extra });
@@ -47,27 +48,49 @@ describe("a capability a write depends on", () => {
   });
 });
 
-describe("a capability asked about while a step runs", () => {
+describe("a capability of the core in a change's working copy", () => {
+  const ok = (stdout: string) => ({ code: 0, stdout, stderr: "" });
+  let folder = 0;
+  const copy = () => `/wt/${++folder}`;
+  /** Stands for git and for that copy's `sw`. */
+  const core = (state: { head: string; output: string; code?: number }) =>
+    vi.fn<CliChildSpawnFn>(async (command) =>
+      command === "git" ? ok(`${state.head}\n`) : { code: state.code ?? 0, stdout: state.output, stderr: "" });
+  const reads = (spawn: ReturnType<typeof core>) => spawn.mock.calls.filter(([command]) => command !== "git").length;
+  const asks = (worktree: string, spawn: CliChildSpawnFn) => swWorktreeLists(worktree, "runner-outcome-models", spawn);
+
   // @covers FR-01.86
-  it("never waits, is read once by the reader, and stays yes once it was", async () => {
-    let fail = false;
-    const { run, reader } = reading(() => {
-      if (fail) throw new Error("gone");
-      return listing;
-    });
-    const probe = swCapabilityProbe("/p", "runner-outcome-models", reader);
-    expect(probe()).toBe(false);
-    await expect.poll(probe).toBe(true);
-    expect(run).toHaveBeenCalledTimes(1);
-    fail = true;
-    await reader.refresh("/p");
-    expect(probe()).toBe(true);
+  it("is read in that copy, once per HEAD", async () => {
+    const state = { head: "a", output: status() };
+    const spawn = core(state);
+    const worktree = copy();
+    expect(await asks(worktree, spawn)).toBe(false);
+    expect(spawn.mock.calls.at(-1)![2]).toMatchObject({ cwd: worktree });
+    state.output = listing;
+    expect(await asks(worktree, spawn)).toBe(false); // same HEAD: not read again
+    expect(reads(spawn)).toBe(1);
+    state.head = "b";
+    expect(await asks(worktree, spawn)).toBe(true);
+    expect(await asks(worktree, spawn)).toBe(true);
+    expect(reads(spawn)).toBe(2);
   });
 
   // @covers FR-01.86
-  it("is no without a project, and reads nothing", () => {
-    const { run, reader } = reading(() => listing);
-    expect(swCapabilityProbe(undefined, "runner-outcome-models", reader)()).toBe(false);
-    expect(run).not.toHaveBeenCalled();
+  it("is a no where the read fails, and is read again at the next step", async () => {
+    const state = { head: "a", output: "", code: 1 };
+    const spawn = core(state);
+    const worktree = copy();
+    expect(await asks(worktree, spawn)).toBe(false);
+    Object.assign(state, { output: listing, code: 0 });
+    expect(await asks(worktree, spawn)).toBe(true);
+    expect(reads(spawn)).toBe(2);
+  });
+
+  // @covers FR-01.86
+  it("is a no where the read times out or HEAD cannot be told", async () => {
+    const slow: CliChildSpawnFn = async (command) =>
+      command === "git" ? ok("a\n") : { code: null, stdout: "", stderr: "", spawnError: "timeout" };
+    expect(await asks(copy(), slow)).toBe(false);
+    expect(await asks(copy(), async () => ({ code: 128, stdout: "", stderr: "" }))).toBe(false);
   });
 });

@@ -47,19 +47,25 @@ function otherInUsage(result: Line, reported: string): string | null {
 export interface ModelWatch {
   /** Feed it every line of one step, in order; a sentence back means the step fails with it. */
   (item: Line): string | null;
+  /** Whether the core takes every model; a sentence back means a second model has run that it does not take. */
+  answer(takesAll: boolean): string | null;
+  /** Whether a second model ran. */
+  deviated(): boolean;
   /** The reported model first, then the others in order of first appearance; undefined: the core takes no list. */
   models(): string[] | undefined;
 }
 
-/** `namesAll` says whether the core takes every model of a step; without it a second model fails the step. */
-export function modelWatch(namesAll: () => boolean = () => false): ModelWatch {
+/**
+ * `takesAll` null: not known yet. A second model is then kept, and `answer` judges it when it is; without
+ * that answer it is judged as it comes.
+ */
+export function modelWatch(takesAll: boolean | null = false): ModelWatch {
   let reported: string | null = null;
   const others: string[] = [];
-  let listed = false;
-  const takesAll = () => (listed ||= namesAll());
+  const differs = (other: string) => `The step's client reported the model ${reported} and then ran ${other}, so the step is stopped.`;
   const check = (name: string) => {
     if (same(name, reported as string)) return null;
-    if (!takesAll()) return `The step's client reported the model ${reported} and then ran ${name}, so the step is stopped.`;
+    if (takesAll === false) return differs(name);
     if (!others.some((other) => same(other, name))) others.push(name);
     return null;
   };
@@ -83,5 +89,12 @@ export function modelWatch(namesAll: () => boolean = () => false): ModelWatch {
     }
     return null;
   };
-  return Object.assign(watch, { models: () => (reported !== null && takesAll() ? [reported, ...others] : undefined) });
+  return Object.assign(watch, {
+    answer: (yes: boolean) => {
+      takesAll = yes;
+      return !yes && others.length > 0 ? differs(others[0]!) : null;
+    },
+    deviated: () => others.length > 0,
+    models: () => (takesAll === true && reported !== null ? [reported, ...others] : undefined),
+  });
 }

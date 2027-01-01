@@ -1,19 +1,30 @@
 /*
- * sw-capabilities.ts — what the Shipwright 2.0 core of a project can do, by the identifiers of `capabilities` in its
- * project status (`sw status --json`, core/sw-status-reader.ts). An identifier, never a sentence. A status kept from
- * before the server start or older than a failed read confirms nothing: the project's core may have changed since.
+ * sw-capabilities.ts — what a Shipwright 2.0 core can do, by the identifiers of `capabilities` in its status
+ * (`sw status --json`). An identifier, never a sentence. The core asked is the one that will act:
+ * `start-fix` the project's (`sw start` runs there), `runner-outcome-models` the one in the change's working copy
+ * (its `sw loop` reads the outcome line).
  */
-import { getSharedSwStatusReader, type SwStatusFreshness, type SwStatusPeek, type SwStatusReader, type SwStatusRefresher } from "./sw-status-reader.js";
+import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
+import {
+  getSharedSwStatusReader, parseSwStatus, runSwStatus,
+  type SwStatus, type SwStatusFreshness, type SwStatusPeek, type SwStatusRefresher,
+} from "./sw-status-reader.js";
 
 export type SwCapability = "start-fix" | "runner-outcome-models";
 
-export type SwCapabilitySource = SwStatusReader & SwStatusPeek & SwStatusFreshness & SwStatusRefresher;
+export type SwCapabilitySource = SwStatusPeek & SwStatusFreshness & SwStatusRefresher;
 
-/** Whether the status the reader holds now lists it; starts no read. */
-function confirmed(reader: SwCapabilitySource, projectPath: string, capability: SwCapability): boolean {
-  const { status } = reader.known(projectPath);
+const lists = (status: SwStatus | null, capability: SwCapability): boolean => {
   const listed: unknown = status?.capabilities;
-  return !reader.kept(projectPath) && Array.isArray(listed) && listed.includes(capability);
+  return Array.isArray(listed) && listed.includes(capability);
+};
+
+/**
+ * Whether the status the reader holds now lists it; starts no read. A status kept from before the server start or
+ * older than a failed read confirms nothing: the core may have changed since.
+ */
+function confirmed(reader: SwCapabilitySource, projectPath: string, capability: SwCapability): boolean {
+  return !reader.kept(projectPath) && lists(reader.known(projectPath).status, capability);
 }
 
 /**
@@ -30,17 +41,36 @@ export async function swRequireCapability(
   return { listed: confirmed(reader, projectPath, capability), error: reader.known(projectPath).error };
 }
 
+/** A step waits at most this long for its working copy's status; a large project takes some 15 to 25 seconds. */
+export const SW_WORKTREE_STATUS_TIMEOUT_MS = 90_000;
+
+/** One read per working copy and HEAD: a sync with main moves HEAD, and the core's code with it. */
+const worktreeReads = new Map<string, { head: string; status: Promise<SwStatus> }>();
+
 /**
- * For a step that runs while the project is read: the question is asked when it matters, and once answered yes it
- * stays yes. Reads the project the ordinary way (the reader's cache and pause), and never waits.
+ * Whether the core in this working copy lists it. Read with that core (`sw status --json` there); anything that
+ * cannot be read is a no.
  */
-export function swCapabilityProbe(
-  projectPath: string | undefined,
+export async function swWorktreeLists(
+  worktree: string,
   capability: SwCapability,
-  reader: SwCapabilitySource = getSharedSwStatusReader(),
-): () => boolean {
-  if (!projectPath) return () => false;
-  reader.read(projectPath);
-  let listed = false;
-  return () => (listed ||= confirmed(reader, projectPath, capability));
+  spawn: CliChildSpawnFn = defaultCliChildSpawn,
+  timeoutMs = SW_WORKTREE_STATUS_TIMEOUT_MS,
+): Promise<boolean> {
+  try {
+    const git = await spawn("git", ["rev-parse", "HEAD"], { cwd: worktree, timeoutMs, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
+    const head = git.code === 0 && !git.spawnError ? git.stdout.trim() : "";
+    if (!head) return false;
+    let read = worktreeReads.get(worktree);
+    if (read?.head !== head) {
+      const status = runSwStatus(worktree, spawn, timeoutMs).then(parseSwStatus);
+      read = { head, status };
+      worktreeReads.set(worktree, read);
+      // A failed read is tried again at the next step.
+      status.catch(() => { if (worktreeReads.get(worktree)?.status === status) worktreeReads.delete(worktree); });
+    }
+    return lists(await read.status, capability);
+  } catch {
+    return false;
+  }
 }

@@ -30,8 +30,8 @@ export interface TurnRouteDeps {
   grants: Pick<SwTurnGrants, "verify" | "alive">;
   manager: Pick<ChatManager, "runStep" | "stepModelOf">;
   options?: TurnOptions;
-  /** Whether the core of this grant's project takes every model of a step (core/sw-capabilities.ts). */
-  namesAllModels?(grant: SwTurnGrant): () => boolean;
+  /** Whether the core in this grant's working copy takes every model of a step (core/sw-capabilities.ts). */
+  namesAllModels?(grant: SwTurnGrant): Promise<boolean>;
 }
 
 function fromThisMachine(c: Context): boolean {

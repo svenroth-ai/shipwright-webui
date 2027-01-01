@@ -19,14 +19,14 @@ const CHAT = "sw:proj:c1";
 let server: ServerType | undefined;
 afterEach(() => { server?.close(); });
 
-async function port(defaultModel?: string, namesAll?: boolean) {
+async function port(defaultModel?: string, namesAll?: boolean | Promise<boolean>) {
   const h = harness();
   h.state.cli = { ok: true, file: path.resolve("claude"), prefix: [], version: null };
   const settings = { model: defaultModel };
   h.deps.chatDefaults = async () => ({ mode: "default", ...(settings.model ? { model: settings.model } : {}) });
   const manager = new ChatManager(h.deps);
   const grants = new SwTurnGrants();
-  const namesAllModels = namesAll === undefined ? undefined : () => () => namesAll;
+  const namesAllModels = namesAll === undefined ? undefined : async () => namesAll;
   const app = createSwTurnRoutes({ grants, manager, options: { env: { PATH: "x" } }, ...(namesAllModels ? { namesAllModels } : {}) });
   const url = await new Promise<string>((resolve) => {
     server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(loopbackUrl("127.0.0.1", info.port)));
@@ -128,6 +128,17 @@ describe("a step of a core that takes every model", () => {
     const p = await port(undefined, true);
     const done = await step(p, "claude-sonnet-5-5", p.request, { more: [answer("claude-opus-5-5")], result: { subtype: "error_max_turns", is_error: true } });
     expect(done.lines.at(-1)).toMatchObject({ ok: false, models: ["sonnet", "opus"] });
+  });
+
+  // @covers FR-01.86
+  it("does not fail because the answer comes after the second model, and fails by it where it is no", async () => {
+    for (const [takesAll, expected] of [[true, { ok: true, models: ["sonnet", "opus"] }], [false, failed("opus")]] as const) {
+      const late = new Promise<boolean>((resolve) => setTimeout(() => resolve(takesAll), 1500));
+      const p = await port(undefined, late);
+      const done = await step(p, "claude-sonnet-5-5", p.request, { more: [answer("claude-opus-5-5")] });
+      expect(done.lines.at(-1)).toMatchObject(expected);
+      server!.close();
+    }
   });
 
   // @covers FR-01.86
