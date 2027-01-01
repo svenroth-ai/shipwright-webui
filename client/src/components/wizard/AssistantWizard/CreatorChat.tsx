@@ -55,6 +55,7 @@ type Props = { draftId?:string; assistantSetup?:boolean; maintenance?:boolean; o
 
 export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSetupSuggestion, onContinueSetup, base, back, useSkill, learning, onBusy }: Props) {
   const setupDraft = useCreatorSetupDraft(assistantSetup ? draftId : undefined);
+  const setupNeedsSave = !!setupDraft.edit || setupDraft.pending;
   const [writing, setWriting] = useState(false);
   const [running, setRunning] = useState(false);
   const [activity, setActivity] = useState<string | null>(null);
@@ -307,7 +308,11 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
           {!d.ready && !d.folder && (!maintenance || d.maintenance?.choice) && <div className="ac-save"><button type="button" className="btn-primary" disabled={!canReview} onClick={review}>Prepare skill</button><p>{maintenance ? (canReview ? "Check Claude’s drafted changes before reviewing and saving." : "Send the prepared request to Claude, then check the draft here.") : "Ask Claude to draft the skill in the conversation, then choose Prepare skill here to check it before your review."}</p></div>}
           {d.ready && d.audit && d.plan && !d.folder && <div className="ac-save">
             <button type="button" className="btn-primary" disabled={busy || staleRevision || !!error || discard || !!unsent.trim()} onClick={() => change.mutate({ action: "save", revision: d.revision })}>{d.outcome ? "Save previous reviewed version" : learning ? "Save skill" : "Save and check skill"}</button><p>{learning ? "Your current skill stays active until you switch." : "Review the prepared skill, then save it to continue to the skill check."}</p></div>}
-          {d.folder && d.plan && (learning ? <button type="button" className="btn-primary" disabled={busy || !!error || !!d.maintenance?.stale} onClick={() => setActivate(true)}>{restoring ? "Restore previous skill" : "Use skill"}</button> : <button type="button" className="btn-primary" disabled={busy || !!error} onClick={() => useSkill?.(d.folder!, d.plan!.intent)}>Continue to skill check</button>)}
+          {d.folder && d.plan && (learning ? <button type="button" className="btn-primary" disabled={busy || !!error || !!d.maintenance?.stale} onClick={() => setActivate(true)}>{restoring ? "Restore previous skill" : "Use skill"}</button> : <div className="ac-save">
+            <button type="button" className="btn-primary" disabled={busy || !!error || setupNeedsSave}
+              onClick={() => { if (!setupNeedsSave) useSkill?.(d.folder!, d.plan!.intent); }}>Continue to skill check</button>
+            {setupNeedsSave && <p role="status">{setupDraft.pending ? "Wait for the setup draft to finish saving." : "Save setup above before continuing to the skill check."}</p>}
+          </div>)}
         </footer>}
   </>;
 
