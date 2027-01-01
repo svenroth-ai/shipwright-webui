@@ -170,7 +170,7 @@ test.describe("New-assistant wizard", () => {
     const creator=page.getByRole("region",{name:"Assistant Creator"});
     await creator.getByRole("button",{name:"Assistant Creator"}).click();
     await expect(creator.getByRole("link",{name:"Saved synthetic setup"})).toHaveAttribute("href","/org/new-lead?draft="+savedId);
-    await expect(creator.getByRole("combobox")).toHaveCount(0);
+    await expect(creator.getByRole("button",{name:"Choose an assistant"})).toHaveCount(0);
     for (const [width,height] of [[390,844],[820,1180],[1440,900]]) {
       await page.setViewportSize({width,height});
       await expect(creator.getByRole("button",{name:"New conversation"})).toBeVisible();
@@ -179,7 +179,7 @@ test.describe("New-assistant wizard", () => {
     await page.setViewportSize({width:390,height:844});
     await creator.getByRole("button",{name:"New conversation"}).click();
     await expect(creator.getByRole("link",{name:"Create an assistant"})).toHaveAttribute("href",/\/org\/new-lead\?draft=/);
-    await expect(creator.getByRole("combobox",{name:"Choose an assistant"})).toBeVisible();
+    await expect(creator.getByRole("button",{name:"Choose an assistant"})).toBeVisible();
     await page.screenshot({path:info.outputPath("creator-options-390.png")});
     saved=false;
     await page.reload();

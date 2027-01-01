@@ -1,3 +1,4 @@
+import { changeMenuOrInput } from "../../../test/changeMenuOrInput";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ReferenceAmendment } from "./ReferenceAmendment";
@@ -16,7 +17,7 @@ it.each(["append","restore"])("previews and binds approval for %s to the selecte
   }));
   render(<ReferenceAmendment revision={4} canAppend busy={false} setWriting={vi.fn()} />);
   fireEvent.click(screen.getByText("Update an external reference"));
-  fireEvent.change(await screen.findByLabelText("Document"), { target: { value:"ux-guide" } });
+  changeMenuOrInput(await screen.findByLabelText("Document"), { target: { value:"ux-guide" } });
   const preview = screen.getByText(mode === "restore" ? "Check for a backup" : "Preview research notes");
   fireEvent.click(preview);
   const q = { action:"reference", revision:4, name:"ux-guide", mode };
@@ -41,7 +42,7 @@ it("offers one explicit grant when no documents are available without requesting
   fireEvent.click(screen.getByText("Update an external reference"));
   expect(await screen.findByText(/No external documents/)).toBeVisible();
   fireEvent.click(screen.getByText("Authorize one document"));
-  fireEvent.change(screen.getByLabelText(/Full path/), { target:{ value:"/guides/forms.md" } });
+  changeMenuOrInput(screen.getByLabelText(/Full path/), { target:{ value:"/guides/forms.md" } });
   expect(calls).toEqual([{ action:"documents" }]);
   fireEvent.click(screen.getByText("Authorize this file"));
   expect(await screen.findByText("Preview research notes")).toBeVisible();

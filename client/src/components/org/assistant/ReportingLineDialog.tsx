@@ -1,9 +1,9 @@
+import { MenuSelect } from "../../common/MenuSelect";
 import { useState } from "react";
 import { useOrgChart } from "../../../hooks/useOrgChart";
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import { editErrorText, isConflict } from "../../../lib/assistantEditApi";
 import type { OrgChartLeadView } from "../../../lib/orgApi";
-import { WrappedSelect } from "../../common/WrappedSelect";
 import { EditDialogFrame, SaveButtons, useSaveSettings } from "./AssistantEditDialog";
 
 function possibleSuperiors(leads: Record<string, OrgChartLeadView>, assistant: string): string[] {
@@ -37,12 +37,12 @@ export function ReportingLineDialog({ view, onClose }: { view: AssistantPageView
       footer={<SaveButtons onCancel={onClose} pending={save.isPending} disabled={!changed || !valid || stale || chart.isPending || chart.isError}
         onSave={() => save.mutate({ group: "reporting", rev: initial.rev, change: { reportsTo: parent || null } }, { onSuccess: onClose })} />}>
       <label className="aw-label" htmlFor="assistant-reporting-parent">Reports to</label>
-      <WrappedSelect id="assistant-reporting-parent" fill value={parent} selectedLabel={parent === "" ? "You" : label(parent)}
-        className="sw-select org-control" onChange={(event) => setParent(event.target.value)}>
+      <MenuSelect id="assistant-reporting-parent" value={parent}
+        className="sw-select org-control" onChange={nextValue => setParent(nextValue)}>
         <option value="">You</option>
         {parent !== "" && !candidates.includes(parent) && <option value={parent} disabled>{label(parent)}</option>}
         {candidates.map((id) => <option key={id} value={id}>{label(id)}</option>)}
-      </WrappedSelect>
+      </MenuSelect>
       <p className="aw-muted">After a move, you approve its outputs. Any trust and open recommendations from the previous approver end. You can choose a new approver separately.</p>
       {chart.isError && <p role="alert">The organisation chart could not be read. Close this dialog and try again.</p>}
       {stale ? <p role="alert">This assistant changed. Close this dialog and reopen it to see the latest settings.</p> :

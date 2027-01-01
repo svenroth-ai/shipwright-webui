@@ -1,3 +1,4 @@
+import { chooseMenu } from "../helpers/chooseMenu";
 // @covers FR-01.87
 import { test, expect } from "@playwright/test";
 import { exerciseReviewMenus } from "../helpers/reviewMenus";
@@ -387,7 +388,7 @@ for (const [width, height, touch] of [
       await panel.getByRole("heading", { name: "Assignments" }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("work-parallel.png"), animations: "disabled" });
       await panel.getByText("Version history", {exact:true}).click();
-      await panel.getByLabel("View version").selectOption("v1");
+      await chooseMenu(panel.getByLabel("View version"), "v1");
       await expect(panel.getByText("Changes requested", { exact: true })).toBeVisible();
       await expect(panel.getByRole("link", { name: "Review in Inbox" })).toHaveCount(0);
       await page.screenshot({ path: info.outputPath("work-old-version.png"), animations: "disabled" });
@@ -413,7 +414,7 @@ for (const [width, height, touch] of [
       const sharedEditor = page.getByTestId("shared-skills-editor");
       await expect(sharedEditor.getByText("Source changed", { exact: false })).toBeVisible();
       await sharedEditor.getByRole("button", { name: "Select current version" }).click();
-      await sharedEditor.getByLabel("Add shared skill").selectOption("accessibility-reference");
+      await chooseMenu(sharedEditor.getByLabel("Add shared skill"), "accessibility-reference");
       await sharedEditor.getByRole("button", { name: "Add reference" }).click();
       await page.screenshot({ path: info.outputPath("work-shared-skills.png"), animations: "disabled" });
       await sharedEditor.getByRole("button", { name: "Save shared skills" }).click();
@@ -434,9 +435,9 @@ for (const [width, height, touch] of [
       await expect(panel.getByText("Actual process")).toBeAttached();
       await page.screenshot({ path: info.outputPath("work-actual-process.png"), animations: "disabled" });
       await panel.getByText("Version history",{exact:true}).click();
-      await panel.getByLabel("View version").selectOption("v1");
+      await chooseMenu(panel.getByLabel("View version"), "v1");
       await expect(panel.getByText("Review the exact event card")).toHaveCount(0);
-      await panel.getByLabel("View version").selectOption("v3");
+      await chooseMenu(panel.getByLabel("View version"), "v3");
       await expect(panel.getByText("Review the exact event card")).toBeAttached();
       await panel.getByRole("button", { name: "Configure process" }).click();
       await panel.getByRole("button", { name: "Edit process" }).click();
@@ -444,24 +445,17 @@ for (const [width, height, touch] of [
       await page.screenshot({ path: info.outputPath("work-process-add-button.png"), animations: "disabled" });
       await panel.getByRole("button", { name: "Add step" }).click();
       await page.screenshot({ path: info.outputPath("work-process-add.png"), animations: "disabled" });
-      await panel.getByLabel("Choose a step").selectOption({ label: "Content Creator · Draft materials" });
+      await chooseMenu(panel.getByLabel("Choose a step"), { label: "Content Creator · Draft materials" });
       await panel.getByRole("button", { name: "Add step" }).click();
-      await panel.getByLabel("Choose a step").selectOption({ label: "You · Final decision" });
+      await chooseMenu(panel.getByLabel("Choose a step"), { label: "You · Final decision" });
       await panel.getByRole("button", { name: "Add step" }).click();
       await panel.getByLabel("Choose a step").scrollIntoViewIfNeeded();
+      await panel.getByLabel("Choose a step").click();
       await page.screenshot({
         path: info.outputPath("work-process-populated-choose.png"),
         animations: "disabled",
       });
-      await panel
-        .getByLabel("Choose a step")
-        .selectOption(
-          (await panel
-            .getByLabel("Choose a step")
-            .locator("optgroup[label=Check] option")
-            .filter({ hasText: "UX/UI Designer · Inspect layout" })
-            .getAttribute("value")) ?? "",
-        );
+      await page.getByRole("group",{name:"Check",exact:true}).getByRole("menuitemradio",{name:"UX/UI Designer · Inspect layout"}).click();
       await expect(panel.getByRole("button", { name: "Save process" })).toBeEnabled();
       await panel.getByRole("button", { name: "Save process" }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("work-process.png"), animations: "disabled" });

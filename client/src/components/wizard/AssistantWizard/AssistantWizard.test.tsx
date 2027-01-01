@@ -1,3 +1,4 @@
+import { changeMenuOrInput } from "../../../test/changeMenuOrInput";
 /*
  * AssistantWizard.test.tsx — the new-assistant wizard end to end in jsdom
  * against a stubbed fetch (assistant-sessions WU 9A, AS-13): the synchronous
@@ -74,7 +75,7 @@ const next = () => fireEvent.click(screen.getByTestId("assistant-wizard-next"));
 async function walkToCheck() {
   fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
   fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
-  fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "C:\\skills\\content-publisher" } });
+  changeMenuOrInput(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "C:\\skills\\content-publisher" } });
   next();
   await screen.findByTestId("assistant-wizard-check-result");
 }
@@ -131,7 +132,7 @@ describe("AssistantWizard — step 3, the skill check", () => {
     renderWizard();
     fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
     fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
-    fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "C:\\skills\\content-publisher" } });
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "C:\\skills\\content-publisher" } });
     next();
     expect(await screen.findByTestId("assistant-wizard-check-pending")).toBeInTheDocument();
     release();
@@ -192,9 +193,9 @@ describe("AssistantWizard — step 4 and Finish", () => {
     const client = renderWizard();
     await walkToCheck();
     next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "observations" } });
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-output"), { target: { value: "observations" } });
     next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Observer" } });
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-name"), { target: { value: "Observer" } });
     fireEvent.click(await screen.findByRole("checkbox", { name: "Start Leadwright after saving" }));
     void client.invalidateQueries({ queryKey: ["org-daemon"] });
     await waitFor(() => expect(reads).toBe(2));
@@ -226,9 +227,9 @@ describe("AssistantWizard — step 4 and Finish", () => {
     const client = renderWizard();
     await walkToCheck();
     next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "observations" } });
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-output"), { target: { value: "observations" } });
     next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Observer" } });
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-name"), { target: { value: "Observer" } });
     const checkbox = () => screen.getByRole("checkbox", { name: "Start Leadwright after saving" });
     expect(await screen.findByRole("checkbox", { name: "Start Leadwright after saving" })).not.toBeChecked();
     fireEvent.click(checkbox());
@@ -266,10 +267,10 @@ describe("AssistantWizard — step 4 and Finish", () => {
     expect(screen.getByTestId("assistant-wizard-approver")).not.toBeDisabled();
     fireEvent.click(screen.getByTestId("assistant-wizard-wake-event"));
     await waitFor(() => expect(screen.getByTestId("assistant-wizard-event")).not.toBeDisabled());
-    fireEvent.change(screen.getByTestId("assistant-wizard-event"), { target: { value: "output_approved|content-planner" } });
-    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "published post" } });
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-event"), { target: { value: "output_approved|content-planner" } });
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-output"), { target: { value: "published post" } });
     next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Content publisher" } });
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-name"), { target: { value: "Content publisher" } });
     next();
     expect(await screen.findByTestId("assistant-wizard-created")).toHaveTextContent("Content publisher is set up");
     const post = calls.find((c) => c.init?.method === "POST" && c.url === "/api/org/assistants");
@@ -290,14 +291,14 @@ describe("AssistantWizard — step 4 and Finish", () => {
     });
     renderWizard();
     await walkToCheck();next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-output"),{target:{value:"content plan"}});
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-output"),{target:{value:"content plan"}});
     next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-name"),{target:{value:"Content publisher"}});
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-name"),{target:{value:"Content publisher"}});
     expect(calls.some(call=>call.url==="/api/org/skill-references")).toBe(false);
     const details=screen.getByText("Shared skills (optional)").closest("details")!;
     details.open=true;
     fireEvent(details,new Event("toggle"));
-    fireEvent.change(await screen.findByLabelText("Add shared skill"),{target:{value:pin.name}});
+    changeMenuOrInput(await screen.findByLabelText("Add shared skill"),{target:{value:pin.name}});
     fireEvent.click(screen.getByRole("button",{name:"Add reference"}));
     expect(screen.getByText("team/brief",{exact:true})).toBeVisible();
     next();
@@ -321,9 +322,9 @@ describe("AssistantWizard — step 4 and Finish", () => {
     renderWizard();
     await walkToCheck();
     next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-output"), { target: { value: "published post" } });
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-output"), { target: { value: "published post" } });
     next();
-    fireEvent.change(screen.getByTestId("assistant-wizard-name"), { target: { value: "Content publisher" } });
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-name"), { target: { value: "Content publisher" } });
     next();
     const refused = await screen.findByTestId("assistant-wizard-finish-error");
     expect(refused).toHaveTextContent("The server refused (invalid_state). Nothing was written.");
@@ -358,8 +359,8 @@ it("keeps code optional, preserves the unsent message and requires a fresh decis
   fireEvent.click(screen.getByText(/Automated step/)); fireEvent.click(screen.getByText("View code"));
   expect(screen.getByText(/input =>/)).toBeVisible();
   const reply = await screen.findByLabelText("Message Claude");
-  fireEvent.change(reply, { target: { value: "Please revise" } }); expect(save).toBeDisabled();
-  fireEvent.change(reply, { target: { value: "" } }); await waitFor(() => expect(save).toBeEnabled());
+  changeMenuOrInput(reply, { target: { value: "Please revise" } }); expect(save).toBeDisabled();
+  changeMenuOrInput(reply, { target: { value: "" } }); await waitFor(() => expect(save).toBeEnabled());
   fireEvent.click(save); await screen.findByText(/draft changed/); expect(save).toBeDisabled();
   fireEvent.click(creatorButton(/Check again/)); await waitFor(() => expect(save).toBeEnabled());
   fireEvent.click(save); await screen.findByTestId("assistant-wizard-check-result");
@@ -394,7 +395,7 @@ it("keeps the saved skill check blocked until pending setup edits are saved succ
   await waitFor(()=>expect(name).toHaveValue("Original assistant"));
   const proceed=screen.getByRole("button",{name:"Continue to skill check"});
   await waitFor(()=>expect(proceed).toBeEnabled());
-  fireEvent.change(name,{target:{value:"Edited assistant"}});
+  changeMenuOrInput(name,{target:{value:"Edited assistant"}});
   expect(proceed).toBeDisabled();
   expect(screen.getByText("Save setup above before continuing to the skill check.")).toBeVisible();
   fireEvent.click(proceed);
@@ -422,7 +423,7 @@ it("requires an explicit decision before continuing another existing skill draft
   mockCreatorSocket(() => { throw new Error("No paid turn expected"); });
   renderWizard(); fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
   fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
-  fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
+  changeMenuOrInput(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
   fireEvent.click(creatorButton(/Create a new skill from these instructions/));
   await screen.findByText(/A previous conversation/); expect(screen.queryByText("Save and check skill")).toBeNull();
   fireEvent.click(creatorButton(/Continue previous/)); await screen.findByLabelText("Message Claude");
@@ -442,7 +443,7 @@ it("asks again after reloading a different draft from another tab", async () => 
   mockCreatorSocket(() => { throw new Error("No paid turn expected"); });
   renderWizard(); fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
   fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
-  fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
+  changeMenuOrInput(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
   fireEvent.click(creatorButton(/Create a new skill from these instructions/));
   fireEvent.click(await screen.findByText("Continue previous conversation"));
   await waitFor(() => expect(creatorButton(/Save and check/)).toBeEnabled());
@@ -462,7 +463,7 @@ it("tracks native replies and refreshes the actual skill overview after each set
   const overview = await screen.findByRole("complementary", { name: "Skill overview" });
   await waitFor(() => expect(overview).toHaveTextContent("List changes"));
   const field = await screen.findByLabelText("Message Claude");
-  fireEvent.change(field, { target: { value:"Review issues instead" } });
+  changeMenuOrInput(field, { target: { value:"Review issues instead" } });
   await waitFor(() => expect(creatorButton(/^Send$/)).toBeEnabled());
   fireEvent.click(creatorButton(/^Send$/));
   await waitFor(() => expect(overview).toHaveTextContent("Check priority"));
@@ -483,7 +484,7 @@ it.each([false, true])("discards the saved scope without erasing another selecti
   try {
     renderWizard(); fireEvent.click(screen.getByTestId("assistant-wizard-existing"));
     fireEvent.click(screen.getByTestId("assistant-wizard-skill-folder-opt"));
-    fireEvent.change(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
+    changeMenuOrInput(screen.getByTestId("assistant-wizard-skill-folder"), { target: { value: "/skills/new" } });
     fireEvent.click(creatorButton(/Create a new skill from these instructions/));
     await screen.findByText(/A previous conversation/);
     if (resumeFirst) {

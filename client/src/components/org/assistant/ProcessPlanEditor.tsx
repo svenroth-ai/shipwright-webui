@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, ChevronUp, Plus } from "lucide-react";
@@ -153,16 +154,15 @@ export function PlanEditor({
                 {index > 0 && step.role !== "final" && (
                   <label>
                     When
-                    <select
+                    <MenuSelect aria-label="When" className="org-control"
                       value={step.scope}
-                      onChange={(e) =>
-                        change(index, { scope: e.target.value as ProcessStep["scope"], filter: "" })
+                      onChange={nextValue => change(index, { scope: nextValue as ProcessStep["scope"], filter: "" })
                       }
                     >
                       <option value="all">Every output</option>
                       <option value="extensions">Selected file extensions</option>
                       <option value="types">Declared result types</option>
-                    </select>
+                    </MenuSelect>
                   </label>
                 )}
                 {step.scope !== "all" && (
@@ -212,11 +212,11 @@ export function PlanEditor({
         <div className="work-plan-chooser">
           <label className="work-select">
             Choose a step
-            <select
+            <MenuSelect aria-label="Choose a step" className="org-control"
               autoFocus
               value=""
-              onChange={(e) => {
-                const option = allowed.find((row) => optionKey(row) === e.target.value);
+              onChange={nextValue => {
+                const option = allowed.find((row) => optionKey(row) === nextValue);
                 if (!option) return;
                 const step = {
                   assistant: option.assistant,
@@ -255,7 +255,7 @@ export function PlanEditor({
                     )}
                   </optgroup>
                 ))}
-            </select>
+            </MenuSelect>
           </label>
           <button type="button" className="ax-btn2" onClick={() => setAdding(false)}>
             Close chooser

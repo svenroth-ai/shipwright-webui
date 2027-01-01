@@ -1,3 +1,4 @@
+import { chooseMenu } from "../helpers/chooseMenu";
 import { expect,test } from "@playwright/test";
 import { mkdirSync,writeFileSync } from "node:fs";
 import path from "node:path";
@@ -126,8 +127,8 @@ for(const [width,height] of sizes){
    await page.getByRole("button",{name:"Assign work from conversation"}).click();
    const assignment=page.getByRole("dialog",{name:"Assign work"});
    await expect(assignment.getByRole("textbox",{name:"Assignment",exact:true})).toHaveValue(history[0].text);
-   await assignment.getByLabel("Assign to").selectOption("writer");
-   await assignment.getByLabel("Use a conversation message").selectOption(`${history[0].turnId}:reply`);
+   await chooseMenu(assignment.getByLabel("Assign to"), "writer");
+   await chooseMenu(assignment.getByLabel("Use a conversation message"), `${history[0].turnId}:reply`);
    await expect(assignment.getByRole("textbox",{name:"Assignment",exact:true})).toHaveValue(history[0].reply);
    await assignment.getByRole("textbox",{name:"Assignment",exact:true}).fill("A precise editable assignment");
    await expect(assignment.getByRole("button",{name:"Confirm assignment"})).toBeEnabled();

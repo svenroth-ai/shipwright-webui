@@ -1,3 +1,4 @@
+import { chooseMenu } from "../helpers/chooseMenu";
 import { expect, test, type Locator } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -85,7 +86,7 @@ for (const [width, height, touch] of sizes) {
         await page.setViewportSize({ width, height });
       };
       await access.getByRole("button", { name: "Recover a Codex session" }).click();
-      await access.getByLabel("Saved session").selectOption(thread);
+      await chooseMenu(access.getByLabel("Saved session"), thread);
       expect(requests).toEqual([]);
       await access.getByRole("button", { name: "Check this session" }).click();
       const option = access.getByRole("checkbox", { name: folder });
@@ -194,7 +195,7 @@ for (const [width, height, touch] of sizes) {
       expect(actions).toEqual(["consolidation-status", "consolidation-prepare", "consolidation-activate", "consolidation-retire"]);
       await modal.getByRole("button", { name: "Check again" }).click();
       await modal.getByRole("checkbox", { name: first.text }).check();
-      await modal.getByLabel("How should this be used?").selectOption("version");
+      await chooseMenu(modal.getByLabel("How should this be used?"), "version");
       await modal.getByRole("button", { name: "Prepare suggestion" }).click();
       await modal.getByText("Compare skill instructions").click();
       await expect(modal.getByText("Write release notes. Lead with the decision.")).toBeVisible();

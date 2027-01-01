@@ -1,3 +1,4 @@
+import { changeMenuOrInput } from "../../../test/changeMenuOrInput";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
@@ -65,11 +66,11 @@ describe("AssistantWizard — Watcher", () => {
     fireEvent.click(screen.getByTestId("assistant-wizard-watcher"));
     expect(await screen.findByText("Add an allowed read folder first.")).toBeVisible();
     async function pickProject() {
-      fireEvent.change(screen.getByLabelText("Add a folder by its full path"), { target: { value: folder } });
+      changeMenuOrInput(screen.getByLabelText("Add a folder by its full path"), { target: { value: folder } });
       fireEvent.click(screen.getByRole("button", { name: "Add folder" }));
       next();
       fireEvent.click(screen.getByRole("radio", { name: "Entire projects" }));
-      fireEvent.change(screen.getByRole("combobox", { name: "Filter by client" }), { target: { value: "codex" } });
+      changeMenuOrInput(screen.getByRole("button", { name: "Filter by client" }), { target: { value: "codex" } });
       fireEvent.click(await screen.findByRole("checkbox", { name: /^work/ }));
       const approval = screen.getByRole("dialog", { name: "Confirm source change" });
       fireEvent.click(within(approval).getByRole("button", { name: "Allow entire project" }));
@@ -89,13 +90,13 @@ describe("AssistantWizard — Watcher", () => {
     await pickProject();
     next();
     const focus = screen.getByLabelText("Learning focus (optional)");
-    fireEvent.change(focus, { target: { value: "Release\u2028review" } });
+    changeMenuOrInput(focus, { target: { value: "Release\u2028review" } });
     expect(screen.getByTestId("assistant-wizard-next")).toBeDisabled();
-    fireEvent.change(focus, { target: { value: "Release review" } });
+    changeMenuOrInput(focus, { target: { value: "Release review" } });
     fireEvent.click(screen.getByTestId("assistant-wizard-back"));
     next();
     expect(screen.getByLabelText("Learning focus (optional)")).toHaveValue("Release review");
-    fireEvent.change(screen.getByLabelText("Name", { exact: true }), { target: { value: "Release Watcher" } });
+    changeMenuOrInput(screen.getByLabelText("Name", { exact: true }), { target: { value: "Release Watcher" } });
     expect(await screen.findByText(/Leadwright is running and will pick up the assistant/)).toBeVisible();
     expect(screen.queryByText(/Start Leadwright after saving/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Create watcher" }));
@@ -138,10 +139,10 @@ it("searches scoped sources and confirms replacements without losing the other c
   fireEvent.click(first);
   expect(screen.getByText(/replaces your whole-project selection/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "other" } });
+  changeMenuOrInput(screen.getByRole("searchbox"), { target: { value: "other" } });
   expect(screen.queryByRole("dialog", { name: "Confirm source change" })).toBeNull();
   expect(screen.getByText(/No matching sessions/)).toBeVisible();
-  fireEvent.change(screen.getByRole("searchbox"), { target: { value: sessionId } });
+  changeMenuOrInput(screen.getByRole("searchbox"), { target: { value: sessionId } });
   fireEvent.click(screen.getByRole("button", { name: "Find session by ID" }));
   const exact = await screen.findByRole("checkbox", { name: /Planning/ });
   fireEvent.click(exact);

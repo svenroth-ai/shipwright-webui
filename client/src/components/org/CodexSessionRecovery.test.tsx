@@ -1,3 +1,4 @@
+import { changeMenuOrInput } from "../../test/changeMenuOrInput";
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -34,7 +35,7 @@ function mount(respond: (request: CodexSessionControlRequest) => Response, store
 const inspected = (overrides: Partial<Extract<CodexSessionControlView, { result: "inspected" }>> = {}) =>
   Response.json({ result: "inspected", revision: 7, candidates: [folder], selected: [], incomplete: false, replayActive: false, ...overrides });
 const button = (name: string) => screen.getByRole("button", { name });
-const select = () => fireEvent.change(screen.getByLabelText("Saved session"), { target: { value: thread } });
+const select = () => changeMenuOrInput(screen.getByLabelText("Saved session"), { target: { value: thread } });
 
 // @covers FR-01.71
 it("requires saved exact consent before asking for a separate re-review", async () => {

@@ -80,7 +80,10 @@ describe("Save to Backlog on 2.0", () => {
     expect(screen.queryByTestId("new-issue-complexity-select")).toBeNull();
     expect(screen.getByTestId("command-preview-panel")).toBeTruthy();
     await act(async () => {
-      fireEvent.change(screen.getByTestId("new-issue-priority-select"), { target: { value: "P1" } });
+      fireEvent.click(screen.getByTestId("new-issue-priority-select"));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitemradio",{name:"P1 (high)"}));
     });
     await act(async () => {
       fireEvent.click(screen.getByTestId("new-issue-save-btn"));

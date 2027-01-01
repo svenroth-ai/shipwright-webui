@@ -1,3 +1,4 @@
+import { chooseMenu } from "../helpers/chooseMenu";
 import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -38,6 +39,8 @@ test.beforeEach(() => {
 test.afterEach(() => removeLeadsPath(leadsRoot));
 
 test("reviews one pending learning, handles withdrawn evidence and shows independent sources", async ({ page }) => {
+  await page.route("**/api/org/assistants/model-catalogue", route => route.fulfill({json:{models:["claude-sonnet-5-5"],pricedModels:["claude-sonnet-5-5"]}}));
+  await page.route("**/api/org/assistants/model-options?*", route => route.fulfill({json:{legacy:true,assistantModel:null,learningModel:null,assessmentModel:"claude-sonnet-5-5"}}));
   let lookups = 0;
   await page.route("**/api/org/decisions/observation-evidence", async (route) => {
     lookups++;
@@ -78,7 +81,8 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   const edit = page.getByTestId("assistant-edit-dialog-budget");
   await edit.getByTestId("assistant-wizard-budget").fill("15");
   await expect(edit.getByTestId("assistant-edit-save")).toBeDisabled();
-  await edit.getByLabel("Claude model for capped starts").selectOption("claude-sonnet-5-5");
+  await chooseMenu(edit.getByLabel("Assistant model"), {label:"Sonnet 5.5"});
+  await chooseMenu(edit.getByLabel("Learning model"), {label:"Same as assistant (Sonnet 5.5)"});
   await expect(edit.getByTestId("assistant-edit-save")).toBeEnabled();
   await edit.getByTestId("assistant-wizard-budget").fill("0");
   await expect(edit.getByTestId("assistant-edit-save")).toBeEnabled();
@@ -221,7 +225,7 @@ for (const width of [390, 820, 1180, 1440]) {
       const messages = page.getByTestId("assistant-communication");
       await scope.getByText("Manage observation access").click();
       const claude = scope.getByRole("group", { name: "Claude Code", exact: true });
-      await claude.getByLabel("Sessions to observe").selectOption("sessions");
+      await chooseMenu(claude.getByLabel("Sessions to observe"), "sessions");
       await expect(claude.getByRole("checkbox", { name: /Marketing · Claude Code.*Title unavailable.*56780001/ })).toBeVisible();
       await page.screenshot({ path: info.outputPath("claude-title-fallback-" + width + ".png"), animations: "disabled" });
       await claude.getByRole("searchbox").fill("no matches");
@@ -242,8 +246,8 @@ for (const width of [390, 820, 1180, 1440]) {
       await expect(scope.getByText("The title could not be verified.")).toBeVisible();
       await expect(scope.getByLabel("Allowed project")).toBeFocused();
       await expect(scope.getByLabel("Full session ID", { exact: true })).toHaveValue(sessionId);
-      await expect(scope.getByLabel("Client for exact lookup")).toHaveValue("claude");
-      await expect(scope.getByLabel("Allowed project")).toHaveValue("");
+      await expect(scope.getByLabel("Client for exact lookup")).toHaveAttribute("data-value", "claude");
+      await expect(scope.getByLabel("Allowed project")).toHaveAttribute("data-value", "");
       await scope.getByText("Individual start times and labels", { exact: true }).click();
       await scope.getByText("Edit start and label", { exact: true }).click();
       await scope.getByLabel("Session label (optional)").fill("Marketing handover");
@@ -251,7 +255,7 @@ for (const width of [390, 820, 1180, 1440]) {
       await expect(claude.getByRole("checkbox", { name: /Marketing handover/ })).toBeChecked();
       await scope.getByRole("button", { name: "Show recent sessions" }).click();
       const codex = scope.getByRole("group", { name: "Codex", exact: true });
-      await codex.getByLabel("Sessions to observe").selectOption("sessions");
+      await chooseMenu(codex.getByLabel("Sessions to observe"), "sessions");
       const unnamed = codex.getByRole("checkbox", { name: /Marketing · Codex.*Dec 20.*Title unavailable.*56780002/ });
       await expect(unnamed).toBeVisible();
       await unnamed.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -259,7 +263,7 @@ for (const width of [390, 820, 1180, 1440]) {
       await codex.getByRole("checkbox", { name: /Technical handover/ }).check();
       await codex.getByLabel("Follow the work").check();
       await expect(codex.getByLabel("Learn from me")).toBeChecked();
-      await scope.getByLabel("Start for selected sessions").selectOption("all");
+      await chooseMenu(scope.getByLabel("Start for selected sessions"), "all");
       const saveScope = scope.getByText("Save observation access", { exact: true });
       await expect(saveScope).toBeDisabled();
       await scope.getByRole("button", { name: "Use for selected sessions" }).click();
@@ -273,7 +277,7 @@ for (const width of [390, 820, 1180, 1440]) {
       await expect(scope.getByRole("group", { name: "Codex", exact: true }).getByLabel("Follow the work")).toBeChecked();
       await expect(scope.getByRole("group", { name: "Codex", exact: true }).getByLabel("Learn from me")).toBeChecked();
       await scope.getByText("Older sessions and start times", { exact: true }).click();
-      await expect(scope.getByLabel("Start for selected sessions")).toHaveValue("all");
+      await expect(scope.getByLabel("Start for selected sessions")).toHaveAttribute("data-value", "all");
       expect(sources).toMatchObject({
         claude: { sessions: [{ history: { start: { kind: "all" }, alias: "Marketing handover" } }] },
         codex: { sessions: [{ history: { start: { kind: "all" } } }] },

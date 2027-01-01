@@ -56,12 +56,22 @@ async function expectTouchSelectSize(select: Locator) {
   expect.soft(size?.height, `${name} touch height`).toBeGreaterThanOrEqual(44);
 }
 
+export async function verifyMenuKeyboard(page: Page, field: Locator, value: string) {
+  await tabTo(page, field);
+  await field.press("Enter");
+  const option = page.getByRole("menuitemradio").and(page.locator("[data-value=" + JSON.stringify(value) + "]"));
+  await expect(option).toBeVisible();
+  await option.press("Enter");
+  await expect(field).toHaveAttribute("data-value", value);
+  await expect(field).toBeFocused();
+}
+
 export async function verifyInitialAssistantApprover(page: Page, approver: Locator, touch: boolean) {
-  await expect(approver).toHaveValue("you");
+  await expect(approver).toHaveAttribute("data-value", "you");
   await expectOutlinedSelect(approver);
   await captureVisible(approver, "assistant-approver-unfocused");
   if (touch) await expectTouchSelectSize(approver);
-  await verifySelectKeyboard(page, approver);
+  await verifyMenuKeyboard(page, approver, "superior");
 }
 
 export async function openAssistantWakeEdit(page: Page) {
@@ -76,13 +86,12 @@ export async function openAssistantWakeEdit(page: Page) {
 }
 
 export async function verifyAssistantWakeSelects(page: Page, dialog: Locator, touch: boolean) {
-  const schedule = dialog.getByRole("combobox", { name: "Schedule", exact: true });
-  const event = dialog.getByRole("combobox", { name: "Event", exact: true });
-  await expect(schedule).toHaveValue("weekdays-8");
+  const schedule = dialog.getByRole("button", { name: "Schedule", exact: true });
+  const event = dialog.getByRole("button", { name: "Event", exact: true });
+  await expect(schedule).toHaveAttribute("data-value", "weekdays-8");
   await expect(event).toBeDisabled();
-  await verifySelectKeyboard(page, schedule);
-  await page.keyboard.press("End");
-  await expect(schedule).toHaveValue("hourly");
+  await verifyMenuKeyboard(page, schedule, "hourly");
+  await expect(schedule).toHaveAttribute("data-value", "hourly");
   await expectTealFocus(schedule);
   if (touch) await expectTouchSelectSize(schedule);
 
@@ -92,12 +101,12 @@ export async function verifyAssistantWakeSelects(page: Page, dialog: Locator, to
   await expect(dialog.getByTestId("assistant-wizard-wake-event")).toBeChecked();
   await expect(schedule).toBeDisabled();
   await expect(event).toBeEnabled();
-  await expect(event).toHaveValue("");
-  await verifySelectKeyboard(page, event);
-  await expect(event).toHaveValue("task_done|");
+  await expect(event).toHaveAttribute("data-value", "");
+  await verifyMenuKeyboard(page, event, "task_done|");
+  await expect(event).toHaveAttribute("data-value", "task_done|");
   await expectTealFocus(event);
   if (touch) await expectTouchSelectSize(event);
-  const eventLabel = event.locator("..").locator(".sw-select-value");
+  const eventLabel = event;
   await expect(eventLabel).toHaveText("A task is done");
   const enabledColor = await eventLabel.evaluate((el) => getComputedStyle(el).color);
   await page.keyboard.press("Shift+Tab");
@@ -215,10 +224,10 @@ export async function capture(page: Page, name: string, target: Locator) {
     })() : value ? el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - ctx.measureText(value).width : null;
     return {
       id: el.getAttribute("data-testid") ?? el.id,
-      tag: el.tagName, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,
+      tag: el.matches("button[aria-haspopup=menu]") ? "MENU" : el.tagName, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,
       background: css.backgroundColor, selected: active ? getComputedStyle(active).backgroundColor : null,
       selectedShadow: active ? getComputedStyle(active).boxShadow : null, dialogTrack: el.classList.contains("dialog-seg-track") && el.closest('[role="dialog"]') !== null, darkTrack: el.classList.contains("sw-seg--dark"),
-      appearance: css.appearance, outline: `${css.outlineStyle} ${css.outlineColor}`, arrow: css.backgroundImage !== "none", spare, touch: matchMedia("(pointer: coarse)").matches,
+      appearance: css.appearance, outline: `${css.outlineStyle} ${css.outlineColor}`, arrow: css.backgroundImage !== "none" || el.matches("button[aria-haspopup=menu]") && !!el.querySelector("svg"), spare, touch: matchMedia("(pointer: coarse)").matches,
     };
   }));
   expect(rows.length, `${name} controls`).toBeGreaterThan(0);
@@ -235,6 +244,8 @@ export async function capture(page: Page, name: string, target: Locator) {
     } else if (row.tag === "INPUT") {
       expect(row.appearance, `${control} switch`).toBe("none");
       expect([row.width, row.height], `${control} switch track`).toEqual(row.touch && page.viewportSize()!.width < 600 ? [51, 31] : [36, 22]); // only a touch phone keeps the large track
+    } else if (row.tag === "MENU") {
+      expect(row.arrow, `${control} chevron`).toBe(true);
     } else if (row.tag === "SELECT") {
       expect(row.appearance, `${control} select`).toBe("none");
       expect(row.arrow, `${control} chevron`).toBe(true);
@@ -242,7 +253,7 @@ export async function capture(page: Page, name: string, target: Locator) {
     }
     if (name === "edit-task-close") expect(row.outline).toBe("solid rgb(14, 122, 107)");
   }
-  const selects = rows.filter((row) => row.tag === "SELECT");
+  const selects = rows.filter((row) => row.tag === "SELECT" || row.tag === "MENU");
   if (selects.length && await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
     const width = Math.min(...selects.map((row) => row.width));
     const height = Math.min(...selects.map((row) => row.height));

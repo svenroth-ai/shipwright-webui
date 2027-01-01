@@ -1,9 +1,9 @@
+import { MenuSelect } from "../common/MenuSelect";
 import { useId, useState } from "react";
 import { AssistantFormGroup } from "./assistant/AssistantFormGroup";
 import { HistoryLookupFallback, ObservationHistoryFields, type HistoryLookup } from "./ObservationHistoryFields";
 import { useObservationCatalogue } from "../../hooks/useObservationCatalogue";
 import { fetchObservationCatalog, previewWatcherSources, type WatcherReadFolders, type ObservationHistory, type ObservationMode, type ObservationSources, type SourceChoice } from "../../lib/assistantWizardApi";
-import { WrappedSelect } from "../common/WrappedSelect";
 import { useProjects } from "../../hooks/useProjects";
 import { OBSERVATION_TITLE_HELP, observationSessionLabel } from "../../lib/observationSessionLabels";
 import { baseName } from "../../lib/sessionInfoFormat";
@@ -118,9 +118,9 @@ function SourceFields<T extends Session>({ label, value, set, projects, sessions
     <AssistantFormGroup className="org-fieldset" title={label}>
       <label className="org-field" htmlFor={id}>
         Sessions to observe
-        <WrappedSelect fill className="sw-select org-control" id={id} value={value.mode} selectedLabel={modes[value.mode]} onChange={(e) => mode(e.target.value)}>
+        <MenuSelect aria-label="Sessions to observe" className="sw-select org-control" id={id} value={value.mode}  onChange={nextValue => mode(nextValue)}>
           {Object.entries(modes).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-        </WrappedSelect>
+        </MenuSelect>
       </label>
       {value.mode === "projects" && (
         <div className="org-choices" aria-label={`${label} projects`}>

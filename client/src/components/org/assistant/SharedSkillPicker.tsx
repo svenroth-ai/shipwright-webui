@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 import { useState } from "react";
 import type { SharedSkillRef, SharedSkillSnapshot } from "../../../lib/sharedSkillApi";
 
@@ -81,11 +82,11 @@ export function SharedSkillPicker({
       })}
       <label className="grid gap-1">
         Add shared skill
-        <select
+        <MenuSelect aria-label="Add shared skill"
           className="org-control"
           value={choice}
           disabled={busy || selected.length >= 8}
-          onChange={(e) => setChoice(e.target.value)}
+          onChange={nextValue => setChoice(nextValue)}
         >
           <option value="">Choose a skill</option>
           {available.map((row) => (
@@ -93,7 +94,7 @@ export function SharedSkillPicker({
               {row.name}
             </option>
           ))}
-        </select>
+        </MenuSelect>
       </label>
       <button
         type="button"

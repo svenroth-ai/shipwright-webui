@@ -119,7 +119,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await sheet.getByRole("button", { name: "Create a skill from learnings" }).click();
       const creator = page.getByTestId("learning-skill");
       await expect(creator.getByText("D78C44D47")).toBeVisible();
-      await expect(creator.getByRole("combobox")).toHaveCount(0);
+      await expect(creator.getByRole("button",{name:"Skill",exact:true})).toHaveCount(0);
       const list = creator.getByLabel("Confirmed learnings");
       await expect(list.getByRole("checkbox")).toHaveCount(25);
       expect(await list.locator("label").evaluateAll(rows => rows.every((row,i) => { const text = row.querySelector("span")!.getBoundingClientRect(); const box = row.getBoundingClientRect(); return text.bottom <= box.bottom + 1 && (i===0 || text.top >= rows[i-1]!.querySelector("span")!.getBoundingClientRect().bottom - 1); }))).toBe(true);

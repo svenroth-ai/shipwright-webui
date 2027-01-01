@@ -47,13 +47,14 @@ describe("scoped skill creator entry",()=>{
     ]});
     renderAt("/chat",<CreatorDraftChooser compact/>);
     const disclosure=await screen.findByRole("button",{name:"Assistant Creator"});
-    expect(screen.queryByRole("combobox",{name:"Choose an assistant"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Choose an assistant"})).toBeNull();
     fireEvent.click(disclosure);
     expect(screen.getByRole("link",{name:/Review draft/})).toBeVisible();
-    expect(screen.queryByRole("combobox",{name:"Choose an assistant"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Choose an assistant"})).toBeNull();
     fireEvent.click(screen.getByRole("button",{name:"New conversation"}));
-    const chooser=await screen.findByRole("combobox",{name:"Choose an assistant"});
-    fireEvent.change(chooser,{target:{value:"planner"}});
+    const chooser=await screen.findByRole("button",{name:"Choose an assistant"});
+    fireEvent.click(chooser);
+    fireEvent.click(await screen.findByRole("menuitemradio",{name:/Planner/i}));
     const improve=screen.getByRole("link",{name:"Improve a skill"}).getAttribute("href");
     const learn=screen.getByRole("link",{name:"Create from learnings"}).getAttribute("href");
     expect(improve).not.toEqual(learn?.replace("learnings","improve"));

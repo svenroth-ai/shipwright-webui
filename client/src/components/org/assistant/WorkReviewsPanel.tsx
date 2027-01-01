@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ChevronRight, ClipboardCheck, FileText, GitBranch, History, MessageSquare, SlidersHorizontal } from "lucide-react";
@@ -87,16 +88,16 @@ export function WorkReviewsPanel({
             {groups.length > 1 && (
               <label className="work-select">
                 Choose work
-                <select
+                <MenuSelect aria-label="Choose work" className="org-control"
                   value={row?.groupId}
-                  onChange={(e) => setSelected(newestByGroup.get(e.target.value)?.id)}
+                  onChange={nextValue => setSelected(newestByGroup.get(nextValue)?.id)}
                 >
                   {groups.map((item) => (
                     <option key={item.groupId} value={item.groupId}>
                       {item.output.name} · {dateText(item.output.at)}
                     </option>
                   ))}
-                </select>
+                </MenuSelect>
               </label>
             )}
             {work.truncated && (
@@ -224,9 +225,9 @@ export function WorkReviewsPanel({
       <footer className="studio-footer studio-work-footer">
         {row && <details className="studio-history"><summary><History size={16} aria-hidden="true"/> Version history</summary>
           <label className="work-version">View version
-            <select value={row.id} onChange={event=>setSelected(event.target.value)}>
+            <MenuSelect aria-label="View version" className="org-control" value={row.id} onChange={nextValue => setSelected(nextValue)}>
               {history.map(item=><option key={item.id} value={item.id}>{versionLabel(item)}</option>)}
-            </select>
+            </MenuSelect>
           </label>
         </details>}
         {tab==="current" && run && row && <details className="studio-work-records"><summary><FileText size={16} aria-hidden="true"/> Submission and review history</summary><OutputTimeline row={row} nameOf={nameOf}/></details>}
