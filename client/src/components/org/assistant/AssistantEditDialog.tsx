@@ -151,7 +151,7 @@ const TITLES: Record<SettingsGroup, string> = {
   "wake-output": "When it runs and what it delivers",
   approver: "Who approves its output",
   roots: "What it may read and write",
-  budget: "Its weekly budget",
+  budget: "Models and budget",
 };
 
 /** The groups an Edit dialog changes; stage and status are changed on their rows (mockup 07). */

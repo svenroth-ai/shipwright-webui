@@ -13,7 +13,7 @@ export function LearningModelSettingRow() {
       <label className="font-medium settings-label" htmlFor="settings-learning-model" style={{ fontSize: 14, color: "var(--color-text)" }}>
         Default learning model
       </label>
-      <select id="settings-learning-model" className="sw-select" value={value}
+      <select id="settings-learning-model" className="sw-select" style={{fontSize:14,minHeight:44,border:"1px solid var(--field-line)",borderRadius:"var(--radius-input, 6px)",backgroundColor:"var(--color-surface)",color:"var(--color-text)"}} value={value}
         disabled={settings.isPending || save.isPending || !catalogue.data}
         onChange={(event) => save.mutate({ defaultLearningModel: event.target.value })}>
         <option value="">Same as assistant</option>

@@ -122,6 +122,9 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
     await defaultLearning.selectOption(ids[2]);
     await expect(defaultLearning).toHaveValue(ids[2]);
     await page.screenshot({path:info.outputPath("global-learning-1440.png"),animations:"disabled"});
+    await page.setViewportSize({width:390,height:844});
+    await expect(defaultLearning).toBeVisible();
+    await page.screenshot({path:info.outputPath("global-learning-390.png"),animations:"disabled"});
     await page.goto("/org/assistants/planner?tab=settings&setting=budget");
     await page.getByTestId("assistant-edit-budget").click();
     const dialog=page.getByTestId("assistant-edit-dialog-budget");

@@ -163,7 +163,7 @@ function buildChange(group: AssistantEditGroup, change: Record<string, unknown>,
       const budget = isObject(record.budget) ? record.budget : NEW_BUDGET;
       const model = change.launchModel;
       const learning = change.learningModel;
-      const exact = (value: unknown): value is string => typeof value === "string" && value.length <= 100 && /^claude-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+      const exact = (value: unknown): value is string => typeof value === "string" && value.length <= 100 && /^claude-(?:sonnet|opus|haiku)-[0-9]{1,2}-[0-9]{1,2}$/.test(value);
       if (model !== undefined && model !== null && !exact(model)) return bad("invalid_budget");
       if (learning !== undefined && learning !== "inherit" && learning !== "assistant" && !exact(learning)) return bad("invalid_budget");
       const next = { ...budget, usd, ...(model === undefined || model === null ? {} : { launch_model: model }),

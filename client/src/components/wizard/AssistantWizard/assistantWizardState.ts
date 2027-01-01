@@ -259,8 +259,8 @@ export function deriveRows(a: AssistantWizardAnswers): FlightRow[] {
   ];
 }
 
-/** Shape of a specific model ID; pricing comes from Leadwright’s catalogue. */
-export const isBudgetModel = (model: string) => model.length <= 100 && /^claude-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(model);
+/** Shape of a specific model ID; pricing comes from Leadwright's catalogue. */
+export const isBudgetModel = (model: string) => model.length <= 100 && /^claude-(?:sonnet|opus|haiku)-[0-9]{1,2}-[0-9]{1,2}$/.test(model);
 
 /** A plain nonnegative decimal in dollars, or null (empty or not such a number). */
 export function modelBudgetBlocker(a: AssistantWizardAnswers, defaults: { defaultModel?: string; defaultLearningModel?: string } | undefined, pricedModels: readonly string[] | undefined): string | undefined {

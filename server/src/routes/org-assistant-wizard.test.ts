@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { LeadwrightCliOutcome } from "../core/leadwright-cli-client.js";
-import { ABSENT, BROKEN, ok, setup, post } from "./org-assistant-wizard.fixtures.js";
+import { ABSENT, BROKEN, ok, setup, post, SAME_ORIGIN } from "./org-assistant-wizard.fixtures.js";
 
 describe("GET /api/org/assistants/create-availability — presence, with the CLI as the only way to the first assistant", () => {
   // @covers FR-01.73
@@ -118,5 +118,31 @@ describe("POST /api/org/assistants — Finish = `state create <id> --stdin` with
     const text = await res.text();
     expect(JSON.parse(text)).toEqual({ error: "leadwright_transport_failed", outcomeUnknown: true });
     expect(text).not.toContain("secret");
+  });
+});
+
+describe("assistant model preferences", () => {
+  it("projects verified price IDs from the paired command contract", async () => {
+    const { app, checkContract } = setup();
+    checkContract.mockResolvedValueOnce(ok({ assistantModelsVersion: 1, pricedModels: ["claude-sonnet-5-6"] }));
+    const result = await app.request("/api/org/assistants/model-catalogue");
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({ pricedModels: ["claude-sonnet-5-6"], models: expect.arrayContaining(["claude-sonnet-5-6"]) });
+  });
+  it("refuses old contract and invalid price data", async () => {
+    const { app, checkContract } = setup();
+    for (const contract of [{}, { assistantModelsVersion: 1, pricedModels: ["invalid"] }]) {
+      checkContract.mockResolvedValueOnce(ok(contract));
+      expect((await app.request("/api/org/assistants/model-catalogue")).status).toBe(503);
+    }
+  });
+  it("reads only effective model values for the requested assistant", async () => {
+    const { app, runOperatorCli } = setup();
+    runOperatorCli.mockResolvedValueOnce(ok({ chat: { legacy: false, assistantModel: "claude-sonnet-5-6", learningModel: "claude-haiku-5-5", assessmentModel: null, extra: "hidden" } }));
+    const result = await app.request("/api/org/assistants/model-options?for=planner", { headers: SAME_ORIGIN });
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({ legacy: false, assistantModel: "claude-sonnet-5-6", learningModel: "claude-haiku-5-5", assessmentModel: null });
+    expect(runOperatorCli.mock.calls[0][1]).toEqual(["assistant", "chat"]);
+    expect(runOperatorCli.mock.calls[0][2]).toMatchObject({ input: { chat: { action: "modelOptions", assistantId: "planner" } } });
   });
 });

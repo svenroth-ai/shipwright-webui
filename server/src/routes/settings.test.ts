@@ -193,7 +193,7 @@ describe("Settings Routes", () => {
 
   it("persists and clears the learning model independently of the default task model", async () => {
     const { app, storage } = setup(JSON.stringify({ defaultModel: "sonnet" }));
-    for (const defaultLearningModel of ["claude-example-9-1", ""]) {
+    for (const defaultLearningModel of ["claude-sonnet-5-6", ""]) {
       const response = await app.request("/api/settings", {
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ defaultLearningModel }),
@@ -204,7 +204,7 @@ describe("Settings Routes", () => {
     }
   });
 
-  it.each([null, 42, "--model", "one two", "x".repeat(101)])("rejects an invalid learning model %s", async defaultLearningModel => {
+  it.each([null, 42, "--model", "one two", "invalid", "claude-example-9-1", "x".repeat(101)])("rejects an invalid learning model %s", async defaultLearningModel => {
     const { app } = setup();
     const response = await app.request("/api/settings", {
       method: "PUT", headers: { "Content-Type": "application/json" },

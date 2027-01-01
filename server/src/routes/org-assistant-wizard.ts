@@ -210,18 +210,15 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
 
   app.get("/api/org/assistants/model-catalogue", async (c) => {
     const outcome = await checkContract(deps.leadwrightCheckoutRoot, cliOptions);
-    if (outcome.kind !== "ok") {
-      const response = leadwrightCliHttp(outcome);
-      return c.json(response.body, response.status);
-    }
+    if (outcome.kind !== "ok") return projected(c, "model catalogue", outcome, () => null);
     const raw = outcome.reply;
     if (raw.assistantModelsVersion !== 1 || !Array.isArray(raw.pricedModels) ||
-        !raw.pricedModels.every((id) => typeof id === "string" && /^claude-(?:sonnet|opus|haiku)-[0-9]+-[0-9]+$/.test(id) && id.length <= 100)) {
+        !raw.pricedModels.every((id) => typeof id === "string" && /^claude-(?:sonnet|opus|haiku)-[0-9]{1,2}-[0-9]{1,2}$/.test(id) && id.length <= 100)) {
       return c.json({ error: "assistant_models_unavailable" }, 503);
     }
     const pricedModels = [...new Set(raw.pricedModels)] as string[];
     const discovered = knownModels().map((entry) => entry.model).filter((id) =>
-      /^claude-(?:sonnet|opus|haiku)-[0-9]+-[0-9]+$/.test(id) && id.length <= 100);
+      /^claude-(?:sonnet|opus|haiku)-[0-9]{1,2}-[0-9]{1,2}$/.test(id) && id.length <= 100);
     return c.json({ pricedModels, models: [...new Set([...pricedModels, ...discovered])] });
   });
 
