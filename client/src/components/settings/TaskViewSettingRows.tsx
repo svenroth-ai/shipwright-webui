@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { useSettings, useSaveSettings } from "../../hooks/useSettings";
 import { SegmentedControl } from "../common/SegmentedControl";
-import { CLAUDE_DEFAULT_LABEL, MODEL_OPTIONS, modelLabel } from "../chat/chatModelMode";
+import { CLAUDE_DEFAULT_LABEL, MODEL_OPTIONS, modelLabel } from "../../lib/chatModelNames";
 import type { GlobalSettings } from "../../types/settings";
 
 type View = NonNullable<GlobalSettings["taskView"]>;
