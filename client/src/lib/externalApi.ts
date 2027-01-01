@@ -59,6 +59,7 @@ export interface ExternalTask extends WorkSessionFields {
   phaseLabel?: string;
   description?: string;
   autonomy?: "guided" | "autonomous";
+  swFix?: true; // a 2.0 change card that is a defect repair
   /**
    * Codex Light (Spec/codex-light-webui.md §2.1/§3.5) — which CLI this
    * task's launch commands are built for. Non-optional on the SERVER

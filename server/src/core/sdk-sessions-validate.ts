@@ -269,6 +269,7 @@ export function validateExternalTask(
     ...(phaseLabel ? { phaseLabel } : {}),
     ...(description ? { description } : {}),
     ...(autonomy ? { autonomy } : {}),
+    ...(r.swFix === true ? { swFix: true as const } : {}),
     ...(phaseTaskId ? { phaseTaskId } : {}),
     ...(runId ? { runId } : {}),
     ...(parentRunMaster !== undefined ? { parentRunMaster } : {}),

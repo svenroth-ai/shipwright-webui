@@ -93,6 +93,8 @@ function card(project: SwProject, input: CardInput): SwTaskCard {
 type ExportedChange = SwChange & {
   title?: unknown;
   last_activity?: unknown;
+  /** A defect repair (`sw start --fix`); an older core says nothing. */
+  fix?: unknown;
   client?: unknown;
   run_active?: unknown;
   question?: { question?: unknown } | null;
@@ -189,7 +191,7 @@ export function swTaskCards(
   }
   const kept = board.load(project.path);
   const failed = swLateCardNotes(dataDir, project.id);
-  const cards = [...notices, ...status.changes.map((change: ExportedChange) => ({ ...changeCard(project, change), ...kept[change.id], ...failed(change) }))];
+  const cards = [...notices, ...status.changes.map((change: ExportedChange) => ({ ...changeCard(project, change), ...(change.fix === true ? { swFix: true as const } : {}), ...kept[change.id], ...failed(change) }))];
   const { readAt } = snapshot;
   return readAt ? cards.map((c) => ({ ...c, statusReadAt: readAt })) : cards;
 }

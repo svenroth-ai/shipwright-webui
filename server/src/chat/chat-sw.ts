@@ -6,7 +6,7 @@
  *
  * What waits is the core's to say: `waiting_messages` of the status (core/sw-waiting.ts), which the chat frame
  * carries. The bubble added here bridges the moment until the frame lists it. A message given while no run works
- * starts the change's loop.
+ * starts the change's loop; one whose outcome stayed unknown does so once the status lists it (startSwLost).
  */
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -15,9 +15,10 @@ import { centralDataDir } from "../core/project-data-dir.js";
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { isSwProject } from "../core/sw-board.js";
 import type { SwChangeDetail, SwChangeReader } from "../core/sw-change-reader.js";
-import { sendSwMessage, SwMessageUnknown } from "../core/sw-message.js";
+import { sendSwMessage, swMessageKey, SwMessageUnknown } from "../core/sw-message.js";
 import { SW_TURN_SETTING } from "../core/sw-turn-grants.js";
 import type { SwTurnEntry } from "../core/sw-turns.js";
+import { swWaitingMessages } from "../core/sw-waiting.js";
 import type { ChatSession } from "./chat-session.js";
 import { SW_MESSAGE_ID } from "./chat-sw-id.js";
 import { ChatRefusal, type ChatClientFrame, type ChatItem } from "./chat-types.js";
@@ -54,7 +55,9 @@ export function swChatTask(
 
 interface Sent { run: Promise<void>; done: boolean; item?: UserItem }
 /** Per change, outside the chat session, which may go and come back while `sw` works. */
-interface Room { waiting: Map<string, { itemId: string; session: ChatSession }>; sent: Map<string, Sent> }
+/** `start`: the loop still to be started, of a message whose outcome stayed unknown. */
+interface Waiting { itemId: string; session: ChatSession; start?: (messageIds: string[]) => void }
+interface Room { waiting: Map<string, Waiting>; sent: Map<string, Sent> }
 type UserItem = Extract<ChatItem, { kind: "user" }>;
 
 const SENT_KEPT = 200;
@@ -86,15 +89,15 @@ export const messageText = (text: string, images: string[]): string =>
   [text, images.map((p) => `[Attached image: ${p}]`).join("\n")].filter(Boolean).join("\n\n");
 
 export interface SwSend {
-  /** Resolves with the message's identifier, null where `sw` names none. */
-  send(projectId: string, changeId: string, text: string): Promise<string | null>;
-  /** Starts the change's loop where no run works on it. */
-  wake?(projectId: string, changeId: string): Promise<void>;
+  /** Resolves with the message's identifier, null where `sw` names none. `key`: the identifier to give it under. */
+  send(projectId: string, changeId: string, text: string, key?: string): Promise<string | null>;
+  /** Starts the change's loop where no run works on it and, with `messageIds`, one of them still waits. */
+  wake?(projectId: string, changeId: string, messageIds?: string[]): Promise<void>;
 }
 
 /** The one way a change goes on (external/sw-start/continue-change.ts). */
 export interface SwFollow {
-  wake(project: { id: string; path: string }, changeId: string): Promise<void>;
+  wake(project: { id: string; path: string }, changeId: string, messageIds?: string[]): Promise<void>;
 }
 
 export function createSwSend(getProjectById: (id: string) => Project | undefined, send = sendSwMessage, follow?: SwFollow): SwSend {
@@ -104,9 +107,12 @@ export function createSwSend(getProjectById: (id: string) => Project | undefined
     return project as Project & { path: string };
   };
   return {
-    send: async (projectId, changeId, text) => send(found(projectId).path, changeId, text),
+    send: async (projectId, changeId, text, key) => {
+      const { path: folder } = found(projectId);
+      return key ? send(folder, changeId, text, undefined, key) : send(folder, changeId, text);
+    },
     ...(follow ? {
-      wake: async (projectId: string, changeId: string) => follow.wake(found(projectId), changeId),
+      wake: async (projectId: string, changeId: string, messageIds?: string[]) => follow.wake(found(projectId), changeId, messageIds),
     } : {}),
   };
 }
@@ -180,7 +186,8 @@ async function deliver(taskId: string, session: ChatSession, sent: Sent, clientI
   let messageId: string | null = null;
   let unknown: string | null = null;
   try {
-    messageId = await sw.send(projectId!, changeId!, messageText(typed, images));
+    const text = messageText(typed, images);
+    messageId = await (clientId ? sw.send(projectId!, changeId!, text, swMessageKey(taskId, clientId)) : sw.send(projectId!, changeId!, text));
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     // Cut off, its repeats too: it may be recorded, so it is shown under its identifier and never handed over again.
@@ -193,16 +200,33 @@ async function deliver(taskId: string, session: ChatSession, sent: Sent, clientI
   const id = `${SW_MESSAGE_ID}${messageId ?? `unnamed-${randomUUID()}`}`;
   sent.item = { kind: "user", id, text: typed, ts: Date.now(), queued: messageId !== null && unknown === null, ...(names.length ? { images: names } : {}), ...(clientId ? { clientId } : {}) };
   if (clientId) session.msgs.accepted.add(clientId);
+  // Not awaited: the message is given whether or not a loop starts.
+  const start = (messageIds?: string[]): void => void sw.wake?.(projectId!, changeId!, messageIds).catch((err: unknown) =>
+    session.addNotice(`Your message is waiting: the run of this change could not be started. ${err instanceof Error ? err.message : String(err)}`, "warn"));
   if (messageId) {
     const { waiting } = roomOf(taskId);
-    waiting.set(messageId, { itemId: id, session });
+    waiting.set(messageId, { itemId: id, session, ...(unknown ? { start } : {}) });
     trim(waiting, SENT_KEPT);
   }
   session.add(sent.item);
   if (unknown) session.addNotice(unknown, "warn");
-  // Not awaited: the message is given whether or not a loop starts.
-  else void sw.wake?.(projectId!, changeId!).catch((err: unknown) =>
-    session.addNotice(`Your message is waiting: the run of this change could not be started. ${err instanceof Error ? err.message : String(err)}`, "warn"));
+  else start(messageId ? [messageId] : undefined);
+}
+
+/** A status read: where it lists a message of unknown outcome and no run works on the change, its loop starts, once. */
+export function startSwLost(taskId: string, change: { run_active?: boolean | null; waiting_messages?: unknown }): void {
+  const waiting = rooms.get(taskId)?.waiting;
+  if (!waiting?.size || change.run_active !== false) return;
+  let start: Waiting["start"];
+  const listed: string[] = [];
+  for (const { messageId } of swWaitingMessages(change.waiting_messages) ?? []) {
+    const found = waiting.get(messageId);
+    if (!found?.start) continue;
+    start = found.start;
+    delete found.start;
+    listed.push(messageId);
+  }
+  start?.(listed); // one loop, however many it takes up
 }
 
 /** What turn-output holds now: a waiting message whose identifier it names is delivered. */

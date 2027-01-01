@@ -1,7 +1,7 @@
 /*
  * The waiting send beside an unconfirmed or refused message (FR-01.86, amendments C-1 to C-4).
  */
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatItem } from "../../types/chatWire";
@@ -112,6 +112,41 @@ describe("Send beside an unconfirmed or refused message (S, C-1 to C-4)", () => 
     rerenderPane();
     expect(sends()).toHaveLength(2);
     expect(input().value).toBe("hello");
+  });
+
+  // @covers FR-01.86
+  it("a re-armed send whose text was edited goes out under a new id", () => {
+    const id = inFlight();
+    up([], meta("ended", { endedReason: "stopped" }), refusal(id));
+    rerenderPane();
+    type("hello, edited");
+    down();
+    rerenderPane();
+    up();
+    rerenderPane();
+    expect(sends()).toHaveLength(2);
+    expect(sends()[1]!.text).toBe("hello, edited");
+    expect(sends()[1]!.clientId).not.toBe(id);
+  });
+
+  // @covers FR-01.86
+  it("a re-armed send that gained a picture goes out under a new id", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ path: "/p/pasted-1.png", kind: "image/png" }), { status: 200 })));
+    Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined });
+    const id = inFlight();
+    up([], meta("ended", { endedReason: "stopped" }), refusal(id));
+    rerenderPane();
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("chat-file-input"), { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } });
+    });
+    down();
+    rerenderPane();
+    up();
+    rerenderPane();
+    expect(sends()).toHaveLength(2);
+    expect(sends()[1]).toMatchObject({ text: "hello", images: ["/p/pasted-1.png"] });
+    expect(sends()[1]!.clientId).not.toBe(id);
+    vi.unstubAllGlobals();
   });
 
   // @covers FR-01.86

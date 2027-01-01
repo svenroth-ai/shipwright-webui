@@ -5,7 +5,7 @@
  * words the refusal; the WebUI records nothing itself. The identifier is the
  * caller's (`--id`): `sw` records one message under it, however often it is given.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
@@ -14,6 +14,16 @@ import { SW_MESSAGE_KEY } from "./sw-turns.js";
 
 /** How often a cut-off call is repeated, under the same identifier and with the same text. */
 export const SW_MESSAGE_RETRIES = 2;
+/*
+ * A repeat only has to find the record of the cut-off call, or make it: shorter than the first call, so the composer is
+ * not held for three full timeouts, but longer than the 60 s `sw` itself waits for the change's lock. Cut off too, the
+ * message stays "not known", never recorded twice.
+ */
+export const SW_MESSAGE_REPEAT_TIMEOUT_MS = 75_000;
+
+/** The same for the same chat message, so a resend after a server restart is not recorded a second time. */
+export const swMessageKey = (taskId: string, clientId: string): string =>
+  createHash("sha256").update(`${taskId}\0${clientId}`).digest("hex").slice(0, 32);
 /** What a core that does not know `--id` answers; it has recorded nothing. */
 const NO_ID_OPTION = "Use sw message ID with UTF-8 text on standard input";
 
@@ -47,17 +57,17 @@ export async function sendSwMessage(
     cutOff = result.spawnError === "timeout";
     return result;
   };
-  const call = (...options: string[]) =>
-    runSw(worktree, ["-m", "sw", "message", changeId, ...options], "message command", watched, SW_WRITE_TIMEOUT_MS, text);
+  const call = (timeoutMs: number, ...options: string[]) =>
+    runSw(worktree, ["-m", "sw", "message", changeId, ...options], "message command", watched, timeoutMs, text);
   const reasonOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
   let lost: string | undefined;
   for (let attempt = 0; attempt <= SW_MESSAGE_RETRIES; attempt++) {
     try {
-      await call("--id", key);
+      await call(attempt === 0 ? SW_WRITE_TIMEOUT_MS : SW_MESSAGE_REPEAT_TIMEOUT_MS, "--id", key);
       return key;
     } catch (err) {
       const reason = reasonOf(err);
-      if (reason.includes(NO_ID_OPTION)) break;
+      if (reason === NO_ID_OPTION) break;
       if (cutOff) lost = reason;
       // A refused repeat says nothing about the call that was cut off.
       else if (lost !== undefined) throw new SwMessageUnknown(reason, key);
@@ -67,7 +77,7 @@ export async function sendSwMessage(
   }
   // An older `sw`: once, without an identifier, and never repeated.
   try {
-    return messageId(await call());
+    return messageId(await call(SW_WRITE_TIMEOUT_MS));
   } catch (err) {
     if (cutOff) throw new SwMessageUnknown(reasonOf(err));
     throw new Error(reasonOf(err));

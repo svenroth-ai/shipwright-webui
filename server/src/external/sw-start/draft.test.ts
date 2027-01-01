@@ -85,6 +85,16 @@ describe("launching a 2.0 draft", () => {
   });
 
   // @covers FR-01.01
+  it("starts a draft saved as a bug fix with --fix", async () => {
+    const { post, spawn } = setup({ row: { swFix: true } });
+    const probe = spawn.getMockImplementation()!;
+    spawn.mockImplementation(async (command, args, options) =>
+      args.includes("--fix") && args.includes("status") ? { code: 2, stdout: '{"step":"stop","reason":"Use --fix only with sw start"}', stderr: "" } : probe(command, args, options));
+    expect((await post({ draftTaskId: "t1" })).status).toBe(201);
+    expect(spawn.mock.calls.find(([, args]) => args.includes("start"))![1]).toContain("--fix");
+  });
+
+  // @covers FR-01.01
   it("keeps the draft and writes nothing when sw refuses", async () => {
     const { post, remove, board } = setup({ start: () => answer('{"step":"stop","reason":"The change exists already"}', 2) });
     const res = await post({ draftTaskId: "t1" });

@@ -98,6 +98,9 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
         <Row k="Computer" testId="env-computer" title={computer}>
           {computer}
         </Row>
+        {task.swFix ? (
+          <Row k="Change" testId="env-change-kind">Bug fix</Row>
+        ) : null}
         <Row k="Project folder" testId="env-folder">
           <span className="env-mono" title={task.cwd}>{task.cwd}</span>
         </Row>

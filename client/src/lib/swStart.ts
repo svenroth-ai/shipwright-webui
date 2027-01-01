@@ -13,6 +13,8 @@ export interface SwStartBody {
   description: string;
   client: "claude" | "codex";
   mode: "autonomous" | "guided";
+  /** "Bug fix": the server runs `sw start --fix`. */
+  fix?: boolean;
   /** Board order only; the server keeps them and `sw` never sees them. */
   board?: SwBoardFields;
   /** "Fix now": the server keeps which change the finding became. */

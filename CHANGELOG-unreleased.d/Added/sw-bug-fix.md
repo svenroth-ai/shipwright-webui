@@ -1,0 +1,1 @@
+- Shipwright 2.0: "New change" offers "Bug fix" under More options (`sw start --fix`); the task page info panel names a repair. A core without the option starts nothing.

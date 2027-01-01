@@ -15,6 +15,7 @@ import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwCha
 import { continueSwChange, SwNotContinued, SwResumeUnknown, swWhyNotResumable, swWhyNothingStarts } from "../../core/sw-continue.js";
 import { swStopResume } from "../../core/sw-inbox.js";
 import { swNewestRun, swRunFolder, swRunOutcome } from "../../core/sw-last-run.js";
+import { swWaitingMessages } from "../../core/sw-waiting.js";
 import { swForgetFailure, swMarkResuming, swRememberFailure, swRememberResume } from "../../core/sw-late-failures.js";
 import { runSwLoop, type SwStartDeps } from "../../core/sw-start.js";
 import { checkSwStatus } from "../../core/sw-status-parse.js";
@@ -153,15 +154,18 @@ export function createSwContinue(deps: SwContinueDeps) {
   /**
    * After a message: where `sw` says no run works on the change, one loop starts, whose next author step takes it.
    * Nothing is resumed, and at a stop the message did not release nothing starts. Rejects where the start failed and
-   * no run says why.
+   * no run says why. `messageIds`: the messages the loop is for; none of them listed as waiting, a turn took them and
+   * nothing starts (a status that lists no waiting messages at all, an older `sw`, cannot be asked).
    */
-  const wake = async (project: { id: string; path: string }, changeId: string): Promise<void> => {
+  const wake = async (project: { id: string; path: string }, changeId: string, messageIds?: string[]): Promise<void> => {
     const key = swBusyKey(project.path, changeId);
     if (swBusy.has(key)) return; // a write or a start is at it already
     swBusy.add(key);
     try {
       const read = await readChange(project.path, changeId);
       if (read.run_active !== false || read.delivery?.status === "delivered" || read.next_step === "stop") return;
+      const waiting = swWaitingMessages(read.waiting_messages);
+      if (messageIds && waiting && !waiting.some((m) => messageIds.includes(m.messageId))) return;
       const worktree = await swChangeFolder(project.path, changeId, deps.spawn ?? defaultCliChildSpawn);
       if (worktree === project.path) throw new Error("The working copy of this change was not found.");
       const runs = runsOf(project.id, changeId);

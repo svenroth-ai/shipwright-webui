@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { centralDataDir } from "../core/project-data-dir.js";
 import type { SwChangeDetail } from "../core/sw-change-reader.js";
-import { SwMessageUnknown } from "../core/sw-message.js";
+import { swMessageKey, SwMessageUnknown } from "../core/sw-message.js";
 import { harness, sendAs, TASK_UUID } from "./chat-test-deps.js";
 import { centralPicturesDir } from "./chat-pictures.js";
 import { ChatManager } from "./chat-manager.js";
-import { createSwSend, markSwDelivered, messageText, swChatTask, swPastesDir, swRoomSizes } from "./chat-sw.js";
+import { createSwSend, markSwDelivered, messageText, startSwLost, swChatTask, swPastesDir, swRoomSizes } from "./chat-sw.js";
 import type { ChatItem } from "./chat-types.js";
 
 const change = (over: Partial<SwChangeDetail> = {}) =>
@@ -56,7 +56,7 @@ describe("a message in the chat of a 2.0 change", () => {
   it("goes to sw message and shows as waiting, and no client is started", async () => {
     const { h, manager, send, bubbles } = chat("sw:p:one");
     await expect(sendAs(manager, "sw:p:one", { type: "send", text: " /clear the list ", clientId: "c-1" })).resolves.toBeNull();
-    expect(send).toHaveBeenCalledWith("p", "one", "/clear the list");
+    expect(send).toHaveBeenCalledWith("p", "one", "/clear the list", swMessageKey("sw:p:one", "c-1"));
     expect(bubbles()).toMatchObject([{ text: "/clear the list", queued: true, clientId: "c-1" }]);
     expect(h.calls).toHaveLength(0);
     await sendAs(manager, "sw:p:one", { type: "send", text: "/clear the list", clientId: "c-1" });
@@ -175,6 +175,8 @@ describe("a message in the chat of a 2.0 change", () => {
     const project = { id: "p", path: "/p", settings: { shipwrightVersion: "2.0" as const } };
     await expect(createSwSend(() => project, send).send("p", "one", "hi")).resolves.toBe(named(1).messageId);
     expect(send).toHaveBeenCalledWith("/p", "one", "hi");
+    await createSwSend(() => project, send).send("p", "one", "hi", "ab".repeat(16));
+    expect(send).toHaveBeenLastCalledWith("/p", "one", "hi", undefined, "ab".repeat(16));
     await expect(createSwSend(() => undefined, send).send("p", "one", "hi")).rejects.toThrow("No Shipwright 2.0 project");
   });
 
@@ -207,7 +209,7 @@ describe("a message to a change no run works on", () => {
     const frame = { type: "send" as const, text: "go", clientId: "c-w" };
     await sendAs(manager, "sw:p:wake", frame);
     await sendAs(manager, "sw:p:wake", frame);
-    expect(wake.mock.calls).toEqual([["p", "wake"]]);
+    expect(wake.mock.calls).toEqual([["p", "wake", [named(1).messageId]]]);
   });
 
   it("starts nothing for a refused message or one of which nothing is known", async () => {
@@ -223,5 +225,75 @@ describe("a message to a change no run works on", () => {
     built.wake.mockRejectedValueOnce(new Error("The status command failed."));
     await sendAs(built.manager, "sw:p:nowake", { type: "send", text: "go", clientId: "c" });
     await vi.waitFor(() => expect(built.session.items.at(-1)).toMatchObject({ kind: "notice", level: "warn", text: expect.stringContaining("could not be started. The status command failed.") }));
+  });
+});
+
+describe("the identifier given to sw, and a send whose outcome stayed unknown", () => {
+  const { messageId } = named(5);
+  const listed = (run_active: boolean | null) => ({ run_active, waiting_messages: [{ message_id: messageId, time: "2027-01-01T00:00:00Z" }] });
+  const lost = (id: string) => {
+    const wake = vi.fn(async () => undefined);
+    const built = chat(id);
+    const send = vi.fn(async (): Promise<string> => { throw new SwMessageUnknown("timed out.", messageId); });
+    built.h.deps.swSend = { send, wake };
+    return { ...built, wake, send };
+  };
+
+  it("is made from the chat's client id, so a restarted server resends under the same one", async () => {
+    const first = chat("sw:p:restart");
+    await sendAs(first.manager, "sw:p:restart", { type: "send", text: "go", clientId: "c-r" });
+    vi.resetModules();
+    const { swMessageKey: after } = await import("../core/sw-message.js");
+    expect(first.send.mock.calls[0]).toEqual(["p", "restart", "go", after("sw:p:restart", "c-r")]);
+  });
+
+  it("is left to sw where the chat gives no client id", async () => {
+    const built = chat("sw:p:noclient");
+    await sendAs(built.manager, "sw:p:noclient", { type: "send", text: "go" });
+    expect(built.send.mock.calls[0]).toEqual(["p", "noclient", "go"]);
+  });
+
+  it("starts the loop once the status lists its identifier and no run works, once", async () => {
+    const { manager, wake } = lost("sw:p:late");
+    await sendAs(manager, "sw:p:late", { type: "send", text: "go", clientId: "c" });
+    startSwLost("sw:p:late", { run_active: false, waiting_messages: [] });
+    startSwLost("sw:p:late", { run_active: false, waiting_messages: [{ message_id: named(6).messageId }] });
+    startSwLost("sw:p:late", listed(true));
+    startSwLost("sw:p:late", listed(null));
+    expect(wake).not.toHaveBeenCalled();
+    startSwLost("sw:p:late", listed(false));
+    startSwLost("sw:p:late", listed(false));
+    expect(wake.mock.calls).toEqual([["p", "late", [messageId]]]);
+  });
+
+  it("starts one loop for two unknown messages listed by one status read", async () => {
+    const first = named(5).messageId;
+    const second = named(6).messageId;
+    const send = vi.fn(async (): Promise<string> => { throw new SwMessageUnknown("timed out.", first); })
+      .mockImplementationOnce(async () => { throw new SwMessageUnknown("timed out.", second); });
+    const wake = vi.fn(async () => undefined);
+    const built = chat("sw:p:two-lost");
+    built.h.deps.swSend = { send, wake };
+    await sendAs(built.manager, "sw:p:two-lost", { type: "send", text: "one", clientId: "c-1" });
+    await sendAs(built.manager, "sw:p:two-lost", { type: "send", text: "two", clientId: "c-2" });
+    startSwLost("sw:p:two-lost", { run_active: false, waiting_messages: [{ message_id: second }, { message_id: first }] });
+    startSwLost("sw:p:two-lost", { run_active: false, waiting_messages: [{ message_id: second }, { message_id: first }] });
+    expect(wake.mock.calls).toEqual([["p", "two-lost", [second, first]]]);
+  });
+
+  it("starts nothing for one a turn took before the status listed it", async () => {
+    const { manager, wake } = lost("sw:p:taken");
+    await sendAs(manager, "sw:p:taken", { type: "send", text: "go", clientId: "c" });
+    markSwDelivered("sw:p:taken", [{ ...named(5), text: "go" }]);
+    startSwLost("sw:p:taken", listed(false));
+    expect(wake).not.toHaveBeenCalled();
+  });
+
+  it("says in the chat that the late start failed", async () => {
+    const { manager, session, wake } = lost("sw:p:latefail");
+    wake.mockRejectedValueOnce(new Error("No python."));
+    await sendAs(manager, "sw:p:latefail", { type: "send", text: "go", clientId: "c" });
+    startSwLost("sw:p:latefail", listed(false));
+    await vi.waitFor(() => expect(session.items.at(-1)).toMatchObject({ kind: "notice", text: expect.stringContaining("could not be started. No python.") }));
   });
 });

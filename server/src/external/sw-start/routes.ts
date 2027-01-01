@@ -76,7 +76,7 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     const tooLarge = swBoardFieldsRefusal(draft ?? body?.board);
     if (tooLarge) return c.json({ error: tooLarge }, 400);
     const request = parseSwStartRequest(
-      draft ? { title: draft.title, description: draft.description, client: draft.runtime, mode: draft.autonomy ?? "guided" } : body,
+      draft ? { title: draft.title, description: draft.description, client: draft.runtime, mode: draft.autonomy ?? "guided", fix: draft.swFix } : body,
     );
     if (!request) return c.json({ error: "Give a title, and keep title and description short." }, 400);
     const changeId = swChangeId(request.title);

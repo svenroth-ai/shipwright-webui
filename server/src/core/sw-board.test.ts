@@ -132,6 +132,14 @@ describe("what the export says about a change", () => {
   });
 
   // @covers FR-01.01
+  it("marks a defect repair from the export's fix field only", () => {
+    expect(one({ fix: true })).toMatchObject({ swFix: true });
+    expect(one({ fix: false }).swFix).toBeUndefined();
+    expect(one({ fix: "true" }).swFix).toBeUndefined();
+    expect(one({}).swFix).toBeUndefined();
+  });
+
+  // @covers FR-01.01
   it("shows as running only what a loop works on, when the export knows", () => {
     expect(one({ run_active: true }).state).toBe("active");
     expect(one({ run_active: false }).state).toBe("idle");

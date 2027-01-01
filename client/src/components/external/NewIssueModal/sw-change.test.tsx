@@ -137,3 +137,66 @@ describe("Fix now in a 2.0 project", () => {
     expect(JSON.parse(sent).findingId).toBe("0123456789abcdef0123");
   });
 });
+
+describe("\"Bug fix\" of a 2.0 New change", () => {
+  const openMore = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByText("More options"));
+    });
+  };
+
+  // @covers FR-01.01
+  it("is off by default and sends fix only once ticked", async () => {
+    const sent: string[] = [];
+    open((url, body) => {
+      if (url.endsWith("/preview")) return new Response(JSON.stringify({ command: "python -m sw" }));
+      sent.push(body);
+      return new Response(JSON.stringify({ error: "Use sw status [ID] --json" }), { status: 409 });
+    });
+    await openMore();
+    const box = screen.getByRole("checkbox", { name: "Bug fix" }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    await launch();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(JSON.parse(sent[0])).not.toHaveProperty("fix");
+    await act(async () => {
+      fireEvent.click(box);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("new-issue-launch-btn"));
+    });
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(JSON.parse(sent[1]).fix).toBe(true);
+    expect((await screen.findByTestId("new-issue-error")).textContent).toContain("Use sw status [ID] --json");
+  });
+
+  // @covers FR-01.01
+  it("is kept by Save to Backlog", async () => {
+    let sent: Record<string, unknown> = {};
+    const base = makeFetchMock({});
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST" && String(input) === "/api/external/tasks") sent = JSON.parse(String(init.body));
+      return base(input as never, init as never);
+    }) as unknown as typeof fetch;
+    renderModal({ action: ITERATE_ACTION, onToast: () => {}, projectsOverride: [SW_PROJECT], scopedProjectId: "p1" } as never);
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("new-issue-title-input"), { target: { value: "A button" } });
+    });
+    await openMore();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("checkbox", { name: "Bug fix" }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("new-issue-save-btn"));
+    });
+    await waitFor(() => expect(sent.swFix).toBe(true));
+  });
+
+  // @covers FR-01.01
+  it("is not offered to a 1.0 project", async () => {
+    globalThis.fetch = makeFetchMock({}) as unknown as typeof fetch;
+    renderModal({ action: ITERATE_ACTION, onToast: () => {}, projectsOverride: [{ ...SW_PROJECT, settings: {} }], scopedProjectId: "p1" } as never);
+    await openMore();
+    expect(screen.queryByRole("checkbox", { name: "Bug fix" })).toBeNull();
+  });
+});

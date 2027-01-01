@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { CliChildSpawnFn } from "./cli-child-spawn.js";
-import { parseSwStartRequest, startSwChange, swChangeId, swIntent, SwRunFailed, SwStartUnknown } from "./sw-start.js";
+import { parseSwStartRequest, startSwChange, swChangeId, swIntent, swStartPreview, SwRunFailed, SwStartUnknown } from "./sw-start.js";
 
 const request = { title: "Ein Knopf für Öl", description: "", client: "codex", mode: "guided" } as const;
 // `sw start`, then git listing the worktree of the new branch.
@@ -64,5 +64,39 @@ describe("a start that was cut off or left no working copy", () => {
     const none: CliChildSpawnFn = async () => ({ code: 0, stdout: "", stderr: "" });
     await expect(startSwChange("/p", "/d", "a", request, { spawn: none, startRun })).rejects.toThrow("python -m sw loop a");
     expect(startRun).not.toHaveBeenCalled();
+  });
+});
+
+describe("a 2.0 change started as a bug fix", () => {
+  const stop = (reason: string) => ({ code: 2, stdout: "", stderr: JSON.stringify({ step: "stop", reason }) });
+  const core = (probe: Awaited<ReturnType<CliChildSpawnFn>>) =>
+    vi.fn<CliChildSpawnFn>(async (command, args) =>
+      args.includes("status") ? probe : { code: 0, stdout: command === "git" ? listed : "{}", stderr: "" });
+  const startRun = async () => ({ error: null });
+  const fix = { ...request, fix: true };
+
+  // @covers FR-01.01
+  it("asks for the option only when it is a bug fix, and passes it to sw start", async () => {
+    expect(parseSwStartRequest({ ...request, fix: false })).toEqual(request);
+    expect(parseSwStartRequest({ ...request, fix: true })).toEqual(fix);
+    expect(parseSwStartRequest({ ...request, fix: "yes" })).toBeNull();
+    expect(swStartPreview({ ...fix, title: "a" })).toContain("start --fix a --");
+    expect(swStartPreview({ ...request, title: "a" })).not.toContain("--fix");
+    const spawn = core(stop("Use --fix only with sw start"));
+    await startSwChange("/p", "/d", "a", fix, { spawn, startRun });
+    expect(spawn.mock.calls[0][1]).toEqual(["-m", "sw", "--fix", "status", "--json"]);
+    expect(spawn.mock.calls[1][1]).toEqual(["-m", "sw", "--mode", "guided", "--client", "codex", "start", "--fix", "a", "--", request.title]);
+  });
+
+  // @covers FR-01.01
+  it.each([
+    [stop("Use sw status [ID] --json"), "Use sw status [ID] --json"],
+    [stop("x Use --fix only with sw start"), "x Use --fix only with sw start"],
+    [{ code: 0, stdout: "{}", stderr: "" }, "did not confirm"],
+    [{ code: 1, stdout: "", stderr: "", spawnError: "timeout" }, "did not finish"],
+  ])("starts nothing where sw does not confirm the option, with its sentence", async (probe, said) => {
+    const spawn = core(probe);
+    await expect(startSwChange("/p", "/d", "a", fix, { spawn, startRun })).rejects.toThrow(said);
+    expect(spawn).toHaveBeenCalledTimes(1);
   });
 });
