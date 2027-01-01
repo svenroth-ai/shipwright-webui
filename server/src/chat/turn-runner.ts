@@ -38,6 +38,8 @@ export interface TurnOptions {
   /** The server's environment; the chat child's strips and the core's are applied to it. */
   env?: NodeJS.ProcessEnv;
   addDirs?: string[]; // outside the working copy, readable by the step (the chat's pictures)
+  /** Whether the project's core takes every model a step ran (turn-model-watch.ts); asked when it matters. */
+  namesAllModels?: () => boolean;
   /** The chat engine's session of the change (chat-manager-step.ts). */
   session?: ChatSession;
   onProcess?(proc: ChatProcess): void;
@@ -72,7 +74,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   /** Inputs the client started on that no result has followed yet. */
   let unanswered = 0;
   let mayStillRun = false;
-  const otherModel = modelWatch();
+  const otherModel = modelWatch(options.namesAllModels);
   const results: Record<string, unknown>[] = [];
   const declined: string[] = [];
   /** Inputs taken before the step had started; reported after it. */
@@ -232,6 +234,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     session.end(failure ? "stopped" : "closed");
     const bad = results.find((r) => !succeeded(r));
     const usage = usageOf(results);
+    const models = otherModel.models();
     const why = (mayStillRun ? `${failure ?? "the client did not end"}; its process may still be running (pid ${String(proc.pid)})` : null)
       ?? failure
       ?? (bad ? `result ${String(bad.subtype)}` : null)
@@ -249,6 +252,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
       sessionId,
       usage,
       ...(mayStillRun ? { mayStillRun } : {}),
+      ...(models ? { models } : {}),
       failure: why,
       notTaken: [...waiting.values()],
       declined,

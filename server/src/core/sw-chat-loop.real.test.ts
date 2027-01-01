@@ -20,10 +20,12 @@ import { harness } from "../chat/chat-test-deps.js";
 import { createSwTurnRoutes } from "../chat/turn-routes.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
+import { swCapabilityProbe } from "./sw-capabilities.js";
 import { swRunFolder } from "./sw-last-run.js";
 import { sendSwMessage, swMessageKey } from "./sw-message.js";
 import { startSwChange } from "./sw-start.js";
 import { createSwStartRun } from "./sw-runner.js";
+import { createSwStatusReader } from "./sw-status-reader.js";
 import { loopbackUrl, swTurnGrants } from "./sw-turn-grants.js";
 import { createSwTurnReader } from "./sw-turns.js";
 import { swWaitingMessages } from "./sw-waiting.js";
@@ -119,7 +121,7 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
 
   it("starts a bug fix with sw start --fix, which the status says", async () => {
     await startSwChange(project, swRunFolder(dataDir, "p", "repair"), "repair",
-      { title: "Repair the product", description: "", client: "claude", mode: "guided", fix: true }, { startRun: async () => ({ error: null }) });
+      { title: "Repair the product", description: "", client: "claude", mode: "guided", fix: true }, { startRun: async () => ({ error: null }), statusReader: createSwStatusReader() });
     const change = (await flow.readChange(project, "repair")) as { fix?: unknown; intent?: unknown };
     expect(change).toMatchObject({ fix: true, intent: "Repair the product" });
   }, 180_000);
@@ -157,7 +159,7 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
   }, 180_000);
 
   // Last: the turn port stays configured for the loops that follow it.
-  it("records the model a hosted step runs, under the name the core's configuration uses", async () => {
+  it("records the model a hosted step runs, and every further one, under the names the core's configuration uses", async () => {
     run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "hosted", "Change it on the chat engine"], project);
     const client = path.join(stubs, "hosted.py");
     writeFileSync(client, [
@@ -165,13 +167,17 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
       "session = sys.argv[sys.argv.index('--session-id') + 1]",
       "sys.stdin.readline()",
       "print(json.dumps({'type': 'system', 'subtype': 'init', 'session_id': session, 'permissionMode': 'dontAsk', 'model': 'claude-sonnet-5-5'}), flush=True)",
+      "print(json.dumps({'type': 'assistant', 'session_id': session, 'message': {'model': 'claude-opus-5-5', 'content': [{'type': 'text', 'text': 'ok'}]}}), flush=True)",
       "usage = {'input_tokens': 1, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0, 'output_tokens': 1}",
       "print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False, 'session_id': session, 'usage': usage}), flush=True)",
     ].join("\n"));
     const h = harness();
     h.deps.spawn = realSpawn;
     const interpreter = run(["-c", "import sys; print(sys.executable)"], root).trim();
-    const app = createSwTurnRoutes({ grants: swTurnGrants, manager: new ChatManager(h.deps), options: { env: process.env, cli: { file: interpreter, prefix: [client] } } });
+    // The real core's own `capabilities`, read through the status cache.
+    const reader = createSwStatusReader();
+    await reader.refresh(project);
+    const app = createSwTurnRoutes({ grants: swTurnGrants, manager: new ChatManager(h.deps), options: { env: process.env, cli: { file: interpreter, prefix: [client] } }, namesAllModels: () => swCapabilityProbe(project, "runner-outcome-models", reader) });
     let server!: ReturnType<typeof serve>;
     const port = await new Promise<number>((resolve) => { server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(info.port)); });
     const setting = process.env.SHIPWRIGHT_SW_TURN_RUNNER;
@@ -183,6 +189,9 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
       const events = readFileSync(path.join(project, ".worktrees", "hosted", ".shipwright", "changes", "hosted", "events.jsonl"), "utf-8")
         .trim().split(/\r?\n/).map((line) => JSON.parse(line) as { effect: string; model?: string });
       expect(events.filter((event) => event.effect === "runner-started").map((event) => event.model)).toContain("sonnet");
+      // The outcome named both, and the core accepted it.
+      const named = events.filter((event) => event.effect === "runner-outcome-model").map((event) => event.model);
+      expect(named.slice(0, 2)).toEqual(["sonnet", "opus"]);
     } finally {
       if (setting === undefined) delete process.env.SHIPWRIGHT_SW_TURN_RUNNER;
       else process.env.SHIPWRIGHT_SW_TURN_RUNNER = setting;

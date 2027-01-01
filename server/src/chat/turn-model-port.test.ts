@@ -19,14 +19,15 @@ const CHAT = "sw:proj:c1";
 let server: ServerType | undefined;
 afterEach(() => { server?.close(); });
 
-async function port(defaultModel?: string) {
+async function port(defaultModel?: string, namesAll?: boolean) {
   const h = harness();
   h.state.cli = { ok: true, file: path.resolve("claude"), prefix: [], version: null };
   const settings = { model: defaultModel };
   h.deps.chatDefaults = async () => ({ mode: "default", ...(settings.model ? { model: settings.model } : {}) });
   const manager = new ChatManager(h.deps);
   const grants = new SwTurnGrants();
-  const app = createSwTurnRoutes({ grants, manager, options: { env: { PATH: "x" } } });
+  const namesAllModels = namesAll === undefined ? undefined : () => () => namesAll;
+  const app = createSwTurnRoutes({ grants, manager, options: { env: { PATH: "x" } }, ...(namesAllModels ? { namesAllModels } : {}) });
   const url = await new Promise<string>((resolve) => {
     server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(loopbackUrl("127.0.0.1", info.port)));
   });
@@ -111,6 +112,30 @@ describe("a step that runs another model than it reported", () => {
     const empty = await step(p, "");
     expect(empty.lines.at(-1)).toMatchObject({ ok: false, failure: expect.stringContaining("init message") });
     expect(empty.lines[0]).not.toHaveProperty("model");
+  });
+});
+
+describe("a step of a core that takes every model", () => {
+  // @covers FR-01.86
+  it("goes on with a second model and names both in its outcome line", async () => {
+    const p = await port(undefined, true);
+    const done = await step(p, "claude-sonnet-5-5", p.request, { more: [answer("claude-opus-5-5"), answer("claude-opus-5-5", "toolu_1")] });
+    expect(done.lines.at(-1)).toMatchObject({ type: "outcome", ok: true, subtype: "success", models: ["sonnet", "opus"] });
+  });
+
+  // @covers FR-01.86
+  it("names them also where the step failed for another reason", async () => {
+    const p = await port(undefined, true);
+    const done = await step(p, "claude-sonnet-5-5", p.request, { more: [answer("claude-opus-5-5")], result: { subtype: "error_max_turns", is_error: true } });
+    expect(done.lines.at(-1)).toMatchObject({ ok: false, models: ["sonnet", "opus"] });
+  });
+
+  // @covers FR-01.86
+  it("stops the step and sends no list where the core does not take it", async () => {
+    const p = await port(undefined, false);
+    const done = await step(p, "claude-sonnet-5-5", p.request, { more: [answer("claude-opus-5-5")] });
+    expect(done.lines.at(-1)).toMatchObject(failed("opus"));
+    expect(done.lines.at(-1)).not.toHaveProperty("models");
   });
 });
 

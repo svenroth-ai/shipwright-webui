@@ -30,6 +30,8 @@ export interface TurnRouteDeps {
   grants: Pick<SwTurnGrants, "verify" | "alive">;
   manager: Pick<ChatManager, "runStep" | "stepModelOf">;
   options?: TurnOptions;
+  /** Whether the core of this grant's project takes every model of a step (core/sw-capabilities.ts). */
+  namesAllModels?(grant: SwTurnGrant): () => boolean;
 }
 
 function fromThisMachine(c: Context): boolean {
@@ -66,6 +68,7 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
     request.env = { ...request.env, SW_AUTHOR_CHANGE: grant.changeId };
     // The model is the chat's, as everywhere in the WebUI; none: the client's own default. The core's is not used.
     request.model = await deps.manager.stepModelOf(grant.taskId);
+    const namesAllModels = deps.namesAllModels?.(grant);
 
     const encoder = new TextEncoder();
     let out: ReadableStreamDefaultController<Uint8Array> | null = null;
@@ -77,6 +80,7 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
     try {
       handle = deps.manager.runStep(grant.taskId, request, {
         ...deps.options,
+        ...(namesAllModels ? { namesAllModels } : {}),
         // From the client's reader itself: a promise would let later lines overtake it.
         onStarted: (session, model) => send({ type: "started", session, model: coreModelName(model) }),
         onOutput: (output) => send(outputLine(output)),

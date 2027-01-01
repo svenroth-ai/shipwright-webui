@@ -1,0 +1,1 @@
+- Shipwright 2.0: what the project's core can do is read from `capabilities` of `sw status`. "Bug fix" needs `start-fix`; with `runner-outcome-models` you can switch the model in the chat while a step runs, and the step names every model it ran instead of failing (FR-01.01, FR-01.86).

@@ -34,6 +34,8 @@ export interface SwCampaign {
 export interface SwStatus {
   schema_version: number;
   changes: SwChange[];
+  /** Fixed identifiers of what the core can do (core/sw-capabilities.ts); absent from an older core. */
+  capabilities?: unknown;
   /** Open triage findings and unreadable records; checked entry by entry (core/sw-triage.ts). */
   open_findings?: unknown[];
   /** The day `due` was computed. */

@@ -9,7 +9,9 @@
  *   out  {"type":"started","session","model"?}    {"type":"taken","id"}
  *        {"type":"output","kind":"text","text"}    {"type":"output","kind":"tool","name"}
  *        {"type":"outcome","ok","subtype","failure","session","usage":{"input","cached_input","output"}|null,
- *         "declined":[],"not_taken":[],"may_still_run"?}
+ *         "declined":[],"not_taken":[],"may_still_run"?,"models"?:[]}
+ *
+ * `models` names every model the main session ran, and only for a core that lists `runner-outcome-models`.
  *
  * ok true goes with subtype "success" and failure null; ok false with a failure text and any other subtype. No line
  * is longer than 1 MiB. `taken` and `not_taken` name ids of `message_ids` only. Of `env` only SW_RUNNER_FINALIZE is
@@ -58,6 +60,8 @@ export interface TurnOutcome {
   declined: string[];
   /** The end of the client is not confirmed. */
   mayStillRun?: boolean;
+  /** Every model the main session ran, the reported one first; only for a core that takes the list. */
+  models?: string[];
 }
 
 export type TurnOutput = { kind: "text"; text: string } | { kind: "tool"; name: string };
@@ -82,6 +86,7 @@ export function outcomeLine(o: TurnOutcome): Record<string, unknown> {
     failure: o.ok ? null : (o.failure || "the step failed").slice(0, MAX_WHY_CHARS), session: o.sessionId,
     usage: o.usage && { input: o.usage.input, cached_input: o.usage.cachedInput, output: o.usage.output },
     declined: o.declined.slice(0, MAX_DECLINED).map((n) => n.slice(0, MAX_NAME_CHARS)), not_taken: o.notTaken, ...(o.mayStillRun ? { may_still_run: true } : {}),
+    ...(o.models ? { models: o.models } : {}),
   };
 }
 

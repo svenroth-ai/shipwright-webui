@@ -8,6 +8,7 @@ import type { CliChildSpawnFn } from "../../core/cli-child-spawn.js";
 import { createSwBoardStore } from "../../core/sw-board-store.js";
 import { swTaskCards } from "../../core/sw-board.js";
 import { swStartPreview } from "../../core/sw-start.js";
+import { createSwStatusReader } from "../../core/sw-status-reader.js";
 import { createSwStartRouter } from "./routes.js";
 
 const project = { id: "p1", path: "/p", settings: { shipwrightVersion: "2.0" as const } };
@@ -29,8 +30,9 @@ function setup(over: { start?: () => ReturnType<typeof answer>; row?: object; ru
   });
   const remove = vi.fn(async () => {});
   const board = createSwBoardStore(dir);
+  const statusReader = createSwStatusReader({ run: async () => JSON.stringify({ schema_version: 1, changes: [], capabilities: ["start-fix"] }) });
   const app = createSwStartRouter({ operatorGuard: (_c, next) => next(),
-    getProjectById: () => project as never, spawn, adder: { add: vi.fn() }, dataDir: dir, hasEntry: () => true, board,
+    getProjectById: () => project as never, spawn, statusReader, adder: { add: vi.fn() }, dataDir: dir, hasEntry: () => true, board,
     startRun: async () => ({ error: over.runError ?? null }),
     drafts: { get: () => ({ ...draft, ...over.row }) as never, remove },
   });
@@ -87,9 +89,6 @@ describe("launching a 2.0 draft", () => {
   // @covers FR-01.01
   it("starts a draft saved as a bug fix with --fix", async () => {
     const { post, spawn } = setup({ row: { swFix: true } });
-    const probe = spawn.getMockImplementation()!;
-    spawn.mockImplementation(async (command, args, options) =>
-      args.includes("--fix") && args.includes("status") ? { code: 2, stdout: '{"step":"stop","reason":"Use --fix only with sw start"}', stderr: "" } : probe(command, args, options));
     expect((await post({ draftTaskId: "t1" })).status).toBe(201);
     expect(spawn.mock.calls.find(([, args]) => args.includes("start"))![1]).toContain("--fix");
   });

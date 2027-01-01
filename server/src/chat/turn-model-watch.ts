@@ -6,6 +6,9 @@
  * subagent's carries `parent_tool_use_id`), and a result's model usage. The usage also lists auxiliary and subagent
  * models; the main session's entry is the one whose four token counters equal the result's own `usage`, which counts
  * the main session alone. Where no entry equals it (two models in one turn), the reported model must at least appear.
+ *
+ * A core that lists `runner-outcome-models` takes every model that ran and bars each from reviewing the change, so
+ * there a step whose model changes goes on and its outcome names them all (the owner may switch it in the chat).
  */
 import { coreModelName } from "./turn-model.js";
 
@@ -41,13 +44,26 @@ function otherInUsage(result: Line, reported: string): string | null {
   return names(busiest)[0] ?? null;
 }
 
-/** Feed it every line of one step, in order; a sentence back means the step fails with it. */
-export function modelWatch(): (item: Line) => string | null {
-  let reported: string | null = null;
-  const differs = (other: string) => `The step's client reported the model ${reported} and then ran ${other}, so the step is stopped.`;
-  const check = (name: string) => (same(name, reported as string) ? null : differs(name));
+export interface ModelWatch {
+  /** Feed it every line of one step, in order; a sentence back means the step fails with it. */
+  (item: Line): string | null;
+  /** The reported model first, then the others in order of first appearance; undefined: the core takes no list. */
+  models(): string[] | undefined;
+}
 
-  return (item) => {
+/** `namesAll` says whether the core takes every model of a step; without it a second model fails the step. */
+export function modelWatch(namesAll: () => boolean = () => false): ModelWatch {
+  let reported: string | null = null;
+  const others: string[] = [];
+  let listed = false;
+  const takesAll = () => (listed ||= namesAll());
+  const check = (name: string) => {
+    if (same(name, reported as string)) return null;
+    if (!takesAll()) return `The step's client reported the model ${reported} and then ran ${name}, so the step is stopped.`;
+    if (!others.some((other) => same(other, name))) others.push(name);
+    return null;
+  };
+  const watch = (item: Line): string | null => {
     if (item.type === "system" && item.subtype === "init") {
       const name = coreModelName(item.model);
       if (!name) return NO_MODEL;
@@ -63,8 +79,9 @@ export function modelWatch(): (item: Line) => string | null {
     }
     if (item.type === "result") {
       const other = otherInUsage(item, reported);
-      return other ? differs(other) : null;
+      return other ? check(other) : null;
     }
     return null;
   };
+  return Object.assign(watch, { models: () => (reported !== null && takesAll() ? [reported, ...others] : undefined) });
 }
