@@ -33,11 +33,13 @@ describe("editable assistant creator summary",()=>{
     fireEvent.click(screen.getByRole("button",{name:"Use Claude's suggestions"}));
     expect(screen.getByLabelText("Assistant name")).toHaveValue("Watcher");
     expect(screen.getByRole("button",{name:"Continue setup"})).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Saving only updates the draft.");
     fireEvent.change(screen.getByLabelText("Expected output"),{target:{value:"Advice"}});
     fireEvent.change(screen.getByLabelText("Stage"),{target:{value:"proposes"}});
     vi.mocked(saveCreatorSetup).mockResolvedValue({draftId,setupRevision:3,setup:{name:"Watcher",stage:"proposes",mode:"watcher",outputName:"Advice"}});
     fireEvent.click(screen.getByRole("button",{name:"Save setup"}));
     await waitFor(()=>expect(screen.getByRole("button",{name:"Continue setup"})).toBeEnabled());
+    expect(screen.getByRole("status")).toHaveTextContent("Continue to choose access and confirm creation separately.");
     expect(saveCreatorSetup).toHaveBeenCalledWith(draftId,2,{name:"Watcher",mode:"watcher",stage:"proposes",outputName:"Advice",wizard:undefined});
     fireEvent.click(screen.getByRole("button",{name:"Continue setup"}));
     expect(onContinue).toHaveBeenCalledWith({name:"Watcher",stage:"proposes",mode:"watcher",outputName:"Advice"});
@@ -68,6 +70,42 @@ describe("editable assistant creator summary",()=>{
     show("mobile","another-draft");
     await waitFor(()=>expect(screen.getByLabelText("Assistant name")).toHaveValue("Another assistant"));
     expect(screen.getByRole("button",{name:"Save setup"})).toBeDisabled();
+  });
+
+  it.each(["assistant","watcher","skill","improve","learnings"] as const)("preserves the %s starting point across both presentations", async mode => {
+    const {show}=open();
+    await waitFor(()=>expect(screen.getByLabelText("Assistant name")).toHaveValue("Designer"));
+    fireEvent.change(screen.getByLabelText("Starting point"),{target:{value:mode}});
+    fireEvent.change(screen.getByLabelText("Stage"),{target:{value:"acts"}});
+    show("mobile");
+    expect(screen.getByLabelText("Starting point")).toHaveValue(mode);
+    expect(screen.getByLabelText("Stage")).toHaveValue("acts");
+    show("desktop");
+    expect(screen.getByLabelText("Starting point")).toHaveValue(mode);
+    expect(screen.getByRole("button",{name:"Save setup"})).toBeEnabled();
+    expect(saveCreatorSetup).not.toHaveBeenCalled();
+  });
+
+  it("does not clear another draft's edit when a prior draft's save completes", async () => {
+    const {show,client}=open();
+    await waitFor(()=>expect(screen.getByLabelText("Assistant name")).toHaveValue("Designer"));
+    fireEvent.change(screen.getByLabelText("Assistant name"),{target:{value:"First saved name"}});
+    const result = {draftId,setupRevision:3,setup:{name:"First saved name",mode:"assistant" as const,wizard:{step:"skill" as const}}};
+    let resolveSave!: (value: typeof result) => void;
+    vi.mocked(saveCreatorSetup).mockImplementation(()=>new Promise(resolve => {resolveSave=resolve;}));
+    fireEvent.click(screen.getByRole("button",{name:"Save setup"}));
+    await waitFor(()=>expect(saveCreatorSetup).toHaveBeenCalledOnce());
+    vi.mocked(readCreatorSetup).mockResolvedValue({draftId:"second",setupRevision:8,setup:{name:"Second original"}});
+    show("mobile","second");
+    await waitFor(()=>expect(screen.getByLabelText("Assistant name")).toHaveValue("Second original"));
+    fireEvent.change(screen.getByLabelText("Assistant name"),{target:{value:"Second local edit"}});
+    resolveSave(result);
+    await waitFor(()=>expect(client.getQueryData(["assistant-creator-setup",draftId])).toEqual(result));
+    expect(screen.getByLabelText("Assistant name")).toHaveValue("Second local edit");
+    show("desktop","second");
+    expect(screen.getByLabelText("Assistant name")).toHaveValue("Second local edit");
+    expect(screen.getByRole("button",{name:"Continue setup"})).toBeDisabled();
+    expect(saveCreatorSetup).toHaveBeenCalledWith(draftId,2,result.setup);
   });
 
   it("retains edited fields after a stale save without continuing",async()=>{

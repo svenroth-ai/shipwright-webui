@@ -32,8 +32,9 @@ export function MaintenanceReviewPanel({ state, review, busy, saved, onSelect }:
         <span>{finding.title}</span>
       </label>
       <p className="org-meta">{labels[finding.kind] ?? "Review finding"}{finding.unresolved ? " · Needs your decision" : accepted.includes(finding.id) ? selectionSaved ? " · Selected" : " · Previously selected" : ""}</p>
-      <p>{finding.recommendation}</p>
-      <details><summary>Sources ({finding.sources.length})</summary>
+      {finding.recommendation.length <= 180 && <p>{finding.recommendation}</p>}
+      <details><summary>{finding.recommendation.length > 180 ? "Recommendation and sources" : "Sources"} ({finding.sources.length})</summary>
+        {finding.recommendation.length > 180 && <p>{finding.recommendation}</p>}
         <ul>{finding.sources.map(id => {
           const source = sources.get(id);
           return <li key={id}>{source ? <><strong>{source.label}</strong><small>{sourceKinds[source.kind]}{finding.authority.includes(id) ? " · Supports change" : " · Context"}</small><span>{source.excerpt}</span></> : <span>Source unavailable</span>}</li>;

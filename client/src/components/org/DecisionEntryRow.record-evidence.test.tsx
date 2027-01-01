@@ -39,6 +39,28 @@ function renderRow(e: ProposedDecisionEntry, qc = new QueryClient({ defaultOptio
 
 describe("operator-words evidence", () => {
   // @covers FR-01.71
+  it("isolates learning rejection and keeps a draft log note on cancel", async () => {
+    serve({ status: "no_words", form: "rejected", file: "decisions-rejected.md" });
+    const row = within(renderRow(entry("Learning (this lead): State the decision first.")));
+    fireEvent.click(row.getByText("Add note"));
+    const note = () => row.getByLabelText(/Note for the decisions log/);
+    fireEvent.change(note(), { target: { value: "Draft for the log" } });
+    fireEvent.click(row.getByText("Reject"));
+    const reason = row.getByLabelText(/Reason for rejection/);
+    expect(reason).toHaveFocus();
+    fireEvent.change(reason, { target: { value: "Cancelled reason" } });
+    expect(row.queryByText("Approve")).toBeNull();
+    expect(row.queryByText("Edit")).toBeNull();
+    expect(row.queryByText("Hide note")).toBeNull();
+    expect(row.getByText("Reject learning")).toBeEnabled();
+    fireEvent.click(row.getByText("Cancel"));
+    await waitFor(() => expect(row.getByText("Reject")).toHaveFocus());
+    expect(note()).toHaveValue("Draft for the log");
+    fireEvent.click(row.getByText("Reject"));
+    expect(row.getByLabelText(/Reason for rejection/)).toHaveValue("");
+  });
+
+  // @covers FR-01.71
   it("shows the quote as the operator's words with the full reason only when the server confirms it", async () => {
     const fetchMock = serve({ status: "confirmed", form: "rejected", file: "decisions-rejected.md", words: `${QUOTE} Name the reader.` });
     const row = renderRow(entry("Every update names its reader."));
