@@ -9,6 +9,7 @@
  *   - `codexDefaultModel` — the model a Codex start uses (CodexDefaultModelRow).
  */
 
+import { Link, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useSettings, useSaveSettings } from "../../hooks/useSettings";
 import type { GlobalSettings } from "../../types/settings";
@@ -22,6 +23,7 @@ type IntegrationMode = NonNullable<GlobalSettings["codexIntegrationMode"]>;
 type Availability = NonNullable<GlobalSettings["codexAvailability"]>;
 
 export function CodexSettingsCard({ active = true }: { active?: boolean }) {
+  const location = useLocation();
   const { data: settings } = useSettings();
   const saveSettings = useSaveSettings();
 
@@ -61,6 +63,13 @@ export function CodexSettingsCard({ active = true }: { active?: boolean }) {
       data-testid="settings-codex"
     >
       <div className="settings-surface">
+        {/* Claude only leaves no row: say where Codex is switched on again. */}
+        {availability === "claude_only" && (
+          <span style={{ fontSize: "13px", color: "var(--color-muted)" }}>
+            Codex is switched off. Switch it on under{" "}
+            <Link to="/settings/clients" replace state={location.state} className="underline">Clients</Link>.
+          </span>
+        )}
         <CodexSettingsCardFields
           availability={availability}
           integrationMode={integrationMode}

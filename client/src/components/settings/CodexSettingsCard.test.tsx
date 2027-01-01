@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { render, screen, waitFor, cleanup, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 
 import { server } from "../../test/mocks/server";
@@ -18,9 +19,11 @@ function renderCard() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      {/* The runtime choice sits on the Clients card; the Codex card reads what it saves. */}
-      <ClientsSettingsCard />
-      <CodexSettingsCard />
+      <MemoryRouter>
+        {/* The runtime choice sits on the Clients card; the Codex card reads what it saves. */}
+        <ClientsSettingsCard />
+        <CodexSettingsCard />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -158,6 +161,18 @@ describe("CodexSettingsCard", () => {
       expect(screen.queryByTestId("settings-codex-default-model")).not.toBeInTheDocument(),
     );
     expect(screen.queryByTestId("settings-codex-integration-mode")).not.toBeInTheDocument();
+    expect(screen.getByTestId("settings-codex")).toHaveTextContent(
+      "Codex is switched off. Switch it on under Clients.",
+    );
+    expect(screen.getByRole("link", { name: "Clients" })).toHaveAttribute("href", "/settings/clients");
+  });
+
+  // @covers FR-01.38
+  it("shows no switched-off line while the card has rows", async () => {
+    server.use(http.get("/api/settings", () => HttpResponse.json({ data: {} })));
+    renderCard();
+    await screen.findByTestId("settings-codex-default-model");
+    expect(screen.getByTestId("settings-codex")).not.toHaveTextContent("Codex is switched off");
   });
 
   // @covers FR-01.38
