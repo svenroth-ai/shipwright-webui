@@ -56,6 +56,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import type { ExternalTask } from "../../lib/externalApi";
 import { isReadOnlyTask, isSwChangeCard, opensTaskPage, readOnlyNote } from "../../lib/swBoard";
+import { SwUnreadLine } from "./SwUnreadLine";
 import { resolveLaunchFailure, watchedJsonlPath } from "../../lib/launchFailure";
 import { LaunchFailureNotice } from "./LaunchFailureNotice";
 import { StatePill, stateIcon, iconClass } from "./taskCardState";
@@ -239,6 +240,8 @@ export function TaskCard({ task, dragHandle }: Props) {
           <TaskCardAssistantPill task={task} />
           <TaskCardPhaseBadge task={task} />
         </div>
+
+        <SwUnreadLine task={task} />
 
         {/* Lead metadata expander (FR-04.11) — in-place, ChevronRight/Down
             toggle + panel; stopPropagation on the whole block (both the

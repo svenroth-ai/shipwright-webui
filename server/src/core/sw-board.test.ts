@@ -34,7 +34,7 @@ describe("2.0 changes as task cards", () => {
 
   // @covers FR-01.01
   it("says why an unavailable change, an unreadable plan or a failed read", () => {
-    expect(card("broken-record").title).toBe("broken-record - The branch holds no change record");
+    expect(card("broken-record")).toMatchObject({ title: "broken-record", swUnavailable: "The branch holds no change record", taskStateId: "blocked" });
     expect(card(":campaign:bad-plan").title).toBe("Campaign bad-plan.json: Invalid schema version");
     const failed = swTaskCards(project, { status: null, error: "boom" });
     expect(failed).toHaveLength(1);

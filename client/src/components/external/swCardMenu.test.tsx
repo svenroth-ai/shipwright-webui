@@ -216,3 +216,17 @@ describe("drag of a 2.0 card", () => {
     await nothingRan();
   });
 });
+
+describe("the card of a change that cannot be read", () => {
+  // @covers FR-01.01
+  it("says so on a line of its own, and only there", () => {
+    const Wrapper = wrapper("terminal");
+    const line = () => screen.queryByTestId(`task-card-sw-unread-${ID}`);
+    const { unmount } = render(<Wrapper><TaskCard task={change({ swUnavailable: "GitHub cannot be read" } as never)} /></Wrapper>);
+    expect(line()?.textContent).toBe("Shipwright 2.0 status could not be read: GitHub cannot be read");
+    expect(screen.getByTestId(`task-card-link-${ID}`).textContent).toBe("matrix");
+    unmount();
+    render(<Wrapper><TaskCard task={stopped} /></Wrapper>);
+    expect(line()).toBeNull();
+  });
+});

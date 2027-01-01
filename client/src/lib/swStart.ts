@@ -84,6 +84,15 @@ export async function startSwCampaign(projectId: string, campaignId: string, mem
   throw new Error(saidBy(res, (await res.json().catch(() => null)) as Refusal | null));
 }
 
+/** "Read again": one fresh status of the change; nothing is written. */
+export async function readSwChange(projectId: string, changeId: string): Promise<void> {
+  const res = await fetch(`/api/external/projects/${encodeURIComponent(projectId)}/sw-changes/${encodeURIComponent(changeId)}/read`, {
+    method: "POST",
+  });
+  if (res.ok) return;
+  throw new Error(saidBy(res, (await res.json().catch(() => null)) as Refusal | null));
+}
+
 /** "Stop run": `sw` finishes the current step and holds. Resolves with sw's sentence. */
 export async function stopSwRun(projectId: string, changeId: string): Promise<string> {
   const res = await fetch(`/api/external/projects/${encodeURIComponent(projectId)}/sw-changes/${encodeURIComponent(changeId)}/stop`, {

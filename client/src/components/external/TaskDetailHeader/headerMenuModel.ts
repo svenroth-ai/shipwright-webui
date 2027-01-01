@@ -56,7 +56,7 @@ export interface HeaderMenuEntry {
 export function headerMenuEntries(p: HeaderMenuItemsProps): HeaderMenuEntry[] {
   // A Shipwright 2.0 change has no session and no stored task: only its run can be stopped.
   if (isReadOnlyTask(p.task)) {
-    const label = p.stopping ? "Stopping…" : "Stop run";
+    const label = p.stopping ? "Stopping…" : "Stop run after this step";
     return swStoppable(p.task) ? [{ id: "stop-terminal", label, icon: X, run: p.onStopTerminal, disabled: p.stopping }] : [];
   }
   const done = p.task.state === "done";

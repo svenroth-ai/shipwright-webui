@@ -34,6 +34,16 @@ export function swStoppable(task: ExternalTask): boolean {
   return (task as ExternalTask & { swStop?: boolean }).swStop === true;
 }
 
+/** "Stop run" was asked and the change does not show the stop yet (server `external/sw-task/routes.ts`). */
+export function swStopping(task: ExternalTask): boolean {
+  return (task as ExternalTask & { swStopping?: boolean }).swStopping === true;
+}
+
+/** Why `sw` could not read this change, if it could not. */
+export function swUnavailable(task: ExternalTask): string | undefined {
+  return (task as ExternalTask & { swUnavailable?: string }).swUnavailable;
+}
+
 export function isReadOnlyTask(task: ExternalTask): boolean {
   return (task as ExternalTask & MaybeReadOnly).readOnly === true;
 }
@@ -74,3 +84,7 @@ export function swFetchFailedCard(projectId: string, reason: string): ExternalTa
     readOnlyNote: title,
   } as ExternalTask;
 }
+
+/** "Read again" was asked and `sw` is still reading; or why that read failed. */
+export const swReading = (task: ExternalTask): boolean => Boolean((task as { swReading?: boolean }).swReading);
+export const swReadError = (task: ExternalTask): string | undefined => (task as { swReadError?: string }).swReadError;

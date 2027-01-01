@@ -26,7 +26,7 @@ export interface SwContinueDeps extends SwStartDeps {
   adder?: SwStatusAdder;
   refresher?: Pick<SwStatusRefresher, "refresh">;
   stops?: SwStopRequests;
-  changes?: Pick<SwChangeReader, "expire" | "replace">;
+  changes?: Pick<SwChangeReader, "expire" | "replace" | "readNow">;
   dataDir?: string;
   /**
    * The change as the operator was shown it, without reading: the Inbox shows the project's status, the task

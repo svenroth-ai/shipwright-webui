@@ -39,7 +39,7 @@ function SwItems({ taskId, sw }: { taskId: string; sw: SwCardMenuEntries }) {
   const entries = [
     { id: "open", label: "Open", Icon: ExternalLink, run: sw.onOpen, busy: false },
     { id: "resume", label: sw.pending === "resume" ? "Preparing…" : "Resume", Icon: Play, run: sw.onResume, busy: sw.pending === "resume" },
-    { id: "stop", label: sw.pending === "stop" ? "Stopping…" : "Stop run", Icon: Square, run: sw.onStop, busy: sw.pending === "stop" },
+    { id: "stop", label: sw.pending === "stop" ? "Stopping…" : "Stop run after this step", Icon: Square, run: sw.onStop, busy: sw.pending === "stop" },
   ];
   return entries.map(({ id, label, Icon, run, busy }) =>
     run ? (

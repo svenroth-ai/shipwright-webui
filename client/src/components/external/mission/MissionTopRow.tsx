@@ -35,6 +35,7 @@ import { StateBadge, STATE_BADGE_KEYFRAMES } from "../TaskDetailHeader/StateBadg
 import { LaunchCTA } from "../TaskDetailHeader/LaunchCTA";
 import { ResumeCTA } from "../TaskDetailHeader/ResumeCTA";
 import { useHeaderAlert } from "./useHeaderAlert";
+import { SwHeaderStatus } from "./SwHeaderStatus";
 import { LaunchFailureRecovery } from "../TaskDetailHeader/LaunchFailureRecovery";
 import { TitleEdit } from "../TaskDetailHeader/TitleEdit";
 import { HeaderMenu } from "../TaskDetailHeader/HeaderMenu";
@@ -74,6 +75,8 @@ export function MissionTopRow({ task, modelName }: Props) {
   const [expanded, toggleExpanded] = useTerminalExpanded();
 
   const { alert: ctaError, onCtaError: setCtaError, onStopError } = useHeaderAlert(task.taskId, task.state);
+  const [stopSentFor, setStopSentFor] = useState<string | null>(null);
+  const onStopPending = useCallback((pending: boolean) => setStopSentFor(pending ? task.taskId : null), [task.taskId]);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
@@ -146,6 +149,7 @@ export function MissionTopRow({ task, modelName }: Props) {
         onToggleDebug={() => setShowDebug((v) => !v)}
         showDebug={showDebug}
         onStopError={onStopError}
+        onStopPending={onStopPending}
       />}
     </>
   );
@@ -281,6 +285,7 @@ export function MissionTopRow({ task, modelName }: Props) {
 
       <EditTaskModal open={editOpen} onOpenChange={setEditOpen} task={task} />
     </header>
+    {readOnly && <SwHeaderStatus task={task} stopSent={stopSentFor === task.taskId} onError={setCtaError} />}
     {/* Launch failure (FR-01.61, A17): a launch_failed / jsonl_missing task is
         no longer silent in the header — the SAME words as the board surfaces,
         plus Retry / Resume recovery. */}

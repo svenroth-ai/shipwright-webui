@@ -160,7 +160,7 @@ describe("a message in the chat of a 2.0 change", () => {
     const { h, manager } = chat("sw:p:eleven");
     const request = { folder: h.cwd, session: null, prompt: "p", model: "m", permissions: { tools: "Read", allowed: [], denied: [] }, deadlineMs: 5_000, env: {} };
     const step = manager.runStep("sw:p:eleven", request as never, { env: { PATH: "x" } });
-    await expect(sendAs(manager, "sw:p:eleven", { type: "stop" })).resolves.toMatchObject({ code: "sw_refused", message: expect.stringContaining('"Stop run"') });
+    await expect(sendAs(manager, "sw:p:eleven", { type: "stop" })).resolves.toMatchObject({ code: "sw_refused", message: expect.stringContaining('"Stop run after this step"') });
     await step.stop();
   });
 

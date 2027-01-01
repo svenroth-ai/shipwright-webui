@@ -157,6 +157,7 @@ describe("a run of this server that ended early", () => {
     const text = await notes({ active: false });
     expect(text).toContain("The last run stopped: Claude session did not start");
     expect(text).toContain("python -m sw loop invented-change");
+    expect(await notes({ active: false, nextStep: "build" })).not.toContain("python -m sw"); // Resume is offered there
     expect(await notes({ active: true })).not.toContain("The last run stopped");
     expect(await notes({ active: false, stepTime: "2026-01-02T00:00:00Z" })).not.toContain("The last run stopped");
   });
@@ -211,7 +212,7 @@ describe("a requested stop and an idle clarify on the task page", () => {
     expect(await note(app(undefined, { active: true, nextStep: "build", stops }))).toContain("after the current step");
     // Asked once: the page offers no second "Stop run", and the chat frame says what the feed says.
     const asked = app(undefined, { active: true, nextStep: "build", stops });
-    expect((await get(ID, asked)).body.task.swStop).toBe(false);
+    expect((await get(ID, asked)).body.task).toMatchObject({ swStop: false, swStopping: true });
     expect(JSON.stringify((await get(`${ID}/sw-chat`, asked)).body.items)).toContain("after the current step");
     expect((await get(ID, app(undefined, { active: true, nextStep: "build" }))).body.task.swStop).toBe(true);
     expect((await get(ID, app(undefined, { active: false, nextStep: "build" }))).body.task.swStop).toBe(false);

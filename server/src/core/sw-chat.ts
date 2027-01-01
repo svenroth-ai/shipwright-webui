@@ -15,6 +15,7 @@ import type { SwTurns } from "./sw-turns.js";
 import { swWaitingMessages, type SwWaitingMessage } from "./sw-waiting.js";
 import { swLateChangeNote } from "./sw-late-failures.js";
 import { swReportedLine, swRunTail, swStandingRunFailure } from "./sw-last-run.js";
+import { isDigest } from "./sw-review-rows.js";
 import { SW_RESTART_EXIT, SW_RUN_EMPTIED, SW_RUN_EXIT } from "./sw-runner.js";
 import type { SwStatus } from "./sw-status-reader.js";
 
@@ -148,9 +149,12 @@ function stepLines(runs: string, change: SwChangeDetail): { lines: Line[]; worki
   return { lines: lines.slice(-MAX_LINES), working: read.at(-1)?.working, cut };
 }
 
-const words = (line: Line): string =>
-  `${line.open ? swStepName(line.step).replace(/:$/, " (not finished):") : swStepName(line.step)} ${line.reason}`;
-const notice = (id: string, level: "info" | "warn" | "error", text: string): SwChatItem => ({ kind: "notice", id, level, text });
+const words = (line: Line): string => {
+  const name = line.open ? swStepName(line.step).replace(/:$/, " (not finished):") : swStepName(line.step);
+  // A review step reports the digest it reads as its reason: the row names the step, the digest is its tooltip.
+  return isDigest(line.reason) ? name.replace(/:$/, "") : `${name} ${line.reason}`;
+};
+const notice = (id: string, level: "info" | "warn" | "error", text: string): Extract<SwChatItem, { kind: "notice" }> => ({ kind: "notice", id, level, text });
 
 /** No items at all: the change is not read yet. `stopping`: sw's answer to a stop that waits for the current step. */
 export function swChatFrame(
@@ -166,7 +170,7 @@ export function swChatFrame(
     return { items: error ? [notice("sw-unread", "error", `Shipwright 2.0 status could not be read: ${error}`)] : [], entries: [] };
   }
   const { lines, working, cut } = stepLines(runs, change);
-  const items: SwChatItem[] = lines.map((line) => notice(line.id, "info", words(line)));
+  const items: SwChatItem[] = lines.map((line) => ({ ...notice(line.id, "info", words(line)), ...(isDigest(line.reason) ? { title: line.reason } : {}) }));
   if (cut) items.unshift(notice("sw-earlier", "info", SW_EARLIER));
   if (!items.length && !turns.entries.some((entry) => entry.kind === "message" || entry.kind === "tool")) items.push(notice("sw-no-steps", "info", SW_NO_STEPS));
   items.push(...swTurnItems(turns, SW_EARLIER));

@@ -8,7 +8,9 @@ import type { ChatItem } from "../chat/chat-types.js";
 import type { SwTurns } from "./sw-turns.js";
 
 export type SwChatItem =
-  | Extract<ChatItem, { kind: "notice" | "assistant_text" }>
+  /** `title`: a notice's tooltip (a digest its row does not show). */
+  | (Extract<ChatItem, { kind: "notice" }> & { title?: string })
+  | Extract<ChatItem, { kind: "assistant_text" }>
   /** `target`: the frame puts it where the chat shows a tool's file or command. `groupKey`: names a group of steps. */
   | (Extract<ChatItem, { kind: "tool" }> & { target?: string; groupKey?: string });
 
