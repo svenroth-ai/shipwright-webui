@@ -23,12 +23,14 @@ function testsOf(evidence: Record<string, unknown>): RunTests | null {
   return { passed, total: passed + failed, skipped: null };
 }
 
-const testGate = (result: unknown): GateState => (result === "verified" ? "pass" : result === "failed" ? "fail" : "unknown");
+/** Green only for a verified result whose counts show that tests ran and none failed. */
+const testGate = ({ result, passed, failed }: Record<string, unknown>): GateState =>
+  result === "verified" && typeof passed === "number" && passed > 0 && failed === 0 ? "pass" : "unknown";
 
-/** The requirement of each `FR-xx.yy/ACn` identifier, once. */
+/** The requirement of each `FR-xx.yy/ACn` or bare `FR-xx.yy` identifier, once. */
 function requirements(impact: unknown): string[] {
   if (!Array.isArray(impact)) return [];
-  const ids = impact.flatMap((key) => (typeof key === "string" && key.includes("/") ? [key.slice(0, key.indexOf("/"))] : []));
+  const ids = impact.flatMap((key) => (typeof key === "string" ? (/^FR-\d+\.\d+(?=$|\/)/.exec(key) ?? []).slice(0, 1) : []));
   return [...new Set(ids)];
 }
 
@@ -50,7 +52,7 @@ function runOf(change: ExportedChange): RunDataJoin {
     newFrs: [],
     tests: evidence ? testsOf(evidence) : null,
     // The export names no review or security verdict per change.
-    gates: evidence ? { derived: true, test: testGate(evidence.result), review: "unknown", security: "unknown" } : null,
+    gates: evidence ? { derived: true, test: testGate(evidence), review: "unknown", security: "unknown" } : null,
     phaseDurations: null,
     campaign: null,
     subIterateId: null,

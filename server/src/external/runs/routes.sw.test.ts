@@ -50,6 +50,19 @@ describe("runs of a 2.0 project", () => {
   });
 
   // @covers FR-01.59
+  it("answers 200 with an empty list for a project folder without sw.py", async () => {
+    const bare = mkdtempSync(path.join(os.tmpdir(), "sw-runs-bare-"));
+    const app = createRunsRouter({
+      getProjectById: () => ({ id: "p", path: bare, settings: { shipwrightVersion: "2.0" } }) as ExternalRouteProjectView,
+      swReader: { read: () => ({ status: null, error: null }) },
+    });
+    const res = await app.request("/api/external/projects/p/runs");
+    rmSync(bare, { recursive: true, force: true });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: "ok", runs: [], runCount: 0, swPending: false });
+  });
+
+  // @covers FR-01.59
   it("fails like an unreadable log when no read succeeded", async () => {
     const res = await ask({ status: null, error: "boom" }).app.request("/api/external/projects/p/runs");
     expect(res.status).toBe(503);

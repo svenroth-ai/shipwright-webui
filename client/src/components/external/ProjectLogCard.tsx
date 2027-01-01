@@ -69,7 +69,8 @@ export function ProjectLogCard({
   // Compliance settled to a non-ok state → offer "Grade it"; never flash it
   // while the read is still in flight (a synthesized row has no read at all).
   const complianceSettled = project.synthesized || !compliancePending;
-  const model = buildProjectLogModel(runs, hasGrade ? compliance.score : null);
+  const sw = project.settings?.shipwrightVersion === "2.0";
+  const model = buildProjectLogModel(runs, hasGrade ? compliance.score : null, sw);
   // The run read is "known" (a definitive answer exists) when it resolved OR
   // the project is synthesized (which has no logbook by construction).
   const runsKnown = project.synthesized || runsResolved;
@@ -152,7 +153,7 @@ export function ProjectLogCard({
       </div>
 
       <ProjectLogCardBody
-        sw={project.settings?.shipwrightVersion === "2.0"}
+        sw={sw}
         projectId={project.id}
         model={model}
         runsError={runsError && !project.synthesized}

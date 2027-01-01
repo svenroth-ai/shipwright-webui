@@ -30,6 +30,8 @@ const STATUS = {
     change("older-change", "2026-12-20T10:00:00Z"),
     change("newer-repair", "2026-12-21T10:00:00Z", { fix: true }),
     change("open-change", null),
+    // Several hundred, as a real project has: the card's bars must stay visible.
+    ...Array.from({ length: 300 }, (_, i) => change(`filler-${i}`, new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString())),
   ],
 };
 
@@ -55,11 +57,13 @@ test.describe("Ship's Log of a Shipwright 2.0 project", () => {
   // @covers FR-01.60
   test("lists the delivered changes in the card and the logbook", async ({ page }) => {
     await page.goto("/projects");
-    await expect(page.getByTestId(`projects-card-${projectId}-stats`)).toContainText("2 runs", { timeout: 30_000 });
+    await expect(page.getByTestId(`projects-card-${projectId}-stats`)).toContainText("302 runs", { timeout: 30_000 });
+    const bar = await page.getByTestId(`projects-card-${projectId}`).getByTestId("lc-spark").locator("i").last().boundingBox();
+    expect(bar?.width).toBeGreaterThan(0);
 
     await page.goto(`/projects/${projectId}/log`);
     const rows = page.locator('[data-testid^="shipslog-entry-"]');
-    await expect(rows).toHaveCount(2, { timeout: 30_000 });
+    await expect(rows).toHaveCount(302, { timeout: 30_000 });
     await expect(rows.first()).toContainText("Invented newer-repair");
     await expect(rows.first()).toContainText("bug");
     await expect(page.getByTestId("shipslog-graduation")).toHaveCount(0);

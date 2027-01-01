@@ -60,9 +60,19 @@ describe("swRunBundle", () => {
   });
 
   // @covers FR-01.60
-  it("shows a failed test result as failed", () => {
-    const [run] = bundle(change("red", { evidence: { result: "failed", passed: 1, failed: 2 } })).runs;
-    expect(run.gates?.test).toBe("fail");
-    expect(run.tests).toEqual({ passed: 1, total: 3, skipped: null });
+  it.each([
+    ["a failed result", { result: "failed", passed: 1, failed: 2 }],
+    ["no test ran", { result: "verified", passed: 0, failed: 0 }],
+    ["something failed", { result: "verified", passed: 3, failed: 1 }],
+    ["no counts", { result: "verified" }],
+  ])("leaves the Tests lamp unknown: %s", (_name, evidence) => {
+    const [run] = bundle(change("c", { evidence })).runs;
+    expect(run.gates?.test).toBe("unknown");
+  });
+
+  // @covers FR-01.60
+  it("takes a bare requirement identifier too", () => {
+    const [run] = bundle(change("c", { observed_impact: ["FR-01.07", "FR-01.07/AC2", "FR-01.08/AC1", "other"] })).runs;
+    expect(run.affectedFrs).toEqual(["FR-01.07", "FR-01.08"]);
   });
 });

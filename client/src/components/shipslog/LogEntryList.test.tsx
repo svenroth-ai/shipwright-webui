@@ -203,3 +203,18 @@ describe("a Shipwright 2.0 log", () => {
     expect(screen.getByTestId("shipslog-entry-a-change").getAttribute("data-clickable")).toBe("true");
   });
 });
+
+describe("a Shipwright 2.0 log still being read", () => {
+  // @covers FR-01.60
+  it("shows its loading state, not that there are no runs", () => {
+    runsMock.mockReturnValue({ data: { ...okRuns([]), swPending: true } });
+    tasksMock.mockReturnValue({ data: [] });
+    render(
+      <MemoryRouter>
+        <LogEntryList projectId="p1" sw />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("shipslog-logbook-loading")).toBeTruthy();
+    expect(screen.queryByTestId("shipslog-logbook-empty")).toBeNull();
+  });
+});
