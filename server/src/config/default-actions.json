@@ -8,7 +8,7 @@
       "id": "new-task",
       "label": "New task",
       "kind": "external_launch",
-      "description": "Plain Claude invocation scoped to a Shipwright phase. Fire-and-forget — no pipeline state.",
+      "description": "A plain session scoped to a Shipwright phase. Fire-and-forget — no pipeline state.",
       "command_template": "{cd.prefix}claude --session-id {task.uuid} --name {task.session_name} {plugin.dirs} {task.initial_prompt}",
       "modal_fields": ["title", "phase", "description", "domain", "priority", "complexityHint", "tags", "blockedBy"],
       "phase_parameters": {
@@ -65,9 +65,9 @@
     },
     {
       "id": "new-plain",
-      "label": "Plain Claude",
+      "label": "Plain session",
       "kind": "external_launch",
-      "description": "Plain Claude session in this project's directory. No Shipwright skill — just chat.",
+      "description": "Plain session in this project's directory. No Shipwright skill — just chat.",
       "command_template": "{cd.prefix}claude --session-id {task.uuid} --name {task.session_name} {plugin.dirs}{task.description?}",
       "modal_fields": ["title", "description"]
     }

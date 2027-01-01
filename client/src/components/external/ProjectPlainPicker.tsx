@@ -37,7 +37,7 @@ export function ProjectPlainPicker({
           type="button"
           disabled={disabled}
           data-testid="plain-cascade-trigger"
-          aria-label="Plain Claude — choose a project"
+          aria-label="Plain session — choose a project"
           className={TOOLBAR_ICON_BUTTON}
         >
           <Terminal size={16} strokeWidth={1.7} />
@@ -52,7 +52,7 @@ export function ProjectPlainPicker({
           className={`${SURFACE_CLS} min-w-[220px]`}
         >
           <div className="px-2.5 py-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-            Plain Claude in…
+            Plain session in…
           </div>
           {projects.map((p) => (
             <ProjectActionsLoader

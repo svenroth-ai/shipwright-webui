@@ -379,7 +379,7 @@ three standard Shipwright modes:
 - **New iterate:** daily change on a finished project (the most common
   one after the first build).
 
-Next to it sits a separate **Plain Claude** button, a chat session
+Next to it sits a separate **Plain session** button, a chat session
 without a Shipwright skill.
 
 If you've added [custom actions](#93-custom-actions) for your own slash

@@ -11,19 +11,19 @@ describe("create actions of a 2.0 project", () => {
       action("new-task", "New task"),
       action("new-pipeline", "New pipeline"),
       action("new-iterate", "New iterate"),
-      action("new-plain", "Plain Claude"),
+      action("new-plain", "Plain session"),
     ]);
     expect(out.map((a) => [a.id, a.label, a.offered, a.disabled])).toEqual([
       ["new-task", "New task", false, undefined],
       ["new-pipeline", "New pipeline", undefined, true],
       ["new-iterate", "New change", undefined, undefined],
       ["new-campaign", "New campaign", undefined, undefined],
-      ["new-plain", "Plain Claude", undefined, undefined],
+      ["new-plain", "Plain session", undefined, undefined],
     ]);
   });
 
   it("offers New campaign only next to a change action, and as its own definition", () => {
-    expect(swActions([action("new-plain", "Plain Claude")]).map((a) => a.id)).toEqual(["new-plain"]);
+    expect(swActions([action("new-plain", "Plain session")]).map((a) => a.id)).toEqual(["new-plain"]);
     const own = swActions([action("new-campaign", "Mine"), action("new-iterate", "New iterate")]);
     expect(own.map((a) => [a.id, a.label])).toEqual([["new-iterate", "New change"], ["new-campaign", "New campaign"]]);
   });

@@ -30,7 +30,7 @@ afterEach(() => cleanup());
 
 const TASK: ActionDefinition = { id: "new-task", label: "New task", kind: "external_launch", command_template: "x" };
 const ITERATE: ActionDefinition = { id: "new-iterate", label: "New iterate", kind: "external_launch", command_template: "z" };
-const PLAIN: ActionDefinition = { id: "new-plain", label: "Plain Claude", kind: "external_launch", command_template: "p" };
+const PLAIN: ActionDefinition = { id: "new-plain", label: "Plain session", kind: "external_launch", command_template: "p" };
 
 function resolved(actions: ActionDefinition[]): ResolvedProjectActions {
   return {

@@ -38,7 +38,7 @@ export const ITERATE_ACTION: ActionDefinition = {
 };
 export const PLAIN_ACTION: ActionDefinition = {
   id: "new-plain",
-  label: "Plain Claude",
+  label: "Plain session",
   kind: "external_launch",
   command_template: 'cd "{project.path}" && claude --session-id {task.uuid}',
 };

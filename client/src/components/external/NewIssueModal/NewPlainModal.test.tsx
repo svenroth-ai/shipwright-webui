@@ -17,10 +17,10 @@ afterEach(() => {
 });
 
 describe("NewPlainModal — rendering", () => {
-  it("renders new-plain testid + the Plain Claude heading", () => {
+  it("renders new-plain testid + the Plain session heading", () => {
     renderModal({ action: PLAIN_ACTION });
     expect(screen.getByTestId("new-issue-modal-new-plain")).toBeTruthy();
-    expect(screen.getByText("Plain Claude")).toBeTruthy();
+    expect(screen.getByText("Plain session")).toBeTruthy();
   });
 
   it("does NOT render Phase, Autonomy, or parameter sections", () => {

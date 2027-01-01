@@ -136,14 +136,14 @@ export function PhoneCreateSheet(props: Props) {
     if (props.scope === "all") {
       if (props.projects.length > 0) {
         lead.push(
-          <Entry key="plain" testId="plain-cascade-trigger" lead={<Tile><Terminal size={16} /></Tile>} label="Plain Claude in…" sub="Choose a project first. A chat in its folder, no skill." more onClick={() => setView({ kind: "plain" })} />,
+          <Entry key="plain" testId="plain-cascade-trigger" lead={<Tile><Terminal size={16} /></Tile>} label="Plain session in…" sub="Choose a project first. A chat in its folder, no skill." more onClick={() => setView({ kind: "plain" })} />,
         );
       }
     } else {
       const { plain, onSelect } = props;
       if (plain) {
         lead.push(
-          <Entry key="plain" testId="plain-claude-button" lead={<Tile><Terminal size={16} /></Tile>} label="Plain Claude" sub="A chat in this project’s folder, no skill." onClick={pickDialog(() => onSelect(plain))} />,
+          <Entry key="plain" testId="plain-claude-button" lead={<Tile><Terminal size={16} /></Tile>} label="Plain session" sub="A chat in this project’s folder, no skill." onClick={pickDialog(() => onSelect(plain))} />,
         );
       }
       if (preview) {
@@ -205,7 +205,7 @@ export function PhoneCreateSheet(props: Props) {
     if (view.kind === "plain") {
       return (
         <>
-          {back("Plain Claude in…")}
+          {back("Plain session in…")}
           <div className="flex flex-col">
             {projects.map((p) => (
               <ProjectActionsLoader key={p.id} projectId={p.id} filter={(a) => a.id === "new-plain"} hideWhenEmpty>
@@ -214,7 +214,7 @@ export function PhoneCreateSheet(props: Props) {
                 )}
               </ProjectActionsLoader>
             ))}
-            <Note className="hidden only:block">No project offers plain Claude</Note>
+            <Note className="hidden only:block">No project offers a plain session</Note>
           </div>
         </>
       );

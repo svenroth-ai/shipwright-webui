@@ -24,7 +24,7 @@ import type { Project } from "../../types";
 
 const ACTIONS: ActionDefinition[] = [
   { id: "new-task", label: "New task", kind: "external_launch", command_template: "x" },
-  { id: "new-plain", label: "Plain Claude", kind: "external_launch", command_template: "p" },
+  { id: "new-plain", label: "Plain session", kind: "external_launch", command_template: "p" },
 ];
 
 const PROJECTS: Project[] = [
