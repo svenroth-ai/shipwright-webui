@@ -53,7 +53,7 @@ describe.skipIf(process.platform !== "win32")("a python.exe planted in the worki
     writeFileSync(path.join(folder, "sw.py"), "import sys\nprint('REAL', sys.executable)\n");
     const runs = mkdtempSync(path.join(os.tmpdir(), "runs-"));
     let log = "";
-    const { error } = await runSwLoop(folder, runs, "c1", {
+    const { error } = await runSwLoop(folder, runs, "c1", {}, {
       startRun: (request) => { log = path.join(request.folder, SW_RUN_LOG); return createSwStartRun({ settleMs: 20_000 })(request); },
     });
     expect(error).toBeNull();

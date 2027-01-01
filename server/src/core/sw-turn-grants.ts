@@ -4,7 +4,7 @@
  * change and its working copy, and over once the run has written its exit record. Held in memory as a hash: after
  * a server restart a loop that outlived it is refused.
  *
- * Off unless the server runs with SHIPWRIGHT_SW_TURN_RUNNER=1.
+ * On unless the server runs with SHIPWRIGHT_SW_TURN_RUNNER=0 (exactly "0").
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
@@ -12,6 +12,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SW_TURN_SETTING = "SHIPWRIGHT_SW_TURN_RUNNER";
+/** The one reading of the setting: only "0" switches the turn port off. */
+export const swTurnRunnerOn = (env: NodeJS.ProcessEnv = process.env): boolean => env[SW_TURN_SETTING] !== "0";
 /** The variables of the loop's environment. */
 export const SW_TURN_ENV = {
   runner: "SHIPWRIGHT_TURN_RUNNER",
@@ -62,7 +64,7 @@ export class SwTurnGrants {
 
   /** The environment for one new loop, or null while the setting is off. `folder` is its run folder, `<data>/sw-runs/<project>/<change>/<stamp>`. */
   forRun(changeId: string, worktree: string, folder: string, env: NodeJS.ProcessEnv = process.env): Record<string, string> | null {
-    if (this.url === null || env[SW_TURN_SETTING] !== "1") return null;
+    if (this.url === null || !swTurnRunnerOn(env)) return null;
     const projectId = path.basename(path.dirname(path.dirname(folder)));
     const secret = randomBytes(32).toString("base64url");
     this.grants.add({ changeId, taskId: `sw:${projectId}:${changeId}`, worktree, folder, hash: digest(secret) });

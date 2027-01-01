@@ -16,7 +16,7 @@ import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { isSwProject } from "../core/sw-board.js";
 import type { SwChangeDetail, SwChangeReader } from "../core/sw-change-reader.js";
 import { sendSwMessage, swMessageKey, SwMessageUnknown } from "../core/sw-message.js";
-import { SW_TURN_SETTING } from "../core/sw-turn-grants.js";
+import { swTurnRunnerOn } from "../core/sw-turn-grants.js";
 import type { SwTurnEntry } from "../core/sw-turns.js";
 import { swWaitingMessages } from "../core/sw-waiting.js";
 import type { ChatSession } from "./chat-session.js";
@@ -32,7 +32,7 @@ type Project = Parameters<typeof isSwProject>[0] & { id: string; path?: string }
 
 /** The live chat exists for a change `sw` names a Claude session and a working copy for, while the runner is on. */
 export function swChatLive(change: SwChangeDetail | null, env: NodeJS.ProcessEnv = process.env): change is SwChangeDetail & { session_id: string; worktree: string } {
-  return env[SW_TURN_SETTING] === "1" && change?.client === "claude" && Boolean(change.session_id) && Boolean(change.worktree);
+  return swTurnRunnerOn(env) && change?.client === "claude" && Boolean(change.session_id) && Boolean(change.worktree);
 }
 
 /** What the chat engine knows a change as: its author's session in its working copy. Not a stored task. */

@@ -170,7 +170,7 @@ export function createSwContinue(deps: SwContinueDeps) {
       if (worktree === project.path) throw new Error("The working copy of this change was not found.");
       const runs = runsOf(project.id, changeId);
       const before = swNewestRun(runs);
-      const { error } = await runSwLoop(worktree, runs, changeId, read.mode, deps);
+      const { error } = await runSwLoop(worktree, runs, changeId, read, deps);
       stops.forget(project.path, changeId);
       swForgetFailure(runs);
       await readAgain(project.path, changeId);
