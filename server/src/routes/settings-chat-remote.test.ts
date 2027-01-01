@@ -91,3 +91,18 @@ describe("saving chatRemoteControl reaches the chats (R-2)", () => {
     expect((await put(app, { chatRemoteControl: true })).status).toBe(200);
   });
 });
+
+describe("defaultModel reaching the open chats", () => {
+  afterEach(() => installChatRuntime(null));
+
+  // @covers FR-01.86
+  it("tells them only when the saved value changes, and saves even if that fails", async () => {
+    let calls = 0;
+    installChatRuntime({ isLive: () => false, endTask: () => undefined, defaultModelSaved: async () => { calls++; throw new Error("boom"); } });
+    const { app } = setup();
+    expect((await put(app, { defaultModel: "sonnet" })).status).toBe(200);
+    expect((await put(app, { defaultModel: "sonnet" })).status).toBe(200);
+    expect((await put(app, { chatRemoteControl: true })).status).toBe(200);
+    expect(calls).toBe(1);
+  });
+});

@@ -46,7 +46,7 @@ interface Props {
   focusKey?: number;
   onSend: () => void;
   onStop: () => void;
-  /** Steps run on their own (a 2.0 change): model and mode are shown, not chosen. */
+  /** Steps run on their own (a 2.0 change): the mode is shown, not chosen; the model is chosen as in any chat. */
   unattended?: boolean;
   onCancelStart: () => void;
   onModel: (model: string | null) => void;

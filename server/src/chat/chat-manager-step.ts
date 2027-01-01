@@ -15,6 +15,7 @@ export interface StepHost {
   deps: Pick<ChatDeps, "spawn" | "resolveCli" | "swPastesDir">;
   entry(taskId: string): Entry;
   dropIfIdle(e: Entry): void;
+  chosenModel(taskId: string): string | null | undefined;
 }
 
 export function hostStep(host: StepHost, taskId: string, request: TurnRequest, options: TurnOptions = {}): TurnHandle {
@@ -22,7 +23,6 @@ export function hostStep(host: StepHost, taskId: string, request: TurnRequest, o
   if (e.step || isLiveEntry(e)) throw new ChatRefusal("turn_running", "this change already has a running client");
   const cli = options.cli ?? claudeDriver.program(host.deps as ChatDeps).cli;
   if (e.session.isEnded) e.session.revive("idle");
-  e.session.stepModel = request.model || undefined;
   e.session.emitStatus();
   // The pictures of the chat lie outside the working copy; the step may read them, as a chat may.
   const pictures = host.deps.swPastesDir?.(taskId);
@@ -35,7 +35,11 @@ export function hostStep(host: StepHost, taskId: string, request: TurnRequest, o
   }).finally(() => {
     e.step = undefined;
     // With a page attached the chat stays usable between steps; without one the entry goes and is read again.
-    if (e.session.listenerCount > 0) e.session.revive("idle");
+    if (e.session.listenerCount > 0) {
+      e.session.revive("idle");
+      // Between steps the chat shows what the next one will run, not what the last one ran.
+      e.session.storeStartValue("model", host.chosenModel(taskId) ?? null);
+    }
     host.dropIfIdle(e);
   });
   return handle;

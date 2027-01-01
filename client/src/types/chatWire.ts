@@ -119,8 +119,10 @@ export interface ChatMeta {
   endedReason?: ChatEndReason;
   /** Counts of CLI lines the engine could not interpret (AC-12). */
   unknownLines: number;
-  /** A 2.0 change: the model the last step's request named. */
-  stepModel?: string;
+  /** The server's own default model (environment, Claude's settings), used while the WebUI's `defaultModel` is unset. */
+  hostDefaultModel?: string;
+  /** The running process was started without a model chosen by hand. */
+  startedOnDefault?: boolean;
   /** Tasks running in the background (at most 20), also after the turn has ended. */
   background?: ChatBackgroundTask[];
   /** What Claude Code says it is doing right now, or null. */

@@ -157,7 +157,6 @@ describe("turn port", () => {
     await until(() => r.lines.find((l) => l.type === "started"));
     const argv = p.h.calls[0].argv;
     expect(argv.filter((_, i) => argv[i - 1] === "--add-dir")).toContain(pictures);
-    expect(page.session.meta().stepModel).toBe(p.request.model);
     c.result();
     c.leave();
     await until(() => r.lines.find((l) => l.type === "outcome"));

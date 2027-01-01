@@ -23,6 +23,8 @@ export interface ChatRuntimeProbe {
   endAll?(reason: ChatEndReason): void;
   /** The setting "Remote Control for every chat" was saved: every chat follows it (R-1 to R-3). */
   remoteSettingSaved?(on: boolean): void;
+  /** The setting "Default model" was saved: open chats that have not chosen or started take it. */
+  defaultModelSaved?(): Promise<void>;
   /** The launch route's view of the chat (unit 3, E-1): the setting, the task kinds the chat never runs, a terminal beside it. */
   launchFacts?(task: ExternalTask): Promise<ChatLaunchFacts>;
   /** What the view switch of a task (unit 4) needs to know about the chat side. */
@@ -151,6 +153,15 @@ export async function chatOriginAllows(c: Context): Promise<boolean> {
 export async function startChatFromServer(taskId: string, text: string | undefined): Promise<ServerStartResult> {
   if (!installed?.startFromServer) throw new Error("chat engine is not installed");
   return installed.startFromServer(taskId, text);
+}
+
+/** The settings route saved another `defaultModel`. Does nothing without a chat engine; never blocks or fails the save. */
+export function chatDefaultModelSaved(): void {
+  try {
+    installed?.defaultModelSaved?.().catch(() => undefined);
+  } catch {
+    /* a failed refresh of open chats never blocks saving a setting */
+  }
 }
 
 /** The settings route saved `chatRemoteControl`: every chat follows. Does nothing without a chat engine; never throws (R-2). */
