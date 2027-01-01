@@ -55,12 +55,14 @@ import type { HTMLAttributes, Ref } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import type { ExternalTask } from "../../lib/externalApi";
-import { isReadOnlyTask, opensTaskPage, readOnlyNote } from "../../lib/swBoard";
+import { isReadOnlyTask, isSwChangeCard, opensTaskPage, readOnlyNote } from "../../lib/swBoard";
 import { resolveLaunchFailure, watchedJsonlPath } from "../../lib/launchFailure";
 import { LaunchFailureNotice } from "./LaunchFailureNotice";
 import { StatePill, stateIcon, iconClass } from "./taskCardState";
 import { workSessionRunning } from "../../lib/workSession";
 import { useTaskActions } from "./useTaskActions";
+import { SwCardMenu } from "./SwCardMenu";
+import { useSwPending } from "../../hooks/useSwCardActions";
 import { useProjects } from "../../hooks/useProjects";
 import { getProjectColor } from "../../lib/projectColor";
 import { taskLastModifiedMs } from "../../lib/taskSort";
@@ -82,6 +84,7 @@ export function TaskCard({ task, dragHandle }: Props) {
   const workRunning = workSessionRunning(task);
   const { menu, primary, dialogs } = useTaskActions(task);
   const { data: projects = [] } = useProjects();
+  const swPending = useSwPending(task.taskId);
 
   const Icon = stateIcon(task.state);
   const stamp = lastActivity(task);
@@ -118,7 +121,7 @@ export function TaskCard({ task, dragHandle }: Props) {
   // per mockup without inventing new data.
   const commitMarker = task.sessionUuid.slice(0, 7);
 
-  // A read-only card (Shipwright 2.0) has no menu or buttons; only a change has a task page.
+  // A read-only card (Shipwright 2.0) has no buttons; only a change has a task page and its own menu.
   const readOnly = isReadOnlyTask(task);
   const opens = opensTaskPage(task);
   const navigateToDetail = () => {
@@ -137,6 +140,7 @@ export function TaskCard({ task, dragHandle }: Props) {
         className={
           "task-card group relative shrink-0 overflow-hidden bg-[var(--color-surface)] " +
           (opens ? "cursor-pointer " : "") +
+          (swPending ? "opacity-60 " : "") +
           // iterate 3.7g (Sven UAT): "Cards ein bisschen weiter auseinander
           // horizontal" — bump horizontal padding 17/14 → 20/18 (+3/+4) for
           // more breathing room; vertical stays 12.
@@ -147,6 +151,7 @@ export function TaskCard({ task, dragHandle }: Props) {
         style={{ borderRadius: "10px" }}
         data-testid={`task-card-${task.taskId}`}
         data-density-row
+        aria-busy={swPending ? true : undefined}
         data-task-state={task.state}
         data-project-id={task.projectId}
         title={readOnly ? readOnlyNote(task) : `UUID ${task.sessionUuid.slice(0, 8)} · cwd ${cwdBase}`}
@@ -206,7 +211,9 @@ export function TaskCard({ task, dragHandle }: Props) {
             </div>
           </div>
 
-          {!readOnly && <div className="flex shrink-0 items-center gap-0.5">{menu}</div>}
+          {(!readOnly || isSwChangeCard(task)) && (
+            <div className="flex shrink-0 items-center gap-0.5">{readOnly ? <SwCardMenu task={task} /> : menu}</div>
+          )}
         </div>
 
         {/* Meta row — project pill + state pill + phase badge. Phase: prefer server task.phase

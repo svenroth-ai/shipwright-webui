@@ -18,7 +18,7 @@ import { hasSwEntry } from "../../core/shipwright-version.js";
 import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
 import { getSharedSwBoardStore, readSwBoardFields, swBoardFieldsRefusal, type SwBoardStore } from "../../core/sw-board-store.js";
 import { sharedSwFindingLinks, SW_FINDING_ID_RE, type SwFindingLinks } from "../../core/sw-finding-links.js";
-import { sharedSwStopRequests, stopSwRun, SwNotStopped } from "../../core/sw-stop.js";
+import { sharedSwStopRequests, stopSwRun } from "../../core/sw-stop.js";
 import { swRunFolder, swNewestRun } from "../../core/sw-last-run.js";
 import { isSwDraft } from "../../core/sw-draft.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
@@ -196,7 +196,8 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
       try {
         answer = await stopSwRun(project.path, await readChange(project.path, changeId), deps.spawn);
       } catch (err) {
-        if (!(err instanceof SwNotStopped)) await readAgain(project.path, changeId);
+        // Also after a refusal: the card that offered the stop was older than this.
+        await readAgain(project.path, changeId);
         return c.json({ error: swReasonOf(err) }, 409);
       }
       if (answer.requested) {

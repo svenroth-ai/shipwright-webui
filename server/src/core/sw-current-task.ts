@@ -4,7 +4,7 @@
  */
 import { swTaskCards, type SwTaskCard } from "./sw-board.js";
 import type { SwChangeSnapshot } from "./sw-change-reader.js";
-import { swWhyNotResumable } from "./sw-continue.js";
+import { swOfferedActions } from "./sw-continue.js";
 import { checkSwStatus, SW_STATUS_SCHEMA_VERSION } from "./sw-status-parse.js";
 import type { ExternalRouteProjectView } from "../external/_shared/helpers.js";
 
@@ -24,8 +24,7 @@ export function swCurrentTask(
     const project = { ...bound.project, path: bound.project.path ?? "" };
     const card = swTaskCards(project, { status, error: null }, undefined, dataDir).find((c) => c.taskId === bound.task.taskId);
     if (!card) return bound.task;
-    const swStop = change.run_active === true && change.next_step !== "stop" && change.delivery?.status !== "delivered";
-    return { ...card, swResume: change.run_active === false && swWhyNotResumable(change) === null, swStop };
+    return { ...card, ...swOfferedActions(change) };
   } catch {
     return bound.task; // not in the board's shape: keep what the board shows
   }
