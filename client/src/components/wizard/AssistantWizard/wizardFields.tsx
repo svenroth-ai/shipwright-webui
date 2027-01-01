@@ -12,6 +12,7 @@ import { useProjects } from "../../../hooks/useProjects";
 import { useAssistantModelCatalogue, useEffectiveAssistantModels } from "../../../hooks/useAssistantModelCatalogue";
 import { useSettings } from "../../../hooks/useSettings";
 import { modelLabel } from "../../../lib/chatModelNames";
+import { MenuField } from "../../common/MenuField";
 import { WrappedSelect } from "../../common/WrappedSelect";
 import { SegmentedControl } from "../../common/SegmentedControl";
 
@@ -260,30 +261,28 @@ export function BudgetField({ answers, set, assistantId }: { answers: AssistantW
   const selected = dormant ? "" : answers.budgetModel;
   const assistantLabel = selected ? modelLabel(selected) : settings?.defaultModel ? modelLabel(settings.defaultModel) : "Claude's default";
   const inheritedLearning = settings?.defaultLearningModel ? modelLabel(settings.defaultLearningModel) : assistantLabel;
-  const options = (value: string) => <>
-    {models.map((model) => <option key={model} value={model}>{modelLabel(model)}{catalogue.data?.pricedModels.includes(model) ? "" : " (price unverified)"}</option>)}
-    {value && value !== "legacy" && value !== "inherit" && value !== "assistant" && !models.includes(value) &&
-      <option value={value}>{modelLabel(value)} (saved)</option>}
-  </>;
+  const options = (value: string) => [
+    ...models.map(model => ({ value: model, label: modelLabel(model) + (catalogue.data?.pricedModels.includes(model) ? "" : " (price unverified)") })),
+    ...(value && !["legacy", "inherit", "assistant"].includes(value) && !models.includes(value)
+      ? [{ value, label: modelLabel(value) + " (saved)" }] : []),
+  ];
   const unavailable = catalogue.isPending || catalogue.isError;
   const unverified = learning !== "legacy" && catalogue.data ? modelBudgetBlocker(answers, settings, catalogue.data.pricedModels) : undefined;
   return (
     <>
-      <label className="aw-label" htmlFor="assistant-budget-model">Assistant model</label>
-      <WrappedSelect wrap={false} id="assistant-budget-model" className="sw-select wz-input wz-line"
-        value={selected} disabled={unavailable} onChange={(event) => set({ budgetModel: event.target.value, learningModel: answers.learningModel ?? "inherit" })}>
-        <option value="">Use default ({settings?.defaultModel ? modelLabel(settings.defaultModel) : "Claude's default"})</option>
-        {options(selected)}
-      </WrappedSelect>
+      <MenuField className="org-control" label="Assistant model" value={selected} disabled={unavailable}
+        onChange={value => set({ budgetModel: value, learningModel: answers.learningModel ?? "inherit" })}
+        options={[{ value: "", label: "Use default (" + (settings?.defaultModel ? modelLabel(settings.defaultModel) : "Claude's default") + ")" }, ...options(selected)]} />
       <p className="org-meta">Used for chat and work. A conversation can choose its own model.{effective.data?.legacy && !answers.learningModel ? ` Current work: ${effective.data.assistantModel ? modelLabel(effective.data.assistantModel) : "Claude's default"}.` : ""}</p>
-      <label className="aw-label" htmlFor="assistant-learning-model">Learning model</label>
-      <WrappedSelect wrap={false} id="assistant-learning-model" className="sw-select wz-input wz-line"
-        value={learning} disabled={unavailable || (learning === "legacy" && !effective.data)} onChange={(event) => set({ learningModel: event.target.value, ...(dormant ? { budgetModel: "" } : {}) })}>
-        {learning === "legacy" && <option value="legacy">Keep existing learning behaviour</option>}
-        <option value="inherit">Use default ({inheritedLearning})</option>
-        <option value="assistant">Same as assistant ({assistantLabel})</option>
-        {options(learning)}
-      </WrappedSelect>
+      <MenuField className="org-control" label="Learning model" value={learning}
+        disabled={unavailable || (learning === "legacy" && !effective.data)}
+        onChange={value => set({ learningModel: value, ...(dormant ? { budgetModel: "" } : {}) })}
+        options={[
+          ...(learning === "legacy" ? [{value:"legacy", label:"Keep existing learning behaviour"}] : []),
+          {value:"inherit", label:"Use default (" + inheritedLearning + ")"},
+          {value:"assistant", label:"Same as assistant (" + assistantLabel + ")"},
+          ...options(learning),
+        ]} />
       {effective.data?.legacy && !answers.learningModel && <p className="org-meta">Current observation: {effective.data.learningModel ? modelLabel(effective.data.learningModel) : "Claude's default"}. Learning assessment: {effective.data.assessmentModel ? modelLabel(effective.data.assessmentModel) : "Claude's default"}.</p>}
       {catalogue.isError && <p role="status" className="org-meta">Model choices unavailable. <button type="button" className="btn-outline btn-row-level" onClick={() => void catalogue.refetch()}>Retry</button></p>}
       <label className="aw-label" htmlFor="assistant-wizard-budget">Weekly budget in USD (empty for no cap, 0 to stop starts)</label>

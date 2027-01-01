@@ -1,5 +1,6 @@
 import { useSettings, useSaveSettings } from "../../hooks/useSettings";
 import { useAssistantModelCatalogue } from "../../hooks/useAssistantModelCatalogue";
+import { MenuField } from "../common/MenuField";
 import { modelLabel } from "../../lib/chatModelNames";
 
 export function LearningModelSettingRow() {
@@ -10,16 +11,14 @@ export function LearningModelSettingRow() {
   const models = catalogue.data?.models ?? [];
   return (
     <div className="flex flex-col gap-[6px]">
-      <label className="font-medium settings-label" htmlFor="settings-learning-model" style={{ fontSize: 14, color: "var(--color-text)" }}>
-        Default learning model
-      </label>
-      <select id="settings-learning-model" className="sw-select" style={{fontSize:14,minHeight:44,border:"1px solid var(--field-line)",borderRadius:"var(--radius-input, 6px)",backgroundColor:"var(--color-surface)",color:"var(--color-text)"}} value={value}
+      <MenuField label="Default learning model" className="org-control" value={value}
         disabled={settings.isPending || save.isPending || !catalogue.data}
-        onChange={(event) => save.mutate({ defaultLearningModel: event.target.value })}>
-        <option value="">Same as assistant</option>
-        {models.map((id) => <option key={id} value={id}>{modelLabel(id)}</option>)}
-        {value && !models.includes(value) && <option value={value}>{modelLabel(value)} (saved)</option>}
-      </select>
+        onChange={next => save.mutate({ defaultLearningModel: next })}
+        options={[
+          { value: "", label: "Same as assistant" },
+          ...models.map(id => ({ value: id, label: modelLabel(id) })),
+          ...(value && !models.includes(value) ? [{ value, label: modelLabel(value) + " (saved)" }] : []),
+        ]} />
       <span style={{ fontSize: 13, color: "var(--color-muted)" }}>
         Used when an assistant inherits the learning model. Its existing rolling budget covers learning and work together.
       </span>

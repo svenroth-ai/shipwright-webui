@@ -59,8 +59,10 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
     const dialog = page.getByTestId("assistant-edit-dialog-budget");
     await expect(dialog).toBeVisible();
     await dialog.getByTestId("assistant-wizard-budget").fill("25");
-    await dialog.getByLabel("Assistant model").selectOption("claude-sonnet-5-5");
-    await dialog.getByLabel("Learning model").selectOption("assistant");
+    await dialog.getByRole("button",{name:"Assistant model",exact:true}).click();
+    await page.getByRole("menuitemradio",{name:"Sonnet 5.5",exact:true}).click();
+    await dialog.getByRole("button",{name:"Learning model",exact:true}).click();
+    await page.getByRole("menuitemradio",{name:/Same as assistant/}).click();
     otherWriterChangesPlanner();
     await dialog.getByTestId("assistant-edit-save").click();
     const conflict = dialog.getByTestId("assistant-edit-conflict");
@@ -118,26 +120,36 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
     await page.setViewportSize({width:1440,height:900});
     await page.goto("/settings/leadwright");
     const defaultLearning = page.getByLabel("Default learning model");
-    await expect(defaultLearning).toHaveValue(ids[1]);
-    await defaultLearning.selectOption(ids[2]);
-    await expect(defaultLearning).toHaveValue(ids[2]);
+    await expect(defaultLearning).toContainText("Haiku 5.5");
+    await defaultLearning.press("Enter");
+    await expect(page.getByRole("menu",{name:"Default learning model"})).toBeVisible();
+    await page.screenshot({path:info.outputPath("global-menu-1440.png"),animations:"disabled"});
+    await page.getByRole("menuitemradio",{name:"Opus 5.6"}).press("Enter");
+    await expect(defaultLearning).toContainText("Opus 5.6");
     await page.screenshot({path:info.outputPath("global-learning-1440.png"),animations:"disabled"});
     await page.setViewportSize({width:390,height:844});
     await expect(defaultLearning).toBeVisible();
     await page.screenshot({path:info.outputPath("global-learning-390.png"),animations:"disabled"});
     await page.goto("/org/assistants/planner?tab=settings&setting=budget");
-    await page.getByTestId("assistant-edit-budget").click();
     const dialog=page.getByTestId("assistant-edit-dialog-budget");
-    await expect(dialog.getByLabel("Assistant model")).toBeEnabled();
-    await dialog.getByLabel("Assistant model").selectOption(ids[0]);
-    await dialog.getByLabel("Learning model").selectOption(ids[1]);
-    await dialog.getByTestId("assistant-wizard-budget").fill("40");
-    for (const width of [390,820,1440]) {
+    for (const width of [1440,820,390]) {
       await page.setViewportSize({width,height:900});
-      await expect(dialog.getByLabel("Assistant model")).toHaveValue(ids[0]);
-      await expect(dialog.getByLabel("Learning model")).toHaveValue(ids[1]);
+      await page.getByTestId("assistant-edit-budget").click();
+      await expect(dialog.getByLabel("Assistant model")).toBeEnabled();
+      const bounds=await dialog.boundingBox();
+      expect(bounds?.width).toBeLessThanOrEqual(width === 390 ? 390 : 640);
+      await dialog.getByLabel("Assistant model").click();
+      await expect(page.getByRole("menu",{name:"Assistant model"})).toBeVisible();
+      await page.screenshot({path:info.outputPath(`assistant-menu-${width}.png`),animations:"disabled"});
+      await page.getByRole("menuitemradio",{name:"Sonnet 5.6",exact:true}).click();
+      await dialog.getByLabel("Learning model").click();
+      await page.getByRole("menuitemradio",{name:"Haiku 5.5",exact:true}).click();
+      await dialog.getByTestId("assistant-wizard-budget").fill("40");
+      await expect(dialog.getByLabel("Assistant model")).toContainText("Sonnet 5.6");
+      await expect(dialog.getByLabel("Learning model")).toContainText("Haiku 5.5");
       await expect(dialog.getByTestId("assistant-edit-save")).toBeInViewport();
       await page.screenshot({path:info.outputPath(`assistant-models-${width}.png`),animations:"disabled"});
+      if (width !== 390) await dialog.getByRole("button",{name:"Cancel"}).click();
     }
     let saved: unknown;
     await page.route("**/api/org/leads/planner/settings/budget", route => {

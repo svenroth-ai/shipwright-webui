@@ -215,10 +215,7 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
       break;
     case "budget":
       fields = (
-        <>
-          <BudgetField answers={answers} set={set} assistantId={view.id} />
-
-        </>
+        <BudgetField answers={answers} set={set} assistantId={view.id} />
       );
       break;
   }
@@ -228,6 +225,7 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
       title={TITLES[group]}
       testId={`assistant-edit-dialog-${group}`}
       onClose={onClose}
+      fit={group === "budget"}
       footer={<SaveButtons onCancel={onClose} onSave={onSave} disabled={!built.ok || lost || (group === "approver" && answers.stage === "watches")} pending={save.isPending} />}
     >
       {fields}
