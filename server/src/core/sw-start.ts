@@ -124,7 +124,7 @@ export async function startSwChange(
   try {
     const worktree = await swChangeFolder(projectPath, changeId, spawn);
     if (worktree === projectPath) throw new Error("Its working copy was not found.");
-    ({ error } = await runSwLoop(worktree, runFolder, changeId, request.mode, deps));
+    ({ error } = await runSwLoop(worktree, runFolder, changeId, request, deps));
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   }
@@ -132,18 +132,19 @@ export async function startSwChange(
 }
 
 /** Starts `sw loop` for a change in its worktree, detached; resolves with why it did not work. */
-export async function runSwLoop(worktree: string, runFolder: string, changeId: string, mode: string | null | undefined, deps: SwStartDeps = {}): Promise<{ error: string | null }> {
+export async function runSwLoop(worktree: string, runFolder: string, changeId: string, change: { mode?: string | null; client?: string | null }, deps: SwStartDeps = {}): Promise<{ error: string | null }> {
   const stamp = new Date((deps.now ?? Date.now)()).toISOString().replace(/[:.]/g, "-");
   const folder = path.join(runFolder, stamp);
   const python = swPython.path(worktree);
   if (!python) return { error: swPython.refusal(worktree) };
-  const env = swTurnGrants.forRun(changeId, worktree, folder);
+  // Only a Claude author step runs through the turn port; no other loop is handed a secret.
+  const env = change.client === "claude" ? swTurnGrants.forRun(changeId, worktree, folder) : null;
   const result = await (deps.startRun ?? createSwStartRun())({
     worktree,
     folder,
     command: python,
     args: ["-m", "sw", "loop", changeId],
-    mode,
+    mode: change.mode,
     ...(env ? { env } : {}),
   });
   if (result.error) swTurnGrants.revoke(folder);

@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CliChildSpawnFn } from "./cli-child-spawn.js";
 import { createSwStatusReader, type SwRun } from "./sw-status-reader.js";
-import { parseSwStartRequest, startSwChange, swChangeId, swIntent, swStartPreview, SwRunFailed, SwStartUnknown } from "./sw-start.js";
+import { parseSwStartRequest, runSwLoop, startSwChange, swChangeId, swIntent, swStartPreview, SwRunFailed, SwStartUnknown } from "./sw-start.js";
+import type { SwStartRun } from "./sw-runner.js";
+import { swTurnGrants } from "./sw-turn-grants.js";
 
 const request = { title: "Ein Knopf für Öl", description: "", client: "codex", mode: "guided" } as const;
 // `sw start`, then git listing the worktree of the new branch.
@@ -104,5 +106,20 @@ describe("a 2.0 change started as a bug fix", () => {
     const run = vi.fn<SwRun>(async () => "{}");
     await startSwChange("/p", "/d", "a", request, { spawn: core(), startRun, statusReader: holding(run) });
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("the turn port secret of a loop", () => {
+  // @covers FR-01.86
+  it("is handed to the loop of a Claude change and to no other", async () => {
+    swTurnGrants.configure("http://127.0.0.1:1");
+    const envOf = async (client: string | null) => {
+      const startRun = vi.fn<SwStartRun>(async () => ({ error: null }));
+      await runSwLoop("/p/.worktrees/a", "/d/p1/a", "a", { client, mode: "guided" }, { startRun });
+      return startRun.mock.calls[0][0].env;
+    };
+    expect(await envOf("claude")).toMatchObject({ SHIPWRIGHT_TURN_CHANGE: "a", SHIPWRIGHT_TURN_SECRET: expect.any(String) });
+    expect(await envOf("codex")).toBeUndefined();
+    expect(await envOf(null)).toBeUndefined();
   });
 });

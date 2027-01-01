@@ -4,6 +4,7 @@ import path from "node:path";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 
+import { swTurnGrants } from "../core/sw-turn-grants.js";
 import { resolveTrustedOrigins } from "../lib/resolveTrustedOrigins.js";
 import { PtyManager, type PtyHandleApi } from "../terminal/pty-manager.js";
 import { fakeSpawn } from "./chat-fake-child.js";
@@ -29,6 +30,20 @@ async function post(env: NodeJS.ProcessEnv): Promise<number> {
 describe("turn port wiring", () => {
   it("serves it by default, closed to callers without a secret", async () => {
     expect(await post({})).toBe(403);
+  });
+
+  it("refuses a socket that is not from this machine, and a local one without the secret", async () => {
+    const { app, manager, dir } = wired(wireChat, {});
+    const secret = swTurnGrants.forRun("c1", dir, path.join(dir, "p1", "c1", "stamp"), {})!.SHIPWRIGHT_TURN_SECRET!;
+    const call = async (remoteAddress: string, headers: Record<string, string>) => {
+      const env = { incoming: { socket: { remoteAddress, localAddress: "127.0.0.1" } } };
+      return (await app.request("/api/internal/sw-turns/c1", { method: "POST", body: "{}", headers }, env)).status;
+    };
+    const held = { "x-sw-turn-secret": secret };
+    expect(await call("192.0.2.7", held)).toBe(403);
+    expect(await call("127.0.0.1", {})).toBe(401);
+    expect(await call("127.0.0.1", held)).toBe(400); // admitted: the empty request is what is refused
+    manager.killAll();
   });
 
   it("serves it for 1", async () => {
