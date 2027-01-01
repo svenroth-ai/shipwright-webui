@@ -21,6 +21,10 @@ const COUNTERS = [
   ["cache_creation_input_tokens", "cacheCreationInputTokens"],
 ] as const;
 
+/** For comparing only: a model of no known family may carry the context-size suffix or a date in one place and not in another. */
+const bare = (name: string | undefined) => name?.replace(/\[1m\]$/, "").replace(/-\d{8}$/, "");
+const same = (a: string | undefined, b: string) => bare(a) === bare(b);
+
 const record = (v: unknown): Line => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Line) : {});
 
 /** The other model a result's usage names for the main session, or null. */
@@ -32,7 +36,7 @@ function otherInUsage(result: Line, reported: string): string | null {
   const main = entries.filter((e) => COUNTERS.every(([own, theirs]) => e[theirs] === usage[own]));
   const pool = main.length > 0 ? main : entries;
   const names = (e: Line) => [coreModelName(e.id), coreModelName(e.canonicalModel)];
-  if (pool.length === 0 || pool.some((e) => names(e).includes(reported))) return null;
+  if (pool.length === 0 || pool.some((e) => names(e).some((name) => same(name, reported)))) return null;
   const busiest = pool.reduce((a, b) => (Number(b.outputTokens) > Number(a.outputTokens) ? b : a));
   return names(busiest)[0] ?? null;
 }
@@ -41,7 +45,7 @@ function otherInUsage(result: Line, reported: string): string | null {
 export function modelWatch(): (item: Line) => string | null {
   let reported: string | null = null;
   const differs = (other: string) => `The step's client reported the model ${reported} and then ran ${other}, so the step is stopped.`;
-  const check = (name: string) => (name === reported ? null : differs(name));
+  const check = (name: string) => (same(name, reported as string) ? null : differs(name));
 
   return (item) => {
     if (item.type === "system" && item.subtype === "init") {
