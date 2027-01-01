@@ -1,8 +1,8 @@
 /*
  * sw-capabilities.ts — what a Shipwright 2.0 core can do, by the identifiers of `capabilities` in its status
  * (`sw status --json`). An identifier, never a sentence. The core asked is the one that will act:
- * `start-fix` the project's (`sw start` runs there), `runner-outcome-models` the one in the change's working copy
- * (its `sw loop` reads the outcome line).
+ * `start-fix` the project's (`sw start` runs there), the two `runner-…` ones the one in the change's working copy
+ * (its `sw loop` reads the runner's lines).
  */
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import {
@@ -10,7 +10,7 @@ import {
   type SwStatusFreshness, type SwStatusPeek, type SwStatusRefresher,
 } from "./sw-status-reader.js";
 
-export type SwCapability = "start-fix" | "runner-outcome-models";
+export type SwCapability = "start-fix" | "runner-outcome-models" | "runner-model-lines";
 
 export type SwCapabilitySource = SwStatusPeek & SwStatusFreshness & SwStatusRefresher;
 
@@ -45,20 +45,19 @@ export const SW_WORKTREE_STATUS_TIMEOUT_MS = 90_000;
 const worktreeReads = new Map<string, { head: string; capabilities: Promise<unknown> }>();
 
 /**
- * Whether the core in this working copy lists it. Read with that core (`sw status --json` there); anything that
- * cannot be read is a no.
+ * What the core in this working copy lists. Read with that core (`sw status --json` there); anything that cannot be
+ * read lists nothing.
  */
-export async function swWorktreeLists(
+export async function swWorktreeCapabilities(
   worktree: string,
-  capability: SwCapability,
   spawn: CliChildSpawnFn = defaultCliChildSpawn,
   timeoutMs = SW_WORKTREE_STATUS_TIMEOUT_MS,
-): Promise<boolean> {
+): Promise<(capability: SwCapability) => boolean> {
   try {
     const started = Date.now(); // one bound for git and the status together
     const git = await spawn("git", ["rev-parse", "HEAD"], { cwd: worktree, timeoutMs, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
     const head = git.code === 0 && !git.spawnError ? git.stdout.trim() : "";
-    if (!head) return false;
+    if (!head) return () => false;
     let read = worktreeReads.get(worktree);
     if (read?.head !== head) {
       const left = Math.max(1, timeoutMs - (Date.now() - started));
@@ -68,8 +67,15 @@ export async function swWorktreeLists(
       // A failed read is tried again at the next step.
       capabilities.catch(() => { if (worktreeReads.get(worktree)?.capabilities === capabilities) worktreeReads.delete(worktree); });
     }
-    return lists(await read.capabilities, capability);
+    const listed = await read.capabilities;
+    return (capability) => lists(listed, capability);
   } catch {
-    return false;
+    return () => false;
   }
+}
+
+/** What the core of a step's working copy takes of the models that ran. */
+export async function swStepModelCapabilities(worktree: string, spawn?: CliChildSpawnFn): Promise<{ outcomeModels: boolean; modelLines: boolean }> {
+  const has = await swWorktreeCapabilities(worktree, spawn);
+  return { outcomeModels: has("runner-outcome-models"), modelLines: has("runner-model-lines") };
 }

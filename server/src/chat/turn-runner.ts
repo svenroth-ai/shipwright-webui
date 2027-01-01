@@ -18,8 +18,8 @@ import { CHAT_LIMITS } from "./chat-limits.js";
 import { ChatProcess, realSpawn, type ChatChild, type ChatSpawnFn } from "./chat-process.js";
 import { ChatSession } from "./chat-session.js";
 import { clientCommand } from "./turn-client.js";
-import { modelWatch } from "./turn-model-watch.js";
-import { processEnder } from "./turn-process.js";
+import { modelWatch, NO_MODEL_CAPABILITIES, type ModelCapabilities } from "./turn-model-watch.js";
+import { killRetryMsWithin, processEnder } from "./turn-process.js";
 import { outputs, plainText, stepDeadlineMs, turnEnv, usageOf } from "./turn-rules.js";
 import type { TurnOutcome, TurnOutput, TurnRequest } from "./turn-wire.js";
 
@@ -38,10 +38,10 @@ export interface TurnOptions {
   /** The server's environment; the chat child's strips and the core's are applied to it. */
   env?: NodeJS.ProcessEnv;
   addDirs?: string[]; // outside the working copy, readable by the step (the chat's pictures)
-  /** Whether the core that reads the outcome takes every model a step ran; absent: it does not. */
-  namesAllModels?: Promise<boolean>;
-  /** A second model has run: every model so far, for whoever writes the outcome if this connection is lost. */
-  onModels?(models: string[]): void;
+  /** What the core that reads the step's lines takes of the models that ran; absent: nothing. */
+  modelCapabilities?: Promise<ModelCapabilities>;
+  /** A further model has run: every model so far; `line`: the core takes it at once (turn-model-watch.ts). */
+  onModels?(models: string[], line: boolean): void;
   /** The chat engine's session of the change (chat-manager-step.ts). */
   session?: ChatSession;
   onProcess?(proc: ChatProcess): void;
@@ -76,7 +76,8 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   /** Inputs the client started on that no result has followed yet. */
   let unanswered = 0;
   let mayStillRun = false;
-  const otherModel = modelWatch(options.namesAllModels ? null : false, options.onModels);
+  const otherModel = modelWatch(options.modelCapabilities ? null : undefined, options.onModels);
+  void options.modelCapabilities?.then((core) => otherModel.answer(core), () => otherModel.answer(NO_MODEL_CAPABILITIES));
   const results: Record<string, unknown>[] = [];
   const declined: string[] = [];
   /** Inputs taken before the step had started; reported after it. */
@@ -117,7 +118,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   let settle: () => void = () => undefined;
   const exited = new Promise<void>((resolve) => { settle = resolve; });
 
-  const ender = processEnder(() => proc, options.killRetryMs);
+  const ender = processEnder(() => proc, options.killRetryMs ?? killRetryMsWithin(request.deadlineMs - stepDeadlineMs(request.deadlineMs)));
   const fail = (why: string): void => {
     failure ??= why;
     finished = true;
@@ -224,14 +225,6 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     fail(`the prompt was not accepted: ${String((err as Error).message).slice(0, 120)}`);
   }
 
-  // Read while the client works; a second model is judged as soon as the answer is there.
-  const answered = options.namesAllModels?.catch(() => false).then((takesAll) => {
-    const why = otherModel.answer(takesAll);
-    if (!why) return;
-    if (proc.hasExited) failure ??= why;
-    else fail(why);
-  });
-
   const done = (async (): Promise<TurnOutcome> => {
     const stuck = (await Promise.race([exited, ender.gaveUp])) === "gave_up" && !proc.hasExited;
     if (!stuck) ender.clear();
@@ -242,8 +235,6 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     clearTimeout(followTimer);
     // 'exit' can come before the last output is read.
     await Promise.race([stdoutClosed, new Promise((r) => setTimeout(r, 500))]);
-    // Only a second model has to be judged. A failed step is not held up: it names what ran (turn-model-watch.ts).
-    if (!failure && otherModel.deviated()) await answered;
     session.end(failure ? "stopped" : "closed");
     const bad = results.find((r) => !succeeded(r));
     const usage = usageOf(results);

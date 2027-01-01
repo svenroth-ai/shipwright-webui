@@ -19,6 +19,19 @@ const taken = new Set();
 let session = null;
 /** Every model so far, once a second one ran: the core has to learn them however the step ends. */
 let models = null;
+/** Those already given to the loop in a line of their own. */
+const named = new Set();
+
+/** A further model ran: kept for an outcome of this program, and given to a core that takes it at once. */
+function ran(event) {
+  models = event.models;
+  if (!event.line || session === null) return; // no such line before `started`, or for a core that takes none
+  for (const model of models.slice(1)) {
+    if (named.has(model)) continue;
+    named.add(model);
+    write({ type: "model", model });
+  }
+}
 /** The ids the request lists; `taken` and `not_taken` name no other. */
 let listed = null;
 const known = (id) => listed === null || listed.has(id);
@@ -85,7 +98,7 @@ function answer(line) {
     return failed("damaged line from the server");
   }
   if (event.type === "outcome") return finish(event);
-  if (event.type === "model") return void (models = event.models); // not a line of the loop's
+  if (event.type === "model") return ran(event);
   if (event.type === "started") session = event.session;
   if (event.type === "taken") {
     if (taken.has(event.id)) return;

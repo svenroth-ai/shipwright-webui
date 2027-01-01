@@ -20,7 +20,7 @@ import { harness } from "../chat/chat-test-deps.js";
 import { createSwTurnRoutes } from "../chat/turn-routes.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
-import { swRequireCapability, swWorktreeLists } from "./sw-capabilities.js";
+import { swRequireCapability, swStepModelCapabilities } from "./sw-capabilities.js";
 import { swRunFolder } from "./sw-last-run.js";
 import { sendSwMessage, swMessageKey } from "./sw-message.js";
 import { startSwChange } from "./sw-start.js";
@@ -172,7 +172,7 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
   };
 
   /** One hosted step whose client also runs a second model; what the core recorded and what the loop printed. */
-  const switched = async (name: string, prepare: (copy: string) => void = () => undefined, ending: "success" | "error" | "hang" = "success") => {
+  const switched = async (name: string, prepare: (copy: string) => void = () => undefined, ending: "second" | "hang" = "second") => {
     run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", name, "Change it on the chat engine"], project);
     const copy = path.join(project, ".worktrees", name);
     prepare(copy);
@@ -182,10 +182,11 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
       "session = sys.argv[sys.argv.index('--session-id') + 1]",
       "sys.stdin.readline()",
       "print(json.dumps({'type': 'system', 'subtype': 'init', 'session_id': session, 'permissionMode': 'dontAsk', 'model': 'claude-sonnet-5-5'}), flush=True)",
-      "print(json.dumps({'type': 'assistant', 'session_id': session, 'message': {'model': 'claude-opus-5-5', 'content': [{'type': 'text', 'text': 'ok'}]}}), flush=True)",
+      "import time; time.sleep(10)", // the capability read of this copy is over by then
+      ending === "hang" ? "time.sleep(600)"
+        : "print(json.dumps({'type': 'assistant', 'session_id': session, 'message': {'model': 'claude-opus-5-5', 'content': [{'type': 'text', 'text': 'ok'}]}}), flush=True)",
       "usage = {'input_tokens': 1, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0, 'output_tokens': 1}",
-      ending === "hang" ? "import time; time.sleep(600)"
-        : `print(json.dumps({'type': 'result', 'subtype': '${ending === "error" ? "error_max_turns" : "success"}', 'is_error': ${ending === "error" ? "True" : "False"}, 'session_id': session, 'usage': usage}), flush=True)`,
+      "print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False, 'session_id': session, 'usage': usage}), flush=True)",
     ].join("\n"));
     const h = harness();
     h.deps.spawn = realSpawn;
@@ -193,7 +194,7 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     const app = createSwTurnRoutes({
       grants: swTurnGrants, manager: new ChatManager(h.deps), options: { env: process.env, cli: { file: interpreter, prefix: [client] } },
       // As the server wires it: asked of the core in the grant's working copy.
-      namesAllModels: (grant) => swWorktreeLists(grant.worktree, "runner-outcome-models"),
+      modelCapabilities: (grant) => swStepModelCapabilities(grant.worktree),
     });
     let server!: ReturnType<typeof serve>;
     const port = await new Promise<number>((resolve) => { server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(info.port)); });
@@ -222,21 +223,16 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
   ].join("\n"), name, model], path.join(project, ".worktrees", name)).trim() === "barred";
 
   // Last: the turn port stays configured for the loops that follow it.
-  it("records the model a hosted step runs, and every further one, under the names the core's configuration uses", async () => {
-    const { started, named } = await switched("hosted");
+  it("records the model a hosted step runs, and stops at a second one, which the core records and bars too", async () => {
+    const { log, started, named } = await switched("hosted");
     expect(started).toContain("sonnet");
-    // The outcome named both, and the core accepted it.
-    expect(named.slice(0, 2)).toEqual(["sonnet", "opus"]);
-  }, 180_000);
-
-  it("has the core record and bar both models of a step whose outcome is a failure", async () => {
-    const { log, named } = await switched("failed", undefined, "error");
+    // Today's core takes `models` of the failed outcome and no `model` line.
     expect(log).toContain("Claude runner turn failed");
     expect(named).toEqual(["sonnet", "opus"]);
-    expect([barred("failed", "sonnet"), barred("failed", "opus"), barred("failed", "haiku")]).toEqual([true, true, false]);
+    expect([barred("hosted", "sonnet"), barred("hosted", "opus"), barred("hosted", "haiku")]).toEqual([true, true, false]);
   }, 180_000);
 
-  it("ends a hanging step before the core's deadline, so the core still records both models", async () => {
+  it("ends a hanging step before the core's deadline, so the core still records its outcome", async () => {
     const { log, named } = await switched("hanging", (copy) => {
       // A turn of 40 s: the server ends it after 20 s.
       const file = path.join(copy, ".shipwright", "config.json");
@@ -246,7 +242,7 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
       run(["-c", "import subprocess; subprocess.run(['git', 'commit', '-qam', 'A short turn'], check=True)"], copy);
     }, "hang");
     expect(log).not.toContain("turn timed out");
-    expect(named).toEqual(["sonnet", "opus"]);
+    expect(named).toEqual(["sonnet"]);
   }, 180_000);
 
   it("stops a second model where the working copy's core lacks the capability, whatever the project's has", async () => {

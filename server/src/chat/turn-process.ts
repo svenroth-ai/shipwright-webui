@@ -11,6 +11,9 @@ const GUARD = fileURLToPath(new URL("./turn-guard.py", import.meta.url));
 export const KILL_RETRY_MS = 4_000;
 export const KILL_TRIES = 5;
 
+/** Between two tries for a step ending `marginMs` before the core's deadline: given up with time to spare. */
+export const killRetryMsWithin = (marginMs: number): number => Math.min(KILL_RETRY_MS, Math.floor(marginMs / (KILL_TRIES + 3)));
+
 /**
  * The client's program and arguments, wrapped in the guard. `python` and `file` are absolute paths: the guard runs in
  * the step's working copy, which Windows would search for a bare name.

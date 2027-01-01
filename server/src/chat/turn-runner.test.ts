@@ -220,13 +220,13 @@ describe("turn runner", () => {
 describe("a step of a core that takes every model names them however it ends", () => {
   const sonnet = { ...init, model: "claude-sonnet-5-5" };
   const opus = { type: "assistant", session_id: SESSION, message: { model: "claude-opus-5-5", content: [] } };
-  const yes = () => Promise.resolve(true);
-  const never = () => new Promise<boolean>(() => undefined);
+  const yes = () => Promise.resolve({ outcomeModels: true, modelLines: true });
+  const never = () => new Promise<never>(() => undefined);
 
   // @covers FR-01.86
   it("also one first seen in a line that came after the stop or the failure", async () => {
     for (const end of [(t: ReturnType<typeof start>) => void t.handle.stop(), (t: ReturnType<typeof start>) => t.child().line("not json")]) {
-      const t = start({ namesAllModels: yes() });
+      const t = start({ modelCapabilities: yes() });
       await t.lines(sonnet);
       end(t);
       await t.lines(opus);
@@ -235,10 +235,11 @@ describe("a step of a core that takes every model names them however it ends", (
   });
 
   // @covers FR-01.86
-  it("ends a minute before the core's deadline, and names them without waiting for the answer", async () => {
+  it("ends a minute before the core's deadline", async () => {
     vi.useFakeTimers();
     try {
-      const t = start({ namesAllModels: never() }, { deadlineMs: 1_800_000 });
+      const t = start({ modelCapabilities: yes() }, { deadlineMs: 1_800_000 });
+      await vi.advanceTimersByTimeAsync(0);
       t.child().line(sonnet);
       t.child().line(opus);
       await vi.advanceTimersByTimeAsync(1_739_000);
@@ -255,8 +256,24 @@ describe("a step of a core that takes every model names them however it ends", (
   });
 
   // @covers FR-01.86
-  it("does not hold up a successful step with one model for an answer that is not there", async () => {
-    const t = start({ namesAllModels: never() });
+  it("has its outcome before a short deadline of the core, also where the client does not end", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = start({}, { deadlineMs: 20_000 });
+      t.child().kill = () => true; // a client that cannot be ended
+      let ended = false;
+      void t.handle.done.then(() => { ended = true; });
+      await vi.advanceTimersByTimeAsync(18_000);
+      expect(ended).toBe(true);
+      await expect(t.handle.done).resolves.toMatchObject({ ok: false, mayStillRun: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // @covers FR-01.86
+  it("does not wait for an answer that is not there", async () => {
+    const t = start({ modelCapabilities: never() });
     await t.lines(sonnet, result);
     const outcome = await t.leave();
     expect(outcome).toMatchObject({ ok: true });

@@ -14,9 +14,10 @@ const answer = (model: string) => ({ type: "assistant", message: { model } });
 const counters = { input_tokens: 1, output_tokens: 1 };
 const result = (model: string) => ({ type: "result", usage: counters, modelUsage: { [model]: { inputTokens: 1, outputTokens: 1 } } });
 const alarms = (...all: Record<string, unknown>[]) => all.map(modelWatch()).filter((a) => a !== null);
-/** The same lines for a core that takes every model. */
+/** The same lines for a core that takes every model, at once and in the outcome. */
+const BOTH = { outcomeModels: true, modelLines: true };
 const naming = (...all: Record<string, unknown>[]) => {
-  const watch = modelWatch(true);
+  const watch = modelWatch(BOTH);
   return { alarms: all.map(watch).filter((a) => a !== null), models: watch.models() };
 };
 
@@ -79,31 +80,32 @@ describe("a core that takes every model of a step", () => {
   });
 
   // @covers FR-01.86
-  it("keeps a second model until the answer is there, then judges it", () => {
-    const run = () => {
-      const watch = modelWatch(null);
-      expect([watch(init("claude-sonnet-5-5")), watch(answer("claude-opus-5-5"))]).toEqual([null, null]);
-      return watch;
-    };
-    const yes = run();
-    expect(yes.answer(true)).toBeNull();
-    expect(yes.models()).toEqual(["sonnet", "opus"]);
-    const no = run();
-    expect(no.models()).toEqual(["sonnet", "opus"]);
-    expect(no.answer(false)).toContain("then ran opus");
-    expect(no.models()).toBeUndefined();
+  it("stops at a second model where the core takes it only in the outcome, and names both there", () => {
+    const told: unknown[] = [];
+    const watch = modelWatch({ outcomeModels: true, modelLines: false }, (models, line) => told.push([models, line]));
+    watch(init("claude-sonnet-5-5"));
+    expect(watch(answer("claude-opus-5-5"))).toContain("then ran opus");
+    expect(watch.models()).toEqual(["sonnet", "opus"]);
+    expect(told).toEqual([[["sonnet", "opus"], false]]);
   });
 
   // @covers FR-01.86
-  it("names them where a second one ran and the answer is not there, and nothing where none ran", () => {
-    const told: string[][] = [];
-    const watch = modelWatch(null, (models) => told.push(models));
+  it("does not hold a second model for an answer that is not there: the step stops, and what ran is named", () => {
+    const watch = modelWatch(null);
     watch(init("claude-sonnet-5-5"));
     expect(watch.models()).toBeUndefined();
-    watch(answer("claude-opus-5-5"));
-    watch(answer("claude-opus-5-5"));
-    watch(answer("claude-haiku-5-5"));
-    expect(watch.models()).toEqual(["sonnet", "opus", "haiku"]);
-    expect(told).toEqual([["sonnet", "opus"], ["sonnet", "opus", "haiku"]]);
+    expect(watch(answer("claude-opus-5-5"))).toContain("then ran opus");
+    expect(watch.models()).toEqual(["sonnet", "opus"]);
+    watch.answer({ outcomeModels: false, modelLines: false });
+    expect(watch.models()).toBeUndefined();
+  });
+
+  // @covers FR-01.86
+  it("tells each further model once, to be written at once", () => {
+    const told: unknown[] = [];
+    const watch = modelWatch(BOTH, (models, line) => told.push([models, line]));
+    watch(init("claude-sonnet-5-5"));
+    for (const name of ["claude-opus-5-5", "claude-opus-5-5", "claude-haiku-5-5"]) watch(answer(name));
+    expect(told).toEqual([[["sonnet", "opus"], true], [["sonnet", "opus", "haiku"], true]]);
   });
 });

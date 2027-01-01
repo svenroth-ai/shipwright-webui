@@ -11,9 +11,9 @@
  *        {"type":"outcome","ok","subtype","failure","session","usage":{"input","cached_input","output"}|null,
  *         "declined":[],"not_taken":[],"may_still_run"?,"models"?:[]}
  *
- * `models` names every model the main session ran, for a core that lists `runner-outcome-models`. The server also
- * sends {"type":"model","models":[]} when a second one has run; the runner program keeps it for an outcome of its own
- * and does not pass it on (the core takes no such line).
+ * `models` names every model the main session ran, for a core that lists `runner-outcome-models`. For a core that
+ * also lists `runner-model-lines` the runner program writes {"type":"model","model"} after `started` as soon as a
+ * further model runs; any other core takes no such line. (Server to runner program: {"type":"model","models","line"}.)
  *
  * ok true goes with subtype "success" and failure null; ok false with a failure text and any other subtype. No line
  * is longer than 1 MiB. `taken` and `not_taken` name ids of `message_ids` only. Of `env` only SW_RUNNER_FINALIZE is

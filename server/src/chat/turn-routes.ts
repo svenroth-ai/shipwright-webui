@@ -17,6 +17,7 @@ import { bodyLimit } from "hono/body-limit";
 import { sameFolder, type SwTurnGrant, type SwTurnGrants } from "../core/sw-turn-grants.js";
 import type { ChatManager } from "./chat-manager.js";
 import { ChatRefusal } from "./chat-types.js";
+import type { ModelCapabilities } from "./turn-model-watch.js";
 import { coreModelName } from "./turn-model.js";
 import type { TurnHandle, TurnOptions } from "./turn-runner.js";
 import { outcomeLine, outputLine, parseTurnRequest } from "./turn-wire.js";
@@ -30,8 +31,8 @@ export interface TurnRouteDeps {
   grants: Pick<SwTurnGrants, "verify" | "alive">;
   manager: Pick<ChatManager, "runStep" | "stepModelOf">;
   options?: TurnOptions;
-  /** Whether the core in this grant's working copy takes every model of a step (core/sw-capabilities.ts). */
-  namesAllModels?(grant: SwTurnGrant): Promise<boolean>;
+  /** What the core in this grant's working copy takes of a step's models (core/sw-capabilities.ts). */
+  modelCapabilities?(grant: SwTurnGrant): Promise<ModelCapabilities>;
 }
 
 function fromThisMachine(c: Context): boolean {
@@ -68,7 +69,7 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
     request.env = { ...request.env, SW_AUTHOR_CHANGE: grant.changeId };
     // The model is the chat's, as everywhere in the WebUI; none: the client's own default. The core's is not used.
     request.model = await deps.manager.stepModelOf(grant.taskId);
-    const namesAllModels = deps.namesAllModels?.(grant);
+    const modelCapabilities = deps.modelCapabilities?.(grant);
 
     const encoder = new TextEncoder();
     let out: ReadableStreamDefaultController<Uint8Array> | null = null;
@@ -80,13 +81,13 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
     try {
       handle = deps.manager.runStep(grant.taskId, request, {
         ...deps.options,
-        ...(namesAllModels ? { namesAllModels } : {}),
+        ...(modelCapabilities ? { modelCapabilities } : {}),
         // From the client's reader itself: a promise would let later lines overtake it.
         onStarted: (session, model) => send({ type: "started", session, model: coreModelName(model) }),
         onOutput: (output) => send(outputLine(output)),
         onTaken: (id) => send({ type: "taken", id }),
-        // For the runner program only: it names them if this connection is lost.
-        onModels: (models) => send({ type: "model", models }),
+        // For the runner program only (turn-runner-main.mjs).
+        onModels: (models, line) => send({ type: "model", models, line }),
       });
     } catch (err) {
       if (err instanceof ChatRefusal) return c.json({ error: err.message }, 409);

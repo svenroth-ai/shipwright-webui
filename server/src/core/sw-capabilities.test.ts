@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { CliChildSpawnFn } from "./cli-child-spawn.js";
-import { swRequireCapability, swWorktreeLists } from "./sw-capabilities.js";
+import { swRequireCapability, swStepModelCapabilities, swWorktreeCapabilities } from "./sw-capabilities.js";
 import { createSwStatusReader, type SwRun } from "./sw-status-reader.js";
 
 const status = (extra: object = {}) => JSON.stringify({ schema_version: 1, changes: [], ...extra });
@@ -57,7 +57,7 @@ describe("a capability of the core in a change's working copy", () => {
     vi.fn<CliChildSpawnFn>(async (command) =>
       command === "git" ? ok(`${state.head}\n`) : { code: state.code ?? 0, stdout: state.output, stderr: "" });
   const reads = (spawn: ReturnType<typeof core>) => spawn.mock.calls.filter(([command]) => command !== "git").length;
-  const asks = (worktree: string, spawn: CliChildSpawnFn) => swWorktreeLists(worktree, "runner-outcome-models", spawn);
+  const asks = async (worktree: string, spawn: CliChildSpawnFn) => (await swWorktreeCapabilities(worktree, spawn))("runner-outcome-models");
 
   // @covers FR-01.86
   it("is read in that copy, once per HEAD", async () => {
@@ -87,6 +87,13 @@ describe("a capability of the core in a change's working copy", () => {
   });
 
   // @covers FR-01.86
+  it("tells the two capabilities of a step apart", async () => {
+    expect(await swStepModelCapabilities(copy(), core({ head: "a", output: listing }))).toEqual({ outcomeModels: true, modelLines: false });
+    const both = status({ capabilities: ["runner-model-lines", "runner-outcome-models"] });
+    expect(await swStepModelCapabilities(copy(), core({ head: "a", output: both }))).toEqual({ outcomeModels: true, modelLines: true });
+  });
+
+  // @covers FR-01.86
   it("gives git and the status one bound together", async () => {
     let now = 0;
     const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
@@ -94,7 +101,7 @@ describe("a capability of the core in a change's working copy", () => {
       if (command === "git") now += 30;
       return ok(command === "git" ? "a\n" : listing);
     });
-    await swWorktreeLists(copy(), "runner-outcome-models", spawn, 100);
+    await swWorktreeCapabilities(copy(), spawn, 100);
     clock.mockRestore();
     expect(spawn.mock.calls.map(([, , options]) => options.timeoutMs)).toEqual([100, 70]);
   });

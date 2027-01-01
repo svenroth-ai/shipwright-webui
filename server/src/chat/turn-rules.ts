@@ -8,7 +8,8 @@ import type { TurnOutput, TurnUsage } from "./turn-wire.js";
 /**
  * The core kills the step's runner at its own deadline, whose clock started before this one, and then learns only the
  * model the step started on. The step therefore ends this much earlier, so that its outcome arrives: ending a client
- * takes at most some 20 s (turn-process.ts gives up then), the outcome a further second.
+ * takes at most some 20 s (turn-process.ts gives up then, sooner where the margin is shorter), the outcome a further
+ * second.
  */
 export const DEADLINE_MARGIN_MS = 60_000;
 

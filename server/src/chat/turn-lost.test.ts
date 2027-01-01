@@ -32,10 +32,17 @@ describe("a step whose connection breaks", () => {
 
   // @covers FR-01.86
   it("names the models seen so far in the outcome the runner writes itself, and passes their line on to nobody", async () => {
-    const { code, printed } = await lost([started, { type: "model", models: ["sonnet", "opus"] }, { type: "model", models: ["sonnet", "opus", "haiku"] }]);
+    const { code, printed } = await lost([started, { type: "model", models: ["sonnet", "opus"], line: false }, { type: "model", models: ["sonnet", "opus", "haiku"], line: false }]);
     expect(code).toBe(3);
     expect(printed.map((line) => line.type)).toEqual(["started", "outcome"]);
     expect(printed.at(-1)).toMatchObject({ ok: false, session: "s1", may_still_run: true, models: ["sonnet", "opus", "haiku"] });
+  });
+
+  // @covers FR-01.86
+  it("writes a model line for each further model once, only for a core that takes it and only after `started`", async () => {
+    const both = { type: "model", models: ["sonnet", "opus"], line: true };
+    const { printed } = await lost([both, started, both, { type: "model", models: ["sonnet", "opus", "haiku"], line: true }]);
+    expect(printed.slice(0, -1)).toEqual([started, { type: "model", model: "opus" }, { type: "model", model: "haiku" }]);
   });
 
   // @covers FR-01.86
