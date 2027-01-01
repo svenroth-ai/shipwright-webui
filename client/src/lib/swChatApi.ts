@@ -16,7 +16,18 @@ export interface SwOperatorMessage {
   reply?: string;
 }
 
+/** A message of the core's `waiting_messages` (server `core/sw-waiting.ts`). */
+export interface SwWaitingMessage {
+  messageId: string;
+  time?: number;
+  text?: string;
+}
+
 export interface SwChatFrame {
+  /** What the core says waits; absent where its status does not list it. */
+  waiting?: SwWaitingMessage[];
+  /** When the status read behind `waiting` began (server clock). */
+  waitingAt?: number;
   /** The operator messages the turn output holds. */
   messages?: SwOperatorMessage[];
   items: SwChatItem[];

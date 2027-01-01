@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { meta, resetPane, sends, sock, up } from "./chatPaneWaiting.harness";
 import { ChatPane } from "./ChatPane";
-import { SwMessagesContext } from "./swChat";
+import { SwMessagesContext, SwWaitingContext } from "./swChat";
 import type React from "react";
 
 vi.mock("./useChatSocket", () => ({ useChatSocket: () => sock.current }));
@@ -20,8 +20,12 @@ afterEach(() => vi.useRealTimers());
 
 // The frame around the live chat (SwChatPane) reads nothing here: the pane under it is what is tested.
 vi.mock("./SwChatPane", () => ({ SwChatPane: ({ live }: { live: (work: null) => React.ReactNode }) => (
-  <SwMessagesContext.Provider value={[{ number: 1, messageId: "a", text: "from turn output" }]}>{live(null)}</SwMessagesContext.Provider>
+  <SwMessagesContext.Provider value={[{ number: 1, messageId: "a", text: "from turn output" }]}>
+    <SwWaitingContext.Provider value={waiting}>{live(null)}</SwWaitingContext.Provider>
+  </SwMessagesContext.Provider>
 ) }));
+const waiting = vi.hoisted(() => ({ list: undefined as { messageId: string; text?: string }[] | undefined, at: undefined as number | undefined }));
+afterEach(() => { waiting.list = undefined; });
 
 const pane = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -38,6 +42,14 @@ describe("the chat pane of a 2.0 change", () => {
     pane();
     expect(screen.queryByText("Any prompt of the loop")).not.toBeInTheDocument();
     expect(screen.getByText("from turn output")).toBeInTheDocument();
+    expect(screen.getByTestId("chat-queued")).toHaveTextContent("Waiting for the next step");
+  });
+
+  it("shows what the core lists as waiting after a restart of the server", () => {
+    waiting.list = [{ messageId: "z", text: "kept by the core" }];
+    up([]);
+    pane();
+    expect(screen.getByText("kept by the core")).toBeInTheDocument();
     expect(screen.getByTestId("chat-queued")).toHaveTextContent("Waiting for the next step");
   });
 

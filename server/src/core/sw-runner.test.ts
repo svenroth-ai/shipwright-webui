@@ -1,17 +1,19 @@
 /*
  * The runner that owns nothing: real detached Node processes, a stand-in for `sw loop`.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
 import { createSwStartRun, runEnvironment, SW_RUN_LOG, SW_RUN_LOG_MAX_BYTES } from "./sw-runner.js";
+import { swPython } from "./sw-python.js";
 
 const root = mkdtempSync(path.join(tmpdir(), "sw-runner-"));
 afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
+const python = swPython.path(root)!;
 let runs = 0;
 const run = (script: string, settleMs = 4_000, command = process.execPath) => {
   const folder = path.join(root, `run-${++runs}`);
@@ -79,4 +81,45 @@ describe("the environment of a run", () => {
   it("keeps Windows from looking in the working copy for a program", () => {
     expect(runEnvironment({})).toMatchObject({ NoDefaultCurrentDirectoryInExePath: "1" });
   });
+});
+
+describe("a loop that asks to be started again", () => {
+  // `sw.py` in the working folder stands in for the loop: it counts its starts and ends with the code asked for.
+  const loop = (name: string, codes: string) => {
+    const cwd = path.join(root, name);
+    mkdirSync(cwd, { recursive: true });
+    writeFileSync(path.join(cwd, "sw.py"), [
+      "import pathlib, sys",
+      "starts = pathlib.Path('starts'); n = len(starts.read_text()) if starts.exists() else 0; starts.write_text('x' * (n + 1))",
+      `codes = [${codes}]`,
+      "import json; print(json.dumps({'step': 'restart', 'reason': 'changed'}))",
+      "sys.exit(codes[min(n, len(codes) - 1)])",
+    ].join("\n"));
+    return cwd;
+  };
+  const finished = async (cwd: string, args: string[], mode: string | null = "autonomous") => {
+    const folder = path.join(cwd, "run");
+    await createSwStartRun({ settleMs: 500 })({ worktree: cwd, folder, command: python, args, mode });
+    while (!existsSync(path.join(folder, "exit.json"))) await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return { code: (JSON.parse(readFileSync(path.join(folder, "exit.json"), "utf-8")) as { code: number }).code, starts: readFileSync(path.join(cwd, "starts"), "utf-8").length };
+  };
+
+  it("starts it again on exit code 6 until it ends otherwise", async () => {
+    expect(await finished(loop("twice", "6, 6, 4"), ["-m", "sw", "loop", "one"])).toEqual({ code: 4, starts: 3 });
+  }, 30_000);
+
+  it("gives up after 8 restarts in a row and keeps the exit code", async () => {
+    expect(await finished(loop("always", "6"), ["-m", "sw", "loop", "one"])).toEqual({ code: 6, starts: 9 });
+  }, 60_000);
+
+  it("hands a guided change back after its step: exit 6 counts as 4, and it is not started again", async () => {
+    expect(await finished(loop("guided", "6"), ["-m", "sw", "loop", "one"], "guided")).toEqual({ code: 4, starts: 1 });
+    expect(await finished(loop("unknown-mode", "6"), ["-m", "sw", "loop", "one"], null)).toEqual({ code: 4, starts: 1 });
+  }, 30_000);
+
+  it("retries no other exit code and no other command", async () => {
+    expect(await finished(loop("stop", "2"), ["-m", "sw", "loop", "one"])).toEqual({ code: 2, starts: 1 });
+    expect(await finished(loop("campaign", "6"), ["-m", "sw", "campaign", "run", "one"])).toEqual({ code: 6, starts: 1 });
+  }, 30_000);
 });

@@ -1,0 +1,103 @@
+/*
+ * The chat loop against the real Shipwright 2.0 core, in a throwaway repository with stand-in clients first on PATH:
+ * message, waiting list, the loop a message starts, turn output and the restart on exit code 6. Runs only where
+ * SHIPWRIGHT_SW_CORE names a checkout of the core (read only: its sw.py and tools are copied).
+ */
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { createSwContinue } from "../external/sw-start/continue-change.js";
+import { swRunFolder } from "./sw-last-run.js";
+import { sendSwMessage } from "./sw-message.js";
+import { createSwStartRun } from "./sw-runner.js";
+import { createSwTurnReader } from "./sw-turns.js";
+import { swWaitingMessages } from "./sw-waiting.js";
+
+const CORE = process.env.SHIPWRIGHT_SW_CORE;
+const FIXTURE = fileURLToPath(new URL("../test/fixtures/sw-fixture.py", import.meta.url));
+
+describe.skipIf(!CORE)("the chat loop with the real core", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "sw-loop-real-"));
+  const project = path.join(root, "fx", "project");
+  const stubs = path.join(root, "fx", "stubs");
+  const worktree = path.join(project, ".worktrees", "fixture");
+  const saved = process.env.PATH;
+  const python = process.platform === "win32" ? "python" : "python3";
+  const dataDir = path.join(root, "data");
+  const runs = swRunFolder(dataDir, "p", "fixture");
+  const flow = createSwContinue({
+    dataDir, startRun: createSwStartRun(), adder: { add: () => undefined }, refresher: { refresh: async () => undefined },
+    changes: { expire: () => undefined, replace: () => undefined },
+  });
+  const run = (args: string[], cwd: string) => {
+    const result = spawnSync(python, args, { cwd, encoding: "utf-8", env: process.env });
+    expect(result.status, result.stderr + result.stdout).toBe(0);
+    return result.stdout;
+  };
+  const ended = async (count: number, dir = runs): Promise<{ code: number; log: string }> => {
+    for (let i = 0; i < 600; i++) {
+      const names = existsSync(dir) ? readdirSync(dir).sort() : [];
+      const folder = names.length >= count ? path.join(dir, names[count - 1]!) : null;
+      if (folder && existsSync(path.join(folder, "exit.json"))) {
+        const { code } = JSON.parse(readFileSync(path.join(folder, "exit.json"), "utf-8")) as { code: number };
+        return { code, log: readFileSync(path.join(folder, "output.log"), "utf-8") };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    throw new Error("the run did not end");
+  };
+
+  beforeAll(() => {
+    run([FIXTURE, path.join(root, "fx"), CORE!], root);
+    process.env.PATH = `${stubs}${path.delimiter}${saved}`;
+    run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "fixture", "Change the product"], project);
+  }, 120_000);
+  afterAll(() => {
+    process.env.PATH = saved;
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  });
+
+  it("lists a message as waiting, starts the loop for it and stops listing it once a turn took it", async () => {
+    const id = await sendSwMessage(project, "fixture", "hello there");
+    expect(id).toMatch(/^[0-9a-f]{32}$/);
+    const before = await flow.readChange(project, "fixture");
+    expect(before.run_active).toBe(false);
+    expect(swWaitingMessages(before.waiting_messages)).toMatchObject([{ messageId: id, text: "hello there", time: expect.any(Number) }]);
+
+    await flow.wake({ id: "p", path: project }, "fixture");
+    await ended(1);
+    expect(swWaitingMessages((await flow.readChange(project, "fixture")).waiting_messages)).toEqual([]);
+    const turns = createSwTurnReader();
+    turns.read(project, "fixture", false);
+    await expect.poll(() => turns.read(project, "fixture", false).entries, { timeout: 30_000 })
+      .toContainEqual(expect.objectContaining({ kind: "operator_message", messageId: id }));
+    expect(existsSync(path.join(worktree, "sw.py"))).toBe(true);
+  }, 180_000);
+
+  // Each on a change of its own: the first one has a failed step behind it.
+  const changedCode = async (name: string, mode: string) => {
+    run(["-m", "sw", "--client", "claude", "--mode", mode, "start", name, "Change it again"], project);
+    writeFileSync(path.join(stubs, "touch-code"), "");
+    await sendSwMessage(project, name, "again");
+    await flow.wake({ id: "p", path: project }, name);
+    const result = await ended(1, swRunFolder(dataDir, "p", name));
+    expect(result.log).toContain("Shipwright's own code changed; start the loop again");
+    return result;
+  };
+
+  it("hands a guided change back when Shipwright's own code changed in its step", async () => {
+    const { code, log } = await changedCode("second", "guided");
+    expect(log.trimEnd().split("\n").at(-1)).toContain('"restart"');
+    expect(code).toBe(4);
+  }, 180_000);
+
+  it("starts an autonomous change's loop again when Shipwright's own code changed in it", async () => {
+    const { code, log } = await changedCode("third", "autonomous");
+    expect(log.trimEnd().split("\n").at(-1)).not.toContain('"restart"');
+    expect(code).not.toBe(6);
+  }, 180_000);
+});

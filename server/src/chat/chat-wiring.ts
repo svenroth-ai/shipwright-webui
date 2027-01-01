@@ -47,6 +47,7 @@ import { loopbackUrl, SW_TURN_SETTING, swTurnGrants } from "../core/sw-turn-gran
 import { createSwTurnRoutes } from "./turn-routes.js";
 import { isSwDraft } from "../core/sw-draft.js";
 import { getSharedSwChangeReader } from "../core/sw-change-reader.js";
+import { createSwContinue } from "../external/sw-start/continue-change.js";
 import { createSwSend, isSwChatId, swChatTask, swPastesDir, pasteRootOf } from "./chat-sw.js";
 import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
@@ -86,7 +87,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
   const swTask = (id: string) => swChatTask(id, projectById, getSharedSwChangeReader(), env);
   const deps: ChatDeps = {
     getTask: (id) => (isSwChatId(id) ? swTask(id) : w.store.get(id)),
-    swSend: createSwSend(projectById),
+    swSend: createSwSend(projectById, undefined, createSwContinue({})),
     swPastesDir: (id) => swPastesDir(id, projectById),
     isSwDraft: (task) => isSwDraft(task, w.projectManager.getAll().find((pr) => pr.id === task.projectId)),
     refreshTask: (id) => (isSwChatId(id) ? Promise.resolve(swTask(id)) : w.store.refreshRowFromDisk(id)), // like the launch route: a claim written by the daemon must be seen

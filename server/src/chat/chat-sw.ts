@@ -4,8 +4,9 @@
  * is the only writer of that session, so no chat child is ever started here (chat-checks.ts), and what the operator
  * sends goes to `sw message`.
  *
- * A sent message shows as a waiting bubble until turn-output reports it as handed to an author turn. Both are held
- * in memory only: `sw` does not list waiting messages yet, so the mark can be lost on reload.
+ * What waits is the core's to say: `waiting_messages` of the status (core/sw-waiting.ts), which the chat frame
+ * carries. The bubble added here bridges the moment until the frame lists it. A message given while no run works
+ * starts the change's loop.
  */
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -17,6 +18,7 @@ import type { SwChangeDetail, SwChangeReader } from "../core/sw-change-reader.js
 import { sendSwMessage, SwMessageUnknown } from "../core/sw-message.js";
 import { SW_TURN_SETTING } from "../core/sw-turn-grants.js";
 import type { SwTurnEntry } from "../core/sw-turns.js";
+import { swWaitingMessages, type SwWaitingMessage } from "../core/sw-waiting.js";
 import type { ChatSession } from "./chat-session.js";
 import { SW_MESSAGE_ID } from "./chat-sw-id.js";
 import { ChatRefusal, type ChatClientFrame, type ChatItem } from "./chat-types.js";
@@ -53,7 +55,13 @@ export function swChatTask(
 
 interface Sent { run: Promise<void>; done: boolean; item?: UserItem }
 /** Per change, outside the chat session, which may go and come back while `sw` works. */
-interface Room { waiting: Map<string, { itemId: string; session: ChatSession }>; sent: Map<string, Sent> }
+interface Room {
+  waiting: Map<string, { itemId: string; session: ChatSession }>;
+  sent: Map<string, Sent>;
+  /** Sends under way, and how many ever began: a cut-off one claims nothing where another ran beside it. */
+  active: number;
+  begun: number;
+}
 type UserItem = Extract<ChatItem, { kind: "user" }>;
 
 const SENT_KEPT = 200;
@@ -69,10 +77,10 @@ function trim<V>(map: Map<string, V>, bound: number, keep: (value: V) => boolean
 }
 
 const roomOf = (taskId: string): Room => {
-  const room = rooms.get(taskId) ?? { waiting: new Map(), sent: new Map() };
+  const room = rooms.get(taskId) ?? { waiting: new Map(), sent: new Map(), active: 0, begun: 0 };
   rooms.delete(taskId); // the newest last
   rooms.set(taskId, room);
-  trim(rooms, ROOMS_KEPT, (other) => other === room || [...other.sent.values()].some((s) => !s.done));
+  trim(rooms, ROOMS_KEPT, (other) => other === room || other.active > 0 || [...other.sent.values()].some((s) => !s.done));
   return room;
 };
 
@@ -87,16 +95,53 @@ export const messageText = (text: string, images: string[]): string =>
 export interface SwSend {
   /** Resolves with the message's identifier, null where `sw` names none. */
   send(projectId: string, changeId: string, text: string): Promise<string | null>;
+  /** The core's waiting messages, read now. */
+  waiting?(projectId: string, changeId: string): Promise<SwWaitingMessage[]>;
+  /** Starts the change's loop where no run works on it. */
+  wake?(projectId: string, changeId: string): Promise<void>;
 }
 
-export function createSwSend(getProjectById: (id: string) => Project | undefined, send = sendSwMessage): SwSend {
-  return {
-    send: async (projectId, changeId, text) => {
-      const project = getProjectById(projectId);
-      if (!project?.path || !isSwProject(project)) throw new Error("No Shipwright 2.0 project with this id.");
-      return send(project.path, changeId, text);
-    },
+/** The one way a change goes on (external/sw-start/continue-change.ts). */
+export interface SwFollow {
+  readChange(projectPath: string, changeId: string): Promise<SwChangeDetail>;
+  wake(project: { id: string; path: string }, changeId: string): Promise<void>;
+}
+
+export function createSwSend(getProjectById: (id: string) => Project | undefined, send = sendSwMessage, follow?: SwFollow): SwSend {
+  const found = (projectId: string): Project & { path: string } => {
+    const project = getProjectById(projectId);
+    if (!project?.path || !isSwProject(project)) throw new Error("No Shipwright 2.0 project with this id.");
+    return project as Project & { path: string };
   };
+  return {
+    send: async (projectId, changeId, text) => send(found(projectId).path, changeId, text),
+    ...(follow ? {
+      waiting: async (projectId: string, changeId: string) =>
+        swWaitingMessages((await follow.readChange(found(projectId).path, changeId)).waiting_messages) ?? [],
+      wake: async (projectId: string, changeId: string) => follow.wake(found(projectId), changeId),
+    } : {}),
+  };
+}
+
+/** When a send began, and whether it was the only one of its change for all of its time. */
+interface Begun { at: number; alone(): boolean }
+
+/**
+ * A send that was cut off: the one waiting message the core recorded since it began, under no identifier held here, is
+ * it. Identifiers and times only, never the words. None, several, or another send beside it: not known. To be deleted
+ * once `sw message` takes a key of the caller.
+ */
+async function recordedSince(taskId: string, send: Begun, sw: SwSend): Promise<string | null> {
+  const [, projectId, changeId] = ID.exec(taskId)!;
+  try {
+    if (!send.alone()) return null;
+    const held = roomOf(taskId).waiting;
+    const listed = (await sw.waiting?.(projectId!, changeId!)) ?? [];
+    const fresh = listed.filter((m) => m.time !== undefined && m.time >= send.at && !held.has(m.messageId));
+    return send.alone() && fresh.length === 1 ? fresh[0]!.messageId : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Under the server's data folder whatever the project's sharing says: the working copy must stay clean for `sw`. */
@@ -148,7 +193,11 @@ export async function handleSwSend(
   }
   if (!images.every(deps.imageOk)) throw new ChatRefusal("image_not_allowed");
   const sent: Sent = { run: Promise.resolve(), done: false };
-  sent.run = deliver(taskId, session, sent, frame.clientId, typed, images, deps.send);
+  const alone = room.active === 0;
+  room.active += 1;
+  const mine = ++room.begun;
+  const begun: Begun = { at: Date.now(), alone: () => alone && room.begun === mine };
+  sent.run = deliver(taskId, session, sent, frame.clientId, typed, images, deps.send, begun);
   if (frame.clientId) {
     room.sent.set(frame.clientId, sent);
     trim(room.sent, SENT_KEPT, (s) => !s.done);
@@ -160,10 +209,11 @@ export async function handleSwSend(
     throw err;
   } finally {
     sent.done = true;
+    room.active -= 1;
   }
 }
 
-async function deliver(taskId: string, session: ChatSession, sent: Sent, clientId: string | undefined, typed: string, images: string[], sw: SwSend): Promise<void> {
+async function deliver(taskId: string, session: ChatSession, sent: Sent, clientId: string | undefined, typed: string, images: string[], sw: SwSend, begun: Begun): Promise<void> {
   const [, projectId, changeId] = ID.exec(taskId)!;
   let messageId: string | null = null;
   let unknown: string | null = null;
@@ -173,7 +223,8 @@ async function deliver(taskId: string, session: ChatSession, sent: Sent, clientI
     const reason = err instanceof Error ? err.message : String(err);
     // Cut off: it may be recorded, so it is shown as given and never handed over again.
     if (!(err instanceof SwMessageUnknown)) throw new ChatRefusal("sw_refused", reason);
-    unknown = reason;
+    messageId = await recordedSince(taskId, begun, sw);
+    if (!messageId) unknown = reason;
   }
   const names = images.map((p) => p.split(/[\\/]/).at(-1)!);
   // Without an identifier nothing could say that it was delivered: it shows no waiting mark.
@@ -187,6 +238,9 @@ async function deliver(taskId: string, session: ChatSession, sent: Sent, clientI
   }
   session.add(sent.item);
   if (unknown) session.addNotice(unknown, "warn");
+  // Not awaited: the message is given whether or not a loop starts.
+  else void sw.wake?.(projectId!, changeId!).catch((err: unknown) =>
+    session.addNotice(`Your message is waiting: the run of this change could not be started. ${err instanceof Error ? err.message : String(err)}`, "warn"));
 }
 
 /** What turn-output holds now: a waiting message whose identifier it names is delivered. */

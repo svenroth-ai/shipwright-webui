@@ -120,3 +120,27 @@ describe("the chat frame of a 2.0 change", () => {
     expect(frameOf(null, root, "boom").items.map((i) => i.text)).toEqual(["Shipwright 2.0 status could not be read: boom"]);
   });
 });
+
+describe("waiting messages and restarts", () => {
+  const A = "a".repeat(32);
+
+  it("carries the core's waiting list, and none where the status has none", () => {
+    const listed = [{ message_id: A, time: "2027-01-01T06:00:00+00:00", available: true, text: "go" }, { message_id: "b".repeat(32), time: "x", available: false }, { message_id: "bad" }];
+    expect(frameOf(change({ waiting_messages: listed }), runs("waiting", [])).waiting)
+      .toEqual([{ messageId: A, time: Date.parse(listed[0]!.time!), text: "go" }, { messageId: "b".repeat(32) }]);
+    expect(frameOf(change({ waiting_messages: null }), runs("waiting-null", [])).waiting).toBeUndefined();
+  });
+
+  const restarted = report("restart", "Shipwright's own code changed; start the loop again");
+
+  it("shows nothing of a restart the run went on after", () => {
+    const dir = runs("restarted", [{ lines: [report("plan", "Write the plan"), restarted, report("Delivered", "Merged")], code: 0 }]);
+    expect(texts(dir)).toEqual(["Plan: Write the plan", "Delivered: Merged"]);
+  });
+
+  it("shows the sentence as an ordinary stop when no further restart is made", () => {
+    const dir = runs("given-up", [{ lines: [report("plan", "Write the plan"), restarted], code: 6 }]);
+    expect(texts(dir).slice(0, 2)).toEqual(["Plan: Write the plan", "Stop: Shipwright's own code changed; start the loop again"]);
+    expect(texts(dir).join()).not.toContain("not finished");
+  });
+});

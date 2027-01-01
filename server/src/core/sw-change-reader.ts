@@ -55,6 +55,8 @@ export interface SwChangeDetail {
   session_id?: string | null;
   worktree?: string | null;
   last_activity?: unknown;
+  /** The operator's messages no author turn has taken yet, in order (core/sw-waiting.ts reads it). */
+  waiting_messages?: unknown;
   reason?: string | null;
   delivery?: { status?: string; date?: string | null; pull_request?: string | null; pull_request_url?: string | null; revision?: string | null } | null;
   planned_impact?: Record<string, unknown> | null;
@@ -72,6 +74,8 @@ export interface SwChangeSnapshot {
   change: SwChangeDetail | null;
   /** Why the latest read failed; null when it succeeded or none finished. */
   error: string | null;
+  /** When the read that gave `change` began; absent for what was kept from before the start. */
+  readAt?: number;
 }
 
 export interface SwChangeReader {
@@ -170,6 +174,7 @@ export function createSwChangeReader(
     const started = now();
     try {
       entry.change = parseSwChange(await run(projectPath, changeId), changeId);
+      entry.readAt = started;
       entry.error = null;
       entry.fromDisk = false;
     } catch (err) {
@@ -188,7 +193,7 @@ export function createSwChangeReader(
       outdated.add(key);
     },
     replace(projectPath, change) {
-      const entry = { change, error: null, running: false, finishedAt: now(), took: 0 };
+      const entry = { change, error: null, running: false, finishedAt: now(), took: 0, readAt: now() };
       entries.set(`${projectPath}\n${change.id}`, entry);
       void keep(projectPath, change.id, entry);
     },
@@ -210,7 +215,7 @@ export function createSwChangeReader(
         entry.running = true;
         void refresh(projectPath, changeId, entry);
       }
-      return { change: entry.change, error: entry.error };
+      return { change: entry.change, error: entry.error, ...(entry.readAt !== undefined ? { readAt: entry.readAt } : {}) };
     },
   };
 }
