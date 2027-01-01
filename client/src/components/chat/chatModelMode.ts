@@ -29,7 +29,10 @@ export function hasLiveProcess(meta: { status: string; sessionId: string | null 
 
 export interface ModelOption { value: string | null; label: string; /** The id the CLI says the entry resolves to. */ model?: string }
 
-/** `null` is Default: no model argument. The others are sent as aliases. */
+/** The words for "no `defaultModel` set" where the default itself is chosen. */
+export const CLAUDE_DEFAULT_LABEL = "Claude's default";
+
+/** `null` is Default: the default model (ChatModelMenu.tsx). The others are sent as aliases. */
 export const MODEL_OPTIONS: ModelOption[] = [
   { value: null, label: "Default" },
   { value: "opus", label: "Opus" },

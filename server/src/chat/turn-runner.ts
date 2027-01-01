@@ -47,7 +47,7 @@ export interface TurnOptions {
   session?: ChatSession;
   onProcess?(proc: ChatProcess): void;
   /** The client started the step; called before anything it prints afterwards is reported. */
-  onStarted?(sessionId: string): void;
+  onStarted?(sessionId: string, model?: unknown): void;
   /** A text the author wrote, or a tool it used by name: never an input, a result or the environment. */
   onOutput?(output: TurnOutput): void;
   /** The client started on the input of this id. */
@@ -185,7 +185,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
       sessionId = expected;
       announce(expected);
       if (starts === 1) {
-        options.onStarted?.(expected);
+        options.onStarted?.(expected, item.model);
         for (const key of early.splice(0)) options.onTaken?.(key);
       }
     }

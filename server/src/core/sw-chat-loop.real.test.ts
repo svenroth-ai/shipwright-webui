@@ -1,6 +1,7 @@
 /*
  * The chat loop against the real Shipwright 2.0 core, in a throwaway repository with stand-in clients first on PATH:
- * message, waiting list, the loop a message starts, turn output and the restart on exit code 6. Runs only where
+ * message, waiting list, the loop a message starts, turn output, the restart on exit code 6 and the model a hosted
+ * step reports to the core. Runs only where
  * SHIPWRIGHT_SW_CORE names a checkout of the core (read only: its sw.py and tools are copied).
  */
 import { spawnSync } from "node:child_process";
@@ -9,13 +10,20 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { serve } from "@hono/node-server";
+import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { ChatManager } from "../chat/chat-manager.js";
+import { realSpawn } from "../chat/chat-process.js";
+import { harness } from "../chat/chat-test-deps.js";
+import { createSwTurnRoutes } from "../chat/turn-routes.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
 import { swRunFolder } from "./sw-last-run.js";
 import { sendSwMessage } from "./sw-message.js";
 import { createSwStartRun } from "./sw-runner.js";
+import { loopbackUrl, swTurnGrants } from "./sw-turn-grants.js";
 import { createSwTurnReader } from "./sw-turns.js";
 import { swWaitingMessages } from "./sw-waiting.js";
 
@@ -126,5 +134,39 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     expect(lines).toContainEqual({ step: "restart", reason: "Shipwright's own code changed; start the loop again" });
     expect(lines.at(-1)!.step).not.toBe("restart");
     expect(code).not.toBe(6);
+  }, 180_000);
+
+  // Last: the turn port stays configured for the loops that follow it.
+  it("records the model a hosted step runs, under the name the core's configuration uses", async () => {
+    run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "hosted", "Change it on the chat engine"], project);
+    const client = path.join(stubs, "hosted.py");
+    writeFileSync(client, [
+      "import json, sys",
+      "session = sys.argv[sys.argv.index('--session-id') + 1]",
+      "sys.stdin.readline()",
+      "print(json.dumps({'type': 'system', 'subtype': 'init', 'session_id': session, 'permissionMode': 'dontAsk', 'model': 'claude-sonnet-5-5'}), flush=True)",
+      "usage = {'input_tokens': 1, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0, 'output_tokens': 1}",
+      "print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False, 'session_id': session, 'usage': usage}), flush=True)",
+    ].join("\n"));
+    const h = harness();
+    h.deps.spawn = realSpawn;
+    const interpreter = run(["-c", "import sys; print(sys.executable)"], root).trim();
+    const app = createSwTurnRoutes({ grants: swTurnGrants, manager: new ChatManager(h.deps), options: { env: process.env, cli: { file: interpreter, prefix: [client] } } });
+    let server!: ReturnType<typeof serve>;
+    const port = await new Promise<number>((resolve) => { server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(info.port)); });
+    const setting = process.env.SHIPWRIGHT_SW_TURN_RUNNER;
+    process.env.SHIPWRIGHT_SW_TURN_RUNNER = "1";
+    swTurnGrants.configure(loopbackUrl("127.0.0.1", port));
+    try {
+      await flow.wake({ id: "p", path: project }, "hosted");
+      await ended(1, swRunFolder(dataDir, "p", "hosted"));
+      const events = readFileSync(path.join(project, ".worktrees", "hosted", ".shipwright", "changes", "hosted", "events.jsonl"), "utf-8")
+        .trim().split(/\r?\n/).map((line) => JSON.parse(line) as { effect: string; model?: string });
+      expect(events.filter((event) => event.effect === "runner-started").map((event) => event.model)).toContain("sonnet");
+    } finally {
+      if (setting === undefined) delete process.env.SHIPWRIGHT_SW_TURN_RUNNER;
+      else process.env.SHIPWRIGHT_SW_TURN_RUNNER = setting;
+      server.close();
+    }
   }, 180_000);
 });

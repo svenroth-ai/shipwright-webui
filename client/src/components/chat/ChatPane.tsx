@@ -15,7 +15,7 @@ import type { ManagedChatChoices } from "./ChatChips";
 import { usePrelaunchChoice } from "./usePrelaunchChoice";
 import { hasLiveProcess, modeLabel, modelLabel } from "./chatModelMode";
 import { ChatComposer } from "./ChatComposer";
-import { QueuedTextContext, SwMessagesContext, SwWaitingContext, SW_MODEL_LINE, SW_WAITING_TEXT } from "./swChat";
+import { QueuedTextContext, SwMessagesContext, SwWaitingContext, SW_WAITING_TEXT } from "./swChat";
 import { swChatItems } from "./swChatItems";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
@@ -270,7 +270,6 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
           {unresolvedChoice && <button type="button" className="chat-notice-btn" onClick={()=>setChosenFor(selectionKey)}>Use selected</button>}
         </div>}
         {unavailable && !pending && <ChatNotice level="warn" testId="chat-retry-unavailable">The original model or mode is unavailable. Check the conversation before editing your message to start a new turn.</ChatNotice>}
-        {isSw && <div className="chat-notice-line" data-level="info" data-testid="sw-chat-model-line">{SW_MODEL_LINE}</div>}
         <ChatComposer
           unattended={isSw}
           choicesLocked={!!chat.managedSubmission}
@@ -288,7 +287,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
           onSend={send}
           onStop={() => act({ type: "stop" })}
           onCancelStart={() => act({ type: "end" })}
-          onModel={(model) => { if (!isSw) prelaunch.choose({ type: "set_model", model }); }}
+          onModel={(model) => { if (isSw) act({ type: "set_model", model }); else prelaunch.choose({ type: "set_model", model }); }}
           onMode={(mode) => { if (!isSw) prelaunch.choose({ type: "set_mode", mode }); }}
         />
       </ConversationDock>

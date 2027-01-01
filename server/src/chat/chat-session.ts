@@ -49,12 +49,11 @@ export class ChatSession extends ChatTranscript {
   private status: ChatStatus = "idle";
   private model: string | null = null;
   private selectedModel = false;
-  get hasModelSelection(): boolean { return this.selectedModel; }
   private mode: ChatMode | null = null;
   private sessionId: string | null = null;
   private endedReason: ChatEndReason | undefined;
   private unknownLines = 0;
-  stepModel?: string; // a 2.0 change: what the last step's request named
+  private hostDefaultModel?: string; // what "Default" stands for while Settings names no model
 
   constructor(readonly taskId: string, readonly now: () => number = Date.now, driver: ChatDriver = driverFor()) {
     super();
@@ -67,7 +66,7 @@ export class ChatSession extends ChatTranscript {
 
   // ---- meta, frames --------------------------------------------------------------------------
   meta(): ChatMeta {
-    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...(this.stepModel ? { stepModel: this.stepModel } : {}), ...this.st.forMeta(), ...this.tools.meta(), ...(this.msgs.takeBack.unsupported || !this.driver.capabilities.takeBack ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
+    return { taskId: this.taskId, status: this.status, model: this.model, mode: this.mode, sessionId: this.sessionId, unknownLines: this.unknownLines, ...(this.hostDefaultModel ? { hostDefaultModel: this.hostDefaultModel } : {}), ...this.st.forMeta(), ...this.tools.meta(), ...(this.msgs.takeBack.unsupported || !this.driver.capabilities.takeBack ? { takeBackUnavailable: true } : {}), ...(this.endedReason ? { endedReason: this.endedReason } : {}), ...(this.interrupted ? { interrupted: true } : {}) };
   }
 
   get isEnded(): boolean { return this.status === "ended"; } get isRunning(): boolean { return this.status === "running"; }
@@ -182,6 +181,7 @@ export class ChatSession extends ChatTranscript {
    * While a start is under way the value would be lost, so it is refused like a change during a turn.
    */
   applyDefaults(prefs: import("./chat-defaults.js").ChatDefaults): void {
+    this.hostDefaultModel = prefs.fallback;
     if (!this.mode) this.storeStartValue("mode",prefs.mode);
     if (!this.model && !this.selectedModel && prefs.model) this.storeStartValue("model",prefs.model);
     if (prefs.unavailable && !this.getItem("chat-default-unavailable"))

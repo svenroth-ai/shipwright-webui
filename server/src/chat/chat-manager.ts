@@ -99,7 +99,7 @@ export class ChatManager {
         !isConversationKey(taskId) && !isLiveEntry(e) ? this.deps.chatDefaults?.() : undefined,
         e.history.fresh(),
       ]);
-      if (prefs && !isLiveEntry(e) && !e.session.isEnded) e.session.applyDefaults(prefs);
+      if (prefs && !isLiveEntry(e) && !e.session.isEnded) e.session.applyDefaults(isSwChatId(taskId) ? { ...prefs, model: undefined } : prefs); // 2.0: "Default" stays, each step reads it anew
       if (this.entries.get(taskId) === e) return this.attach(taskId, listener, onDiscard); // synchronous after the check: no gap
     }
   }
@@ -220,7 +220,10 @@ export class ChatManager {
 
   /** One unattended Shipwright step in this task's session (turn-routes.ts). */
   runStep(taskId: string, request: TurnRequest, options?: TurnOptions): TurnHandle {
-    return hostStep({ deps: this.deps, entry: (id) => this.entry(id), dropIfIdle: (e) => this.dropIfIdle(e) }, taskId, request, options);
+    return hostStep({ deps: this.deps, entry: (id) => this.entry(id), dropIfIdle: (e) => this.dropIfIdle(e), chosenModel: (id) => this.lifecycle.chosenModel(id) }, taskId, request, options);
+  }
+  async stepModelOf(taskId: string): Promise<string | undefined> { // a 2.0 step's: chosen in its chat, else the default
+    return this.lifecycle.chosenModel(taskId) ?? (await this.deps.chatDefaults?.().catch(() => undefined))?.model;
   }
 
   /** Start without a message for Remote Control, on an explicit act or for the reconnect at start (chat-manager-remote.ts). */

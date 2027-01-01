@@ -1,12 +1,13 @@
 /*
- * The two task-view rows of the Terminal card (FR-01.86 unit 3, E-17, E-20): which surface a task opens
- * in (terminal or chat) and how a new chat starts. Server-backed (GET/PUT /api/settings), so they are the
+ * The task-view rows of the Terminal card (FR-01.86 unit 3, E-17, E-20): which surface a task opens
+ * in (terminal or chat), the default model and how a new chat starts. Server-backed (GET/PUT /api/settings), so they are the
  * same on every device; applied at once, no Save button. Switching a stored "chat" back to "terminal"
  * asks once, inline, because running chats are ended by it.
  */
 import { useState } from "react";
 import { useSettings, useSaveSettings } from "../../hooks/useSettings";
 import { SegmentedControl } from "../common/SegmentedControl";
+import { CLAUDE_DEFAULT_LABEL, MODEL_OPTIONS, modelLabel } from "../chat/chatModelMode";
 import type { GlobalSettings } from "../../types/settings";
 
 type View = NonNullable<GlobalSettings["taskView"]>;
@@ -24,6 +25,13 @@ export const CHAT_MODE_OPTIONS: ReadonlyArray<{ value: Mode; label: string }> = 
   { value: "plan", label: "Plan mode" },
 ];
 
+/** "" stores no model: Claude's own default. A stored id that is none of the aliases gets its own segment. */
+function defaultModelOptions(stored: string) {
+  const known = [{ value: "", label: CLAUDE_DEFAULT_LABEL }, ...MODEL_OPTIONS.filter((o) => o.value !== null).map((o) => ({ value: o.value!, label: o.label }))];
+  const all = known.some((o) => o.value === stored) ? known : [...known, { value: stored, label: modelLabel(stored) }];
+  return all.map((o) => ({ ...o, testId: `settings-default-model-${o.value || "claude"}` }));
+}
+
 const help = { fontSize: "13px", color: "var(--color-muted)" } as const;
 const title = { fontSize: "14px", color: "var(--color-text)" } as const;
 
@@ -33,6 +41,7 @@ export function TaskViewSettingRows() {
   const [confirmTerminal, setConfirmTerminal] = useState(false);
   const view: View = settings?.taskView === "chat" ? "chat" : "terminal";
   const mode: Mode = settings?.chatDefaultMode ?? "default";
+  const model = settings?.defaultModel ?? "";
 
   const chooseView = (next: View) => {
     if (next === view) return;
@@ -76,6 +85,10 @@ export function TaskViewSettingRows() {
           </span>
         </div>
       )}
+      <div className="flex flex-col gap-[6px]" data-testid="settings-default-model">
+        <span className="font-medium settings-label" style={title}>Default model</span>
+        <SegmentedControl options={defaultModelOptions(model)} value={model} onChange={(next) => save.mutate({ defaultModel: next })} label="Default model" testId="settings-default-model-control" />
+      </div>
       <div className="flex flex-col gap-[6px]" data-testid="settings-chat-mode">
         <span className="font-medium settings-label" style={title}>New chats start in</span>
         <SegmentedControl options={CHAT_MODE_OPTIONS.map((o) => ({ ...o, testId: `settings-chat-mode-${o.value}` }))} value={mode} onChange={(next) => save.mutate({ chatDefaultMode: next })} label="New chats start in" testId="settings-chat-mode-control" />

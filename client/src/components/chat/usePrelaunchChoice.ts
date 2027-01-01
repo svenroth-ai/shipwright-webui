@@ -24,7 +24,7 @@ function store(key:string, value:Choice) {
 
 function differences(choice:Choice, meta:ChatMeta):Choice {
   return {
-    ...(choice.model!==undefined && (choice.model===null ? meta.model!==null : pillModel(choice.model,meta.models)!==pillModel(meta.model,meta.models)) ? {model:choice.model} : {}),
+    ...(choice.model!==undefined && (choice.model===null ? meta.model!==null && !hasLiveProcess(meta) /* a started process runs the default under its id */ : pillModel(choice.model,meta.models)!==pillModel(meta.model,meta.models)) ? {model:choice.model} : {}),
     ...(choice.mode && choice.mode!==meta.mode ? {mode:choice.mode} : {}),
   };
 }
