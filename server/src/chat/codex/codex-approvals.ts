@@ -110,8 +110,12 @@ export class CodexRequests {
     if (!changes) return { refused: "the files it changes are not fully known" };
     const root = optional(p.grantRoot);
     if (root === false) return { refused: "grantRoot" };
+    if (changes.some((c) => c.diff === undefined)) return { refused: "the content of a change is not given" };
     const { toolName, lines } = changeCard(changes, this.mark);
-    return { toolName, scope: root ? "folder" : "files", input: { file_path: lines, ...(root ? { description: `Also allows writing anywhere under: ${this.mark(root)}` } : {}), content: writtenBy(changes, this.mark) } };
+    const written = writtenBy(changes, this.mark);
+    // Above the preview: said where it is read without scrolling.
+    const above = [written.cut ? "Not all of it is shown: the content is cut off." : null, root ? `Also allows writing anywhere under: ${this.mark(root)}` : null].filter(Boolean).join("\n");
+    return { toolName, scope: root ? "folder" : "files", input: { file_path: lines, ...(above ? { description: above } : {}), content: written.text } };
   }
 
   private question(s: ChatSession, open: Open, key: string, p: Json, write: (line: string) => void, notice: (text: string) => void): string | null {

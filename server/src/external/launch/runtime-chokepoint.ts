@@ -32,6 +32,7 @@ import type { ExternalTask, Runtime } from "../../core/sdk-sessions-store.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
 import { applyCodextenderChokepoint } from "./runtime-chokepoint-codextender.js";
+import { codexModeOf } from "../../chat/codex-mode.js";
 import { codexCliNotFoundError } from "./runtime-chokepoint-errors.js";
 
 export type CodexIntegrationMode = "light" | "codextender";
@@ -48,7 +49,7 @@ export function resolveCodexIntegrationModeForLaunch(
   task: ExternalTask,
   liveGlobalSetting: CodexIntegrationMode | undefined,
 ): CodexIntegrationMode | undefined {
-  return task.codexIntegrationMode ?? liveGlobalSetting;
+  return codexModeOf(task, liveGlobalSetting); // the chat resolves it through the same function
 }
 
 /**

@@ -13,6 +13,9 @@ import { noteCodexMode } from "../../codex-mode.js";
 import { installChatRuntime } from "../../chat-registry.js";
 import { taskShownAsChat } from "../../task-view.js";
 import { harness, sendAs } from "../../chat-test-deps.js";
+import { CHAT_LIMITS } from "../../chat-limits.js";
+import { resolveCodexIntegrationModeForLaunch } from "../../../external/launch/runtime-chokepoint.js";
+import { PtyStrandedError } from "../../../terminal/pty-create-gate.js";
 import { withLiveSession } from "../../../external/_shared/helpers.js";
 import { markTaskTurn } from "../../../external/launch/launch-mark.js";
 import { registerTasksPatch } from "../../../external/tasks/patch.js";
@@ -164,5 +167,69 @@ describe("the Codex chat's child", () => {
     t.h.deps.chatDefaults = async () => ({ mode: "acceptEdits", model: "opus" }) as never;
     const detach = await t.mgr.attachWhenReady("t1", () => undefined);
     expect(detach.session.meta()).toMatchObject({ model: null, mode: null });
+  });
+});
+
+describe("a refused chat start", () => {
+  it.each(["a terminal of this server", "a stranded host terminal"])("leaves a task that runs in %s as it is", async (where) => { // @covers FR-01.86
+    const t = setup();
+    const turns: boolean[] = [];
+    t.h.deps.turnState = (_id, running) => void turns.push(running);
+    if (where === "a terminal of this server") t.h.pty.has.add("t1");
+    else t.h.pty.preflight = async () => { throw new PtyStrandedError("t1"); };
+    await t.send("hello");
+    await settle();
+    expect(t.server.fake.calls).toEqual([]);
+    expect(turns).toEqual([]);
+  });
+});
+
+describe("a runtime edit while the task's chat is live", () => {
+  const patch = async (runtime: string) => {
+    const row = { taskId: "t1", state: "draft", runtime: "codex", title: "t", cwd: "/x" };
+    installChatRuntime({ isLive: () => true, endTask: () => undefined });
+    const app = new Hono();
+    registerTasksPatch(app, { store: { get: () => row, patch: (_id: string, p: object) => void Object.assign(row, p), persist: async () => undefined } as never, ptyManager: { get: () => undefined } });
+    const res = await app.request("/api/external/tasks/t1", { method: "PATCH", body: JSON.stringify({ runtime }), headers: { "content-type": "application/json" } });
+    return { status: res.status, body: (await res.json()) as { detail?: string }, row };
+  };
+
+  it("is refused with a sentence for the user", async () => { // @covers FR-01.86
+    const r = await patch("claude");
+    expect(r.status).toBe(409);
+    expect(r.body.detail).toBe("This task's chat is running, so its runtime cannot change now. Switch the task to the terminal view to end the chat, then change it.");
+    expect(r.row.runtime).toBe("codex");
+  });
+
+  it("lets an edit through that keeps the runtime", async () => { // @covers FR-01.86
+    expect((await patch("codex")).status).toBe(200);
+  });
+});
+
+describe("a file change card that cannot show everything", () => {
+  const ask = async (change: object) => {
+    const t = setup();
+    await t.running();
+    await t.server.notify("item/started", { item: t.server.item({ type: "fileChange", id: "f1", status: "inProgress", changes: [change] }) });
+    await t.server.request("q1", CHANGE, { itemId: "f1" });
+    return t;
+  };
+
+  it("says above the preview that the content is cut", async () => { // @covers FR-01.86
+    const t = await ask({ path: "a.txt", kind: { type: "add" }, diff: "x".repeat(CHAT_LIMITS.toolResultBytes + 10) });
+    expect(card(t).input.description).toBe("Not all of it is shown: the content is cut off.");
+  });
+
+  it("is declined when Codex gives no text for the change", async () => { // @covers FR-01.86
+    const t = await ask({ path: "a.txt", kind: { type: "add" } });
+    expect(card(t)).toBeUndefined();
+    expect(t.server.sent().at(-1)).toEqual({ id: "q1", result: { decision: "decline" } });
+  });
+});
+
+describe("the Launch route's Codex mode", () => {
+  it("keeps an unstamped task with a thread native, as the chat does", () => { // @covers FR-01.86
+    expect(resolveCodexIntegrationModeForLaunch({ runtime: "codex", threadId: "thr-1" } as never, "codextender")).toBe("light");
+    expect(resolveCodexIntegrationModeForLaunch({ runtime: "codex" } as never, "codextender")).toBe("codextender");
   });
 });

@@ -63,6 +63,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void | P
     throw new ChatRefusal("spawn_failed", String((err as Error).message ?? err).slice(0, 200));
   }
   e.proc = proc;
+  e.reports = true;
   e.session.bindTools(false, line => proc.write(line));
   p.started(e, spawned);
   p.hints.forget(e.taskId);

@@ -68,6 +68,7 @@ export async function runStart(host: StartHost, e: Entry, opts: StartOpts = {}):
   const creator = host.deps.isCreatorTask?.(e.taskId) === true;
   const priorReason = e.session.meta().endedReason;
   let plan: StartPlan;
+  if (!e.proc || e.proc.hasExited) e.reports = false; // a refused start must not rest a task a terminal runs
   try {
     // From here to the first init the chat is `starting`, so stop / end cover a resume too: exactly ONE status frame
     // (an ended session leaves `ended` straight into `starting`; any other goes `idle` -> `starting`).

@@ -19,6 +19,8 @@ export interface Entry {
   proc: ChatProcess | null;
   starting: Promise<void> | null;
   managedSettling?: Promise<void>;
+  /** The latest start spawned a child: only then do its turns say anything about the task. */
+  reports?: boolean;
   /** An unattended Shipwright step runs in this session (chat-manager-step.ts). */
   step?: import("./turn-runner.js").TurnHandle;
   managedWarm?: {images?:boolean;planApproved?:boolean;native?:boolean;maxUsd?:number|null;available:boolean;model:string;mode?:string;send:(launch:import("../routes/org-assistant-chat-contract.js").TurnLaunch,text:string,turnId:string)=>void};
@@ -71,7 +73,7 @@ export function newEntry(deps: Pick<ChatDeps, "getTask" | "now" | "spawn" | "env
     session.cmds.onLearned = (set) => memory.remember(key, set);
     session.cmds.recall = () => memory.recall(key);
   }
-  if (session.driver.client === "codex") session.onTurn = (running) => deps.turnState?.(taskId, running);
+  if (session.driver.client === "codex") session.onTurn = (running) => { if (entry.reports) deps.turnState?.(taskId, running); };
   session.msgs.takeBack.adopt(kept); // before the first seed: a kept message is shown with what can be handed back
   const tail = (): ChatItem[] => [...Array.from(kept.values(), (k) => structuredClone(k.item)), ...[endedHint() ?? []].flat()];
   // The file is read once per session when its entry is made (E-7); a loaded session is never read again (E-8), except a grown cut off one (chat-history-retry.ts).

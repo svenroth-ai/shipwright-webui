@@ -44,13 +44,13 @@ export function cardChanges(changes: unknown): FileChange[] | null {
 export const changeKey = (changes: FileChange[] | null): string => JSON.stringify(changes);
 
 /** What the changes write, as Codex gives it (the file for a new one, else the diff), cut at the size of a tool result. */
-export function writtenBy(changes: FileChange[], show: (path: string) => string): string {
+export function writtenBy(changes: FileChange[], show: (path: string) => string): { text: string; cut: boolean } {
   const parts = changes.map((c) => {
-    const body = c.diff === undefined ? "(Codex did not give the content)" : c.diff === "" ? "(no content)" : visibleCommand(c.diff.replace(/\r\n/g, "\n"));
+    const body = c.diff ? visibleCommand(c.diff.replace(/\r\n/g, "\n")) : "(no content)";
     return changes.length > 1 ? `--- ${show(c.path)}\n${body}` : body;
   });
   const cut = clipBytes(parts.join("\n"), CHAT_LIMITS.toolResultBytes);
-  return cut.truncated ? `${cut.text}\n[Cut off here: the rest is not shown.]` : cut.text;
+  return { text: cut.truncated ? `${cut.text}\n[Cut off here: the rest is not shown.]` : cut.text, cut: cut.truncated };
 }
 
 /** The card of a list of changes: a deletion or a rename among them is what the title names. `show` writes each path. */
