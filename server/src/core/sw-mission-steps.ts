@@ -4,7 +4,7 @@
  */
 import type { SwChangeDetail, SwStep } from "./sw-change-reader.js";
 import type { SwFeedCard, SwStage } from "./sw-mission.js";
-import { text } from "./sw-review-rows.js";
+import { isDigest, text } from "./sw-review-rows.js";
 
 const words = (v: string): string => {
   const plain = v.replace(/[-_]+/g, " ").trim();
@@ -64,7 +64,7 @@ function stepCard(step: SwStep): SwFeedCard {
         : name === "implement" || name === "fix"
           ? "implement"
           : "note";
-  const why = [text(step.reason), ...findingTexts(step.finding), ...findingTexts(step.findings), text(step.model)].filter(Boolean);
+  const why = [text(step.reason), ...findingTexts(step.finding), ...findingTexts(step.findings), text(step.model)].filter((v) => v && !isDigest(v));
   // A red first test is the expected result, so it carries no pass or fail mark.
   const status =
     kind === "test" && name === "test" ? (word === "verified" ? "ok" : word === "failed" ? "err" : undefined) : undefined;

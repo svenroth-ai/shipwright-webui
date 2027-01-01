@@ -63,6 +63,8 @@ export interface HeaderMenuProps {
   showDebug: boolean;
   /** Where a refused or unconfirmed "Stop run" is said; it stays, also once this menu is gone. */
   onStopError?: (error: string | null) => void;
+  /** "Stop run" of a 2.0 change is being sent; the page says so, also once this menu is gone. */
+  onStopPending?: (pending: boolean) => void;
 }
 
 export function HeaderMenu({
@@ -75,6 +77,7 @@ export function HeaderMenu({
   onToggleDebug,
   showDebug,
   onStopError,
+  onStopPending,
 }: HeaderMenuProps) {
   const [stopping, setStopping] = useState(false);
   const done = useDoneGuard();
@@ -127,15 +130,19 @@ export function HeaderMenu({
       // "Stop run" of a 2.0 change: sw's sentence is shown, nothing is retried.
       onStopError?.(null);
       setStopping(true);
+      onStopPending?.(true);
       try {
         flashMenuNotice("ok", await stopSwRun(task.projectId, task.taskId.split(":")[2]));
       } catch (err) {
+        onStopPending?.(false);
         onStopError?.(err instanceof Error ? err.message : String(err));
       }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: detailKey(task.taskId) }),
         queryClient.invalidateQueries({ queryKey: contextKey(task.taskId) }),
       ]);
+      // By now the task says itself whether the stop still waits for the step (`swStopping`).
+      onStopPending?.(false);
       setStopping(false);
       return;
     }
@@ -154,7 +161,7 @@ export function HeaderMenu({
         `[task-detail] stop-terminal failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
-  }, [task, flashMenuNotice, queryClient, onStopError]);
+  }, [task, flashMenuNotice, queryClient, onStopError, onStopPending]);
 
   const handleCopyUuid = useCallback(async () => {
     try {

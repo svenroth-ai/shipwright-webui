@@ -135,7 +135,7 @@ export function pasteRootOf<T extends { taskId?: string }>(getProjectById: (id: 
   return (task) => (task.taskId ? swDataRoot(task.taskId, getProjectById) : undefined) ?? others(task);
 }
 
-export const SW_STOP_RUN = 'This step runs on its own. Use "Stop run" at the top of the page to stop it.';
+export const SW_STOP_RUN = 'This step runs on its own. Use "Stop run after this step" at the top of the page to stop it.';
 
 /** `handleSwSend` as the manager answers a frame: the refusal, or null. */
 export const swSendRefusal = (...args: Parameters<typeof handleSwSend>): Promise<ChatRefusal | null> =>

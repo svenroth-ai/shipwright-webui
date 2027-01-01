@@ -53,7 +53,7 @@ export function TaskCardActionSheet(p: Props) {
             <>
               {item("task-card-sw-open", <ExternalLink size={20} />, "Open", p.sw.onOpen)}
               {p.sw.onResume && item("task-card-sw-resume", <Play size={20} />, p.sw.pending === "resume" ? "Preparing…" : "Resume", p.sw.onResume, { disabled: p.sw.pending === "resume" })}
-              {p.sw.onStop && item("task-card-sw-stop", <Square size={20} />, p.sw.pending === "stop" ? "Stopping…" : "Stop run", p.sw.onStop, { disabled: p.sw.pending === "stop" })}
+              {p.sw.onStop && item("task-card-sw-stop", <Square size={20} />, p.sw.pending === "stop" ? "Stopping…" : "Stop run after this step", p.sw.onStop, { disabled: p.sw.pending === "stop" })}
             </>
           ) : <>
           {view === "root" && (

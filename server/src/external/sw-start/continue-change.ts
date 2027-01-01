@@ -182,5 +182,5 @@ export function createSwContinue(deps: SwContinueDeps) {
     }
   };
 
-  return { wake, readChange, show, readAgain, continueChange, refusedNow, continueLater, forgetFailure: (projectId: string, changeId: string) => swForgetFailure(runsOf(projectId, changeId)) };
+  return { wake, readChange, show, stands, readAgain, continueChange, refusedNow, continueLater, forgetFailure: (projectId: string, changeId: string) => swForgetFailure(runsOf(projectId, changeId)) };
 }

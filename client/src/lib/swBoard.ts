@@ -34,6 +34,16 @@ export function swStoppable(task: ExternalTask): boolean {
   return (task as ExternalTask & { swStop?: boolean }).swStop === true;
 }
 
+/** "Stop run" was asked and the change does not show the stop yet (server `external/sw-task/routes.ts`). */
+export function swStopping(task: ExternalTask): boolean {
+  return (task as ExternalTask & { swStopping?: boolean }).swStopping === true;
+}
+
+/** Why `sw` could not read this change, if it could not. */
+export function swUnavailable(task: ExternalTask): string | undefined {
+  return (task as ExternalTask & { swUnavailable?: string }).swUnavailable;
+}
+
 export function isReadOnlyTask(task: ExternalTask): boolean {
   return (task as ExternalTask & MaybeReadOnly).readOnly === true;
 }

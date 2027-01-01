@@ -64,7 +64,7 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
         {live(
           <ChatNoDiagramsContext.Provider value={true}>
             {trimmed && <div className="chat-notice-line" data-level="info">{SW_EARLIER_MESSAGES}</div>}
-            {lines.map((item) => item.kind === "notice" && <div key={item.id} className="chat-notice-line" data-level={item.level}>{item.text}</div>)}
+            {lines.map((item) => item.kind === "notice" && <div key={item.id} className="chat-notice-line" data-level={item.level} title={(item as { title?: string }).title}>{item.text}</div>)}
             {data.working && <div className="chat-notice-line" data-level="info" data-testid="sw-chat-working">{data.working}</div>}
             {cards}
           </ChatNoDiagramsContext.Provider>,

@@ -6,7 +6,8 @@
  * With `draftTaskId` the change is a saved draft, which goes once it exists.
  * POST .../sw-changes/preview gives the command as text; it runs nothing.
  * POST .../sw-changes/:changeId/continue is "Resume" on its task page,
- * POST .../sw-changes/:changeId/stop its "Stop run".
+ * POST .../sw-changes/:changeId/stop its "Stop run",
+ * POST .../sw-changes/:changeId/read its "Read again": one `sw status` of the change, nothing written.
  * "Start campaign" is registered here too (campaign-start.ts).
  * Start, continue and stop sit behind the operator-route guard and are refused when no
  * guard is wired.
@@ -47,7 +48,7 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
   const app = new Hono();
   const running = deps.busy ?? swBusy;
   const stops = deps.stops ?? sharedSwStopRequests;
-  const { readChange, show, readAgain, continueChange, refusedNow, continueLater, forgetFailure } = createSwContinue(deps);
+  const { readChange, show, stands, readAgain, continueChange, refusedNow, continueLater, forgetFailure } = createSwContinue(deps);
   const guard: MiddlewareHandler = async (c, next) =>
     deps.operatorGuard ? deps.operatorGuard(c, next) : c.json({ error: "operator_route_unavailable" }, 503);
 
@@ -179,6 +180,18 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     } finally {
       if (!later) running.delete(key);
     }
+  });
+
+  app.post("/api/external/projects/:id/sw-changes/:changeId/read", guard, async (c) => {
+    const found = named(c);
+    if ("refused" in found) return found.refused;
+    const { project, changeId } = found;
+    try {
+      stands(project.path, await readChange(project.path, changeId));
+    } catch (err) {
+      return c.json({ error: swReasonOf(err) }, 409);
+    }
+    return c.json({ changeId });
   });
 
   app.post("/api/external/projects/:id/sw-changes/:changeId/stop", guard, async (c) => {

@@ -18,7 +18,7 @@ const entries = (swStop: boolean) => headerMenuEntries({ task: task(swStop), sho
 describe("Stop run of a 2.0 change", () => {
   // @covers FR-01.01
   it("is the only entry while a run works, and there is none otherwise", () => {
-    expect(entries(true)).toEqual(["Stop run"]);
+    expect(entries(true)).toEqual(["Stop run after this step"]);
     expect(entries(false)).toEqual([]);
   });
 
@@ -38,7 +38,7 @@ describe("Stop run of a 2.0 change", () => {
       </QueryClientProvider>,
     );
     fireEvent.pointerDown(screen.getByTestId("task-detail-menu-trigger"), { button: 0 });
-    fireEvent.click(await screen.findByText("Stop run"));
+    fireEvent.click(await screen.findByText("Stop run after this step"));
     await waitFor(() => expect(screen.getByTestId("task-detail-menu-notice").textContent).toContain("after the current step"));
     expect(calls).toEqual(["/api/external/projects/p1/sw-changes/a-button/stop"]);
   });
