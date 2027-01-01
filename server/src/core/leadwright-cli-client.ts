@@ -345,7 +345,7 @@ export async function runLeadwrightOperatorCli(
   }
   const secretDeps: OperatorSecretDeps = { ...options.secretDeps };
   if (secretDeps.env === undefined && options.leadsRoot !== undefined) {
-    secretDeps.env = { ...process.env, LEADWRIGHT_LEADS_ROOT: options.leadsRoot };
+    secretDeps.env = leadwrightChildEnv(options);
   }
   const secret = readOperatorSecret(secretDeps);
   if (!secret.ok) {

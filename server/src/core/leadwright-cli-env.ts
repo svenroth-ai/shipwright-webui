@@ -32,7 +32,11 @@ const SESSION_IDENTITY_VARS = ["LEADWRIGHT_TASK_ID", "LEADWRIGHT_ASSISTANT", "LE
 /** The server's env minus the session identity (the WebUI is never an assistant), plus the leads folder. */
 export function leadwrightChildEnv(options: { leadsRoot?: string }, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...base };
-  if (options.leadsRoot !== undefined) env.LEADWRIGHT_LEADS_ROOT = options.leadsRoot;
+  if (options.leadsRoot !== undefined) {
+    env.LEADWRIGHT_LEADS_ROOT = options.leadsRoot;
+    // Use the already resolved server root in the child's different cwd too.
+    if (env.SHIPWRIGHT_LEADS_ROOT !== undefined) env.SHIPWRIGHT_LEADS_ROOT = options.leadsRoot;
+  }
   for (const name of SESSION_IDENTITY_VARS) delete env[name];
   return env;
 }
