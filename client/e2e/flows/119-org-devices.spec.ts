@@ -605,7 +605,7 @@ test.describe("org on phone, tablet and desktop", () => {
       }
       for (const name of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
         const { context, page } = await open(browser, size, name, true);
-        if (name === "assistant") await expect(page.getByText("Prepare clear release notes for the studio.")).toBeVisible();
+        if (name === "assistant") await expect(page.getByTestId("assistant-job-summary").getByText("Prepare clear release notes for the studio.", {exact:true})).toBeVisible();
         if (name === "org") await expect(page.getByText("Leadwright is running.")).toBeVisible();
         await shot(page, `${size}-${name}`);
         if (name === "assistant") {
