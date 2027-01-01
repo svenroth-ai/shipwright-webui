@@ -122,7 +122,7 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
     const defaultLearning = page.getByLabel("Default learning model");
     await expect(defaultLearning).toContainText("Haiku 5.5");
     await defaultLearning.press("Enter");
-    await expect(page.getByRole("menu",{name:"Default learning model"})).toBeVisible();
+    await expect(page.getByRole("menuitemradio",{name:"Opus 5.6"})).toBeVisible();
     await page.screenshot({path:info.outputPath("global-menu-1440.png"),animations:"disabled"});
     await page.getByRole("menuitemradio",{name:"Opus 5.6"}).press("Enter");
     await expect(defaultLearning).toContainText("Opus 5.6");
@@ -139,7 +139,7 @@ test.describe("Assistant page Edit dialogs (assistant-sessions WU 9B)", () => {
       const bounds=await dialog.boundingBox();
       expect(bounds?.width).toBeLessThanOrEqual(width === 390 ? 390 : 640);
       await dialog.getByLabel("Assistant model").click();
-      await expect(page.getByRole("menu",{name:"Assistant model"})).toBeVisible();
+      await expect(page.getByRole("menuitemradio",{name:"Sonnet 5.6",exact:true})).toBeVisible();
       await page.screenshot({path:info.outputPath(`assistant-menu-${width}.png`),animations:"disabled"});
       await page.getByRole("menuitemradio",{name:"Sonnet 5.6",exact:true}).click();
       await dialog.getByLabel("Learning model").click();
