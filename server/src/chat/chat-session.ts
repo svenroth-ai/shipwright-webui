@@ -43,6 +43,7 @@ export class ChatSession extends ChatTranscript {
   boundSessionId: string | null = null;
   /** True while the child's handshake is pending, whatever the status says (chat-handshake.ts). */
   handshaking: () => boolean = () => false;
+  onTurn?: (running: boolean) => void; // a turn began, or it or the process ended
   private diagnosticItems = 0;
   /** Activity text, background tasks and the unknown-line kinds (chat-session-status.ts). */
   readonly st = new SessionStatus(() => this.emit({ type: "status", meta: this.meta() }), () => this.now(), () => this.status === "running");
@@ -92,6 +93,7 @@ export class ChatSession extends ChatTranscript {
     if (this.status === "ended" || this.status === status) return;
     this.status = status;
     if (status === "running") { this.interrupted = false; this.turnSeen = true; }
+    if (status !== "starting") this.onTurn?.(status === "running");
     this.st.syncClock();
     this.emit({ type: "status", meta: this.meta() });
   }
@@ -222,6 +224,7 @@ export class ChatSession extends ChatTranscript {
     this.endedReason = reason;
     if (detail) this.addNotice(detail, reason === "closed" || reason === "task_closed" || reason === "stopped" || reason === "server_shutdown" || reason === "idle_timeout" || reason === "made_room" || reason === "task_taken" ? "info" : "error");
     this.status = "ended";
+    this.onTurn?.(false);
     this.st.syncClock();
     this.emit({ type: "status", meta: this.meta() });
   }

@@ -9,7 +9,7 @@ import { REQ_PREFIX } from "../chat-requests.js";
 import type { ChatSession } from "../chat-session.js";
 import type { ChatQuestion } from "../chat-types.js";
 import type { ApprovalReply } from "../chat-driver.js";
-import { cardChanges, changeCard, changeKey, type FileChange } from "./codex-changes.js";
+import { cardChanges, changeCard, writtenBy, changeKey, type FileChange } from "./codex-changes.js";
 import { isObject, rpcError, rpcResult, text, type Json, type RpcId } from "./codex-rpc.js";
 import { visible, visibleCommand } from "./codex-visible.js";
 
@@ -111,7 +111,7 @@ export class CodexRequests {
     const root = optional(p.grantRoot);
     if (root === false) return { refused: "grantRoot" };
     const { toolName, lines } = changeCard(changes, this.mark);
-    return { toolName, scope: root ? "folder" : "files", input: { file_path: lines, ...(root ? { description: `Also allows writing anywhere under: ${visible(root)}` } : {}) } };
+    return { toolName, scope: root ? "folder" : "files", input: { file_path: lines, ...(root ? { description: `Also allows writing anywhere under: ${this.mark(root)}` } : {}), content: writtenBy(changes, this.mark) } };
   }
 
   private question(s: ChatSession, open: Open, key: string, p: Json, write: (line: string) => void, notice: (text: string) => void): string | null {

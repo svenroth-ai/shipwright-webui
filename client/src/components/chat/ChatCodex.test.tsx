@@ -6,7 +6,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ChatItem, ChatMeta } from "../../types/chatWire";
-import { endText, errorText } from "../../lib/chatRefusalText";
+import { endText, errorText, errorTextWith } from "../../lib/chatRefusalText";
 import { ChatComposer } from "./ChatComposer";
 import { ChatPermissionCard, permissionPreview } from "./ChatPermissionCard";
 import { ChatQuestionCard } from "./ChatQuestionCard";
@@ -102,5 +102,13 @@ describe("texts of a Codex chat", () => {
     expect(errorText("cli_not_found", "codex")).toContain("Codex is not installed");
     expect(errorText("folder_not_trusted", "codex")).toContain("Claude does not trust");
     expect(endText("bypass_detected")).toContain("because Claude left");
+  });
+});
+
+describe("a Codex chat that has no thread to continue", () => {
+  it("says what the server says, and Claude's sentence stays", () => { // @covers FR-01.86
+    const server = "The Codex conversation of this task is not known yet. Use the terminal for this task.";
+    expect(errorTextWith("no_conversation", server, "codex")).toBe(server);
+    expect(errorTextWith("no_conversation", "there is no earlier conversation to resume")).toBe("There is no earlier conversation to continue yet.");
   });
 });

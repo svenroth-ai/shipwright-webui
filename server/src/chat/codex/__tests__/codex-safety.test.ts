@@ -79,7 +79,7 @@ describe("what a card names is visible", () => {
     expect(cards(t)[0]).toMatchObject({ input: { command: "a\\u{202E}b\\u{200B}c\\u{000D}\nd\te", description: "Allows network access to: https h\\u{FEFF}\nIn: /w\\u{000A}x\\u{0007} (outside the project)" }, description: "r\\u{2066}" });
     await fileItem(t, [change("a\u202Ets.exe", { type: "update", move_path: "b\nc" })]);
     await t.server.request("q2", FILE, { itemId: "f1", grantRoot: "/r\u200D" });
-    expect(cards(t)[1]).toMatchObject({ input: { file_path: "RENAME a\\u{202E}ts.exe -> b\\u{000A}c", description: "Also allows writing anywhere under: /r\\u{200D}" } });
+    expect(cards(t)[1]).toMatchObject({ input: { file_path: "RENAME a\\u{202E}ts.exe -> b\\u{000A}c", description: "Also allows writing anywhere under: /r\\u{200D} (outside the project)" } });
   });
 });
 
@@ -202,7 +202,7 @@ describe("a file card shows everything Allow covers", () => {
     const t = await started();
     await fileItem(t, [change("a.ts")]);
     await t.server.request("q1", FILE, { itemId: "f1", grantRoot: "/home" });
-    expect(cards(t)[0]).toMatchObject({ toolName: "Edit", input: { file_path: "edit a.ts", description: "Also allows writing anywhere under: /home" } });
+    expect(cards(t)[0]).toMatchObject({ toolName: "Edit", input: { file_path: "edit a.ts", description: "Also allows writing anywhere under: /home (outside the project)" } });
   });
 
   it("shows a deletion as a deletion, and a rename with its target", async () => { // @covers FR-01.86

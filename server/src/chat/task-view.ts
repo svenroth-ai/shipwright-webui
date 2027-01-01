@@ -7,6 +7,8 @@
  * a meta-test (server/src/test/task-view-readers.test.ts) fails when another server file does.
  */
 
+import { isCodextender } from "./codex-mode.js";
+
 /** Whether the global setting allows chats at all (task-independent). */
 export function settingAllowsChat(setting: "terminal" | "chat" | undefined): boolean {
   return setting === "chat";
@@ -31,8 +33,8 @@ export function taskOverridesToTerminal(task: { view?: "terminal" } | undefined)
  * Whether the task can run as a chat at all. A verbatim mirror of the client's `taskCanRunAsChat` (client/src/lib/taskViewMode.ts):
  * not Codextender, no claim token, not claimed by an assistant, not a lead task, not an assistant's session. Drift guard: test/task-view-shown-mirror.test.ts.
  */
-export function taskCanRunAsChat(task: { runtime?: string; codexIntegrationMode?: string; claimToken?: unknown; claimedBy?: unknown; leadTaskKind?: unknown; assistantSession?: unknown }): boolean {
-  if ((task.runtime === "codex" && task.codexIntegrationMode === "codextender") || task.claimToken) return false;
+export function taskCanRunAsChat(task: { runtime?: string; codexIntegrationMode?: string; threadId?: string; claimToken?: unknown; claimedBy?: unknown; leadTaskKind?: unknown; assistantSession?: unknown }): boolean {
+  if (isCodextender(task) || task.claimToken) return false;
   return task.claimedBy === undefined && task.leadTaskKind === undefined && task.assistantSession === undefined;
 }
 

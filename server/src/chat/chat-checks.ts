@@ -10,6 +10,7 @@ import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { PtyStrandedError } from "../terminal/pty-create-gate.js";
 import type { CliChoice } from "./chat-cli.js";
 import { driverFor } from "./chat-drivers.js";
+import { isCodextender } from "./codex-mode.js";
 import { isSwChatId, SW_LOOP_ONLY } from "./chat-sw.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { sessionMayBeLiveElsewhere, type SessionFingerprint } from "./chat-live-elsewhere.js";
@@ -32,8 +33,8 @@ export function realCwdOf(task: Pick<ExternalTask, "cwd">): string | null {
  * asking. Codex decides trust itself (an untrusted folder's `.codex` configuration, hooks and rules stay switched off) and
  * the chat makes it ask before it acts, so a native Codex task needs none. Codextender drives `claude` and does.
  */
-const needsClaudeTrust = (task: Pick<ExternalTask, "runtime" | "codexIntegrationMode">): boolean =>
-  task.runtime !== "codex" || task.codexIntegrationMode === "codextender";
+const needsClaudeTrust = (task: Pick<ExternalTask, "runtime" | "codexIntegrationMode" | "threadId">): boolean =>
+  task.runtime !== "codex" || isCodextender(task);
 
 /** The checks that refuse the WebSocket UPGRADE itself (E-9): unknown task, unusable or untrusted folder. */
 export function upgradeRefusal(deps: Pick<ChatDeps, "getTask" | "folderTrust">, taskId: string): ChatRefusal | null {
@@ -56,7 +57,7 @@ export function upgradeRefusal(deps: Pick<ChatDeps, "getTask" | "folderTrust">, 
  */
 export function chatIneligibility(task: ExternalTask, classify: ChatDeps["classifyAssistant"]): ChatRefusal | null {
   if (task.claimToken) return new ChatRefusal("assistant_task", "this task is claimed by an assistant; it starts only through its own route");
-  if (task.runtime === "codex" && task.codexIntegrationMode === "codextender") return new ChatRefusal("codex_task", "chat does not run Codextender tasks");
+  if (isCodextender(task)) return new ChatRefusal("codex_task", "chat does not run Codextender tasks");
   if (!taskCanRunAsChat(task)) return new ChatRefusal("assistant_task", "this task belongs to an assistant; it starts only through its own route");
   if (classify(task).kind !== "not_assistant") return new ChatRefusal("assistant_task", "an assistant's task starts only through its own start route");
   return null;

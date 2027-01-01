@@ -48,7 +48,10 @@ export function codexDriver(ports: CodexPorts): ChatDriver {
     program: () => codexProgram(exe(), ports.version ?? ((e) => probeCodexVersion(e, ports.env()))),
     // A thread has no file the chat may look at: Codex refuses a second writer itself.
     findConversation: async (_deps, task) => (task.threadId ? { mtimeMs: 0, sizeBytes: 0 } : null),
-    launchArgs: () => ["app-server"],
+    // As the terminal launch (launcher-codex.ts): 1.0 event records are stamped with the task's session id, which
+    // Codex's shell tool only passes on when it inherits the whole environment.
+    launchArgs: () => ["app-server", "-c", "shell_environment_policy.inherit=all"],
+    launchEnv: (task) => ({ SHIPWRIGHT_SESSION_ID: task.sessionUuid }),
     open(_session, write, input) {
       state.reset();
       state.write = write;

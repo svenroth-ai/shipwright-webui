@@ -33,6 +33,7 @@ import {
 import { validatePhaseForProject } from "./_phase-helpers.js";
 import { patchBoardFields } from "./_patch-board-fields.js";
 import { isTaskStateId } from "../../core/task-states.js";
+import { chatClientChanged } from "../../chat/chat-registry.js";
 
 const PATCHABLE = [
   "title",
@@ -208,6 +209,7 @@ export function registerTasksPatch(
       }
       throw err;
     }
+    if (patch.runtime) chatClientChanged(task.taskId); // an open page may hold a chat of the old client
     return c.json({
       task: withLiveSession(store.get(task.taskId), ptyManager),
     });

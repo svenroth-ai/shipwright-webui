@@ -6,6 +6,7 @@ import { mkdirSync } from "node:fs";
 
 import type { StartPlan } from "./chat-checks.js";
 import type { ChatDeps } from "./chat-deps.js";
+import { driverFor } from "./chat-drivers.js";
 import { planOf, type ChatLaunchInput } from "./chat-driver.js";
 import type { EndedHints } from "./chat-ended-hint.js";
 import { settleHandshake } from "./chat-handshake.js";
@@ -39,6 +40,8 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void | P
   if (!current) throw new ChatRefusal("task_not_found");
   if (current.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");
   if (pty.has(e.taskId) || pty.stoppingSince(e.taskId) !== null) throw new ChatRefusal("terminal_session_running");
+  // The program was chosen from the row, the arguments come from the session's driver: they are one client or nothing starts.
+  if ([plan.task, current].some((t) => driverFor(t).client !== e.session.driver.client)) throw new ChatRefusal("session_ended", "this task now runs another client; send the message again");
   let proc: ChatProcess;
   let spawned: { mode: ChatMode; model: string | null };
   let input: ChatLaunchInput;
@@ -50,7 +53,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void | P
     spawned = { mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model ?? (e.session.hasModelSelection ? null : plan.defaultModel ?? null) };
     input = { task: plan.task, sessionExists: plan.sessionExists, ...spawned, extraAddDirs: central ? [dir] : [] };
     const argv = [...plan.cli.prefix, ...e.session.driver.launchArgs(input)];
-    proc = new ChatProcess(deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: deps.env() }, {
+    proc = new ChatProcess(deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: { ...deps.env(), ...e.session.driver.launchEnv?.(plan.task) } }, {
       onLine: (line) => { if (e.proc === proc) p.onLine(e, line); },
       onOversize: (bytes) => { if (e.proc === proc) p.onOversize(e, bytes); },
       onExit: (info) => p.onExit(e, info),

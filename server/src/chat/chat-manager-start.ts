@@ -26,7 +26,7 @@ export async function connectBlocker(deps: ChatDeps, ownExit: OwnExitLedger, tas
 }
 
 export interface FinishStartPorts {
-  /** `running`: the client's conversation exists and no transcript file will ever say so (Codex). */
+  /** `running`: set for a client without a transcript file (Codex): whether a turn runs. */
   markLaunched(taskId: string, opts?: { running?: boolean }): Promise<void>;
   /** Make sure the idle sweep runs. */
   ensureReaper(): void;
@@ -36,7 +36,7 @@ export interface FinishStartPorts {
 export async function finishStart(e: Entry, plan: StartPlan, ports: FinishStartPorts): Promise<void> {
   try {
     try {
-      await ports.markLaunched(e.taskId, { running: e.session.driver.client === "codex" });
+      await ports.markLaunched(e.taskId, e.session.driver.client === "codex" ? { running: e.session.isRunning } : {});
     } catch (err) {
       e.session.addNotice(`The task could not be marked as launched (${String((err as Error).message ?? err).slice(0, 120)}); the chat continues.`, "warn");
     }

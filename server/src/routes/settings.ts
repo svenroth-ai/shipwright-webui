@@ -4,6 +4,7 @@ import { migrateLegacyRuntimeDefault, withoutRetiredSettings } from "../core/set
 import { isValidCodextenderPort } from "../core/codextender-proxy-probe.js";
 import { chatRemoteSettingSaved, endAllChats } from "../chat/chat-registry.js";
 import { noteTaskViewSetting } from "../chat/task-view.js";
+import { noteCodexMode } from "../chat/codex-mode.js";
 import { createTaskStatesRoutes } from "./task-states.js";
 
 export interface SettingsDeps {
@@ -123,6 +124,7 @@ export function createSettingsRoutes(
     }
     if ("taskView" in body && body.taskView !== "chat") endAllChats("stopped"); // FR-01.86: no chat outlives the switch
     if ("taskView" in body) noteTaskViewSetting(merged.taskView); // the pty create gate reads it synchronously
+    if ("codexIntegrationMode" in body) noteCodexMode(merged.codexIntegrationMode); // so does the chat, for an unstamped Codex task
     return c.json({ data: merged });
   });
 

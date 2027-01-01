@@ -21,7 +21,7 @@ import { taskImageOk } from "./chat-image-check.js";
 import { EndedHints } from "./chat-ended-hint.js";
 import { childCallbacks, type ChildCallbacks } from "./chat-manager-child.js";
 import { ChatLifecycle, type StartCause } from "./chat-lifecycle.js";
-import { isLiveEntry, newEntry, staleRefusal, writeLine, type Entry } from "./chat-manager-entry.js";
+import { isLiveEntry, newEntry, staleClient, staleRefusal, writeLine, type Entry } from "./chat-manager-entry.js";
 import { runStart, type StartHost, type StartOpts } from "./chat-manager-start.js";
 import { canConnect, endRemoteOnlyStart, settingSavedForRemote, startWithoutMessage, type RemoteHost } from "./chat-manager-remote.js";
 import { ChatRemote } from "./chat-remote.js";
@@ -75,6 +75,7 @@ export class ChatManager {
   }
 
   sessionOf(taskId: string): ChatSession | undefined { return this.entries.get(taskId)?.session; }
+  dropStale(taskId: string): void { const e = this.entries.get(taskId); if (staleClient(e, this.deps.getTask(taskId))) this.discard(e); } // its client changed: the page reconnects
 
   /** The session of the task (created empty on first use) with `listener` attached; returns the detach function. */
   attach(taskId: string, listener: FrameListener, onDiscard?: () => void): (() => void) & { session: ChatSession } {
@@ -99,7 +100,7 @@ export class ChatManager {
         !isConversationKey(taskId) && !isLiveEntry(e) ? this.deps.chatDefaults?.() : undefined,
         e.history.fresh(),
       ]);
-      if (prefs && !isLiveEntry(e) && !e.session.isEnded) e.session.applyDefaults(prefs);
+      if (prefs && !isLiveEntry(e) && !e.session.isEnded && e.session.driver.client === "claude") e.session.applyDefaults(prefs); // Claude's model and mode
       if (this.entries.get(taskId) === e) return this.attach(taskId, listener, onDiscard); // synchronous after the check: no gap
     }
   }
@@ -127,6 +128,7 @@ export class ChatManager {
   }
 
   private entry(taskId: string): Entry {
+    this.dropStale(taskId);
     let e = this.entries.get(taskId);
     if (!e) {
       e = newEntry(this.deps, this.memory, taskId, () => this.hints.itemOf(taskId), this.hints.keptOf(taskId), () => this.ownExit.fingerprint(taskId));
@@ -147,6 +149,7 @@ export class ChatManager {
       return new ChatRefusal("invalid_frame","Assistant options belong to an assistant conversation.");
     if (frame.type === "send" && frame.creator) return new ChatRefusal("invalid_frame", "Skill creator options belong to the skill conversation.");
     this.lifecycle.continues.userActed(taskId, frame.type); // the user's send or stop takes a pending continue, refused or not
+    this.dropStale(taskId);
     const reg = this.entries.get(taskId);
     if (reg?.session !== bound || reg.discardOnExit) return staleRefusal(frame, reply); // a session the registry no longer holds creates nothing: the socket must reconnect
     const e = this.entry(taskId);

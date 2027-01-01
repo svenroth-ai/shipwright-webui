@@ -121,7 +121,9 @@ export function errorText(code: string, client?: Client): string {
  * working. The server builds that sentence itself (no user input in it); without one the fixed text shows.
  */
 export function errorTextWith(code: string, serverText: unknown, client?: Client): string {
-  return (code === "too_many_chats" || code === "sw_refused") && typeof serverText === "string" && serverText.trim() !== "" ? serverText : errorText(code, client);
+  // A Codex chat's `no_conversation` says why and where to go instead; Claude's keeps the fixed sentence.
+  const own = code === "too_many_chats" || code === "sw_refused" || (code === "no_conversation" && client === "codex");
+  return own && typeof serverText === "string" && serverText.trim() !== "" ? serverText : errorText(code, client);
 }
 export function endText(reason: string | undefined, client?: Client): string {
   return forClient(reason ? (END_TEXT as Record<string, string>)[reason] ?? "The chat has ended." : "The chat has ended.", client);

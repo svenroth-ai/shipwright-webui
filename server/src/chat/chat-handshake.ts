@@ -33,7 +33,7 @@ export async function settleHandshake(p: HandshakePorts, e: Entry, proc: ChatPro
       try {
         standing = await p.deps.saveThreadId(e.taskId, result.conversationId);
       } catch (err) {
-        e.session.addNotice(`The conversation id could not be saved (${String((err as Error).message ?? err).slice(0, 120)}); after a restart this chat starts anew.`, "warn");
+        e.session.addNotice(`The conversation id could not be saved (${String((err as Error).message ?? err).slice(0, 120)}); after a restart of the Command Center this chat cannot be continued.`, "warn");
       }
       // The task already names another conversation (a terminal's, say): it stays, and this chat does not split off from it.
       if (standing !== result.conversationId) throw new ChatRefusal("thread_mismatch", "this task already belongs to another conversation");

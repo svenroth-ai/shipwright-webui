@@ -24,7 +24,7 @@ describe("starting a Codex chat", () => {
     expect(lines[2]!.params).toMatchObject({ ...SAFE, sandbox: "read-only", cwd: t.h.cwd });
     expect(lines[3]!.params).toMatchObject({ ...SAFE, sandboxPolicy: { type: "readOnly" }, threadId: "thr-1" });
     expect(t.h.tasks.get("t1")!.threadId).toBe("thr-1");
-    expect(t.server.fake.calls[0]!.argv).toEqual(["app-server"]);
+    expect(t.server.fake.calls[0]!.argv).toEqual(["app-server", "-c", "shell_environment_policy.inherit=all"]);
     expect(t.server.problems).toEqual([]);
   });
 

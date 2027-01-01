@@ -10,7 +10,7 @@ import { ChatManager } from "../../chat-manager.js";
 import { upgradeRefusal } from "../../chat-checks.js";
 import { installChatRuntime } from "../../chat-registry.js";
 import { harness, sendAs } from "../../chat-test-deps.js";
-import { markTaskRunning } from "../../../external/launch/launch-mark.js";
+import { markTaskTurn } from "../../../external/launch/launch-mark.js";
 import { createSessionInfoRouter } from "../../../external/session-info/routes.js";
 import { codexSessionInfo } from "../codex-session-info.js";
 import { fakeAppServer, settle } from "./fake-app-server.js";
@@ -60,8 +60,11 @@ describe("a Codex chat that runs", () => {
     const t = setup();
     const marked: unknown[] = [];
     t.h.deps.markLaunched = async (id, o) => void marked.push([id, o]);
-    await t.send("hello");
-    expect(marked).toEqual([["t1", { running: true }]]);
+    const turns: boolean[] = [];
+    t.h.deps.turnState = (_id, running) => void turns.push(running);
+    await t.running();
+    expect(marked).toEqual([["t1", { running: false }]]); // launched; no turn yet
+    expect(turns.at(-1)).toBe(true);
   });
 
   it.each([
@@ -69,7 +72,7 @@ describe("a Codex chat that runs", () => {
   ])("moves a task from %s to %s", async (from, to) => { // @covers FR-01.86
     const row = { taskId: "t1", state: from };
     const store = { get: () => row, patch: (_id: string, p: object) => void Object.assign(row, p), persist: async () => undefined };
-    await markTaskRunning(store as never, "t1");
+    await markTaskTurn(store as never, "t1", true);
     expect(row.state).toBe(to);
   });
 });

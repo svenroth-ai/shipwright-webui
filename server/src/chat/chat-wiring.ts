@@ -16,7 +16,7 @@ import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import type { SessionWatcher } from "../core/session-watcher.js";
 import { classifyAssistantTask } from "../external/assistant-start/assistant-task.js";
 import { saveThreadId } from "./chat-thread-id.js";
-import { markTaskLaunched, markTaskRunning } from "../external/launch/launch-mark.js";
+import { markTaskLaunched, markTaskTurn } from "../external/launch/launch-mark.js";
 import { checkFolderTrust } from "../external/assistant-start/folder-trust.js";
 import { createOperatorRouteGuard, sharedOperatorRouteAudit } from "../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
@@ -50,6 +50,7 @@ import { getSharedSwChangeReader } from "../core/sw-change-reader.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
 import { createSwSend, isSwChatId, swChatTask, swPastesDir, pasteRootOf } from "./chat-sw.js";
 import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
+import { noteCodexMode } from "./codex-mode.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
 
 export interface ChatWiringDeps {
@@ -78,6 +79,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
   const readSettings = async () => {
     const settings = await w.readSettings();
     noteTaskViewSetting(settings.taskView);
+    noteCodexMode(settings.codexIntegrationMode);
     remoteStore?.noteSetting(settings.chatRemoteControl === true); // every successful read; the store ignores them once a save happened (R-1)
     return settings;
   };
@@ -95,8 +97,9 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     markLaunched: async (id, o) => {
       if (isSwChatId(id)) return;
       await markTaskLaunched(w.store, id); // a persist failure rejects; the manager turns it into a warning notice
-      if (o?.running) await markTaskRunning(w.store, id);
+      if (o?.running !== undefined) await markTaskTurn(w.store, id, o.running);
     },
+    turnState: (id, running) => void markTaskTurn(w.store, id, running).catch((err) => console.warn(`[chat] task state not saved: ${String((err as Error).message ?? err)}`)),
     saveThreadId: (id, threadId) => saveThreadId(w.store, id, threadId),
     pty,
     sessionHeld: sessionHeldProbe(pty),
