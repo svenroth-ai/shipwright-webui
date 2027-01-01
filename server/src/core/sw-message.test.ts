@@ -48,11 +48,11 @@ describe("a call that was cut off", () => {
     expect(calls(spawn)).toEqual([withId, withId, withId]);
   });
 
-  it("is repeated under a far shorter limit than the first call", async () => {
+  it("is repeated under a shorter limit than the first call, longer than sw waits for its lock", async () => {
     const spawn = script(CUT, CUT, CUT);
     await failed(spawn);
-    expect(SW_MESSAGE_REPEAT_TIMEOUT_MS).toBe(30_000);
-    expect(spawn.mock.calls.map(([, , options]) => options.timeoutMs)).toEqual([1_000, 30_000, 30_000]);
+    expect(SW_MESSAGE_REPEAT_TIMEOUT_MS).toBe(75_000);
+    expect(spawn.mock.calls.map(([, , options]) => options.timeoutMs)).toEqual([1_000, 75_000, 75_000]);
   });
 
   it("is sent once without an identifier where the repeat says sw takes none", async () => {

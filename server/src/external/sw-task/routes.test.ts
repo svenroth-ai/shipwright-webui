@@ -10,8 +10,6 @@ import type { SwDocuments } from "../../core/sw-documents.js";
 import type { SwSnapshot } from "../../core/sw-status-reader.js";
 import { createSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
 import { createSwTaskRouter, parseSwTaskId } from "./routes.js";
-import { handleSwSend } from "../../chat/chat-sw.js";
-import { SwMessageUnknown } from "../../core/sw-message.js";
 
 const ID = "sw:p1:invented-change";
 const change = { id: "invented-change", intent: "Invented", next_step: "plan", reason: null, stop: null, open_decisions: null, delivery: null, unavailable: null };
@@ -293,22 +291,5 @@ describe("a change started a moment ago that could not be read", () => {
     const res = await page.request("/api/external/tasks/sw:p1:brand-new");
     expect([res.status, ((await res.json()) as { task: { swPending?: boolean } }).task.swPending]).toEqual([200, true]);
     rmSync(dataDir, { recursive: true, force: true });
-  });
-});
-
-describe("a message of unknown outcome and the chat of a 2.0 change", () => {
-  it("has its loop started by the read that lists it while no run works", async () => {
-    const messageId = "cd".repeat(16);
-    const woke: string[][] = [];
-    const session = { msgs: { accepted: new Set() }, add: () => undefined, addNotice: () => undefined };
-    await handleSwSend(ID, session as never, { type: "send", text: "go", clientId: "c-route" }, {
-      send: { send: async () => { throw new SwMessageUnknown("timed out.", messageId); }, wake: async (...args) => { woke.push(args); } },
-      imageOk: () => true,
-    });
-    const extra = { waiting_messages: [{ message_id: messageId }] };
-    await app(undefined, { active: true, extra }).request(`/api/external/tasks/${ID}/sw-chat`);
-    expect(woke).toEqual([]);
-    await app(undefined, { active: false, extra }).request(`/api/external/tasks/${ID}/sw-chat`);
-    expect(woke).toEqual([["p1", "invented-change"]]);
   });
 });

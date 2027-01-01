@@ -37,6 +37,19 @@ describe("a message to a change no run works on", () => {
     expect(spawn.mock.calls.filter(([c]) => c !== "git").every(([, args]) => args[2] === "status")).toBe(true);
   });
 
+  it("starts nothing for a message a turn already took, and starts for one that still waits", async () => {
+    const taken = woken({ waiting_messages: [] });
+    await taken.flow.wake(project, "one", ["ab".repeat(16)]);
+    expect(taken.startRun).not.toHaveBeenCalled();
+    const waits = woken({ waiting_messages: [{ message_id: "cd".repeat(16) }] });
+    await waits.flow.wake(project, "one", ["ab".repeat(16), "cd".repeat(16)]);
+    expect(waits.startRun).toHaveBeenCalledTimes(1);
+    // An older `sw` lists no waiting messages: it cannot be asked, so the loop starts as before.
+    const silent = woken({});
+    await silent.flow.wake(project, "one", ["ab".repeat(16)]);
+    expect(silent.startRun).toHaveBeenCalledTimes(1);
+  });
+
   it("starts nothing at a stop the message did not release", async () => {
     const { flow, startRun } = woken({ next_step: "stop" });
     await flow.wake(project, "one");

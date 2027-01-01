@@ -56,7 +56,7 @@ export function swChatTask(
 interface Sent { run: Promise<void>; done: boolean; item?: UserItem }
 /** Per change, outside the chat session, which may go and come back while `sw` works. */
 /** `start`: the loop still to be started, of a message whose outcome stayed unknown. */
-interface Waiting { itemId: string; session: ChatSession; start?: () => void }
+interface Waiting { itemId: string; session: ChatSession; start?: (messageIds: string[]) => void }
 interface Room { waiting: Map<string, Waiting>; sent: Map<string, Sent> }
 type UserItem = Extract<ChatItem, { kind: "user" }>;
 
@@ -91,13 +91,13 @@ export const messageText = (text: string, images: string[]): string =>
 export interface SwSend {
   /** Resolves with the message's identifier, null where `sw` names none. `key`: the identifier to give it under. */
   send(projectId: string, changeId: string, text: string, key?: string): Promise<string | null>;
-  /** Starts the change's loop where no run works on it. */
-  wake?(projectId: string, changeId: string): Promise<void>;
+  /** Starts the change's loop where no run works on it and, with `messageIds`, one of them still waits. */
+  wake?(projectId: string, changeId: string, messageIds?: string[]): Promise<void>;
 }
 
 /** The one way a change goes on (external/sw-start/continue-change.ts). */
 export interface SwFollow {
-  wake(project: { id: string; path: string }, changeId: string): Promise<void>;
+  wake(project: { id: string; path: string }, changeId: string, messageIds?: string[]): Promise<void>;
 }
 
 export function createSwSend(getProjectById: (id: string) => Project | undefined, send = sendSwMessage, follow?: SwFollow): SwSend {
@@ -112,7 +112,7 @@ export function createSwSend(getProjectById: (id: string) => Project | undefined
       return key ? send(folder, changeId, text, undefined, key) : send(folder, changeId, text);
     },
     ...(follow ? {
-      wake: async (projectId: string, changeId: string) => follow.wake(found(projectId), changeId),
+      wake: async (projectId: string, changeId: string, messageIds?: string[]) => follow.wake(found(projectId), changeId, messageIds),
     } : {}),
   };
 }
@@ -201,7 +201,7 @@ async function deliver(taskId: string, session: ChatSession, sent: Sent, clientI
   sent.item = { kind: "user", id, text: typed, ts: Date.now(), queued: messageId !== null && unknown === null, ...(names.length ? { images: names } : {}), ...(clientId ? { clientId } : {}) };
   if (clientId) session.msgs.accepted.add(clientId);
   // Not awaited: the message is given whether or not a loop starts.
-  const start = (): void => void sw.wake?.(projectId!, changeId!).catch((err: unknown) =>
+  const start = (messageIds?: string[]): void => void sw.wake?.(projectId!, changeId!, messageIds).catch((err: unknown) =>
     session.addNotice(`Your message is waiting: the run of this change could not be started. ${err instanceof Error ? err.message : String(err)}`, "warn"));
   if (messageId) {
     const { waiting } = roomOf(taskId);
@@ -210,21 +210,23 @@ async function deliver(taskId: string, session: ChatSession, sent: Sent, clientI
   }
   session.add(sent.item);
   if (unknown) session.addNotice(unknown, "warn");
-  else start();
+  else start(messageId ? [messageId] : undefined);
 }
 
 /** A status read: where it lists a message of unknown outcome and no run works on the change, its loop starts, once. */
 export function startSwLost(taskId: string, change: { run_active?: boolean | null; waiting_messages?: unknown }): void {
   const waiting = rooms.get(taskId)?.waiting;
   if (!waiting?.size || change.run_active !== false) return;
-  let start: (() => void) | undefined;
+  let start: Waiting["start"];
+  const listed: string[] = [];
   for (const { messageId } of swWaitingMessages(change.waiting_messages) ?? []) {
     const found = waiting.get(messageId);
     if (!found?.start) continue;
     start = found.start;
     delete found.start;
+    listed.push(messageId);
   }
-  start?.(); // one loop, however many it takes up
+  start?.(listed); // one loop, however many it takes up
 }
 
 /** What turn-output holds now: a waiting message whose identifier it names is delivered. */

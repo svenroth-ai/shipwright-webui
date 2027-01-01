@@ -209,7 +209,7 @@ describe("a message to a change no run works on", () => {
     const frame = { type: "send" as const, text: "go", clientId: "c-w" };
     await sendAs(manager, "sw:p:wake", frame);
     await sendAs(manager, "sw:p:wake", frame);
-    expect(wake.mock.calls).toEqual([["p", "wake"]]);
+    expect(wake.mock.calls).toEqual([["p", "wake", [named(1).messageId]]]);
   });
 
   it("starts nothing for a refused message or one of which nothing is known", async () => {
@@ -263,7 +263,22 @@ describe("the identifier given to sw, and a send whose outcome stayed unknown", 
     expect(wake).not.toHaveBeenCalled();
     startSwLost("sw:p:late", listed(false));
     startSwLost("sw:p:late", listed(false));
-    expect(wake.mock.calls).toEqual([["p", "late"]]);
+    expect(wake.mock.calls).toEqual([["p", "late", [messageId]]]);
+  });
+
+  it("starts one loop for two unknown messages listed by one status read", async () => {
+    const first = named(5).messageId;
+    const second = named(6).messageId;
+    const send = vi.fn(async (): Promise<string> => { throw new SwMessageUnknown("timed out.", first); })
+      .mockImplementationOnce(async () => { throw new SwMessageUnknown("timed out.", second); });
+    const wake = vi.fn(async () => undefined);
+    const built = chat("sw:p:two-lost");
+    built.h.deps.swSend = { send, wake };
+    await sendAs(built.manager, "sw:p:two-lost", { type: "send", text: "one", clientId: "c-1" });
+    await sendAs(built.manager, "sw:p:two-lost", { type: "send", text: "two", clientId: "c-2" });
+    startSwLost("sw:p:two-lost", { run_active: false, waiting_messages: [{ message_id: second }, { message_id: first }] });
+    startSwLost("sw:p:two-lost", { run_active: false, waiting_messages: [{ message_id: second }, { message_id: first }] });
+    expect(wake.mock.calls).toEqual([["p", "two-lost", [second, first]]]);
   });
 
   it("starts nothing for one a turn took before the status listed it", async () => {

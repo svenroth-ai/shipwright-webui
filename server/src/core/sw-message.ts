@@ -15,10 +15,11 @@ import { SW_MESSAGE_KEY } from "./sw-turns.js";
 /** How often a cut-off call is repeated, under the same identifier and with the same text. */
 export const SW_MESSAGE_RETRIES = 2;
 /*
- * A repeat only has to find the record of the cut-off call, or make it: far shorter than the first call, so the
- * composer is not held for three full timeouts. Cut off too, the message stays "not known", never recorded twice.
+ * A repeat only has to find the record of the cut-off call, or make it: shorter than the first call, so the composer is
+ * not held for three full timeouts, but longer than the 60 s `sw` itself waits for the change's lock. Cut off too, the
+ * message stays "not known", never recorded twice.
  */
-export const SW_MESSAGE_REPEAT_TIMEOUT_MS = 30_000;
+export const SW_MESSAGE_REPEAT_TIMEOUT_MS = 75_000;
 
 /** The same for the same chat message, so a resend after a server restart is not recorded a second time. */
 export const swMessageKey = (taskId: string, clientId: string): string =>

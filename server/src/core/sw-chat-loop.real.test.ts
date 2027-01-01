@@ -78,6 +78,9 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     turns.read(project, "fixture", false);
     await expect.poll(() => turns.read(project, "fixture", false).entries, { timeout: 30_000 })
       .toContainEqual(expect.objectContaining({ kind: "operator_message", messageId: id }));
+    // The turn took it: given again under its identifier, it starts no further loop.
+    await flow.wake({ id: "p", path: project }, "fixture", [id!]);
+    expect(readdirSync(runs)).toHaveLength(1);
     expect(existsSync(path.join(worktree, "sw.py"))).toBe(true);
   }, 180_000);
 
