@@ -1,3 +1,4 @@
+import { MenuSelect } from "../common/MenuSelect";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { controlCodexSession, wizardErrorText, type CodexObservation, type CodexSessionControlRequest, type ObservationSources } from "../../lib/assistantWizardApi";
@@ -17,10 +18,10 @@ export function CodexSessionRecovery({ id, sources, revision }: { id: string; so
       <h3 className="font-semibold">Recover a Codex session</h3>
       <label className="grid gap-2">
         <span>Saved session</span>
-        <select className="org-control w-full" value={selected} onChange={(event) => setSelected(event.target.value)}>
+        <MenuSelect aria-label="Saved session" className="org-control w-full" value={selected} onChange={nextValue => setSelected(nextValue)}>
           <option value="">Choose a session</option>
           {eligible.map((row) => <option value={row.threadId} key={row.threadId}>{sessionName(row)}</option>)}
-        </select>
+        </MenuSelect>
       </label>
       {session && <SessionControls key={session.threadId} id={id} thread={session.threadId} revision={revision} />}
     </div>

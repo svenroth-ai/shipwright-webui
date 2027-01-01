@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 import { useState } from "react";
 import { creatorDocuments, referenceChange, type AmendmentMode } from "../../../lib/skillCreatorApi";
 
@@ -47,11 +48,11 @@ export function ReferenceAmendment({ revision, canAppend, busy, setWriting, draf
     <summary>{canAppend ? "Update an external reference" : "Manage external references"}</summary>
     <div className="grid min-w-0 gap-3 py-2">
       {names && (names.length ? <label className="grid gap-1">Document
-        <select className="org-control w-full" value={name} disabled={busy || pending}
-          onChange={e => { setName(e.target.value); setError(false); setReview(undefined); }}>
+        <MenuSelect aria-label="Document" className="org-control w-full" value={name} disabled={busy || pending}
+          onChange={nextValue => { setName(nextValue); setError(false); setReview(undefined); }}>
           <option value="">Choose a document</option>
           {names.map(v => <option key={v} value={v}>{v}</option>)}
-        </select>
+        </MenuSelect>
       </label> : <p>No external documents are authorized yet.</p>)}
       {names && <details>
         <summary>Authorize one document</summary>

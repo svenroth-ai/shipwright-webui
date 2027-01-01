@@ -1,3 +1,4 @@
+import { changeMenuOrInput } from "../test/changeMenuOrInput";
 /*
  * AssistantPage.edit.test.tsx — the assistant page's Edit dialogs, the
  * direct stage switch and the control Fix (assistant-sessions WU 9B, AS-14,
@@ -41,7 +42,7 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
     expect(within(dialog).getByTestId("assistant-wizard-output")).toHaveValue("content plan");
     fireEvent.click(within(dialog).getByTestId("assistant-wizard-wake-event"));
     await waitFor(() => expect(within(dialog).getByTestId("assistant-wizard-event")).not.toBeDisabled());
-    fireEvent.change(within(dialog).getByTestId("assistant-wizard-event"), { target: { value: "task_done|" } });
+    changeMenuOrInput(within(dialog).getByTestId("assistant-wizard-event"), { target: { value: "task_done|" } });
     fireEvent.click(within(dialog).getByTestId("assistant-edit-save"));
     const conflict = await within(dialog).findByTestId("assistant-edit-conflict");
     expect(conflict).toHaveTextContent("412");
@@ -71,10 +72,10 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
     renderPage();
     fireEvent.click(await screen.findByTestId("assistant-edit-budget"));
     const dialog = await screen.findByTestId("assistant-edit-dialog-budget");
-    fireEvent.change(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value: "-1" } });
+    changeMenuOrInput(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value: "-1" } });
     expect(within(dialog).getByTestId("assistant-edit-save")).toBeDisabled();
     expect(within(dialog).getByTestId("assistant-edit-blocker")).toHaveTextContent("zero or greater");
-    fireEvent.change(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value } });
+    changeMenuOrInput(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value } });
     fireEvent.click(within(dialog).getByTestId("assistant-edit-save"));
     await waitFor(() => expect(screen.queryByTestId("assistant-edit-dialog-budget")).toBeNull());
     expect(posts(calls)[0].body).toEqual({ rev: 4, change: { usd } });
@@ -98,7 +99,7 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
     expect(await screen.findByRole("menuitemradio", {name: /Sonnet 4.6.*saved/})).toBeVisible();
     expect(screen.getByRole("menuitemradio", {name: "Sonnet 5.5"})).toBeVisible();
     fireEvent.keyDown(screen.getByRole("menu"), {key:"Escape"});
-    fireEvent.change(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value: "150" } });
+    changeMenuOrInput(within(dialog).getByTestId("assistant-wizard-budget"), { target: { value: "150" } });
     expect(within(dialog).getByTestId("assistant-edit-save")).toBeDisabled();
     fireEvent.click(model);
     fireEvent.click(await screen.findByRole("menuitemradio", {name:"Sonnet 5.5"}));
@@ -116,8 +117,9 @@ describe("AssistantPage — Edit dialogs (WU 9B, AS-14)", () => {
     fireEvent.click(await screen.findByTestId("assistant-edit-approved-by"));
     const dialog = await screen.findByTestId("assistant-edit-dialog-approver");
     const select = within(dialog).getByTestId("assistant-wizard-approver");
-    expect(within(select).getByText("Head of content, the assistant above it")).toBeTruthy();
-    fireEvent.change(select, { target: { value: "superior" } });
+    fireEvent.click(select);
+    expect(screen.getByRole("menuitemradio",{name:"Head of content, the assistant above it"})).toBeTruthy();
+    changeMenuOrInput(select, { target: { value: "superior" } });
     fireEvent.click(within(dialog).getByTestId("assistant-edit-save"));
     await waitFor(() => expect(posts(calls)).toHaveLength(1));
     expect(posts(calls)[0].body).toEqual({ rev: 4, change: { approver: "boss" } });

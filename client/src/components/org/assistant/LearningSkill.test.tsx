@@ -1,3 +1,4 @@
+import { changeMenuOrInput } from "../../../test/changeMenuOrInput";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -60,7 +61,7 @@ it("passes selected learning references to native chat and requires a separate a
   const message = await screen.findByLabelText("Message Claude");
   expect(opened).toEqual([{ revision: 0, source: ready.source }]);
   expect(screen.queryByRole("checkbox", { name: "Unconfirmed rule" })).toBeNull();
-  fireEvent.change(message, { target: { value: "Write a decision brief." } });
+  changeMenuOrInput(message, { target: { value: "Write a decision brief." } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   const save = await screen.findByRole("button", { name: "Save skill" });
@@ -118,9 +119,9 @@ it("keeps unresolved sources visible and sends a natural research request to Cla
   expect(await screen.findByText(/Your selection is unchanged/)).toBeVisible();
   expect(screen.getByRole("checkbox", { name: lesson })).toBeChecked();
   expect(screen.queryByRole("button", { name: "Exclude unresolved learnings" })).toBeNull();
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "existing" } });
+  changeMenuOrInput(screen.getByLabelText("Skill"), { target: { value: "existing" } });
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-  fireEvent.change(await screen.findByLabelText("Message Claude"), { target: { value: "Recherchiere aktuelle Richtlinien" } });
+  changeMenuOrInput(await screen.findByLabelText("Message Claude"), { target: { value: "Recherchiere aktuelle Richtlinien" } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() => expect(screen.getByLabelText("Message Claude")).toHaveValue(""));
@@ -223,9 +224,9 @@ it("explicitly attaches a named local reference without sending the unsent goal"
   }));
   const { cache, unmount } = mount(); await openCreator();
   const message = "Recherchiere aktuelle UX-Best-Practices und ergänze die Referenzdatei";
-  const field = await screen.findByLabelText("Message Claude"); fireEvent.change(field, { target: { value: message } });
+  const field = await screen.findByLabelText("Message Claude"); changeMenuOrInput(field, { target: { value: message } });
   fireEvent.click(screen.getByText("Attach a single reference file"));
-  fireEvent.change(screen.getByLabelText(/Reference file from a skill/), { target: { value: "briefs/references/style.md" } });
+  changeMenuOrInput(screen.getByLabelText(/Reference file from a skill/), { target: { value: "briefs/references/style.md" } });
   fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
   await waitFor(() => expect(field).toHaveValue(message + "\n\nUse the attached reference style.md (reference.json)."));
   expect(sent).toHaveLength(0); expect(staged).toEqual([{ action: "attach", revision: 0, workspaceId: workspace.id, reference: "briefs/references/style.md" }]);
@@ -291,7 +292,7 @@ it("resumes the saved assistant conversation directly and keeps an unsent messag
   const {cache,unmount}=mount();
   fireEvent.click(await screen.findByRole("button",{name:"Resume skill conversation"}));
   const field=await screen.findByLabelText("Message Claude");
-  fireEvent.change(field,{target:{value:"The project owner"}});
+  changeMenuOrInput(field,{target:{value:"The project owner"}});
   expect(await screen.findByText("Summarise decisions")).toBeVisible();
   expect(screen.queryByRole("button",{name:"Save skill"})).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Back"}));
@@ -382,7 +383,7 @@ it("includes only the explicitly selected global Claude skill and reference file
   const {cache,unmount}=mount();await openCreator();
   fireEvent.click(await screen.findByText("Use a Claude skill as a reference"));
   fireEvent.click(screen.getByRole("button",{name:"Browse Claude skills"}));
-  fireEvent.change(await screen.findByLabelText("Claude skill"),{target:{value:"WritingGuide"}});
+  changeMenuOrInput(await screen.findByLabelText("Claude skill"),{target:{value:"WritingGuide"}});
   fireEvent.click(screen.getByRole("checkbox",{name:"Style.md"}));
   fireEvent.click(screen.getByRole("button",{name:"Attach skill for next message"}));
   await waitFor(() => expect(screen.getByLabelText("Message Claude")).toHaveValue("Use the attached skill WritingGuide as a reference (library.json)."));
@@ -429,14 +430,14 @@ it("activates a fresh improvement whose selected name resolves to an absolute fo
   fireEvent.click(await screen.findByRole("button",{name:"Improve current skill"}));
   fireEvent.click(await screen.findByRole("button",{name:"Continue"}));
   const field=await screen.findByLabelText("Message Claude");
-  fireEvent.change(field,{target:{value:"Prepare an improved draft."}});
+  changeMenuOrInput(field,{target:{value:"Prepare an improved draft."}});
   await waitFor(()=>expect(screen.getByRole("button",{name:"Send"})).toBeEnabled());
   fireEvent.click(screen.getByRole("button",{name:"Send"}));
   let review=await screen.findByRole("button",{name:"Prepare skill"});
   await waitFor(()=>expect(review).toBeEnabled());fireEvent.click(review);
   const save=await screen.findByRole("button",{name:"Save skill"});fireEvent.click(save);
   expect(await screen.findByText(/This skill name is already in use/)).toBeVisible();
-  fireEvent.change(field,{target:{value:"Choose a different name and update the draft."}});
+  changeMenuOrInput(field,{target:{value:"Choose a different name and update the draft."}});
   await waitFor(()=>expect(screen.getByRole("button",{name:"Send"})).toBeEnabled());
   fireEvent.click(screen.getByRole("button",{name:"Send"}));
   await waitFor(()=>expect(screen.queryByText(/This skill name is already in use/)).toBeNull());
@@ -479,7 +480,7 @@ it("offers a safe editable repair request for a checked automatic step without s
   const fix=await screen.findByRole("button",{name:"Ask Claude to fix it"});
   expect(screen.getByText(/automatic checks could not be validated/)).toBeVisible();
   expect(screen.queryByText("unsafe-raw-message")).toBeNull();
-  fireEvent.change(field,{target:{value:"Keep the original examples."}});
+  changeMenuOrInput(field,{target:{value:"Keep the original examples."}});
   fireEvent.click(fix);
   await waitFor(()=>expect(field).toHaveValue("Keep the original examples.\n\nPlease correct the skill’s automatic checks. Give each step a unique name, use at most eight including retained steps, and use one pure JavaScript arrow function (input, config) => string per step. Every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review."));
   expect(fix).toBeDisabled();
@@ -553,7 +554,7 @@ it("keeps the submitted native client id when leaving before the acknowledgement
   const {cache,unmount}=mount();
   await openCreator();
   const field=await screen.findByLabelText("Message Claude");
-  fireEvent.change(field,{target:{value:"Keep this one accepted message."}});
+  changeMenuOrInput(field,{target:{value:"Keep this one accepted message."}});
   await waitFor(()=>expect(screen.getByRole("button",{name:"Send"})).toBeEnabled());
   fireEvent.click(screen.getByRole("button",{name:"Send"}));
   await waitFor(()=>expect(readCreatorUnsent(scope)).toMatchObject({text:"Keep this one accepted message.",clientId:sent[0],workspaceId:workspace.id,submitted:true}));

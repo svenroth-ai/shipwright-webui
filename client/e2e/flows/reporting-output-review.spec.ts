@@ -105,9 +105,15 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       const settings = page.getByTestId("assistant-settings");
       await settings.getByTestId("assistant-edit-reports-to").click();
       const editor = page.getByTestId("assistant-edit-dialog-reporting");
-      await expect(editor.getByLabel("Reports to")).toHaveValue("product");
-      await expect(editor.getByRole("option", { name: "Frontend assistant" })).toHaveCount(0);
-      await editor.getByLabel("Reports to").selectOption("");
+      await expect(editor.getByLabel("Reports to")).toHaveAttribute("data-value", "product");
+      const chooser = editor.getByLabel("Reports to");
+      if (touch) await chooser.tap();
+      else await chooser.press("Enter");
+      await expect(page.getByRole("menuitemradio", { name: "You", exact: true })).toBeVisible();
+      await expect(page.getByRole("menuitemradio", { name: "Frontend assistant" })).toHaveCount(0);
+      if (shots) await page.screenshot({ path: path.join(shots, String(width), "reporting-menu.png"), animations: "disabled" });
+      if (touch) await page.getByRole("menuitemradio", {name:"You",exact:true}).tap();
+      else await page.getByRole("menuitemradio", {name:"You",exact:true}).press("Enter");
       await expect(editor).toHaveCSS("background-color", "rgb(237, 234, 231)");
       await expectReadable(editor.getByText("Reports to", { exact: true }));
       await expectReadable(editor.getByRole("button", { name: "Save" }));

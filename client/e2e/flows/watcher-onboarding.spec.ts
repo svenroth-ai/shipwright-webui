@@ -1,3 +1,4 @@
+import { chooseMenu } from "../helpers/chooseMenu";
 import { expect, test } from "@playwright/test";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
@@ -185,7 +186,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       const access = page.getByTestId("watcher-access");
       const sources = page.getByTestId("watcher-sources");
       if (width === 390 || width === 1180) {
-        await access.getByLabel("Choose a registered project").selectOption(project);
+        await chooseMenu(access.getByLabel("Choose a registered project"), project);
       } else {
         await access.getByLabel("Add a folder by its full path").fill(project);
         await access.getByRole("button", { name: "Add folder" }).click();
@@ -234,19 +235,19 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await sources.getByRole("button", { name: "Load older sessions" }).click();
       await expect(sources.getByText("Older planning session", { exact: true })).toBeVisible();
       await expect(sources.getByRole("checkbox", { name: /Release checklist/ })).toBeChecked();
-      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("claude");
+      await chooseMenu(sources.getByRole("button", { name: "Filter by client" }), "claude");
       await search.fill(moved);
       await sources.getByRole("button", { name: "Find session by ID" }).click();
       const olderFallback = sources.getByRole("button", { name: "Check older sessions" });
       await expect(olderFallback).toBeVisible();
       await expect(sources.getByLabel("Allowed project", { exact: true })).toBeFocused();
       await expect(sources.getByLabel("Full session ID")).toHaveValue(moved);
-      await expect(sources.getByLabel("Client for exact lookup")).toHaveValue("claude");
+      await expect(sources.getByLabel("Client for exact lookup")).toHaveAttribute("data-value", "claude");
       await expect(sources.getByLabel("Allowed project", { exact: true })).toBeFocused();
-      await expect(sources.getByLabel("Allowed project", { exact: true })).toHaveValue("");
+      await expect(sources.getByLabel("Allowed project", { exact: true })).toHaveAttribute("data-value", "");
       await expect(sources.getByRole("button", { name: "Check this project" })).toBeDisabled();
       await shot("history-id-fallback");
-      await sources.getByLabel("Allowed project", { exact: true }).selectOption(project);
+      await chooseMenu(sources.getByLabel("Allowed project", { exact: true }), project);
       await sources.getByRole("button", { name: "Check this project" }).click();
       await expect(sources.getByText(/Title unavailable · 56789def/)).toBeVisible();
       await sources.getByRole("button", { name: "Add this session" }).click();
@@ -259,10 +260,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await older.getByText("Edit start and label", { exact: true }).click();
       await older.getByLabel("Session label (optional)").fill("Studio handover");
       const startFrom = older.getByLabel("Start observing", { exact: true });
-      await startFrom.selectOption("date");
+      await chooseMenu(startFrom, "date");
       await older.getByLabel(/Local date and time/).fill("2099-01-01T10:00");
       await expect(older.getByRole("button", { name: "Use for this session" })).toBeDisabled();
-      await startFrom.selectOption("all");
+      await chooseMenu(startFrom, "all");
       await older.getByRole("button", { name: "Use for this session" }).click();
       await expect(older.getByRole("paragraph").filter({ hasText: "All available history" })).toBeVisible();
       await older.scrollIntoViewIfNeeded();
@@ -274,20 +275,20 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
       await aliased.scrollIntoViewIfNeeded();
       await shot("aliased-session-row");
       await search.fill("");
-      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("all");
+      await chooseMenu(sources.getByRole("button", { name: "Filter by client" }), "all");
       await sources.getByText("Older sessions and start times", { exact: true }).click();
       await sources.getByRole("radio", { name: "Entire projects" }).click();
       await expect(sources.getByRole("radio", { name: "Entire projects", checked: true })).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await expect(sources.getByRole("radio", { name: "Sessions", checked: false })).toHaveCSS("color", "rgb(68, 64, 60)");
       await shot("projects-mode");
-      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("codex");
+      await chooseMenu(sources.getByRole("button", { name: "Filter by client" }), "codex");
       await sources.getByRole("checkbox", { name: /Studio project/ }).click();
       const sourceApproval = page.getByRole("dialog", { name: "Confirm source change" });
       await sourceApproval.getByRole("button", { name: "Cancel" }).click();
       await expect(sources.getByText("2 selected", { exact: true })).toBeVisible();
-      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("claude");
+      await chooseMenu(sources.getByRole("button", { name: "Filter by client" }), "claude");
       await expect(sourceApproval).toHaveCount(0);
-      await sources.getByRole("combobox", { name: "Filter by client" }).selectOption("codex");
+      await chooseMenu(sources.getByRole("button", { name: "Filter by client" }), "codex");
       await sources.getByRole("checkbox", { name: /Studio project/ }).click();
       await sourceApproval.getByRole("button", { name: "Allow entire project" }).click();
       await expect(sources.getByText("3 selected", { exact: true })).toBeVisible();

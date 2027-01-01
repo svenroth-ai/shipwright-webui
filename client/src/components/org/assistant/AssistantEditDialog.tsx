@@ -190,7 +190,7 @@ export function SettingsEditDialog({ group, view, onClose }: { group: SettingsGr
     case "wake-output":
       fields = (
         <>
-          <WakeFields answers={answers} set={set} options={options} currentCron={currentCron(base)} wrapSelectedLabels />
+          <WakeFields answers={answers} set={set} options={options} currentCron={currentCron(base)} />
           <AssistantFormGroup className="aw-fs" title="What it delivers">
             <OutputField answers={answers} set={set} />
           </AssistantFormGroup>

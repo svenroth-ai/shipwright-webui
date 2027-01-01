@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
@@ -95,13 +96,13 @@ export function ProcessRuns({
         {runs.length > 1 && (
           <label>
             Work
-            <select value={run.id} onChange={(e) => setSelected(e.target.value)}>
+            <MenuSelect aria-label="Choose work" className="org-control" value={run.id} onChange={nextValue => setSelected(nextValue)}>
               {[...runs].reverse().map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.brief}
                 </option>
               ))}
-            </select>
+            </MenuSelect>
           </label>
         )}
       </div>

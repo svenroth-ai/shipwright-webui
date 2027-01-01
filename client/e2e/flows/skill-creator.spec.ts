@@ -1,3 +1,4 @@
+import { chooseMenu } from "../helpers/chooseMenu";
 import { expect, test } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -187,7 +188,7 @@ for (const [width, height, touch] of sizes) {
       await openOverview();
       await page.locator("summary").filter({hasText:"Use a Claude skill as a reference"}).click();
       await page.getByRole("button",{name:"Browse Claude skills"}).click();
-      await page.getByLabel("Claude skill",{exact:true}).selectOption("WritingGuide");
+      await chooseMenu(page.getByLabel("Claude skill",{exact:true}), "WritingGuide");
       const reference = page.getByRole("checkbox",{name:"Style.md"});
       expect((await reference.boundingBox())!.width).toBeLessThanOrEqual(24);
       expect((await reference.locator("..").boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -386,7 +387,7 @@ for (const [width, height, touch] of sizes) {
       if (touch) await choice.tap();
       else { await choice.focus(); await page.keyboard.press("Space"); }
       await expect(choice).toBeChecked();
-      if (improving) await dialog.getByRole("combobox").selectOption("existing");
+      if (improving) await chooseMenu(dialog.getByLabel("Skill"), "existing");
       await page.screenshot({ path: info.outputPath("select-learnings.png"), animations: "disabled" });
       await dialog.getByRole("button", { name: "Continue" }).click();
       expect(submitted).toEqual([]);

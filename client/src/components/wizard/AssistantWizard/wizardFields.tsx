@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 /*
  * wizardFields — the fields of the new-assistant wizard's steps 4 and 5, as
  * pieces both the wizard (WU 9A) and the assistant page's Edit dialogs (WU
@@ -13,7 +14,6 @@ import { useAssistantModelCatalogue, useEffectiveAssistantModels } from "../../.
 import { useSettings } from "../../../hooks/useSettings";
 import { modelLabel } from "../../../lib/chatModelNames";
 import { MenuField } from "../../common/MenuField";
-import { WrappedSelect } from "../../common/WrappedSelect";
 import { SegmentedControl } from "../../common/SegmentedControl";
 
 import { checkReadFolder, wizardErrorText, type WakeOptionsView } from "../../../lib/assistantWizardApi";
@@ -33,34 +33,29 @@ export function WakeFields({
   set,
   options,
   currentCron,
-  wrapSelectedLabels,
 }: {
   answers: AssistantWizardAnswers;
   set: Set;
   options: UseQueryResult<WakeOptionsView>;
   /** An Edit's cron that is none of the presets: offered as "Keep the current schedule". */
   currentCron?: string | null;
-  wrapSelectedLabels?: boolean;
 }) {
   const selectedEvent = answers.wakeEvent ? eventKey(answers.wakeEvent.type, answers.wakeEvent.from) : "";
   const picked = answers.wakeEvent;
   const pickedOption = options.data?.options.find((o) => eventKey(o.type, o.from) === selectedEvent);
   const pickedListed = picked === null || pickedOption !== undefined;
-  const eventLabel = pickedOption ? `${pickedOption.label}${pickedOption.sourceStatus === "inactive" ? " (wakes on an inactive assistant)" : ""}` : picked?.label;
   const keepLabel = currentCron ? `Keep the current schedule (${currentCron})` : undefined;
   return (
     <AssistantFormGroup className="aw-fs" title="When it runs">
       <label className="aw-row">
         <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-schedule" checked={answers.wakeKind === "schedule"} onChange={() => set({ wakeKind: "schedule" })} />
         <span>On a schedule</span>
-        <WrappedSelect
-          wrap={wrapSelectedLabels ?? false}
-          selectedLabel={wrapSelectedLabels && answers.scheduleKey === CURRENT_SCHEDULE_KEY ? keepLabel : undefined}
+        <MenuSelect className="org-control"
           aria-label="Schedule"
           data-testid="assistant-wizard-schedule"
           disabled={answers.wakeKind !== "schedule"}
           value={answers.scheduleKey}
-          onChange={(e) => set({ scheduleKey: e.target.value })}
+          onChange={nextValue => set({ scheduleKey: nextValue })}
         >
           {currentCron ? <option value={CURRENT_SCHEDULE_KEY}>{keepLabel}</option> : null}
           {SCHEDULE_OPTIONS.map((s) => (
@@ -68,20 +63,18 @@ export function WakeFields({
               {s.label}
             </option>
           ))}
-        </WrappedSelect>
+        </MenuSelect>
       </label>
       <label className="aw-row">
         <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-event" checked={answers.wakeKind === "event"} onChange={() => set({ wakeKind: "event" })} />
         <span>When something happens</span>
-        <WrappedSelect
-          wrap={wrapSelectedLabels ?? false}
-          selectedLabel={wrapSelectedLabels ? eventLabel : undefined}
+        <MenuSelect className="org-control"
           aria-label="Event"
           data-testid="assistant-wizard-event"
           disabled={answers.wakeKind !== "event" || !options.data}
           value={selectedEvent}
-          onChange={(e) => {
-            const o = options.data?.options.find((x) => eventKey(x.type, x.from) === e.target.value);
+          onChange={nextValue => {
+            const o = options.data?.options.find((x) => eventKey(x.type, x.from) === nextValue);
             set({ wakeEvent: o ? { type: o.type, from: o.from, label: o.label } : null });
           }}
         >
@@ -94,7 +87,7 @@ export function WakeFields({
               {o.sourceStatus === "inactive" ? " (wakes on an inactive assistant)" : ""}
             </option>
           ))}
-        </WrappedSelect>
+        </MenuSelect>
       </label>
       {options.isPending ? (
         <p className="aw-pending" role="status" data-testid="assistant-wizard-wake-pending">
@@ -148,23 +141,20 @@ export function StageField({ answers, set }: { answers: AssistantWizardAnswers; 
 export function ApproverField({ answers, set, superiorName }: { answers: AssistantWizardAnswers; set: Set; superiorName?: string | null }) {
   const watches = answers.stage === "watches";
   const superiorLabel = superiorName ? `${superiorName}, the assistant above it` : "The assistant above it";
-  const wrappedValue = superiorName && answers.approver === "superior" ? superiorLabel : null;
   return (
     <label className="aw-row">
       <span className="aw-label">Approved by</span>
-      <WrappedSelect
-        wrap={Boolean(superiorName)}
-        selectedLabel={wrappedValue ?? undefined}
+      <MenuSelect className="org-control"
         aria-label="Approved by"
         data-testid="assistant-wizard-approver"
         disabled={watches}
         aria-disabled={watches}
         value={answers.approver}
-        onChange={(e) => set({ approver: e.target.value === "superior" ? "superior" : "you" })}
+        onChange={nextValue => set({ approver: nextValue === "superior" ? "superior" : "you" })}
       >
         <option value="you">You</option>
         {superiorName !== null ? <option value="superior">{superiorLabel}</option> : null}
-      </WrappedSelect>
+      </MenuSelect>
       <span className="aw-muted">never itself</span>
     </label>
   );
@@ -220,12 +210,12 @@ export function RootsFields({ answers, set, readOnly = false }: { answers: Assis
               protectedReadRoots: answers.protectedReadRoots.filter((root) => root !== folder) })} />)}
         </ul>
         {registered.length > 0 && <label className="org-field">Choose a registered project
-          <WrappedSelect className="org-control" value="" onChange={(event) => add(event.target.value)}>
+          <MenuSelect aria-label="Choose a registered project" className="org-control" value="" onChange={nextValue => add(nextValue)}>
             <option value="">Choose project</option>
             {registered.filter((project) => !folders.includes(project.path)).map((project) =>
               <option key={project.id} value={project.path}>{registered.some((other) => other.id !== project.id && other.name === project.name)
                 ? `${project.name} (${project.path})` : project.name}</option>)}
-          </WrappedSelect>
+          </MenuSelect>
         </label>}
         <label className="org-field" htmlFor="assistant-wizard-read-roots">Add a folder by its full path</label>
         <div className="org-actions">

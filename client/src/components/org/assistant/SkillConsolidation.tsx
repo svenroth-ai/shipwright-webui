@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { assistantKeys } from "../../../lib/assistantApi";
@@ -95,10 +96,10 @@ function ConsolidationDialog({ id, skill, close }: { id: string; skill: string; 
     sheetClassName="lw-task-form" className="lw-task-form skill-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(38rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl shadow-xl">
     <div className="skill-review min-h-0 content-start overflow-y-auto [overflow-wrap:anywhere]">
       <label className="grid gap-1">Who will use this guidance?
-        <select className="org-control w-full" value={scope} disabled={busy} onChange={(event) => {
-          setScope(event.target.value === "shared" ? "shared" : "personal");
+        <MenuSelect aria-label="Who will use this guidance?" className="org-control w-full" value={scope} disabled={busy} onChange={nextValue => {
+          setScope(nextValue === "shared" ? "shared" : "personal");
           setSelected([]); setReviewed(false); setUndo(false); setRetire(undefined); setVersionUndo(false); command.reset();
-        }}><option value="personal">Only this assistant</option><option value="shared">Assistants using this skill</option></select>
+        }}><option value="personal">Only this assistant</option><option value="shared">Assistants using this skill</option></MenuSelect>
       </label>
       {scope === "shared" && <p>Shared suggestions use the selected personal learnings for every listed assistant. The original skill stays as it was.</p>}
       {!view && !busy && <button className={secondary} type="button" onClick={() => read()}>Find confirmed learnings</button>}
@@ -123,11 +124,11 @@ function ConsolidationDialog({ id, skill, close }: { id: string; skill: string; 
       {view?.next && <button type="button" className={secondary} disabled={busy} onClick={() => read(view.next)}>More learnings</button>}
       {view && selected.length > 0 && command.variables?.action === "consolidation-status" && <>
         <label className="grid gap-1">How should this be used?
-          <select className="org-control w-full" value={delivery} disabled={busy}
-            onChange={(event) => setDelivery(event.target.value === "version" ? "version" : "managed")}>
+          <MenuSelect aria-label="How should this be used?" className="org-control w-full" value={delivery} disabled={busy}
+            onChange={nextValue => setDelivery(nextValue === "version" ? "version" : "managed")}>
             <option value="managed">Guidance in Leadwright sessions</option>
             <option value="version">Create and assign a reusable skill version</option>
-          </select>
+          </MenuSelect>
         </label>
         {delivery === "version" && <p>This prepares a separate skill file. The listed assistants switch only after you review and confirm. Copies outside Leadwright cannot be recalled.</p>}
         <p>{selected.length} selected. Claude prepares and reviews the suggestion using up to USD 1 of this assistant’s estimated budget.</p>

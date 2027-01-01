@@ -1,3 +1,4 @@
+import { chooseMenu } from "../helpers/chooseMenu";
 import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -78,7 +79,7 @@ test("reviews one pending learning, handles withdrawn evidence and shows indepen
   const edit = page.getByTestId("assistant-edit-dialog-budget");
   await edit.getByTestId("assistant-wizard-budget").fill("15");
   await expect(edit.getByTestId("assistant-edit-save")).toBeDisabled();
-  await edit.getByLabel("Claude model for capped starts").selectOption("claude-sonnet-5-5");
+  await chooseMenu(edit.getByLabel("Assistant model"), {label:"Sonnet 5.5"});
   await expect(edit.getByTestId("assistant-edit-save")).toBeEnabled();
   await edit.getByTestId("assistant-wizard-budget").fill("0");
   await expect(edit.getByTestId("assistant-edit-save")).toBeEnabled();
@@ -221,7 +222,7 @@ for (const width of [390, 820, 1180, 1440]) {
       const messages = page.getByTestId("assistant-communication");
       await scope.getByText("Manage observation access").click();
       const claude = scope.getByRole("group", { name: "Claude Code", exact: true });
-      await claude.getByLabel("Sessions to observe").selectOption("sessions");
+      await chooseMenu(claude.getByLabel("Sessions to observe"), "sessions");
       await expect(claude.getByRole("checkbox", { name: /Marketing · Claude Code.*Title unavailable.*56780001/ })).toBeVisible();
       await page.screenshot({ path: info.outputPath("claude-title-fallback-" + width + ".png"), animations: "disabled" });
       await claude.getByRole("searchbox").fill("no matches");
@@ -251,7 +252,7 @@ for (const width of [390, 820, 1180, 1440]) {
       await expect(claude.getByRole("checkbox", { name: /Marketing handover/ })).toBeChecked();
       await scope.getByRole("button", { name: "Show recent sessions" }).click();
       const codex = scope.getByRole("group", { name: "Codex", exact: true });
-      await codex.getByLabel("Sessions to observe").selectOption("sessions");
+      await chooseMenu(codex.getByLabel("Sessions to observe"), "sessions");
       const unnamed = codex.getByRole("checkbox", { name: /Marketing · Codex.*Dec 20.*Title unavailable.*56780002/ });
       await expect(unnamed).toBeVisible();
       await unnamed.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -259,7 +260,7 @@ for (const width of [390, 820, 1180, 1440]) {
       await codex.getByRole("checkbox", { name: /Technical handover/ }).check();
       await codex.getByLabel("Follow the work").check();
       await expect(codex.getByLabel("Learn from me")).toBeChecked();
-      await scope.getByLabel("Start for selected sessions").selectOption("all");
+      await chooseMenu(scope.getByLabel("Start for selected sessions"), "all");
       const saveScope = scope.getByText("Save observation access", { exact: true });
       await expect(saveScope).toBeDisabled();
       await scope.getByRole("button", { name: "Use for selected sessions" }).click();

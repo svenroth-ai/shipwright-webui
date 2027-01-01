@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { assistantChatId } from "../../../lib/assistantChatApi";
@@ -118,9 +119,9 @@ export function LearningSkillDialog({ id, lines, close, onActivated, resumeDraft
       {assistant.data?.status === "inactive" && <p>Resume this assistant before using its learning budget.</p>}
       {assistant.isSuccess && assistant.data.status === "active" && <div className="org-form">
           {assistant.data.skill && !assistant.data.bundledObserver && <label className="grid gap-1">Skill
-            <select className="org-control" disabled={busy} value={improvingCurrent ? "existing" : "new"} onChange={e => setImprove(e.target.value === "existing")}>
+            <MenuSelect aria-label="Skill" className="org-control" disabled={busy} value={improvingCurrent ? "existing" : "new"} onChange={nextValue => setImprove(nextValue === "existing")}>
               <option value="new">Create a new skill</option><option value="existing">Improve {assistant.data.skill}</option>
-            </select></label>}
+            </MenuSelect></label>}
           {assistant.data.watcherFocus && <p>Learning focus · {assistant.data.watcherFocus}</p>}
           <h3 className="font-semibold">{selection.length} of {lines.length} personal learnings selected</h3>
           {!lines.length && !improvingCurrent && <p role="status">This assistant has no confirmed personal learnings yet. Confirm learnings on its assistant page first.</p>}

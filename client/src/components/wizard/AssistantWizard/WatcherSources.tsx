@@ -1,3 +1,4 @@
+import { MenuSelect } from "../../common/MenuSelect";
 import { useState } from "react";
 import { useObservationCatalogue } from "../../../hooks/useObservationCatalogue";
 import { Folder, MessagesSquare, Search } from "lucide-react";
@@ -8,7 +9,6 @@ import { HistoryLookupFallback, ObservationHistoryFields, type HistoryLookup } f
 import { observationProjectLabels, sessionDate } from "../../org/ObservationSourceFields";
 import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { SegmentedControl } from "../../common/SegmentedControl";
-import { WrappedSelect } from "../../common/WrappedSelect";
 
 export const clients = ["claude", "codex"] as const;
 export const clientNames = { claude: "Claude Code", codex: "Codex" };
@@ -104,9 +104,9 @@ export function WatcherSources({ folders, value, set, historyReady = false, onHi
     <div className="watcher-search">
       <label className="watcher-search-field"><Search size={18} aria-hidden="true" /><input type="search" aria-label={mode === "sessions" ? "Search sessions" : "Search projects"}
         placeholder={mode === "sessions" ? "Search sessions" : "Search projects"} value={search} onChange={(event) => { setSearch(event.target.value); setLookup(undefined); setReplace(undefined); }} /></label>
-      <WrappedSelect className="org-control" aria-label="Filter by client" value={client} onChange={(event) => { setClient(event.target.value as Client | "all"); setReplace(undefined); }}>
+      <MenuSelect className="org-control" aria-label="Filter by client" value={client} onChange={nextValue => { setClient(nextValue as Client | "all"); setReplace(undefined); }}>
         <option value="all">All clients</option><option value="codex">Codex</option><option value="claude">Claude Code</option>
-      </WrappedSelect>
+      </MenuSelect>
     </div>
     {mode === "sessions" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(search.trim()) && lookup !== search.trim() &&
       <button type="button" className="btn-outline" onClick={() => { setLookup(search.trim()); setReplace(undefined); }}>Find session by ID</button>}
