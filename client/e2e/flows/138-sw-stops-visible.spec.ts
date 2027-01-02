@@ -10,7 +10,9 @@ import path from "node:path";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { makeTaskCwd, cleanupCwd } from "../helpers/task-fixture";
 
-const UNAVAILABLE = "Reviewer unavailable: the invented reviewer is off.";
+// The sentence as the core prints it (tools/sw_reviewer.py); the Inbox says it in its own words.
+const UNAVAILABLE = "Reviewer unavailable: the invented reviewer is off. After resolution, continue with sw loop no-reviewer.";
+const SAID = 'The step "Review cross" could not run.';
 
 const STUB = `import json, sys
 args = sys.argv[1:]
@@ -95,7 +97,7 @@ test.describe("Stopped Shipwright 2.0 changes", () => {
 
       await page.goto("/inbox");
       const row = (id: string) => page.getByTestId(`inbox-card-swq:${projectId}:stop:${id}`);
-      await expect(row("no-reviewer")).toContainText(UNAVAILABLE, { timeout: 30_000 });
+      await expect(row("no-reviewer")).toContainText(SAID, { timeout: 30_000 });
       await expect(row("held")).toContainText("Stopped by the operator");
       await expect(row("asks")).toContainText("Which way?");
       for (const id of ["running", "shipped"]) await expect(row(id)).toHaveCount(0);
@@ -104,6 +106,15 @@ test.describe("Stopped Shipwright 2.0 changes", () => {
         await expect(page.getByRole("link", { name: /^Inbox/ })).toContainText(String(total));
       }
       await page.screenshot({ path: info.outputPath(`inbox-${name}.png`) });
+      const noCommand = async () => {
+        await expect(page.locator("body")).not.toContainText("sw loop");
+        await expect(page.locator('[title*="sw loop"]')).toHaveCount(0);
+      };
+      await noCommand();
+      // The details of the row, where the whole text of an entry is shown.
+      await page.getByTestId(`inbox-row-title-swq:${projectId}:stop:no-reviewer`).click();
+      await expect(page.getByText("No decision is needed. Resume starts a run.")).toBeVisible();
+      await noCommand();
 
       await page.goto(`/tasks/sw:${projectId}:held`);
       await expect(page.getByTestId("cta-sw-resume")).toBeVisible({ timeout: 30_000 });

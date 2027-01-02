@@ -1,6 +1,6 @@
 /*
  * A 2.0 change whose run ended without a recorded stop, in the Inbox: Resume
- * sends no question back, as there is no recorded one to compare. Invented change only.
+ * says that no stop was shown. Invented change only.
  */
 import { fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -23,12 +23,12 @@ const ended = { type: "resume" as const, question: "Reviewer unavailable", run: 
 
 describe("a run that ended without a recorded stop, in the Inbox", () => {
   // @covers FR-01.04
-  it("is resumed from its row by the task page's route, without a question", async () => {
+  it("is resumed from its row by the task page's route, saying that no stop was shown", async () => {
     const { posts } = renderInbox(json(200, { changeId: "one" }), { action: ended });
     fireEvent.click(await rowButton());
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0][0]).toBe("/api/external/projects/p/sw-changes/one/continue");
-    expect(JSON.parse(String((posts()[0][1] as RequestInit).body))).toEqual({ type: "resume" });
+    expect(JSON.parse(String((posts()[0][1] as RequestInit).body))).toEqual({ noStop: true });
   });
 
   // @covers FR-01.04

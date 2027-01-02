@@ -38,6 +38,11 @@ export function swStopId(task: ExternalTask): string | undefined {
   return (task as ExternalTask & { swStopId?: string }).swStopId;
 }
 
+/** This card or page was drawn without a stop (`swNoStop`), which its "Resume" says. */
+export function swNoStop(task: ExternalTask): boolean {
+  return (task as ExternalTask & { swNoStop?: boolean }).swNoStop === true;
+}
+
 /** A run works on the change, so "Stop run" is offered (`swStop`, its card and task page). */
 export function swStoppable(task: ExternalTask): boolean {
   return (task as ExternalTask & { swStop?: boolean }).swStop === true;

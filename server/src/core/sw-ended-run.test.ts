@@ -2,7 +2,7 @@
  * A run of this server that ended without `sw` recording a stop: a reviewer that
  * could not run, or a run that broke down. Invented changes and logs only.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,7 +14,9 @@ import type { SwSnapshot } from "./sw-status-reader.js";
 
 const RUN = "2027-01-02T10-22-40-724Z";
 const ENDED = "2027-01-02T10:25:56.799Z";
-const REASON = "Reviewer unavailable: the invented reviewer is off.";
+/** As the core words it (tools/sw_reviewer.py). */
+const REASON = "Reviewer unavailable: the invented reviewer is off. After resolution, continue with sw loop broke-off.";
+const SAID = 'The step "Review cross" could not run.';
 const report = (step: string, reason: string) => JSON.stringify({ step, reason });
 /** What a loop prints when a review it announced cannot run. */
 const UNAVAILABLE = [report("plan", "Write it"), report("review-cross", "announced"), report("review-cross", REASON)];
@@ -51,18 +53,19 @@ const inbox = (...changes: object[]) =>
 
 describe("a 2.0 change whose run here ended without a recorded stop", () => {
   // @covers FR-01.04
-  it("is listed with the run's words and Resume", () => {
+  it("is listed with what could not run, in the WebUI's words, and Resume", () => {
     ran("broke-off");
     const rows = inbox(change("broke-off"));
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ refId: "broke-off", title: REASON, stop: "other", action: { type: "resume", question: REASON, run: RUN } });
-    expect(rows[0].text).toBe(`**Stopped:** ${REASON}\n\nNo decision is needed. Resume starts a run.`);
+    expect(rows[0]).toMatchObject({ refId: "broke-off", title: SAID, stop: "other", action: { type: "resume", question: SAID, run: RUN } });
+    expect(rows[0].text).toBe(`**Stopped:** ${SAID}\n\nNo decision is needed. Resume starts a run.`);
+    expect(JSON.stringify(rows)).not.toContain("sw loop");
   });
 
   // @covers FR-01.04
   it("is listed when the run broke down", () => {
     ran("broke-down", [report("stop", "The client did not start")], 1);
-    expect(inbox(change("broke-down")).map((r) => r.title)).toEqual(["The last run stopped: The client did not start"]);
+    expect(inbox(change("broke-down")).map((r) => r.title)).toEqual(['The run broke off at the step "Review cross" (exit code 1).']);
   });
 
   // @covers FR-01.04
@@ -109,5 +112,16 @@ describe("a recorded stop that only needs resuming", () => {
   it("is listed once no run works on it, and not while one does", () => {
     expect(inbox(resumeStop("held", { run_active: true }))).toEqual([]);
     expect(inbox(resumeStop("held")).map((r) => [r.refId, r.action?.type])).toEqual([["held", "resume"]]);
+  });
+});
+
+describe("a run that died without an exit record", () => {
+  // @covers FR-01.04
+  it("is listed as ended without a result", () => {
+    const folder = path.join(swRunFolder(dir, "sw", "died"), "2026-01-01T00-00-00-000Z");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, "output.log"), "");
+    utimesSync(path.join(folder, "output.log"), new Date("2026-01-01"), new Date("2026-01-01"));
+    expect(inbox(change("died")).map((r) => r.title)).toEqual(['The run ended without a result at the step "Review cross".']);
   });
 });

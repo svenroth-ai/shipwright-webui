@@ -54,11 +54,14 @@ export function swWhyNotResumable(change: SwChangeDetail): string | null {
 }
 
 /** What "Resume" and "Stop run" are offered for, on the task page and on the board card alike. */
-export function swOfferedActions(change: SwChangeDetail): { swResume: boolean; swStop: boolean; swStopId?: string } {
+export function swOfferedActions(change: SwChangeDetail): { swResume: boolean; swStop: boolean; swStopId?: string; swNoStop?: true } {
+  const resume = change.run_active === false && swWhyNotResumable(change) === null;
   return {
     // The stop this page or card is drawn from: "Resume" sends it back.
     ...(typeof change.stop_id === "string" ? { swStopId: change.stop_id } : {}),
-    swResume: change.run_active === false && swWhyNotResumable(change) === null,
+    swResume: resume,
+    // "Resume" drawn where no stop stands says so: a stop recorded since is not cleared unseen.
+    ...(resume && change.next_step !== "stop" ? { swNoStop: true as const } : {}),
     swStop: change.run_active === true && change.next_step !== "stop" && change.delivery?.status !== "delivered",
   };
 }

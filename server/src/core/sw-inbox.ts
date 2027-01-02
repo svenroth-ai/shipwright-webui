@@ -114,10 +114,10 @@ function stopEntry(projectId: string, changeId: string, card: Record<string, unk
 }
 
 /** The row of a change `sw` records no stop for, although the run that ended here left it waiting. */
-function endedEntry(projectId: string, changeId: string, { reason, run }: SwEndedRun): SwInboxEntry {
-  const body = blocks([`**Stopped:** ${reason}`, "No decision is needed. Resume starts a run."]);
-  const row = entry(projectId, `stop:${changeId}`, changeId, reason, body);
-  return { ...row, stop: "other", action: { type: "resume", question: reason, run } };
+function endedEntry(projectId: string, changeId: string, { said, run }: SwEndedRun): SwInboxEntry {
+  const body = blocks([`**Stopped:** ${said}`, "No decision is needed. Resume starts a run."]);
+  const row = entry(projectId, `stop:${changeId}`, changeId, said, body);
+  return { ...row, stop: "other", action: { type: "resume", question: said, run } };
 }
 
 /**

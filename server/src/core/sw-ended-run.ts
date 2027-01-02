@@ -10,6 +10,7 @@ import path from "node:path";
 import { swApprovalWait } from "./sw-approval.js";
 import type { SwChangeDetail } from "./sw-change-reader.js";
 import { swLastRunFailure, swNewestRun, swReportedLine, swRunOutcome, swRunTail } from "./sw-last-run.js";
+import { words } from "./sw-mission-steps.js";
 import { SW_RUN_EXIT } from "./sw-runner.js";
 
 /** `sw loop` hands back with this code: a review it cannot run itself is pending. */
@@ -18,8 +19,11 @@ const REVIEW_PENDING_EXIT = 3;
 const SLACK_MS = 1_000;
 
 export interface SwEndedRun {
-  /** Why it ended, in the words the run printed. */
-  reason: string;
+  /**
+   * What happened and at which step, in the WebUI's words: what the run printed can name a terminal command,
+   * which has no place beside "Resume". The change's own page shows it.
+   */
+  said: string;
   /** The run folder: another run that ends the same way is another entry. */
   run: string;
 }
@@ -38,16 +42,23 @@ function resumableByStatus(change: SwChangeDetail): boolean {
   return !change.question && !(change.confirmation?.question && !change.confirmation.answer);
 }
 
-/** The report `sw` ended with under the step it had announced and that is still next: the step could not run. */
-function pendingReport(folder: string, nextStep: string): string | null {
+/** The exit code of an ended run; undefined while it works or without a record. */
+function exitCode(folder: string): number | null | undefined {
   try {
-    const exit = JSON.parse(readFileSync(path.join(folder, SW_RUN_EXIT), "utf-8")) as { code?: unknown };
-    if (exit.code !== REVIEW_PENDING_EXIT) return null;
-    const reports = swRunTail(folder).split("\n").flatMap((line) => swReportedLine(line) ?? []);
-    const [announced, last] = [reports.at(-2), reports.at(-1)];
-    return last && last.step === nextStep && announced?.step === nextStep ? last.reason : null;
+    return (JSON.parse(readFileSync(path.join(folder, SW_RUN_EXIT), "utf-8")) as { code?: number | null }).code ?? null;
   } catch {
-    return null; // still running, or no log
+    return undefined;
+  }
+}
+
+/** Whether the run ended with a report under the step it had announced and that is still next: it could not run. */
+function couldNotRun(folder: string, nextStep: string): boolean {
+  if (exitCode(folder) !== REVIEW_PENDING_EXIT) return false;
+  try {
+    const reports = swRunTail(folder).split("\n").flatMap((line) => swReportedLine(line) ?? []);
+    return reports.at(-1)?.step === nextStep && reports.at(-2)?.step === nextStep;
+  } catch {
+    return false; // no log
   }
 }
 
@@ -56,11 +67,15 @@ export function swEndedRun(runs: string, change: SwChangeDetail): SwEndedRun | n
   if (!resumableByStatus(change)) return null;
   const run = swNewestRun(runs);
   if (!run) return null;
+  const folder = path.join(runs, run);
+  const step = `the step "${words(change.next_step!)}"`;
   const moved = [...(change.steps ?? []).map((s) => s.time), typeof change.last_activity === "string" ? change.last_activity : undefined];
-  const failed = swLastRunFailure(runs, moved);
-  if (failed) return { reason: failed, run };
+  if (swLastRunFailure(runs, moved)) {
+    const code = exitCode(folder);
+    if (code === undefined) return { said: `The run ended without a result at ${step}.`, run };
+    return { said: `The run broke off at ${step}${code === null ? "" : ` (exit code ${code})`}.`, run };
+  }
   const ended = swNewestRunEndedAt(runs);
   if (ended === null || moved.some((time) => Date.parse(time ?? "") > ended + SLACK_MS)) return null;
-  const reason = pendingReport(path.join(runs, run), change.next_step!);
-  return reason ? { reason, run } : null;
+  return couldNotRun(folder, change.next_step!) ? { said: `${step.charAt(0).toUpperCase()}${step.slice(1)} could not run.`, run } : null;
 }
