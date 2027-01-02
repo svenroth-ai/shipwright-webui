@@ -18,7 +18,7 @@ import { CHAT_LIMITS } from "./chat-limits.js";
 import { ChatProcess, realSpawn, type ChatChild, type ChatSpawnFn } from "./chat-process.js";
 import { ChatSession } from "./chat-session.js";
 import { clientCommand } from "./turn-client.js";
-import { modelWatch, NO_MODEL_CAPABILITIES, type ModelCapabilities } from "./turn-model-watch.js";
+import { modelWatch, type ModelCapabilities } from "./turn-model-watch.js";
 import { killRetryMsWithin, processEnder } from "./turn-process.js";
 import { outputs, plainText, stepDeadlineMs, turnEnv, usageOf } from "./turn-rules.js";
 import type { TurnOutcome, TurnOutput, TurnRequest } from "./turn-wire.js";
@@ -41,7 +41,7 @@ export interface TurnOptions {
   env?: NodeJS.ProcessEnv;
   addDirs?: string[]; // outside the working copy, readable by the step (the chat's pictures)
   /** What the core that reads the step's lines takes of the models that ran; absent: nothing. */
-  modelCapabilities?: Promise<ModelCapabilities>;
+  modelCapabilities?: Promise<ModelCapabilities | null>;
   /** What is known of it before that answer; absent or null: nothing, and the step waits for it. */
   knownModelCapabilities?: ModelCapabilities | null;
   /** A further model has run: every model so far; `line`: the core takes it at once (turn-model-watch.ts). */
@@ -81,7 +81,8 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   let unanswered = 0;
   let mayStillRun = false;
   const otherModel = modelWatch(options.modelCapabilities ? options.knownModelCapabilities ?? null : undefined, options.onModels);
-  void options.modelCapabilities?.then((core) => otherModel.answer(core), () => otherModel.answer(NO_MODEL_CAPABILITIES));
+  // A read that failed answers nothing: what the core takes stays as unknown, or as known, as it was.
+  void options.modelCapabilities?.then((core) => { if (core) otherModel.answer(core); }, () => undefined);
   const results: Record<string, unknown>[] = [];
   const declined: string[] = [];
   /** Inputs taken before the step had started; reported after it. */

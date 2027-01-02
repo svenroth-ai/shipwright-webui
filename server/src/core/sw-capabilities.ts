@@ -70,11 +70,17 @@ export async function swWorktreeCapabilities(
   spawn: CliChildSpawnFn = defaultCliChildSpawn,
   timeoutMs = SW_WORKTREE_STATUS_TIMEOUT_MS,
 ): Promise<(capability: SwCapability) => boolean> {
+  const read = await readWorktree(worktree, spawn, timeoutMs);
+  return read ? (capability) => lists(read.listed, capability) : () => false;
+}
+
+/** What the core in this working copy lists now; null where that could not be read. */
+async function readWorktree(worktree: string, spawn: CliChildSpawnFn, timeoutMs: number): Promise<{ listed: unknown } | null> {
   try {
     const started = Date.now(); // one bound for git and the status together
     const git = await spawn("git", ["rev-parse", "HEAD"], { cwd: worktree, timeoutMs, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
     const head = git.code === 0 && !git.spawnError ? git.stdout.trim() : "";
-    if (!head) return () => false;
+    if (!head) return null;
     let read = worktreeReads.get(worktree);
     if (read?.head !== head) {
       const left = Math.max(1, timeoutMs - (Date.now() - started));
@@ -86,18 +92,22 @@ export async function swWorktreeCapabilities(
     }
     const listed = await read.capabilities;
     lastListed.set(worktree, listed);
-    return (capability) => lists(listed, capability);
+    return { listed };
   } catch {
-    return () => false;
+    return null;
   }
 }
 
 /**
- * What the core of a step's working copy takes of the models that ran. A read that fails takes nothing back: what an
- * earlier one listed still stands.
+ * What the core of a step's working copy takes of the models that ran; null: unknown, because the read failed. A read
+ * that fails takes nothing back: a list in the outcome that an earlier one listed still stands.
  */
-export async function swStepModelCapabilities(worktree: string, spawn?: CliChildSpawnFn): Promise<{ outcomeModels: boolean; modelLines: boolean }> {
-  await swWorktreeCapabilities(worktree, spawn);
+export async function swStepModelCapabilities(
+  worktree: string,
+  spawn: CliChildSpawnFn = defaultCliChildSpawn,
+): Promise<{ outcomeModels: boolean; modelLines: boolean } | null> {
+  const read = await readWorktree(worktree, spawn, SW_WORKTREE_STATUS_TIMEOUT_MS);
+  if (!read && !swWorktreeKnows(worktree, "runner-outcome-models")) return null;
   return { outcomeModels: swWorktreeKnows(worktree, "runner-outcome-models"), modelLines: swWorktreeKnows(worktree, "runner-model-lines") };
 }
 

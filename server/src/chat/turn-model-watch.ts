@@ -58,17 +58,21 @@ export const NO_MODEL_CAPABILITIES: ModelCapabilities = { outcomeModels: false, 
 export interface ModelWatch {
   /** Feed it every line of one step, in order; a sentence back means the step fails with it. */
   (item: Line): string | null;
-  /** What the core takes, once that is read. A second model seen before then has already ended the step. */
+  /**
+   * What this step's read answered; replaces what was known before, and is not called where the read fails. A second
+   * model seen while nothing was known has already ended the step.
+   */
   answer(core: ModelCapabilities): void;
   /**
    * The reported model first, then the others in order of first appearance; undefined: the core takes no list.
-   * With a second model and no answer yet they are named: a core that takes no list ignores the field.
+   * With a second model and nothing known (no answer yet, or the read failed) they are named: a core that takes no
+   * list ignores the field.
    */
   models(): string[] | undefined;
 }
 
 /**
- * `core` null: not read yet. `onSecond` is told the models each time a further one ran, unless the core takes no
+ * `core` null: unknown. `onSecond` is told the models each time a further one ran, unless the core takes no
  * list; `line` says that the core also takes each at once.
  */
 export function modelWatch(core: ModelCapabilities | null = NO_MODEL_CAPABILITIES, onSecond?: (models: string[], line: boolean) => void): ModelWatch {

@@ -33,7 +33,7 @@ export interface TurnRouteDeps {
   manager: Pick<ChatManager, "runStep" | "stepModelOf">;
   options?: TurnOptions;
   /** What the core in this grant's working copy takes of a step's models (core/sw-capabilities.ts). */
-  modelCapabilities?(grant: SwTurnGrant): Promise<ModelCapabilities>;
+  modelCapabilities?(grant: SwTurnGrant): Promise<ModelCapabilities | null>;
   /** What is known of it without waiting; null: nothing yet. */
   knownModelCapabilities?(grant: SwTurnGrant): ModelCapabilities | null;
   /** Starts reading whether that core takes a step ended at once (core/sw-stop-now.ts); the answer never waits. */

@@ -65,6 +65,10 @@ describe("turn port wiring", () => {
       const { wireChat: fresh } = await import("./chat-wiring.js");
       wired(fresh, {}).manager.killAll();
       expect(deps?.knownModelCapabilities?.({ worktree: "/never-read" })).toBeNull();
+      const { swStepModelCapabilities } = await import("../core/sw-capabilities.js");
+      const status = JSON.stringify({ schema_version: 1, changes: [], capabilities: ["runner-model-lines", "runner-outcome-models"] });
+      await swStepModelCapabilities("/read-both", async (command) => ({ code: 0, stdout: command === "git" ? "a\n" : status, stderr: "" }));
+      expect(deps?.knownModelCapabilities?.({ worktree: "/read-both" })).toEqual({ outcomeModels: true, modelLines: true });
     } finally {
       vi.doUnmock("./turn-routes.js");
       vi.resetModules();

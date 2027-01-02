@@ -200,8 +200,15 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
       modelCapabilities: (grant) => swStepModelCapabilities(grant.worktree),
       knownModelCapabilities: (grant) => swKnownStepModelCapabilities(grant.worktree),
     });
+    // The outcome line of each step, as the runner program is sent it.
+    const replies: Promise<string>[] = [];
+    const recorded = async (...args: Parameters<typeof app.fetch>) => {
+      const res = await app.fetch(...args);
+      if (res.headers.get("x-sw-turn-id")) replies.push(res.clone().text());
+      return res;
+    };
     let server!: ReturnType<typeof serve>;
-    const port = await new Promise<number>((resolve) => { server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(info.port)); });
+    const port = await new Promise<number>((resolve) => { server = serve({ fetch: recorded, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(info.port)); });
     const setting = process.env.SHIPWRIGHT_SW_TURN_RUNNER;
     process.env.SHIPWRIGHT_SW_TURN_RUNNER = "1";
     swTurnGrants.configure(loopbackUrl("127.0.0.1", port));
@@ -213,7 +220,8 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
       await during(events);
       const { log } = await ended(1, swRunFolder(dataDir, "p", name));
       const models = (effect: string) => events().filter((event) => event.effect === effect).map((event) => event.model);
-      return { log, started: models("runner-started"), named: models("runner-outcome-model"), atOnce: models("runner-model") };
+      const outcomes = (await Promise.all(replies)).map((reply) => JSON.parse(reply.trim().split("\n").at(-1)!) as Record<string, unknown>);
+      return { log, outcomes, started: models("runner-started"), named: models("runner-outcome-model"), atOnce: models("runner-model") };
     } finally {
       if (setting === undefined) delete process.env.SHIPWRIGHT_SW_TURN_RUNNER;
       else process.env.SHIPWRIGHT_SW_TURN_RUNNER = setting;
@@ -248,7 +256,8 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
   }, 180_000);
 
   it("goes on with a second model, which the core records at once and in the outcome", async () => {
-    const { started, named, atOnce } = await switched("hosted");
+    const { started, named, atOnce, outcomes } = await switched("hosted");
+    expect(outcomes[0]).toMatchObject({ type: "outcome", ok: true, failure: null, models: ["sonnet", "opus"] });
     expect(started).toContain("sonnet");
     expect(atOnce).toContain("opus");
     expect(named.slice(0, 2)).toEqual(["sonnet", "opus"]);

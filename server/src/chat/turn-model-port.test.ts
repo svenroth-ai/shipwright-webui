@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { serve, type ServerType } from "@hono/node-server";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { swStepModelCapabilities } from "../core/sw-capabilities.js";
 import { loopbackUrl, SwTurnGrants } from "../core/sw-turn-grants.js";
 import { harness } from "./chat-test-deps.js";
 import { ChatManager } from "./chat-manager.js";
@@ -20,7 +21,7 @@ const CHAT = "sw:proj:c1";
 let server: ServerType | undefined;
 afterEach(() => { server?.close(); });
 
-async function port(defaultModel?: string, takes?: ModelCapabilities | Promise<ModelCapabilities>, known?: ModelCapabilities | null) {
+async function port(defaultModel?: string, takes?: ModelCapabilities | Promise<ModelCapabilities | null>, known?: ModelCapabilities | null) {
   const h = harness();
   h.state.cli = { ok: true, file: path.resolve("claude"), prefix: [], version: null };
   const settings = { model: defaultModel };
@@ -146,6 +147,16 @@ describe("a step of a core that takes every model at once and in the outcome", (
     expect(lines.filter((line) => line.type === "model")).toEqual([]);
     expect(lines.at(-1)).toMatchObject(failed("opus"));
     expect(lines.at(-1)!.models).toEqual(named);
+  });
+
+  // @covers FR-01.86
+  it("stops at a second model where the read of the core fails, and names both in the outcome", async () => {
+    const failing = swStepModelCapabilities("/wt/unreadable", async () => ({ code: 128, stdout: "", stderr: "" }));
+    const p = await port(undefined, failing);
+    await failing;
+    const { lines } = await step(p, "claude-sonnet-5-5", p.request, two);
+    expect(lines.filter((line) => line.type === "model")).toEqual([]);
+    expect(lines.at(-1)).toMatchObject({ ...failed("opus"), models: ["sonnet", "opus"] });
   });
 
   const unread = () => new Promise<ModelCapabilities>(() => undefined);

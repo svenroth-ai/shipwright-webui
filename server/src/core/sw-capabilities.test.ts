@@ -111,6 +111,20 @@ describe("a capability of the core in a change's working copy", () => {
   });
 
   // @covers FR-01.86
+  it("tells a failed read, which leaves it unknown, from an answer that lists less", async () => {
+    const state = { head: "a", output: "", code: 1 };
+    const spawn = core(state);
+    const worktree = copy();
+    expect(await swStepModelCapabilities(worktree, spawn)).toBeNull();
+    expect(await swStepModelCapabilities(copy(), async () => ({ code: 128, stdout: "", stderr: "" }))).toBeNull();
+    Object.assign(state, { output: status(), code: 0 });
+    expect(await swStepModelCapabilities(worktree, spawn)).toEqual({ outcomeModels: false, modelLines: false });
+    // An earlier answer without the list says nothing about a later HEAD that cannot be read.
+    Object.assign(state, { head: "b", output: "", code: 1 });
+    expect(await swStepModelCapabilities(worktree, spawn)).toBeNull();
+  });
+
+  // @covers FR-01.86
   it("gives git and the status one bound together", async () => {
     let now = 0;
     const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
