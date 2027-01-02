@@ -35,6 +35,13 @@ export function swChatLive(change: SwChangeDetail | null, env: NodeJS.ProcessEnv
   return swTurnRunnerOn(env) && change?.client === "claude" && Boolean(change.session_id) && Boolean(change.worktree);
 }
 
+/** An id of the change shape whose project is stored as 2.0, whether or not the change can be read just now. */
+export function isSwChatOf2Project(taskId: string, getProjectById: (id: string) => Project | undefined): boolean {
+  const match = ID.exec(taskId);
+  const project = match ? getProjectById(match[1]!) : undefined;
+  return Boolean(project && isSwProject(project));
+}
+
 /** What the chat engine knows a change as: its author's session in its working copy. Not a stored task. */
 export function swChatTask(
   taskId: string,
