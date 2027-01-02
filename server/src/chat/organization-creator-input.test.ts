@@ -14,7 +14,7 @@ it("retains the exact operator turn while keeping configured paths out of model 
   const root=fixture();const secretPath=path.join(root,"private-root-marker");
   writeAssistants(root,{marketing:makeAssistant("marketing",{name:"Marketing Lead",readRoots:[secretPath],writeRoots:[]})});
   const requested=path.join(root,"new-user-provided-root");const user=`Allow Marketing Lead to read ${requested}`;
-  const output=split(organizationCreatorInput(root,undefined,user,{contexts:[],models:[],pricedModels:[],sharedSkills:[]}));
+  const output=split(organizationCreatorInput(root,undefined,user,{contexts:[],models:[],pricedModels:[],sharedSkills:[],incomplete:false}));
   expect(output.user).toBe(user);
   expect(output.context).not.toContain(secretPath);
   expect(output.context).not.toContain(requested);

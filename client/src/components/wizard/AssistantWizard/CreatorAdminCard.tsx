@@ -5,6 +5,15 @@ import { useNavigate } from "react-router-dom";
 import { assistantChatId } from "../../../lib/assistantChatApi";
 import { decideCreatorAction, organizationCreatorEntry, skillCreatorEntry, type OrganizationAction } from "../../../lib/skillCreatorApi";
 
+function PlainChanges({before,after}:{before:string;after:string}){
+  const previous=before.split("\n"),next=after.split("\n");
+  const common=previous.filter(value=>next.includes(value));
+  const changedBefore=previous.filter(value=>!next.includes(value));
+  const changedAfter=next.filter(value=>!previous.includes(value));
+  const compact=common.length>0&&(changedBefore.length>0||changedAfter.length>0)&&new Set(previous).size===previous.length&&new Set(next).size===next.length;
+  const block=(label:string,values:string[])=> <div><strong>{label}</strong><p className="whitespace-pre-wrap">{values.join("\n")||"None"}</p></div>;
+  return <div className="creator-admin-diff">{block("Before",compact?changedBefore:previous)}<hr/>{block("After",compact?changedAfter:next)}{compact&&<>{block("Unchanged",common)}</>}</div>;
+}
 function Changes({presentation,before,after}:{presentation?:OrganizationPresentation;before:string;after:string}){
   if(presentation?.kind==="communication"){
     const {before:old,after:next,names}=presentation;
@@ -22,7 +31,7 @@ function Changes({presentation,before,after}:{presentation?:OrganizationPresenta
   }
   if(presentation?.kind==="document")return <div className="creator-admin-diff"><strong>Text to add</strong><p className="whitespace-pre-wrap">{presentation.addition}</p><details><summary>Before and after</summary><p className="whitespace-pre-wrap">{before||"Empty"}</p><hr/><p className="whitespace-pre-wrap">{after}</p></details></div>;
   if(presentation?.kind==="stage")return <p className="capitalize">{presentation.before} → {presentation.after}</p>;
-  return <div className="creator-admin-diff"><strong>Before</strong><p className="whitespace-pre-wrap">{before||"Empty"}</p><hr/><strong>After</strong><p className="whitespace-pre-wrap">{after||"Empty"}</p></div>;
+  return <PlainChanges before={before} after={after}/>;
 }
 function settingsPath(id:string,section:string):string{
   const base="/org/assistants/"+encodeURIComponent(id);

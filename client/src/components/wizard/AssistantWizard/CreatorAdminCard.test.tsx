@@ -37,6 +37,8 @@ it("renders complete readable before and after values for additional settings",(
   open({status:"pending",card:{id:"roots",target:"Marketing Lead",action:"Add file access",before:"Reads: own folder",after:`Reads: own folder\nAdded: ${target}`,consequence:"The assistant can read this folder."}});
   expect(screen.getByText("Before")).toBeVisible();
   expect(screen.getByText("After")).toBeVisible();
+  expect(screen.getByText("Unchanged")).toBeVisible();
+  expect(screen.getAllByText("Reads: own folder")).toHaveLength(1);
   expect(screen.getByText(/Long input folder requiring an explicit grant/)).toHaveClass("whitespace-pre-wrap");
   expect(screen.getByRole("button",{name:"Approve"})).toBeEnabled();
 });
