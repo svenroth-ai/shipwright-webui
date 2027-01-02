@@ -29,6 +29,7 @@ import { TagChipsInput } from "../../common/TagChipsInput";
 
 export interface LeadwrightFieldsProps {
   showLeadDomain: boolean;
+  assignmentHint?: boolean;
   showLeadPriority: boolean;
   showLeadComplexityHint: boolean;
   showLeadTags: boolean;
@@ -86,7 +87,6 @@ export function LeadwrightFieldsFragment(props: LeadwrightFieldsProps) {
             testIdPrefix="new-issue-domain-input"
             unavailable={domainVocabulary.isError}
           />
-          {assistant&&<p className="text-xs">For ordinary Claude tasks, saving to Backlog assigns this task to {assistant.name}. Launch starts the task directly.</p>}
         </FieldLabel>
       )}
       {showLeadPriority && (
@@ -106,6 +106,7 @@ export function LeadwrightFieldsFragment(props: LeadwrightFieldsProps) {
           </MenuSelect>
         </FieldLabel>
       )}
+      {showLeadDomain&&props.assignmentHint&&assistant&&<p className="col-span-2 m-0 text-xs">Save to Backlog to assign this task to {assistant.name}. Launch starts it directly.</p>}
       {showLeadComplexityHint && (
         <FieldLabel label="Complexity hint" hint="optional">
           <MenuSelect aria-label="Complexity hint"

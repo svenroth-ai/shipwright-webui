@@ -13,7 +13,7 @@ export function SavedSetupReminders({view}:{view:AssistantPageView}) {
   return <section className="grid gap-2 py-2" aria-label="Setup reminders">
     <h3>Setup reminders ({suggestions.length})</h3>
     <p className="org-meta">Suggestions you chose to keep. Open the relevant setting to make any change yourself.</p>
-    <ul className="grid divide-y m-0 p-0 list-none">{suggestions.map((item,index)=><li className="grid gap-2 py-2" key={`${item.target}-${index}`}><p className="m-0 break-words">{item.text}</p><div className="flex flex-wrap gap-2"><Link to={suggestionLinks[item.target]} state={state} className="btn-outline">{suggestionLabels[item.target]}</Link><button type="button" className="btn-outline" disabled={save.isPending} onClick={()=>save.mutate({group:"setup-suggestions",rev:view.rev,change:{setupSuggestions:suggestions.filter((_,i)=>i!==index)}})}>Dismiss reminder</button></div></li>)}</ul>
+    <ul className="grid divide-y divide-[var(--color-border)] m-0 p-0 list-none">{suggestions.map((item,index)=><li className="grid gap-2 py-2" key={`${item.target}-${index}`}><p className="m-0 break-words">{item.text}</p><div className="flex flex-wrap gap-2"><Link to={suggestionLinks[item.target]} state={state} className="btn-outline">{suggestionLabels[item.target]}</Link><button type="button" className="btn-outline" disabled={save.isPending} onClick={()=>save.mutate({group:"setup-suggestions",rev:view.rev,change:{setupSuggestions:suggestions.filter((_,i)=>i!==index)}})}>Dismiss reminder</button></div></li>)}</ul>
     {save.isError&&<p role="alert">{editErrorText(save.error)}</p>}
   </section>;
 }
