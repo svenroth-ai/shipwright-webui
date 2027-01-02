@@ -1,6 +1,6 @@
 import type { DecisionReceipt } from "../useDecisionActions";
 import { DocumentMarkdown } from "../../external/SmartViewer/DocumentMarkdown";
-import type { Recommendation, ReviewItem } from "../../../lib/learningReview";
+import { reviewTopicGroups, type Recommendation, type ReviewItem } from "../../../lib/learningReview";
 
 const labels = {accept:"Accept",edit:"Edit and accept",dismiss:"Dismiss",defer:"Discuss later"} as const;
 
@@ -14,8 +14,10 @@ export function ReviewSummary({items,recommendations,selected,receipts,busy,onSe
   return <div className="grid gap-3 min-w-0">
     <DocumentMarkdown isolatedSnapshot text={`**${items.length} ${items.length===1?"proposal":"proposals"} reviewed**\n\n${counts.map(count=>`- ${count}`).join("\n")}`}/>
     <p>Select the recommendations you want to apply. You can adjust the wording or dismissal reason before confirming.</p>
-    <ul className="m-0 list-none p-0 divide-y">
-      {recommendations.map(row=>{
+    {reviewTopicGroups(recommendations).map((group,index)=><section key={index} className="grid gap-1 min-w-0" aria-label={group.title}>
+      {group.title&&<h3 className="m-0 text-base font-semibold break-words">{group.title} <span className="org-meta font-normal">· {group.rows.length}</span></h3>}
+      <ul className="m-0 list-none p-0 divide-y">
+      {group.rows.map(row=>{
         const item=items.find(candidate=>candidate.id===row.id)!;
         const receipt=receipts[row.id];
         const editable=!busy&&!receipt;
@@ -28,6 +30,7 @@ export function ReviewSummary({items,recommendations,selected,receipts,busy,onSe
           {receipt&&<p role="status">{receipt.status.kind==="done"?receipt.learningRecovery==="pending"?"Accepted; learning recovery is pending.":"Accepted and recorded.":"Dismissed and recorded."}</p>}
         </li>;
       })}
-    </ul>
+      </ul>
+    </section>)}
   </div>;
 }

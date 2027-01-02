@@ -148,7 +148,7 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
       {kind:"wake_start_refused", ts:"2026-12-02T09:00:00Z", data:{reason:"folder_untrusted",taskId:"private-fixture-id"}},
       {kind:"item_executed",ts:"2026-12-02T08:00:00Z",summary:"Reviewed an output",data:{outcome:"done"}},
       {kind:"session_summary",ts:"2026-12-01T10:00:00Z",summary:"Prepared the draft."},
-      {kind:"unknown_event",ts:"2026-12-01T09:00:00Z",data:{outcome:"unchanged"}},
+      {kind:"constructor",ts:"2026-12-01T09:00:00Z",data:{reason:"__proto__",outcome:"unchanged"}},
       null,
     ].map(parsed=>({parsed,raw:JSON.stringify(parsed)}));
     audit.mockResolvedValue({entries,total:entries.length,nextCursor:null});
@@ -191,6 +191,36 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
     fireEvent.click(within(dialog).getByRole("button",{name:"Try again"}));
     expect(await within(dialog).findByText("No recorded activity yet.")).toBeVisible();
     expect(audit).toHaveBeenCalledTimes(2);
+  });
+
+  // @covers FR-01.71
+  it("shows an empty activity timeline for an assistant without an audit file",async()=>{
+    setup();
+    audit.mockRejectedValueOnce(new ApiError("not_found",404,{error:"not_found"}));
+    renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-open-activity"));
+    const dialog=await screen.findByTestId("assistant-activity-dialog");
+    expect(await within(dialog).findByText("No recorded activity yet.")).toBeVisible();
+    expect(within(dialog).queryByText("Activity could not be loaded.")).toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("loads older activity from the newest stable window and keeps the earlier records",async()=>{
+    setup();
+    const records=Array.from({length:51},(_,index)=>{
+      const parsed={kind:"session_summary",ts:new Date(Date.UTC(2026,11,1,0,index)).toISOString(),summary:`Report ${index}`};
+      return {parsed,raw:JSON.stringify(parsed)};
+    }).reverse();
+    audit.mockResolvedValueOnce({entries:records.slice(0,50),total:51,nextCursor:50})
+      .mockResolvedValueOnce({entries:records,total:51,nextCursor:null});
+    renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-open-activity"));
+    const dialog=await screen.findByTestId("assistant-activity-dialog");
+    expect(await within(dialog).findAllByTestId("assistant-history-event")).toHaveLength(50);
+    fireEvent.click(within(dialog).getByRole("button",{name:"Load more activity"}));
+    await waitFor(()=>expect(within(dialog).getAllByTestId("assistant-history-event")).toHaveLength(51));
+    expect(audit).toHaveBeenLastCalledWith("planner",{before:0,limit:100});
+    expect(within(dialog).queryByRole("button",{name:"Load more activity"})).toBeNull();
   });
 
   // @covers FR-01.71

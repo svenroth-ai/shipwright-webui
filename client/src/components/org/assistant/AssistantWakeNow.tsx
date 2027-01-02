@@ -21,7 +21,8 @@ const WORDS: Record<WakeTaskStatus, string> = {
 export function AssistantWakeNow({ id, history = false }: { id: string; history?: boolean }) {
   // The server lists wake tasks only on request (`?kind=wake`); a key of its own so the board's cache is never read as wake data.
   const tasks = useQuery({ queryKey: ["assistant-wake-tasks"], queryFn: listWakeTasks, refetchInterval: 5_000, retry: false });
-  if (!tasks.data) return history && tasks.isError ? <p role="alert">Current automatic work could not be checked. <button type="button" className="btn-outline" onClick={() => void tasks.refetch()}>Try again</button></p> : null;
+  if (history && tasks.isError) return <p role="alert">Current automatic work could not be checked. <button type="button" className="btn-outline" onClick={() => void tasks.refetch()}>Try again</button></p>;
+  if (!tasks.data) return null;
   const open = openWakeTasksOf(tasks.data, id, Date.now());
   if (open.length === 0) return null;
   return (

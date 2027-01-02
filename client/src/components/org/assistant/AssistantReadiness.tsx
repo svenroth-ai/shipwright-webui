@@ -1,5 +1,5 @@
 import type { SetupSuggestionTarget } from "../../../lib/setupSuggestions";
-import { SavedSetupReminders } from "./SetupReminders";
+import { SavedSetupReminders, type CurrentSetting } from "./SetupReminders";
 import { Activity, BookOpen, CircleCheck, Clock, Folder, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
@@ -38,9 +38,30 @@ export function AssistantReadiness({view,visible}:{view:AssistantPageView;visibl
     {icon:Folder,title:"Contexts",targets:["context"],description:chats.isError?"Contexts could not be checked":chats.isPending?"Checking contexts…":contexts?.length?`${contexts.length} assigned`:"None assigned · optional",to:"?tab=settings&setting=contexts",attention:chats.isError},
   ];
   if(!watcher)rows.push({icon:ShieldCheck,title:"Work and reviews",targets:["plan","reviews"],description:work.isError?"Current configuration could not be checked":work.isPending?"Checking process…":work.data?.planCurrent===false?"Process needs review":work.data?`${work.data.reviewRules.length} review rules · ${work.data.workPlan?.length??0} planned steps`:"Work and reviews unavailable",to:"?tab=process",attention:work.isError||work.data?.planCurrent===false});
-  const currentSettings:Partial<Record<SetupSuggestionTarget,string>>={};
-  for(const row of rows)for(const key of row.targets??[])currentSettings[key]=row.description;
-  if(watcher){currentSettings.plan="Work stays inactive while the assistant Watches.";currentSettings.reviews="Review activity applies when the assistant handles work.";}
+  // Classify only what the current structured settings prove. A reminder's
+  // free-form wording can be more specific than an existing setting, so keep
+  // it as an optional note instead of declaring it fulfilled or deleting it.
+  const configured: Partial<Record<SetupSuggestionTarget, boolean>> = {
+    context: chats.isSuccess && !!contexts?.length,
+    permissions: view.readRoots.length + view.writeRoots.length > 0,
+    observation: observation.isSuccess && !sourceProblems && !wakeProblem &&
+      [observation.data?.claude, observation.data?.codex].some(source => !!source && source.problem === null),
+    focus: !!(view.learningFocus?.objective || view.watcherFocus),
+    skill: !view.bundledObserver && overview.isSuccess && !!baseline,
+    stage: view.status === "active",
+    reviews: work.isSuccess && !!work.data?.reviewRules.length,
+    plan: work.isSuccess && work.data?.planCurrent !== false && !!work.data?.workPlan?.length,
+    schedule: view.schedules ? view.schedules.observation.length + view.schedules.work.length > 0 : !!(view.wake.schedule || view.wake.event),
+    budget: view.budgetUsd !== null && view.budgetUsd > 0,
+  };
+  const currentSettings: Partial<Record<SetupSuggestionTarget, CurrentSetting>> = {};
+  for (const row of rows) for (const key of row.targets ?? []) {
+    currentSettings[key] = { description: row.description, configured: !!configured[key] && !row.attention };
+  }
+  if (watcher) {
+    currentSettings.plan = { description:"Work stays inactive while the assistant Watches.", configured:false };
+    currentSettings.reviews = { description:"Review activity applies when the assistant handles work.", configured:false };
+  }
   const attention=rows.filter(row=>row.attention).length;
   return <Sheet title="Readiness" testId="assistant-readiness" bare studio>
     <SavedSetupReminders view={view} currentSettings={currentSettings}/>

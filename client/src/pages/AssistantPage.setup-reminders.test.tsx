@@ -21,3 +21,16 @@ describe("assistant setup reminders",()=>{
     expect(posts(calls)[0].body).toEqual({rev:4,change:{setupSuggestions:[remaining]}});
   });
 });
+
+it("keeps an assigned context reminder optional and tucked away without deleting it",async()=>{
+  setup(view({setupSuggestions:[{target:"context",text:"Assign the product context."}]}));
+  const calls=stubFetch({"POST /api/org/assistant-chats":{status:200,body:{conversations:[],contexts:[{contextId:"ctx",revision:1,name:"Product",brief:"Synthetic brief",assistantIds:["planner"],references:[]}]}}});
+  renderPage();
+  const section=await screen.findByRole("region",{name:"Setup reminders"});
+  const summary=await within(section).findByText("Notes for configured settings (1)");
+  expect(within(section).getByText("Assign the product context.")).not.toBeVisible();
+  fireEvent.click(summary);
+  expect(within(section).getByText("Assign the product context.")).toBeVisible();
+  expect(within(section).getByText("Current: 1 assigned")).toBeVisible();
+  expect(posts(calls)).toEqual([]);
+});

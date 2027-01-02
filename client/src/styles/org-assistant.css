@@ -494,3 +494,5 @@ html[data-width="compact"] .assistant-timeline-item { grid-template-columns:54px
 .assistant-readiness-details > .assistant-summary-row { width:100%; min-width:0; }
 .assistant-readiness-details > summary { cursor:pointer; }
 [data-testid="assistant-readiness"] .org-panel-h h2 { text-transform:none; letter-spacing:normal; }
+
+.assistant-configured-reminders > summary { cursor:pointer; padding-block:8px; }

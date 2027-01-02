@@ -1,5 +1,6 @@
 /* Approved and rejected outputs in the assistant's Activity history. The API supplies the newest 100. */
-import type { AssistantOutputView, AssistantPageView } from "../../../lib/assistantApi";
+import { useQueryClient } from "@tanstack/react-query";
+import { assistantKeys, type AssistantOutputView, type AssistantPageView } from "../../../lib/assistantApi";
 
 function dateText(at: string): string {
   const d = new Date(at);
@@ -24,9 +25,10 @@ function OutputRow({ output }: { output: AssistantOutputView }) {
 }
 
 export function AssistantFinished({ view }: { view: AssistantPageView }) {
+  const client = useQueryClient();
   return <section aria-label="Finished outputs" data-testid="assistant-finished">
     {view.finishedError !== null ? (
-      <p role="alert" data-testid="assistant-finished-error">Outputs could not be loaded. Close and reopen the assistant page to retry.</p>
+      <p role="alert" data-testid="assistant-finished-error">Outputs could not be loaded. <button type="button" className="btn-outline" onClick={() => void client.invalidateQueries({queryKey:assistantKeys.page(view.id)})}>Try again</button></p>
     ) : view.finishedTotal === 0 ? (
       <p className="org-muted" data-testid="assistant-finished-empty">Nothing finished yet.</p>
     ) : (

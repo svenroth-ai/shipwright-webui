@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import { AUDIT_KIND_LABELS } from "../../../lib/auditKindLabels";
+import { blockDigest } from "../../../lib/orgBlockDigest";
+import { ApiError } from "../../../lib/externalApi";
 import { fetchLeadAuditLog, type AuditLogEntry } from "../../../lib/orgApi";
 import { DEFAULT_WINDOW, MAX_WINDOW, mergeAuditTimelineEntries } from "../../../lib/auditTimelineMerge";
 import { SegmentedControl } from "../../common/SegmentedControl";
@@ -71,6 +73,10 @@ function asText(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value : undefined;
 }
 
+function ownLabel(labels: Record<string, string>, key: string): string | undefined {
+  return Object.hasOwn(labels, key) ? labels[key] : undefined;
+}
+
 function eventDescription(entry: AuditLogEntry) {
   const parsed = entry.parsed;
   const kind = asText(parsed?.kind) ?? "";
@@ -79,7 +85,7 @@ function eventDescription(entry: AuditLogEntry) {
   const reason = asText(data.reason) ?? asText(data.brake) ?? "";
   const stage = asText(data.stage) ?? "";
   const title = kind === "wake_session_started" && data.unconfirmed === true ? "Automatic start requested"
-    : EVENT_LABELS[kind] ?? AUDIT_KIND_LABELS[kind] ?? (parsed ? "Other recorded activity" : "Activity entry could not be read");
+    : ownLabel(EVENT_LABELS, kind) ?? ownLabel(AUDIT_KIND_LABELS, kind) ?? (parsed ? "Other recorded activity" : "Activity entry could not be read");
   // Free-form audit summaries often contain technical identifiers. Keep the original
   // under Details and surface only recorded operator-facing facts here.
   const report = kind === "session_summary" ? asText(data.sentence) ?? asText(parsed?.summary)?.replace(/^Session: /, "") : undefined;
@@ -88,7 +94,7 @@ function eventDescription(entry: AuditLogEntry) {
   const wakeCauses = kind === "wake_session_started" && Array.isArray(data.reasons)
     ? [...new Set(data.reasons.flatMap(value => typeof value === "string" && Object.hasOwn(WAKE_CAUSES,value) ? [WAKE_CAUSES[value]] : []))].join("; ")
     : "";
-  const cause = REASON_LABELS[reason] ?? REASON_LABELS[stage] ?? (wakeCauses || undefined);
+  const cause = ownLabel(REASON_LABELS, reason) ?? ownLabel(REASON_LABELS, stage) ?? (wakeCauses || undefined);
   let next: string | undefined;
   if (kind === "wake_start_refused" || kind === "task_start_unavailable" || kind === "task_start_unconfirmed") {
     next = reason === "observer_inbox_full" ? "Review a pending learning in Inbox." : "Check the current settings or task before trying again.";
@@ -115,7 +121,15 @@ function Timeline({ id }: { id: string }) {
   const [limit, setLimit] = useState(DEFAULT_WINDOW);
   const query = useQuery({
     queryKey: ["org", "audit-timeline", id, limit],
-    queryFn: () => fetchLeadAuditLog(id, { before: 0, limit }),
+    queryFn: async () => {
+      try { return await fetchLeadAuditLog(id, { before: 0, limit }); }
+      catch (error) {
+        // The per-assistant audit endpoint returns exactly not_found when
+        // its file hasn't been created. Other failures remain explicit.
+        if (error instanceof ApiError && error.status === 404 && error.code === "not_found") return { entries:[], total:0, nextCursor:null };
+        throw error;
+      }
+    },
     retry: false,
     placeholderData: previous => previous,
   });
@@ -130,13 +144,13 @@ function Timeline({ id }: { id: string }) {
   return <div className="assistant-activity-timeline">
     <AssistantWakeNow id={id} history />
     {query.isPending && <p role="status" className="org-muted">Loading activity…</p>}
-    {query.isError && <p role="alert">Activity could not be loaded. <button type="button" className="btn-outline" onClick={() => void query.refetch()}>Try again</button></p>}
+    {query.isError && <p role="alert">Activity could not be loaded. {rows.length > 0 && "Showing the last loaded entries. "}<button type="button" className="btn-outline" onClick={() => void query.refetch()}>Try again</button></p>}
     {!query.isPending && !query.isError && rows.length === 0 && <p className="org-muted">No recorded activity yet.</p>}
     {[...grouped].map(([day, entries]) => <section key={day} className="assistant-activity-day" aria-label={day}>
       <h3>{day}</h3>
       {entries.map(row => {
         const event = eventDescription(row.entry);
-        return <article key={row.index} className="assistant-timeline-item" data-testid="assistant-history-event">
+        return <article key={`${row.index}:${blockDigest(row.entry.raw)}`} className="assistant-timeline-item" data-testid="assistant-history-event">
           <time dateTime={row.tsMs === null ? undefined : new Date(row.tsMs).toISOString()}>{row.tsMs === null ? "Unknown time" : new Date(row.tsMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
           <div>
             <h4>{event.title}</h4>
