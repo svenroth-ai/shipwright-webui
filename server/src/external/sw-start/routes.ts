@@ -19,8 +19,8 @@ import { hasSwEntry } from "../../core/shipwright-version.js";
 import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
 import { getSharedSwBoardStore, readSwBoardFields, swBoardFieldsRefusal, type SwBoardStore } from "../../core/sw-board-store.js";
 import { sharedSwFindingLinks, SW_FINDING_ID_RE, type SwFindingLinks } from "../../core/sw-finding-links.js";
-import { sharedSwStopRequests, stopSwRun } from "../../core/sw-stop.js";
-import { swRunFolder, swNewestRun } from "../../core/sw-last-run.js";
+import { sharedSwStopRequests } from "../../core/sw-stop.js";
+import { swRunFolder } from "../../core/sw-last-run.js";
 import { isSwDraft } from "../../core/sw-draft.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { parseSwStartRequest, startSwChange, swChangeId, swStartPreview, SwRunFailed, SwStartUnknown } from "../../core/sw-start.js";
@@ -50,7 +50,7 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
   const app = new Hono();
   const running = deps.busy ?? swBusy;
   const stops = deps.stops ?? sharedSwStopRequests;
-  const { readChange, show, readAgain, continueChange, refusedNow, continueLater, forgetFailure } = createSwContinue(deps);
+  const { readChange, show, readAgain, continueChange, refusedNow, continueLater, forgetFailure, requestStop } = createSwContinue(deps);
   const guard: MiddlewareHandler = async (c, next) =>
     deps.operatorGuard ? deps.operatorGuard(c, next) : c.json({ error: "operator_route_unavailable" }, 503);
 
@@ -210,22 +210,8 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     if (running.has(key)) return c.json({ error: "This change is already being continued or stopped." }, 409);
     running.add(key);
     try {
-      const runs = swRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, changeId);
-      const newestRun = swNewestRun(runs);
-      let answer;
-      try {
-        answer = await stopSwRun(project.path, await readChange(project.path, changeId), deps.spawn);
-      } catch (err) {
-        // Also after a refusal: the card that offered the stop was older than this.
-        await readAgain(project.path, changeId);
-        return c.json({ error: swReasonOf(err) }, 409);
-      }
-      if (answer.requested) {
-        answer.message ??= "The stop takes effect after the current step.";
-        stops.remember(project.path, changeId, answer.message, newestRun);
-      }
-      await readAgain(project.path, changeId);
-      return c.json({ message: answer.message });
+      const done = await requestStop(project, changeId);
+      return done.error ? c.json({ error: done.error }, 409) : c.json({ message: done.message });
     } finally {
       running.delete(key);
     }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { meta, resetPane, sends, sent, sock, up } from "./chatPaneWaiting.harness";
 import { ChatPane } from "./ChatPane";
-import { SwMessagesContext, SwWaitingContext } from "./swChat";
+import { SwMessagesContext, SwStopContext, SwWaitingContext } from "./swChat";
 import type React from "react";
 
 vi.mock("./useChatSocket", () => ({ useChatSocket: () => sock.current }));
@@ -20,12 +20,15 @@ afterEach(() => vi.useRealTimers());
 
 // The frame around the live chat (SwChatPane) reads nothing here: the pane under it is what is tested.
 vi.mock("./SwChatPane", () => ({ SwChatPane: ({ live }: { live: (work: null) => React.ReactNode }) => (
-  <SwMessagesContext.Provider value={[{ number: 1, messageId: "a", text: "from turn output" }]}>
-    <SwWaitingContext.Provider value={waiting}>{live(null)}</SwWaitingContext.Provider>
-  </SwMessagesContext.Provider>
+  <SwStopContext.Provider value={stopStep.value}>
+    <SwMessagesContext.Provider value={[{ number: 1, messageId: "a", text: "from turn output" }]}>
+      <SwWaitingContext.Provider value={waiting}>{live(null)}</SwWaitingContext.Provider>
+    </SwMessagesContext.Provider>
+  </SwStopContext.Provider>
 ) }));
 const waiting = vi.hoisted(() => ({ list: undefined as { messageId: string; text?: string }[] | undefined, at: undefined as number | undefined }));
-afterEach(() => { waiting.list = undefined; });
+const stopStep = vi.hoisted(() => ({ value: undefined as "now" | undefined }));
+afterEach(() => { waiting.list = undefined; stopStep.value = undefined; });
 
 const pane = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -64,6 +67,16 @@ describe("the chat pane of a 2.0 change", () => {
     expect(screen.getByTestId("chat-chip-model")).toHaveTextContent("Opus 4.1");
     expect(screen.getByTestId("chat-chip-mode-fixed")).toHaveTextContent("Unattended step");
     expect(screen.queryByTestId("chat-chip-mode")).not.toBeInTheDocument();
+  });
+
+  // @covers FR-01.86
+  it("stops the running step from the composer where the frame says it can", () => {
+    stopStep.value = "now";
+    up([], meta("running"));
+    pane();
+    expect(screen.getByTestId("chat-stop")).toHaveAttribute("aria-label", "Stop this step now");
+    fireEvent.click(screen.getByTestId("chat-stop"));
+    expect(sent).toContainEqual({ type: "stop" });
   });
 
   // An earlier step named a session: no process of it holds the model, so "Default" stays selectable too.

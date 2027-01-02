@@ -159,7 +159,8 @@ export class ChatManager {
         .finally(() => { e.holds!--; this.dropIfIdle(e); });
     }
     // Unattended: nobody approves, changes mode or model, or writes into a running step through a page.
-    if (e.step && frame.type === "stop" && this.deps.swSend && isSwChatId(taskId)) return new ChatRefusal("sw_refused", SW_STOP_RUN);
+    if (e.step && frame.type === "stop" && this.deps.swSend && isSwChatId(taskId))
+      return this.deps.swStop ? this.deps.swStop(taskId, e.step) : new ChatRefusal("sw_refused", SW_STOP_RUN);
     if (e.step) return new ChatRefusal("turn_running", "A Shipwright step runs unattended here; nothing can be approved or changed until it ends.");
     if (isConversationKey(taskId)) {
       if (frame.type !== "permission" && frame.type !== "answer" && frame.type !== "plan") return handleManagedFrame(this.managed, e, frame);

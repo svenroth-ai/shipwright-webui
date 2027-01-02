@@ -45,11 +45,12 @@ import { createChatRoutes } from "./routes.js";
 import { swPython } from "../core/sw-python.js";
 import { loopbackUrl, swTurnGrants, swTurnRunnerOn } from "../core/sw-turn-grants.js";
 import { createSwTurnRoutes } from "./turn-routes.js";
-import { swStepModelCapabilities } from "../core/sw-capabilities.js";
+import { swStepModelCapabilities, swWorktreeCapabilities } from "../core/sw-capabilities.js";
 import { isSwDraft } from "../core/sw-draft.js";
 import { getSharedSwChangeReader } from "../core/sw-change-reader.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
 import { createSwSend, isSwChatId, swChatTask, swPastesDir, pasteRootOf } from "./chat-sw.js";
+import { createSwChatStop } from "./chat-sw-stop.js";
 import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
 
@@ -86,9 +87,11 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
   const pty: ChatDeps["pty"] = { has: (id) => w.ptyManager.get(id) !== undefined, stoppingSince: (id) => w.ptyManager.stoppingSince(id), preflight: (id) => w.ptyManager.preflight(id) };
   const projectById = (id: string) => w.projectManager.getAll().find((pr) => pr.id === id);
   const swTask = (id: string) => swChatTask(id, projectById, getSharedSwChangeReader(), env);
+  const swFlow = createSwContinue({});
   const deps: ChatDeps = {
     getTask: (id) => (isSwChatId(id) ? swTask(id) : w.store.get(id)),
-    swSend: createSwSend(projectById, undefined, createSwContinue({})),
+    swSend: createSwSend(projectById, undefined, swFlow),
+    swStop: createSwChatStop({ getProjectById: projectById, flow: swFlow }),
     swPastesDir: (id) => swPastesDir(id, projectById),
     isSwDraft: (task) => isSwDraft(task, w.projectManager.getAll().find((pr) => pr.id === task.projectId)),
     refreshTask: (id) => (isSwChatId(id) ? Promise.resolve(swTask(id)) : w.store.refreshRowFromDisk(id)), // like the launch route: a claim written by the daemon must be seen
@@ -163,7 +166,8 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
   // The turn port of Shipwright 2.0 loops: not there at all with SHIPWRIGHT_SW_TURN_RUNNER=0.
   if (swTurnRunnerOn(env)) {
     const modelCapabilities = (grant: { worktree: string }) => swStepModelCapabilities(grant.worktree);
-    w.app.route("/", createSwTurnRoutes({ grants: swTurnGrants, manager, options: { env }, modelCapabilities }));
+    const canStopNow = async (grant: { worktree: string }) => (await swWorktreeCapabilities(grant.worktree))("runner-stop-now");
+    w.app.route("/", createSwTurnRoutes({ grants: swTurnGrants, manager, options: { env }, modelCapabilities, canStopNow }));
     swTurnGrants.configure(loopbackUrl(w.honoHost, w.config.port));
   }
   const creatorContentTask = (id: string) => {

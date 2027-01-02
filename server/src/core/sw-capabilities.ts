@@ -1,7 +1,7 @@
 /*
  * sw-capabilities.ts — what a Shipwright 2.0 core can do, by the identifiers of `capabilities` in its status
  * (`sw status --json`). An identifier, never a sentence. The core asked is the one that will act:
- * `start-fix` the project's (`sw start` runs there), the two `runner-…` ones the one in the change's working copy
+ * `start-fix` the project's (`sw start` runs there), the `runner-…` ones the one in the change's working copy
  * (its `sw loop` reads the runner's lines).
  */
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
@@ -10,7 +10,7 @@ import {
   type SwStatusFreshness, type SwStatusPeek, type SwStatusRefresher,
 } from "./sw-status-reader.js";
 
-export type SwCapability = "start-fix" | "runner-outcome-models" | "runner-model-lines";
+export type SwCapability = "start-fix" | "runner-outcome-models" | "runner-model-lines" | "runner-stop-now";
 
 export type SwCapabilitySource = SwStatusPeek & SwStatusFreshness & SwStatusRefresher;
 

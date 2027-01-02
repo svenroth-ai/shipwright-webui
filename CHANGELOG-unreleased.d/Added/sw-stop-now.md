@@ -1,0 +1,1 @@
+- Shipwright 2.0: Stop in the chat of a change ends the running step at once, and Resume goes on with that step in the same session with its uncommitted work. Needs a Shipwright 2.0 that reports the `runner-stop-now` capability; without it Stop behaves as before. The sync step is finished first.

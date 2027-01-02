@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
+import { sharedSwRunningTurns, type SwRunningTurns } from "../core/sw-stop-now.js";
 import { sameFolder, type SwTurnGrant, type SwTurnGrants } from "../core/sw-turn-grants.js";
 import type { ChatManager } from "./chat-manager.js";
 import { ChatRefusal } from "./chat-types.js";
@@ -33,6 +34,9 @@ export interface TurnRouteDeps {
   options?: TurnOptions;
   /** What the core in this grant's working copy takes of a step's models (core/sw-capabilities.ts). */
   modelCapabilities?(grant: SwTurnGrant): Promise<ModelCapabilities>;
+  /** Whether that core takes a step the operator ends at once (core/sw-stop-now.ts). */
+  canStopNow?(grant: SwTurnGrant): Promise<boolean>;
+  turns?: SwRunningTurns;
 }
 
 function fromThisMachine(c: Context): boolean {
@@ -95,11 +99,13 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
     }
     const turnId = randomUUID();
     running.set(turnId, { handle, grant });
+    const over = (deps.turns ?? sharedSwRunningTurns).begin(grant.taskId, deps.canStopNow?.(grant));
     const watch = setInterval(() => { if (!deps.grants.alive(grant)) void handle.stop("the run of the loop ended"); }, GRANT_CHECK_MS);
     watch.unref?.();
     void handle.done.then((outcome) => {
       clearInterval(watch);
       running.delete(turnId);
+      over();
       send(outcomeLine(outcome));
       try { out?.close(); } catch { /* cancelled */ }
     });

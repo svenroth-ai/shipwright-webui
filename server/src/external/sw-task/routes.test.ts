@@ -9,6 +9,7 @@ import type { CliChildSpawnFn } from "../../core/cli-child-spawn.js";
 import type { SwDocuments } from "../../core/sw-documents.js";
 import type { SwSnapshot } from "../../core/sw-status-reader.js";
 import { createSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
+import { sharedSwRunningTurns } from "../../core/sw-stop-now.js";
 import { createSwTaskRouter, parseSwTaskId } from "./routes.js";
 
 const ID = "sw:p1:invented-change";
@@ -69,6 +70,22 @@ const get = async (path: string, a = app()) => {
 };
 
 describe("the task page routes of a 2.0 change", () => {
+  // @covers FR-01.86
+  it("says in the chat frame what Stop does while a step of the chat runs", async () => {
+    // Later than any turn that begins in this test.
+    const steps = [{ time: new Date(Date.now() + 60_000).toISOString(), step: "implement", result: "runner-started" }];
+    const frame = async () => (await get(`${ID}/sw-chat`, app(undefined, { active: true, extra: { steps } }))).body;
+    expect(await frame()).not.toHaveProperty("stopStep");
+    const over = sharedSwRunningTurns.begin(ID, Promise.resolve(true));
+    await new Promise((resolve) => setTimeout(resolve, 0)); // the core's answer is in
+    try {
+      expect(await frame()).toMatchObject({ stopStep: "now" });
+    } finally {
+      over();
+    }
+    expect(await frame()).not.toHaveProperty("stopStep");
+  });
+
   it("says the chat is live once sw names a session and a working copy, and that the change is starting before", async () => {
     const frame = async (extra: object, active?: boolean) => (await get(`${ID}/sw-chat`, app(undefined, { active, extra }))).body;
     const named = { client: "claude", session_id: "s", worktree: "/w/one" };

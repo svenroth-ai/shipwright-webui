@@ -5,6 +5,7 @@
  * behind it and nothing is run for it.
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import type { SwStopKind } from "./sw-stop-now.js";
 import path from "node:path";
 
 import { swApprovalWait } from "./sw-approval.js";
@@ -64,6 +65,8 @@ export interface SwChatFrame {
   waitingAt?: number;
   /** The chat of the change's session is mounted around these (chat/chat-sw.ts). */
   live?: boolean;
+  /** What the composer's Stop does for the running step; absent: as in any step before (core/sw-stop-now.ts). */
+  stopStep?: SwStopKind;
   items: SwChatItem[];
   entries: SwInboxEntry[];
   /** The step a run works on now; absent: none is known to. */

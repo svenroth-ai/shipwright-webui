@@ -30,6 +30,8 @@ export interface TurnHandle {
   /** Operator input while the step works; false: not taken and never written to the client. */
   say(id: string, text: string): boolean;
   stop(reason?: string): Promise<TurnOutcome>;
+  /** Ends a step that still works; false: it already has its result or has ended, and nothing was done. */
+  interrupt(reason: string): boolean;
 }
 
 export interface TurnOptions {
@@ -93,7 +95,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   const refused = (why: string): TurnHandle => {
     const outcome: TurnOutcome = { ok: false, subtype: null, sessionId: null, usage: null, failure: why, notTaken: [], declined };
     refuseStart(new Error(why));
-    return { started, done: Promise.resolve(outcome), say: () => false, stop: () => Promise.resolve(outcome) };
+    return { started, done: Promise.resolve(outcome), say: () => false, stop: () => Promise.resolve(outcome), interrupt: () => false };
   };
 
   const client = clientCommand(request, options, expected);
@@ -280,6 +282,11 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     stop(reason = "stopped by the caller") {
       if (!proc.hasExited) fail(reason);
       return done;
+    },
+    interrupt(reason) {
+      if (finished || proc.hasExited) return false;
+      fail(reason);
+      return true;
     },
   };
 }
