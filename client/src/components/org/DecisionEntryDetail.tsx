@@ -12,7 +12,6 @@ import { buildEntryView, describeSource, type SourceRef } from "../../lib/orgPro
 import { decisionKeyOf } from "../../lib/orgDecisionKey";
 import { isLearningKey, normalizeDecisionKey, parseLearningLabel } from "../../lib/orgLearningLabel";
 import { normalizeLine } from "../../lib/orgProposedGrammar";
-import { proposalTitle } from "../../lib/proposalPresentation";
 import { DocumentMarkdown } from "../external/SmartViewer/DocumentMarkdown";
 import { LearningLabelView } from "./LearningLabelView";
 import { blockDigest } from "../../lib/orgBlockDigest";
@@ -55,7 +54,7 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
   const learning = view.fenced && !!view.proposedLine && isLearningEntry(entry.block);
   const parsed = compactLearning && learning && view.proposedLine ? parseLearningLabel(normalizeLine(view.proposedLine)) : null;
   const label = parsed?.ok ? parsed.label : undefined;
-  const title=learning&&compactLearning&&!lineSlot?proposalTitle(entry):undefined;
+  const title=learning&&compactLearning&&!lineSlot?(entry.presentation?.title?.trim()||label?.rule):undefined;
 
   const provenance = (
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[12px]" style={MUTED}>
@@ -108,7 +107,7 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
           ) : <p role="alert" className="org-meta">This review request is missing valid review text or an observation quote.</p>}
         </div>
       ) : lineSlot ?? (view.fenced ? (view.proposedLine === "" ? null : learning ? (
-        <LearningLabelView ruleFirst plainRule={compactLearning} showRule={!title || title!==label?.rule} compactMeta={compactLearning} hideMeta={compactLearning || profileReview} line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
+        title&&label?.rule===title&&compactLearning?null:<LearningLabelView ruleFirst plainRule={compactLearning} showRule={!title || title!==label?.rule} compactMeta={compactLearning} hideMeta={compactLearning || profileReview} line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
       ) : (
         <p className="decision-proposal-text whitespace-pre-wrap [overflow-wrap:anywhere]" data-testid={`org-decisions-proposed-line-${rowKey}`}>
           {view.proposedLine}

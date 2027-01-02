@@ -43,7 +43,7 @@ export interface SwStartRouterDeps extends SwContinueDeps, Pick<SwCampaignStartD
   unread?: (projectId: string, changeId: string) => void;
   /** The saved drafts: read one, and delete it the way a task is deleted. */
   drafts?: { get(taskId: string): ExternalTask | undefined | Promise<ExternalTask | undefined>; remove(taskId: string): Promise<void> };
-  board?: Pick<SwBoardStore, "save">;
+  board?: Pick<SwBoardStore, "save" | "saveColumn">;
 }
 
 export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
@@ -119,7 +119,13 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
       let left = false;
       // Only a change that is known to exist takes over the draft's place and board fields.
       if (exists) {
-        await (deps.board ?? getSharedSwBoardStore()).save(project.path, changeId, readSwBoardFields(draft ?? body?.board));
+        const board = deps.board ?? getSharedSwBoardStore();
+        await board.save(project.path, changeId, readSwBoardFields(draft ?? body?.board));
+        // A new change: its card stands where the user had moved the draft. What an earlier change of this id kept goes.
+        const placed = draft?.boardColumn ? { column: draft.boardColumn, delivered: false } : null;
+        await board.saveColumn(project.path, changeId, placed).catch((err: Error) =>
+          console.warn(`[sw-start] board column of ${changeId} not saved: ${err.message}`),
+        );
         if (draft) {
           try {
             await deps.drafts?.remove(draft.taskId);

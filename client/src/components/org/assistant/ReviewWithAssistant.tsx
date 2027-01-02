@@ -7,7 +7,7 @@ import { sha256Hex } from "../../../lib/orgBlockDigest";
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import type { ProposedDecisionEntry } from "../../../lib/orgDecisionsApi";
 import { fetchPendingLearnings } from "../../../lib/pendingLearningsApi";
-import { parseReviewSummary, reviewEditedLine, reviewItems, reviewPrompt, reviewTopic, REVIEW_PROMPT_LIMIT, type Recommendation, type ReviewItem } from "../../../lib/learningReview";
+import { parseReviewSummary, reviewEditedLine, reviewItems, reviewPrompt, reviewTopic, reviewTopicGroups, reviewReplyDisplay, REVIEW_PROMPT_LIMIT, type Recommendation, type ReviewItem } from "../../../lib/learningReview";
 import { EditDialogFrame } from "./AssistantEditDialog";
 import { AssistantAdviceChat } from "./AssistantAdviceChat";
 import { ReviewSummary } from "./ReviewSummary";
@@ -35,6 +35,19 @@ function storedReview(id:string):Session|undefined{
     return {conversationId:raw.conversationId,references:raw.references,review:savedReviewDraft(raw.review,raw.references)};
   }catch{return;}
 }
+export function hasSavedLearningReview(id:string){return !!storedReview(id);}
+export function savedLearningTopics(id:string,entries:ProposedDecisionEntry[]) {
+  const session=storedReview(id);
+  const items=session&&resolve(reviewItems(entries,id),session.references);
+  const groups=session?.review&&items?reviewTopicGroups(session.review.recommendations):[];
+  if(!items||!groups.some(group=>group.title))return undefined;
+  const topics:Record<string,{title?:string;action:Recommendation["action"]}>={};
+  for(const group of groups)for(const row of group.rows){
+    const item=items.find(candidate=>candidate.id===row.id);
+    if(item)topics[item.fingerprint]={title:group.residual?undefined:group.title,action:row.action};
+  }
+  return topics;
+}
 function resolve(current:ReviewItem[],references:Reference[]):ReviewItem[]|undefined{
   if(new Set(references.map(ref=>ref.id)).size!==references.length||new Set(references.map(ref=>ref.fingerprint)).size!==references.length)return;
   const items:ReviewItem[]=[];
@@ -46,12 +59,12 @@ function resolve(current:ReviewItem[],references:Reference[]):ReviewItem[]|undef
   return items;
 }
 
-export function ReviewWithAssistant({view,entries,close}:{view:AssistantPageView;entries:ProposedDecisionEntry[];close:()=>void}){
+export function ReviewWithAssistant({view,entries,close,selectAllInitially=false}:{view:AssistantPageView;entries:ProposedDecisionEntry[];close:()=>void;selectAllInitially?:boolean}){
   const contextList=useQuery({queryKey:[...assistantChatKey,"review-contexts"],queryFn:()=>listAssistantChats(),retry:false,enabled:entries.some(entry=>entry.block.includes("Learning (context "))});
   const contexts=contextList.data?.contexts??[];
   const current=reviewItems(entries,view.id,contexts);
   const [session,setSession]=useState<Session|undefined>(()=>storedReview(view.id));
-  const [selected,setSelected]=useState<string[]>([]);
+  const [selected,setSelected]=useState<string[]>(()=>selectAllInitially&&reviewPrompt(current).length<=REVIEW_PROMPT_LIMIT?current.map(item=>item.fingerprint):[]);
   const [snapshot,setSnapshot]=useState<ReviewItem[]|undefined>(()=>session?resolve(current,session.references):undefined);
   const [review,setReview]=useState<ReviewDraft|undefined>(()=>session?.review);
   const recommendations=review?.open?review.recommendations:undefined;
@@ -94,7 +107,10 @@ export function ReviewWithAssistant({view,entries,close}:{view:AssistantPageView
     setProblem(undefined);setConfirming(false);
   }
   const pending=(recommendations??[]).filter(item=>chosen.includes(item.id)&&!receipts[item.id]&&item.action!=="defer");
-  const valid=pending.length>0&&pending.every(row=>row.action==="edit"?!!reviewEditedLine(snapshot!.find(item=>item.id===row.id)!,row.wording??""):row.action!=="dismiss"||!!row.reason.trim());
+  const valid=!!snapshot&&pending.length>0&&pending.every(row=>{
+    const item=snapshot.find(candidate=>candidate.id===row.id);
+    return !!item&&(row.action==="edit"?!!reviewEditedLine(item,row.wording??""):row.action!=="dismiss"||!!row.reason.trim());
+  });
   async function apply(){
     if(!snapshot||!valid||inFlight.current)return;
     inFlight.current=true;setBusy(true);setConfirming(false);setProblem(undefined);
@@ -134,13 +150,13 @@ export function ReviewWithAssistant({view,entries,close}:{view:AssistantPageView
   </EditDialogFrame>;
   if(session&&snapshot)return <EditDialogFrame fit fullSheet title="Review with assistant" testId="learning-review-advice" onClose={close} footer={<button type="button" className="btn-outline" onClick={close}>Leave review</button>}>
     {problem&&<p role="alert">{problem}</p>}
-    <AssistantAdviceChat view={view} conversationId={session.conversationId} onUse={takeSuggestion} suggestionLabel="Open review summary" canUseSuggestion={text=>/```json\s*\n/i.test(text)} emptyHint="Discuss the selected learning proposals." help={`${snapshot.length} selected ${snapshot.length===1?"proposal":"proposals"}. Ask for the review summary when you are ready. You decide which recommendations to apply.`}/>
+    <AssistantAdviceChat view={view} conversationId={session.conversationId} onUse={takeSuggestion} suggestionLabel="Open review summary" primarySuggestion canUseSuggestion={text=>/```json\s*\n/i.test(text)} presentAssistantText={(text,done)=>reviewReplyDisplay(text,done,snapshot)} emptyHint="Send the prepared request to discuss the selected learning proposals." help={`${snapshot.length} selected ${snapshot.length===1?"proposal":"proposals"}. Review related topics and choose which recommendations to apply.`}/>
   </EditDialogFrame>;
   return <EditDialogFrame fit fullSheet title="Review with assistant" testId="learning-review-selection" onClose={close} footer={<button type="button" className="btn-primary" disabled={!candidates.length||!promptFits||view.status!=="active"} onClick={start}>Continue ({candidates.length})</button>}>
     <p>Choose the learning proposals to discuss with {view.name}. The conversation cannot confirm them for you.</p>
     {!current.length&&<p>No eligible learning proposals are waiting.</p>}
     {current.length>1&&<button type="button" className="btn-outline self-start" onClick={()=>setSelected(selected.length===current.length?[]:current.map(item=>item.fingerprint))}>{selected.length===current.length?"Clear selection":"Select all"}</button>}
-    <div className="grid gap-1">{current.map(item=><label key={item.fingerprint} className="flex gap-3 items-start py-2 min-h-11"><input type="checkbox" className="size-5 shrink-0" checked={selected.includes(item.fingerprint)} onChange={event=>setSelected(previous=>event.target.checked?[...previous,item.fingerprint]:previous.filter(id=>id!==item.fingerprint))}/><span>{item.rule}</span></label>)}</div>
+    <details open={!selectAllInitially||!selected.length}><summary>Adjust selected proposals ({selected.length})</summary><div className="grid gap-1">{current.map(item=><label key={item.fingerprint} className="flex gap-3 items-start py-2 min-h-11"><input type="checkbox" className="size-5 shrink-0" checked={selected.includes(item.fingerprint)} onChange={event=>setSelected(previous=>event.target.checked?[...previous,item.fingerprint]:previous.filter(id=>id!==item.fingerprint))}/><span>{item.rule}</span></label>)}</div></details>
     {!promptFits&&<p role="alert">This selection is too large for one conversation message. Choose fewer proposals and review the remainder separately.</p>}
   </EditDialogFrame>;
 }

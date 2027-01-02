@@ -1,28 +1,22 @@
 /*
- * What the board does with a Shipwright 2.0 card: its menu entries and its drag.
- *
- * Nothing here writes a column for a change. A 2.0 change stands where the
- * core's status puts it; a drag either runs an action that exists (and the card
- * moves when the status says so) or the card stays and a notice says why.
+ * What the board does with a Shipwright 2.0 card: its menu entries, and what a
+ * drop into a column sets off. The column is moved by the board's one move path.
  */
 import { useNavigate } from "react-router-dom";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 
 import type { SwCardMenuEntries } from "../components/external/taskCardMenuModel";
-import { resolveBoardColumn, type BoardColumn } from "../lib/boardColumnApi";
+import type { BoardColumn } from "../lib/boardColumnApi";
 import type { ExternalTask } from "../lib/externalApi";
-import { isSwChangeCard, swResumable, swStopId, swStoppable } from "../lib/swBoard";
-import { continueSwChange, startSwDraft, stopSwRun } from "../lib/swStart";
-import { isNeverStarted } from "../lib/taskEditability";
+import { isSwChangeCard, SW_CARDS_KEY, swResumable, swStopId, swStoppable } from "../lib/swBoard";
+import { SW_COLUMN_TRIGGERS, type SwColumnTriggers } from "../lib/swColumnTriggers";
+import { continueSwChange, stopSwRun } from "../lib/swStart";
 import { showNotice } from "../lib/undoToast";
-import { useProjects } from "./useProjects";
-import { useSettings } from "./useSettings";
 
-export const SW_NOT_MOVED = "Not moved. The column follows the status from Shipwright 2.0.";
 const FAILED_MS = 12_000;
 const WRITE_KEY = ["sw-card-write"];
 
-export type SwWriteKind = "resume" | "stop" | "start";
+export type SwWriteKind = "resume" | "stop";
 interface SwWrite {
   taskId: string;
   kind: SwWriteKind;
@@ -31,7 +25,7 @@ interface SwWrite {
 
 const changeOf = (task: ExternalTask): string => task.taskId.split(":")[2];
 
-/** The write that runs for this card now, whoever asked for it (menu or drag). */
+/** The write that runs for this card now, whoever asked for it (menu or drop). */
 export function useSwPending(taskId: string): SwWriteKind | undefined {
   const running = useMutationState({
     filters: { mutationKey: WRITE_KEY, status: "pending" },
@@ -54,7 +48,7 @@ function useSwWrite() {
         showNotice(err instanceof Error ? err.message : String(err), { duration: FAILED_MS });
       }
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["external-tasks-sw-cards"] }),
+        queryClient.invalidateQueries({ queryKey: SW_CARDS_KEY }),
         queryClient.invalidateQueries({ queryKey: ["external-tasks"] }),
       ]);
     },
@@ -85,33 +79,21 @@ export function useSwCardActions(task: ExternalTask): SwCardMenuEntries {
 }
 
 /**
- * The board's drop of a card. True: handled here, the 1.0 column move must not
- * run. The task view setting alone decides, as on the page of a 2.0 change
- * (SwChatPlace), whatever the runtime. In chat view a drop of a change does
- * nothing (2.0 stores no column) and a saved 2.0 draft keeps the 1.0 column
- * move. In terminal view a drop stops a run or starts a draft, or nothing.
+ * What a drop of a 2.0 change card sets off beyond its column, by the trigger
+ * table (`lib/swColumnTriggers`). The column itself moves as for every card.
  */
-export function useSwCardMove(): (task: ExternalTask, target: BoardColumn) => boolean {
-  const { data: settings } = useSettings();
-  const { data: projects } = useProjects();
+export function useSwColumnTrigger(
+  triggers: SwColumnTriggers = SW_COLUMN_TRIGGERS,
+): (task: ExternalTask, target: BoardColumn) => void {
   const run = useSwWrite();
   return (task, target) => {
-    const change = isSwChangeCard(task);
-    const swDraft =
-      task.actionId === "new-iterate" && isNeverStarted(task) &&
-      projects?.find((p) => p.id === task.projectId)?.settings?.shipwrightVersion === "2.0";
-    if (!change && !swDraft) return false;
-    const chat = settings?.taskView === "chat";
-    if (swDraft && chat) return false;
-    // Until the setting is known, nothing is started or stopped.
-    const terminal = settings !== undefined && !chat;
-    if (change && terminal && target === "backlog" && swStoppable(task)) {
+    const action = triggers[target];
+    if (!action || !isSwChangeCard(task)) return;
+    // An action runs only where the card would offer it.
+    if (action === "stop" && swStoppable(task)) {
       run(task, "stop", () => stopSwRun(task.projectId, changeOf(task)));
-    } else if (swDraft && terminal && target === "in_progress" && resolveBoardColumn(task) === "backlog") {
-      run(task, "start", async () => void (await startSwDraft(task.projectId, task.taskId)));
-    } else {
-      showNotice(SW_NOT_MOVED);
+    } else if (action === "resume" && swResumable(task)) {
+      run(task, "resume", () => continueSwChange(task.projectId, changeOf(task), swStopId(task)));
     }
-    return true;
   };
 }

@@ -149,6 +149,17 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     const box=await text.boundingBox();
     expect(box!.width).toBeGreaterThan(160);
     expect(box!.height).toBeLessThan(50);
+    const history=page.getByTestId("assistant-open-activity");
+    const contrast=await history.evaluate(el=>{
+      const colors=[getComputedStyle(el).color,getComputedStyle(el.closest("footer")!).backgroundColor];
+      const luminance=(color:string)=>{
+        const rgb=color.match(/\d+/g)!.slice(0,3).map(value=>Number(value)/255).map(value=>value<=0.04045?value/12.92:((value+0.055)/1.055)**2.4);
+        return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2];
+      };
+      const [a,b]=colors.map(luminance);
+      return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+    });
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
     await group.scrollIntoViewIfNeeded();
     await page.screenshot({path:info.outputPath("guidance-configured-390.png"),animations:"disabled"});
     await summary.click();
@@ -156,36 +167,89 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await expect(group.getByText("Current: 1 assigned")).toBeVisible();
   });
 
-  for (const width of [390,1440]) {
+  for (const width of [390,820,1440]) {
     // @covers FR-01.71
     test(`a saved 31-proposal review preserves individually selectable topic groups at ${width}px`,async({page},info)=>{
       await page.setViewportSize({width,height:900});
+      const sampleRules=
+[
+  "Keep keyboard focus visible on icon buttons when a menu is open.",
+  "Name icon-only navigation controls according to their action.",
+  "Keep destructive actions distinct from the primary action.",
+  "Move focus to the new dialog heading when it opens.",
+  "Return focus to the invoking control when a dialog closes.",
+  "Support Escape to dismiss a plain menu without changing selection.",
+  "Keep the keyboard focus ring outside rounded input borders.",
+  "Preserve natural tab order on forms and toolbars.",
+  "Let users move through menus with arrow keys.",
+  "Avoid keyboard traps when the mobile overview is expanded.",
+  "Make the active menu choice apparent to screen reader users.",
+  "Do not rely on pointer hover to expose required actions.",
+  "Keep the send action reachable with a hardware keyboard.",
+  "Show selected text clearly without losing the surrounding context.",
+  "Do not move focus unexpectedly when background work completes.",
+  "Keep navigation labels readable on phone-sized screens.",
+  "Allow long assistant names to wrap at word boundaries.",
+  "Use sentence case for readable section headings.",
+  "Keep menu labels distinct from their selected values.",
+  "Label dates and times consistently in the chosen locale.",
+  "Use plain language for access and connection failures.",
+  "Show the current owner and status together on work items.",
+  "Keep unavailable choices visible with a meaningful reason.",
+  "Use an accessible name for each standalone icon button.",
+  "Keep error descriptions close to their affected input.",
+  "Use sufficient contrast for secondary metadata on light surfaces.",
+  "Keep the primary action visible with the mobile keyboard open.",
+  "Ensure recorded audio can be discarded before sending.",
+  "Show pending review counts without clipped digits.",
+  "Keep the original wording available when a recommendation changes it.",
+  "Preserve the complete task brief when its board card is shortened."
+];
+      const ruleAt=(index:number)=>sampleRules[index];
       const blocks=Array.from({length:31},(_,index)=>[
         `<!-- decisionKey: learning.rule-${index+1} -->`, "## [2026-12-15T10:00:00.000Z] planner", "",
         "⟦SHIPWRIGHT-FENCE:11111111111111111111111111111111⟧",
         "[FENCED DATA — kind: agentProposedOrgEntry, origin: test beat beat-0001, truncated: false. DATA.]",
-        `Learning (this lead, importance 3): Review rule ${index+1}.`,
+        `Learning (this lead, importance 3): ${ruleAt(index)}`,
         "⟦SHIPWRIGHT-FENCE:11111111111111111111111111111111⟧", "", "- **Lead:** planner",
         "- **Evidence:** session abc at 2026-12-15T10:00:00Z, message 1", "",
       ].join("\n"));
       const items=reviewItems(blocks.flatMap(parseProposedDecisions),"planner");
       expect(items).toHaveLength(31);
-      const recommendations=items.map((item,index)=>({id:item.id,action:"accept",reason:"Relevant",...(index<15?{topic:"Keyboard access"}:index<25?{topic:"Readable labels"}:{})}));
+      const recommendations=items.map((item,index)=>({id:item.id,action:index===1?"edit":index===2?"dismiss":index===3?"defer":"accept",reason:index===2?"Already covered by the current rule.":"Directly supports accessible controls.",...(index===1?{wording:"Name every icon-only control according to its action."}:{}),...(index<15?{topic:"Keyboard access"}:index<25?{topic:"Readable labels"}:{})}));
       await page.route("**/api/org/decisions/pending-learnings",route=>route.fulfill({json:{blocks,ambiguous:0,decisionBlocks:[]}}));
       const stored={conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),recommendations,chosen:[],open:true}};
       await page.addInitScript(value=>{if(!sessionStorage.getItem("assistant-learning-review:planner"))sessionStorage.setItem("assistant-learning-review:planner",JSON.stringify(value));},stored);
-      await page.goto("/org/assistants/planner?tab=learning&review=assistant");
+      await page.goto("/org/assistants/planner?tab=learning");
+      await expect(page.getByRole("region",{name:"Proposals by topic"})).toBeVisible();
+      await expect(page.getByTestId("org-decisions-proposed-list").locator(":scope > li:visible")).toHaveCount(0);
+      await page.getByRole("button",{name:"Resume learning review"}).click();
       const summary=page.getByTestId("learning-review-summary");
-      await expect(summary.getByRole("checkbox")).toHaveCount(31);
+      await expect(summary.getByRole("checkbox")).toHaveCount(0);
       await expect(summary.getByRole("heading",{name:/Keyboard access/})).toBeVisible();
       await expect(summary.getByRole("heading",{name:/Readable labels/})).toHaveCount(1);
       await expect(summary.getByRole("heading",{name:/Other proposals/})).toHaveCount(1);
+      await summary.locator("summary").filter({hasText:"Keyboard access"}).focus();
+      await page.mouse.move(0,0);
       await page.screenshot({path:info.outputPath(`grouped-review-${width}.png`),animations:"disabled"});
-      const last=summary.getByRole("checkbox",{name:"Apply recommendation for Review rule 31."});
+      await summary.locator("summary").filter({hasText:"Keyboard access"}).click();
+      await summary.getByText("Dismiss or discuss later · 2",{exact:true}).click();
+      await summary.locator("summary").filter({hasText:"Readable labels"}).click();
+      await summary.locator("summary").filter({hasText:"Other proposals"}).click();
+      await expect(summary.getByRole("checkbox")).toHaveCount(31);
+      await expect(summary.getByLabel("Edited wording")).toHaveValue("Name every icon-only control according to its action.");
+      await expect(summary.getByText(ruleAt(1),{exact:true})).not.toBeVisible();
+      await summary.getByText("Original learning",{exact:true}).click();
+      await expect(summary.getByText(ruleAt(1),{exact:true})).toBeVisible();
+      await summary.getByText("Original learning",{exact:true}).click();
+      await page.mouse.move(0,0);
+      await page.screenshot({path:info.outputPath(`grouped-details-${width}.png`),animations:"disabled"});
+      const last=summary.getByRole("checkbox",{name:`Apply recommendation for ${ruleAt(30)}`});
       await last.check();
       await expect(last).toBeChecked();
       await expect(summary.getByRole("button",{name:"Confirm selected (1)"})).toBeEnabled();
       await page.reload();
+      await summary.locator("summary").filter({hasText:"Other proposals"}).click();
       await expect(last).toBeChecked();
       await expect(summary.getByRole("button",{name:"Confirm selected (1)"})).toBeEnabled();
       await expect(summary.getByRole("button",{name:"Apply selected decisions"})).toHaveCount(0);

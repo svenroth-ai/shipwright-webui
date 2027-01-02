@@ -6,7 +6,7 @@ import type { AssistantPageView } from "../../../lib/assistantApi";
 import { parseProposedDecisions } from "../../../lib/orgDecisionsApi";
 import { ReviewSummary } from "./ReviewSummary";
 import { reviewItems, type Recommendation } from "../../../lib/learningReview";
-import { ReviewWithAssistant } from "./ReviewWithAssistant";
+import { ReviewWithAssistant, savedLearningTopics } from "./ReviewWithAssistant";
 
 const {fetchPending,accept,dismiss}=vi.hoisted(()=>({fetchPending:vi.fn(),accept:vi.fn(),dismiss:vi.fn()}));
 vi.mock("../../../lib/pendingLearningsApi",()=>({fetchPendingLearnings:fetchPending}));
@@ -76,9 +76,14 @@ it("renders all 31 individual recommendations under optional topics and selects 
   const change=vi.fn();
   const {rerender}=render(<ReviewSummary items={items} recommendations={recommendations} selected={[]} receipts={{}} busy={false} onSelect={choose} onChange={change}/>);
   expect(screen.getAllByRole("checkbox")).toHaveLength(31);
+  for(const choice of screen.getAllByRole("checkbox"))expect(choice).not.toBeVisible();
   expect(screen.getByRole("heading",{name:/Keyboard access/})).toBeVisible();
   expect(screen.getByRole("heading",{name:/Readable labels/})).toBeVisible();
   expect(screen.getByRole("heading",{name:/Other proposals/})).toBeVisible();
+  for(const name of ["Keyboard access","Readable labels","Other proposals"])fireEvent.click(screen.getByText(name,{exact:true}));
+  expect(screen.getAllByRole("checkbox")).toHaveLength(31);
+  fireEvent.click(screen.getByRole("button",{name:"Select 15 proposed improvements"}));
+  expect(choose).toHaveBeenCalledWith(items.slice(0,15).map(item=>item.id));
   fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Choice 31"}));
   expect(choose).toHaveBeenCalledWith(["L31"]);
   expect(change).not.toHaveBeenCalled();
@@ -86,4 +91,41 @@ it("renders all 31 individual recommendations under optional topics and selects 
   expect(screen.getAllByRole("checkbox")).toHaveLength(31);
   expect(screen.queryByRole("heading",{name:/Keyboard access/})).toBeNull();
   expect(screen.getByRole("checkbox",{name:"Apply recommendation for Choice 31"})).toBeChecked();
+});
+
+it("shows the learning first and keeps edited wording primary with its original recoverable",()=>{
+  const items=reviewItems(entries,"designer");
+  const recommendations:Recommendation[]=[
+    {id:items[0].id,action:"edit",wording:"Keep keyboard focus visible on every control.",reason:"Clarify the scope.",topic:"Keyboard access"},
+    {id:items[1].id,action:"defer",reason:"Needs discussion.",topic:"Keyboard access"},
+  ];
+  render(<ReviewSummary items={items} recommendations={recommendations} selected={[items[0].id]} receipts={{}} busy={false} onSelect={vi.fn()} onChange={vi.fn()}/>);
+  fireEvent.click(screen.getByText("Keyboard access",{exact:true}));
+  expect(screen.getByLabelText("Edited wording")).toHaveValue("Keep keyboard focus visible on every control.");
+  expect(screen.getByRole("checkbox",{name:"Apply edited learning: Keep keyboard focus visible on every control."})).toBeChecked();
+  expect(screen.getByText(items[0].rule)).not.toBeVisible();
+  fireEvent.click(screen.getByText("Original learning"));
+  expect(screen.getByText(items[0].rule)).toBeVisible();
+  fireEvent.click(screen.getByText("Dismiss or discuss later · 1"));
+  expect(screen.getByRole("checkbox",{name:`Apply recommendation for ${items[1].rule}`})).toBeDisabled();
+  expect(screen.getByText(items[1].rule)).toBeVisible();
+});
+
+it("recovers a saved selected edit when a proposal was resolved elsewhere",()=>{
+  const items=reviewItems(entries,"designer");
+  sessionStorage.setItem("assistant-learning-review:designer",JSON.stringify({conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),open:true,chosen:["L2"],recommendations:[{id:"L1",action:"accept",reason:"Useful"},{id:"L2",action:"edit",wording:"Use readable labels on mobile.",reason:"Clarify"}]}}));
+  show([entries[0]]);
+  expect(screen.getByRole("button",{name:"Start a fresh review"})).toBeVisible();
+  expect(screen.queryByRole("button",{name:/Confirm selected/})).toBeNull();
+  expect(accept).not.toHaveBeenCalled();
+});
+
+it("recovers only exact saved topics and preserves unclassified recommendations",()=>{
+  const current=[...entries,...parseProposedDecisions(fixture(3,"Keep errors nearby."))];
+  const items=reviewItems(current,"designer");
+  sessionStorage.setItem("assistant-learning-review:designer",JSON.stringify({conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),open:true,chosen:[],recommendations:[{id:"L1",action:"accept",reason:"Useful",topic:"Other proposals"},{id:"L2",action:"dismiss",reason:"Known",topic:"Other proposals"},{id:"L3",action:"defer",reason:"Discuss"}]}}));
+  const topics=savedLearningTopics("designer",current)!;
+  expect(topics[items[0].fingerprint]).toEqual({title:"Other proposals",action:"accept"});
+  expect(topics[items[2].fingerprint]).toEqual({title:undefined,action:"defer"});
+  expect(savedLearningTopics("designer",current.slice(1))).toBeUndefined();
 });
