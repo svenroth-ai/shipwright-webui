@@ -27,6 +27,12 @@ export type ChatArgvInput = ChatLaunchInput;
 
 export function buildChatArgv(input: ChatArgvInput): string[] {
   const { task } = input;
+  if(input.organizationCreator){
+    return [...CHAT_FIXED_FLAGS,"--safe-mode","--permission-mode","default","--tools","","--disallowedTools","*","--no-chrome",
+      "--strict-mcp-config","--mcp-config",JSON.stringify({mcpServers:{}}),"--setting-sources","","--disable-slash-commands",
+      "--settings",JSON.stringify({disableAllHooks:true,enabledPlugins:{},autoUpdates:false}),"--system-prompt-snapshot","off",
+      ...(input.model?["--model",input.model]:[]),input.sessionExists?"--resume":"--session-id",task.sessionUuid];
+  }
   const plan = planOf(task, input.sessionExists);
   const argv = buildArgv({
     sessionUuid: task.sessionUuid,

@@ -32,19 +32,22 @@ function failure(c: Context, error: unknown) {
   }
 }
 
+export function principalOperatorAccess(deps:Pick<Deps,"leadsRoot"|"leadwrightCheckoutRoot"|"secretDeps">):"leadwright_config_mismatch"|"operator_secret_unavailable"|null {
+  const env = leadwrightChildEnv({ leadsRoot: deps.leadsRoot }, deps.secretDeps?.env);
+  const agreement = checkLeadwrightConfigAgreement({ checkoutRoot: deps.leadwrightCheckoutRoot ?? deps.leadsRoot, leadsRoot: deps.leadsRoot, childEnv: env });
+  if (!agreement.ok) return "leadwright_config_mismatch";
+  if (agreement.configPath !== null) env.LEADWRIGHT_DAEMON_CONFIG = agreement.configPath;
+  return readOperatorSecret({ ...deps.secretDeps, env }).ok ? null : "operator_secret_unavailable";
+}
+
 export function registerOrgPrincipalRoute(app: Hono, deps: Deps) {
   const operator: MiddlewareHandler = async (c, next) => {
     // Safe same-origin GETs omit Origin and take the operator guard's unaudited fast path.
     if (c.req.header("sec-fetch-site") !== "same-origin") {
       return refuseWithoutFetchMetadata(c) ?? c.json({ error: "operator_route_refused" }, 403);
     }
-    const env = leadwrightChildEnv({ leadsRoot: deps.leadsRoot }, deps.secretDeps?.env);
-    const agreement = checkLeadwrightConfigAgreement({
-      checkoutRoot: deps.leadwrightCheckoutRoot ?? deps.leadsRoot, leadsRoot: deps.leadsRoot, childEnv: env,
-    });
-    if (!agreement.ok) return c.json({ error: "leadwright_config_mismatch" }, 409);
-    if (agreement.configPath !== null) env.LEADWRIGHT_DAEMON_CONFIG = agreement.configPath;
-    if (!readOperatorSecret({ ...deps.secretDeps, env }).ok) return c.json({ error: "operator_secret_unavailable" }, 503);
+    const refusal=principalOperatorAccess(deps);
+    if(refusal)return c.json({error:refusal},refusal==="leadwright_config_mismatch"?409:503);
     c.header("Cache-Control", "no-store");
     return next();
   };

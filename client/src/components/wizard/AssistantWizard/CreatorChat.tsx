@@ -1,3 +1,6 @@
+import { CreatorAdminCard } from "./CreatorAdminCard";
+import { organizationAssistantText } from "../../../lib/organizationCreatorText";
+import { CreatorTeamPlan } from "./CreatorTeamPlan";
 import { CreatorSetupReminders } from "../../org/assistant/SetupReminders";
 import { CenteredChatLoading } from "../../common/ChatLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -72,10 +75,10 @@ function failure(error: unknown, reviewing = false, learningScoped = false) {
   return "We couldn’t confirm the latest draft. Check again before resending.";
 }
 
-type Props = { draftId?:string; assistantSetup?:boolean; maintenance?:boolean; onSetupSuggestion?: (setup:import("../../../lib/skillCreatorApi").AssistantCreatorSetup)=>void; onContinueSetup?: (setup:import("../../../lib/skillCreatorApi").AssistantCreatorSetup)=>void; base?: string; back: () => void; useSkill?: (folder: string, intent: string) => void; onBusy?: (busy: boolean) => void;
+type Props = { draftId?:string; organization?:boolean; initialRequest?:string; assistantSetup?:boolean; maintenance?:boolean; onSetupSuggestion?: (setup:import("../../../lib/skillCreatorApi").AssistantCreatorSetup)=>void; onContinueSetup?: (setup:import("../../../lib/skillCreatorApi").AssistantCreatorSetup)=>void; base?: string; back: () => void; useSkill?: (folder: string, intent: string) => void; onBusy?: (busy: boolean) => void;
   learning?: { source: CreatorLearningSource; assistantName: string; activeSkill?: string; hasLearningFocus?: boolean; labels?: Record<number,string>; evidence?: Record<number,string>; assistantRevision: number; exclude?: (lines: number[]) => void; activated: () => void } };
 
-export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSetupSuggestion, onContinueSetup, base, back, useSkill, learning, onBusy }: Props) {
+export function CreatorChat({ draftId, organization=false, initialRequest, assistantSetup, maintenance = false, onSetupSuggestion, onContinueSetup, base, back, useSkill, learning, onBusy }: Props) {
   const setupDraft = useCreatorSetupDraft(assistantSetup ? draftId : undefined);
   const setupNeedsSave = !!setupDraft.edit || setupDraft.pending;
   const [writing, setWriting] = useState(false);
@@ -139,10 +142,12 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
       if (draftId) void queryClient.invalidateQueries({queryKey:["assistant-creator-drafts"]});
     },
   });
-  const open = useMutation({ mutationFn: (request:Parameters<typeof openCreatorChat>[0]) => openCreatorChat({...request,...(draftId?{draftId}:{}),...(assistantSetup&&draftId?{assistantSetup:true}:{})}), retry: false, onSuccess: ({ id, draft }) => {
+  const open = useMutation({ mutationFn: (request:Parameters<typeof openCreatorChat>[0]) => openCreatorChat({...request,...(draftId?{draftId}:{}),...((assistantSetup||organization)&&draftId?{assistantSetup:true}:{}),...(organization?{organization:true}:{})}), retry: (attempt,error)=>organization&&attempt<2&&error instanceof ApiError&&error.status===429, retryDelay:attempt=>1000*(attempt+1), onSuccess: ({ id, draft }) => {
     if (draft) {
       if (draft.workspace && !d?.workspace && !resume) {
-        if (maintenance && !readCreatorUnsent(scopeFor(base, learning?.source)).text)
+        if(initialRequest&&!readCreatorUnsent(scopeFor(base,learning?.source)).text)
+          setInsert(previous=>({key:(previous?.key??0)+1,text:initialRequest}));
+        else if (maintenance && !readCreatorUnsent(scopeFor(base, learning?.source)).text)
           setInsert(previous => ({key:(previous?.key ?? 0)+1,text:"Please review the whole skill and explain the recommended changes."}));
         const selectedScope = scopeFor(base, learning?.source);
         const resolvedScope = scopeFor(draft.base, draft.source);
@@ -300,7 +305,7 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
     else if (d?.folder) setOverview(true);
   }, [mismatch, discard, d?.candidate, d?.restartRequired, d?.folder, d?.revision]);
   const changingPublishedState = change.isPending && change.variables?.action !== "import";
-  const title = assistantSetup ? "Assistant Creator" : learning?.assistantName ?? (effectiveBase ? "Improve skill" : "Create skill");
+  const title = (assistantSetup||organization) ? "Assistant Creator" : learning?.assistantName ?? (effectiveBase ? "Improve skill" : "Create skill");
   const learningInputs = [count ? `${count} selected learning${count === 1 ? "" : "s"}` : "", learning?.hasLearningFocus ? "learning focus" : ""].filter(Boolean).join(" and ");
   const opening = maintenance ? "Review the complete current skill with Claude. Select the recommendations you want before asking for a draft." : assistantSetup ? "What would you like your assistant to help you with? Discuss its role, the work context and what it should be allowed to do." : (learningInputs ? `I’ll use your ${learningInputs}. ` : "") + (effectiveBase ? "What would you like to change? The original stays intact." : "What should this skill help you do? You can ask about public research, too.") + " When Claude has drafted the skill, open Skill overview and choose Prepare skill.";
   const retry = async (reconnect = false) => {
@@ -341,7 +346,8 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
   </div> : null;
   const conversationPrompt = <>{evaluationEnabled&&evaluation.waiting&&<p role="status" className="creator-inline-status">A comparison is already running. Its saved result will appear here.</p>}{evaluationEnabled&&!evaluation.waiting&&evaluation.data?.report&&<div className="creator-inline-status" role="status"><p>{evaluationStatusText(evaluation.data.report.status)}. {comparisonResultText(evaluation.data.report)&&`${comparisonResultText(evaluation.data.report)}. `}{evaluation.data.report.status==="eligible"?"Review the comparison before you choose whether to use this skill.":evaluation.data.report.status==="blind"?"Review the answers against the agreed criteria.":"Your active skill remains unchanged until an explicit decision."}</p><button className="btn-outline" type="button" onClick={()=>{evaluation.setReportId(undefined);setOverview(true);setShowEvaluation(true);}}>View latest comparison</button></div>}{activationChanged && <p role="alert" className="creator-inline-status">The assistant or draft changed. Check the current skill before confirming again.</p>}{previousSubmission && <p className="creator-inline-status" role="status">An unconfirmed message from the previous conversation is kept in the message field. Review it before sending.</p>}{attachmentPrompt}</>;
   const status = <OverviewPhase phase={preparing?"Preparing skill":phase} ready={phase === "Ready for review"} />;
-  const overviewBody = <>
+  const overviewName=organization?"Team overview":"Skill overview";
+  const overviewBody = organization&&draftId?<CreatorTeamPlan draftId={draftId} suggestion={live.data?.summary?.team} busy={busy}/>:<>
         <div className="creator-overview-content">
         {!busy && (d?.outcome === "failed") && <button className="btn-outline" type="button" onClick={() => void retry()}>Check saved draft</button>}
         {!mismatch && d && <>
@@ -398,7 +404,7 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
     <header className="creator-head lw-form-surface lw-task-form">
       <button className="btn-icon" type="button" aria-label="Back" disabled={writing || changingPublishedState} onClick={back}><ArrowLeft size={18} /></button>
       <Dialog.Title>{title}</Dialog.Title>
-      <button type="button" className="btn-outline creator-reset" disabled={busy || !hasDraft || discard} onClick={() => setDiscard(true)}><RotateCcw size={16} aria-hidden="true" />Start over</button>
+      {!organization&&<button type="button" className="btn-outline creator-reset" disabled={busy || !hasDraft || discard} onClick={() => setDiscard(true)}><RotateCcw size={16} aria-hidden="true" />Start over</button>}
     </header>
     <main className="creator-native-body">
       <section className="creator-conversation" data-chat-appearance="dark" aria-label="Claude Code conversation">
@@ -409,16 +415,16 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
           setOverview(false);
           setInsert(previous => ({ key: (previous?.key ?? 0) + 1, text: stepRepairRequest }));
         }}>Ask Claude to fix it</button>}<button className="btn-outline" disabled={repairStep || auditRetry ? !canReview : busy} onClick={repairStep || auditRetry ? review : () => void retry()}>{repairStep ? "Review again" : auditRetry ? "Prepare again" : "Check again"}</button>{!repairStep && !chatId && <button className="btn-outline" type="button" disabled={busy} onClick={back}>Return later</button>}</div></div>}
-        {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={conversationPrompt} creatorInputDisabled={change.isPending || reviewing || evaluating || !!d?.folder} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorRecovery={recovery} creatorInsert={insert} onCreatorInserted={() => setInsert(undefined)} creatorReconciledText={reconciled?.scope === unsentScope ? reconciled.text : undefined} onCreatorRetry={() => void retry(true)} onCreatorSent={onSent} onCreatorSubmitted={(text, clientId) => storeCreatorUnsent(unsentScope, text, d?.revision, true, clientId, d?.workspace?.id)} onUnsupported={() => void retry(true)} emptyHint={opening} />}
-        {!chatId && !mismatch && !discard && !error && (d?.folder ? <p role="status" className="creator-state">Skill saved.</p> : <CenteredChatLoading text="Connecting to your skill conversation…" />)}
+        {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={organization?undefined:conversationPrompt} organizationCreator={organization} presentAssistantText={organization?organizationAssistantText:undefined} creatorApproval={organization&&draftId&&chatId&&live.data?.organizationAction&&<CreatorAdminCard key={live.data.organizationAction.status==="pending"?live.data.organizationAction.card.id:live.data.organizationAction.status} action={live.data.organizationAction} draftId={draftId} chatId={chatId} busy={busy}/>} creatorInputDisabled={change.isPending || reviewing || evaluating || !!d?.folder} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorRecovery={recovery} creatorInsert={insert} onCreatorInserted={() => setInsert(undefined)} creatorReconciledText={reconciled?.scope === unsentScope ? reconciled.text : undefined} onCreatorRetry={() => void retry(true)} onCreatorSent={onSent} onCreatorSubmitted={(text, clientId) => storeCreatorUnsent(unsentScope, text, d?.revision, true, clientId, d?.workspace?.id)} onUnsupported={() => void retry(true)} emptyHint={organization?"Describe your idea, ask a question or discuss a change to your organization.":opening} />}
+        {!chatId && !mismatch && !discard && !error && (d?.folder ? <p role="status" className="creator-state">Skill saved.</p> : <CenteredChatLoading text="Connecting to your conversation…" />)}
       </section>
-      {!compact && <aside className="creator-actions creator-overview lw-form-surface lw-task-form" aria-label="Skill overview">
-        <header className="creator-overview-head"><h2>Skill overview</h2>{status}</header>{overviewBody}
+      {!compact && <aside className="creator-actions creator-overview lw-form-surface lw-task-form" aria-label={overviewName}>
+        <header className="creator-overview-head"><h2>{overviewName}</h2>{status}</header>{overviewBody}
       </aside>}
     </main>
     {compact && !mismatch && !discard && <>
-      <button type="button" className="creator-overview-toggle" aria-haspopup="dialog" aria-expanded={overview} onClick={() => setOverview(true)}><PanelRight size={17} aria-hidden="true" /><strong>Skill overview</strong><span className={"creator-toggle-phase"+(preparing?" creator-toggle-preparing":"")} aria-live="polite">{preparing&&<LoaderCircle className="creator-prepare-spinner" size={19} aria-hidden="true"/>}{phase}</span><ChevronUp size={17} aria-hidden="true" /></button>
-      <Sheet open={overview} onOpenChange={open => { if (open || !writing) setOverview(open); }} title="Skill overview" headerAccessory={status} bottom pinned initialDetent="full" contentClassName="creator-overview-sheet creator-actions lw-form-surface lw-task-form" testId="creator-overview-sheet">{overviewBody}</Sheet>
+      <button type="button" className="creator-overview-toggle" aria-haspopup="dialog" aria-expanded={overview} onClick={() => setOverview(true)}><PanelRight size={17} aria-hidden="true" /><strong>{overviewName}</strong><span className={"creator-toggle-phase"+(preparing?" creator-toggle-preparing":"")} aria-live="polite">{preparing&&<LoaderCircle className="creator-prepare-spinner" size={19} aria-hidden="true"/>}{phase}</span><ChevronUp size={17} aria-hidden="true" /></button>
+      <Sheet open={overview} onOpenChange={open => { if (open || !writing) setOverview(open); }} title={overviewName} headerAccessory={status} bottom pinned initialDetent="full" contentClassName="creator-overview-sheet creator-actions lw-form-surface lw-task-form" testId="creator-overview-sheet">{overviewBody}</Sheet>
     </>}
     {learning && d && !sourceMismatch && <ConfirmDialog leadwright tone="primary" open={!!activation} title={activation?.action === "saveAndActivate" ? `Save and use this skill for ${learning.assistantName}?` : activation?.action === "restore" ? `Restore the previous skill for ${learning.assistantName}?` : `Use this skill for ${learning.assistantName}?`} testId="learning-skill-confirm" text={activation?.action === "restore" ? "Switch back to the verified original for new sessions. The newer skill stays saved." : "The new skill takes effect in new sessions. The assistant keeps its stage and access. Confirmed learnings incorporated into this version move to its learning history; other learnings stay available."} keepLabel="Cancel" confirmLabel={activation?.action === "saveAndActivate" ? "Save and use skill" : activation?.action === "restore" ? "Restore skill" : "Use skill"} onKeep={() => setActivation(undefined)} onConfirm={confirmActivation} />}
   </div>;

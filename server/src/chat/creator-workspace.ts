@@ -1,3 +1,5 @@
+import { organizationCreatorInput } from "./organization-creator-input.js";
+import type { TeamPlan } from "../core/creator-team-contract.js";
 import { sharedRelative } from "../core/leadwright-home-paths.js";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync } from "node:fs";
 import path from "node:path";
@@ -41,13 +43,16 @@ export const creatorTaskId = (workspace: CreatorWorkspace) => "creator-" + works
 /** One active operator workspace, no persisted Board task and no ability to attach by an arbitrary path. */
 export class CreatorWorkspaceTasks {
   private readonly current = new Map<string, CreatorWorkspace>();
+  private readonly organization = new Map<string,TeamPlan|undefined>();
 
   constructor(private readonly leadsRoot: string) {}
 
-  bind(workspace: CreatorWorkspace): ExternalTask | undefined {
+  bind(workspace: CreatorWorkspace, organization=false, team?:TeamPlan): ExternalTask | undefined {
     if (!authoringDirectory(this.leadsRoot, workspace)) return;
     if (!this.current.has(workspace.id) && this.current.size >= 64) return;
+    if(this.current.has(workspace.id)&&this.organization.has(workspace.id)!==organization)return;
     this.current.set(workspace.id, workspace);
+    if(organization)this.organization.set(workspace.id,team);
     return this.get(creatorTaskId(workspace));
   }
 
@@ -63,8 +68,14 @@ export class CreatorWorkspaceTasks {
     };
   }
 
+  isOrganization(id:string):boolean { return id.startsWith("creator-")&&this.organization.has(id.slice(8)); }
+
+  updateTeam(id:string,team:TeamPlan|undefined):void { if(this.isOrganization(id))this.organization.set(id.slice(8),team); }
+
+  organizationInput(id:string,text:string):string|undefined { return this.isOrganization(id)?organizationCreatorInput(this.leadsRoot,this.organization.get(id.slice(8)),text):undefined; }
+
   forget(id: string): void {
-    if (id.startsWith("creator-")) this.current.delete(id.slice(8));
+    if (id.startsWith("creator-")) { this.current.delete(id.slice(8)); this.organization.delete(id.slice(8)); }
   }
 }
 
