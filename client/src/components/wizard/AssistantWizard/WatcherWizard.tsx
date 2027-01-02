@@ -56,7 +56,7 @@ export function WatcherWizard({ assistants, create, back, initialSetup, saveDraf
 
   const draftControl=saveDraft&&<div className="org-card"><button type="button" className="btn-outline" disabled={savingDraft||create.isPending||historyPending||!!scopeChange} onClick={()=>saveDraft(creatorWizardSnapshot(initialSetup,state.answers,sources,focus))}>Save setup progress</button>{draftStatus&&<p role="status">{draftStatus}</p>}</div>;
   if (step === 2) return <><PlaceStep answers={state.answers} dispatch={dispatch} assistants={assistants} taskStatus={undefined}
-    create={create} sources={sources} setSources={setSources} watcher={{
+    create={create} sources={sources} setSources={setSources} setupSuggestions={initialSetup?.suggestions} watcher={{
       focus, validFocus: state.answers.learningFocus ? validLearningFocus(state.answers.learningFocus) : /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u.test(focus), back: () => setStep(1), count,
       learning: <>
         {clients.filter((client) => sources[client].mode !== "none").map((client) => {

@@ -1,3 +1,4 @@
+import { CreatorSetupReminders } from "../../org/assistant/SetupReminders";
 import { CenteredChatLoading } from "../../common/ChatLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -321,6 +322,7 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
         <div className="creator-overview-content">
         {!busy && (d?.outcome === "failed") && <button className="btn-outline" type="button" onClick={() => void retry()}>Check saved draft</button>}
         {!mismatch && d && <>
+          {learning && !assistantSetup && !!summary?.setup?.suggestions?.length && <CreatorSetupReminders assistantId={learning.source.assistantId} suggestions={summary.setup.suggestions} busy={busy}/>}
           {assistantSetup && draftId && <CreatorSetupSummary controller={setupDraft} suggestion={summary?.setup} onContinue={onContinueSetup}/>}
           {baseName && <p>Based on <strong title={baseName}>{maintenance ? baseName.replace(/-v-[a-f0-9]{16}$/, "") : baseName}</strong></p>}
           {d.maintenance && <MaintenanceReviewPanel state={d.maintenance} review={summary?.maintenance} busy={busy || staleRevision || !!unsent.trim() || !chatId || d.ready || !!d.folder} saved={!!d.folder || d.ready}

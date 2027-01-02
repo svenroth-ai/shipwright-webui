@@ -1,3 +1,4 @@
+import { setupSuggestions } from "../core/setup-suggestions.js";
 import { sharedSkillRefs } from "../core/shared-skill-view.js";
 /*
  * routes/org-assistant-wizard.ts — the new-assistant wizard's routes
@@ -91,7 +92,7 @@ export const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
 /** The record fields the wizard sets; anything else is refused before the CLI runs. */
 export const WIZARD_RECORD_KEYS = new Set([
   "name", "skill", "reports_to", "stage", "wake", "output", "approver", "readRoots", "writeRoots", "budget",
-  "learnings_path", "max_concurrent_tasks", "model", "status", "observationSources", "protectedReadRoots", "watcherFocus", "learningFocus", "sharedSkills",
+  "learnings_path", "max_concurrent_tasks", "model", "status", "observationSources", "protectedReadRoots", "watcherFocus", "learningFocus", "sharedSkills", "setupSuggestions",
 ]);
 const MAX_RECORD_CHARS = 32 * 1024;
 /** `skill check` runs the skill's own tests in `control.py check` (Leadwright allows it 120 s). */
@@ -339,6 +340,8 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
     const extra = Object.keys(record).filter((k) => !WIZARD_RECORD_KEYS.has(k) || (!watcher && k === "watcherFocus"));
     if (extra.length > 0) return c.json({ error: "invalid_record", fields: extra.slice(0, 10) }, 400);
     const shared=(record as Record<string,unknown>).sharedSkills;
+    const suggestions=(record as Record<string,unknown>).setupSuggestions;
+    if(suggestions!==undefined&&!setupSuggestions(suggestions))return c.json({error:"invalid_setup_suggestions"},400);
     const focus=(record as Record<string,unknown>).learningFocus;
     if (focus!==undefined && !learningFocus(focus)) return c.json({error:"invalid_focus"},400);
     if(shared !== undefined && (watcher || !sharedSkillRefs(shared))) return c.json({error:"invalid_shared_skills"},400);
@@ -346,7 +349,7 @@ export function createAssistantWizardRouter(deps: AssistantWizardRouteDeps): Hon
     const broken = brokenState(c);
     if (broken) return broken;
     const outcome = await runOperatorCli(deps.leadwrightCheckoutRoot, ["state", watcher ? "create-watcher" : "create", id], { ...operatorOptions, input: { record },
-      ...(watcher ? { requiredCommandUsage: "state create-watcher <id> --stdin" } : {}), ...(shared !== undefined ? { requiredSharedSkillsVersion:1 } : {}), ...(focus!==undefined?{requiredLearningFocusVersion:1}:{}) });
+      ...(watcher ? { requiredCommandUsage: "state create-watcher <id> --stdin" } : {}), ...(shared !== undefined ? { requiredSharedSkillsVersion:1 } : {}), ...(focus!==undefined?{requiredLearningFocusVersion:1}:{}), ...(suggestions!==undefined?{requiredCreatorSuggestionsVersion:1}:{}) });
     const created = (reply: Parameters<typeof assistantCreatedView>[0]) => {
       const assistant = assistantCreatedView(reply);
       return assistant?.id === id && (!watcher || assistant.stage === "watches") ? assistant : null;

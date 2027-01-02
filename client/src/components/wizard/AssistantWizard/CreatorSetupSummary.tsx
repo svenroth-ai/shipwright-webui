@@ -1,3 +1,4 @@
+import { suggestionLabels } from "../../../lib/setupSuggestions";
 import { MenuSelect } from "../../common/MenuSelect";
 import { useState } from "react";
 import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
@@ -52,6 +53,7 @@ export function CreatorSetupSummary({ controller, suggestion, onContinue }: {
     {fields.map(([field,label])=><label className="grid gap-1" key={field}>{label}<textarea className="org-control" rows={field==="name"?1:2} value={current[field]??""} onChange={event=>change({...current,[field]:event.target.value})} maxLength={6000}/></label>)}
     <label className="grid gap-1">Stage<MenuSelect aria-label="Stage" className="org-control" value={current.stage??"watches"} onChange={nextValue => change({...current,stage:nextValue as AssistantCreatorSetup["stage"]})}><option value="watches">Watches</option><option value="proposes">Proposes</option><option value="acts">Acts</option></MenuSelect></label>
     <label className="grid gap-1">Starting point<MenuSelect aria-label="Starting point" className="org-control" value={current.mode??"assistant"} onChange={nextValue => change({...current,mode:nextValue as AssistantCreatorSetup["mode"]})}><option value="assistant">Assistant</option><option value="watcher">Watcher</option><option value="skill">New skill</option><option value="improve">Improve skill</option><option value="learnings">From learnings</option></MenuSelect></label>
+      {!!current.suggestions?.length&&<section className="grid gap-2"><h4>Setup reminders ({current.suggestions.length})</h4><p>These are reminders for later. They do not configure permissions or automation.</p><ul className="grid gap-2">{current.suggestions.map((item,index)=><li className="grid gap-1" key={`${item.target}-${index}`}><strong>{suggestionLabels[item.target]}</strong><p>{item.text}</p><button type="button" className="btn-outline justify-self-start" onClick={()=>change({...current,suggestions:current.suggestions?.filter((_,i)=>i!==index)})}>Remove reminder</button></li>)}</ul></section>}
     </fieldset>
     {read.isError||failed?<p role="alert">Could not save or load the setup. Your edits stay here. Check again before continuing.</p>:null}
     {!read.isPending && !read.isError && !pending && <p role="status">{edit ? "Save your changes to enable Continue setup. Saving only updates the draft." : "Continue to choose access and confirm creation separately."}</p>}
