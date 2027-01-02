@@ -28,12 +28,13 @@ test.describe("Org page — Evidence-line quote", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("the quote on the Evidence line is shown in the entry view", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
-    await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
+  test("the quote on the Evidence line is shown in the entry view", async ({ page }) => {    await page.goto("/inbox");
+    await page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/}).click();
+    await page.getByRole("button", { name: "Next proposal" }).click();
     const row = page.getByTestId(`org-decisions-proposed-entry-${TS2}|${LEAD_ID}|0`);
     await expect(row).toBeVisible();
-    await expect(row.getByTestId(`org-decisions-proposed-evidence-${TS2}|${LEAD_ID}|0`)).not.toContainText("unknown source");
     await row.getByTestId(/^org-decisions-proposed-evidence-toggle-/).click();
+    await expect(row.getByTestId(`org-decisions-proposed-evidence-${TS2}|${LEAD_ID}|0`)).not.toContainText("unknown source");
     const quotes = row.getByRole("listitem").filter({ has: page.locator("blockquote") });
     await expect(quotes).toHaveCount(1);
     await expect(quotes.first()).toContainText("keep status updates as one weekly digest");

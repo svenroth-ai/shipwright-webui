@@ -50,6 +50,10 @@ const leadFromTail = (lines: string[]): string | null => firstBullet(lines, LEAD
  *  an entry is listed (hence countersignable) only when nothing structural can
  *  be forged around it - see the contract doc. */
 export function parseProposedEntries(raw: string): ProposedEntry[] {
+  return parseProposedEntriesDetailed(raw).entries;
+}
+
+export function parseProposedEntriesDetailed(raw: string): {entries:ProposedEntry[];skipped:{count:number;leadIds:string[]}} {
   const lines = raw.split("\n");
   const lineStarts: number[] = [];
   let offset = 0;
@@ -81,6 +85,10 @@ export function parseProposedEntries(raw: string): ProposedEntry[] {
   });
 
   const out: ProposedEntry[] = [];
+  let skippedCount=0;
+  const skippedLeads=new Set<string>();
+  for(let index=poisonFrom;index<lines.length;index++)if(WEBUI_HEADER_RE.test(lines[index])||DAEMON_HEADER_RE.test(lines[index]))skippedCount++;
+  const skip=(lead:string|null)=>{skippedCount++;if(lead!==null&&LEAD_ID_RE.test(lead))skippedLeads.add(lead);};
   // A marker-less WebUI-form header right after a marker-owned entry that did NOT
   // list (non-canonical / ambiguous: e.g. a decisionKey carrying a newline and a
   // header) is part of that damage: unlisted, and so is every WebUI header after it
@@ -93,22 +101,22 @@ export function parseProposedEntries(raw: string): ProposedEntry[] {
     const block = raw.slice(startIndex, endIndex);
     const blockLines = (startIndex === 0 ? stripBom(block) : block).split("\n");
     const owned = h.markerOwned || h.leadFromHeader === null;
-    if (h.barrier) { tainted = true; return; } // ambiguous owner: a barrier that is never listed
+    if (h.barrier) { tainted = true; skip(h.leadFromHeader??leadFromTail(daemonTail(blockLines))); return; } // ambiguous owner: a barrier that is never listed
     let leadId: string | null;
     if (owned) {
       // exact renderEntry shape only, ISO timestamp, a countersignable lead id
       tainted = true; // reset below once this entry is listed
-      if (!isCanonicalDaemonBlock(blockLines) || !ISO_TIMESTAMP_RE.test(h.timestamp)) return;
       leadId = h.leadFromHeader ?? leadFromTail(daemonTail(blockLines));
-      if (leadId === null || !LEAD_ID_RE.test(leadId)) return;
+      if (!isCanonicalDaemonBlock(blockLines) || !ISO_TIMESTAMP_RE.test(h.timestamp)) {skip(leadId);return;}
+      if (leadId === null || !LEAD_ID_RE.test(leadId)) {skip(null);return;}
       tainted = false;
     } else {
-      if (tainted || structuralInside(blockLines, 1, blockLines.length)) return;
+      if (tainted || structuralInside(blockLines, 1, blockLines.length)) {skip(h.leadFromHeader);return;}
       leadId = h.leadFromHeader;
     }
     out.push({ timestamp: h.timestamp, leadId: leadId as string, block, startIndex, endIndex });
   });
-  return out;
+  return {entries:out,skipped:{count:skippedCount,leadIds:[...skippedLeads].sort()}};
 }
 
 /** Header of a single proposed block (first line, or marker + header). */

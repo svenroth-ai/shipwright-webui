@@ -45,8 +45,8 @@ test.describe("Org page — daemon-form proposal", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("is listed with its lead and evidence, and Countersign moves it into decision_log.md exactly once", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
-    await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
+  test("is listed with its lead and evidence, and Countersign moves it into decision_log.md exactly once", async ({ page }) => {    await page.goto("/inbox");
+    await page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/}).click();
 
     const row = page.getByTestId(`org-decisions-proposed-entry-${TS}|${LEAD_ID}|0`);
     await expect(row).toBeVisible();
@@ -54,12 +54,12 @@ test.describe("Org page — daemon-form proposal", () => {
     await expect(row).toContainText("message 14");
 
     await page.getByTestId(`org-decisions-proposed-countersign-${TS}|${LEAD_ID}|0`).click();
-    await expect(row.getByText(/Countersigned as ADR-0001\./)).toBeVisible();
+    await expect(row.getByText(/Countersigned as Decision D3F9A1C0E\./)).toBeVisible();
 
     await expect.poll(() => existsSync(LOGGED_PATH)).toBe(true);
     const log = readFileSync(LOGGED_PATH, "utf8");
-    expect(log).toContain(`ADR-0001 [${TS}] ${LEAD_ID}`);
-    expect(log.match(/^## ADR-/gm)).toHaveLength(1);
+    expect(log).toContain(`D3F9A1C0E5B7D42A8916C0D2E4F6A8B1C [${TS}] ${LEAD_ID}`);
+    expect(log.match(/^## D[0-9A-F]{32} /gm)).toHaveLength(1);
     await expect.poll(() => readFileSync(PROPOSED_PATH, "utf8")).not.toContain("use-weekly-digest-for-status");
   });
 });

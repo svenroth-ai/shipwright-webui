@@ -31,13 +31,14 @@ test.describe("Org page — file-line and journal-event evidence", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("each source is shown readably as plain text with its quote", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
-    await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
+  test("each source is shown readably as plain text with its quote", async ({ page }) => {    await page.goto("/inbox");
+    await page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/}).click();
     const cases: Array<[string, string, string]> = [
       [TS1, "dinovo GmbH · Projekte/Q4 Plan.md · line 3", "answered within two working days"],
       [TS2, "event evt-2026-11-27-001", "release branch be merged before the freeze"],
     ];
     for (const [ts, label, quote] of cases) {
+      if(ts!==TS1)await page.getByRole("button",{name:"Next proposal"}).click();
       const key = `${ts}|${LEAD_ID}|0`;
       const row = page.getByTestId(`org-decisions-proposed-entry-${key}`);
       await expect(row).toBeVisible();

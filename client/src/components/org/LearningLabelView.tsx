@@ -11,7 +11,7 @@ import { normalizeLine } from "../../lib/orgProposedGrammar";
 
 const CHIP = "rounded-[4px] border border-[var(--color-border,#e0dbd4)] px-1.5 py-[1px] text-[12px]";
 
-export function LearningLabelView({ line, testId, showRule = true, ruleFirst = false, compactMeta = false, hideMeta = false }: { line: string; testId: string; showRule?: boolean; ruleFirst?: boolean; compactMeta?: boolean; hideMeta?: boolean }) {
+export function LearningLabelView({ line, testId, showRule = true, ruleFirst = false, compactMeta = false, hideMeta = false, plainRule=false }: { line: string; testId: string; showRule?: boolean; ruleFirst?: boolean; compactMeta?: boolean; hideMeta?: boolean;plainRule?:boolean }) {
   // the label is read from the line as it will be LOGGED (the countersign normalises an edited line: newlines, space
   // runs, NBSP and invisible characters), so the preview never shows a narrower reach than the leads will get
   const parsed = parseLearningLabel(normalizeLine(line));
@@ -34,7 +34,7 @@ export function LearningLabelView({ line, testId, showRule = true, ruleFirst = f
   }
   const { label, labelled } = parsed;
   const rule = showRule && (
-    <p className={`whitespace-pre-wrap break-words font-medium ${ruleFirst ? "decision-proposal-text text-sm" : "text-[12px]"}`} data-testid={`${testId}-rule`}>
+    <p className={`whitespace-pre-wrap break-words ${plainRule?"decision-learning-rule":ruleFirst ? "decision-proposal-text text-sm font-medium" : "text-[12px] font-medium"}`} data-testid={`${testId}-rule`}>
       {label.rule}
     </p>
   );

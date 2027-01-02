@@ -20,7 +20,7 @@
  */
 
 import { assistantRelative } from "../../core/leadwright-home-paths.js";
-import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync } from "node:fs";
+import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync, readSync } from "node:fs";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import { LEAD_ID_RE } from "./_helpers.js";
@@ -66,7 +66,7 @@ export type AuditLinesGuardedResult =
  * style preference). Owns the open-first/`O_NOFOLLOW`/`fstat`/
  * `realPathGuard`/`LEAD_ID_RE` chain exactly once.
  */
-export function readAuditLinesGuarded(deps: AuditLogDeps, leadId: string | undefined): AuditLinesGuardedResult {
+export function readAuditLinesGuarded(deps: AuditLogDeps, leadId: string | undefined, tailBytes?: number): AuditLinesGuardedResult {
   const { leadsRoot } = deps;
   const open = deps.openSync ?? openSync;
 
@@ -94,7 +94,8 @@ export function readAuditLinesGuarded(deps: AuditLogDeps, leadId: string | undef
   }
 
   try {
-    if (!fstatSync(fd).isFile()) {
+    const stat=fstatSync(fd);
+    if (!stat.isFile()) {
       return { status: 400, body: { error: "not_a_file" } };
     }
     const realGuard = realPathGuard(leadsRoot, guard.absolute);
@@ -102,7 +103,15 @@ export function readAuditLinesGuarded(deps: AuditLogDeps, leadId: string | undef
       return { status: 403, body: { error: "symlink_forbidden", detail: realGuard.reason } };
     }
 
-    const text = readFileSync(fd, "utf8");
+    let text: string;
+    if (tailBytes !== undefined) {
+      const length=Math.min(stat.size,tailBytes);
+      const start=stat.size-length;
+      const buffer=Buffer.alloc(length);
+      const count=readSync(fd,buffer,0,length,start);
+      text=buffer.subarray(0,count).toString("utf8");
+      if(start>0){const end=text.indexOf("\n");text=end<0?"":text.slice(end+1);}
+    } else text=readFileSync(fd,"utf8");
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
     return { status: 200, linesNewestFirst: lines.slice().reverse() };
   } catch (err) {

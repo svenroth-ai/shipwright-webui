@@ -75,23 +75,17 @@ describe("OrgSharedDocs", () => {
     expect(screen.getByTestId("org-shared-doc-view-conventions.md")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("settings-nav-decisions"));
     expect(screen.getByTestId("org-shared-doc-view-decision_log.md")).toBeInTheDocument();
-    expect(screen.getByTestId("org-shared-doc-view-decisions-proposed.md")).toBeInTheDocument();
+    expect(screen.queryByTestId("org-shared-doc-view-decisions-proposed.md")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("settings-nav-files"));
     expect(screen.getByTestId("org-shared-doc-view-leadwright.json")).toBeInTheDocument();
   });
 
   // @covers FR-01.71
-  it("opens the dedicated write-capable modal for decisions-proposed.md, not the generic read-only viewer", async () => {
-    mockedFetchProposedDecisions.mockResolvedValue({ entries: [], skipped: { count: 0, leadIds: [] } });
+  it("keeps the shared decisions section as history and directs outstanding proposals to Inbox", () => {
     renderTiles("decisions");
-
-    fireEvent.click(screen.getByTestId("org-shared-doc-view-decisions-proposed.md"));
-
-    await waitFor(() =>
-      expect(screen.getByTestId("org-decisions-proposed-modal")).toBeInTheDocument(),
-    );
-    expect(screen.queryByTestId("org-doc-viewer-modal")).not.toBeInTheDocument();
-    expect(mockedFetchProposedDecisions).toHaveBeenCalled();
+    expect(screen.getByText(/Outstanding proposals are available in Inbox/)).toBeInTheDocument();
+    expect(screen.queryByTestId("org-decisions-proposed-modal")).not.toBeInTheDocument();
+    expect(mockedFetchProposedDecisions).not.toHaveBeenCalled();
   });
 
   it("opens the markdown viewer for a markdown tile and fetches its text", async () => {

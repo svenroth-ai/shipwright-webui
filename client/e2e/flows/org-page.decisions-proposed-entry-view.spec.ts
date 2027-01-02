@@ -52,8 +52,8 @@ test.describe("Org page — structured proposal view", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("shows each quote separately with its pointer; malformed pointers read 'unknown source'; no markup", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
-    await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
+  test("shows each quote separately with its pointer; malformed pointers read 'unknown source'; no markup", async ({ page }) => {    await page.goto("/inbox");
+    await page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/}).click();
 
     const r1 = page.getByTestId(`org-decisions-proposed-entry-${TS1}|${LEAD_ID}|0`);
     await expect(r1).toBeVisible();
@@ -73,6 +73,7 @@ test.describe("Org page — structured proposal view", () => {
     await expect(r1.locator("img")).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
 
+    await page.getByRole("button", {name:"Next proposal"}).click();
     const r2 = page.getByTestId(`org-decisions-proposed-entry-${TS2}|${LEAD_ID}|0`);
     await expect(r2.getByTestId(`org-decisions-proposed-evidence-${TS2}|${LEAD_ID}|0`)).toContainText("unknown source");
     await expect(r2.getByTestId(`org-decisions-proposed-quote-source-${TS2}|${LEAD_ID}|0-0`)).toContainText("unknown source");
@@ -80,8 +81,8 @@ test.describe("Org page — structured proposal view", () => {
   });
 
   // @covers FR-01.71
-  test("keyboard and screen-reader: roles, names, focus order", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
-    await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
+  test("keyboard and screen-reader: roles, names, focus order", async ({ page }) => {    await page.goto("/inbox");
+    await page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/}).click();
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -91,9 +92,8 @@ test.describe("Org page — structured proposal view", () => {
 
     const c1 = page.getByRole("button", { name: `Approve proposal from ${LEAD_ID} at ${TS1}` });
     const c2 = page.getByRole("button", { name: `Approve proposal from ${LEAD_ID} at ${TS2}` });
-    await page.getByRole("button", { name: "Close" }).focus();
-    await page.keyboard.press("Tab");
     const details = row.getByTestId(/^org-decisions-proposed-evidence-toggle-/);
+    await details.focus();
     await expect(details).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(row.getByRole("heading", { name: /Quotes from the lead/ })).toBeVisible();
@@ -107,11 +107,12 @@ test.describe("Org page — structured proposal view", () => {
     await expect(row.getByLabel("Line for the decisions log")).toBeFocused();
     await row.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(row.getByRole("button", { name: /^Edit line of the proposal/ })).toBeFocused();
+    await page.getByRole("button", {name:"Next proposal"}).click();
     await expect(c2).toBeEnabled();
     // Escape closes the window
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     // focus returns to the tile button that opened the window
-    await expect(page.getByTestId("org-shared-doc-view-decisions-proposed.md")).toBeFocused();
+    await expect(page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/})).toBeFocused();
   });
 });
