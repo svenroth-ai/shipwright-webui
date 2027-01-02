@@ -50,7 +50,7 @@ export function CreatorDraftChooser({ compact = false }: { compact?: boolean }) 
           {compact && draftLinks}
           {compact && <button type="button" className="assistant-chat-topic assistant-chat-topic-new" aria-expanded={choosing} onClick={() => setChoosing(value=>!value)}><Plus size={16} aria-hidden="true"/> New conversation</button>}
           {choosing && <div className="creator-draft-choices">
-          {drafts.data.creatorAdminVersion===1&&<Link className="btn-primary" state={returnState} to={organizationCreatorEntry(organizationId)}>Discuss or manage your team</Link>}
+          {drafts.data.creatorAdminVersion===1&&<Link className="btn-primary" state={returnState} to={organizationCreatorEntry(organizationId)}>Manage assistants and teams</Link>}
           <p>{drafts.data.sourceDrafts ? "Create an assistant, improve a skill or create one from learnings." : "Discuss a new assistant or continue a saved setup."}</p>
           <Link className={drafts.data.creatorAdminVersion===1?"btn-outline":"btn-primary"} state={returnState} to={`/org/new-lead?draft=${newId}`}>{compact ? "Create an assistant" : "New creator conversation"}</Link>
           {drafts.data.sourceDrafts && assistants.length > 0 && (

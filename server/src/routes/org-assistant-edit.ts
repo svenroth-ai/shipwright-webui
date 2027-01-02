@@ -107,7 +107,7 @@ type Built = { ok: true; change: Record<string, unknown> } | { ok: false; status
 
 const bad = (error: string): Built => ({ ok: false, status: 400, error });
 
-function wakeOf(value: unknown): Record<string, unknown> | null {
+export function wakeOf(value: unknown): Record<string, unknown> | null {
   if (!isObject(value)) return null;
   const keys = Object.keys(value);
   if (keys.length !== 1) return null;
@@ -121,7 +121,7 @@ function wakeOf(value: unknown): Record<string, unknown> | null {
 }
 
 /** The dialog's change, validated, as Leadwright's fields of that group. `record` is the assistant as read now. */
-function buildChange(group: AssistantEditGroup, change: Record<string, unknown>, record: Record<string, unknown>, ledger: SkillCheckLedger): Built {
+export function buildChange(group: AssistantEditGroup, change: Record<string, unknown>, record: Record<string, unknown>, ledger?: SkillCheckLedger): Built {
   switch (group) {
     case "schedules": {
       const schedules=assistantSchedules(change.schedules);
@@ -142,7 +142,7 @@ function buildChange(group: AssistantEditGroup, change: Record<string, unknown>,
     case "skill": {
       const skill = change.skill;
       if (typeof skill !== "string" || !SKILL_NAME_RE.test(skill)) return bad("invalid_skill");
-      if (!ledger.has(skill)) return { ok: false, status: 409, error: "skill_not_checked" };
+      if (!ledger?.has(skill)) return { ok: false, status: 409, error: "skill_not_checked" };
       return { ok: true, change: { skill } };
     }
     case "reporting": {

@@ -1,3 +1,4 @@
+import { settingsSuggestion,type SettingsSuggestion } from "./creator-settings.js";
 import { assistantSchedules, type AssistantSchedules } from "./assistant-schedules.js";
 import { creatorTeam, type TeamPlan } from "./creator-team-contract.js";
 import { LEAD_ID_RE } from "../external/org/_helpers.js";
@@ -10,15 +11,17 @@ export type CommunicationEdit={enabled?:boolean;add?:string[];remove?:string[];r
 export type CalendarEdit<T>={add?:T[];remove?:T[];replace?:T[]};
 export type ScheduleEdit={work?:CalendarEdit<AssistantSchedules["work"][number]>;observation?:CalendarEdit<AssistantSchedules["observation"][number]>};
 export type AdminSuggestion =
+  | SettingsSuggestion
   | {kind:"communication";assistantId:string;change:CommunicationEdit}
   | {kind:"schedules";assistantId:string;change:ScheduleEdit}
   | {kind:"sharedDocument";document:"profile"|"conventions";change:{append:string}}
   | {kind:"skillReview";assistantId:string}
   | {kind:"stage";assistantId:string;change:{stage:"watches"|"proposes"|"acts"}}
-  | {kind:"openSettings";assistantId:string;section:"role"|"access"|"contexts"|"schedule"|"budget"|"status"|"skill"|"learning"|"process"};
+  | {kind:"openSettings";assistantId:string;section:"role"|"communication"|"access"|"contexts"|"schedule"|"budget"|"status"|"skill"|"learning"|"process"};
 export function adminSuggestion(value:unknown):AdminSuggestion|null {
   if(!record(value))return null;
-  if(value.kind==="openSettings"&&only(value,["kind","assistantId","section"])&&assistantId(value.assistantId)&&["role","access","contexts","schedule","budget","status","skill","learning","process"].includes(value.section as string))return value as AdminSuggestion;
+  if(value.kind==="setting")return settingsSuggestion(value);
+  if(value.kind==="openSettings"&&only(value,["kind","assistantId","section"])&&assistantId(value.assistantId)&&["role","communication","access","contexts","schedule","budget","status","skill","learning","process"].includes(value.section as string))return value as AdminSuggestion;
   if(value.kind==="stage"&&only(value,["kind","assistantId","change"])&&assistantId(value.assistantId)&&record(value.change)&&only(value.change,["stage"])&&["watches","proposes","acts"].includes(value.change.stage as string))return value as AdminSuggestion;
   if(value.kind==="skillReview"&&only(value,["kind","assistantId"])&&assistantId(value.assistantId))return {kind:value.kind,assistantId:value.assistantId};
   if(value.kind==="sharedDocument"&&only(value,["kind","document","change"])&&(value.document==="profile"||value.document==="conventions")&&record(value.change)&&only(value.change,["append"])&&typeof value.change.append==="string"&&value.change.append.trim().length>0&&value.change.append.length<=6000&&!value.change.append.includes("\0"))return {kind:value.kind,document:value.document,change:{append:value.change.append.trim()}};

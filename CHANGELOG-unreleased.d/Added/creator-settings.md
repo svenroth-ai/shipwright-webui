@@ -1,0 +1,1 @@
+Assistant Creator can propose and explicitly confirm changes across assistant settings, including reporting, trust, folder access, scoped context membership, triggers, model preferences, budget, status and shared skill references.

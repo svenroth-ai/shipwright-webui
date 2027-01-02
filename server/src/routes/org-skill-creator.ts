@@ -1,3 +1,4 @@
+import { settingsContext } from "../core/creator-settings.js";
 import { randomBytes } from "node:crypto";
 import { getCookie,setCookie } from "hono/cookie";
 import { CreatorAdminCoordinator, type AdminStatus } from "../core/creator-admin-coordinator.js";
@@ -42,7 +43,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
     const value = view(raw, { action: "read" });
     return value && "messages" in value ? value as Draft : null;
   };
-  interface Slot { draftId?:string; busy:boolean; reviewing:boolean; sending:boolean; active?:Draft; preparePhase?: PreparePhase; organization?:boolean; lastReply?:OrganizationReply; replyAt?:number; replySetupRevision?:number; handled?:{turnId:string; status:AdminStatus}; unsubscribeReply?:()=>void }
+  interface Slot { draftId?:string; busy:boolean; reviewing:boolean; sending:boolean; active?:Draft; preparePhase?: PreparePhase; organization?:boolean; lastReply?:OrganizationReply; replyAt?:number; operatorText?:string; replySetupRevision?:number; handled?:{turnId:string; status:AdminStatus}; unsubscribeReply?:()=>void }
   const slots = new Map<string,Slot>();
   function slotFor(id?:string):Slot | undefined {
     const key = id ?? "legacy";
@@ -168,7 +169,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
             slot.busy = true;
             slot.sending = true;
             if(slot.organization){
-              slot.lastReply=undefined; slot.replyAt=undefined; slot.handled=undefined;
+              slot.lastReply=undefined; slot.replyAt=undefined; slot.handled=undefined; slot.operatorText=frame.text;
               slot.unsubscribeReply?.();
               slot.unsubscribeReply=session.subscribe(event=>{
                 if(event.type!=="turn_end")return;
@@ -178,10 +179,11 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
             }
             try {
               if(slot.organization){
-                const setup=slot.draftId&&await organizationSetup(slot.draftId);
+                const [setup,catalogue]=await Promise.all([slot.draftId?organizationSetup(slot.draftId):Promise.resolve(null),settingsContext(deps).catch(()=>undefined)]);
                 if(!setup)return new ChatRefusal("invalid_frame","The organization plan could not be verified. Reopen the conversation and try again.");
                 slot.replySetupRevision=setup.setupRevision;
                 rt.tasks.updateTeam(taskId,creatorTeam(setup.setup?.team)??undefined);
+                rt.tasks.updateSettings(taskId,catalogue);
               }
               if (slot.active.ready) {
                 const request = { action: "invalidate", revision: slot.active.revision, workspaceId: slot.active.workspace.id };
@@ -211,7 +213,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
         if(reply?.suggestion){
           if(slot.handled?.turnId===reply.turnId)action=slot.handled.status;
           else if(reply.suggestion.kind==="sharedDocument"&&principalOperatorAccess(deps))action={status:"unavailable",message:"Shared document access could not be verified."};
-          else action=await admin.preview(browser,id,reply.turnId,reply.suggestion,slot.replyAt??0);
+          else action=await admin.preview(browser,id,reply.turnId,reply.suggestion,slot.replyAt??0,slot.operatorText??"");
         }
         return c.json({summary,revision:slot.active?.revision,organizationAction:action},200,{"Cache-Control":"no-store"});
       }
