@@ -3,9 +3,13 @@
  * their changes as read-only cards (`?changes=only`, mirror of
  * `server/src/core/sw-board.ts`): no session stands behind them, so they offer
  * no launch and their task page only shows. A change card has a menu (Open,
- * Resume, Stop run) and can be dragged; where it lands is the core's status.
+ * Resume, Stop run) and can be dragged; its column is the user's, its state is
+ * the core's.
  */
 import { EXTERNAL_API, httpJson, type ExternalTask } from "./externalApi";
+
+/** The query of the 2.0 cards, kept apart from the stored tasks' (`useSwCards`). */
+export const SW_CARDS_KEY = ["external-tasks-sw-cards"] as const;
 
 type MaybeReadOnly = { readOnly?: boolean; readOnlyNote?: string };
 

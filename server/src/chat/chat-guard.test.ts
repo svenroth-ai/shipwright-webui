@@ -1,13 +1,16 @@
 /*
  * chat-guard.test.ts — the request guard of the chat routes (FR-01.86, E-8, AC-1, AC-9):
- * cross-site, missing Origin and "trusts any origin" are refused; the setting gates both routes.
+ * cross-site, missing Origin and "trusts any origin" are refused; the setting gates both routes,
+ * except for the chat of a Shipwright 2.0 change.
  */
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 
 import type { OperatorRouteAuditEntry } from "../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
+import type { SwChangeDetail } from "../core/sw-change-reader.js";
 import { createChatGuard } from "./chat-guard.js";
+import { isSwChatOf2Project, swChatTask } from "./chat-sw.js";
 
 const OWN = "http://localhost:3847";
 const policy = (mode: TrustedOriginPolicy["mode"] = "loopback"): TrustedOriginPolicy => ({
@@ -67,5 +70,54 @@ describe("chat request guard", () => {
       expect(await res.json()).toEqual({ error: "chat_disabled" });
       expect((await app.request("/api/chat/t1/paste-image", { method: "POST", headers: h })).status).toBe(403);
     }
+  });
+});
+
+describe("the chat of a 2.0 change in terminal view", () => {
+  const projects: Record<string, { id: string; path: string; settings: { shipwrightVersion?: "2.0" } }> = {
+    two: { id: "two", path: "/two", settings: { shipwrightVersion: "2.0" } },
+    one: { id: "one", path: "/one", settings: {} },
+  };
+  const changes = { read: (_path: string, id: string) => ({ change: id === "gone" ? null : ({ id, client: "claude", session_id: "s", worktree: "/w" } as SwChangeDetail), error: null }) };
+  const guarded = () => {
+    const app = new Hono();
+    app.use("/api/chat/*", createChatGuard({
+      policy: policy(), audit: () => undefined, taskView: async () => "terminal",
+      swChange: (id) => swChatTask(id, (p) => projects[p], changes, {}) !== undefined,
+      swProjectChange: (id) => isSwChatOf2Project(id, (p) => projects[p]),
+    }));
+    app.all("/api/chat/:taskId/*", (c) => c.json({ id: c.req.param("taskId") }));
+    return app;
+  };
+  const own = { origin: OWN, "sec-fetch-site": "same-origin" };
+  const routes = (id: string): [string, string][] => [["GET", `${id}/ws`], ["POST", `${id}/paste-image`], ["POST", `${id}/older`], ["GET", `${id}/image/a.png`], ["GET", `${id}/picture/a.png`], ["GET", `${id}/remote`], ["POST", `${id}/remote`]];
+  const all = (status: number) => routes("x").map(() => status);
+  const statuses = async (id: string, headers: Record<string, string> = own) =>
+    Promise.all(routes(encodeURIComponent(id)).map(async ([method, route]) => (await guarded().request(`/api/chat/${route}`, { method, headers })).status));
+
+  it("passes every chat route of a change of a 2.0 project", async () => { // @covers FR-01.86
+    expect(await statuses("sw:two:add-limit")).toEqual(all(200));
+    expect(await (await guarded().request("/api/chat/sw%3Atwo%3Aadd-limit/ws", { headers: own })).json()).toEqual({ id: "sw:two:add-limit" });
+  });
+
+  it.each([
+    ["a 1.0 task", "0f8e6f0a-1111-4222-8333-944445555666"],
+    ["a plain session", "t1"],
+    ["a change id in a 1.0 project", "sw:one:add-limit"],
+    ["a project that is not there", "sw:nope:add-limit"],
+  ])("still refuses %s", async (_what, id) => { // @covers FR-01.86
+    expect(await statuses(id)).toEqual(all(403));
+    expect(await (await guarded().request(`/api/chat/${encodeURIComponent(id)}/remote`, { headers: own })).json()).toEqual({ error: "chat_disabled" });
+  });
+
+  it("answers not found, not \"switched off\", for a change of a 2.0 project that cannot be read just now", async () => { // @covers FR-01.86
+    expect(await statuses("sw:two:gone")).toEqual(all(404));
+    expect(await (await guarded().request("/api/chat/sw%3Atwo%3Agone/ws", { headers: own })).json()).toEqual({ error: "task_not_found" });
+  });
+
+  it("keeps the origin checks for a change", async () => { // @covers FR-01.86
+    const foreign = { origin: "https://evil.example", "sec-fetch-site": "cross-site" };
+    expect(await statuses("sw:two:add-limit", foreign)).toEqual(all(403));
+    expect(await statuses("sw:two:gone", foreign)).toEqual(all(403));
   });
 });

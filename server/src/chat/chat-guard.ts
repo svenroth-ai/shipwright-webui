@@ -7,7 +7,8 @@
  * refused, every refusal audited), reused as-is by running that middleware first.
  * On top: while the trusted-origin policy trusts ANY origin (open profile,
  * HONO_HOST wildcard) the Origin proves nothing, so chat is refused outright, and
- * both chat routes are off unless the `taskView` setting says "chat".
+ * both chat routes are off unless the `taskView` setting says "chat". One exception:
+ * the chat of a Shipwright 2.0 change, which its page opens with "Open as chat".
  */
 import type { Context, MiddlewareHandler } from "hono";
 
@@ -23,26 +24,42 @@ export interface ChatGuardDeps {
   /** The `taskView` setting, read fresh per request. */
   creatorContent?: boolean;
   taskView: () => Promise<"terminal" | "chat" | undefined>;
+  /** True for a change of a 2.0 project: its chat opens whatever the setting says. Every other check stays. */
+  swChange?: (taskId: string) => boolean;
+  /** True for a change id of a 2.0 project: one that cannot be read just now is "not found", not "switched off". */
+  swProjectChange?: (taskId: string) => boolean;
+}
+
+/** The `:taskId` of `/api/chat/:taskId/...`, decoded as the route itself reads it; "" where there is none. */
+function routeTaskId(c: Context): string {
+  const segment = /^\/api\/chat\/([^/]+)\//.exec(c.req.path)?.[1] ?? "";
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return "";
+  }
 }
 
 /** Runs before every `/api/chat/*` route. Refusals are HTTP 403 (or 503 when the audit line cannot be written). */
 export function createChatGuard(deps: ChatGuardDeps): MiddlewareHandler {
   const operator = createOperatorRouteGuard({ policy: deps.policy, audit: deps.audit });
+  const settingRefusal = async (c: Context): Promise<Response | undefined> => {
+    const taskId = routeTaskId(c);
+    if (deps.swChange?.(taskId) || settingAllowsChat(await deps.taskView().catch(() => undefined))) return undefined;
+    return deps.swProjectChange?.(taskId) ? c.json({ error: "task_not_found" }, 404) : c.json({ error: "chat_disabled" }, 403);
+  };
   return async (c, next) => {
     if (deps.policy.mode === "any") return c.json({ error: "operator_route_refused", reason: "origin_untrusted", detail: "chat is off while any origin is trusted" }, 403);
     if (isImageRead(c) || isPictureRead(c) || (deps.creatorContent && c.req.method === "GET" && /^\/api\/org\/skill-creator\/chat\/[^/]+\/(?:image|picture)\/[^/]+$/.test(c.req.path))) { // an <img> request: no Origin, and over plain http no Sec-Fetch-Site (R-9); every other half stays
       const refused = imageReadVerdict(c);
       if (refused) return refused;
-      if (!settingAllowsChat(await deps.taskView().catch(() => undefined))) return c.json({ error: "chat_disabled" }, 403);
-      return next();
+      return (await settingRefusal(c)) ?? next();
     }
     let verdict: Response | undefined;
     const reply = await operator(c, async () => {
       // The operator guard passed; the setting decides next, still inside its context.
-      if (!settingAllowsChat(await deps.taskView().catch(() => undefined))) {
-        verdict = c.json({ error: "chat_disabled" }, 403);
-        return;
-      }
+      verdict = await settingRefusal(c);
+      if (verdict) return;
       await next();
     });
     return verdict ?? reply;

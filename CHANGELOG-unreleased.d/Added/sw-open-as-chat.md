@@ -1,0 +1,1 @@
+- Shipwright 2.0: with "Open tasks as" on Terminal, the page of a change says that it is talked to in the chat and opens it with "Open as chat"; the setting stays as it is.

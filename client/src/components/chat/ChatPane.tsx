@@ -55,7 +55,9 @@ export interface ChatPaneProps {
   creatorPrompt?: React.ReactNode;
   onUseSuggestion?: (text: string) => void;
   suggestionLabel?: string;
+  primarySuggestion?: boolean;
   canUseSuggestion?: (text:string)=>boolean;
+  presentAssistantText?: (text:string,done:boolean)=>string;
   conversationWork?: React.ReactNode;
   taskState: string;
   /** The pane is visible (another tab of the page may hide it). */
@@ -108,7 +110,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, onUseSuggestion, suggestionLabel="Use reply as focus", canUseSuggestion, conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, onUseSuggestion, suggestionLabel="Use reply as focus", primarySuggestion, canUseSuggestion, presentAssistantText, conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId, creator, conversation);
   const managed = conversation !== undefined;
   const controlled = creator || managed;
@@ -219,7 +221,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
       <QueuedTextContext.Provider value={isSw ? SW_WAITING_TEXT : "Waiting for Claude to finish"}>
       <TakeBackContext.Provider value={managed || isSw ? null : takeBack.api}>
       <ChatFeed
-        items={rows}
+        items={presentAssistantText?rows.map(item=>item.kind==="assistant_text"?{...item,text:presentAssistantText(item.text,item.done)}:item):rows}
         running={status === "running"}
         loading={!closedTask && !problem ? ((!connected && !everConnected.current) || (connected && !state.ready) ? { text: "Connecting…", id: "chat-connecting" } : status === "starting" ? { text: "Starting Claude Code…", id: "chat-starting" } : pending && status === "idle" ? { text: "Waiting for Claude…", id: "chat-sending" } : undefined) : undefined}
         ready={ready}
@@ -245,7 +247,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
       <ConversationDock task>
         {creatorPrompt}
         {suggestion && !creatorInputDisabled && <div className="chat-focus-suggestion">
-          <button type="button" className="chat-notice-btn" onClick={() => onUseSuggestion?.(suggestion)}>{suggestionLabel}</button>
+          <button type="button" className={primarySuggestion?"btn-primary min-h-11":"chat-notice-btn"} onClick={() => onUseSuggestion?.(suggestion)}>{suggestionLabel}</button>
         </div>}
         <ChatToolAccess ready={ready} meta={state.meta} items={items} />
         {!managed && !isSw && ready && prelaunch.notConfirmed && <div className="chat-notice" data-level="warn" role="status" data-testid="chat-choice-unconfirmed">

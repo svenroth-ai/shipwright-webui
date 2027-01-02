@@ -35,8 +35,8 @@ export function SavedSetupReminders({ view, currentSettings }: {
     </ul>
   );
   return <section id="assistant-setup-guidance" tabIndex={-1} className="grid gap-2 py-2" aria-label="Setup reminders">
-    <h3>Setup guidance</h3>
-    <p className="org-meta">Optional notes saved from setup. Current readiness is checked separately below.</p>
+    <h3 className="text-base font-semibold">Optional setup notes</h3>
+    <p className="org-meta">Saved suggestions to consider or dismiss. They do not change current settings.</p>
     {open.length > 0 && renderRows(open)}
     {configured.length > 0 && <details className="assistant-configured-reminders">
       <summary className="assistant-summary-row">

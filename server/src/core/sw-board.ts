@@ -2,7 +2,8 @@
  * sw-board.ts — the changes and campaigns of a Shipwright 2.0 project in the
  * board's existing task and campaign shapes. Nothing here is stored: the cards
  * are rebuilt from the status snapshot and are read-only (`readOnly`), because
- * the WebUI has no session behind them and launches nothing for them.
+ * the WebUI has no session behind them and launches nothing for them; only the
+ * board column is the user's (`sw-board-store.ts`).
  *
  * The 2.0 next step is shown with the card's existing status:
  *   delivered                 -> session state done
@@ -20,7 +21,7 @@ import { swApprovalWait } from "./sw-approval.js";
 import { keptTitle } from "./sw-kept-titles.js";
 import { swCampaignRun, type SwCampaignLastRun, type SwClient } from "./sw-campaign.js";
 import { hasSwEntry, shipwrightVersionOf } from "./shipwright-version.js";
-import { getSharedSwBoardStore, type SwBoardStore } from "./sw-board-store.js";
+import { getSharedSwBoardStore, swCardColumn, type SwBoardStore } from "./sw-board-store.js";
 import type { SwCampaign, SwCampaignMember, SwChange, SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
 import type { ProjectSettings } from "../types/project.js";
 
@@ -168,7 +169,7 @@ const readingCard = (project: SwProject): SwTaskCard & { swPending: true } => ({
 export function swTaskCards(
   project: SwProject,
   snapshot: SwSnapshot,
-  board: Pick<SwBoardStore, "load"> = getSharedSwBoardStore(),
+  board: Pick<SwBoardStore, "load"> & Partial<Pick<SwBoardStore, "columns">> = getSharedSwBoardStore(),
   dataDir: string = getConfig().registryDir,
 ): SwTaskCard[] {
   const notices: SwTaskCard[] = [];
@@ -185,9 +186,13 @@ export function swTaskCards(
   for (const campaign of status.campaigns ?? []) {
     if (campaign.reason) notices.push(noticeCard(project, `campaign:${campaign.id}`, campaign.reason, true));
   }
-  const kept = board.load(project.path);
+  const [kept, placed] = [board.load(project.path), board.columns?.(project.path) ?? {}];
   const failed = swLateCardNotes(dataDir, project.id);
-  const cards = [...notices, ...status.changes.map((change: ExportedChange) => ({ ...changeCard(project, change), ...(change.fix === true ? { swFix: true as const } : {}), ...kept[change.id], ...failed(change) }))];
+  const cards = [...notices, ...status.changes.map((change: ExportedChange) => {
+    const built = changeCard(project, change);
+    const boardColumn = swCardColumn(placed[change.id], built.state === "done");
+    return { ...built, ...(boardColumn ? { boardColumn } : {}), ...(change.fix === true ? { swFix: true as const } : {}), ...kept[change.id], ...failed(change) };
+  })];
   const { readAt } = snapshot;
   return readAt ? cards.map((c) => ({ ...c, statusReadAt: readAt })) : cards;
 }
