@@ -65,11 +65,12 @@ export async function previewSwStart(projectId: string, change: SwStartBody): Pr
 }
 
 /** "Resume" on a 2.0 task page: the server resumes a stop if there is one and starts a new `sw loop`. */
-export async function continueSwChange(projectId: string, changeId: string, stopId?: string): Promise<void> {
+export async function continueSwChange(projectId: string, changeId: string, stopId?: string, noStop?: boolean): Promise<void> {
+  const shown = stopId ? { stopId } : noStop ? { noStop } : null;
   const res = await fetch(`${changesUrl(projectId)}/${encodeURIComponent(changeId)}/continue`, {
     method: "POST",
-    // The stop that was on screen; without one the request is the one it always was.
-    ...(stopId ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stopId }) } : {}),
+    // The stop that was on screen, or that none was; where neither is known the request is the one it always was.
+    ...(shown ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(shown) } : {}),
   });
   if (res.ok) return;
   throw new Error(saidBy(res, (await res.json().catch(() => null)) as Refusal | null));

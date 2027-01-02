@@ -1,0 +1,1 @@
+- Shipwright 2.0: a change that stopped and needs you is visible with its way on, also when no stop is recorded (a review that could not run, a run that broke down): it is listed in the Inbox saying in plain words what happened and at which step, with Resume, and its task page reads the change again as soon as the run ends instead of showing "In progress" for a while.

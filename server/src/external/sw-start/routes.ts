@@ -161,8 +161,9 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     const found = named(c);
     if ("refused" in found) return found.refused;
     const { project, changeId } = found;
-    // The Inbox names the stop it showed; page and card send its identifier only, and no body without one.
-    const body = (await c.req.json().catch(() => null)) as { question?: unknown; stopId?: unknown } | null;
+    // The Inbox names the stop it showed; page and card send its identifier, or that they showed none.
+    const body = (await c.req.json().catch(() => null)) as { question?: unknown; stopId?: unknown; noStop?: unknown } | null;
+    const noStop = body?.noStop === true;
     const question = typeof body?.question === "string" ? body.question : undefined;
     const stopId = swStopIdOf(body?.stopId);
     if (stopId === null) return c.json({ error: "The stop identifier is not valid." }, 400);
@@ -175,7 +176,7 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     running.add(key);
     let later = false;
     try {
-      const now = refusedNow(project.path, changeId, question, stopId);
+      const now = refusedNow(project.path, changeId, question, stopId, noStop);
       if (now?.refused) {
         void readAgain(project.path, changeId).catch(() => undefined);
         return c.json({ error: now.refused }, 409);
@@ -184,14 +185,14 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
         later = true;
         let beforeRun = (): void => undefined;
         const written = new Promise<void>((resolve) => (beforeRun = resolve));
-        const done = continueLater(project, changeId, { question, stopId, beforeRun }).finally(() => running.delete(key));
+        const done = continueLater(project, changeId, { question, stopId, noStop, beforeRun }).finally(() => running.delete(key));
         // With an identifier `sw` may refuse the resume: the answer waits for that one command, not for the run.
-        const early = stopId ? await Promise.race([written, done]) : undefined;
+        const early = stopId || noStop ? await Promise.race([written, done]) : undefined;
         return early?.error ? refused(early) : c.json({ changeId });
       }
       // A new attempt: what the last one said is over.
       forgetFailure(project.id, changeId);
-      const done = await continueChange(project, changeId, { question, stopId });
+      const done = await continueChange(project, changeId, { question, stopId, noStop });
       return done.error ? refused(done) : c.json({ changeId });
     } finally {
       if (!later) running.delete(key);
