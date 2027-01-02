@@ -1,6 +1,6 @@
 /*
  * 133-sw-card-menu.spec.ts — the menu and the drag of a Shipwright 2.0 card
- * and the same menu on its row in the list views (FR-01.01). Real browser and server, a stub `sw.py` for the status; the two
+ * (FR-01.01). Real browser and server, a stub `sw.py` for the status; the two
  * write requests are answered in the browser, so nothing is stopped or resumed.
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -109,40 +109,6 @@ test.describe("Card of a Shipwright 2.0 change: menu and drag", () => {
     await entry(page, "open", "resting").click();
     await expect(page).toHaveURL(new RegExp(`/tasks/sw:${projectId}:resting$`));
   });
-
-  // @covers FR-01.01
-  for (const width of [1440, 390]) {
-    test(`list view at ${width} px: a row has the card's menu`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/?view=list&projectId=${projectId}`);
-      await expect(page.getByTestId(`task-list-row-${id("working")}`)).toBeVisible({ timeout: 30_000 });
-      // Phone: a sheet of buttons; wider: a menu of items.
-      const entries = width < 768
-        ? page.getByTestId("task-card-action-sheet").locator("button.sw-action")
-        : page.getByRole("menuitem");
-      for (const [name, texts] of [
-        ["working", ["Open", "Stop run after this step"]],
-        ["resting", ["Open", "Resume"]],
-        ["shipped", ["Open"]],
-      ] as const) {
-        await open(page, name);
-        await expect(entries).toHaveText([...texts]);
-        await page.keyboard.press("Escape");
-        await expect(entries).toHaveCount(0);
-      }
-      await expect(page).toHaveURL(/view=list/);
-
-      await open(page, "working");
-      await entry(page, "stop", "working").click();
-      await expect.poll(() => writes).toEqual(["working/stop"]);
-      await open(page, "resting");
-      await entry(page, "resume", "resting").click();
-      await expect.poll(() => writes).toEqual(["working/stop", "resting/continue"]);
-      await open(page, "resting");
-      await entry(page, "open", "resting").click();
-      await expect(page).toHaveURL(new RegExp(`/tasks/sw:${projectId}:resting$`));
-    });
-  }
 
   // @covers FR-01.01
   test("terminal view: a drop stops a working change, anything else leaves the card", async ({ page, request }) => {

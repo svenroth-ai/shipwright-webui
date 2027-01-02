@@ -2,11 +2,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TaskList } from "./TaskList";
 import { PhoneTaskList } from "./PhoneTaskList";
+import { TaskCard } from "./TaskCard";
 import * as width from "../../hooks/useWidthClass";
 import type { ExternalTask } from "../../lib/externalApi";
 import * as swStart from "../../lib/swStart";
@@ -58,7 +60,7 @@ function Where() {
 }
 
 describe.each(LISTS)("a row of $name", ({ compact, draw }) => {
-  const show = (t: ExternalTask) => {
+  const show = (t: ExternalTask, element: ReactNode = draw(t)) => {
     vi.spyOn(width, "useWidthClass").mockReturnValue(compact ? "compact" : "expanded");
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     qc.setQueryData(["settings"], {});
@@ -67,7 +69,7 @@ describe.each(LISTS)("a row of $name", ({ compact, draw }) => {
       <QueryClientProvider client={qc}>
         <MemoryRouter>
           <Routes>
-            <Route path="*" element={<>{draw(t)}<Where /></>} />
+            <Route path="*" element={<>{element}<Where /></>} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -95,6 +97,26 @@ describe.each(LISTS)("a row of $name", ({ compact, draw }) => {
     expect(screen.queryByTestId(`task-list-launch-${ID}`)).toBeNull();
     // Opening the menu does not open the task.
     expect(screen.getByTestId("where").textContent).toBe("/");
+  });
+
+  // @covers FR-01.01
+  it.each([
+    ["a change a run works on", running],
+    ["a stopped change", stopped],
+    ["a delivered change", delivered],
+  ])("of %s offers exactly what its board card offers", async (_name, t) => {
+    // Every entry of the open menu or sheet, whatever it is.
+    const offered = () =>
+      (compact
+        ? [...screen.getByTestId("task-card-action-sheet").querySelectorAll("button.sw-action")]
+        : screen.getAllByRole("menuitem")
+      ).map((e) => e.textContent?.trim());
+    await openMenu(t);
+    const row = offered();
+    cleanup();
+    show(t, <TaskCard task={t} />);
+    await userEvent.click(screen.getByTestId(`task-card-menu-${t.taskId}`));
+    expect(row).toEqual(offered());
   });
 
   // @covers FR-01.01
