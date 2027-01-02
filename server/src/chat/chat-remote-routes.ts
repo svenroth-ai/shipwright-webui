@@ -5,7 +5,8 @@
  *   POST /api/chat/:taskId/remote   body { enabled: boolean } sets the wish, or { connect: true } starts the connection of a wanted, resting chat
  *                                   WITHOUT storing the chat's own choice ("Connect now"); answers with the same shape
  *
- * Both sit behind the `/api/chat/*` guard (the setting says chat, the origin checks) and refuse like the socket does. They talk
+ * Both sit behind the `/api/chat/*` guard (the origin checks; the setting says chat, or the task is a change of a 2.0
+ * project, whose chat opens in terminal view too) and refuse like the socket does. They talk
  * to the Remote Control store directly. A switch-on (or "Connect now") for a chat with an earlier conversation and no process
  * also starts the process without a message (chat-remote-start.ts, an explicit act only); any other case only stores the wish and connects
  * with the next message. `canConnect` tells the row it may offer "Connect now": wanted, no process, an earlier conversation.

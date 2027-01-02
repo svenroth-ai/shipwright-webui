@@ -18,6 +18,9 @@ import { ChatAppearanceContext, useSharedChatAppearance } from "../../hooks/useC
 import type { ExternalTask } from "../../lib/externalApi";
 import { emptyChatHint, SW_DRAFT_HINT } from "../../lib/taskViewMode";
 import { useIsSwDraft } from "../../hooks/useSwDraft";
+import { useOpenSwChat } from "../../hooks/useSwChatOpened";
+import { fetchSwChatFrame, swChatKey } from "../../lib/swChatApi";
+import { useQuery } from "@tanstack/react-query";
 import { useSettings } from "../../hooks/useSettings";
 import { useActiveChatPlace, useChatSlotContainer, useChatSlotPlace, useLiveChatPlace } from "./chatSlot";
 import { useTerminalNotices } from "./TerminalNotices";
@@ -44,13 +47,38 @@ interface Props {
 }
 
 /**
- * The chat frame of a Shipwright 2.0 change, with the task view setting on chat: no terminal and no "Chat" tab stand beside
- * it, so it sits where the Mission tab shows a chat, on every layout. The page decides no view for such a change.
+ * The chat frame of a Shipwright 2.0 change: no terminal and no "Chat" tab stand beside it, so it sits where the Mission tab
+ * shows a chat, on every layout. The page decides no view for such a change. With the task view setting on terminal, a
+ * sentence and "Open as chat" stand above the feed, where the chat would have a message field; the button opens this
+ * change's chat until the page is left.
  */
 export function SwChatPlace({ task, shown, fallback }: { task: ExternalTask; shown: boolean; fallback: ReactNode }) {
-  const asChat = useSettings().data?.taskView === "chat";
+  const settings = useSettings().data;
+  const [opened, open] = useOpenSwChat(task.taskId);
+  const asChat = settings?.taskView === "chat" || opened;
   const appearance = useSharedChatAppearance(asChat);
-  if (!asChat) return <>{fallback}</>;
+  // The chat frame says whether the chat of this change has a message field (`live`). Nothing is offered before it does.
+  const frame = useQuery({
+    queryKey: swChatKey(task.taskId),
+    queryFn: () => fetchSwChatFrame(task.taskId),
+    enabled: shown && Boolean(settings) && !asChat,
+    refetchInterval: (query) => (query.state.data?.pending ? 1_000 : 3_000),
+  });
+  // A frame with nothing in it (the change is being read again) keeps the last answer, as in the chat.
+  const live = useRef(false);
+  if (frame.data?.items.length || frame.data?.live) live.current = Boolean(frame.data.live);
+  if (!asChat && (!settings || !live.current)) return <>{fallback}</>;
+  if (!asChat) {
+    return (
+      <div className="mc-chat-offer" data-testid="sw-chat-offer">
+        <div className="glass-card mc-chat-offer-bar">
+          <p>This change is talked to in the chat.</p>
+          <button type="button" className="btn-primary" onClick={open} data-testid="sw-open-chat">Open as chat</button>
+        </div>
+        {fallback}
+      </div>
+    );
+  }
   return (
     <section className="ft-card ft-term mc-chat-place" data-testid="mission-chat-place" data-chat-appearance={appearance}>
       <div className="relative min-h-0 flex-1" data-testid="mission-chat-box">
