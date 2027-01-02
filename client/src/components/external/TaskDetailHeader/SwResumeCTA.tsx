@@ -8,6 +8,7 @@ import { Terminal as TerminalIcon } from "lucide-react";
 
 import { detailKey } from "../../../hooks/useExternalTasks";
 import { contextKey } from "../../../hooks/useMissionContext";
+import { followSwChange } from "../../../hooks/useSwFollow";
 import { useShownSwStopId } from "../../../hooks/useShownSwStopId";
 import { swNoStop } from "../../../lib/swBoard";
 import { continueSwChange } from "../../../lib/swStart";
@@ -23,11 +24,14 @@ export function SwResumeCTA({ task, onError, iconOnly = false, className }: Resu
   const resume = async () => {
     onError(null);
     setBusy(true);
+    // The server answers before the run shows: the page reads on until it does.
+    followSwChange(queryClient, task.taskId);
     try {
       await continueSwChange(task.projectId, change, stopId, ...(swNoStop(task) ? ([true] as const) : []));
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     } finally {
+      followSwChange(queryClient, task.taskId);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: detailKey(task.taskId) }),
         queryClient.invalidateQueries({ queryKey: contextKey(task.taskId) }),

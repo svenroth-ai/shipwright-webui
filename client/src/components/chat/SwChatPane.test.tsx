@@ -2,7 +2,7 @@
  * The chat frame of a Shipwright 2.0 change: step lines, the question and the
  * confirmation as the chat's cards, answered the Inbox's way. Invented changes only.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -189,5 +189,23 @@ describe("the chat frame of a 2.0 change", () => {
     show({ live: true, items: [line, { kind: "notice", id: "sw-turn-earlier", level: "info", text: "Earlier activity is not shown." }], entries: [] }, "claude");
     expect(await screen.findByText("Earlier messages of yours may no longer be shown.")).toBeInTheDocument();
     expect(screen.queryByText("Earlier activity is not shown.")).not.toBeInTheDocument();
+  });
+});
+
+describe("the chat frame after an answer", () => {
+  afterEach(() => vi.useRealTimers());
+
+  // @covers FR-01.86
+  it("is read again at once and then every second", async () => {
+    vi.useFakeTimers();
+    show({ items: [line], entries: [entry("swq:p:stop:one", { action: { type: "answer", decisionId: "d", question: "Which colour?" } })] });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    fireEvent.change(screen.getByTestId("inbox-sw-answer-input-swq:p:stop:one"), { target: { value: "Blue" } });
+    fireEvent.click(screen.getByTestId("inbox-sw-send-swq:p:stop:one"));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const read = vi.mocked(fetchSwChatFrame).mock.calls.length;
+    expect(read).toBeGreaterThan(1);
+    await act(() => vi.advanceTimersByTimeAsync(2_500));
+    expect(vi.mocked(fetchSwChatFrame).mock.calls.length).toBeGreaterThanOrEqual(read + 2);
   });
 });

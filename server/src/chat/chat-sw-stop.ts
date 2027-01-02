@@ -57,10 +57,8 @@ export function createSwChatStop(deps: {
       // Called only once the loop holds the stop; ends only the step that was judged.
       const end = (): boolean => turns.get(taskId) === turn && step.interrupt(SW_STOP_REASON);
       const done = await deps.flow.requestStop(project, change, kind === "now" ? { endStep: { says: SW_STOPPING_NOW, end } } : { says: SW_STOPPING_AFTER });
-      if (done.error) return new ChatRefusal("sw_refused", done.error);
-      // A page open on the change reads it again at once.
-      getSharedSwChangeReader().expire(project.path, changeId);
-      return null;
+      // `requestStop` has put the change it read into the pages' reader, and follows it where the step was ended.
+      return done.error ? new ChatRefusal("sw_refused", done.error) : null;
     } catch (err) {
       return new ChatRefusal("sw_refused", err instanceof Error ? err.message : String(err));
     } finally {

@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, type ReactNode } from "react";
 
 import { useExternalTask } from "../../hooks/useExternalTasks";
+import { followSwChange, SW_FOLLOW_POLL_MS, swFollowing } from "../../hooks/useSwFollow";
 import { fetchSwChatFrame, swChatKey, type SwChatItem } from "../../lib/swChatApi";
 import { SW_EARLIER_MESSAGES, SwMessagesContext, SwWaitingContext } from "./swChat";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
@@ -38,7 +39,8 @@ interface Props {
 
 export function SwChatPane({ taskId, active, appearance, live }: Props) {
   const client = useExternalTask(taskId).data?.runtime === "codex" ? "Codex" : "Claude";
-  const frame = useQuery({ queryKey: swChatKey(taskId), queryFn: () => fetchSwChatFrame(taskId), refetchInterval: active ? (query) => (query.state.data?.pending ? 1_000 : POLL_MS) : false });
+  const qc = useQueryClient();
+  const frame = useQuery({ queryKey: swChatKey(taskId), queryFn: () => fetchSwChatFrame(taskId), refetchInterval: active ? (query) => (query.state.data?.pending || swFollowing(qc, taskId) ? SW_FOLLOW_POLL_MS : POLL_MS) : false });
   const previews = useImagePreviews(taskId);
   // "Not read yet" answers with nothing while a change is re-read: the cards, and what is typed in them, stay.
   const last = useRef(frame.data);
@@ -52,7 +54,7 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
     <SwEntry key={`${entry.taskId}:${entry.action?.type === "confirm" ? `confirm:${entry.action.stopId ?? ""}` : swRevision(entry.action)}`} entry={entry} client={client} taskId={taskId} />
   ));
   if (data?.live && live) {
-    const waiting = { list: data.waiting, at: data.waitingAt };
+    const waiting = { list: data.waiting, at: data.waitingAt, stopped: data.stopped, idle: data.idle };
     // The transcript holds what the author said and did. The step lines, reviews and checks among them, are not in it.
     const lines = data.items.filter((item) => item.kind === "notice" && !item.id.startsWith("sw-turn-") && item.id !== "sw-no-steps");
     // The turn output keeps a window: what fell out of it takes the operator's messages with it.
@@ -110,7 +112,7 @@ const plain = (markdown: string): string => markdown.replace(/\*\*/g, "");
 function SwEntry({ entry, client, taskId }: { entry: SwQuestionInboxItem; client: string; taskId: string }) {
   const qc = useQueryClient();
   const action = entry.action;
-  const reread = () => void qc.invalidateQueries({ queryKey: swChatKey(taskId) });
+  const reread = () => followSwChange(qc, taskId);
   // A stop that only needs resuming is the header's "Resume"; an entry without an action cannot be answered.
   if (!action || action.type === "resume") {
     // The reason alone: "Resume" is in the header of this page.

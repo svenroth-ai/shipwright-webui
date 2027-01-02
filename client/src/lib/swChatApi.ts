@@ -33,6 +33,10 @@ export interface SwChatFrame {
   items: SwChatItem[];
   /** The step a run works on now. */
   working?: string;
+  /** No run works and the change stands on a stop (status `run_active`, `next_step`). */
+  stopped?: boolean;
+  /** No run works on the change. */
+  idle?: boolean;
   entries: SwQuestionInboxItem[];
   /** The chat of the change's session is mounted around these. */
   live?: boolean;

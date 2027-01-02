@@ -1,0 +1,1 @@
+- A Shipwright 2.0 change now shows within seconds what its run is doing: Stop reacts at once, Resume is offered shortly after a step ended by Stop has its stop recorded, and a waiting message says that it is handed over when the change continues.

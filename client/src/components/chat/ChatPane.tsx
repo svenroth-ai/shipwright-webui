@@ -15,7 +15,8 @@ import type { ManagedChatChoices } from "./ChatChips";
 import { usePrelaunchChoice } from "./usePrelaunchChoice";
 import { hasLiveProcess, modeLabel, modelLabel } from "./chatModelMode";
 import { ChatComposer } from "./ChatComposer";
-import { QueuedTextContext, SwMessagesContext, SwWaitingContext, SW_WAITING_TEXT } from "./swChat";
+import { QueuedTextContext, SwMessagesContext, SwWaitingContext, SW_HELD_TEXT, SW_WAITING_TEXT } from "./swChat";
+import { useStopPending } from "./useStopPending";
 import { swChatItems } from "./swChatItems";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
@@ -162,6 +163,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   const unresolvedChoice=differs && chosenFor!==selectionKey && !chat.managedSubmission;
   const canUseConfirmed=!!effective && !!policy && policy.models.includes(effective.model) && policy.modes.includes(effective.mode);
   const running=status==="running" || status==="starting";
+  const stopPending=useStopPending(taskId, isSw, running, problem, connected, stillWaiting.idle);
   const describeOptions=(options:AssistantOptions)=>modelLabel(options.model)+" · "+(options.mode==="dontAsk" ? "Discuss only" : modeLabel(options.mode));
   const shown = conversation && chat.managedSubmission ? {
     ...conversation,
@@ -218,7 +220,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   return (
     <ConversationSurface testId="chat-pane" status={status} appearance={appearance}>
       {/* A 2.0 chat's waiting message is with `sw`: it cannot be taken back. */}
-      <QueuedTextContext.Provider value={isSw ? SW_WAITING_TEXT : "Waiting for Claude to finish"}>
+      <QueuedTextContext.Provider value={isSw ? (stillWaiting.stopped ? SW_HELD_TEXT : SW_WAITING_TEXT) : "Waiting for Claude to finish"}>
       <TakeBackContext.Provider value={managed || isSw ? null : takeBack.api}>
       <ChatFeed
         items={presentAssistantText?rows.map(item=>item.kind==="assistant_text"?{...item,text:presentAssistantText(item.text,item.done)}:item):rows}
@@ -292,7 +294,8 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
           sending={pending !== null || holdUnconfirmed || waiting}
           focusKey={takeBack.focusKey}
           onSend={send}
-          onStop={() => act({ type: "stop" })}
+          stopPending={stopPending.on}
+          onStop={() => { stopPending.press(); act({ type: "stop" }); }}
           onCancelStart={() => act({ type: "end" })}
           onModel={(model) => { if (isSw) act({ type: "set_model", model }); else prelaunch.choose({ type: "set_model", model }); }}
           onMode={(mode) => { if (!isSw) prelaunch.choose({ type: "set_mode", mode }); }}

@@ -59,7 +59,8 @@ export interface SwStopRequests {
   /**
    * What to say while the requested stop is not yet in the change. Forgotten on
    * the first read that shows the stop, no active run, a stop recorded since the
-   * request, or a newer run.
+   * request, or a newer run. A stop that ends the step at once is said until no
+   * run is active.
    */
   read(projectPath: string, change: SwChangeDetail, newestRun: string | null): string | null;
 }
@@ -76,6 +77,12 @@ export function createSwStopRequests(now: () => number = Date.now): SwStopReques
     read(projectPath, change, newestRun) {
       const held = waiting.get(key(projectPath, change.id));
       if (!held) return null;
+      // An ended step: its run is still ending after the stop is recorded, and Resume is not offered before.
+      if (held.endsStep) {
+        if (change.run_active === true && newestRun === held.newestRun) return held.message;
+        waiting.delete(key(projectPath, change.id));
+        return null;
+      }
       // Step times carry whole seconds.
       const stoppedSince = (change.steps ?? []).some((s) => s.step === "stop" && Date.parse(s.time ?? "") >= held.at - 1000);
       if (change.next_step === "stop" || change.run_active === false || stoppedSince || newestRun !== held.newestRun) {

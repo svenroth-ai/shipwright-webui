@@ -9,7 +9,7 @@
  * The shared composer offers opt-in dictation only when the selected provider is ready.
  */
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
-import { Plus, Square, X } from "lucide-react";
+import { Loader2, Plus, Square, X } from "lucide-react";
 
 import { ConversationComposer } from "../common/ConversationComposer";
 
@@ -27,6 +27,8 @@ export const START_CANCEL_AFTER_MS = 10_000;
 /** Of a 2.0 step the server says what Stop does: the step ended, ended after it, or how to stop the run. */
 export const SW_COMPOSER_STOP = "Stop";
 export const SW_COMPOSER_STOP_HINT = "Stop. The page then says what happens to the running step.";
+/** The name of the button between the press and the step's end. */
+export const SW_COMPOSER_STOPPING = "Stopping";
 
 
 interface Props {
@@ -49,6 +51,8 @@ interface Props {
   focusKey?: number;
   onSend: () => void;
   onStop: () => void;
+  /** Stop of a 2.0 step was pressed and the step has not ended: the button says so and is not pressed twice. */
+  stopPending?: boolean;
   /** Steps run on their own (a 2.0 change): the mode is shown, not chosen; the model is chosen as in any chat. */
   unattended?: boolean;
   onCancelStart: () => void;
@@ -56,7 +60,7 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatComposer({ draft, unattended, creator = false, conversation, choicesLocked = false, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
+export function ChatComposer({ draft, unattended, creator = false, conversation, choicesLocked = false, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, stopPending = false, onCancelStart, onModel, onMode }: Props) {
   const files = useRef<HTMLInputElement | null>(null);
   const status = meta?.status ?? "idle";
   const running = status === "running";
@@ -127,12 +131,13 @@ export function ChatComposer({ draft, unattended, creator = false, conversation,
                 type="button"
                 className="chat-stop"
                 onClick={starting ? onCancelStart : onStop}
-                disabled={starting && !canCancelStart}
-                aria-label={starting ? (canCancelStart ? "Cancel start" : "Starting") : unattended ? SW_COMPOSER_STOP : "Stop"}
+                disabled={stopPending || (starting && !canCancelStart)}
+                aria-busy={stopPending || undefined}
+                aria-label={starting ? (canCancelStart ? "Cancel start" : "Starting") : stopPending ? SW_COMPOSER_STOPPING : unattended ? SW_COMPOSER_STOP : "Stop"}
                 title={starting ? "Ending a start discards the conversation held by the server" : unattended ? SW_COMPOSER_STOP_HINT : "Stop"}
                 data-testid="chat-stop"
               >
-                {starting && canCancelStart ? <span className="chat-stop-text">Cancel start</span> : <Square size={14} aria-hidden="true" />}
+                {starting && canCancelStart ? <span className="chat-stop-text">Cancel start</span> : stopPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Square size={14} aria-hidden="true" />}
               </button>
             )}
     </>} />;
