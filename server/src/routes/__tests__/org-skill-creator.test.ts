@@ -144,3 +144,22 @@ it("accepts six valid capability mappings for 25 selected learnings previously r
   expect(await (await post({ action:"read" })).json()).toEqual(projected);
   for (let i=0; i<3; i++) expect((await post({action:"read"})).status).toBe(502);
 });
+// @covers FR-01.84
+it("requires combined publication capability and preserves exact activation recovery", async () => {
+  const source = { assistantId: "planner", learnings: [{ line: 1, hash: "a".repeat(16) }] };
+  const saved = { ...draft, revision: 2, creatorPrepareVersion: 1, plan, folder: "/skills/review", audit: "Reviewed", source };
+  const combined = { action: "saveAndActivate", revision: 1, assistantRevision: 7 };
+  const refused: LeadwrightCliOutcome = { kind: "refused", exit: "failed", reply: { ok: false, command: "skill creator", contractVersion: 2,
+    error: { code: "failed", reason: "creator-saved-inactive", message: "Synthetic private details" } } };
+  const { post, run } = fixture(success(saved), refused, success(saved), success({ ...saved, revision: 1 }));
+  expect((await post(combined, "cross-site")).status).toBe(403);
+  expect((await post({ ...combined, folder: "/untrusted" })).status).toBe(400);
+  expect(run).not.toHaveBeenCalled();
+  expect(await (await post(combined)).json()).toEqual(saved);
+  expect(run.mock.calls[0]?.[2]).toMatchObject({requiredCreatorPrepareVersion:1,input:{creator:combined}});
+  const failed = await post(combined);
+  expect(failed.status).toBe(502);
+  expect(await failed.json()).toMatchObject({error:"leadwright_failed",reason:"creator-saved-inactive"});
+  expect(await (await post({action:"read"})).json()).toEqual(saved);
+  expect((await post(combined)).status).toBe(502);
+});

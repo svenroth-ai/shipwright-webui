@@ -32,7 +32,7 @@
     "state update <id> --group plan --if-match <rev> --stdin": "operator only, replace change.workPlan, [] clears",
     "state update <id> --group reviews --if-match <rev> --stdin": "operator only; replace change.reviewRules, [] clears; each rule names a distinct reviewer, brief, scope and values",
     "state update <id> --group communication --if-match <rev> --stdin": "operator only; change.communication contains enabled and recipients; empty recipients with enabled permits only authorized direct replies",
-    "state update <id> --group focus --if-match <rev> --stdin": "Operator only. Set change.watcherFocus to a single line up to 500 characters. Empty clears the priority.",
+    "state update <id> --group focus --if-match <rev> --stdin": "Operator only. Set change.learningFocus with objective, include, exclude and generalization. Null removes the structure. Legacy watcherFocus remains a single line up to 500 characters.",
     "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog: stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots, writeRoots and writeRootExceptions; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
     "wake options <id>": "read; the wake picker: one output_approved event per other assistant that is not archived (label 'output approved - assistant', its status) and the fixed events; never the assistant's own output",
     "wake options --new": "read; the same picker for an assistant not created yet: every non-archived assistant's output and the fixed events",
@@ -50,7 +50,7 @@
     "skill shared [id] --stdin": "operator only; list read-only references and optional advisory process steps",
     "reference read <name> <sha256>": "active task assistant only; read its assigned SKILL.md guidance at the pinned location and version",
     "state update <id> --group shared-skills --if-match <rev> --stdin": "operator only; replace change.sharedSkills with up to eight {name,sha256} references from skill shared. [] removes all",
-    "skill refine-focus --stdin": "Operator only. Send focus with text and up to three turns of question and answer. Returns question or draft and costUsd. No write. USD 0.50 estimate cap per call.",
+    "skill refine-focus --stdin": "Operator only. Send focus with text and up to three turns of question and answer. For structured:true include an optional role or assistantId and assistantRevision. Returns question or draft, optional learningFocus and costUsd. No write. USD 0.50 estimate cap per call.",
     "skill creator --stdin": "Operator only. Optional creator.draftId scopes an independent draft. Omit it for the original draft. Use listDrafts, setupRead and revision-checked setupSave for inert assistant setup. Send creator with action read, turn (revision, message, optional base or source on the first turn), save or discard (revision), or activate (revision, assistantRevision). Use nativeTurn with mode chat for conversation and mode build for explicit synthesis and audit. Use library for personal skill names and reference choices, librarySkill for read-only context. Only confirm a pending chat action at its exact revision. Use restart true only after restartRequired, researchTopic only to confirm the current candidate. Cancel with action cancel and the pre-turn revision. Source binds one assistant and its confirmed learning line/hash references. Activate checks the saved learning-based skill and assigns it to that same assistant. Base is a skill name or approved absolute skill folder. Use documents for names only, or grantDocument with an absolute existing Markdown target and confirm true. Reference append and restore previews use name, mode and revision. Approve the returned token separately. Explicit public research adds one USD 0.50 request. Each explicit turn uses a USD 0.50 estimate cap plus up to USD 0.50 for auditing a ready draft. A verified audit is required for save. Saving creates a separate skill under the managed Organization folder. Discard does not remove saved files.",
     "step run <name> <input>": "An active proposing or acting task can run a named pure transformation of its own skill on one quoted text argument. No tools or file access.",
     "skill evolve <id> --stdin": "Operator only. Send evolution with action status, prepare (line, hash), activate or rollback (token). The draft and its required prompt audit each use up to USD 0.50 of the assistant's estimated budget. A changed assistant revision invalidates approval to activate a draft. Activation changes the source for all users of this skill.",
@@ -107,7 +107,7 @@
     "wake show [--part <n>]": "an assistant's own wake session (proposes or acts); what woke it: reasons, answers with their question, messages, event payloads, changed paths, project events, finished tasks, decisions and watched sessions waiting (task id, turnRef for session answer, question and options or the end of the last message). Text the operator did not write is fenced. A long record has several parts (parts, next); what a part serves counts as read, its messages included. Served only to the task the record was made for (otherwise not-found). Content no session read is handed to at most three sessions",
     "observation evidence <assistant-id> <pointer> --stdin": "operator only; rechecks current permission and returns one verified observation; unavailable evidence returns not-found without content",
     "learning observations": "the current wake task reads its own eligible observations, up to 20 at a time and fair across sessions. Each carries a source, pointer, time and fenced excerpt. Quote only the excerpt text between markers. History contains up to eight acknowledged excerpts for context. Pending counts all current unacknowledged observations including the delivered batch. Close with task done --observation-batch <batchId> after assessing the whole batch. Omit the option for a null batchId. Use learning observations --part 1 --compact and follow knowledge.next with --compact to read the complete bounded prior-learning view without opening or completing a batch. The fenced knowledge.block contains a JSON array of individual kind/text entries; count is its length. An unusually long item may use the original knowledge.rows representation even with --compact. Without --compact the original individually fenced knowledge.rows reply is unchanged. Compare the knowledge revision across parts; restart at part 1 if it changes.",
-    "learning propose (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>) [--scope lead|all|plugin]": "an assistant's own session, any stage; opens one learning decision (a learning.* key) in decisions-proposed.md that the operator countersigns; the skill and the learnings file are never written. --evidence-turn must be a turn of the session's own transcript that task turns marks usable; --evidence-quote needs --source (an excerpt pointer session:time:number, checked against the assistant's own observations); no evidence, an unusable turn or a quote without its source is refused and nothing is stored; the same text again is a duplicate (refused). --scope all proposes it for every assistant (default lead). --scope plugin is not a learning: it opens a separate plugin review request (key plugin-review.<digest> of the assistant, the observation pointer and the text; the line starts 'Plugin review only (no policy change): ') in the same inbox, in every stage including watches; it takes only --evidence-quote with --source an existing observation pointer of the caller (never a turn, file, rejected: or decision: pointer; usage error otherwise), the text names the concrete project and plugin, and the operator's countersign only queues it for consideration: no learning, rule, skill or plugin is written. The quote claims its observation passage like a learning (an overlapping or replayed one is refused as a duplicate, also after a decision); the key and wording are reserved (learning propose and decision propose refuse them). Each assistant can have up to 100 open proposals across learnings, decisions and plugin reviews",
+    "learning propose (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>) [--scope lead|all|plugin]": "an assistant's own session, any stage; opens one learning decision (a learning.* key) in decisions-proposed.md that the operator countersigns; the skill and the learnings file are never written. Optional --title (100 characters) and --why (320) together add an advisory label and reason for a learning only. --evidence-turn must be a turn of the session's own transcript that task turns marks usable; --evidence-quote needs --source (an excerpt pointer session:time:number, checked against the assistant's own observations); no evidence, an unusable turn or a quote without its source is refused and nothing is stored; the same text again is a duplicate (refused). --scope all proposes it for every assistant (default lead). --scope plugin is not a learning: it opens a separate plugin review request (key plugin-review.<digest> of the assistant, the observation pointer and the text; the line starts 'Plugin review only (no policy change): ') in the same inbox, in every stage including watches; it takes only --evidence-quote with --source an existing observation pointer of the caller (never a turn, file, rejected: or decision: pointer; usage error otherwise), the text names the concrete project and plugin, and the operator's countersign only queues it for consideration: no learning, rule, skill or plugin is written. The quote claims its observation passage like a learning (an overlapping or replayed one is refused as a duplicate, also after a decision); the key and wording are reserved (learning propose and decision propose refuse them). Each assistant can have up to 100 open proposals across learnings, decisions and plugin reviews",
     "decision propose --key <key> (--text <text> | --text-file <file>) (--evidence-turn <turn> | --evidence-quote <quote> --source <ref>)": "an assistant's own session, proposes or acts (a watches assistant is denied); opens one decision-log entry in decisions-proposed.md that the operator countersigns; decision_log.md is never written. Evidence as for learning propose; --source may also be a rejected: or decision: pointer, never file: or event:. Refused with nothing stored: a key starting learning. or plugin-review., text starting 'Plugin review only', a key already proposed or decided, more than 4096 bytes of text, a 101st waiting proposal for that assistant",
     "question ask --type <type> (--title <title> | --follow-up <task id>) (--text <text> | --text-file <file>)": "an assistant's own session task, proposes or acts (a watches assistant is denied); types abnahme, entscheidung, anforderungen, info, organisieren, abhängigkeit (anforderungen: the text is JSON with observation{text,evidence}, proposal, openPoints[{question,options,recommendation}], onApproval). acts: puts one never-started task on the board that the WebUI inbox shows as a question (reply taskId); proposes: opens one card_proposal item holding the whole question, and the card is made when the operator approves it (reply itemId; the question must fit 2000 characters). Title at most 200 characters, text at most 4000, no HTML comment. The same title is never asked twice; at most 5 questions wait at once; a budget-paused assistant asks nothing. --follow-up puts the second and last round on the caller's own card, only once its answer reached the assistant, and clears that answer",
     "proposal show <item id>": "an assistant's own session; read; the caller's own OPEN item exactly: id, kind, rev, a one-line summary, and the full text (a task proposal's text, a watcher_answer item's kept answer, a message's text), for task_proposal, watcher_answer and message items only (the kinds whose full text it can reproduce; a watcher_answer whose kept answer is missing or does not match answerSha256 fails instead of showing the preview); a missing item and another assistant's item answer the same (not-found); for a watcher_answer item answerLength (UTF-16 code units of the full answer) and answerSha256 and the notice flag. For message items approvalQuestion carries the recipient and full assignment. Present it verbatim as the last visible question before asking for approval. A later proposal go finds this reply in the session's transcript",
@@ -170,6 +170,14 @@
             "type": "number",
             "const": 2
           },
+          "creatorPrepareVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "learningFocusVersion": {
+            "type": "number",
+            "const": 1
+          },
           "secretsContractVersion": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -230,6 +238,10 @@
             "const": 1
           },
           "assistantChatToolsVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "contextDocumentsVersion": {
             "type": "number",
             "const": 1
           },
@@ -638,6 +650,10 @@
               {
                 "type": "object",
                 "properties": {
+                  "contextDocumentsVersion": {
+                    "type": "number",
+                    "const": 1
+                  },
                   "conversations": {
                     "type": "array",
                     "items": {
@@ -727,8 +743,28 @@
                           "type": "string",
                           "maxLength": 6000
                         },
+                        "documents": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "pattern": "^[\\p{L}\\p{N}_ -]{1,100}\\.md$"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "assistantIds": {
-                          "minItems": 1,
                           "maxItems": 64,
                           "type": "array",
                           "items": {
@@ -785,6 +821,7 @@
                   }
                 },
                 "required": [
+                  "contextDocumentsVersion",
                   "conversations",
                   "contexts"
                 ],
@@ -955,8 +992,28 @@
                         "type": "string",
                         "maxLength": 6000
                       },
+                      "documents": {
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "pattern": "^[\\p{L}\\p{N}_ -]{1,100}\\.md$"
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
                       "assistantIds": {
-                        "minItems": 1,
                         "maxItems": 64,
                         "type": "array",
                         "items": {
@@ -1035,8 +1092,28 @@
                           "type": "string",
                           "maxLength": 6000
                         },
+                        "documents": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "pattern": "^[\\p{L}\\p{N}_ -]{1,100}\\.md$"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "assistantIds": {
-                          "minItems": 1,
                           "maxItems": 64,
                           "type": "array",
                           "items": {
@@ -1635,8 +1712,28 @@
                         "type": "string",
                         "maxLength": 6000
                       },
+                      "documents": {
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "pattern": "^[\\p{L}\\p{N}_ -]{1,100}\\.md$"
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
                       "assistantIds": {
-                        "minItems": 1,
                         "maxItems": 64,
                         "type": "array",
                         "items": {
@@ -4243,6 +4340,39 @@
           "draft": {
             "type": "string"
           },
+          "learningFocus": {
+            "type": "object",
+            "properties": {
+              "objective": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1500,
+                "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$"
+              },
+              "include": {
+                "type": "string",
+                "maxLength": 1500,
+                "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$"
+              },
+              "exclude": {
+                "type": "string",
+                "maxLength": 1500,
+                "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$"
+              },
+              "generalization": {
+                "type": "string",
+                "maxLength": 1500,
+                "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$"
+              }
+            },
+            "required": [
+              "objective",
+              "include",
+              "exclude",
+              "generalization"
+            ],
+            "additionalProperties": false
+          },
           "costUsd": {
             "type": "number"
           }
@@ -4464,6 +4594,10 @@
               {
                 "type": "object",
                 "properties": {
+                  "creatorPrepareVersion": {
+                    "type": "number",
+                    "const": 1
+                  },
                   "steps": {
                     "maxItems": 8,
                     "type": "array",

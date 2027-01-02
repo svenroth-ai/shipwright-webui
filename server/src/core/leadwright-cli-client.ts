@@ -270,12 +270,15 @@ export interface RunLeadwrightOperatorCliOptions extends RunLeadwrightCliOptions
   requiredCreatorWorkspaceVersion?: number;
   requiredCreatorDraftsVersion?: number;
   requiredCreatorMaintenanceVersion?: number;
+  requiredCreatorPrepareVersion?: number;
   requiredWorkReviewsVersion?: number;
   requiredSharedSkillsVersion?: number;
+  requiredLearningFocusVersion?: number;
   requiredOutputVersion?: number;
   requiredWorkPlanVersion?: number;
   requiredAssistantChatVersion?: number;
   requiredAssistantChatOptionsVersion?: number;
+  requiredContextDocumentsVersion?: number;
   /** Internal caller cancellation before the authenticated CLI dispatch. */
   beforeDispatch?: () => boolean;
 }
@@ -325,11 +328,14 @@ export async function runLeadwrightOperatorCli(
   for (const [required, actual] of [
     [options.requiredWorkReviewsVersion, contract.reply.workReviewsVersion],
     [options.requiredSharedSkillsVersion, contract.reply.sharedSkillsVersion],
+    [options.requiredLearningFocusVersion, contract.reply.learningFocusVersion],
     [options.requiredOutputVersion, contract.reply.outputVersion],
     [options.requiredWorkPlanVersion, contract.reply.workPlanVersion],
     [options.requiredAssistantChatVersion, contract.reply.assistantChatVersion],
     [options.requiredCreatorDraftsVersion, contract.reply.creatorDraftsVersion],
     [options.requiredCreatorMaintenanceVersion, contract.reply.creatorMaintenanceVersion],
+    [options.requiredCreatorPrepareVersion, contract.reply.creatorPrepareVersion],
+    [options.requiredContextDocumentsVersion, contract.reply.contextDocumentsVersion],
   ]) {
     if (required !== undefined && actual !== required) {
       options.onClosed?.();

@@ -118,7 +118,7 @@ test.describe("org on phone, tablet and desktop", () => {
 
   // @covers FR-01.71
   test("learning review shows one proposal, keeps the destination and multi-digit badges readable", async ({ browser }, info) => {
-    for (const [width, height, count] of [[320,700,100],[390,844,15],[820,1180,100],[1180,820,15],[1440,900,15]] as const) {
+    for (const [width, height, count] of [[320,700,100],[390,844,31],[820,1180,100],[1180,820,15],[1440,900,15]] as const) {
       const context = await browser.newContext({viewport:{width,height},hasTouch:width<1440,isMobile:width<600});
       try {
         const page = await context.newPage();
@@ -152,11 +152,19 @@ test.describe("org on phone, tablet and desktop", () => {
         const list=page.getByTestId("org-decisions-proposed-list");
         await expect(list.locator(":scope > li:visible")).toHaveCount(1);
         const row=list.locator(":scope > li:visible");
-        await expect(row.getByText(/Design rule 1 keeps/)).toBeVisible();
-        await expect(row.getByText("Apply learning to")).toHaveCount(1);
+        await expect(row.getByRole("heading",{name:/Design rule 1 keeps/})).toBeVisible();
+        await expect(row.getByText("Destination")).toHaveCount(1);
         await expect(row.getByText("Priority",{exact:true})).not.toBeVisible();
         await expect(row.getByText("Source and details")).toBeVisible();
         await page.screenshot({path:info.outputPath(width+"-learning.png")});
+        const jump=page.locator("summary").filter({hasText:`All proposals · ${count}`});
+        await jump.click();
+        await page.getByRole("button",{name:new RegExp(`^Design rule ${count} keeps`)}).click();
+        await expect(row.getByRole("heading",{name:new RegExp(`^Design rule ${count} keeps`)})).toBeVisible();
+        await page.screenshot({path:info.outputPath(width+"-learning-jump.png"),animations:"disabled"});
+        await page.getByRole("button",{name:/^Design rule 1 keeps/}).click();
+        await jump.click();
+        await expect(row.getByRole("heading",{name:/Design rule 1 keeps/})).toBeVisible();
         await row.getByText("Source and details").click();
         await expect(row.getByText("Priority",{exact:true})).toBeVisible();
         await row.getByText("Source and details").click();
@@ -164,7 +172,7 @@ test.describe("org on phone, tablet and desktop", () => {
         await row.getByLabel("Note for the decisions log (optional)").fill("Keep this draft note.");
         await page.getByRole("button",{name:"Next proposal"}).click();
         await expect(list.locator(":scope > li:visible")).toHaveCount(1);
-        await expect(row.getByText(/Design rule 2 keeps/)).toBeVisible();
+        await expect(row.getByRole("heading",{name:/Design rule 2 keeps/})).toBeVisible();
         await page.getByRole("button",{name:"Previous proposal"}).click();
         await expect(row.getByLabel("Note for the decisions log (optional)")).toHaveValue("Keep this draft note.");
         const note = row.getByLabel("Note for the decisions log (optional)");
@@ -175,12 +183,12 @@ test.describe("org on phone, tablet and desktop", () => {
         expect((await wording.boundingBox())!.height).toBeGreaterThan(150);
         await page.screenshot({path:info.outputPath(width+"-proposal-edit.png")});
         await row.getByRole("button",{name:"Cancel",exact:true}).click();
-        await row.getByRole("button",{name:"Reject",exact:true}).click();
-        const reason = row.getByLabel(/Reason for rejection/);
+        await row.getByRole("button",{name:"Dismiss",exact:true}).click();
+        const reason = row.getByLabel(/Reason for dismissal/);
         await expect(reason).toBeFocused();
         await expect(note).toHaveCount(0);
-        await expect(row.getByRole("button", {name:/^(Confirm learning|Edit line|Hide note|Apply learning to)/})).toHaveCount(0);
-        const reject = row.getByRole("button", { name:"Reject learning" });
+        await expect(row.getByRole("button", {name:/^(Accept|Edit line|Hide note|Change learning destination)/})).toHaveCount(0);
+        const reject = row.getByRole("button", { name:"Dismiss learning" });
         await expect(reject).toBeEnabled();
         if (width < 1440) expect((await reject.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await reason.fill("A reason for the assistant.\nInclude the intended audience.");
@@ -189,7 +197,7 @@ test.describe("org on phone, tablet and desktop", () => {
         await reason.scrollIntoViewIfNeeded();
         await page.screenshot({path:info.outputPath(width+"-proposal-reject.png")});
         await row.getByRole("button",{name:"Cancel",exact:true}).click();
-        await expect(row.getByRole("button",{name:"Reject",exact:true})).toBeFocused();
+        await expect(row.getByRole("button",{name:"Dismiss",exact:true})).toBeFocused();
         await expect(note).toHaveValue("Keep this draft note.");
         await page.getByTestId("edit-focus").click();
         const focus = page.getByLabel("New focus");
@@ -316,7 +324,7 @@ test.describe("org on phone, tablet and desktop", () => {
         await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
         await expect(page.getByTestId("assistant-confirmed-learning-summary")).toBeVisible();
         await expect(page.getByText("Keep the action label readable at narrow widths and preserve its full meaning.")).toBeVisible();
-        await expect(page.getByText("Apply learning to")).toBeVisible();
+        await expect(page.getByText("Destination")).toBeVisible();
         await expect(page.getByText("This assistant's skill", {exact:true})).toBeVisible();
         await page.screenshot({path:info.outputPath(size + "-learning.png")});
         await page.getByRole("radio",{name:"Settings",exact:true}).click();

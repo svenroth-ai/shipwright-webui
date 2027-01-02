@@ -29,6 +29,7 @@ import { modelLabel } from "../../../lib/chatModelNames";
 import { useWidthClass } from "../../../hooks/useWidthClass";
 import { SegmentedControl } from "../../common/SegmentedControl";
 import { ProfileRowContent, Sheet } from "./assistantBits";
+import { AssistantContextAssignments } from "../OrgContexts";
 import { AssistantApprovedRun } from "./AssistantApprovedRun";
 import { ReportingLineDialog } from "./ReportingLineDialog";
 import { AssistantTrust } from "./AssistantTrust";
@@ -196,6 +197,7 @@ const assistantSettingSections = [
   {id:"role", label:"Role and autonomy", icon:User},
   {id:"communication", label:"Communication", icon:MessagesSquare},
   {id:"files", label:"File access", icon:Folder},
+  {id:"contexts", label:"Contexts", icon:BookOpen},
   {id:"schedule", label:"Schedule and output", icon:Clock},
   {id:"budget", label:"Models and budget", icon:Cpu},
   {id:"status", label:"Assistant status", icon:Pause},
@@ -235,6 +237,7 @@ export function AssistantSettings({ view, communication, skillDetails }: { view:
         <SettingRow icon={Folder} label="Reads" value={rootsText(view.readRoots, "Only its own folder")} edit="reads" onEdit={open("roots")} />
         <SettingRow icon={Folder} label="Writes" value={rootsText(view.writeRoots, "Only its own folder")} edit="writes" onEdit={open("roots")} />
       </Sheet></div>
+      {selected.id === "contexts" && <Sheet title="Contexts" testId="assistant-context-settings" bare><AssistantContextAssignments assistantId={view.id}/></Sheet>}
       <div hidden={selected.id !== "schedule"}><Sheet title="Schedule and output" testId="assistant-operation-settings" bare>
         <SettingRow icon={Clock} label="Schedule" value={wakeText(view.wake)} edit="wakes" editLabel="Edit when it runs" onEdit={open("wake-output")} />
         <SettingRow icon={Send} label="Delivers" value={view.output} edit="hands on" editLabel="Edit what it delivers" onEdit={open("wake-output")} />

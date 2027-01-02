@@ -12,6 +12,7 @@ export interface AssistantChatSummary {
   updatedAt: string;
   status: "idle" | "running" | "interrupted";
 }
+export interface ContextDocument { name: string; text: string }
 export interface AssistantChatContext {
   contextId: string;
   revision: number;
@@ -19,6 +20,7 @@ export interface AssistantChatContext {
   brief: string;
   assistantIds: string[];
   references: string[];
+  documents?: ContextDocument[];
   learnings?: {decisionId:string;assistantId:string;text:string}[];
 }
 export interface AssistantChatTurn {
@@ -31,6 +33,7 @@ export interface AssistantChatTurn {
 export interface AssistantChatList {
   conversations: AssistantChatSummary[];
   contexts: AssistantChatContext[];
+  contextDocumentsVersion?: 1;
 }
 export interface AssistantChatWork {
   conversationId: string;
@@ -72,7 +75,7 @@ export const listAssistantChats = (query?: string, archived?: boolean) => reques
 export const readAssistantChat = (conversationId: string) => request<AssistantChatRead>({ action: "read", conversationId });
 export const renameAssistantChat = (conversationId: string, revision: number, title: string) => request<{ conversation: AssistantChatSummary }>({ action: "rename", conversationId, revision, title });
 export const archiveAssistantChat = (conversationId: string, revision: number, archived: boolean) => request<{ conversation: AssistantChatSummary }>({ action: "archive", conversationId, revision, archived });
-export const saveAssistantChatContext = (context: AssistantChatContext) => request<{ context: AssistantChatContext }>({ action: "contextSave", contextId:context.contextId, revision:context.revision,name:context.name,brief:context.brief,assistantIds:context.assistantIds,references:context.references });
+export const saveAssistantChatContext = (context: AssistantChatContext) => request<{ context: AssistantChatContext }>({ action: "contextSave", contextId:context.contextId, revision:context.revision,name:context.name,brief:context.brief,assistantIds:context.assistantIds,references:context.references,...(context.documents!==undefined?{documents:context.documents}:{}) });
 
 export const refreshAssistantChat = (conversationId: string, revision: number) => request<{conversation: AssistantChatSummary}>({action:"refresh",conversationId,revision});
 export const listAssistantWork = () => request<{work: AssistantChatWork[]}>({action:"board"});

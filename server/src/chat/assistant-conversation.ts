@@ -46,6 +46,7 @@ export class AssistantConversationRuntime {
     const dispatch=(chat:object,requireChoices:boolean)=>(this.opts.run ?? runLeadwrightOperatorCli)(this.opts.leadwrightCheckoutRoot, ["assistant", "chat"], {
       leadsRoot: this.opts.leadsRoot, input: {chat}, maxOutputBytes:24*1024*1024, requiredCommandUsage:"assistant chat --stdin", requiredAssistantChatVersion:1,
       ...(requireChoices ? {requiredAssistantChatOptionsVersion:1} : {}),
+      ...("action" in chat && chat.action === "contextSave" && ("documents" in chat || "assistantIds" in chat && Array.isArray(chat.assistantIds) && chat.assistantIds.length===0) ? {requiredContextDocumentsVersion:1} : {}),
     });
     const outcome=await dispatch(chat,choices || models.length>0);
     // Only a missing marker before authenticated dispatch proves a legacy CLI.

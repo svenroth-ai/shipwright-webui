@@ -12,6 +12,7 @@ import { buildEntryView, describeSource, type SourceRef } from "../../lib/orgPro
 import { decisionKeyOf } from "../../lib/orgDecisionKey";
 import { isLearningKey, normalizeDecisionKey, parseLearningLabel } from "../../lib/orgLearningLabel";
 import { normalizeLine } from "../../lib/orgProposedGrammar";
+import { proposalTitle } from "../../lib/proposalPresentation";
 import { DocumentMarkdown } from "../external/SmartViewer/DocumentMarkdown";
 import { LearningLabelView } from "./LearningLabelView";
 import { blockDigest } from "../../lib/orgBlockDigest";
@@ -54,6 +55,7 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
   const learning = view.fenced && !!view.proposedLine && isLearningEntry(entry.block);
   const parsed = compactLearning && learning && view.proposedLine ? parseLearningLabel(normalizeLine(view.proposedLine)) : null;
   const label = parsed?.ok ? parsed.label : undefined;
+  const title=learning&&compactLearning&&!lineSlot?proposalTitle(entry):undefined;
 
   const provenance = (
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[12px]" style={MUTED}>
@@ -66,7 +68,7 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
             <dd data-testid={`org-decisions-proposed-beat-${rowKey}`}>{view.beat}</dd>
           </>
         )}
-        {profileReview && label && <><dt>Priority</dt><dd>{label.importance}/5</dd></>}
+        {compactLearning && label && <><dt>Priority</dt><dd>{label.importance}/5</dd></>}
         {label?.pinned && <><dt>Pinned</dt><dd>Yes</dd></>}
         {label?.replaces && <><dt>Replaces</dt><dd>{label.replaces}</dd></>}
         <dt>Evidence</dt>
@@ -94,6 +96,7 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
   );
   return (
     <div className={`mt-2 flex min-w-0 flex-col gap-3`} data-testid={`org-decisions-proposed-detail-${rowKey}`}>
+      {title&&<h3 className="decision-learning-title" data-testid={title===label?.rule?`org-decisions-proposed-learning-${rowKey}-rule`:undefined}>{title}</h3>}
       {review ? (
         <div className="grid min-w-0 gap-1" data-testid="org-plugin-review">
           <p className="m-0 text-[12px] font-semibold">Plugin review request</p>
@@ -105,7 +108,7 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
           ) : <p role="alert" className="org-meta">This review request is missing valid review text or an observation quote.</p>}
         </div>
       ) : lineSlot ?? (view.fenced ? (view.proposedLine === "" ? null : learning ? (
-        <LearningLabelView ruleFirst compactMeta={compactLearning} hideMeta={profileReview} line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
+        <LearningLabelView ruleFirst plainRule={compactLearning} showRule={!title || title!==label?.rule} compactMeta={compactLearning} hideMeta={compactLearning || profileReview} line={view.proposedLine ?? ""} testId={`org-decisions-proposed-learning-${rowKey}`} />
       ) : (
         <p className="decision-proposal-text whitespace-pre-wrap [overflow-wrap:anywhere]" data-testid={`org-decisions-proposed-line-${rowKey}`}>
           {view.proposedLine}
@@ -115,8 +118,9 @@ export function DecisionEntryDetail({ rowKey, entry, labelId, lineSlot, showOrig
           <DocumentMarkdown text={entry.body} />
         </div>
       ))}
+      {title&&entry.presentation?.why&&<p className="org-meta [overflow-wrap:anywhere]"><strong>Why</strong> {entry.presentation.why}</p>}
       {destinationSlot}
-      <div className={profileReview ? "studio-secondary-details" : undefined}>
+      <div className={profileReview || compactLearning ? "studio-secondary-details" : undefined}>
       <details className="min-w-0">
         <summary data-testid={`org-decisions-proposed-evidence-toggle-${rowKey}`}
           className="org-meta min-h-11 cursor-pointer content-center [overflow-wrap:anywhere]">

@@ -48,8 +48,8 @@ test.describe("Org page - rejected decisions are kept", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("reject with a reason writes one block; a quoted reason is refused; countersign with a note logs it", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
-    await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
+  test("reject with a reason writes one block; a quoted reason is refused; countersign with a note logs it", async ({ page }) => {    await page.goto("/inbox");
+    await page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/}).click();
     const row1 = `${TS1}|${LEAD_ID}|0`;
     await expect(page.getByTestId(`org-decisions-proposed-entry-${row1}`)).toBeVisible();
 
@@ -85,7 +85,7 @@ test.describe("Org page - rejected decisions are kept", () => {
     await page.getByTestId(`org-decisions-proposed-note-${row2}`).click();
     await page.getByTestId(`org-decisions-proposed-note-input-${row2}`).fill("Agreed in the Monday sync.");
     await page.getByTestId(`org-decisions-proposed-countersign-${row2}`).click();
-    await expect(page.getByTestId(`org-decisions-proposed-result-${row2}`)).toContainText("Countersigned as ADR-0001");
+    await expect(page.getByTestId(`org-decisions-proposed-result-${row2}`)).toContainText("Countersigned as Decision DA1B2C3D4");
     await expect.poll(() => (existsSync(LOG_PATH) ? readFileSync(LOG_PATH, "utf8") : "")).toContain(`- ${LINE2}\n- Note: Agreed in the Monday sync.\n`);
   });
 });

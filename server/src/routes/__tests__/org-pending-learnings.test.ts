@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { makeAssistant, writeAssistants, writeLeadwrightState } from "../../test/leadwright-state-fixture.js";
+import { blockDigest } from "../../external/org/proposed-line.js";
 import { createOrgApiRouter } from "../org.js";
 
 const timestamp = "2026-12-15T10:01:00.000Z";
@@ -37,14 +38,15 @@ describe("pending learning Inbox feed", () => {
     const first = proposal("learning.active", "active", "Active owner's learning", 1);
     const second = proposal("learning.archived", "archived", "Archived owner's learning", 2);
     const duplicate = proposal("learning.same", "duplicate", "Ambiguous learning", 3);
+    const decision = proposal("work.approval", "decision", "Different decision kind", 6);
     writeFileSync(path.join(root, "decisions-proposed.md"), [
       first, second, duplicate, proposal("learning.same", "duplicate", "Another ambiguous learning", 4),
       proposal("learning.unknown", "other", "Unregistered owner's learning", 5),
-      proposal("work.approval", "decision", "Different decision kind", 6),
+      decision,
     ].join(""));
     const res = await request();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ blocks: [first, second], ambiguous: 1 });
+    expect(await res.json()).toEqual({ blocks: [first, second], decisionBlocks: [decision], ambiguous: 1 });
   });
 
   // @covers FR-01.71
@@ -62,6 +64,20 @@ describe("pending learning Inbox feed", () => {
       proposal(key, "unknown", title, 6, quote),
     ].join(""));
     expect(await (await request()).json()).toEqual({ blocks: [ready, learning], ambiguous: 0 });
+  });
+
+  it("projects advisory titles only for the matching registered owner and exact proposal block",async()=>{
+    writeAssistants(root,{active:makeAssistant("active"),other:makeAssistant("other")});
+    const first=proposal("learning.active","active","Keep controls readable",1);
+    writeFileSync(path.join(root,"decisions-proposed.md"),first);
+    mkdirSync(path.join(root,"active"),{recursive:true});
+    const receipt={lead_id:"active",kind:"cli_write",data:{command:"learning propose",outcome:"applied",records:{decision:"learning.active"},detail:{presentation:{title:"Readable controls",why:"Controls need visible labels",at:timestamp,blockDigest:blockDigest(first)}}}};
+    const invalid={...receipt,lead_id:"other",data:{...receipt.data,detail:{presentation:{...receipt.data.detail.presentation,title:"Wrong owner"}}}};
+    writeFileSync(path.join(root,"active","audit.jsonl"),JSON.stringify(receipt)+"\n"+JSON.stringify(invalid)+"\n");
+    const result=await (await request()).json();
+    expect(result.presentation).toEqual({[blockDigest(first)]:{title:"Readable controls",why:"Controls need visible labels"}});
+    writeFileSync(path.join(root,"decisions-proposed.md"),first.replace("Keep controls readable","Change the labels"));
+    expect((await (await request()).json()).presentation).toBeUndefined();
   });
 
   it("distinguishes absent or empty data from a failed state read", async () => {
