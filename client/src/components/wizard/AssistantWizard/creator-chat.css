@@ -174,8 +174,8 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
 .creator-team-role { border-top:1px solid var(--color-border); padding-block:.85rem; }
 .creator-team-role details { margin-top:.75rem; }
 
-.chat-permission.creator-admin-card { border-color:var(--chat-line); }
-.chat-card-preview.creator-admin-preview { max-height:min(35dvh,15rem); overflow:auto; overflow-wrap:anywhere; white-space:normal; font:inherit; font-size:.875rem; }
+.creator-surface .creator-admin-card { border-color:var(--chat-line); }
+.creator-admin-card .creator-admin-preview { max-height:min(35dvh,15rem); overflow:auto; overflow-wrap:anywhere; white-space:normal; font:inherit; font-size:.875rem; }
 .creator-admin-diff { display:grid; gap:.15rem; }
 .creator-admin-diff p { margin:.25rem 0; overflow-wrap:anywhere; }
 .creator-admin-diff details { margin:.25rem 0; }
