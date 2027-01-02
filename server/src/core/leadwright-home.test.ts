@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, linkSync } from "node:fs
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { resolveLeadwrightHome } from "./leadwright-home.js";
+import { isFullyQualifiedStoragePath, resolveLeadwrightHome } from "./leadwright-home.js";
 
 let home: string;
 let legacy: string;
@@ -37,6 +37,15 @@ describe("Leadwright home discovery", () => {
     writeFileSync(original, "2\n");
     linkSync(original, path.join(current, "home.version"));
     expect(() => resolveLeadwrightHome({}, home)).toThrow(/invalid version marker/);
+  });
+  it("rejects cwd-dependent overrides and checks Windows and POSIX path forms", () => {
+    for (const raw of ["data", "./data", "C:leads"]) {
+      expect(() => resolveLeadwrightHome({ SHIPWRIGHT_LEADS_ROOT: raw }, home)).toThrow(/fully qualified/);
+    }
+    for (const raw of ["C:/leads", "C:\\leads", "\\\\server\\share\\leads"]) expect(isFullyQualifiedStoragePath(raw, "win32")).toBe(true);
+    for (const raw of ["C:leads", "\\leads", "/leads", "/c/leads", "data"]) expect(isFullyQualifiedStoragePath(raw, "win32")).toBe(false);
+    expect(isFullyQualifiedStoragePath("/leads", "linux")).toBe(true);
+    expect(isFullyQualifiedStoragePath("data", "linux")).toBe(false);
   });
   it("preserves an explicit custom root and rejects disagreement", () => {
     const root = path.join(home, "custom");

@@ -45,10 +45,18 @@ function layoutAt(root: string, exists: boolean, isDefault: boolean): 1 | 2 {
   throw new Error("Leadwright storage has no version marker. Run the storage preflight before proceeding.");
 }
 
+/** A storage override must name one location independently of the working directory. */
+export function isFullyQualifiedStoragePath(value: string, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === "win32" ? /^[A-Za-z]:[\\/]/.test(value) || /^\\\\[^\\/]+[\\/][^\\/]+/.test(value) : value.startsWith("/");
+}
+
 /** Resolve without creating directories or moving any data. Mirrors Leadwright's home discovery. */
 export function resolveLeadwrightHome(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): LeadwrightHome {
   const native = env.LEADWRIGHT_LEADS_ROOT?.trim();
   const webui = env.SHIPWRIGHT_LEADS_ROOT?.trim();
+  if ([native, webui].some(value => value && !isFullyQualifiedStoragePath(value))) {
+    throw new Error("Leadwright storage overrides must be fully qualified absolute paths.");
+  }
   if (native && webui && !samePlace(native, webui)) {
     throw new Error("Leadwright and WebUI storage overrides disagree. Make both settings refer to the same directory.");
   }

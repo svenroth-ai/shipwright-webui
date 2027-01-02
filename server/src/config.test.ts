@@ -108,9 +108,9 @@ describe("getConfig", () => {
   });
 
   it("reads SHIPWRIGHT_LEADS_ROOT as an override", () => {
-    process.env.SHIPWRIGHT_LEADS_ROOT = "/custom/path/to/leads";
+    process.env.SHIPWRIGHT_LEADS_ROOT = path.join(home, "custom", "leads");
     const config = getConfig(home);
-    expect(config.leadsRoot).toBe(path.resolve("/custom/path/to/leads"));
+    expect(config.leadsRoot).toBe(path.join(home, "custom", "leads"));
   });
 
   // iterate-2026-09-07-leadwright-setup-wizard (W14) — points at a local

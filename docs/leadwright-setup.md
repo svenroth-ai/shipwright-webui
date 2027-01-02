@@ -51,7 +51,7 @@ for host prerequisites and configuration.
 A fresh installation stores Leadwright data in `~/.leadwright` on the host.
 An existing installation in `~/.claude/leads` continues to use that folder
 until it is deliberately migrated. Explicit custom storage settings retain
-their existing location. WebUI and the Leadwright daemon must use the same
+their existing location when specified as fully qualified absolute paths. Relative paths are refused because the server and CLI may start in different working directories. WebUI and the Leadwright daemon must use the same
 folder and a compatible runtime.
 
 To move an existing organisation, first update both products, finish active
