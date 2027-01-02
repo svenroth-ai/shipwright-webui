@@ -153,7 +153,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
   createChatRoutes({
     manager,
     deps,
-    guard: createChatGuard({ policy: w.policy, audit, taskView: setting }),
+    guard: createChatGuard({ policy: w.policy, audit, taskView: setting, swChange: (id) => swTask(id) !== undefined }),
     upgradeWebSocket: w.upgradeWebSocket,
     centralRootFor,
     pastesKeepLast: w.config.claudePastesKeepLast,

@@ -44,13 +44,27 @@ interface Props {
 }
 
 /**
- * The chat frame of a Shipwright 2.0 change, with the task view setting on chat: no terminal and no "Chat" tab stand beside
- * it, so it sits where the Mission tab shows a chat, on every layout. The page decides no view for such a change.
+ * The chat frame of a Shipwright 2.0 change: no terminal and no "Chat" tab stand beside it, so it sits where the Mission tab
+ * shows a chat, on every layout. The page decides no view for such a change. With the task view setting on terminal, a
+ * sentence and "Open as chat" stand above the feed; the button opens this change's chat until the page is left.
  */
 export function SwChatPlace({ task, shown, fallback }: { task: ExternalTask; shown: boolean; fallback: ReactNode }) {
-  const asChat = useSettings().data?.taskView === "chat";
+  const settings = useSettings().data;
+  const [opened, setOpened] = useState(false);
+  const asChat = settings?.taskView === "chat" || opened;
   const appearance = useSharedChatAppearance(asChat);
-  if (!asChat) return <>{fallback}</>;
+  if (!settings && !asChat) return <>{fallback}</>; // not loaded yet: nothing is offered that the setting may not need
+  if (!asChat) {
+    return (
+      <div className="mc-chat-offer" data-testid="sw-chat-offer">
+        <div className="glass-card mc-chat-offer-bar">
+          <p>This change is talked to in the chat.</p>
+          <button type="button" className="btn-primary" onClick={() => setOpened(true)} data-testid="sw-open-chat">Open as chat</button>
+        </div>
+        {fallback}
+      </div>
+    );
+  }
   return (
     <section className="ft-card ft-term mc-chat-place" data-testid="mission-chat-place" data-chat-appearance={appearance}>
       <div className="relative min-h-0 flex-1" data-testid="mission-chat-box">
