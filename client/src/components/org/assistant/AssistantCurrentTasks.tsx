@@ -14,7 +14,7 @@ export function currentTaskAssistant(task: ExternalTask, assignments: AssistantC
   if (owner?.source === "claim") return owner.id;
   const assigned = new Set(assignments.filter(item=>item.taskId===task.taskId &&
     ["open","working","returned"].includes(item.status)).map(item=>item.assignee));
-  return assigned.size===1 ? [...assigned][0] : undefined;
+  return assigned.size===1 ? [...assigned][0] : assigned.size===0&&owner?.source==="assignment"?owner.id:undefined;
 }
 
 export function assignedOpenTasks(tasks: ExternalTask[], id: string, assignments: AssistantChatWork[] = []) {

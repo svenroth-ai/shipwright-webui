@@ -5,6 +5,17 @@ import { NO_CWD_LOOKUP } from "../core/sw-python.js";
 import { buildChatEnv, toSpawnEnv } from "./chat-env.js";
 import type { TurnOutput, TurnUsage } from "./turn-wire.js";
 
+/**
+ * The core kills the step's runner at its own deadline, whose clock started before this one, and then learns only the
+ * model the step started on. The step therefore ends this much earlier, so that its outcome arrives: ending a client
+ * takes at most some 20 s (turn-process.ts gives up then, sooner where the margin is shorter), the outcome a further
+ * second.
+ */
+export const DEADLINE_MARGIN_MS = 60_000;
+
+/** When the server ends the step; a deadline too short for the margin is split in two. */
+export const stepDeadlineMs = (coreDeadlineMs: number): number => coreDeadlineMs - Math.min(DEADLINE_MARGIN_MS, coreDeadlineMs / 2);
+
 /** The first line a text gets when the client would read it as a command; the model sees this line and then the text. */
 export const PLAIN_TEXT_MARK = "The following is plain text, not a slash command:";
 

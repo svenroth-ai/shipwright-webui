@@ -32,6 +32,8 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, FileQuestion, Inbox, Loader2 } from "lucide-react";
 
 import { fetchProposedDecisions, type ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
+import { isLearningEntry } from "./DecisionEntryDetail";
+import { DecisionReviewIndex } from "./DecisionReviewIndex";
 import { fetchPendingLearnings, PENDING_LEARNINGS_KEY } from "../../lib/pendingLearningsApi";
 import { fetchRejectedKeys } from "../../lib/orgRejectApi";
 import { pluginReviewOf } from "../../lib/orgPluginReview";
@@ -46,6 +48,7 @@ import { useDecisionActions, entryKeys } from "./useDecisionActions";
 interface Props {
   open: boolean;
   learningOnly?: boolean;
+  includeDecisions?: boolean;
   /** Profile reviews use the same rows and decision actions, scoped to one assistant. */
   assistantId?: string;
   hideEmpty?: boolean;
@@ -54,7 +57,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = false, assistantId, hideEmpty = false, inline = false, preferredKind }: Props) {
+export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = false, includeDecisions=false, assistantId, hideEmpty = false, inline = false, preferredKind }: Props) {
   const { data: result, isLoading, error, refetch } = useQuery({
     queryKey: learningOnly ? PENDING_LEARNINGS_KEY : ["org", "decisions-proposed"],
     queryFn: learningOnly ? fetchPendingLearnings : fetchProposedDecisions,
@@ -62,7 +65,8 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
     retry: false,
   });
 
-  const data = result?.entries;
+  const data = useMemo(()=>result ? [...result.entries,...(includeDecisions?result.decisionEntries??[]:[])] : undefined,[result,includeDecisions]);
+  const paged = inline || includeDecisions;
   const leadIds = [...new Set((data ?? []).map((e) => e.leadId))];
   const { data: rejectedByLead } = useQuery({
     queryKey: ["org", "decisions-rejected-keys", leadIds.join(",")],
@@ -129,8 +133,8 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
   const currentReview = reviewRows[reviewIndex];
   const currentReviewId = currentReview?.reviewId;
   useEffect(() => {
-    if (inline && currentReviewId && selectedReview !== currentReviewId) setSelectedReview(currentReviewId);
-  }, [inline, currentReviewId, selectedReview]);
+    if (paged && currentReviewId && selectedReview !== currentReviewId) setSelectedReview(currentReviewId);
+  }, [paged, currentReviewId, selectedReview]);
   const remaining = visibleRows.filter(row => row.status.kind !== "done" && row.status.kind !== "resolved-elsewhere").length;
   const nextIndex = reviewIndex + 1;
   function selectReview(index: number) {
@@ -139,10 +143,11 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
     setVisited(previous => new Set([...previous, ...(currentReview ? [currentReview.reviewId] : []), next.reviewId]));
     setSelectedReview(next.reviewId);
   }
-  const shownRows = inline ? orderedRows.filter(row => {
+  const shownRows = paged ? orderedRows.filter(row => {
     const id = row.key;
     return id === currentReview?.reviewId || visited.has(id);
   }) : orderedRows;
+  const hasOtherDecisions=includeDecisions && (result?.decisionEntries??[]).some(entry=>!assistantId||entry.leadId===assistantId);
   const hasPluginReview = learningOnly && (visibleRows.some(({ entry }) => pluginReviewOf(entry) !== null)
     || settledExtras.some(({ entry }) => pluginReviewOf(entry) !== null));
   const empty = !isLoading && !error && data !== undefined && visibleRows.length === 0 && settledExtras.length === 0;
@@ -150,6 +155,7 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
     <div className={inline ? "profile-learning-review-body" : "min-h-0 flex-1 overflow-auto p-4"}>
             <div role="status" aria-live="polite" className="text-[12px]" data-testid="org-decisions-proposed-notice">{notice}</div>
             {!error && <SkippedEntriesNotice skipped={result?.skipped} />}
+            {!error && !!result?.ambiguous && <p role="status" className="org-meta">{result.ambiguous} proposal {result.ambiguous===1?"identity is":"identities are"} ambiguous. Those proposals cannot be safely reviewed yet.</p>}
             {isLoading && (
               <div className="flex h-full items-center justify-center text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }} data-testid="org-decisions-proposed-loading">
                 <Loader2 size={16} className="mr-2 animate-spin" /> Loading…
@@ -171,10 +177,12 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
             {empty && (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }} data-testid="org-decisions-proposed-empty">
                 <CheckCircle2 size={20} aria-hidden="true" />
-                <span>{learningOnly ? "No learning proposals waiting." : "No decisions waiting."}</span>
+                <span>{learningOnly ? includeDecisions?"No proposals waiting.":"No learning proposals waiting." : "No decisions waiting."}</span>
               </div>
             )}
             {!isLoading && !error && data !== undefined && (visibleRows.length > 0 || settledExtras.length > 0) && (
+              <>
+              {includeDecisions&&<DecisionReviewIndex rows={reviewRows} current={currentReview?.reviewId} onSelect={selectReview} compact={inline}/>}
               <ul className="flex flex-col gap-3" data-testid="org-decisions-proposed-list">
                 {shownRows.map(({ entry, key, status, appeared }) => (
                   <DecisionEntryRow
@@ -183,40 +191,41 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
                     entry={entry}
                     status={status}
                     appeared={appeared}
-                    compactLearning={learningOnly}
+                    compactLearning={learningOnly && (isLearningEntry(entry.block)||pluginReviewOf(entry)!==null)}
                     profileReview={inline}
-                    hidden={inline && currentReview?.reviewId !== key}
-                    onCountersign={(line, note) => { if (inline) selectReview(reviewIndex); void handleCountersign(key, entry, line, note); }}
-                    onReject={(reason) => { if (inline) selectReview(reviewIndex); void handleReject(key, entry, reason); }}
+                    hidden={paged && currentReview?.reviewId !== key}
+                    onCountersign={(line, note) => { if (paged) selectReview(reviewIndex); void handleCountersign(key, entry, line, note); }}
+                    onReject={(reason) => { if (paged) selectReview(reviewIndex); void handleReject(key, entry, reason); }}
                     isRepeat={isRepeat(entry)}
                   />
                 ))}
-                {settledExtras.filter(s => { const id = liveDigest.has(s.key) ? s.key + "|settled|" + s.digest : s.key; return !inline || currentReview?.reviewId === id || visited.has(id); }).map((s) => (
+                {settledExtras.filter(s => { const id = liveDigest.has(s.key) ? s.key + "|settled|" + s.digest : s.key; return !paged || currentReview?.reviewId === id || visited.has(id); }).map((s) => (
                   <DecisionEntryRow
                     key={`settled|${s.key}|${s.digest}`}
                     rowKey={liveDigest.has(s.key) ? `${s.key}|settled` : s.key}
                     entry={s.entry}
                     status={s.status}
-                    compactLearning={learningOnly}
+                    compactLearning={learningOnly && (isLearningEntry(s.entry.block)||pluginReviewOf(s.entry)!==null)}
                     profileReview={inline}
-                    hidden={inline && currentReview?.reviewId !== (liveDigest.has(s.key) ? s.key + "|settled|" + s.digest : s.key)}
+                    hidden={paged && currentReview?.reviewId !== (liveDigest.has(s.key) ? s.key + "|settled|" + s.digest : s.key)}
                     onCountersign={() => {}}
                     onReject={() => {}}
                     isRepeat={false}
                   />
                 ))}
               </ul>
+              </>
             )}
-            {inline && reviewRows.length > 1 && <nav className="learning-review-pagination" aria-label="Review proposals">
+            {paged && reviewRows.length > 1 && <nav className="learning-review-pagination" aria-label="Review proposals">
               <button type="button" aria-label="Previous proposal" disabled={reviewIndex === 0} onClick={() => selectReview(reviewIndex - 1)}><ChevronLeft size={18} aria-hidden="true"/></button>
               <span role="status">{currentReview?.status.kind === "done" ? remaining + " left to review" : (reviewIndex + 1) + " of " + reviewRows.length}</span>
               <button type="button" aria-label="Next proposal" disabled={nextIndex >= reviewRows.length} onClick={() => selectReview(nextIndex)}><ChevronRight size={18} aria-hidden="true"/></button>
             </nav>}
           </div>
   );
-  if (inline && hideEmpty && empty && !notice && !result?.skipped.count) return null;
+  if (inline && hideEmpty && empty && !notice && !result?.skipped.count && !result?.ambiguous) return null;
   if (inline) return <section className="org-panel profile-learning-review" aria-label="Review learnings">
-    <div className="studio-eyebrow"><BookOpen size={18} aria-hidden="true"/>{hasPluginReview ? "Review proposals" : visibleRows.length ? "New learning" : "Learning review"}</div>
+    <div className="studio-eyebrow"><BookOpen size={18} aria-hidden="true"/>{hasPluginReview || hasOtherDecisions ? "Review proposals" : visibleRows.length ? "New learning" : "Learning review"}</div>
     {content}
   </section>;
   return (
@@ -225,8 +234,8 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
       onOpenChange={onOpenChange}
       testId="org-decisions-proposed-modal"
       closeTestId="org-decisions-proposed-close"
-      title={hasPluginReview ? "Pending proposals" : learningOnly ? "Pending learnings" : "Pending decisions"}
-      subtitle={hasPluginReview ? "Plugin review requests and learning proposals." : learningOnly ? "Learning proposals for your review." : "Review proposed wording and evidence before deciding."}
+      title={hasPluginReview || hasOtherDecisions ? "Pending proposals" : learningOnly ? "Pending learnings" : "Pending decisions"}
+      subtitle={hasOtherDecisions ? "Learning and decision proposals for your review." : hasPluginReview ? "Plugin review requests and learning proposals." : learningOnly ? "Learning proposals for your review." : "Review proposed wording and evidence before deciding."}
       size="max-h-[80vh] w-[min(900px,92vw,var(--safe-w))]"
       icon={<Inbox size={14} className="shrink-0 text-[var(--color-accent,#857568)]" aria-hidden="true" />}
     >

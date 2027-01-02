@@ -21,7 +21,8 @@ const status = (v: unknown): v is "idle" | "running" | "interrupted" => v === "i
 
 export interface ConversationScope { assistantId: string; contextId?: string; contextRevision?: number }
 export interface ConversationSummary extends ConversationScope { conversationId: string; revision: number; title: string; archived: boolean; updatedAt: string; status: "idle" | "running" | "interrupted" }
-export interface WorkContext { contextId: string; revision: number; name: string; brief: string; assistantIds: string[]; references: string[]; learnings?: {decisionId:string;assistantId:string;text:string}[] }
+export interface ContextDocument { name: string; text: string }
+export interface WorkContext { contextId: string; revision: number; name: string; brief: string; assistantIds: string[]; references: string[]; documents?: ContextDocument[]; learnings?: {decisionId:string;assistantId:string;text:string}[] }
 export interface ChatWork {
   conversationId: string; requestId: string; id: string; owner: string; assignee: string; brief: string;
   parent?: string;
@@ -50,14 +51,34 @@ export function summary(raw: unknown): ConversationSummary | null {
 function reference(v: unknown): v is string {
   return string(v,240) && /^(?:(?:\.?[\p{L}\p{N}_ -]+)(?:\.[\p{L}\p{N}_ -]+)*\/)*[\p{L}\p{N}_ -]+\.(md|txt)$/iu.test(v);
 }
+function contextDocuments(raw: unknown): ContextDocument[] | null {
+  if (!Array.isArray(raw) || raw.length > 12) return null;
+  const documents: ContextDocument[] = [];
+  const names = new Set<string>();
+  let bytes = 0;
+  for (const value of raw) {
+    if (!record(value) || !keys(value,["name","text"]) || typeof value.name !== "string" ||
+        !/^[\p{L}\p{N}_ -]{1,100}\.md$/iu.test(value.name) || value.name !== value.name.normalize("NFC") ||
+        value.name.slice(0,-3).trim() !== value.name.slice(0,-3) || /^(context|con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/iu.test(value.name.slice(0,-3)) ||
+        typeof value.text !== "string" || value.text.includes("\0") || names.has(value.name.toLowerCase())) return null;
+    const size = Buffer.byteLength(value.text,"utf8");
+    bytes += size;
+    if (size > 16000 || bytes > 48000) return null;
+    names.add(value.name.toLowerCase());
+    documents.push({name:value.name,text:value.text});
+  }
+  return documents;
+}
 function context(raw: unknown): WorkContext | null {
-  if (!record(raw) || !id(raw.contextId) || !revision(raw.revision) || !string(raw.name,120) || !raw.name.trim() || !string(raw.brief,6000) || !Array.isArray(raw.assistantIds) || raw.assistantIds.length < 1 || raw.assistantIds.length > 64 || !raw.assistantIds.every(assistant) || !Array.isArray(raw.references) || raw.references.length > 12 || !raw.references.every(reference)) return null;
+  if (!record(raw) || !id(raw.contextId) || !revision(raw.revision) || !string(raw.name,120) || !raw.name.trim() || !string(raw.brief,6000) || !Array.isArray(raw.assistantIds) || raw.assistantIds.length > 64 || !raw.assistantIds.every(assistant) || !Array.isArray(raw.references) || raw.references.length > 12 || !raw.references.every(reference)) return null;
+  const documents = raw.documents === undefined ? undefined : contextDocuments(raw.documents);
+  if (documents === null) return null;
   const learned = raw.learnings === undefined ? undefined : realArray(raw.learnings,value=>{
     if(!record(value)||!string(value.decisionId,120)||!assistant(value.assistantId)||!string(value.text,4000)) return null;
     return {decisionId:value.decisionId,assistantId:value.assistantId,text:value.text};
   },1000);
   if(learned===null)return null;
-  return { contextId: raw.contextId, revision: raw.revision, name: raw.name, brief: raw.brief, assistantIds: raw.assistantIds, references: raw.references,...(learned?{learnings:learned}:{}) };
+  return { contextId: raw.contextId, revision: raw.revision, name: raw.name, brief: raw.brief, assistantIds: raw.assistantIds, references: raw.references,...(documents !== undefined ? {documents} : {}),...(learned?{learnings:learned}:{}) };
 }
 function turn(raw: unknown): Turn | null {
   if (!record(raw) || !id(raw.turnId) || !string(raw.text,32000) || !timestamp(raw.at) || !(raw.status === "running" || raw.status === "completed" || raw.status === "interrupted") || raw.reply !== undefined && !string(raw.reply,200000)) return null;
@@ -99,7 +120,7 @@ export function parseBrowserRequest(raw: unknown): BrowserRequest | null {
     case "rename": return keys(raw,["action","conversationId","revision","title"]) && id(raw.conversationId) && revision(raw.revision) && string(raw.title,120) && raw.title.trim() ? {action:"rename",conversationId:raw.conversationId,revision:raw.revision,title:raw.title} : null;
     case "archive": return keys(raw,["action","conversationId","revision","archived"]) && id(raw.conversationId) && revision(raw.revision) && typeof raw.archived === "boolean" ? {action:"archive",conversationId:raw.conversationId,revision:raw.revision,archived:raw.archived} : null;
     case "refresh": return keys(raw,["action","conversationId","revision"]) && id(raw.conversationId) && revision(raw.revision) ? {action:"refresh",conversationId:raw.conversationId,revision:raw.revision} : null;
-    case "contextSave": { const value = context(raw); return value && keys(raw,["action","contextId","revision","name","brief","assistantIds","references"]) ? {action:"contextSave",contextId:value.contextId,revision:value.revision,name:value.name,brief:value.brief,assistantIds:value.assistantIds,references:value.references} : null; }
+    case "contextSave": { const value = context(raw); return value && keys(raw,["action","contextId","revision","name","brief","assistantIds","references","documents"]) ? {action:"contextSave",contextId:value.contextId,revision:value.revision,name:value.name,brief:value.brief,assistantIds:value.assistantIds,references:value.references,...(value.documents!==undefined?{documents:value.documents}:{})} : null; }
     default: return null;
   }
 }
@@ -136,7 +157,7 @@ export function viewReply(raw: unknown, request: BrowserRequest): unknown | null
   if (request.action === "assign") { const conversation = summary(raw.conversation), assignments = realArray(raw.work,work,1000); return conversation?.conversationId === request.conversationId && assignments ? {conversation,work:assignments.filter(item => item.conversationId === request.conversationId)} : null; }
   if (request.action === "list") {
     const conversations = realArray(raw.conversations,summary,20000), contexts = realArray(raw.contexts,context,40000);
-    return conversations && contexts ? { conversations, contexts } : null;
+    return conversations && contexts ? { conversations, contexts, ...(raw.contextDocumentsVersion===1?{contextDocumentsVersion:1}:{}) } : null;
   }
   if (request.action === "read") {
     const read = readConversation(raw);

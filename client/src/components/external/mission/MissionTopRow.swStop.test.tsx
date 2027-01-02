@@ -47,7 +47,7 @@ describe("a refused Stop run", () => {
     );
     const { rerender } = render(row(true));
     fireEvent.pointerDown(screen.getByTestId("task-detail-menu-trigger"), { button: 0 });
-    fireEvent.click(await screen.findByText("Stop run"));
+    fireEvent.click(await screen.findByText("Stop run after this step"));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(refusal));
     rerender(row(false));
     expect(screen.queryByTestId("task-detail-menu-trigger")).toBeNull();

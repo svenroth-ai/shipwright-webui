@@ -1,3 +1,4 @@
+import { assistantPath } from "../../core/leadwright-home-paths.js";
 /*
  * external/org/last-run.ts — GET /api/external/org/leads/:leadId/last-run.
  *
@@ -27,7 +28,6 @@
 
 import type { Hono } from "hono";
 import { readFileSync, lstatSync } from "node:fs";
-import path from "node:path";
 
 import { LEAD_ID_RE } from "./_helpers.js";
 import { realPathGuard } from "../../core/path-guard.js";
@@ -81,7 +81,7 @@ export function lastRunCore(deps: LastRunRouteDeps, leadId: string): LastRunCore
     return { status: 400, body: { error: "invalid_lead_id", leadId } };
   }
 
-  const absolute = path.join(leadsRoot, leadId, "last-run.json");
+  const absolute = assistantPath(leadsRoot, leadId, "last-run.json");
 
   let lst;
   try {

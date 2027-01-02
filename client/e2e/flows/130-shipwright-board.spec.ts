@@ -64,7 +64,7 @@ test.describe("Board of a Shipwright 2.0 project", () => {
 
   // @covers FR-01.01
   // @covers FR-01.33
-  test("shows changes and campaigns with the existing card, without actions", async ({ page }) => {
+  test("shows changes and campaigns with the existing card, without launch actions", async ({ page }) => {
     await page.goto(`/?view=board&projectId=${projectId}`);
     const card = (id: string) => page.getByTestId(`task-card-sw:${projectId}:${id}`);
     await expect(card("shipped")).toBeVisible({ timeout: 30_000 });
@@ -72,7 +72,9 @@ test.describe("Board of a Shipwright 2.0 project", () => {
     await expect(card("building-the-test-view")).toHaveAttribute("data-task-state", "active");
     await expect(card("needs-an-answer")).toContainText("Waiting");
     await expect(card("blocked-by-a-check")).toContainText("Blocked");
-    await expect(card("blocked-by-a-check").getByRole("button")).toHaveCount(0);
+    // Its one button is the card menu (spec 133).
+    await expect(card("blocked-by-a-check").getByRole("button")).toHaveCount(1);
+    await expect(card("blocked-by-a-check").getByRole("button", { name: "Task actions" })).toBeVisible();
 
     await card("building-the-test-view").click();
     // A 2.0 card opens the change's task page.

@@ -111,6 +111,11 @@ export interface SwStatusReader {
   read(projectPath: string, board?: boolean): SwSnapshot;
 }
 
+export interface SwStatusPeek {
+  /** What is held now, without starting a read. */
+  known(projectPath: string): SwSnapshot;
+}
+
 export interface SwStatusFreshness {
   /** True while a snapshot is served that is from before the server start or older than a failed read. */
   kept(projectPath: string): boolean;
@@ -151,7 +156,7 @@ export interface SwStatusPrimer {
  */
 export function createSwStatusReader(
   opts: { run?: SwRun; now?: () => number; pauseMs?: number; store?: SwKeptStore } = {},
-): SwStatusReader & SwStatusPrimer & SwStatusRefresher & SwStatusFreshness & SwStatusAdder & SwStatusListener {
+): SwStatusReader & SwStatusPrimer & SwStatusRefresher & SwStatusFreshness & SwStatusAdder & SwStatusListener & SwStatusPeek {
   const listeners: Array<(projectPath: string, status: SwStatus) => void> = [];
   const run = opts.run ?? ((cwd: string) => runSwStatus(cwd));
   const now = opts.now ?? Date.now;
@@ -240,13 +245,15 @@ export function createSwStatusReader(
     return queue;
   };
 
+  const snapshotOf = ({ status, error, readAt }: Entry): SwSnapshot => ({ status, error, ...(readAt ? { readAt } : {}) });
+
   return {
+    known: (projectPath) => snapshotOf(entryFor(projectPath)),
     read(projectPath, board = false) {
       const current = entryFor(projectPath);
       current.askedAt = now();
       if (!current.running && due(current, board)) schedule(projectPath, current);
-      const { status, error, readAt } = current;
-      return { status, error, ...(readAt ? { readAt } : {}) };
+      return snapshotOf(current);
     },
     async refresh(projectPath) {
       const current = entryFor(projectPath);

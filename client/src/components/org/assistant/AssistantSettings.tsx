@@ -21,6 +21,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { BookOpen, Clock, Cpu, Folder, GitBranch, MessagesSquare, Pause, User, Wallet, ShieldCheck, Send, type LucideIcon } from "lucide-react";
 
 import type { AssistantPageView, AssistantWakeView } from "../../../lib/assistantApi";
+import { scheduleDescription } from "../../../lib/assistantSchedules";
 import { editErrorText, isConflict } from "../../../lib/assistantEditApi";
 import { NavList } from "../../common/NavList";
 import { SettingsSideNav } from "../../settings/SettingsSideNav";
@@ -29,6 +30,8 @@ import { modelLabel } from "../../../lib/chatModelNames";
 import { useWidthClass } from "../../../hooks/useWidthClass";
 import { SegmentedControl } from "../../common/SegmentedControl";
 import { ProfileRowContent, Sheet } from "./assistantBits";
+import { AssistantScheduleEditor } from "./AssistantScheduleEditor";
+import { AssistantContextAssignments } from "../OrgContexts";
 import { AssistantApprovedRun } from "./AssistantApprovedRun";
 import { ReportingLineDialog } from "./ReportingLineDialog";
 import { AssistantTrust } from "./AssistantTrust";
@@ -101,7 +104,7 @@ function StageSwitch({ view }: { view: AssistantPageView }) {
     send(stage);
   };
   return (
-    <span className="inline-flex flex-col items-start gap-2">
+    <div className="flex min-w-0 flex-col items-start gap-2">
       <span aria-busy={save.isPending || undefined}>
         {/* Manual activation: an arrow key moves the focus only, a choice is a click or Enter, because it writes. */}
         <SegmentedControl
@@ -120,22 +123,28 @@ function StageSwitch({ view }: { view: AssistantPageView }) {
         />
       </span>
       {confirming !== null ? (
-        <span className="inline-flex flex-wrap items-center gap-2" data-testid="assistant-stage-confirm">
+        <div className="grid min-w-0 gap-2" data-testid="assistant-stage-confirm">
           <span className="org-meta">{RAISE_TEXT[confirming]}</span>
+          {view.stage==="watches"&&view.schedules&&<section aria-label="Scheduled work after promotion" className="grid gap-1 text-sm min-w-0">
+            <strong>Scheduled work</strong>
+            {view.schedules.work.length?<><p className="org-meta">{view.status==="inactive"?"Work stays paused until the assistant is active.":"Work is eligible at its next matching time, subject to access, runtime and budget."}</p><ul className="grid gap-2 list-none m-0 p-0">{view.schedules.work.map((row,index)=><li className="min-w-0 break-words" key={index}><strong>{row.brief}</strong><div className="org-meta">{scheduleDescription(row)}</div></li>)}</ul></>:<p className="org-meta">No work schedules configured.</p>}
+          </section>}
+          <div className="flex flex-wrap gap-2">
           <button type="button" data-testid="assistant-stage-confirm-yes" onClick={() => send(confirming)} className="ax-btn2 ax-btn2-strong">
             Switch to {confirming}
           </button>
           <button type="button" data-testid="assistant-stage-confirm-no" onClick={() => setConfirming(null)} className="ax-btn2">
             Keep {view.stage}
           </button>
-        </span>
+          </div>
+        </div>
       ) : null}
       {save.isError ? (
         <span role="alert" className="org-meta" data-testid="assistant-stage-error">
           {isConflict(save.error) ? "412: this assistant changed since the page was read (by you or someone else). Nothing was switched; the page shows the new state, try again." : editErrorText(save.error)}
         </span>
       ) : null}
-    </span>
+    </div>
   );
 }
 
@@ -196,6 +205,7 @@ const assistantSettingSections = [
   {id:"role", label:"Role and autonomy", icon:User},
   {id:"communication", label:"Communication", icon:MessagesSquare},
   {id:"files", label:"File access", icon:Folder},
+  {id:"contexts", label:"Contexts", icon:BookOpen},
   {id:"schedule", label:"Schedule and output", icon:Clock},
   {id:"budget", label:"Models and budget", icon:Cpu},
   {id:"status", label:"Assistant status", icon:Pause},
@@ -206,6 +216,7 @@ export function AssistantSettings({ view, communication, skillDetails }: { view:
   const [editing, setEditing] = useState<SettingsGroup | "reporting" | null>(null);
   const watches = view.stage === "watches";
   const open = (group: SettingsGroup | "reporting") => () => setEditing(group);
+  const [scheduleEditing,setScheduleEditing]=useState(false);
   const stage = view.stage[0].toUpperCase() + view.stage.slice(1);
   const budget = view.budgetUsd === null ? "No limit set" : view.budgetUsd === 0 ? "$0 · starts stopped" : `$${view.budgetUsd} per 7 days${view.budgetModel ? ` · ${view.budgetModel}` : ""}`;
   const phone = useWidthClass() === "compact";
@@ -235,8 +246,11 @@ export function AssistantSettings({ view, communication, skillDetails }: { view:
         <SettingRow icon={Folder} label="Reads" value={rootsText(view.readRoots, "Only its own folder")} edit="reads" onEdit={open("roots")} />
         <SettingRow icon={Folder} label="Writes" value={rootsText(view.writeRoots, "Only its own folder")} edit="writes" onEdit={open("roots")} />
       </Sheet></div>
+      {scheduleEditing&&<AssistantScheduleEditor view={view} onClose={()=>setScheduleEditing(false)}/>}
+      {selected.id === "contexts" && <Sheet title="Contexts" testId="assistant-context-settings" bare><AssistantContextAssignments assistantId={view.id}/></Sheet>}
       <div hidden={selected.id !== "schedule"}><Sheet title="Schedule and output" testId="assistant-operation-settings" bare>
-        <SettingRow icon={Clock} label="Schedule" value={wakeText(view.wake)} edit="wakes" editLabel="Edit when it runs" onEdit={open("wake-output")} />
+        <SettingRow icon={Clock} label="Observation and work schedules" value={view.schedules?`${view.schedules.observation.length} observation · ${view.schedules.work.length} work${view.stage==="watches"&&view.schedules.work.length?" (inactive)":""}`:"Separate custom schedules"} edit="schedules" onEdit={()=>setScheduleEditing(true)} />
+        <SettingRow icon={Clock} label={view.schedules?"Existing trigger and output":"Schedule"} value={view.schedules?(view.wake.event?wakeText(view.wake):"Timing uses the separate schedules above"):wakeText(view.wake)} edit="wakes" editLabel="Edit when it runs" onEdit={open("wake-output")} />
         <SettingRow icon={Send} label="Delivers" value={view.output} edit="hands on" editLabel="Edit what it delivers" onEdit={open("wake-output")} />
       </Sheet></div>
       <div hidden={selected.id !== "budget"}><Sheet title="Models and budget" testId="assistant-budget-settings" bare>

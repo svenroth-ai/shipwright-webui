@@ -1,5 +1,6 @@
 import type { ObservationSources, SourceChoice, ClaudeObservation, CodexObservation, ObservationHistory } from "../../../lib/assistantWizardApi";
 import type { AssistantCreatorSetup } from "../../../lib/skillCreatorApi";
+import { focusDraft } from "../../../lib/learningFocus";
 import { INITIAL_STATE, type AssistantWizardAnswers } from "./assistantWizardState";
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
@@ -71,11 +72,13 @@ export function restoreCreatorWizard(setup: AssistantCreatorSetup | undefined): 
   if (Array.isArray(input.sharedSkills) && input.sharedSkills.every(row=>object(row)&&text(row.name)&&text(row.sha256))) answers.sharedSkills=input.sharedSkills.map(row=>({name:row.name,sha256:row.sha256}));
   // Do not restore a checked skill or a pending external check as proof of readiness.
   answers.checkedSkill=INITIAL_STATE.answers.checkedSkill;
+  const learningFocus=focusDraft(raw.learningFocus);
+  if (learningFocus) answers.learningFocus=learningFocus;
   return {answers,sources:parseSources(raw.sources),focus:text(raw.focus)?raw.focus:undefined};
 }
 
 export function creatorWizardSnapshot(setup: AssistantCreatorSetup | undefined, answers: AssistantWizardAnswers, sources: ObservationSources, focus?:string): AssistantCreatorSetup {
-  const {checkedSkill: _checked, keptNonGoals: _goals, checkTaskId: _task, checkTaskSkill: _taskSkill, detachedTaskId: _detached, ...editable} = answers;
+  const {checkedSkill: _checked, keptNonGoals: _goals, checkTaskId: _task, checkTaskSkill: _taskSkill, detachedTaskId: _detached, learningFocus, ...editable} = answers;
   return {...setup,name:answers.name,id:answers.id,purpose:answers.purpose,outputName:answers.outputName,stage:answers.stage,reportsTo:answers.reportsTo??"",approver:answers.approver,
-    wizard:{answers:editable,sources,...(focus!==undefined?{focus}:{})}};
+    wizard:{answers:editable,sources,...(focus!==undefined?{focus}:{}),...(learningFocus?{learningFocus}:{})}};
 }

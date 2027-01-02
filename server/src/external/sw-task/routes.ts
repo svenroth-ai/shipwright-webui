@@ -17,6 +17,7 @@ import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-chan
 import { swKnownChange } from "../../core/sw-known.js";
 import { swLateChangeNote } from "../../core/sw-late-failures.js";
 import { swCurrentTask } from "../../core/sw-current-task.js";
+import { swOfferedActions } from "../../core/sw-continue.js";
 import type { SwDocuments } from "../../core/sw-documents.js";
 import { swStandingRunFailure, swNewestRun, swRunFolder } from "../../core/sw-last-run.js";
 import { buildSwMissionContext, SW_SPEC_DOCUMENT_ID } from "../../core/sw-mission.js";
@@ -25,7 +26,7 @@ import { swRunAgain } from "../../core/sw-start.js";
 import type { SwStartRun } from "../../core/sw-runner.js";
 import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
 import { getSharedSwTurnReader, type SwTurnReader } from "../../core/sw-turns.js";
-import { SW_TURN_SETTING } from "../../core/sw-turn-grants.js";
+import { swTurnRunnerOn } from "../../core/sw-turn-grants.js";
 import { markSwDelivered, startSwLost, swChatLive } from "../../chat/chat-sw.js";
 import { getSharedSwStatusReader, type SwStatusFreshness, type SwStatusReader, type SwStatusRefresher } from "../../core/sw-status-reader.js";
 import { hasSwEntry } from "../../core/shipwright-version.js";
@@ -60,7 +61,6 @@ export interface SwTaskRouterDeps {
 }
 
 export const SW_STARTING = "The change is starting. The chat opens once its author session exists.";
-const swRunnerOn = (): boolean => process.env[SW_TURN_SETTING] === "1";
 
 /** `sw:<project>:<change>`; a key starting with ":" is a notice card, not a change. */
 export function parseSwTaskId(id: string): { projectId: string; changeId: string } | null {
@@ -135,7 +135,11 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       const current = swCurrentTask(bound, snapshot, dataDir());
       // The page says it shows the last known values, as the other 2.0 pages do.
       if ((deps.changes ?? getSharedSwChangeReader()).kept?.(project.path, changeId)) Object.assign(current, { swKept: true });
-      if (stopping) current.swStop = false; // asked once: sw holds after the step it works on
+      const asked = (deps.changes ?? getSharedSwChangeReader()).asked?.(project.path, changeId);
+      if (asked?.reading) Object.assign(current, { swReading: true });
+      if (asked?.error) Object.assign(current, { swReadError: asked.error });
+      // Asked once: sw holds after the step it works on, and the page says so until the change shows the stop.
+      if (stopping) Object.assign(current, { swStop: false, swStopping: true });
       // "Resume" was answered and `sw` is at it: the change is not idle and is not resumed twice.
       if (writing(project.path, changeId)) Object.assign(current, { swResume: false, state: "active" });
       return c.json(sub === "" ? { task: current } : { status: "missing", task: current });
@@ -153,7 +157,7 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       // While `sw` is written to, what the last attempt said is not shown.
       const frame = swChatFrame(project.id, snapshot, runs, stopping, turns, writing(project.path, changeId));
       if (swChatLive(snapshot.change)) frame.live = true;
-      else if (swRunnerOn() && snapshot.change?.client === "claude" && snapshot.change.run_active === true) {
+      else if (swTurnRunnerOn() && snapshot.change?.client === "claude" && snapshot.change.run_active === true) {
         frame.items.push({ kind: "notice", id: "sw-starting", level: "info", text: SW_STARTING });
       }
       return c.json(!snapshot.change && !snapshot.error ? { ...frame, pending: true } : frame);
@@ -171,7 +175,9 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       const late = quiet ? null : swLateChangeNote(runs, change);
       const failed = quiet || late ? null : swStandingRunFailure(runs, change);
       // While it stands on a stop a new loop would only stop again.
-      const lastRun = late ?? (failed && change?.next_step !== "stop" ? `${failed}\n${swRunAgain(changeId)}` : failed);
+      // Where the page offers Resume, that button is the way on; no terminal command is named beside it.
+      const byHand = failed && change && change.next_step !== "stop" && !swOfferedActions(change).swResume;
+      const lastRun = late ?? (byHand ? `${failed}\n${swRunAgain(changeId)}` : failed);
       const stopping = change ? stops.read(project.path ?? "", change, swNewestRun(runs)) : null;
       const context = buildSwMissionContext(changeId, snapshot, { available: Boolean(text?.body), error: text?.error }, stopping ?? lastRun);
       if (text === null) context.record.pending = true;

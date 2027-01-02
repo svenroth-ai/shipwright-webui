@@ -18,9 +18,9 @@ import { CHAT_LIMITS } from "./chat-limits.js";
 import { ChatProcess, realSpawn, type ChatChild, type ChatSpawnFn } from "./chat-process.js";
 import { ChatSession } from "./chat-session.js";
 import { clientCommand } from "./turn-client.js";
-import { modelWatch } from "./turn-model-watch.js";
-import { processEnder } from "./turn-process.js";
-import { outputs, plainText, turnEnv, usageOf } from "./turn-rules.js";
+import { modelWatch, NO_MODEL_CAPABILITIES, type ModelCapabilities } from "./turn-model-watch.js";
+import { killRetryMsWithin, processEnder } from "./turn-process.js";
+import { outputs, plainText, stepDeadlineMs, turnEnv, usageOf } from "./turn-rules.js";
 import type { TurnOutcome, TurnOutput, TurnRequest } from "./turn-wire.js";
 
 export interface TurnHandle {
@@ -38,6 +38,10 @@ export interface TurnOptions {
   /** The server's environment; the chat child's strips and the core's are applied to it. */
   env?: NodeJS.ProcessEnv;
   addDirs?: string[]; // outside the working copy, readable by the step (the chat's pictures)
+  /** What the core that reads the step's lines takes of the models that ran; absent: nothing. */
+  modelCapabilities?: Promise<ModelCapabilities>;
+  /** A further model has run: every model so far; `line`: the core takes it at once (turn-model-watch.ts). */
+  onModels?(models: string[], line: boolean): void;
   /** The chat engine's session of the change (chat-manager-step.ts). */
   session?: ChatSession;
   onProcess?(proc: ChatProcess): void;
@@ -72,7 +76,8 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   /** Inputs the client started on that no result has followed yet. */
   let unanswered = 0;
   let mayStillRun = false;
-  const otherModel = modelWatch();
+  const otherModel = modelWatch(options.modelCapabilities ? null : undefined, options.onModels);
+  void options.modelCapabilities?.then((core) => otherModel.answer(core), () => otherModel.answer(NO_MODEL_CAPABILITIES));
   const results: Record<string, unknown>[] = [];
   const declined: string[] = [];
   /** Inputs taken before the step had started; reported after it. */
@@ -113,7 +118,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   let settle: () => void = () => undefined;
   const exited = new Promise<void>((resolve) => { settle = resolve; });
 
-  const ender = processEnder(() => proc, options.killRetryMs);
+  const ender = processEnder(() => proc, options.killRetryMs ?? killRetryMsWithin(request.deadlineMs - stepDeadlineMs(request.deadlineMs)));
   const fail = (why: string): void => {
     failure ??= why;
     finished = true;
@@ -140,12 +145,14 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
 
   const onLine = (line: string): void => {
     options.onRawLine?.(line);
-    if (cut || failure) return; // a failed step is not judged further and reports nothing more as taken
     let item: Record<string, unknown> | null = null;
     try {
       const parsed: unknown = JSON.parse(line);
       if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) item = parsed as Record<string, unknown>;
     } catch { /* damaged */ }
+    // Every line, also of a step already failed or cut off: the core has to learn what ran.
+    const model = item ? otherModel(item) : null;
+    if (cut || failure) return; // a failed step is not judged further and reports nothing more as taken
     if (!item) return fail("damaged line");
     const other = item.session_id;
     if (typeof other === "string" && other !== "" && other !== expected) return fail("foreign session id");
@@ -180,7 +187,6 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
 
     const signal = session.feed(session.read(line));
     if (signal) return fail(signal.detail);
-    const model = otherModel(item);
     if (model) return fail(model);
     if (starts > 0) for (const output of outputs(item)) options.onOutput?.(output);
 
@@ -212,7 +218,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   }
   options.onProcess?.(proc);
 
-  const deadline = setTimeout(() => fail("deadline passed"), request.deadlineMs);
+  const deadline = setTimeout(() => fail("deadline passed"), stepDeadlineMs(request.deadlineMs));
   try {
     proc.write(session.addUserMessage(plainText(request.prompt)));
   } catch (err) {
@@ -232,6 +238,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
     session.end(failure ? "stopped" : "closed");
     const bad = results.find((r) => !succeeded(r));
     const usage = usageOf(results);
+    const models = otherModel.models();
     const why = (mayStillRun ? `${failure ?? "the client did not end"}; its process may still be running (pid ${String(proc.pid)})` : null)
       ?? failure
       ?? (bad ? `result ${String(bad.subtype)}` : null)
@@ -249,6 +256,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
       sessionId,
       usage,
       ...(mayStillRun ? { mayStillRun } : {}),
+      ...(models ? { models } : {}),
       failure: why,
       notTaken: [...waiting.values()],
       declined,

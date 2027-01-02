@@ -397,10 +397,6 @@ html[data-width="compact"] .studio-settings-back { color:#fff; }
 .assistant-page .studio-overview-grid .org-panel-h .assistant-summary-link { min-height:28px; }
 .assistant-page .studio-activity-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:10px; }
 .studio-activity-summary .assistant-activity-now { display:flex; align-items:center; gap:8px; padding:4px 0; margin:0; border:0; }
-.studio-activity-history > summary { display:flex; align-items:center; gap:7px; padding:4px 0; font-weight:600; color:#211f1b; list-style:none; cursor:pointer; min-height:32px; }
-.studio-activity-history > summary::-webkit-details-marker { display:none; }
-.studio-activity-summary:has(.studio-activity-history[open]) { grid-template-columns:minmax(0,1fr); }
-.studio-activity-history[open] { width:100%; }
 .assistant-page .page-head .assistant-profile-chat { background:transparent; color:#fff; border:1px solid #777b80; }
 .assistant-page .page-head .assistant-profile-chat:hover { background:#373b40; }
 html:not([data-width="compact"]) :is(.assistant-page,.org-page) .org-stack { max-width:1140px; }
@@ -408,7 +404,6 @@ html[data-width="compact"] .assistant-page .studio-overview-grid > [data-testid=
 html[data-width="compact"] .assistant-page .studio-overview-grid > [data-testid="assistant-current-tasks"] { order:0; }
 html[data-width="compact"] .assistant-page .studio-overview-grid > .org-panel { padding:0; margin:0; gap:8px; }
 html[data-width="compact"] .assistant-page .studio-overview-grid .org-panel-h .assistant-summary-link { min-height:44px; }
-html[data-width="compact"] .studio-activity-summary .studio-activity-history > summary { min-height:44px; }
 html[data-width="compact"] .assistant-page .studio-priority h2 { overflow-wrap:anywhere; }
 
 .assistant-page .studio-panel .studio-overview-grid .org-panel-h h2 { font-weight:650; }
@@ -450,10 +445,9 @@ html[data-width="compact"] .assistant-page .org-section-tabs .sw-seg-item { flex
 html[data-width="compact"] .assistant-page .org-section-tabs .assistant-tab-count { margin:0; min-width:18px; }
 .assistant-page .studio-learning .studio-well > .assistant-focus:first-child > .assistant-summary-row { border-top:0; }
 .assistant-page .studio-footer .studio-activity-summary .assistant-activity-now { display:flex; flex-direction:row; flex-wrap:nowrap; align-items:flex-start; min-width:0; }
-.studio-activity-summary .assistant-activity-now > svg, .studio-activity-history > summary > svg { flex:none; margin-top:2px; }
+.studio-activity-summary .assistant-activity-now > svg, .studio-activity-history-button > svg { flex:none; margin-top:2px; }
 .studio-activity-summary .assistant-activity-now > .nowline { min-width:0; overflow-wrap:anywhere; }
 html[data-width="compact"] .assistant-page .studio-activity-summary { grid-template-columns:minmax(0,1fr); gap:6px; }
-html[data-width="compact"] .studio-activity-history > summary { padding:4px 0; }
 .assistant-page .studio-learning .profile-learning-destination { margin:0; padding:8px 0; width:fit-content; max-width:100%; }
 .studio-destination > svg { flex:none; }
 .studio-destination small { color:#57534e; font-size:12px; }
@@ -471,3 +465,35 @@ html[data-width="compact"] .studio-activity-history > summary { padding:4px 0; }
 .studio-secondary-details:has(details[open]) { grid-template-columns:minmax(0,1fr); }
 .studio-secondary-details:has(details[open]) .studio-note-action { justify-self:end; }
 .studio-secondary-details .studio-note-action:focus-visible { outline:2px solid #0e7a6b; outline-offset:2px; }
+
+/* The overview footer remains a compact link; the history has its own scrollable view. */
+.studio-activity-history-button { display:flex; align-items:center; justify-content:flex-start; gap:7px; padding:4px 0; font-weight:600; min-height:32px; color:var(--ink); }
+html[data-width="compact"] .studio-activity-history-button { min-height:44px; }
+.assistant-activity-dialog .assistant-activity-controls { padding:12px 20px; flex:none; border-bottom:1px solid var(--line); }
+.assistant-activity-dialog .assistant-activity-controls .sw-seg { max-width:100%; width:340px; }
+.assistant-activity-scroll { flex:1; min-height:0; overflow:auto; padding:16px 20px; color:var(--ink); }
+.assistant-activity-timeline { display:grid; gap:16px; }
+.assistant-activity-day h3 { font-size:14px; font-weight:600; margin:0 0 8px; color:var(--body); }
+.assistant-timeline-item { display:grid; grid-template-columns:72px minmax(0,1fr); gap:12px; border-bottom:1px solid var(--line); padding:12px 0; overflow-wrap:anywhere; }
+.assistant-timeline-item time { white-space:nowrap; font-size:12px; color:var(--body); padding-top:2px; }
+.assistant-timeline-item h4 { font-size:15px; font-weight:650; margin:0 0 4px; }
+.assistant-timeline-item p { margin:3px 0; white-space:pre-wrap; }
+.assistant-timeline-details summary { display:flex; align-items:center; gap:4px; min-height:32px; cursor:pointer; font-size:12px; color:var(--body); list-style:none; }
+.assistant-timeline-details[open] summary svg { transform:rotate(90deg); }
+.assistant-timeline-details pre { margin:4px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; }
+.assistant-activity-refresh { justify-self:start; }
+.assistant-activity-footer { flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 20px; border-top:1px solid var(--line); }
+html[data-width="compact"] .assistant-activity-scroll { padding-inline:16px; }
+html[data-width="compact"] .assistant-timeline-item { grid-template-columns:54px minmax(0,1fr); gap:8px; }
+
+.assistant-activity-dialog .org-sheet-body > :first-child { overflow:hidden; }
+.assistant-activity-dialog .org-sheet-body > :first-child > .assistant-activity-scroll { flex:1 1 0; }
+.assistant-activity-dialog [data-testid="assistant-finished"] .org-row { flex-wrap:wrap; color:var(--ink); }
+.assistant-activity-dialog [data-testid="assistant-messages"] .org-row { color:var(--ink); }
+.assistant-readiness-details { display:block; min-width:0; width:100%; }
+.assistant-readiness-details > .assistant-summary-row { width:100%; min-width:0; }
+.assistant-readiness-details > summary { cursor:pointer; }
+[data-testid="assistant-readiness"] .org-panel-h h2 { text-transform:none; letter-spacing:normal; }
+
+.assistant-configured-reminders > summary { cursor:pointer; padding-block:8px; }
+.assistant-configured-reminders[open] > summary .assistant-row-chevron { transform:rotate(90deg); }

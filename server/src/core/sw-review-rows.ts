@@ -7,6 +7,9 @@ import type { SwReviewRecord } from "./sw-change-reader.js";
 
 export const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
+/** A value that is nothing but a commit or content digest: an identifier, never shown to the operator in a row. */
+export const isDigest = (v: string): boolean => /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(v);
+
 const REVIEW_TYPES: Record<string, string> = {
   "review-plan": "plan",
   "review-code": "code",

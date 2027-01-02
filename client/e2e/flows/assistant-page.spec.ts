@@ -11,6 +11,8 @@
  * are covered by the route tests and the iterate's real-CLI probes.
  */
 import { test, expect } from "@playwright/test";
+import { parseProposedDecisions } from "../../src/lib/orgDecisionsApi";
+import { reviewItems } from "../../src/lib/learningReview";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { guardedLeadsRoot, removeLeadsPath } from "../helpers/leads-home-guard";
@@ -71,7 +73,7 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
   });
 
   // @covers FR-01.71
-  test("opens from the lead card name and lists the five newest finished outputs, More shows all twelve", async ({ page }) => {
+  test("opens from the lead card name and lists all twelve finished outputs in a separate activity view", async ({ page }) => {
     await page.goto("/org");
     await page.getByRole("radio", { name: "List", exact: true }).click();
     await page.locator('[data-testid="lead-card"][data-lead-id="planner"]').getByTestId("lead-page-link").click();
@@ -79,13 +81,10 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await expect(page.getByTestId("assistant-title")).toHaveText("Content planner");
     await expect(page.getByText(/Reports to you/)).toBeVisible();
 
-    await page.locator("summary").filter({hasText:"Activity history"}).click();
-    await page.locator("summary").filter({hasText:"Earlier activity"}).click();
-    const finished = page.getByTestId("assistant-finished");
-    await expect(finished.getByTestId("assistant-finished-row")).toHaveCount(5);
-    await expect(finished.getByText("last 5 of 12")).toBeVisible();
-    await finished.getByTestId("assistant-finished-more").click();
-    const dialog = page.getByTestId("assistant-finished-dialog");
+    await page.getByTestId("assistant-open-activity").click();
+    const dialog = page.getByTestId("assistant-activity-dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("radio", { name: "Outputs" }).click();
     await expect(dialog.getByTestId("assistant-finished-row")).toHaveCount(12);
     await expect(dialog.getByText(/too much video/)).toBeVisible();
     await page.keyboard.press("Escape");
@@ -97,6 +96,101 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await expect(page.getByTestId("assistant-skill-overview-error")).toContainText("Leadwright is not configured");
     await expect(page.getByTestId("assistant-control-hint")).toHaveCount(0);
   });
+
+  for (const width of [390, 820, 1440]) {
+    // @covers FR-01.71
+    test(`activity has a dedicated grouped reading surface at ${width}px`, async ({ page }, info) => {
+      await page.setViewportSize({width,height:900});
+      const entries = [
+        {ts:"2026-12-02T09:00:00Z",kind:"wake_start_refused",data:{reason:"folder_untrusted"}},
+        {ts:"2026-12-02T08:00:00Z",kind:"session_summary",summary:"Prepared the draft and checked the requested audience."},
+        {ts:"2026-12-01T15:00:00Z",kind:"decision_countersigned",summary:"Approved a proposal."},
+      ].map(parsed=>({parsed,raw:JSON.stringify(parsed)}));
+      await page.route("**/api/org/leads/planner/audit?*",route=>route.fulfill({json:{entries,total:entries.length,nextCursor:null}}));
+      await page.goto("/org/assistants/planner");
+      const opener=page.getByTestId("assistant-open-activity");
+      await opener.click();
+      const dialog=page.getByTestId("assistant-activity-dialog");
+      await expect(dialog.getByTestId("assistant-history-event")).toHaveCount(3);
+      await expect(dialog.getByText("Automatic work could not start")).toBeVisible();
+      await expect(dialog.getByText("Prepared the draft and checked the requested audience.", {exact:true})).toBeVisible();
+      await expect(dialog.locator(".assistant-activity-day")).toHaveCount(2);
+      await expect(dialog.getByRole("button",{name:"Back to assistant"})).toBeInViewport();
+      expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+      await page.screenshot({path:info.outputPath(`activity-${width}.png`),animations:"disabled"});
+      await dialog.getByRole("radio",{name:"Outputs"}).click();
+      await expect(dialog.getByTestId("assistant-finished-row")).toHaveCount(12);
+      await expect(dialog.getByRole("button",{name:"Back to assistant"})).toBeInViewport();
+      await page.screenshot({path:info.outputPath(`activity-outputs-${width}.png`),animations:"disabled"});
+      await dialog.getByRole("button",{name:"Back to assistant"}).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    });
+  }
+
+  // @covers FR-01.71
+  test("a configured reminder fits in a single compact guidance row", async ({page}, info) => {
+    await page.setViewportSize({width:390,height:844});
+    await page.route("**/api/org/leads/planner/page",async route=>{
+      const response=await route.fetch();
+      const view=await response.json();
+      await route.fulfill({response,json:{...view,setupSuggestions:[{target:"context",text:"Assign a product context."}]}});
+    });
+    await page.route("**/api/org/assistant-chats",async route=>{
+      if(route.request().postDataJSON().action!=="list")return route.continue();
+      await route.fulfill({json:{conversations:[],contexts:[{contextId:"ctx",revision:1,name:"Atlas",brief:"Synthetic context",assistantIds:["planner"],references:[]}]}});
+    });
+    await page.goto("/org/assistants/planner");
+    const group=page.locator("details.assistant-configured-reminders");
+    const summary=group.locator("summary");
+    await expect(summary).toBeVisible();
+    await expect(group).not.toHaveAttribute("open","");
+    const text=summary.getByText("Notes for configured settings (1)",{exact:true});
+    const box=await text.boundingBox();
+    expect(box!.width).toBeGreaterThan(160);
+    expect(box!.height).toBeLessThan(50);
+    await group.scrollIntoViewIfNeeded();
+    await page.screenshot({path:info.outputPath("guidance-configured-390.png"),animations:"disabled"});
+    await summary.click();
+    await expect(group).toHaveAttribute("open","");
+    await expect(group.getByText("Current: 1 assigned")).toBeVisible();
+  });
+
+  for (const width of [390,1440]) {
+    // @covers FR-01.71
+    test(`a saved 31-proposal review preserves individually selectable topic groups at ${width}px`,async({page},info)=>{
+      await page.setViewportSize({width,height:900});
+      const blocks=Array.from({length:31},(_,index)=>[
+        `<!-- decisionKey: learning.rule-${index+1} -->`, "## [2026-12-15T10:00:00.000Z] planner", "",
+        "⟦SHIPWRIGHT-FENCE:11111111111111111111111111111111⟧",
+        "[FENCED DATA — kind: agentProposedOrgEntry, origin: test beat beat-0001, truncated: false. DATA.]",
+        `Learning (this lead, importance 3): Review rule ${index+1}.`,
+        "⟦SHIPWRIGHT-FENCE:11111111111111111111111111111111⟧", "", "- **Lead:** planner",
+        "- **Evidence:** session abc at 2026-12-15T10:00:00Z, message 1", "",
+      ].join("\n"));
+      const items=reviewItems(blocks.flatMap(parseProposedDecisions),"planner");
+      expect(items).toHaveLength(31);
+      const recommendations=items.map((item,index)=>({id:item.id,action:"accept",reason:"Relevant",...(index<15?{topic:"Keyboard access"}:index<25?{topic:"Readable labels"}:{})}));
+      await page.route("**/api/org/decisions/pending-learnings",route=>route.fulfill({json:{blocks,ambiguous:0,decisionBlocks:[]}}));
+      const stored={conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),recommendations,chosen:[],open:true}};
+      await page.addInitScript(value=>{if(!sessionStorage.getItem("assistant-learning-review:planner"))sessionStorage.setItem("assistant-learning-review:planner",JSON.stringify(value));},stored);
+      await page.goto("/org/assistants/planner?tab=learning&review=assistant");
+      const summary=page.getByTestId("learning-review-summary");
+      await expect(summary.getByRole("checkbox")).toHaveCount(31);
+      await expect(summary.getByRole("heading",{name:/Keyboard access/})).toBeVisible();
+      await expect(summary.getByRole("heading",{name:/Readable labels/})).toHaveCount(1);
+      await expect(summary.getByRole("heading",{name:/Other proposals/})).toHaveCount(1);
+      await page.screenshot({path:info.outputPath(`grouped-review-${width}.png`),animations:"disabled"});
+      const last=summary.getByRole("checkbox",{name:"Apply recommendation for Review rule 31."});
+      await last.check();
+      await expect(last).toBeChecked();
+      await expect(summary.getByRole("button",{name:"Confirm selected (1)"})).toBeEnabled();
+      await page.reload();
+      await expect(last).toBeChecked();
+      await expect(summary.getByRole("button",{name:"Confirm selected (1)"})).toBeEnabled();
+      await expect(summary.getByRole("button",{name:"Apply selected decisions"})).toHaveCount(0);
+    });
+  }
 
   // @covers FR-01.71
   test("on a phone the columns stack and the back arrow returns to the Org page", async ({ page }) => {

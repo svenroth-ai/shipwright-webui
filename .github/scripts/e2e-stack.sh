@@ -36,6 +36,9 @@ BASE_URL="http://127.0.0.1:${PORT}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TMPHOME="$(mktemp -d -t sw-e2e-home-XXXXXX)"
+# Existing fixture specs seed the legacy layout after boot. Keep the server and tests on the same isolated root.
+export SHIPWRIGHT_LEADS_ROOT="${TMPHOME}/.claude/leads"
+export LEADWRIGHT_LEADS_ROOT="${SHIPWRIGHT_LEADS_ROOT}"
 
 cleanup() {
   if [[ -n "${SERVER_PID:-}" ]] && kill -0 "${SERVER_PID}" 2>/dev/null; then

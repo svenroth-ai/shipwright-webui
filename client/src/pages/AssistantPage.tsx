@@ -33,6 +33,8 @@ import { DetailProvider } from "../components/common/detailSelection";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantWorkReviews } from "../components/org/assistant/AssistantWorkReviews";
 import { AssistantJobSummary, LearningAttention } from "../components/org/assistant/AssistantJobSummary";
+import { AssistantReadiness } from "../components/org/assistant/AssistantReadiness";
+import { ReviewWithAssistant } from "../components/org/assistant/ReviewWithAssistant";
 import { LearningFocus } from "../components/org/assistant/LearningFocus";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
 import { AssistantObservationStatus } from "../components/org/assistant/AssistantObservationStatus";
@@ -41,7 +43,7 @@ import { AssistantObservationScope } from "../components/org/AssistantObservatio
 import { AssistantSettings } from "../components/org/assistant/AssistantSettings";
 import { AssistantDoingNow, AssistantWaiting } from "../components/org/assistant/AssistantSections";
 import { AssistantLearned, AssistantLearningArchive } from "../components/org/assistant/AssistantLearned";
-import { AssistantFinished } from "../components/org/assistant/AssistantFinished";
+import { AssistantActivityHistory } from "../components/org/assistant/AssistantActivityHistory";
 import { AssistantAvatar, ProfileRowContent, Sheet } from "../components/org/assistant/assistantBits";
 import { OrgDecisionsProposedModal } from "../components/org/OrgDecisionsProposedModal";
 import { pluginReviewOf } from "../lib/orgPluginReview";
@@ -80,6 +82,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
   const confirmedLearnings = learnings.isError ? 0 : learnings.data?.lines.filter(isConfirmedPersonalLearning).length ?? 0;
   const proposals = usePendingLearnings(true);
   const pendingEntries = proposals.isError ? [] : proposals.data?.entries.filter(entry => entry.leadId === view.id) ?? [];
+  const pendingDecisions=proposals.isError?0:(proposals.data?.decisionEntries??[]).filter(entry=>entry.leadId===view.id).length;
   const pendingLearnings = pendingEntries.filter(entry => pluginReviewOf(entry) === null).length;
   const pendingPlugins = pendingEntries.length - pendingLearnings;
   const tasks = useExternalTasks();
@@ -90,7 +93,6 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
   const [params, setParams] = useSearchParams();
   const {state}=useLocation();
   const confirmedDetail=useRef<HTMLDetailsElement>(null);
-  const focusAfterTab=useRef(false);
 
   const tab = assistantTab(params);
   function setTab(next: "overview" | "process" | "learning" | "settings") {
@@ -98,9 +100,16 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
     updated.delete("observation");
     updated.delete("skill");
     updated.delete("review");
+    updated.delete("activity");
     if (next !== "settings") updated.delete("setting");
     if (next === "overview") updated.delete("tab");
     else updated.set("tab", next);
+    setParams(updated, { replace: true, state });
+  }
+  function setActivity(open: boolean) {
+    const updated = new URLSearchParams(params);
+    if (open) updated.set("activity", "history");
+    else updated.delete("activity");
     setParams(updated, { replace: true, state });
   }
   function openLearning(kind: "confirmed" | "learning" | "plugin") {
@@ -116,12 +125,6 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
       confirmedDetail.current.scrollIntoView?.({block:"nearest"});
       confirmedDetail.current.querySelector("summary")?.focus();
     }
-    if(tab==="overview" && focusAfterTab.current) {
-      focusAfterTab.current=false;
-      const section=document.getElementById("assistant-doing-now-section");
-      section?.scrollIntoView?.({block:"start"});
-      section?.focus({preventScroll:true});
-    }
   },[tab,params]);
   useEffect(()=>{
     if (learnings.isError && confirmedDetail.current) confirmedDetail.current.open = true;
@@ -129,14 +132,17 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
   const fallback = featuredTask ? <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><CircleDot size={18} aria-hidden="true"/>In progress</p><h2>{featuredTask.title}</h2><p>Current Board task</p></div>
       <Link to={"/tasks/" + encodeURIComponent(featuredTask.taskId)} className="btn-primary studio-primary">View task <ArrowRight size={17}/></Link>
-    </> : pendingEntries.length > 0 ? <>
-      <div className="studio-priority-copy"><p className="studio-eyebrow"><BookOpen size={18} aria-hidden="true"/>Learning review</p><h2>{pendingEntries.length} {pendingEntries.length === 1 ? "proposal" : "proposals"} to review</h2><p>Review what this assistant has learned and where it belongs.</p></div>
-      <button type="button" className="btn-primary studio-primary" onClick={()=>setTab("learning")}>Review learning <ArrowRight size={17}/></button>
+    </> : pendingEntries.length + pendingDecisions > 0 ? <>
+      <div className="studio-priority-copy"><p className="studio-eyebrow"><BookOpen size={18} aria-hidden="true"/>{pendingDecisions?"Proposal review":"Learning review"}</p><h2>{pendingEntries.length+pendingDecisions} {pendingEntries.length+pendingDecisions===1 ? "proposal" : "proposals"} to review</h2><p>{pendingDecisions?"Review the assistant’s pending proposals.":"Review what this assistant has learned and where it belongs."}</p></div>
+      <button type="button" className="btn-primary studio-primary" onClick={()=>setTab("learning")}>{pendingDecisions?"Review proposals":"Review learning"} <ArrowRight size={17}/></button>
     </> : tasks.isError || assignments.isError || proposals.isError || learnings.isError ? <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant overview</p><h2>Some information could not be loaded</h2><p>Check again to see its current work and learning.</p></div>
       <button type="button" className="btn-outline studio-primary" onClick={()=>{void tasks.refetch();void assignments.refetch();void proposals.refetch();void learnings.refetch();}}>Try again</button>
     </> : tasks.isPending || assignments.isPending || proposals.isPending || learnings.isPending || waiting.isPending ? <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant overview</p><h2>Loading current activity…</h2></div>
+    </> : view.status === "active" && !!view.setupSuggestions?.length ? <>
+      <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Setup guidance</p><h2>Saved setup guidance available</h2><p>Review optional notes and the current configuration.</p></div>
+      <button type="button" className="btn-primary studio-primary" onClick={()=>{const guidance=document.getElementById("assistant-setup-guidance");guidance?.scrollIntoView({block:"start"});guidance?.focus({preventScroll:true});}}>View guidance <ArrowRight size={17}/></button>
     </> : <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant</p><h2>{view.status === "active" ? "Ready for your next conversation" : "Assistant is inactive"}</h2><p>{view.status === "active" ? "Review its work or open a conversation." : "Review its status before starting a conversation."}</p></div>
       {view.status === "active" ? <Link to={"/chat?assistant="+encodeURIComponent(view.id)} className="btn-primary studio-primary">Open chat <ArrowRight size={17}/></Link> : <button type="button" className="btn-primary studio-primary" onClick={()=>setParams({tab:"settings",setting:"status"},{replace:true,state})}>Review status <ArrowRight size={17}/></button>}
@@ -150,24 +156,29 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
         <AssistantCurrentTasks id={view.id} featuredTaskId={featuredTask?.taskId} />
         <Sheet title="Learning" testId="assistant-learning-summary" bare studio caption={<button type="button" className="assistant-summary-link" onClick={()=>setTab("learning")}>View all</button>}>
           <LearningAttention count={pendingLearnings} onReview={()=>openLearning("learning")}/>
+          {pendingDecisions>0&&<button type="button" className="assistant-summary-row" onClick={()=>setTab("learning")}><ProfileRowContent icon={BookOpen} title={pendingDecisions + (pendingDecisions===1?" pending decision":" pending decisions")}/></button>}
           {pendingPlugins > 0 && <button type="button" className="assistant-summary-row" onClick={()=>openLearning("plugin")}><ProfileRowContent icon={BookOpen} title={pendingPlugins + " plugin requests"} /></button>}
           {confirmedLearnings > 0 && <button type="button" className="assistant-summary-row" onClick={()=>openLearning("confirmed")}><ProfileRowContent icon={History} title={confirmedLearnings + (confirmedLearnings === 1 ? " confirmed learning" : " confirmed learnings")} description="Review for a skill update" /></button>}
           {(proposals.isError || learnings.isError) ? <div role="alert" className="org-row">Could not load all learnings. <button type="button" className="btn-outline" onClick={()=>{void proposals.refetch();void learnings.refetch();}}>Try again</button></div>
             : (proposals.isPending || learnings.isPending) ? <p role="status" className="org-row org-muted">Loading learnings…</p>
-            : !pendingEntries.length && !confirmedLearnings && <p className="org-row org-muted">No learnings waiting for review.</p>}
+            : !pendingEntries.length && !pendingDecisions && !confirmedLearnings && <p className="org-row org-muted">No learnings waiting for review.</p>}
         </Sheet>
         <AssistantRecentChats id={view.id} active={view.status === "active"} />
         <AssistantJobSummary view={view} onDetails={()=>setParams({tab:"settings",setting:"skill"}, {replace:true,state})} />
       </div>
+      <AssistantReadiness view={view} visible={tab==="overview"}/>
       <footer className="studio-footer">
-        <div id="assistant-doing-now-section" tabIndex={-1}><AssistantDoingNow id={view.id} compact studio history={<AssistantFinished view={view} />} /></div>
+        <div id="assistant-doing-now-section" tabIndex={-1}><AssistantDoingNow id={view.id} compact studio onActivity={() => setActivity(true)} /></div>
       </footer>
     </div>
+    {params.get("activity")==="history" && <AssistantActivityHistory key={view.id} view={view} onClose={() => setActivity(false)} />}
     <div hidden={tab !== "process"} data-testid="assistant-process-section">
-      <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} onActivity={() => {focusAfterTab.current=true;setTab("overview");}} />
+      <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} onActivity={() => setActivity(true)} />
     </div>
     <div hidden={tab !== "learning"} className="assistant-profile-section studio-panel studio-learning">
-      <OrgDecisionsProposedModal open={tab === "learning"} onOpenChange={()=>{}} learningOnly assistantId={view.id} inline hideEmpty={!learnings.isError && !!learnings.data?.lines.length} preferredKind={params.get("review")==="plugin"?"plugin":params.get("review")==="learning"?"learning":undefined} />
+      {view.status==="active" && pendingLearnings>0 && <button type="button" className="btn-outline" onClick={()=>{const next=new URLSearchParams(params);next.set("review","assistant");setParams(next,{replace:true,state});}}>Review with assistant</button>}
+      {tab==="learning" && params.get("review")==="assistant" && !proposals.isPending && !proposals.isError && <ReviewWithAssistant key={view.id} view={view} entries={pendingEntries} close={()=>{const next=new URLSearchParams(params);next.delete("review");setParams(next,{replace:true,state});}}/>}
+      <OrgDecisionsProposedModal open={tab === "learning"} onOpenChange={()=>{}} learningOnly includeDecisions assistantId={view.id} inline hideEmpty={!learnings.isError && !!learnings.data?.lines.length} preferredKind={params.get("review")==="plugin"?"plugin":params.get("review")==="learning"?"learning":undefined} />
       <div className="studio-overview-grid">
         <Sheet title="Confirmed learnings" testId="assistant-confirmed-learning-summary" bare studio>
           <details ref={confirmedDetail} className="assistant-confirmed-detail">

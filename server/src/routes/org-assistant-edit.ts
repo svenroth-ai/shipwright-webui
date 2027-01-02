@@ -1,3 +1,5 @@
+import { assistantSchedules } from "../core/assistant-schedules.js";
+import { setupSuggestions } from "../core/setup-suggestions.js";
 /*
  * routes/org-assistant-edit.ts — the assistant page's Edit dialogs and its
  * direct stage switch (assistant-sessions WU 9B, AS-14).
@@ -59,6 +61,7 @@ import { bodyLimit } from "hono/body-limit";
 import { every } from "hono/combine";
 
 import { leadwrightCliHttp, runLeadwrightOperatorCli, type LeadwrightCliReply } from "../core/leadwright-cli-client.js";
+import { learningFocus } from "../core/learning-focus.js";
 import { readLeadwrightState, type LeadwrightStateReadDeps } from "../core/leadwright-state-reader.js";
 import type { SkillCheckLedger } from "../core/skill-check-ledger.js";
 import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
@@ -67,7 +70,7 @@ import { requireChartLead } from "./org-chart-lead-guard.js";
 import { CONTROL_RE, REASON_SLUG, SKILL_NAME_RE } from "./org-assistant-wizard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 
-export const EDIT_GROUPS: readonly AssistantEditGroup[] = ["focus", "skill", "approver", "reporting", "wake-output", "stage", "roots", "budget", "status"];
+export const EDIT_GROUPS: readonly AssistantEditGroup[] = ["focus", "schedules", "setup-suggestions", "skill", "approver", "reporting", "wake-output", "stage", "roots", "budget", "status"];
 const STAGES = ["watches", "proposes", "acts"] as const;
 const STATUSES = ["active", "inactive", "archived"] as const;
 /** Leadwright's fixed wake events (the state schema's enum) besides `output_approved`. */
@@ -120,10 +123,21 @@ function wakeOf(value: unknown): Record<string, unknown> | null {
 /** The dialog's change, validated, as Leadwright's fields of that group. `record` is the assistant as read now. */
 function buildChange(group: AssistantEditGroup, change: Record<string, unknown>, record: Record<string, unknown>, ledger: SkillCheckLedger): Built {
   switch (group) {
+    case "schedules": {
+      const schedules=assistantSchedules(change.schedules);
+      return Object.keys(change).length===1&&schedules?{ok:true,change:{schedules}}:bad("invalid_schedules");
+    }
+    case "setup-suggestions": {
+      const suggestions=setupSuggestions(change.setupSuggestions);
+      return Object.keys(change).length===1&&suggestions?{ok:true,change:{setupSuggestions:suggestions}}:bad("invalid_setup_suggestions");
+    }
     case "focus": {
-      const { watcherFocus } = change;
-      if (Object.keys(change).length !== 1 || !focusLine(watcherFocus)) return bad("invalid_focus");
-      return { ok: true, change: { watcherFocus } };
+      const { watcherFocus, learningFocus: rawFocus } = change;
+      if (!Object.keys(change).length || Object.keys(change).some(key=>key!=="watcherFocus"&&key!=="learningFocus") ||
+          (watcherFocus !== undefined && !focusLine(watcherFocus))) return bad("invalid_focus");
+      const structured = rawFocus === null ? null : learningFocus(rawFocus);
+      if (rawFocus !== undefined && structured === undefined) return bad("invalid_focus");
+      return { ok: true, change: { ...(watcherFocus!==undefined?{watcherFocus}:{}), ...(rawFocus!==undefined?{learningFocus:structured}:{}) } };
     }
     case "skill": {
       const skill = change.skill;
@@ -194,6 +208,7 @@ export function settingsSnapshot(record: unknown): AssistantSettingsSnapshot | n
     skill: record.skill,
     stage: stage as AssistantSettingsSnapshot["stage"],
     status: record.status as AssistantSettingsSnapshot["status"],
+    ...(assistantSchedules(record.schedules)?{schedules:assistantSchedules(record.schedules)}:{}),
     wakeSchedule: typeof wake.schedule === "string" ? wake.schedule : null,
     wakeEvent: typeof event?.type === "string" ? event.type : null,
     wakeFrom: typeof event?.from === "string" ? event.from : null,
@@ -240,7 +255,10 @@ export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteD
     const gate = requireChartLead(c, c.req.param("leadId"), { leadsRoot: deps.leadsRoot, openSync: deps.openSync });
     if (!gate.ok) return gate.response;
     const body = await readBody(c);
-    if (!body || Object.keys(body).length !== 2 || !focusLine(body.text) || !Array.isArray(body.turns) ||
+    if (!body || Object.keys(body).some(key=>!["text","turns","structured","assistantRevision"].includes(key)) ||
+        (body.structured !== undefined && body.structured !== true) ||
+        (body.structured===true && (!Number.isSafeInteger(body.assistantRevision)||Number(body.assistantRevision)<1||!(typeof body.text==="string" && body.text.length<=6400 && !/[\p{Cf}\p{Zl}\p{Zp}\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/u.test(body.text)))) ||
+        (body.structured!==true && (body.assistantRevision!==undefined || !focusLine(body.text))) || !Array.isArray(body.turns) ||
         body.turns.length > 3 || !body.turns.every(t => isObject(t) && Object.keys(t).length === 2 &&
           focusLine(t.question) && t.question.trim() && focusLine(t.answer) && t.answer.trim())) {
       return c.json({ error: "invalid_focus" }, 400);
@@ -251,15 +269,19 @@ export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteD
       const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
       const result = await run(deps.leadwrightCheckoutRoot, ["skill", "refine-focus"], {
         leadsRoot: deps.leadsRoot, requiredCommandUsage: "skill refine-focus --stdin",
-        timeoutMs: 130_000, input: { focus: { text: body.text, turns: body.turns } },
+        timeoutMs: 130_000, input: { focus: { text: body.text, turns: body.turns, ...(body.structured===true?{structured:true,assistantId:c.req.param("leadId"),assistantRevision:body.assistantRevision}:{}) } },
+        ...(body.structured===true?{requiredLearningFocusVersion:1}:{}),
       });
       if (result.kind !== "ok") return c.json({ error: "refinement_unavailable" }, 503);
       const { question, draft, costUsd } = result.reply;
-      if (!focusLine(question) || !focusLine(draft) || !!question.trim() === !!draft.trim() ||
+      const structured = learningFocus(result.reply.learningFocus);
+      if (result.reply.learningFocus!==undefined && (!structured || body.structured!==true)) return c.json({error:"invalid_suggestion"},502);
+      if (!focusLine(question) || !focusLine(draft) ||
+          (body.structured===true ? (draft!=="" || !!question.trim()===!!structured) : !!question.trim()===!!draft.trim()) ||
           typeof costUsd !== "number" || !Number.isFinite(costUsd) || costUsd < 0 || costUsd > 0.5) {
         return c.json({ error: "invalid_suggestion" }, 502);
       }
-      return c.json({ question, draft, costUsd }, 200, { "Cache-Control": "no-store" });
+      return c.json({ question, draft, costUsd, ...(structured?{learningFocus:structured}:{}) }, 200, { "Cache-Control": "no-store" });
     } finally {
       refining = false;
     }
@@ -293,7 +315,18 @@ export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteD
 
     const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
     const args = ["state", "update", id, "--group", group, "--if-match", String(rev)];
-    const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, input: { change: built.change }, ...(group === "reporting" || group === "focus" ? { requiredCommandUsage: `state update <id> --group ${group} --if-match <rev> --stdin` } : {}) });
+    const schedules = group === "schedules" ? assistantSchedules(built.change.schedules) : undefined;
+    const requiresWeekday = schedules && [...schedules.observation, ...schedules.work].some(row => row.weekday !== undefined);
+    const outcome = await run(deps.leadwrightCheckoutRoot, args, {
+      leadsRoot: deps.leadsRoot, input: { change: built.change },
+      ...(group === "focus" && Object.hasOwn(built.change,"learningFocus") ? {requiredLearningFocusVersion:1} : {}),
+      ...(group === "schedules" ? {requiredAssistantSchedulesVersion:1} : {}),
+      ...(requiresWeekday ? {requiredAssistantScheduleWeekdayVersion:1} : {}),
+      ...(group === "setup-suggestions" ? {requiredCreatorSuggestionsVersion:1} : {}),
+      ...(group === "reporting" || group === "focus" ? {requiredCommandUsage: `state update <id> --group ${group} --if-match <rev> --stdin`} : {}),
+    });
+    if (group === "schedules" && outcome.kind === "transport_failed" && outcome.code === "command_unsupported") return c.json({error:"schedules_update_required"},503);
+    if (group === "setup-suggestions" && outcome.kind === "transport_failed" && outcome.code === "command_unsupported") return c.json({error:"suggestions_update_required"},503);
     if (group === "focus" && outcome.kind === "transport_failed" && outcome.code === "command_unsupported") {
       return c.json({ error: "focus_update_required" }, 503);
     }

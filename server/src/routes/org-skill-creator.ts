@@ -10,6 +10,7 @@ import { bodyLimit } from "hono/body-limit";
 import { every } from "hono/combine";
 import { answerCliOutcome } from "../core/leadwright-cli-answer.js";
 import { creatorSummary } from "../core/creator-conversation-contract.js";
+import { creatorPreparePhase, type PreparePhase } from "../core/creator-prepare-progress.js";
 import { runLeadwrightOperatorCli } from "../core/leadwright-cli-client.js";
 import { hostAllowlist } from "../external/org/_helpers.js";
 import type { SkillWriteRouteDeps } from "./org-skill-write.js";
@@ -24,15 +25,15 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
   const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
 
   const args = ["skill", "creator"];
-  const invoke = (creator: object, requireWorkspace = false, timeoutMs = 60_000, draftId?: string, maintenance = false) =>
+  const invoke = (creator: { action: string }, requireWorkspace = false, timeoutMs = 60_000, draftId?: string, maintenance = false, onStderrLine?: (line: string) => void) =>
     run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, requiredCommandUsage: "skill creator --stdin",
-      ...(requireWorkspace ? { requiredCreatorWorkspaceVersion: 1 } : {}), ...(draftId ? {requiredCreatorDraftsVersion:1} : {}), ...(maintenance ? {requiredCreatorMaintenanceVersion:1} : {}), timeoutMs, input: { creator:{...creator,...(draftId ? {draftId} : {})} } });
+      ...(requireWorkspace ? { requiredCreatorWorkspaceVersion: 1 } : {}), ...(creator.action === "saveAndActivate" ? { requiredCreatorPrepareVersion: 1 } : {}), ...(draftId ? {requiredCreatorDraftsVersion:1} : {}), ...(maintenance ? {requiredCreatorMaintenanceVersion:1} : {}), timeoutMs, onStderrLine, input: { creator:{...creator,...(draftId ? {draftId} : {})} } });
   type Draft = CreatorState & { ready: boolean; workspace?: NonNullable<ReturnType<typeof creatorWorkspace>> };
   const projected = (raw: unknown): Draft | null => {
     const value = view(raw, { action: "read" });
     return value && "messages" in value ? value as Draft : null;
   };
-  interface Slot { draftId?:string; busy:boolean; reviewing:boolean; sending:boolean; active?:Draft }
+  interface Slot { draftId?:string; busy:boolean; reviewing:boolean; sending:boolean; active?:Draft; preparePhase?: PreparePhase }
   const slots = new Map<string,Slot>();
   function slotFor(id?:string):Slot | undefined {
     const key = id ?? "legacy";
@@ -62,7 +63,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
       if (assistantSetup !== undefined && (assistantSetup !== true || !draftId)) return c.json({error:"invalid_creator"},400);
       const slot = slotFor(draftId);
       if (!slot) return c.json({error:"creator_busy"},429);
-      const invokeDraft = (request:object, workspace=true) => invoke(request,workspace,60_000,slot.draftId,raw.maintenance === true);
+      const invokeDraft = (request:{action:string}, workspace=true) => invoke(request,workspace,60_000,slot.draftId,raw.maintenance === true);
       const request = parse({ action: "workspace", ...selection });
       if (!request || request.action !== "workspace") return c.json({ error: "invalid_creator" }, 400);
       if (slot.busy) {
@@ -72,7 +73,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
             slot.active.source?.assistantId === request.source?.assistantId && !!slot.active.maintenance === !!request.maintenance &&
             (resume || sameSelection(slot.active, { base: request.base, source: request.source, maintenance:request.maintenance })) &&
             !upgradeRefusal(rt.deps, id))
-          return c.json({ id, draft: { ...slot.active, reviewing:slot.reviewing } }, 200, { "Cache-Control": "no-store" });
+          return c.json({ id, draft: { ...slot.active, reviewing:slot.reviewing, preparePhase:slot.preparePhase } }, 200, { "Cache-Control": "no-store" });
         return c.json({ error: "creator_busy" }, 429);
       }
       slot.busy = true;
@@ -153,7 +154,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
       const task = rt?.tasks.get(id);
       const slot = slotForTask(id);
       if (!task || !slot || !rt || upgradeRefusal(rt.deps, id) || !await chatOriginAllows(c)) return c.json({ error: "task_not_found" }, 404);
-      return c.json({ summary: creatorSummary(creatorSummaryFile(task.cwd, slot.active?.maintenance ? 256 * 1024 : 32768)) ?? null, revision: slot?.active?.revision, reviewing:slot?.reviewing ?? false }, 200, { "Cache-Control": "no-store" });
+      return c.json({ summary: creatorSummary(creatorSummaryFile(task.cwd, slot.active?.maintenance ? 256 * 1024 : 32768)) ?? null, revision: slot?.active?.revision, reviewing:slot?.reviewing ?? false, preparePhase:slot.preparePhase }, 200, { "Cache-Control": "no-store" });
     });
   }
   app.post("/api/org/skill-creator", guard, async c => {
@@ -163,7 +164,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
     if (draftId!==undefined && (typeof draftId!=="string" || !UUID.test(draftId))) return c.json({error:"invalid_creator"},400);
     const setup = creatorSetupRequest(selection,draftId);
     if (setup) {
-      const outcome = await run(deps.leadwrightCheckoutRoot,args,{leadsRoot:deps.leadsRoot,requiredCommandUsage:"skill creator --stdin",requiredCreatorDraftsVersion:1,input:{creator:setup}});
+      const outcome = await run(deps.leadwrightCheckoutRoot,args,{leadsRoot:deps.leadsRoot,requiredCommandUsage:"skill creator --stdin",requiredCreatorDraftsVersion:1,...(setup.action==="setupSave"&&Object.hasOwn(setup.setup,"suggestions")?{requiredCreatorSuggestionsVersion:1}:{}),input:{creator:setup}});
       if (setup.action==="listDrafts" && outcome.kind==="transport_failed" && outcome.code==="command_unsupported") return c.json({error:"creator_drafts_unsupported"},503);
       const response = answerCliOutcome(c,outcome,args,reply=>creatorSetupReply(reply.creator,setup),{checkId:false,privateInput:true,write:setup.action==="setupSave",tag:"org-creator-setup"});
       return response.ok ? c.json(response.value,200,{"Cache-Control":"no-store"}) : response.response;
@@ -173,8 +174,11 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
     const request = parse(selection);
     if (!request || request.action === "workspace" || request.action === "invalidate" || request.action === "turn") return c.json({ error: "invalid_creator" }, 400);
     const readOnly = ["read", "inspect", "library", "documents", "activity"].includes(request.action);
+    if (request.action === "read" && slot.reviewing && slot.active) {
+      return c.json({ ...slot.active, reviewing: true, preparePhase: slot.preparePhase }, 200, { "Cache-Control": "no-store" });
+    }
     if (!readOnly && (slot.busy || running(slot))) return c.json({ error: "creator_busy" }, 429);
-    if (!readOnly) { slot.busy = true; slot.reviewing = request.action === "import"; }
+    if (!readOnly) { slot.busy = true; slot.reviewing = request.action === "import"; slot.preparePhase = undefined; }
     try {
       const rt = creatorChatRuntime();
       const id = openId(slot);
@@ -187,7 +191,8 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
         if (rt.manager.isLive(id)) return c.json({ error: "creator_busy" }, 429);
       }
       const outcome = await invoke(request, request.action === "import" || request.action === "attach" || request.action === "maintenance-select", request.action === "import" ? 405_000 :
-        request.action === "reference" ? 150_000 : ["activate", "restore", "previous"].includes(request.action) ? 255_000 : 60_000, slot.draftId, request.action === "maintenance-select" || !!slot.active?.maintenance);
+        request.action === "reference" ? 150_000 : ["activate", "restore", "previous", "saveAndActivate"].includes(request.action) ? 255_000 : 60_000, slot.draftId, request.action === "maintenance-select" || !!slot.active?.maintenance,
+        request.action === "import" ? line => { const phase = creatorPreparePhase(line); if (phase) slot.preparePhase = phase; } : undefined);
       if (outcome.kind === "transport_failed" && outcome.code === "command_unsupported") return c.json({ error: "skill_creator_unavailable" }, 503);
       const result = answerCliOutcome(c, outcome, args, reply => view(reply.creator, request),
         { checkId: false, write: !readOnly, tag: "org-skill-creator", privateInput: true });
@@ -200,6 +205,6 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
         if (draft?.workspace && draft.workspace.id === slot.active?.workspace?.id) slot.active = draft;
       }
       return c.json(result.value, 200, { "Cache-Control": "no-store" });
-    } finally { if (!readOnly) { slot.busy = false; slot.reviewing = false; } }
+    } finally { if (!readOnly) { slot.busy = false; slot.reviewing = false; slot.preparePhase = undefined; } }
   });
 }

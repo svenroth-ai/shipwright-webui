@@ -96,6 +96,7 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       });
       await page.goto("/org/assistants/planner");
       await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
+      await page.locator("summary").filter({hasText:"Rules and sources"}).click();
       await page.locator("summary").filter({hasText:"Improve using this learning"}).click();
       await page.getByRole("button", { name: "Improve skill" }).click();
       const dialog = page.getByTestId("skill-evolution");
@@ -171,7 +172,10 @@ for (const [width, height, touch] of [[390, 844, true], [820, 1180, true], [1180
       await page.getByTestId("assistant-fold").click();
       await expect(page.getByTestId("assistant-fold-done")).toBeVisible();
       await page.reload();
+      await page.locator("summary").filter({hasText:"Rules and sources"}).click();
       await expect(page.getByRole("button", { name: "Improve skill" })).toHaveCount(0);
+      await page.getByRole("radio", { name: "Settings", exact:true }).click();
+      await page.getByRole("link", { name: "Skill details", exact: true }).click();
       await page.getByRole("button", { name: "Skill changes" }).click();
       await expect(dialog.getByText(/You can undo only the last change/)).toBeVisible();
       await dialog.getByRole("button", { name: "Undo last change" }).click();

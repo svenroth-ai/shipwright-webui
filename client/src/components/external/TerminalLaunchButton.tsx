@@ -36,6 +36,7 @@ import { Copy, Play, Terminal as TerminalIcon } from "lucide-react";
 import type { CopyCommandForms, ExternalTask } from "../../lib/externalApi";
 import { useLaunchTask } from "../../hooks/useLaunchTask";
 import { useStartSwDraft } from "../../hooks/useSwDraft";
+import { useSwPending } from "../../hooks/useSwCardActions";
 import { commandsOf, launchErrorText } from "../../lib/launchResult";
 import { handOffToTaskPage } from "./terminalLaunchHandoff";
 
@@ -90,6 +91,7 @@ export function TerminalLaunchButton({
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const swDraft = useStartSwDraft(task, setError);
+  const startedByDrag = useSwPending(task.taskId) === "start";
 
   const detectedPlatform = platform ?? detectPlatform();
   // 2026-05-05 — only `active` / `idle` have a real claude session to resume
@@ -188,7 +190,7 @@ export function TerminalLaunchButton({
           ev.stopPropagation();
           void copy();
         }}
-        disabled={launchMut.isPending || swDraft.starting}
+        disabled={launchMut.isPending || swDraft.starting || startedByDrag}
         className={
           "inline-flex items-center justify-center gap-1.5 " +
           "font-semibold text-white transition-colors " +

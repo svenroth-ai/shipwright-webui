@@ -1,0 +1,1 @@
+- Shipwright 2.0: an answer, an approval and a Resume carry the identifier of the stop that was on screen; when another question is open by then, nothing is recorded and the page says so and reads the change again.

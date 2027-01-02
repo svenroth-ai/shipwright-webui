@@ -11,6 +11,12 @@ describe("assistant creator setup drafts", () => {
     expect(restored.answers).toMatchObject({name:answers.name,stage:answers.stage,readRoots:answers.readRoots,budgetUsd:"4",skillChoice:answers.skillChoice,checkedSkill:null});
     expect(restored.sources).toEqual(sources);
   });
+  it("round-trips incomplete detailed focus fields in a resumed setup draft",()=>{
+    const learningFocus={objective:"",include:"Mobile controls",exclude:"Release policy",generalization:"Keep exceptions"};
+    const restored=restoreCreatorWizard(creatorWizardSnapshot({mode:"watcher"},{...INITIAL_STATE.answers,learningFocus},{claude:{mode:"none"},codex:{mode:"none"}},"Earlier focus"));
+    expect(restored.answers.learningFocus).toEqual(learningFocus);
+    expect(restored.focus).toBe("Earlier focus");
+  });
   it("does not trust malformed source selection or a saved check result",()=>{
     const restored=restoreCreatorWizard({wizard:{answers:{checkedSkill:"stale",stage:"invalid"},sources:{claude:{mode:"sessions",sessions:[{project:"synthetic",history:{start:{kind:"wrong"}}}]},codex:{mode:"none"}}}});
     expect(restored.answers.checkedSkill).toBeNull();

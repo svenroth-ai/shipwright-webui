@@ -1,3 +1,5 @@
+import { assistantSchedules } from "../../core/assistant-schedules.js";
+import { setupSuggestions } from "../../core/setup-suggestions.js";
 /*
  * external/org/assistant-page-view.ts — projects one assistant of
  * Leadwright's state file (read by `core/leadwright-state-reader.ts`, WU B1)
@@ -13,6 +15,7 @@
  * still open, so they belong to "Waiting for you" (WU 14D), not here.
  */
 
+import { learningFocus } from "../../core/learning-focus.js";
 import type { LeadwrightAssistant, LeadwrightState } from "../../core/leadwright-state-reader.js";
 import type { AssistantOutputView, AssistantPageView, AssistantRefView, AssistantWakeView } from "../../types/org-assistant.js";
 import { allAssistants, chartAssistants, chartParent, ORG_ROOT } from "./assistants-view.js";
@@ -85,12 +88,15 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     name: a.name,
     skill: a.skill,
     ...(a.skill === "leadwright-observer" && a.watcherFocus !== undefined && state.localObservers?.[id] !== true ? { bundledObserver: true } : {}),
+    ...(setupSuggestions(a.setupSuggestions)?{setupSuggestions:setupSuggestions(a.setupSuggestions)}:{}),
+    ...(learningFocus(a.learningFocus) ? { learningFocus: learningFocus(a.learningFocus) } : {}),
     ...(typeof a.watcherFocus === "string" ? { watcherFocus: a.watcherFocus } : {}),
     reportsTo: parent === null ? null : ref(state, parent),
     manages,
     stage,
     status: a.status === "inactive" ? "inactive" : "active",
     wake: wakeView(state, a),
+    ...(assistantSchedules(a.schedules)?{schedules:assistantSchedules(a.schedules)}:{}),
     output: a.output.name,
     approver,
     trustsApprover: approver !== null && trustFlag(a, approver.id),

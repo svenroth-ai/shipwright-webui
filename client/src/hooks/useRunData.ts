@@ -26,6 +26,8 @@ import {
 
 /** 30 s — the event log changes per completed run, not live. */
 export const RUN_DATA_POLL_MS = 30_000;
+/** Until the first status read of a 2.0 project has ended. */
+const SW_PENDING_POLL_MS = 2_000;
 
 const runsKey = (projectId: string | null | undefined) =>
   ["run-data", "runs", projectId ?? "__none__"] as const;
@@ -50,7 +52,8 @@ export function projectRunsQueryOptions(projectId: string | null | undefined) {
     queryKey: runsKey(projectId),
     queryFn: () => getProjectRuns(projectId!),
     enabled: Boolean(projectId),
-    refetchInterval: RUN_DATA_POLL_MS as number | false,
+    refetchInterval: (query: { state: { data?: RunsResponse } }): number | false =>
+      query.state.data?.swPending ? SW_PENDING_POLL_MS : RUN_DATA_POLL_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     staleTime: 5_000,

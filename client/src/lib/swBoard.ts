@@ -2,7 +2,8 @@
  * swBoard.ts — the board's side of Shipwright 2.0 projects. The server answers
  * their changes as read-only cards (`?changes=only`, mirror of
  * `server/src/core/sw-board.ts`): no session stands behind them, so they offer
- * no menu, no launch and no drag, and their task page only shows.
+ * no launch and their task page only shows. A change card has a menu (Open,
+ * Resume, Stop run) and can be dragged; where it lands is the core's status.
  */
 import { EXTERNAL_API, httpJson, type ExternalTask } from "./externalApi";
 
@@ -13,19 +14,39 @@ export function opensTaskPage(task: ExternalTask): boolean {
   return !isReadOnlyTask(task) || !task.taskId.includes("::");
 }
 
+/** The card of one change: it has a menu and can be dragged. */
+export function isSwChangeCard(task: ExternalTask): boolean {
+  return isReadOnlyTask(task) && opensTaskPage(task);
+}
+
 /** The task id alone says it: known before the task has loaded. */
 export function isSwTaskId(taskId: string | null | undefined): boolean {
   return Boolean(taskId?.startsWith("sw:"));
 }
 
-/** The server says the change can be continued (`swResume`, its task page only). */
+/** The server says the change can be continued (`swResume`, its card and task page). */
 export function swResumable(task: ExternalTask): boolean {
   return (task as ExternalTask & { swResume?: boolean }).swResume === true;
 }
 
-/** A run works on the change, so "Stop run" is offered (`swStop`, its task page only). */
+/** The stop this card or page was drawn from (`swStopId`), which its "Resume" sends back. */
+export function swStopId(task: ExternalTask): string | undefined {
+  return (task as ExternalTask & { swStopId?: string }).swStopId;
+}
+
+/** A run works on the change, so "Stop run" is offered (`swStop`, its card and task page). */
 export function swStoppable(task: ExternalTask): boolean {
   return (task as ExternalTask & { swStop?: boolean }).swStop === true;
+}
+
+/** "Stop run" was asked and the change does not show the stop yet (server `external/sw-task/routes.ts`). */
+export function swStopping(task: ExternalTask): boolean {
+  return (task as ExternalTask & { swStopping?: boolean }).swStopping === true;
+}
+
+/** Why `sw` could not read this change, if it could not. */
+export function swUnavailable(task: ExternalTask): string | undefined {
+  return (task as ExternalTask & { swUnavailable?: string }).swUnavailable;
 }
 
 export function isReadOnlyTask(task: ExternalTask): boolean {
@@ -68,3 +89,7 @@ export function swFetchFailedCard(projectId: string, reason: string): ExternalTa
     readOnlyNote: title,
   } as ExternalTask;
 }
+
+/** "Read again" was asked and `sw` is still reading; or why that read failed. */
+export const swReading = (task: ExternalTask): boolean => Boolean((task as { swReading?: boolean }).swReading);
+export const swReadError = (task: ExternalTask): string | undefined => (task as { swReadError?: string }).swReadError;

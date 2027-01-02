@@ -265,7 +265,7 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByTestId("assistant-wizard-check-result")).toBeVisible();
       expect(calls).toEqual(["attach", "chat", "chat", "chat", "import", "chat", "import", "save"]);
     });
-    test("starts with confirmed learnings, saves separately, then explicitly activates on the same assistant", async ({ page }, info) => {
+    test("starts with confirmed learnings and explicitly activates the reviewed version on the same assistant", async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       const plan = { name: "weekly-brief", intent: "Turn project decisions into a weekly brief.",
         capabilities: ["Put the decision before the action list", "Show the owner of each agreed action"], scenarios: ["When a decision has no owner, indicate that it is unassigned."],
@@ -320,32 +320,41 @@ for (const [width, height, touch] of sizes) {
         ], unfolded: 0, listHash: "0".repeat(64), remind: false,
       } }));
       const improving = width === 390 || width === 1440;
+      const combined = improving; // new capability on phone and desktop; legacy compatibility on tablets
+      let reviewing = false;
+      let finishReview!: () => void;
+      const reviewGate = new Promise<void>(resolve => { finishReview = resolve; });
       const previous = "# Studio\n\n## Capabilities\n\n- Put the decision before the action list\n- List all proposed actions\n\n## Instructions\nWrite a report.";
       let step = 0, turn = 0;
       const submitted: unknown[] = [];
       const workspace = { id:"01234567-2222-4333-8444-555555555555",directory:"C:/Synthetic/learning-authoring",draft:"draft.json" };
       const messages = [{ role: "user", text: "Draft a weekly brief." }, { role: "assistant", text: "The draft is ready for review." }];
       const draft = () => step === 0 ? { revision:0,messages:[],ready:false,costUsd:null } : {
-        revision:Math.min(step,3),messages:[],workspace,source,...(improving ? {base:"studio",before:previous,preview:plan.instructions} : {}),
+        revision:Math.min(step,3),messages:[],workspace,source,...(combined?{creatorPrepareVersion:1}:{}),...(improving ? {base:"studio",before:previous,preview:plan.instructions} : {}),
         summary:{intent:plan.intent,capabilities:plan.capabilities,openQuestions:[]},...(step>=2 ? {plan:{...plan,steps:checks}, steps:checks, audit:"Only use confirmed decisions.", coverage:[{lines:[1],capability:1,treatment:plan.instructions,unresolved:false,incorporated:true}]} : {}),
         ready:step===2,costUsd:null,...(step>=3 ? {folder:"C:/Skills/weekly-brief"} : {}),
       };
       await creatorSocket(page, () => messages.slice(0, turn * 2), message => { submitted.push({ action:"chat",message }); turn++; });
       await page.route("**/api/org/skill-creator/chat", route => { if (!step) step=1;return route.fulfill({json:{id:"creator-test",draft:draft()}}); });
-      await page.route("**/api/org/skill-creator/chat/*/summary", route=>route.fulfill({json:{summary:turn?{intent:plan.intent,capabilities:plan.capabilities,openQuestions:[]}:null,revision:Math.min(step,3)}}));
+      await page.route("**/api/org/skill-creator/chat/*/summary", route=>route.fulfill({json:{summary:turn?{intent:plan.intent,capabilities:plan.capabilities,openQuestions:[]}:null,revision:Math.min(step,3),reviewing,...(reviewing?{preparePhase:"auditing"}:{})}}));
       await page.route("**/api/org/skill-creator", async route => {
         const request = route.request().postDataJSON();
         if (request.action === "listDrafts") return route.fulfill({ json: { drafts: [] } });
         if (request.action === "inspect") return route.fulfill({json:{problems:[]}});
+        if (request.action === "import" && combined) {
+          reviewing = true;
+          await reviewGate;
+          reviewing = false;
+        }
         if (request.action !== "read") { submitted.push(request); step++; }
-        if (request.action === "activate") {
+        if (request.action === "activate" || request.action === "saveAndActivate") {
           const updated = JSON.parse(readFileSync(file,"utf8"));
           updated.assistants.planner.skill = plan.name;
           updated.assistants.planner.rev++;
           writeFileSync(file,JSON.stringify(updated));
           activated = true;
         }
-        await route.fulfill({json:{...draft(),...(request.action === "activate" ? {archivedLines:[1]} : {})}});
+        await route.fulfill({json:{...draft(),...((request.action === "activate" || request.action === "saveAndActivate") ? {archivedLines:[1]} : {})}});
       });
       await page.goto("/org/assistants/planner");
       await page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}).click();
@@ -402,7 +411,33 @@ for (const [width, height, touch] of sizes) {
       };
       await showOverview();
       await page.getByRole("button",{name:"Prepare skill",exact:true}).click();
-      const save = page.getByRole("button", { name: "Save skill", exact: true });
+      if (combined) {
+        try {
+          const progress=page.getByTestId("creator-prepare-status");
+          await expect(progress.getByRole("heading",{name:"Reviewing instructions",exact:true})).toBeVisible({timeout:12000});
+          await expect(progress.locator('[data-state="active"]')).toContainText("Review instructions");
+          await expect(progress.locator('[data-state="completed"]')).toHaveCount(2);
+          await expect(progress.locator('[data-state="pending"]')).toHaveCount(1);
+          const titleSize=await progress.getByRole("heading").evaluate(node=>parseFloat(getComputedStyle(node).fontSize));
+          expect(titleSize).toBeGreaterThanOrEqual(18);
+          await page.emulateMedia({reducedMotion:"no-preference"});
+          expect(await progress.locator(".creator-prepare-spinner").first().evaluate(node=>getComputedStyle(node).animationName)).not.toBe("none");
+          await page.emulateMedia({reducedMotion:"reduce"});
+          expect(await progress.locator(".creator-prepare-spinner").first().evaluate(node=>getComputedStyle(node).animationName)).toBe("none");
+          await expect(page.getByRole("button",{name:"Save and use skill",exact:true})).toHaveCount(0);
+          await page.screenshot({path:info.outputPath("preparing-skill.png"),animations:"disabled"});
+          if(width<1024){
+            await page.getByTestId("creator-overview-sheet").getByRole("button",{name:"Close"}).click();
+            const bar=page.getByRole("button",{name:/Skill overview Reviewing instructions/});
+            await expect(bar).toBeVisible();
+            await expect(bar.locator(".creator-prepare-spinner")).toBeVisible();
+            await page.screenshot({path:info.outputPath("preparing-skill-closed.png"),animations:"disabled"});
+            await bar.click();
+            await expect(progress).toBeVisible();
+          }
+        } finally { finishReview(); }
+      }
+      const save = page.getByRole("button", { name: combined ? "Save and use skill" : "Save skill", exact: true });
       await expect(save).toBeVisible();
       await save.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath("audited-skill.png"), animations: "disabled" });
@@ -432,14 +467,14 @@ for (const [width, height, touch] of sizes) {
       await chat.getByRole("button", { name: "Continue previous conversation" }).click();
       await showOverview();
       await save.click();
-      await page.getByRole("button", { name: "Use skill" }).click();
+      if (!combined) await page.getByRole("button", { name: "Use skill" }).click();
       const confirm = page.getByTestId("learning-skill-confirm");
       await expect(confirm).toBeVisible();
       await page.screenshot({ path: info.outputPath("confirm-skill.png"), animations: "disabled" });
       await confirm.getByRole("button", { name: "Cancel" }).click();
-      expect(submitted).toEqual([{ action: "chat", message: "Draft a weekly brief." }, { action: "import", revision: 1, workspaceId: workspace.id }, { action: "save", revision: 2 }]);
-      await page.getByRole("button", { name: "Use skill" }).click();
-      await confirm.getByRole("button", { name: "Use skill" }).click();
+      expect(submitted).toEqual([{ action: "chat", message: "Draft a weekly brief." }, { action: "import", revision: 1, workspaceId: workspace.id }, ...(!combined ? [{ action: "save", revision: 2 }] : [])]);
+      await page.getByRole("button", { name: combined ? "Save and use skill" : "Use skill" }).click();
+      await confirm.getByRole("button", { name: combined ? "Save and use skill" : "Use skill" }).click();
       await expect(chat).toHaveCount(0);
       await expect(page.getByText("New skill in use for the next session.")).toBeVisible();
       await page.getByRole("radio", { name: "Overview", exact: true }).click();
@@ -448,7 +483,7 @@ for (const [width, height, touch] of sizes) {
       await expect(page.getByTestId("assistant-skill-overview").getByText(plan.intent,{exact:true})).toBeVisible();
       await page.getByRole("radio", { name:/^Learning(?: \(\d+ new\))?$/ }).click();
       await expect(learningSection.getByRole("button",{name:"Resume skill conversation"})).toHaveCount(0);
-      expect(submitted.at(-1)).toEqual({ action: "activate", revision: 3, assistantRevision: 1 });
+      expect(submitted.at(-1)).toEqual({ action: combined ? "saveAndActivate" : "activate", revision: combined ? 2 : 3, assistantRevision: 1 });
       await expect.poll(() => reconciliations).toBeGreaterThan(0);
       await expect(page.getByText("Checking confirmed learnings…")).toHaveCount(0);
       await expect(page.getByText("Some confirmed learnings could not be recovered.")).toHaveCount(0);

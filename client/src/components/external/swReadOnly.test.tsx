@@ -78,10 +78,11 @@ describe("read-only change card", () => {
 
 describe("card of a 2.0 change", () => {
   // @covers FR-01.66
-  it("leads to the task page from the board, the list and the phone list, still without a menu or button", () => {
+  it("leads to the task page from the board, the list and the phone list; its one button is the card menu", () => {
     wrap(<TaskCard task={card} />);
     expect(screen.getByTestId(`task-card-link-${ID}`)).toHaveAttribute("href", `/tasks/${ID}`);
-    expect(screen.getByTestId(`task-card-${ID}`).querySelector("button")).toBeNull();
+    const buttons = screen.getByTestId(`task-card-${ID}`).querySelectorAll("button");
+    expect([...buttons].map((b) => b.getAttribute("data-testid"))).toEqual([`task-card-menu-${ID}`]);
   });
 
   // @covers FR-01.66

@@ -49,7 +49,7 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
   const newest = [...items].reverse().find((item) => item.kind !== "notice")?.id;
   const cards = data?.entries.map((entry) => (
     // A new question or proposal is a new card: nothing typed for the old one survives.
-    <SwEntry key={`${entry.taskId}:${entry.action?.type === "confirm" ? "confirm" : swRevision(entry.action)}`} entry={entry} client={client} taskId={taskId} />
+    <SwEntry key={`${entry.taskId}:${entry.action?.type === "confirm" ? `confirm:${entry.action.stopId ?? ""}` : swRevision(entry.action)}`} entry={entry} client={client} taskId={taskId} />
   ));
   if (data?.live && live) {
     const waiting = { list: data.waiting, at: data.waitingAt };
@@ -64,7 +64,7 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
         {live(
           <ChatNoDiagramsContext.Provider value={true}>
             {trimmed && <div className="chat-notice-line" data-level="info">{SW_EARLIER_MESSAGES}</div>}
-            {lines.map((item) => item.kind === "notice" && <div key={item.id} className="chat-notice-line" data-level={item.level}>{item.text}</div>)}
+            {lines.map((item) => item.kind === "notice" && <div key={item.id} className="chat-notice-line" data-level={item.level} title={(item as { title?: string }).title}>{item.text}</div>)}
             {data.working && <div className="chat-notice-line" data-level="info" data-testid="sw-chat-working">{data.working}</div>}
             {cards}
           </ChatNoDiagramsContext.Provider>,

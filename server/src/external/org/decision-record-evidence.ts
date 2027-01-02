@@ -1,3 +1,4 @@
+import { sharedPath } from "../../core/leadwright-home-paths.js";
 /*
  * external/org/decision-record-evidence.ts — resolves the two decision-record evidence pointers of a proposal
  * (iterate-2026-11-28-decision-record-evidence) against the records THIS WebUI writes:
@@ -19,7 +20,6 @@
  */
 
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
-import path from "node:path";
 
 import { realPathGuard } from "../../core/path-guard.js";
 import { parseSourceRef } from "./proposed-evidence-pointer.js";
@@ -187,7 +187,7 @@ type ReadResult = { ok: true; text: string } | { ok: false; detail: string };
 /** One fixed file under leadsRoot, read through a single no-follow handle (no check-then-use race). */
 export function readRecordFile(deps: RecordEvidenceDeps, name: string): ReadResult {
   const open = deps.openSync ?? openSync;
-  const absolute = path.join(deps.leadsRoot, name);
+  const absolute = sharedPath(deps.leadsRoot, name);
   let fd: number;
   try {
     // O_NOFOLLOW refuses a symlink at open (POSIX); O_NONBLOCK keeps a FIFO from blocking until a writer appears (the

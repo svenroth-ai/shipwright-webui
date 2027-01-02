@@ -189,19 +189,19 @@ html[data-width="compact"]:not([data-kbd-open]) .mde-dialog[data-leadwright-form
 
 .lw-form-surface .focus-advice-chat .chat-pane textarea.chat-input:focus-visible { outline: none; }
 
-.sw-sheet[data-testid="focus-advice-dialog"] .focus-advice-chat {
+.sw-sheet:is([data-testid="focus-advice-dialog"],[data-testid="learning-review-advice"]) .focus-advice-chat {
   height: min(720px, max(230px, calc(var(--app-vh, 100dvh) - 245px)));
 }
 @media (max-height: 600px) {
   .focus-advice-help { display: none; }
-  .sw-sheet[data-testid="focus-advice-dialog"] .focus-advice-chat {
+  .sw-sheet:is([data-testid="focus-advice-dialog"],[data-testid="learning-review-advice"]) .focus-advice-chat {
     height: max(230px, calc(var(--app-vh, 100dvh) - 190px));
   }
   .focus-advice-chat .chat-dock { gap: 4px; padding: 4px 10px 6px; }
   .focus-advice-chat .chat-box { gap: 4px; padding: 6px 10px; }
 }
 html[data-kbd-open] .focus-advice-help { display: none; }
-html[data-kbd-open] .sw-sheet[data-testid="focus-advice-dialog"] .focus-advice-chat {
+html[data-kbd-open] .sw-sheet:is([data-testid="focus-advice-dialog"],[data-testid="learning-review-advice"]) .focus-advice-chat {
   height: max(230px, calc(var(--app-vh, 100dvh) - 190px));
 }
 html[data-kbd-open] .focus-advice-chat .chat-dock { gap: 4px; padding: 4px 10px 6px; }

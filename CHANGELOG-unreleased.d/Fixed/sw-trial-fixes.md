@@ -1,0 +1,1 @@
+- Shipwright 2.0: the task page says that a requested stop takes effect when the running step ends; a change that cannot be read keeps its title, says why on its own line and can be read again; digests and unknown client status lines no longer show in its chat.

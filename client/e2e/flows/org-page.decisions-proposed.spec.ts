@@ -48,12 +48,9 @@ test.describe("Org page — decisions-proposed.md tile, empty", () => {
   test.afterEach(() => removeChart());
 
   // @covers FR-01.71
-  test("an absent decisions-proposed.md shows 'No decisions waiting.', never a blank modal", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
-    await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
-
-    const modal = page.getByTestId("org-decisions-proposed-modal");
-    await expect(modal).toBeVisible();
-    await expect(page.getByTestId("org-decisions-proposed-not-found")).toBeVisible();
+  test("an absent decisions-proposed.md leaves no pending proposal in Inbox", async ({ page }) => {
+    await page.goto("/inbox");
+    await expect(page.getByTestId("inbox-pending-learnings")).toHaveCount(0);
   });
 });
 
@@ -72,8 +69,8 @@ test.describe("Org page — decisions-proposed.md tile, one waiting decision", (
   test.afterEach(() => removeChart());
 
   // @covers FR-01.71
-  test("shows the parsed entry, and Countersign assigns an ADR number and moves it into decision_log.md for real", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
-    await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
+  test("shows the parsed entry, and Countersign assigns an ADR number and moves it into decision_log.md for real", async ({ page }) => {    await page.goto("/inbox");
+    await page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/}).click();
 
     const modal = page.getByTestId("org-decisions-proposed-modal");
     await expect(modal).toBeVisible();
@@ -94,6 +91,7 @@ test.describe("Org page — decisions-proposed.md tile, one waiting decision", (
     // cross-tile React Query cache invalidation this iterate adds.
     await page.getByTestId("org-decisions-proposed-close").click();
     await expect(modal).toBeHidden();
+    await page.goto("/org?tab=shared&shared=decisions");
     await page.getByTestId("org-shared-doc-view-decision_log.md").click();
     await expect(page.getByTestId("org-doc-viewer-modal")).toContainText("ADR-0001");
   });

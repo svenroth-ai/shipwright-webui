@@ -17,6 +17,7 @@ import { CommandState } from "./chat-command-state.js";
 import { UserMessages } from "./chat-user-messages.js";
 import { SessionTools } from "./chat-tool-access.js";
 import type { ChatDriver, ChatReader } from "./chat-driver.js";
+import { isSwChatId, isSwSilentStatus } from "./chat-sw.js";
 import { driverFor } from "./chat-drivers.js";
 import { ChatControls, type ControlKind } from "./chat-session-controls.js";
 import { answerQuestion, decidePermission, decidePlan } from "./chat-requests.js";
@@ -106,7 +107,8 @@ export class ChatSession extends ChatTranscript {
 
   noteUnknown(reason: string, sample: string): void {
     this.unknownLines++;
-    const notice = this.diagnosticItems < CHAT_LIMITS.diagnosticItems ? this.st.noticeFor(reason, sample) : null; // one quiet line per kind of status line (E-8)
+    const said = this.diagnosticItems < CHAT_LIMITS.diagnosticItems ? this.st.noticeFor(reason, sample) : null; // one quiet line per kind of status line (E-8)
+    const notice = isSwChatId(this.taskId) && isSwSilentStatus(reason) ? null : said;
     if (notice) {
       this.diagnosticItems++;
       this.addNotice(notice.text, notice.level);

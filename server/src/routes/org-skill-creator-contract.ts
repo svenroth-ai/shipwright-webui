@@ -85,7 +85,7 @@ export function parse(raw: unknown) {
     return { action, name: raw.name, mode: raw.mode, revision, ...(raw.approval ? { approval:raw.approval } : {}) } as const;
   }
   if ((action === "save" || action === "discard") && n === 2) return { action, revision } as const;
-  if ((action === "activate" || action === "restore") && rev(assistantRevision) && n === 3) return { action, revision, assistantRevision } as const;
+  if ((action === "activate" || action === "restore" || action === "saveAndActivate") && rev(assistantRevision) && n === 3) return { action, revision, assistantRevision } as const;
   const learning = source === undefined ? undefined : sourceOf(source);
   if (learning === null || (learning && !learning.learnings.length && !base)) return null;
   const { researchTopic, reference } = raw;
@@ -160,9 +160,11 @@ export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>
   const source = raw.source === undefined ? undefined : sourceOf(raw.source);
   if (source === null ||
       ("source" in request && request.source !== undefined && !sameSelection({ source: request.source }, { source: source ?? undefined })) ||
-      ((request.action === "activate" || request.action === "restore") && (!source || !folder)) || (request.action === "attach" && ready)) return null;
+      ((request.action === "activate" || request.action === "restore" || request.action === "saveAndActivate") && (!source || !folder)) || (request.action === "attach" && ready)) return null;
+  const reusedReview = request.action === "import" && raw.creatorPrepareVersion === 1 && ready === true;
+  const revisionMayStay = request.action === "workspace" || request.action === "attach" || reusedReview;
   if (!rev(revision) || typeof ready !== "boolean" ||
-      (request.revision !== undefined && ((request.action === "activate" || request.action === "restore") ? revision !== request.revision : request.action === "workspace" || request.action === "attach" ? revision < request.revision : revision <= request.revision)) ||
+      (request.revision !== undefined && ((request.action === "activate" || request.action === "restore") ? revision !== request.revision : revisionMayStay ? revision < request.revision : revision <= request.revision)) ||
       !Array.isArray(messages) || messages.length > 512 || !messages.every(m => record(m) && (m.role === "user" || m.role === "assistant") && text(m.text)) ||
       (base !== undefined && !text(base)) ||
       (costUsd !== null && (typeof costUsd !== "number" || !Number.isFinite(costUsd) || costUsd < 0))) return null;
@@ -203,7 +205,7 @@ export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>
   }
   const archivedLines = raw.archivedLines;
   if (archivedLines !== undefined) {
-    if (request.action !== "activate" || !source || !Array.isArray(archivedLines) || archivedLines.length > 4096 ||
+    if ((request.action !== "activate" && request.action !== "saveAndActivate") || !source || !Array.isArray(archivedLines) || archivedLines.length > 4096 ||
         new Set(archivedLines).size !== archivedLines.length ||
         archivedLines.some(line => !rev(line) || line < 1 || !source.learnings.some(ref => ref.line === line))) return null;
     const incorporated = new Set(Array.isArray(coverage) ? coverage.flatMap(row =>
@@ -229,5 +231,7 @@ export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>
       (request.action === "maintenance-select" && !maintenance?.choice)) return null;
   const remapping = raw.maintenanceArtifact === undefined ? undefined : maintenance && maintenanceArtifact(raw.maintenanceArtifact, maintenance);
   if (raw.maintenanceArtifact !== undefined && !remapping || (maintenance && ready && (!maintenance.choice || !remapping || maintenance.stale))) return null;
-  return { workspace, candidate, outcome, restartRequired, summary, pendingAction, librarySkill, steps, archivedLines, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research, ...(maintenance ? {maintenance} : {}), ...(remapping ? {maintenanceArtifact:remapping} : {}) };
+  if (raw.creatorPrepareVersion !== undefined && raw.creatorPrepareVersion !== 1) return null;
+  if (request.action === "saveAndActivate" && raw.creatorPrepareVersion !== 1) return null;
+  return { creatorPrepareVersion: raw.creatorPrepareVersion, workspace, candidate, outcome, restartRequired, summary, pendingAction, librarySkill, steps, archivedLines, dependencies: raw.dependencies, revision, messages, base, plan, ready, folder, costUsd, audit, source, batches, coverage, before, preview, reference, referenceText, research, ...(maintenance ? {maintenance} : {}), ...(remapping ? {maintenanceArtifact:remapping} : {}) };
 }

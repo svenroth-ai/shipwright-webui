@@ -9,6 +9,8 @@ import type { useCreateAssistant } from "./useAssistantWizardQueries";
 import { AssistantFormGroup } from "../../org/assistant/AssistantFormGroup";
 import { WatcherFrame } from "./WatcherFrame";
 import { WatcherSources, clientNames, clients, selectedSourceCount } from "./WatcherSources";
+import { emptyLearningFocus, validLearningFocus } from "../../../lib/learningFocus";
+import { LearningFocusFields } from "../../org/assistant/LearningFocusFields";
 import { RootsFields } from "./wizardFields";
 import { creatorWizardSnapshot,restoreCreatorWizard } from "./creatorWizardDraft";
 import type { AssistantCreatorSetup } from "../../../lib/skillCreatorApi";
@@ -54,8 +56,8 @@ export function WatcherWizard({ assistants, create, back, initialSetup, saveDraf
 
   const draftControl=saveDraft&&<div className="org-card"><button type="button" className="btn-outline" disabled={savingDraft||create.isPending||historyPending||!!scopeChange} onClick={()=>saveDraft(creatorWizardSnapshot(initialSetup,state.answers,sources,focus))}>Save setup progress</button>{draftStatus&&<p role="status">{draftStatus}</p>}</div>;
   if (step === 2) return <><PlaceStep answers={state.answers} dispatch={dispatch} assistants={assistants} taskStatus={undefined}
-    create={create} sources={sources} setSources={setSources} watcher={{
-      focus, validFocus: /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u.test(focus), back: () => setStep(1), count,
+    create={create} sources={sources} setSources={setSources} setupSuggestions={initialSetup?.suggestions} watcher={{
+      focus, validFocus: state.answers.learningFocus ? validLearningFocus(state.answers.learningFocus) : /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u.test(focus), back: () => setStep(1), count,
       learning: <>
         {clients.filter((client) => sources[client].mode !== "none").map((client) => {
           const learning = sources.modes?.[client] ?? defaultLearning;
@@ -68,9 +70,15 @@ export function WatcherWizard({ assistants, create, back, initialSetup, saveDraf
             </label>)}</div>
           </AssistantFormGroup>;
         })}
-        <label className="org-field" htmlFor="watcher-focus">Learning focus (optional)</label>
-        <input id="watcher-focus" className="org-control" maxLength={500} value={focus}
-          onChange={(event) => setFocus(event.target.value)} placeholder="For example, how I review releases" />
+        {state.answers.learningFocus ? <>
+          <LearningFocusFields value={state.answers.learningFocus} onChange={learningFocus=>dispatch({t:"set",patch:{learningFocus}})}/>
+          <button type="button" className="btn-outline btn-row-level" onClick={()=>dispatch({t:"set",patch:{learningFocus:undefined}})}>Use simple focus</button>
+        </> : <>
+          <label className="org-field" htmlFor="watcher-focus">Learning focus (optional)</label>
+          <input id="watcher-focus" className="org-control" maxLength={500} value={focus}
+            onChange={(event) => setFocus(event.target.value)} placeholder="For example, how I review releases" />
+          <button type="button" className="btn-outline btn-row-level" onClick={()=>dispatch({t:"set",patch:{learningFocus:{...emptyLearningFocus,objective:focus}}})}>Define a detailed focus</button>
+        </>}
       </>,
     }} />{draftControl}</>;
 

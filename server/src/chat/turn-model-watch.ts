@@ -6,6 +6,10 @@
  * subagent's carries `parent_tool_use_id`), and a result's model usage. The usage also lists auxiliary and subagent
  * models; the main session's entry is the one whose four token counters equal the result's own `usage`, which counts
  * the main session alone. Where no entry equals it (two models in one turn), the reported model must at least appear.
+ *
+ * A second model ends the step, unless the core that reads the outcome takes it at once (`runner-model-lines`) and in
+ * the outcome (`runner-outcome-models`): only then is a model that works also recorded if the core is killed before an
+ * outcome. No page can switch the model of a running step (chat-manager.ts); what changes it is the client itself.
  */
 import { coreModelName } from "./turn-model.js";
 
@@ -41,13 +45,45 @@ function otherInUsage(result: Line, reported: string): string | null {
   return names(busiest)[0] ?? null;
 }
 
-/** Feed it every line of one step, in order; a sentence back means the step fails with it. */
-export function modelWatch(): (item: Line) => string | null {
-  let reported: string | null = null;
-  const differs = (other: string) => `The step's client reported the model ${reported} and then ran ${other}, so the step is stopped.`;
-  const check = (name: string) => (same(name, reported as string) ? null : differs(name));
+/** What the core that reads the step's lines takes (core/sw-capabilities.ts). */
+export interface ModelCapabilities {
+  /** `models` in the outcome line. */
+  outcomeModels: boolean;
+  /** A `model` line at any time before it. */
+  modelLines: boolean;
+}
 
-  return (item) => {
+export const NO_MODEL_CAPABILITIES: ModelCapabilities = { outcomeModels: false, modelLines: false };
+
+export interface ModelWatch {
+  /** Feed it every line of one step, in order; a sentence back means the step fails with it. */
+  (item: Line): string | null;
+  /** What the core takes, once that is read. A second model seen before then has already ended the step. */
+  answer(core: ModelCapabilities): void;
+  /**
+   * The reported model first, then the others in order of first appearance; undefined: the core takes no list.
+   * With a second model and no answer yet they are named: a core that takes no list ignores the field.
+   */
+  models(): string[] | undefined;
+}
+
+/**
+ * `core` null: not read yet. `onSecond` is told the models each time a further one ran, unless the core takes no
+ * list; `line` says that the core also takes each at once.
+ */
+export function modelWatch(core: ModelCapabilities | null = NO_MODEL_CAPABILITIES, onSecond?: (models: string[], line: boolean) => void): ModelWatch {
+  let reported: string | null = null;
+  const others: string[] = [];
+  const tolerated = () => core?.outcomeModels === true && core.modelLines;
+  const check = (name: string) => {
+    if (same(name, reported as string)) return null;
+    if (!others.some((other) => same(other, name))) {
+      others.push(name);
+      if (core === null || core.outcomeModels) onSecond?.([reported as string, ...others], tolerated());
+    }
+    return tolerated() ? null : `The step's client reported the model ${reported} and then ran ${name}, so the step is stopped.`;
+  };
+  const watch = (item: Line): string | null => {
     if (item.type === "system" && item.subtype === "init") {
       const name = coreModelName(item.model);
       if (!name) return NO_MODEL;
@@ -63,8 +99,12 @@ export function modelWatch(): (item: Line) => string | null {
     }
     if (item.type === "result") {
       const other = otherInUsage(item, reported);
-      return other ? differs(other) : null;
+      return other ? check(other) : null;
     }
     return null;
   };
+  return Object.assign(watch, {
+    answer: (read: ModelCapabilities) => void (core = read),
+    models: () => (reported !== null && (core === null ? others.length > 0 : core.outcomeModels) ? [reported, ...others] : undefined),
+  });
 }

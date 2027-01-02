@@ -1,3 +1,4 @@
+import { assistantPath } from "../../core/leadwright-home-paths.js";
 /*
  * external/org/usage.ts — GET /api/external/org/leads/:leadId/usage.
  *
@@ -23,7 +24,6 @@
 
 import type { Hono } from "hono";
 import { readFileSync, lstatSync } from "node:fs";
-import path from "node:path";
 
 import { LEAD_ID_RE, LEADS_USAGE_REFRESH_INTERVAL_MS } from "./_helpers.js";
 import { realPathGuard } from "../../core/path-guard.js";
@@ -92,7 +92,7 @@ export function usageCore(deps: UsageRouteDeps, leadId: string): UsageCoreResult
     return { status: 400, body: { error: "invalid_lead_id", leadId } };
   }
 
-  const absolute = path.join(leadsRoot, leadId, "usage.json");
+  const absolute = assistantPath(leadsRoot, leadId, "usage.json");
 
   // Existence + symlink check BEFORE any read — a missing lead directory
   // (steady state pre-producer) is `measured: false`, not an error; a

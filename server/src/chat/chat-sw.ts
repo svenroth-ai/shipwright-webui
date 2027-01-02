@@ -16,7 +16,7 @@ import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { isSwProject } from "../core/sw-board.js";
 import type { SwChangeDetail, SwChangeReader } from "../core/sw-change-reader.js";
 import { sendSwMessage, swMessageKey, SwMessageUnknown } from "../core/sw-message.js";
-import { SW_TURN_SETTING } from "../core/sw-turn-grants.js";
+import { swTurnRunnerOn } from "../core/sw-turn-grants.js";
 import type { SwTurnEntry } from "../core/sw-turns.js";
 import { swWaitingMessages } from "../core/sw-waiting.js";
 import type { ChatSession } from "./chat-session.js";
@@ -32,7 +32,7 @@ type Project = Parameters<typeof isSwProject>[0] & { id: string; path?: string }
 
 /** The live chat exists for a change `sw` names a Claude session and a working copy for, while the runner is on. */
 export function swChatLive(change: SwChangeDetail | null, env: NodeJS.ProcessEnv = process.env): change is SwChangeDetail & { session_id: string; worktree: string } {
-  return env[SW_TURN_SETTING] === "1" && change?.client === "claude" && Boolean(change.session_id) && Boolean(change.worktree);
+  return swTurnRunnerOn(env) && change?.client === "claude" && Boolean(change.session_id) && Boolean(change.worktree);
 }
 
 /** What the chat engine knows a change as: its author's session in its working copy. Not a stored task. */
@@ -135,7 +135,11 @@ export function pasteRootOf<T extends { taskId?: string }>(getProjectById: (id: 
   return (task) => (task.taskId ? swDataRoot(task.taskId, getProjectById) : undefined) ?? others(task);
 }
 
-export const SW_STOP_RUN = 'This step runs on its own. Use "Stop run" at the top of the page to stop it.';
+/** Status kinds a 2.0 step's chat does not mention, by name; any other unknown one is warned about as in 1.0. */
+const SW_SILENT_SYSTEM_SUBTYPES = ["permission_denied"]; // the denial also arrives as the tool's failed result
+export const isSwSilentStatus = (reason: string): boolean => SW_SILENT_SYSTEM_SUBTYPES.some((s) => reason === `unknown system subtype ${s}`);
+
+export const SW_STOP_RUN = 'This step runs on its own. Use "Stop run after this step" at the top of the page to stop it.';
 
 /** `handleSwSend` as the manager answers a frame: the refusal, or null. */
 export const swSendRefusal = (...args: Parameters<typeof handleSwSend>): Promise<ChatRefusal | null> =>

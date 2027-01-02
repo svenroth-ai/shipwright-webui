@@ -91,7 +91,7 @@ export function DecisionLineEditor({
         className={learning ? "org-control learning-words" : "org-control"}
       />
       <p id={hintId} className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
-        Write in your own words. Save draft keeps your edits until you reload or close this tab. Save and approve logs your wording.
+        Write in your own words. Save draft keeps your edits until you reload or close this tab. {learning&&compactLearning?"Save and accept":"Save and approve"} logs your wording.
       </p>
       {reserved && <p role="alert" className="org-meta">Enter the learning in your own words. The scope is shown separately.</p>}
       {learning && selectedLabel && leadId && (
@@ -106,14 +106,14 @@ export function DecisionLineEditor({
           <small>Choose a skill for transferable guidance, a context for product-specific guidance, or the shared profile for all assistants.</small>
         </label>
       )}
-      {learning && (!profileReview || !selectedLabel) && (
+      {learning && (!(profileReview||compactLearning) || !selectedLabel) && (
         <div className="flex flex-col gap-0.5">
           {!compactLearning && <span className="org-meta">Learning scope and priority</span>}
           <LearningLabelView compactMeta={compactLearning} line={validLearning ? value : original} testId={`org-decisions-proposed-edit-learning-${rowKey}`} showRule={false} />
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={!canSave} className="btn-primary" onClick={onApprove}>Save and approve</button>
+        <button type="button" disabled={!canSave} className="btn-primary" onClick={onApprove}>{learning&&compactLearning?"Save and accept":"Save and approve"}</button>
         <button type="button" disabled={!canSave} className="btn-outline btn-row-level" onClick={onSave}>Save draft</button>
         <button type="button" disabled={disabled} className="btn-outline btn-row-level" onClick={onCancel}>Cancel</button>
         <button type="button" disabled={disabled || value === original} onClick={() => onChange(original)} className="btn-outline btn-row-level" data-testid={`org-decisions-proposed-edit-reset-${rowKey}`}>

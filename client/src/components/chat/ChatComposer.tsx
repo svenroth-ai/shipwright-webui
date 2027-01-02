@@ -24,6 +24,9 @@ import { useSlashSuggest } from "./useSlashSuggest";
 
 
 export const START_CANCEL_AFTER_MS = 10_000;
+/** A 2.0 step is not stopped here (the server answers with how): unlike the header's "Stop run after this step". */
+export const SW_COMPOSER_STOP = "How to stop this step";
+export const SW_COMPOSER_STOP_HINT = 'This does not stop the step. Use "Stop run after this step" at the top of the page.';
 
 
 interface Props {
@@ -125,8 +128,8 @@ export function ChatComposer({ draft, unattended, creator = false, conversation,
                 className="chat-stop"
                 onClick={starting ? onCancelStart : onStop}
                 disabled={starting && !canCancelStart}
-                aria-label={starting ? (canCancelStart ? "Cancel start" : "Starting") : "Stop"}
-                title={starting ? "Ending a start discards the conversation held by the server" : "Stop"}
+                aria-label={starting ? (canCancelStart ? "Cancel start" : "Starting") : unattended ? SW_COMPOSER_STOP : "Stop"}
+                title={starting ? "Ending a start discards the conversation held by the server" : unattended ? SW_COMPOSER_STOP_HINT : "Stop"}
                 data-testid="chat-stop"
               >
                 {starting && canCancelStart ? <span className="chat-stop-text">Cancel start</span> : <Square size={14} aria-hidden="true" />}

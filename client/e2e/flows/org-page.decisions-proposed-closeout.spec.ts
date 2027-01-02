@@ -39,11 +39,13 @@ test.describe("Org page - proposals window, changed row", () => {
       "utf8",
     );
     writeFileSync(path.join(LEADS_ROOT, LEAD_ID, "charter.md"), "Handles acme onboarding.\n", "utf8");
-    writeFileSync(PROPOSED_PATH, entry(TS_A, "key-a", "Line of A.") + entry(TS_B, "key-b", "Original line of B."), "utf8");    await page.goto("/org?tab=shared&shared=decisions");
-    await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
+    writeFileSync(PROPOSED_PATH, entry(TS_A, "key-a", "Line of A.") + entry(TS_B, "key-b", "Original line of B."), "utf8");    await page.goto("/inbox");
+    await page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/}).click();
     const rowA = `${TS_A}|${LEAD_ID}|0`;
     const rowB = `${TS_B}|${LEAD_ID}|0`;
+    await page.getByRole("button", {name:"Next proposal"}).click();
     await expect(page.getByTestId(`org-decisions-proposed-entry-${rowB}`)).toBeVisible();
+    await page.getByRole("button", {name:"Previous proposal"}).click();
 
     // The lead rewrites B while the operator rejects A; the refetch after A's reject brings B's new content.
     writeFileSync(PROPOSED_PATH, entry(TS_A, "key-a", "Line of A.") + entry(TS_B, "key-b", "Line of B, rewritten by the lead."), "utf8");
@@ -57,7 +59,7 @@ test.describe("Org page - proposals window, changed row", () => {
     await page.getByTestId(`org-decisions-proposed-changed-ack-${rowB}`).click();
     await expect(page.getByTestId(`org-decisions-proposed-changed-${rowB}`)).toHaveCount(0);
     await page.getByTestId(`org-decisions-proposed-countersign-${rowB}`).click();
-    await expect(page.getByTestId(`org-decisions-proposed-result-${rowB}`)).toContainText("Countersigned as ADR-0001");
+    await expect(page.getByTestId(`org-decisions-proposed-result-${rowB}`)).toContainText("Countersigned as Decision D3F9A1C0E");
     const log = readFileSync(LOGGED_PATH, "utf8");
     expect(log).toContain("Line of B, rewritten by the lead.");
     expect(log).not.toContain("Original line of B.");

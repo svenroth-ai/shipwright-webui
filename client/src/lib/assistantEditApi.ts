@@ -1,3 +1,4 @@
+import type { AssistantSchedules } from "./assistantSchedules";
 /*
  * assistantEditApi.ts — the assistant page's Edit dialogs (assistant-sessions
  * WU 9B, AS-14) over `POST /api/org/leads/:id/settings/:group`. Every save
@@ -9,13 +10,14 @@
  * `server/src/types/org-assistant-edit-schema-sync.test.ts`.
  */
 
+import type { LearningFocus } from "./learningFocus";
 import { ApiError, decodeApiError } from "./externalApi";
 import { ORG_API } from "./orgApi";
 import { cliErrorText, type AssistantPageView } from "./assistantApi";
 import { NetworkError } from "./assistantWizardApi";
 
 /** One edit dialog: Leadwright's `state update --group` groups. */
-export type AssistantEditGroup = "focus" | "skill" | "approver" | "reporting" | "wake-output" | "stage" | "roots" | "budget" | "status";
+export type AssistantEditGroup = "focus" | "schedules" | "setup-suggestions" | "skill" | "approver" | "reporting" | "wake-output" | "stage" | "roots" | "budget" | "status";
 
 /** What a saved edit did: the record's new revision, and whether anything changed. */
 export interface AssistantSettingsSavedView {
@@ -35,6 +37,7 @@ export interface AssistantSettingsSnapshot {
   skill: string;
   stage: "watches" | "proposes" | "acts";
   status: "active" | "inactive" | "archived";
+  schedules?: AssistantSchedules;
   wakeSchedule: string | null;
   wakeEvent: string | null;
   wakeFrom: string | null;
@@ -55,6 +58,7 @@ export function snapshotFromView(view: AssistantPageView): AssistantSettingsSnap
     skill: view.skill,
     stage: view.stage,
     status: view.status,
+    ...(view.schedules?{schedules:view.schedules}:{}),
     wakeSchedule: view.wake.schedule,
     wakeEvent: view.wake.event,
     wakeFrom: view.wake.from?.id ?? null,
@@ -107,6 +111,10 @@ export function editErrorText(err: unknown): string {
   if (p.outcomeUnknown === true) return "Leadwright did not answer clearly, so it is not known whether this was saved. The page reads it again; check it before trying again.";
   if (err.status === 412) return "Someone else changed this assistant while the dialog was open. Nothing was saved.";
   switch (err.code) {
+    case "schedules_update_required":
+      return "Update Leadwright to save separate schedules. Nothing was saved.";
+    case "suggestions_update_required":
+      return "Update Leadwright to save setup reminders. Nothing was saved.";
     case "focus_update_required":
       return "Update Leadwright to save learning focus changes. Nothing was saved.";
     case "skill_not_checked":
@@ -128,11 +136,11 @@ export function editErrorText(err: unknown): string {
   }
 }
 
-export async function refineFocus(id: string, text: string, turns: { question: string; answer: string }[]) {
+export async function refineFocus(id: string, text: string, turns: { question: string; answer: string }[], assistantRevision?: number) {
   const response = await fetch(`${ORG_API}/leads/${encodeURIComponent(id)}/refine-focus`, {
     method: "POST", cache: "no-store", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text, turns }),
+    body: JSON.stringify({ text, turns, ...(assistantRevision!==undefined?{structured:true,assistantRevision}:{}) }),
   });
   if (!response.ok) throw await decodeApiError(response);
-  return await response.json() as { question: string; draft: string; costUsd: number };
+  return await response.json() as { question: string; draft: string; costUsd: number; learningFocus?: LearningFocus };
 }

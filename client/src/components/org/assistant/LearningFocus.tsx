@@ -5,22 +5,30 @@ import { editErrorText, isConflict, refineFocus } from "../../../lib/assistantEd
 import { EditDialogFrame, SaveButtons, useSaveSettings } from "./AssistantEditDialog";
 import { ProfileRowContent } from "./assistantBits";
 import { beginFocusAdvice, FocusAdvice } from "./FocusAdvice";
+import { StructuredFocusEditor } from "./StructuredFocusEditor";
 import { ScanEye } from "lucide-react";
 
 export function LearningFocus({ view }: { view: AssistantPageView }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="assistant-focus">
-      <button type="button" className="assistant-summary-row" aria-label="Edit learning focus" data-testid="edit-focus" onClick={() => setOpen(true)}><ProfileRowContent icon={ScanEye} title="Learning focus" description={view.watcherFocus || "No priority set"} /></button>
+      <button type="button" className="assistant-summary-row" aria-label="Edit learning focus" data-testid="edit-focus" onClick={() => setOpen(true)}><ProfileRowContent icon={ScanEye} title="Learning focus" description={view.learningFocus?.objective || view.watcherFocus || "No priority set"} /></button>
       {open && <FocusEditor view={view} close={() => setOpen(false)} />}
     </div>
   );
 }
 
 function FocusEditor({ view, close }: { view: AssistantPageView; close: () => void }) {
+  const [detailed,setDetailed] = useState(!!view.learningFocus);
+  const [initial,setInitial] = useState(view.watcherFocus ?? "");
+  if (detailed) return <StructuredFocusEditor view={view} initial={initial} close={close} onSimple={view.learningFocus?undefined:()=>setDetailed(false)}/>;
+  return <SimpleFocusEditor view={view} initial={initial} close={close} onDetailed={text=>{setInitial(text);setDetailed(true);}}/>;
+}
+
+function SimpleFocusEditor({ view, initial, close, onDetailed }: { view: AssistantPageView; initial:string; close: () => void; onDetailed:(text:string)=>void }) {
   const [base] = useState(view);
   const original = base.watcherFocus ?? "";
-  const [text, setText] = useState(original);
+  const [text, setText] = useState(initial);
   const [turns, setTurns] = useState<{ question: string; answer: string }[]>([]);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -67,6 +75,7 @@ function FocusEditor({ view, close }: { view: AssistantPageView; close: () => vo
       footer={<SaveButtons onCancel={cancel} pending={save.isPending} onSave={accept}
         disabled={locked || invalid || value.trim() === original} label={draft === null ? "Save focus" : "Accept and save"} />}>
       <p>What patterns should this assistant learn from? This priority leaves its job and permissions unchanged.</p>
+      <button type="button" className="btn-outline btn-row-level self-start" disabled={locked} onClick={()=>onDetailed(value)}>Define a detailed focus</button>
       <div className="[overflow-wrap:anywhere]"><strong>Saved focus</strong><p>{original || "No priority set"}</p></div>
       {draft !== null && text !== original && <p className="[overflow-wrap:anywhere]">Your version: {text}</p>}
       <label htmlFor="focus-line">{draft === null ? "New focus" : "Suggested focus (editable)"}</label>

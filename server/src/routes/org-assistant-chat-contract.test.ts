@@ -57,6 +57,19 @@ describe("assistant conversation contract",()=>{
   expect(parseBrowserRequest({action:"contextSave",...context,learnings:[]})).toBeNull();
   expect(parseBrowserRequest({action:"contextSave",...context})).toMatchObject({contextId});
  });
+ it("retains owned documents and empty membership without conflating omission and clearing",()=>{
+  const documents=[{name:"Grüsse.md",text:"# Product"},{name:"Reference 2.md",text:"Example"}];
+  const request={action:"contextSave" as const,...context,assistantIds:[],documents};
+  expect(parseBrowserRequest(request)).toEqual(request);
+  expect(viewReply({context:{...context,assistantIds:[],documents}},request)).toEqual({context:{...context,assistantIds:[],documents}});
+  expect(viewReply({contexts:[{...context,documents}],conversations:[],contextDocumentsVersion:1},{action:"list"})).toMatchObject({contextDocumentsVersion:1,contexts:[{documents}]});
+  expect(parseBrowserRequest({...request,documents:[]})).toMatchObject({documents:[]});
+  const {documents:_omitted,...membershipOnly}=request;
+  expect(parseBrowserRequest(membershipOnly)).not.toHaveProperty("documents");
+  for(const invalid of [[{name:"CON.md",text:""}],[{name:"context.md",text:""}],[{name:"../voice.md",text:""}],[{name:" voice.md",text:""}],[{name:"Grüsse.md",text:""},{name:"GRÜSSE.MD",text:""}],[{name:"valid.md",text:"ä".repeat(8001)}]]){
+    expect(parseBrowserRequest({...request,documents:invalid})).toBeNull();
+  }
+ });
  it("requires exact verified snapshot identity and drops any host path",()=>{
   const requested={action:"preview" as const,conversationId:id,outputId:"out-synthetic"};
   const answer={outputId:"out-synthetic",name:"Synthetic",format:"markdown",text:"# Approved",sha256:"b".repeat(64),path:"private/path"};

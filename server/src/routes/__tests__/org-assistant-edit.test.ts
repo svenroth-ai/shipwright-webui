@@ -72,6 +72,25 @@ const saved = (id: string, rev: number, changed = true) => ({
 
 describe("POST /api/org/leads/:id/settings/:group — `leadwright state update --group --if-match`", () => {
   // @covers FR-01.71
+  it("requires the weekday capability without blocking the earlier date calendar", async () => {
+    const contract = contractReply();
+    const original = {...contract,stdout:{...contract.stdout,assistantSchedulesVersion:1}};
+    const current = {...contract,stdout:{...contract.stdout,assistantSchedulesVersion:1,assistantScheduleWeekdayVersion:1}};
+    const { runOperatorCli, calls } = scripted([original,original,saved("planner",4),current,saved("planner",4)]);
+    const route = app({ runOperatorCli });
+    const url = "/api/org/leads/planner/settings/schedules";
+    const base = {frequency:"monthly",timezone:"UTC",times:["09:00"]};
+    const body = (match:Record<string,number>) => ({rev:3,change:{schedules:{observation:[{...base,...match}],work:[]}}});
+    const denied = await route.request(url,post(body({weekday:1,occurrence:1})));
+    expect(denied.status).toBe(503);
+    expect(await denied.json()).toEqual({error:"schedules_update_required"});
+    expect(calls).toHaveLength(1);
+    expect((await route.request(url,post(body({day:1})))).status).toBe(200);
+    expect((await route.request(url,post(body({weekday:1,occurrence:1})))).status).toBe(200);
+    expect(calls).toHaveLength(5);
+  });
+
+  // @covers FR-01.71
   it("refuses unsupported focus changes before invoking an older runtime", async () => {
     const { runOperatorCli, calls } = scripted([contractReply(), contractReply()]);
     const route = app({ runOperatorCli });
@@ -100,6 +119,26 @@ describe("POST /api/org/leads/:id/settings/:group — `leadwright state update -
     expect(await response.json()).toEqual({ question: "Which changes?", draft: "", costUsd: 0.01 });
     expect(calls[1].args.slice(1)).toEqual(["skill", "refine-focus", "--stdin"]);
     expect(JSON.parse(calls[1].stdin)).toEqual({ operatorSecret: SECRET, focus });
+  });
+
+  it("requires the structured focus capability and binds refinement and saving to the displayed assistant revision", async()=>{
+    const fields={objective:"Improve accessibility",include:"Contrast\nMobile labels",exclude:"Release policy",generalization:"Keep product exceptions"};
+    const contract=contractReply();
+    const {runOperatorCli,calls}=scripted([
+      {...contract,stdout:{...contract.stdout,commands:["skill refine-focus --stdin"],learningFocusVersion:1}},
+      {code:0,stdout:{contractVersion:2,ok:true,command:"skill refine-focus",question:"",draft:"",learningFocus:fields,costUsd:0.01}},
+      {...contract,stdout:{...contract.stdout,commands:["state update <id> --group focus --if-match <rev> --stdin"],learningFocusVersion:1}},
+      saved("planner",4),
+    ]);
+    const route=app({runOperatorCli});
+    const refine="/api/org/leads/planner/refine-focus", focus="/api/org/leads/planner/settings/focus";
+    const request={text:"Objective: Improve accessibility\nInclude: Contrast",turns:[],structured:true,assistantRevision:3};
+    expect((await route.request(refine,post({...request,assistantId:"writer"}))).status).toBe(400);
+    expect(await (await route.request(refine,post(request))).json()).toMatchObject({learningFocus:fields,draft:""});
+    expect(JSON.parse(calls[1].stdin).focus).toEqual({...request,assistantId:"planner"});
+    expect((await route.request(focus,post({rev:3,change:{learningFocus:{...fields,unexpected:"invalid"}}}))).status).toBe(400);
+    expect((await route.request(focus,post({rev:3,change:{learningFocus:fields}}))).status).toBe(200);
+    expect(JSON.parse(calls[3].stdin).change).toEqual({learningFocus:fields});
   });
 
   // @covers FR-01.71

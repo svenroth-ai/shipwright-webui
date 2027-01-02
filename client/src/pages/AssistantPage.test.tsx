@@ -4,15 +4,23 @@ import { MemoryRouter, Route, Routes, useLocation, type Location } from "react-r
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AssistantPage from "./AssistantPage";
-import { fetchLeadLearnings, fetchLeadsRoster, fetchOrgChart, LeadwrightAbsentError } from "../lib/orgApi";
+import { fetchLeadAuditLog, fetchLeadLearnings, fetchLeadsRoster, fetchOrgChart, LeadwrightAbsentError } from "../lib/orgApi";
 import { fetchAssistantControl, fetchAssistantSkillOverview, fetchAssistantPage, fetchAssistantSkillText, type AssistantPageView } from "../lib/assistantApi";
 import { ApiError } from "../lib/externalApi";
 import { installViewport } from "../test/viewport";
 import { fetchLearningList } from "../lib/learningsApi";
+import { fetchAssistantMessages } from "../lib/itemsApi";
+import { listWakeTasks } from "../lib/wakeTasks";
+vi.mock("../lib/itemsApi", async importOriginal => ({
+  ...await importOriginal<typeof import("../lib/itemsApi")>(), fetchAssistantMessages: vi.fn(),
+}));
+vi.mock("../lib/wakeTasks", async importOriginal => ({
+  ...await importOriginal<typeof import("../lib/wakeTasks")>(), listWakeTasks: vi.fn(),
+}));
 
 vi.mock("../lib/orgApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/orgApi")>();
-  return { ...actual, fetchOrgChart: vi.fn(), fetchLeadsRoster: vi.fn(), fetchLeadLearnings: vi.fn() };
+  return { ...actual, fetchOrgChart: vi.fn(), fetchLeadsRoster: vi.fn(), fetchLeadLearnings: vi.fn(), fetchLeadAuditLog: vi.fn() };
 });
 vi.mock("../lib/learningsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/learningsApi")>();
@@ -24,6 +32,7 @@ vi.mock("../lib/assistantApi", async (importOriginal) => {
 });
 
 const chart = vi.mocked(fetchOrgChart);
+const audit = vi.mocked(fetchLeadAuditLog);
 const roster = vi.mocked(fetchLeadsRoster);
 const learnings = vi.mocked(fetchLeadLearnings);
 const learningList = vi.mocked(fetchLearningList);
@@ -78,6 +87,9 @@ function setup({ pageView = view(), underControl = false }: { pageView?: Assista
     leads: { planner: { domain: "planner", name: "Content planner", reports_to: null, manages: [], skill: "content-planner", stage: "proposes", status: "active", output: "content plan", wake: { schedule: "0 8 * * 1-5", event: null, from: null } } },
   });
   roster.mockResolvedValue({ leads: [] });
+  audit.mockResolvedValue({entries: [], total: 0, nextCursor: null});
+  vi.mocked(fetchAssistantMessages).mockResolvedValue({messages:[],total:0});
+  vi.mocked(listWakeTasks).mockResolvedValue([]);
   learnings.mockResolvedValue("- A post says what you gain.\n");
   learningList.mockResolvedValue({ lines: [{ line: 1, text: "- A post says what you gain.", hash: "0123456789abcdef", folded: false, valid: true }], unfolded: 1, listHash: "0123456789abcdef", remind: false });
   page.mockResolvedValue(pageView);
@@ -113,19 +125,130 @@ afterEach(() => {
 
 describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
   // @covers FR-01.71
-  it("given twelve finished outputs, shows five on the page and all twelve in the More dialog", async () => {
+  it("opens a separate activity view from the footer, shows all outputs and returns focus", async () => {
     setup();
     renderPage();
-    const section = await screen.findByTestId("assistant-finished");
-    await waitFor(() => expect(within(section).getAllByTestId("assistant-finished-row")).toHaveLength(5));
-    expect(within(section).getByText("last 5 of 12")).toBeTruthy();
-    fireEvent.click(within(section).getByTestId("assistant-finished-more"));
-    const dialog = await screen.findByTestId("assistant-finished-dialog");
+    const opener = await screen.findByTestId("assistant-open-activity");
+    expect(screen.queryByTestId("assistant-finished")).toBeNull();
+    fireEvent.click(opener);
+    const dialog = await screen.findByTestId("assistant-activity-dialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Outputs" }));
     expect(within(dialog).getAllByTestId("assistant-finished-row")).toHaveLength(12);
     expect(within(dialog).getByText(/too much video/)).toBeTruthy();
-    fireEvent.keyDown(dialog, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByTestId("assistant-finished-dialog")).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(within(section).getByTestId("assistant-finished-more")));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Back to assistant" }));
+    await waitFor(() => expect(screen.queryByTestId("assistant-activity-dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+
+  // @covers FR-01.71
+  it("groups real timeline records by day, discloses details and filters messages without duplicates", async () => {
+    setup();
+    const entries = [
+      {kind:"wake_start_refused", ts:"2026-12-02T09:00:00Z", data:{reason:"folder_untrusted",taskId:"private-fixture-id"}},
+      {kind:"item_executed",ts:"2026-12-02T08:00:00Z",summary:"Reviewed an output",data:{outcome:"done"}},
+      {kind:"session_summary",ts:"2026-12-01T10:00:00Z",summary:"Prepared the draft."},
+      {kind:"constructor",ts:"2026-12-01T09:00:00Z",data:{reason:"__proto__",outcome:"unchanged"}},
+      null,
+    ].map(parsed=>({parsed,raw:JSON.stringify(parsed)}));
+    audit.mockResolvedValue({entries,total:entries.length,nextCursor:null});
+    vi.mocked(fetchAssistantMessages).mockResolvedValue({total:1,messages:[{id:"m1",fromId:"planner",fromName:"Content planner",toId:"writer",toName:"Content writer",about:null,text:"Can we review the draft?",at:"2026-12-01T08:00:00Z",round:1,state:"sent"}]});
+    renderPage();
+    expect(audit).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByTestId("assistant-open-activity"));
+    const dialog=await screen.findByTestId("assistant-activity-dialog");
+    const rows=await within(dialog).findAllByTestId("assistant-history-event");
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toHaveTextContent("Automatic work could not start");
+    expect(rows[0]).toHaveTextContent("The task folder was not trusted.");
+    expect(rows[0]).toHaveTextContent("Check the current settings or task before trying again.");
+    expect(rows[1]).toHaveTextContent("Result: Completed");
+    expect(rows[1].querySelector("p")?.textContent).not.toContain("Reviewed an output");
+    expect(rows[2]).toHaveTextContent("Prepared the draft.");
+    expect(rows[3]).toHaveTextContent("Other recorded activity");
+    expect(rows[4]).toHaveTextContent("Activity entry could not be read");
+    expect(dialog.querySelectorAll(".assistant-activity-day")).toHaveLength(3);
+    const details=rows[0].querySelector("details")!;
+    expect(details).not.toHaveAttribute("open");
+    fireEvent.click(within(rows[0]).getByText("Details"));
+    expect(details).toHaveAttribute("open");
+    expect(details).toHaveTextContent("private-fixture-id");
+    expect(audit).toHaveBeenCalledWith("planner",{before:0,limit:50});
+    fireEvent.click(within(dialog).getByRole("radio",{name:"Messages"}));
+    expect(await within(dialog).findByText("Can we review the draft?")).toBeVisible();
+    expect(within(dialog).queryByTestId("assistant-history-event")).toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("distinguishes a failed activity read from an empty timeline and can retry", async () => {
+    setup();
+    audit.mockRejectedValueOnce(new Error("unavailable"));
+    renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-open-activity"));
+    const dialog=await screen.findByTestId("assistant-activity-dialog");
+    expect(await within(dialog).findByText("Activity could not be loaded.")).toBeVisible();
+    expect(within(dialog).queryByText("No recorded activity yet.")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button",{name:"Try again"}));
+    expect(await within(dialog).findByText("No recorded activity yet.")).toBeVisible();
+    expect(audit).toHaveBeenCalledTimes(2);
+  });
+
+  // @covers FR-01.71
+  it("shows an empty activity timeline for an assistant without an audit file",async()=>{
+    setup();
+    audit.mockRejectedValueOnce(new ApiError("not_found",404,{error:"not_found"}));
+    renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-open-activity"));
+    const dialog=await screen.findByTestId("assistant-activity-dialog");
+    expect(await within(dialog).findByText("No recorded activity yet.")).toBeVisible();
+    expect(within(dialog).queryByText("Activity could not be loaded.")).toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("loads older activity from the newest stable window and keeps the earlier records",async()=>{
+    setup();
+    const records=Array.from({length:51},(_,index)=>{
+      const parsed={kind:"session_summary",ts:new Date(Date.UTC(2026,11,1,0,index)).toISOString(),summary:`Report ${index}`};
+      return {parsed,raw:JSON.stringify(parsed)};
+    }).reverse();
+    audit.mockResolvedValueOnce({entries:records.slice(0,50),total:51,nextCursor:50})
+      .mockResolvedValueOnce({entries:records,total:51,nextCursor:null});
+    renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-open-activity"));
+    const dialog=await screen.findByTestId("assistant-activity-dialog");
+    expect(await within(dialog).findAllByTestId("assistant-history-event")).toHaveLength(50);
+    fireEvent.click(within(dialog).getByRole("button",{name:"Load more activity"}));
+    await waitFor(()=>expect(within(dialog).getAllByTestId("assistant-history-event")).toHaveLength(51));
+    expect(audit).toHaveBeenLastCalledWith("planner",{before:0,limit:100});
+    expect(within(dialog).queryByRole("button",{name:"Load more activity"})).toBeNull();
+  });
+
+  // @covers FR-01.71
+  it("collapses only consecutive identical no-change records and retains every original timestamp",async()=>{
+    setup();
+    const noChange=(ts:string,command="learning reconcile")=>({ts,kind:"cli_write",data:{command,outcome:"unchanged"}});
+    const entries=[
+      noChange("2026-12-02T09:04:00Z"),
+      noChange("2026-12-02T09:03:00Z"),
+      {kind:"cli_write",ts:"2026-12-02T09:02:00Z",data:{command:"learning reconcile",outcome:"applied"}},
+      noChange("2026-12-02T09:01:00Z"),
+      noChange("2026-12-02T09:00:00Z","state update"),
+      noChange("2026-12-01T09:00:00Z"),
+    ].map(parsed=>({parsed,raw:JSON.stringify(parsed)}));
+    audit.mockResolvedValue({entries,total:entries.length,nextCursor:null});
+    renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-open-activity"));
+    const dialog=await screen.findByTestId("assistant-activity-dialog");
+    const rows=await within(dialog).findAllByTestId("assistant-history-event");
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toHaveTextContent("2 identical entries");
+    expect(rows[0]).toHaveTextContent("Checked learning records");
+    fireEvent.click(within(rows[0]).getByText("Details"));
+    expect(rows[0]).toHaveTextContent("2026-12-02T09:04:00Z");
+    expect(rows[0]).toHaveTextContent("2026-12-02T09:03:00Z");
+    expect(rows[1]).toHaveTextContent("Result: Completed");
+    expect(rows[2]).not.toHaveTextContent("identical entries");
+    expect(rows[3]).toHaveTextContent("Assistant settings update");
   });
 
   // @covers FR-01.71
@@ -181,15 +304,19 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
   });
 
   // @covers FR-01.71
-  it("shows no More button when five or fewer outputs are finished, and says so when none are", async () => {
+  it("shows a short output history and says so when none are finished", async () => {
     setup({ pageView: view({ finished: finished(3) }) });
     const { unmount } = renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-open-activity"));
+    fireEvent.click(await screen.findByRole("radio", { name: "Outputs" }));
     const section = await screen.findByTestId("assistant-finished");
     expect(within(section).getAllByTestId("assistant-finished-row")).toHaveLength(3);
     expect(within(section).queryByTestId("assistant-finished-more")).toBeNull();
     unmount();
     setup({ pageView: view({ finished: [] }) });
     renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-open-activity"));
+    fireEvent.click(await screen.findByRole("radio", { name: "Outputs" }));
     expect(await screen.findByTestId("assistant-finished-empty")).toBeTruthy();
   });
 

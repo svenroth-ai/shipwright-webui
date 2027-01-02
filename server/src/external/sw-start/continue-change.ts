@@ -12,8 +12,9 @@ import { defaultCliChildSpawn } from "../../core/cli-child-spawn.js";
 import { swBusy, swBusyKey } from "../../core/sw-busy.js";
 import { swChangeFolder } from "../../core/sw-decide.js";
 import { getSharedSwChangeReader, parseSwChange, type SwChangeDetail, type SwChangeReader } from "../../core/sw-change-reader.js";
-import { continueSwChange, SwNotContinued, SwResumeUnknown, swWhyNotResumable, swWhyNothingStarts } from "../../core/sw-continue.js";
+import { continueSwChange, SwNotContinued, SwResumeUnknown, SwStopRefused, swWhyNotResumable, swWhyNothingStarts, type SwResumeOptions } from "../../core/sw-continue.js";
 import { swStopResume } from "../../core/sw-inbox.js";
+import { SW_QUESTION_GONE } from "../../core/sw-stop-id.js";
 import { swNewestRun, swRunFolder, swRunOutcome } from "../../core/sw-last-run.js";
 import { swWaitingMessages } from "../../core/sw-waiting.js";
 import { swForgetFailure, swMarkResuming, swRememberFailure, swRememberResume } from "../../core/sw-late-failures.js";
@@ -26,7 +27,7 @@ export interface SwContinueDeps extends SwStartDeps {
   adder?: SwStatusAdder;
   refresher?: Pick<SwStatusRefresher, "refresh">;
   stops?: SwStopRequests;
-  changes?: Pick<SwChangeReader, "expire" | "replace">;
+  changes?: Pick<SwChangeReader, "expire" | "replace" | "readNow">;
   dataDir?: string;
   /**
    * The change as the operator was shown it, without reading: the Inbox shows the project's status, the task
@@ -39,7 +40,7 @@ export { swBusy, swBusyKey };
 
 export const SW_STOP_CHANGED = "This question has changed since it was shown. Read it again before answering.";
 
-export interface SwContinueRequest {
+export interface SwContinueRequest extends SwResumeOptions {
   /** The stop the operator was shown: anything else standing now is left alone. */
   question?: string;
   /** After an answer: a stop that stands now is not resumed over. */
@@ -51,6 +52,8 @@ export interface SwContinued {
   error?: string;
   /** `sw resume` was cut off: it may or may not have cleared the stop. */
   outcomeUnknown?: boolean;
+  /** A Resume with an identifier was refused: said once, never kept as a late failure. */
+  stale?: boolean;
 }
 
 export const swReasonOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 2000);
@@ -96,6 +99,12 @@ export function createSwContinue(deps: SwContinueDeps) {
       return { error: swReasonOf(err) };
     }
     const stopped = read.next_step === "stop";
+    // The operator acted on a question that is gone: nothing is resumed and no run starts.
+    if (request.stopId && read.next_step && !stopped) {
+      stops.forget(project.path, changeId);
+      stands(project.path, read);
+      return { error: SW_QUESTION_GONE, stale: true };
+    }
     const shown = request.question;
     const standing = stopped && read.question ? swStopResume(read.question as Record<string, unknown>)?.question : undefined;
     const notStarted =
@@ -107,8 +116,14 @@ export function createSwContinue(deps: SwContinueDeps) {
     const runs = swRunFolder(deps.dataDir ?? getConfig().registryDir, project.id, changeId);
     let failed: SwContinued = {};
     try {
-      await continueSwChange(project.path, runs, read, deps);
+      await continueSwChange(project.path, runs, read, deps, request);
     } catch (err) {
+      // What was read before may not be what stands: read once more.
+      if (err instanceof SwStopRefused) {
+        stops.forget(project.path, changeId);
+        await readAgain(project.path, changeId);
+        return { error: err.message, stale: true };
+      }
       failed = { error: swReasonOf(err), ...(err instanceof SwResumeUnknown ? { outcomeUnknown: true } : {}) };
       // Nothing was written: what was just read is what stands.
       if (err instanceof SwNotContinued) {
@@ -122,10 +137,12 @@ export function createSwContinue(deps: SwContinueDeps) {
   };
 
   /** Why "Resume" is refused at once, from what is held; undefined: nothing is held. */
-  const refusedNow = (projectPath: string, changeId: string, question?: string): { refused: string | null } | undefined => {
+  const refusedNow = (projectPath: string, changeId: string, question?: string, stopId?: string): { refused: string | null } | undefined => {
     const held = deps.known?.(projectPath, changeId, question !== undefined);
     // A listing that does not say whether a run works (an older core) cannot be judged on: read first.
     if (!held || held.run_active === undefined) return undefined;
+    // With an identifier and no stop held, what to say depends on the change now: read first.
+    if (stopId && held.next_step !== "stop") return undefined;
     const standing = held.next_step === "stop" && held.question ? (swStopResume(held.question as Record<string, unknown>)?.question ?? null) : null;
     return { refused: question !== undefined && standing !== question ? SW_STOP_CHANGED : swWhyNotResumable(held) };
   };
@@ -136,19 +153,21 @@ export function createSwContinue(deps: SwContinueDeps) {
    * `continueChange` after the request is answered. The intent is on disk before this returns its
    * promise, so before the answer; what fails is kept for the views.
    */
-  const continueLater = async (project: { id: string; path: string }, changeId: string, question: string | undefined): Promise<void> => {
+  const continueLater = async (project: { id: string; path: string }, changeId: string, request: SwContinueRequest = {}): Promise<SwContinued> => {
     const runs = runsOf(project.id, changeId);
     swRememberResume(runs);
     swMarkResuming(project.id, changeId, true);
-    let error: string | undefined;
+    let done: SwContinued;
     try {
-      ({ error } = await continueChange(project, changeId, { question }));
+      done = await continueChange(project, changeId, request);
     } catch (err) {
-      error = swReasonOf(err);
+      done = { error: swReasonOf(err) };
     }
-    if (error) swRememberFailure(runs, error);
+    // A refused stale stop is said once, in the answer; kept, it would stand over the question that is open now.
+    if (done.error && !done.stale) swRememberFailure(runs, done.error);
     else swForgetFailure(runs);
     swMarkResuming(project.id, changeId, false);
+    return done;
   };
 
   /**
@@ -170,7 +189,7 @@ export function createSwContinue(deps: SwContinueDeps) {
       if (worktree === project.path) throw new Error("The working copy of this change was not found.");
       const runs = runsOf(project.id, changeId);
       const before = swNewestRun(runs);
-      const { error } = await runSwLoop(worktree, runs, changeId, read.mode, deps);
+      const { error } = await runSwLoop(worktree, runs, changeId, read, deps);
       stops.forget(project.path, changeId);
       swForgetFailure(runs);
       await readAgain(project.path, changeId);

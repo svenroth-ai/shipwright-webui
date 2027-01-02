@@ -1,3 +1,5 @@
+import type { AssistantSchedules } from "./assistant-schedules.js";
+import type { SetupSuggestion } from "./setup-suggestions.js";
 /*
  * core/leadwright-state-reader.ts — the ONE server reader for
  * `<leadsRoot>/leadwright.json`, Leadwright's own state file
@@ -42,6 +44,7 @@ import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, re
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type { LearningFocus } from "./learning-focus.js";
 import { SchemaValidator, findUnsupportedKeywords } from "./json-schema-subset.js";
 import { itemsSlice, type LeadwrightItem } from "./leadwright-state-items.js";
 import { outputsSlice, type LeadwrightOutput } from "./leadwright-state-outputs.js";
@@ -64,6 +67,9 @@ export interface LeadwrightAssistant {
   name: string;
   skill: string;
   watcherFocus?: string;
+  learningFocus?: LearningFocus;
+  schedules?: AssistantSchedules;
+  setupSuggestions?: SetupSuggestion[];
   reports_to: string | null;
   stage?: AssistantStage;
   wake: AssistantWake;

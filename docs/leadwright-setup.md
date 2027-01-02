@@ -46,6 +46,23 @@ unavailable**, address the installation finding before starting organisation
 setup. See the [Leadwright setup guide](https://github.com/svenroth-ai/leadwright/blob/main/docs/leadwright-setup.md)
 for host prerequisites and configuration.
 
+## Organisation storage
+
+A fresh installation stores Leadwright data in `~/.leadwright` on the host.
+An existing installation in `~/.claude/leads` continues to use that folder
+until it is deliberately migrated. Explicit custom storage settings retain
+their existing location when specified as fully qualified absolute paths. Relative paths are refused because the server and CLI may start in different working directories. WebUI and the Leadwright daemon must use the same
+folder and a compatible runtime.
+
+To move an existing organisation, first update both products, finish active
+work and stop WebUI and the Leadwright daemon. Follow the offline migration
+and verification instructions in the Leadwright setup guide linked above.
+The migration is managed by Leadwright, including backup and rollback. Do
+not rename the folders manually. If a migration is interrupted or both
+standard folders exist, resolve the migration before starting either product.
+The production launcher checks storage before replacing a running WebUI.
+The credentials remain outside the organisation folder.
+
 ## Set up the organisation
 
 | Field | What to enter |
@@ -98,9 +115,9 @@ Choose **Show setup instructions** in Org and copy the folder path. On the compu
 
 Use Team to switch between the chart and list. A chart card shows measured current activity, and Manage opens the daemon controls. Activity displays the team's recent audit records directly, with Today, Last night and All activity choices. Filters narrow by assistant, event or date. Open a row for the recorded details, or Last night report for the overnight inventory.
 
-On an assistant, Overview highlights a waiting decision or an active assigned Board task first. Review an output to see the complete item before deciding. Current tasks list tasks actually claimed by or explicitly assigned to that assistant, and link to their original Board detail. The assistant's purpose, recent conversations, pending learnings and confirmed personal learnings are available below. A failed read offers retry. Select Activity history for runs, messages and completed work.
+On an assistant, Overview highlights a waiting decision or an active assigned Board task first. Review an output to see the complete item before deciding. Current tasks list tasks actually claimed by or explicitly assigned to that assistant, and link to their original Board detail. The assistant's purpose, recent conversations, pending learnings and confirmed personal learnings are available below. A failed read offers retry. Select Activity history to open the dedicated timeline of recorded events, grouped by date. Switch to Messages or Outputs to see the corresponding records, and open Details for the original event. Back to assistant returns to your previous view. Saved setup guidance is optional; suggestions associated with settings already configured can be expanded or dismissed without implying a missing requirement.
 
-Process shows the recorded steps, next owner and review details. Use Version history to inspect an earlier version and Configure process to change the planned steps or required reviews. Learning opens one proposal at a time. Use the previous and next arrows to review the proposals, and Source and details to inspect its evidence and priority. Select Apply learning to or Edit to change wording and destination before confirming. Confirmed personal learnings, including reviewed learnings not yet incorporated into the active skill, are listed in the skill improvement detail. The archive shows incorporated learnings separately. Observation holds learning focus, allowed sessions and projects, recovery and status.
+Process shows the recorded steps, next owner and review details. Use Version history to inspect an earlier version and Configure process to change the planned steps or required reviews. Learning opens one proposal at a time. Inbox groups outstanding learning and decision proposals by assistant, with the same individual review and approval actions. Select a title or use the previous and next arrows. Open Source and details to inspect evidence and priority. Choose Change to edit the destination, or Edit to change wording. Reject with your own feedback or a suggested reason. Shared settings > Decisions shows the decision history. Confirmed personal learnings, including reviewed learnings not yet incorporated into the active skill, are listed in the skill improvement detail. The archive shows incorporated learnings separately. Observation holds learning focus, allowed sessions and projects, recovery and status.
 
 Settings and Shared settings use the same grouped navigation as Command Center Settings. On a phone, the header back arrow returns from a detail to its settings list. Open Skill details for advanced skill controls, or View skill from Overview. Shared settings offers the profile, working practices, decisions and the organization's readable files. All existing editor and review safeguards apply.
 
@@ -136,7 +153,7 @@ available.
 
 ## Edit the learning focus
 
-Open **Its job > Learning focus** on any assistant. Set a priority for learning from authorized work, or clear it. It stays with the assistant across changes of skill or stage and never changes its job or permissions.
+Open **Learning > Observation > Learning focus** on an assistant. Set a priority for learning from authorized work, or define a detailed focus with its learning objective, what to notice, what to leave out and when to generalize. Include genuine context-specific exceptions. **Help me refine** opens the assistant’s normal conversation; the guided questions also consider its current role and active skill. Review and edit all suggested fields before you choose **Save focus**. The previous focus remains until you save. A focus stays with the assistant across skill or stage changes and never changes its job or permissions. Existing simple priorities remain supported.
 
 **Help me refine** opens the regular conversation with this assistant with its usual budget, available models and permission choices. Send your question, discuss the focus, and choose **Use reply as focus** when the reply is ready. Edit the proposal and save explicitly. You can return to the conversation without saving the focus. **Use guided questions** is also available: up to three answers, an estimated cap of USD 0.50 per explicit request outside the assistant budget. You can always edit manually. Update Leadwright if the focus command is unavailable.
 
@@ -152,7 +169,7 @@ After setup, open **Org** from the sidebar, **More** on mobile, or the command p
 
 1. **Access.** Allow the folders the watcher may read. Give separate approval for any protected folder it needs.
 2. **Sources.** Search recent sessions by title, project or full session ID, or filter by Claude Code or Codex. When a title is unavailable, use the project, date and short session ID to identify it. Confirm each whole-project choice. It includes future sessions and can replace individual selections for that client. Choosing a source never grants folder access.
-3. **Settings.** Choose **Learn from me**, **Follow the work**, or both for each client. Use **Learning focus** to tell the watcher what to pay attention to, such as how you review releases.
+3. **Settings.** Choose **Learn from me**, **Follow the work**, or both for each client. Use **Learning focus** or **Define a detailed focus** to describe what the watcher should learn, the boundaries and which observations transfer to other work.
 
 Name the watcher, choose its reporting line and set its weekly budget. Expand **Folder identifier** if you need to change the identifier generated from its name. If Leadwright is stopped, you may opt to start it after saving. A running daemon picks up the watcher automatically. It checks for new observations about every ten minutes and schedules a watcher review every fifteen minutes, subject to its budget.
 
@@ -450,7 +467,7 @@ chat for refining the skill's purpose, capabilities and examples.
 
 When you are satisfied, ask Claude to prepare the skill draft. Open **Skill overview**
 and choose **Prepare skill**. Leadwright validates the draft and the selected
-learning coverage and runs its prompt review. If the draft needs changes, continue
+learning coverage, tests its automatic checks and runs its prompt review. The overview shows the current preparation phase, including on a phone. You may leave and return to the same draft; if preparation was interrupted, check the saved draft before trying again. A repeated preparation can reuse the completed review only after verifying that the draft, its inputs and checks still match. If the draft needs changes, continue
 the conversation, ask Claude to update it, and review again. A review is required
 before saving. If an automatic check in the draft cannot be validated, **Ask Claude to fix it** adds an editable repair request to the conversation. Send the request when ready and review the updated draft. Saving a separate skill and using it on an assistant remain
 explicit decisions. The original skill stays available.
@@ -540,10 +557,7 @@ target and appended citations, then approve separately. The document stays
 local. A private backup beside it allows a separately previewed restore, even
 after clearing chat. Changed versions require another review.
 
-Compare the original and proposed SKILL.md. Saving publishes a separate version
-with its intent and capabilities. The original is retained as the backup.
-**Use skill** explicitly switches this assistant for future
-sessions. Use **Its job > Previous skill version** even after clearing the conversation.
+Compare the original and proposed skill. For an existing assistant, **Save and use skill** explicitly publishes the reviewed version and switches that assistant for future sessions. The original is retained as the backup. If publication succeeds but activation fails, reopen the same draft, check its saved version, and confirm **Use skill** to retry activation. A new assistant still continues through its setup and skill check. Use **Its job > Previous skill version** even after clearing the conversation.
 Restore checks the original files and assistant revision. Markdown references,
 config.json and verified local step files carry forward. Unsupported dependencies
 block the change. Other
@@ -602,9 +616,7 @@ existing read permissions. If the context or guidance changes, review and
 select **Update guidance** before continuing. Earlier dialogue remains in the
 conversation, and a new Claude session uses the current authorized guidance.
 
-Use **New context** to give a name and background, select the relevant
-assistants, and optionally select relative Markdown or text references.
-Contexts do not grant file or project access. Each message is admitted
+Manage contexts under **Org > Shared settings > Contexts** or choose **New context** in Chat. Give each context a name and background. Add or import up to 12 Markdown documents (16 KB each, 48 KB total) and optionally enter relative Markdown or text references. Assign the relevant assistants here or in each assistant’s **Settings > Contexts**. Assigned contexts are available in its task and wake sessions; chat uses the selected context. Contexts do not grant file or project access. Unavailable references are identified in the session. Each message is admitted
 against the assistant's current budget and scope. The conversation can
 resume after disconnect or restart. If a turn was interrupted, check its saved
 state before resending. Stop does not discard the conversation.
@@ -634,9 +646,9 @@ sources, budget and final creation controls remain in effect. Saving a
 setup does not create an assistant or authorize work.
 
 
-In Assistant Creator, choose an existing assistant to improve its skill or create a skill from its confirmed personal learnings. The same skill conversation is available from Chat and that assistant's page. Each new conversation has a separate saved draft, even for the same assistant; the selected skill and learning revisions remain bound to the conversation. Open earlier drafts by their listed links. Saving a prepared skill keeps the current skill in use until you explicitly confirm Use skill. If the audit cannot finish, return to the same draft and try Prepare skill again.
+In Assistant Creator, choose an existing assistant to improve its skill or create a skill from its confirmed personal learnings. The same skill conversation is available from Chat and that assistant's page. Each new conversation has a separate saved draft, even for the same assistant; the selected skill and learning revisions remain bound to the conversation. Open earlier drafts by their listed links. The current skill remains active until you explicitly confirm Save and use skill (or Use skill for a previously saved version). If the audit cannot finish, return to the same draft and try Prepare skill again.
 
-To review an assistant's current personal skill as a whole, open the skill overview and choose **Review whole skill**. Discuss the review in the existing Creator chat, where Claude explains the material findings, recommendation, open decisions and next action. Skill overview supplements that discussion with selection, sources and details. Saving the setup draft or a prepared skill does not activate an assistant. Select resolved recommendations, then send the prepared request in chat. Incomplete or outdated reviews cannot be used to prepare a skill. You can leave the review without changes. **Prepare skill**, saving and choosing **Use skill** remain separate steps. The previous version and its incorporated learning history remain available for rollback.
+To review an assistant's current personal skill as a whole, open the skill overview and choose **Review whole skill**. Discuss the review in the existing Creator chat, where Claude explains the material findings, recommendation, open decisions and next action. Skill overview supplements that discussion with selection, sources and details. Saving the setup draft or a prepared skill does not activate an assistant. Select resolved recommendations, then send the prepared request in chat. Incomplete or outdated reviews cannot be used to prepare a skill. You can leave the review without changes. **Prepare skill** reviews the draft; **Save and use skill** is a separate explicit decision for the existing assistant. The previous version and its incorporated learning history remain available for rollback.
 
 In Chat, Recent lists conversations. Switch to Assistants to expand an assistant's existing conversations and choose New conversation explicitly. The conversation title and assistant name link to that assistant's profile. A profile chat entry reopens the only conversation when there is one, or lets you choose.
 
@@ -645,3 +657,21 @@ When the connected runtime advertises supported models and permission choices, s
 In a native operator conversation, Ask, Accept edits, Auto and Plan run the normal Claude Code session with your configured tools, skills, plugins and MCP servers. Review the requested operation before granting permission. Even in Watches, interactive tools use your operator permissions. This does not change what the assistant may do independently. The assistant stage, team assignments, approvals and explicit skill activation remain separate. Discuss only and legacy Plan have no tools. Attachments are scoped to one conversation. A retry restores the same upload names. Confirmed turns retain their previews outside the temporary buffer of 20 recent uploads. If an unconfirmed file is missing, remove it and attach it again as a new message. A fresh session after interruption may require another upload. A budget-controlled assistant can offer only models with verified prices within its current policy. The choice is checked again for each turn, and a denied choice leaves your message in the composer for review. Older runtimes retain their existing assistant policy.
 
 If a connection drops before confirmation, check the conversation first. Sending the unchanged message again reuses its ID, model and mode, even after a busy response. The selectors stay locked. Adding spaces or line breaks around the text does not create a new message. Editing the content starts a new turn when you send.
+
+### Review learnings with an assistant
+
+On an active assistant's Learning page, choose **Review with assistant** and select the proposals to discuss. This opens the normal resumable assistant chat with its usual model, permission choices and budget. The assistant can discuss the rules and provide a structured review summary. Open that summary, select the recommendations you want, edit any replacement wording or dismissal reason, and explicitly confirm. Each selected proposal is rechecked against its exact current source before the existing decision command runs. If a proposal changed or a decision failed, subsequent items remain pending for review. Reopening the conversation does not replay decisions. Unsubmitted choices and edited reasons in the current browser are restored for the exact same review reply; a changed proposal must be reviewed afresh.
+
+### Separate learning and work timing
+
+In an assistant’s Settings, open Schedule and output, then Observation and work schedules. Save an observation calendar and work calendars independently, including local time zones, multiple times, weekly days, monthly days or a weekday occurrence (for example the first Monday), and a month within each quarter. Short months use their last day for a numbered date. A fifth weekday occurrence is skipped when the month has fewer than five. Work entries require a brief and may name a current capability. When the assistant Watches, work entries are saved but inactive. Before explicit promotion to Proposes or Acts, review each saved work brief and its recurrence, times and zone. Promotion enables future matching work times under the ordinary access, budget and approval rules. Existing legacy timing remains until explicitly replaced; additional event triggers and delivery settings remain separately editable.
+
+### Readiness and setup reminders
+
+Open an assistant’s Overview and expand Readiness to see its current role and stage, daemon status, configured budget, timing, skill, folder access, observation status, focus, contexts and applicable work and review settings. An unavailable check is shown as such. Folder counts describe configured access, not access to every file. Optional setup reminders suggested in Assistant Creator can be selected and saved with the setup or saved separately on an existing assistant. The saved guidance links to the relevant settings and shows the current configuration where it can be checked. Review and dismiss the note yourself when it is resolved. Saving or dismissing them does not grant access, promote the assistant or activate a skill.
+
+### Assign a Board task to an assistant
+
+For a new ordinary Claude Board task, choose a known assistant’s domain and save to Backlog. The task is explicitly assigned to that assistant and appears in its current tasks. Work can start automatically when the assistant is active in Proposes or Acts, has permission and budget, and the runtime is available. Saving legacy or generic domain-only tasks does not opt them into automatic work. A deliberate domain change on an eligible, unstarted task assigns it to the new assistant. Manual launch, Codex and Shipwright 2.0 retain their existing paths.
+
+For a running, explicitly assigned task, an updated title or material feedback is presented at the next guarded tool attempt, in the same session and under its existing access. The description remains the original launch brief. If the assistant finishes without another tool attempt, review its result before relying on the update or send a follow-up. No second task session starts merely to inject the change.

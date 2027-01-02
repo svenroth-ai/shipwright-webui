@@ -80,6 +80,7 @@ export function createTasksRouter(deps: TasksRouterDeps): Hono {
     getProjectById: deps.getProjectById,
     leadsRoot: deps.leadsRoot,
     verifyToken: deps.verifyToken,
+    operatorGuard: deps.operatorGuard,
   });
   registerTasksListGet(app, {
     store: deps.store,
@@ -88,6 +89,8 @@ export function createTasksRouter(deps: TasksRouterDeps): Hono {
     listProjects: () => [...(deps.getKnownProjectIds?.() ?? [])].flatMap((id) => deps.getProjectById?.(id) ?? []),
   });
   registerTasksPatch(app, {
+    leadsRoot: deps.leadsRoot,
+    operatorGuard: deps.operatorGuard,
     store: deps.store,
     ptyManager: deps.ptyManager,
     getKnownProjectIds: deps.getKnownProjectIds,

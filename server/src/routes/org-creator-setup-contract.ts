@@ -1,3 +1,4 @@
+import { setupSuggestions } from "../core/setup-suggestions.js";
 import { LEAD_ID_RE } from "../external/org/_helpers.js";
 import { UUID } from "./org-assistant-chat-contract.js";
 import { record, rev } from "./org-skill-creator-contract.js";
@@ -9,6 +10,8 @@ export function creatorSetup(value:unknown, allowWizard=true):Record<string,unkn
   for (const [key,item] of Object.entries(value)) {
     if (fields.some(field=>field===key)) {
       if (typeof item!=="string" || item.length>6000) return null;
+    } else if (key==="suggestions") {
+      if (!setupSuggestions(item)) return null;
     } else if (key==="stage") {
       if (!["watches","proposes","acts"].some(stage=>stage===item)) return null;
     } else if (key==="mode") {

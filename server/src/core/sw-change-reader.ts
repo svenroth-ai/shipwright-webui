@@ -45,6 +45,8 @@ export interface SwChangeDetail {
   id: string;
   intent?: string | null;
   next_step?: string | null;
+  /** Identifier of the open stop; null without one, absent from an older core. */
+  stop_id?: string | null;
   /** "guided": a run does one step and hands back. */
   mode?: string | null;
   open_decisions?: string[] | null;
@@ -84,6 +86,10 @@ export interface SwChangeReader {
   expire(projectPath: string, changeId: string): void;
   /** After a write that was followed by a read: that read is the change's state; an older one in flight cannot replace it. */
   replace(projectPath: string, change: SwChangeDetail): void;
+  /** "Read again": starts a read whatever the pause, or joins the one running. Never waits. */
+  readNow?(projectPath: string, changeId: string): void;
+  /** Whether a read that was asked for runs, or why it failed; both empty once a read succeeded. */
+  asked?(projectPath: string, changeId: string): { reading: boolean; error: string | null };
   /** What is held for the change, without starting a read. */
   peek(projectPath: string, changeId: string): SwChangeDetail | null;
   /** Served unconfirmed: kept from before the start, or older than a read that failed. */
@@ -124,7 +130,7 @@ export function createSwChangeReader(
     ((cwd: string, changeId: string) =>
       runSw(cwd, ["-m", "sw", "status", changeId, "--json"], "status command", defaultCliChildSpawn, SW_STATUS_TIMEOUT_MS));
   const now = opts.now ?? Date.now;
-  type Entry = SwChangeSnapshot & { running: boolean; finishedAt: number | null; took: number; fromDisk?: boolean };
+  type Entry = SwChangeSnapshot & { running: boolean; finishedAt: number | null; took: number; fromDisk?: boolean; asked?: boolean };
   const entries = new Map<string, Entry>();
   /** Written over since it was kept: what is on disk is not shown again. */
   const outdated = new Set<string>();
@@ -181,6 +187,7 @@ export function createSwChangeReader(
       entry.error = (err instanceof Error ? err.message : String(err)).slice(0, MAX_REASON);
     }
     entry.running = false;
+    if (!entry.error) entry.asked = false;
     entry.finishedAt = now();
     entry.took = entry.finishedAt - started;
     if (!entry.error) await keep(projectPath, changeId, entry);
@@ -196,6 +203,18 @@ export function createSwChangeReader(
       const entry = { change, error: null, running: false, finishedAt: now(), took: 0, readAt: now() };
       entries.set(`${projectPath}\n${change.id}`, entry);
       void keep(projectPath, change.id, entry);
+    },
+    readNow(projectPath, changeId) {
+      const entry = entryFor(projectPath, changeId);
+      entry.asked = true;
+      if (entry.running) return; // the read that is on its way is the one
+      entry.running = true;
+      void refresh(projectPath, changeId, entry);
+    },
+    asked(projectPath, changeId) {
+      const entry = entries.get(`${projectPath}\n${changeId}`);
+      if (!entry?.asked) return { reading: false, error: null };
+      return { reading: entry.running, error: entry.running ? null : entry.error };
     },
     peek: (projectPath, changeId) => entryFor(projectPath, changeId).change,
     kept(projectPath, changeId) {

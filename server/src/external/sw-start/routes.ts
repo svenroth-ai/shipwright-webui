@@ -6,7 +6,8 @@
  * With `draftTaskId` the change is a saved draft, which goes once it exists.
  * POST .../sw-changes/preview gives the command as text; it runs nothing.
  * POST .../sw-changes/:changeId/continue is "Resume" on its task page,
- * POST .../sw-changes/:changeId/stop its "Stop run".
+ * POST .../sw-changes/:changeId/stop its "Stop run",
+ * POST .../sw-changes/:changeId/read its "Read again": starts or joins one `sw status` of the change.
  * "Start campaign" is registered here too (campaign-start.ts).
  * Start, continue and stop sit behind the operator-route guard and are refused when no
  * guard is wired.
@@ -18,16 +19,18 @@ import { hasSwEntry } from "../../core/shipwright-version.js";
 import { isSwProject, SW_MISSING_REASON } from "../../core/sw-board.js";
 import { getSharedSwBoardStore, readSwBoardFields, swBoardFieldsRefusal, type SwBoardStore } from "../../core/sw-board-store.js";
 import { sharedSwFindingLinks, SW_FINDING_ID_RE, type SwFindingLinks } from "../../core/sw-finding-links.js";
-import { sharedSwStopRequests, stopSwRun, SwNotStopped } from "../../core/sw-stop.js";
+import { sharedSwStopRequests, stopSwRun } from "../../core/sw-stop.js";
 import { swRunFolder, swNewestRun } from "../../core/sw-last-run.js";
 import { isSwDraft } from "../../core/sw-draft.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { parseSwStartRequest, startSwChange, swChangeId, swStartPreview, SwRunFailed, SwStartUnknown } from "../../core/sw-start.js";
 import { getSharedSwStatusReader } from "../../core/sw-status-reader.js";
+import { getSharedSwChangeReader } from "../../core/sw-change-reader.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
+import { swStopIdOf } from "../../core/sw-stop-id.js";
 import { checkClaimHolderGate } from "../launch/claim-holder-gate.js";
 import { registerSwCampaignStart, type SwCampaignStartDeps } from "./campaign-start.js";
-import { createSwContinue, swBusy, swBusyKey, swReasonOf, type SwContinueDeps } from "./continue-change.js";
+import { createSwContinue, swBusy, swBusyKey, swReasonOf, type SwContinued, type SwContinueDeps } from "./continue-change.js";
 
 export interface SwStartRouterDeps extends SwContinueDeps, Pick<SwCampaignStartDeps, "campaigns" | "settings"> {
   operatorGuard?: MiddlewareHandler;
@@ -152,9 +155,13 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     const found = named(c);
     if ("refused" in found) return found.refused;
     const { project, changeId } = found;
-    // The Inbox names the stop it showed; the task page sends no body.
-    const body = (await c.req.json().catch(() => null)) as { question?: unknown } | null;
+    // The Inbox names the stop it showed; page and card send its identifier only, and no body without one.
+    const body = (await c.req.json().catch(() => null)) as { question?: unknown; stopId?: unknown } | null;
     const question = typeof body?.question === "string" ? body.question : undefined;
+    const stopId = swStopIdOf(body?.stopId);
+    if (stopId === null) return c.json({ error: "The stop identifier is not valid." }, 400);
+    const refused = ({ error, outcomeUnknown, stale }: SwContinued) =>
+      c.json({ error, ...(outcomeUnknown ? { outcomeUnknown } : {}), ...(stale ? { stale } : {}) }, 409);
 
     const key = swBusyKey(project.path, changeId);
     if (running.has(key)) return c.json({ error: "This change is already being continued or stopped." }, 409);
@@ -162,23 +169,36 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     running.add(key);
     let later = false;
     try {
-      const now = refusedNow(project.path, changeId, question);
+      const now = refusedNow(project.path, changeId, question, stopId);
       if (now?.refused) {
         void readAgain(project.path, changeId).catch(() => undefined);
         return c.json({ error: now.refused }, 409);
       }
       if (now) {
         later = true;
-        void continueLater(project, changeId, question).finally(() => running.delete(key));
-        return c.json({ changeId });
+        let beforeRun = (): void => undefined;
+        const written = new Promise<void>((resolve) => (beforeRun = resolve));
+        const done = continueLater(project, changeId, { question, stopId, beforeRun }).finally(() => running.delete(key));
+        // With an identifier `sw` may refuse the resume: the answer waits for that one command, not for the run.
+        const early = stopId ? await Promise.race([written, done]) : undefined;
+        return early?.error ? refused(early) : c.json({ changeId });
       }
       // A new attempt: what the last one said is over.
       forgetFailure(project.id, changeId);
-      const { error, outcomeUnknown } = await continueChange(project, changeId, { question });
-      return error ? c.json({ error, ...(outcomeUnknown ? { outcomeUnknown } : {}) }, 409) : c.json({ changeId });
+      const done = await continueChange(project, changeId, { question, stopId });
+      return done.error ? refused(done) : c.json({ changeId });
     } finally {
       if (!later) running.delete(key);
     }
+  });
+
+  // Never waits for `sw`: the task page asks until the read is over. A write at the change reads it itself.
+  app.post("/api/external/projects/:id/sw-changes/:changeId/read", guard, async (c) => {
+    const found = named(c);
+    if ("refused" in found) return found.refused;
+    const { project, changeId } = found;
+    if (!running.has(swBusyKey(project.path, changeId))) (deps.changes ?? getSharedSwChangeReader()).readNow?.(project.path, changeId);
+    return c.json({ changeId }, 202);
   });
 
   app.post("/api/external/projects/:id/sw-changes/:changeId/stop", guard, async (c) => {
@@ -196,7 +216,8 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
       try {
         answer = await stopSwRun(project.path, await readChange(project.path, changeId), deps.spawn);
       } catch (err) {
-        if (!(err instanceof SwNotStopped)) await readAgain(project.path, changeId);
+        // Also after a refusal: the card that offered the stop was older than this.
+        await readAgain(project.path, changeId);
         return c.json({ error: swReasonOf(err) }, 409);
       }
       if (answer.requested) {

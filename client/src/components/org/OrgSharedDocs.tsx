@@ -1,28 +1,16 @@
-/*
- * OrgSharedDocs — the organization-documents panel (AC-1, between the
- * chart and the lead cards): GET/view-only tiles for `leadwright.json` (the
- * assistants view the server projects from it, assistant-sessions WU B1),
- * `conventions.md`, `principal.md`, `decision_log.md`. Each opens the same
- * read-only `OrgDocViewerModal`. The optional profile editor is separate.
- *
- * A fifth tile, `decisions-proposed.md` (FR-01.71 (F), iterate-2026-09-06-
- * decisions-proposed-countersign), is DELIBERATELY different: it opens the
- * dedicated, write-capable `OrgDecisionsProposedModal` instead — parsed
- * entries with a Countersign button each, never the generic viewer (which
- * stays read-only-only, per its own doc comment).
- */
+/* Shared settings, context editor and read-only organization documents. */
 
-import { useRef, useState } from "react";
-import { BookOpen, Files, Inbox, User } from "lucide-react";
+import { useState } from "react";
+import { BookOpen, Files, Inbox, User, Folder } from "lucide-react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useWidthClass } from "../../hooks/useWidthClass";
 import { NavList } from "../common/NavList";
 import { SettingsSideNav } from "../settings/SettingsSideNav";
 
-import { fetchOrgChart, fetchOrgFileText } from "../../lib/orgApi";
+import { fetchOrgChart, fetchOrgFileText, type OrgChartView } from "../../lib/orgApi";
+import { OrgContexts } from "./OrgContexts";
 import { PrincipalEditorButton } from "./PrincipalEditor";
 import { OrgDocViewerModal } from "./OrgDocViewerModal";
-import { OrgDecisionsProposedModal } from "./OrgDecisionsProposedModal";
 
 interface Tile {
   path: string;
@@ -70,15 +58,13 @@ const TILES: Tile[] = [
 const sections = [
   {id:"profile",label:"Shared profile",icon:User},
   {id:"practices",label:"Working practices",icon:BookOpen},
+  {id:"contexts",label:"Contexts",icon:Folder},
   {id:"decisions",label:"Decisions",icon:Inbox},
   {id:"files",label:"Organization files",icon:Files},
 ] as const;
 
-export function OrgSharedDocs() {
+export function OrgSharedDocs({chart}: {chart?:OrgChartView} = {}) {
   const [openTile, setOpenTile] = useState<Tile | null>(null);
-  const [decisionsProposedOpen, setDecisionsProposedOpen] = useState(false);
-  // No Dialog.Trigger, so Radix has nothing to return focus to on close: hand it back to the opener.
-  const proposedBtnRef = useRef<HTMLButtonElement>(null);
   const phone=useWidthClass()==="compact";
   const [params]=useSearchParams();
   const {state}=useLocation();
@@ -86,7 +72,7 @@ export function OrgSharedDocs() {
   const selected=chosen??(!phone ? sections[0] : undefined);
   const destination=(id:string)=>"?tab=shared&shared="+id;
   const tileButton=(tile:Tile)=><button type="button" className={selected?.id==="files"?"dtile org-card":"btn-outline"} data-testid={"org-shared-doc-view-"+tile.path} onClick={()=>setOpenTile(tile)}><span className={selected?.id==="files"?"dn":undefined}>{selected?.id === "files" ? tile.label : "View " + tile.meta.toLowerCase()}</span></button>;
-  const proposedButton=<button type="button" className={selected?.id==="files"?"dtile org-card":"btn-outline"} ref={proposedBtnRef} data-testid="org-shared-doc-view-decisions-proposed.md" onClick={()=>setDecisionsProposedOpen(true)}><span className={selected?.id==="files"?"dn":undefined}>{selected?.id==="files" ? "decisions-proposed.md" : "Waiting decisions"}</span></button>;
+
 
   return (
     <>
@@ -104,11 +90,12 @@ export function OrgSharedDocs() {
               <p>Shared working practices describe how your assistants work together.</p>
               <div className="org-studio-shared-actions"><PrincipalEditorButton conventions primary/>{tileButton(TILES[1])}</div>
             </>}
+            {selected.id==="contexts" && <OrgContexts chart={chart} />}
             {selected.id==="decisions" && <>
-              <p>Review pending decisions and see the decisions that have already been made.</p>
-              <div className="org-studio-shared-actions">{proposedButton}{tileButton(TILES[3])}</div>
+              <p>See decisions that have already been made. Outstanding proposals are available in Inbox and on each assistant’s page.</p>
+              <div className="org-studio-shared-actions">{tileButton(TILES[3])}</div>
             </>}
-            {selected.id==="files" && <div className="org-studio-shared-actions">{TILES.map(tile=><div key={tile.path}>{tileButton(tile)}</div>)}{proposedButton}</div>}
+            {selected.id==="files" && <div className="org-studio-shared-actions">{TILES.map(tile=><div key={tile.path}>{tileButton(tile)}</div>)}</div>}
           </section>
         </div>}
       </section>
@@ -122,15 +109,7 @@ export function OrgSharedDocs() {
           renderAs={openTile.renderAs}
         />
       )}
-      {decisionsProposedOpen && (
-        <OrgDecisionsProposedModal
-          open={decisionsProposedOpen}
-          onOpenChange={(o) => {
-            setDecisionsProposedOpen(o);
-            if (!o) requestAnimationFrame(() => proposedBtnRef.current?.focus());
-          }}
-        />
-      )}
+
     </>
   );
 }

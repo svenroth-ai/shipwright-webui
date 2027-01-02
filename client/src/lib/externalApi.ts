@@ -110,6 +110,7 @@ export interface ExternalTask extends WorkSessionFields {
    * leadHandoff, promotedFromTriageId. All optional + additive.
    */
   domain?: string;
+  assistantAssignmentId?: string;
   priority?: "P0" | "P1" | "P2" | "P3";
   complexityHint?: "small" | "medium" | "large";
   tags?: string[];
@@ -262,15 +263,13 @@ export async function createTask(args: {
   sessionUuid?: string;
   parentRunMaster?: boolean;
   /**
-   * iterate-2026-05-14 lead-foundation-task-schema — five user-creatable
-   * leadwright fields. All optional + only included in the POST body
-   * when the caller sets them (NewIssueModal omits keys whose input is
-   * empty). The server soft-drops malformed shapes per the wire-level
-   * contract. Daemon-owned fields (claimToken, leadHandoff, …) are NOT
-   * accepted here — the daemon mutates them via the claim helper in the
-   * leadwright repo.
+   * Optional Leadwright routing fields. The modal omits empty fields.
+   * The server validates their wire shapes; daemon-owned claim and handoff
+   * fields are updated only by Leadwright.
    */
   domain?: string;
+  /** Explicit operator intent, not an assignment identity. */
+  assignAssistant?: true;
   priority?: "P0" | "P1" | "P2" | "P3";
   complexityHint?: "small" | "medium" | "large";
   tags?: string[];
@@ -422,6 +421,7 @@ export interface TaskUpdatePatch {
   priority?: string;
   complexityHint?: string;
   domain?: string;
+  assignAssistant?: true;
   tags?: string[];
   blockedBy?: string[];
   taskStateId?: string; // "" clears

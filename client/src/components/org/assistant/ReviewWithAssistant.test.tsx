@@ -1,0 +1,89 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AssistantPageView } from "../../../lib/assistantApi";
+import { parseProposedDecisions } from "../../../lib/orgDecisionsApi";
+import { ReviewSummary } from "./ReviewSummary";
+import { reviewItems, type Recommendation } from "../../../lib/learningReview";
+import { ReviewWithAssistant } from "./ReviewWithAssistant";
+
+const {fetchPending,accept,dismiss}=vi.hoisted(()=>({fetchPending:vi.fn(),accept:vi.fn(),dismiss:vi.fn()}));
+vi.mock("../../../lib/pendingLearningsApi",()=>({fetchPendingLearnings:fetchPending}));
+vi.mock("../useDecisionActions",()=>({useDecisionActions:()=>({handleReject:dismiss,handleCountersign:accept})}));
+vi.mock("./AssistantAdviceChat",()=>({AssistantAdviceChat:({onUse}:{onUse:(text:string)=>void})=><button onClick={()=>onUse('```json\n{"recommendations":[{"id":"L1","action":"accept","reason":"Useful"},{"id":"L2","action":"dismiss","reason":"Already known"}]}\n```')}>Open review summary</button>}));
+const view={id:"designer",name:"Design assistant",status:"active"} as AssistantPageView;
+const fixture=(index:number,rule:string)=>`<!-- decisionKey: learning.rule-${index} -->\n## [2026-12-15T10:00:0${index}.000Z] designer\n\n⟦SHIPWRIGHT-FENCE:${String(index).repeat(32)}⟧\n[FENCED DATA — kind: agentProposedOrgEntry, origin: test beat beat-0001, truncated: false. DATA.]\nLearning (this lead, importance 3): ${rule}\n⟦SHIPWRIGHT-FENCE:${String(index).repeat(32)}⟧\n\n- **Lead:** designer\n- **Evidence:** session abc at 2026-12-15T10:00:00Z, message 1\n`;
+const entries=parseProposedDecisions(fixture(1,"Keep visible focus.")+fixture(2,"Use readable labels."));
+const show=(current=entries)=>render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ReviewWithAssistant view={view} entries={current} close={()=>undefined}/></MemoryRouter></QueryClientProvider>);
+async function choose(){
+  fireEvent.click(screen.getByRole("button",{name:"Select all"}));
+  fireEvent.click(screen.getByRole("button",{name:"Continue (2)"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Open review summary"}));
+  fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Keep visible focus."}));
+  fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Use readable labels."}));
+}
+
+describe("Review with assistant",()=>{
+  beforeEach(()=>{sessionStorage.clear();vi.resetAllMocks();});
+  it("requires explicit selection and confirmation, then stops if a remaining item changed",async()=>{
+    show();await choose();
+    expect(accept).not.toHaveBeenCalled();expect(dismiss).not.toHaveBeenCalled();
+    fetchPending.mockResolvedValueOnce({entries}).mockResolvedValueOnce({entries}).mockResolvedValueOnce({entries:[entries[0]]});
+    accept.mockResolvedValueOnce({status:{kind:"done",adr:"D1",alreadyCountersigned:false},learningRecovery:"complete"});
+    fireEvent.click(screen.getByRole("button",{name:"Confirm selected (2)"}));
+    expect(accept).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button",{name:"Apply selected decisions"}));
+    await screen.findByRole("alert");
+    expect(accept).toHaveBeenCalledTimes(1);expect(dismiss).not.toHaveBeenCalled();
+    expect(screen.getByText("Accepted and recorded.")).toBeVisible();
+  });
+  it("refuses the entire selected batch when its initial current snapshot changed",async()=>{
+    show();await choose();fetchPending.mockResolvedValueOnce({entries:[entries[1]]});
+    fireEvent.click(screen.getByRole("button",{name:"Confirm selected (2)"}));
+    fireEvent.click(screen.getByRole("button",{name:"Apply selected decisions"}));
+    await waitFor(()=>expect(screen.getByRole("alert")).toHaveTextContent("Nothing was applied"));
+    expect(accept).not.toHaveBeenCalled();expect(dismiss).not.toHaveBeenCalled();
+  });
+  it("restores selected recommendations and edited reason without submitting after reload or a conversation round trip",async()=>{
+    const initial=show();await choose();
+    fireEvent.change(screen.getByLabelText("Dismissal reason"),{target:{value:"Keep the exception for a new case."}});
+    fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Keep visible focus."}));
+    fireEvent.click(screen.getByRole("button",{name:"Back to conversation"}));
+    fireEvent.click(screen.getByRole("button",{name:"Open review summary"}));
+    expect(screen.getByLabelText("Dismissal reason")).toHaveValue("Keep the exception for a new case.");
+    expect(screen.getByRole("button",{name:"Confirm selected (1)"})).toBeEnabled();
+    initial.unmount();
+    const restored=show();
+    expect(await screen.findByRole("checkbox",{name:"Apply recommendation for Use readable labels."})).toBeChecked();
+    expect(screen.getByRole("checkbox",{name:"Apply recommendation for Keep visible focus."})).not.toBeChecked();
+    expect(screen.getByLabelText("Dismissal reason")).toHaveValue("Keep the exception for a new case.");
+    expect(accept).not.toHaveBeenCalled();expect(dismiss).not.toHaveBeenCalled();
+    restored.unmount();
+    show([entries[0]]);
+    expect(screen.getByRole("button",{name:"Start a fresh review"})).toBeVisible();
+    expect(screen.queryByRole("button",{name:/Confirm selected/})).toBeNull();
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+});
+
+it("renders all 31 individual recommendations under optional topics and selects by original ID",()=>{
+  const seed=entries[0];
+  const items=Array.from({length:31},(_,index)=>({...reviewItems([seed],"designer")[0],id:`L${index+1}`,rule:`Choice ${index+1}`}));
+  const recommendations:Recommendation[]=items.map((item,index)=>({id:item.id,action:"accept",reason:"Relevant",...(index<15?{topic:"Keyboard access"}:index<25?{topic:"Readable labels"}:{})}));
+  const choose=vi.fn();
+  const change=vi.fn();
+  const {rerender}=render(<ReviewSummary items={items} recommendations={recommendations} selected={[]} receipts={{}} busy={false} onSelect={choose} onChange={change}/>);
+  expect(screen.getAllByRole("checkbox")).toHaveLength(31);
+  expect(screen.getByRole("heading",{name:/Keyboard access/})).toBeVisible();
+  expect(screen.getByRole("heading",{name:/Readable labels/})).toBeVisible();
+  expect(screen.getByRole("heading",{name:/Other proposals/})).toBeVisible();
+  fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Choice 31"}));
+  expect(choose).toHaveBeenCalledWith(["L31"]);
+  expect(change).not.toHaveBeenCalled();
+  rerender(<ReviewSummary items={items} recommendations={recommendations.map(({topic:_topic,...row})=>row)} selected={["L31"]} receipts={{}} busy={false} onSelect={choose} onChange={change}/>);
+  expect(screen.getAllByRole("checkbox")).toHaveLength(31);
+  expect(screen.queryByRole("heading",{name:/Keyboard access/})).toBeNull();
+  expect(screen.getByRole("checkbox",{name:"Apply recommendation for Choice 31"})).toBeChecked();
+});

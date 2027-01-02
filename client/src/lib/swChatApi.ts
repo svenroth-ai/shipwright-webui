@@ -6,7 +6,7 @@ import { EXTERNAL_API, httpJson } from "./externalApi";
 import type { SwQuestionInboxItem } from "./inboxItemTypes";
 import type { ChatItem } from "../types/chatWire";
 
-export type SwChatItem = ChatItem & { /** What a tool step was run on. */ target?: string };
+export type SwChatItem = ChatItem & { /** What a tool step was run on. */ target?: string; /** A notice's tooltip (a digest its row does not show). */ title?: string };
 
 /** An operator message of the turn output (server `core/sw-chat.ts`). */
 export interface SwOperatorMessage {

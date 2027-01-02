@@ -1,3 +1,4 @@
+import { assistantPath, assistantRelative } from "../../core/leadwright-home-paths.js";
 /*
  * external/org/decisions-audit.ts — the audit records of the proposal
  * decisions (campaign shadow-proposals-webui, W3): one `decision_rejected`
@@ -18,7 +19,6 @@
  */
 
 import { accessSync, constants as fsConstants, existsSync, lstatSync as lstatSyncReal, statSync } from "node:fs";
-import { join } from "node:path";
 
 import { appendAuditLine, resolveParentLeadId } from "./audit-append.js";
 import { readAuditLinesGuarded } from "./audit-log.js";
@@ -80,7 +80,7 @@ function readAuditLines(deps: DecisionAuditDeps, leadId: string): string[] {
   const read = readAuditLinesGuarded({ leadsRoot: deps.leadsRoot }, leadId);
   if (read.status === 200) return read.linesNewestFirst;
   if (read.status === 404) return [];
-  if (read.status === 403) throw new OrgSymlinkEscapeError(join(deps.leadsRoot, leadId, "audit.jsonl"));
+  if (read.status === 403) throw new OrgSymlinkEscapeError(assistantPath(deps.leadsRoot, leadId, "audit.jsonl"));
   throw new AuditUnwritableError(leadId, `cannot be read (${read.body.error}): fix the file, then retry`);
 }
 
@@ -137,7 +137,7 @@ function isOwnRecord(line: string, f: DecisionAuditFacts, anyReason = false): bo
 
 /** The lead's own folder exists (the audit never creates a lead that is not there). */
 export function leadFolderExists(deps: DecisionAuditDeps, leadId: string): boolean {
-  const dir = join(deps.leadsRoot, leadId);
+  const dir = assistantPath(deps.leadsRoot, leadId);
   if (!existsSync(dir)) return false;
   // A symlinked lead folder must not let an audit file be created outside leadsRoot.
   if (!realPathGuard(deps.leadsRoot, dir).ok) throw new OrgSymlinkEscapeError(dir);
@@ -148,14 +148,14 @@ export function leadFolderExists(deps: DecisionAuditDeps, leadId: string): boole
 export function assertAuditAppendable(deps: DecisionAuditDeps, leadId: string): void {
   if (!leadFolderExists(deps, leadId)) return;
   readAuditLines(deps, leadId); // unreadable / symlink -> throws
-  const file = join(deps.leadsRoot, leadId, "audit.jsonl");
+  const file = assistantPath(deps.leadsRoot, leadId, "audit.jsonl");
   try {
     if (existsSync(file)) {
       if (!statSync(file).isFile()) throw new Error("not a file");
       accessSync(file, fsConstants.W_OK);
     } else {
       // absent audit file: the append creates it, so the lead folder must allow that
-      accessSync(join(deps.leadsRoot, leadId), fsConstants.W_OK);
+      accessSync(assistantPath(deps.leadsRoot, leadId), fsConstants.W_OK);
     }
   } catch {
     throw new AuditUnwritableError(leadId, "is read-only: make it writable, then retry");
@@ -166,7 +166,7 @@ export function assertAuditAppendable(deps: DecisionAuditDeps, leadId: string): 
 export function ensureDecisionAudit(deps: DecisionAuditDeps, f: DecisionAuditFacts): boolean {
   if (!leadFolderExists(deps, f.leadId)) return false;
   if (readAuditLines(deps, f.leadId).some((l) => isOwnRecord(l, f))) return false;
-  const auditGuard = pathGuard(deps.leadsRoot, join(f.leadId, "audit.jsonl"));
+  const auditGuard = pathGuard(deps.leadsRoot, assistantRelative(deps.leadsRoot, f.leadId, "audit.jsonl"));
   if (!auditGuard.ok) throw new Error(`audit path rejected: ${auditGuard.reason}`);
   const lstat = deps.lstatSync ?? ((p: string) => lstatSyncReal(p));
   const verb = f.kind === "decision_rejected" ? "rejected" : "countersigned";

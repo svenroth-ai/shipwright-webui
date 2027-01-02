@@ -17,12 +17,12 @@ import { test, expect, type Page } from "@playwright/test";
 
 const DOC = ["# Architecture", "", "Some preview body text.", ""].join("\n");
 
-async function mockFile(page: Page) {
+async function mockFile(page: Page, text = DOC) {
   await page.route("**/api/external/projects/**/file**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "text/markdown; charset=utf-8",
-      body: DOC,
+      body: text,
     }),
   );
   // Trap any accidental new-tab pop-out regression.
@@ -104,3 +104,34 @@ test.describe("SmartViewer pop-out modal", () => {
     expect(openCalls).toBe(0);
   });
 });
+
+for (const width of [390, 820, 1440]) {
+  test(`preview controls do not cover the heading at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 882 });
+    await mockFile(page, "# You are invited: Atlas preview\n\nA synthetic document for a viewer layout check.");
+    await page.goto("/preview?projectId=proj-x&path=atlas-preview.md");
+    const heading = page.getByRole("heading", { level: 1 });
+    const edit = page.getByTestId("smart-viewer-edit");
+    const popout = page.getByTestId("smart-viewer-popout");
+    await expect(heading).toBeVisible();
+    await expect(edit).toBeVisible();
+    await expect(popout).toBeVisible();
+    const geometry = await heading.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const title = range.getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('[data-testid="smart-viewer-edit"], [data-testid="smart-viewer-popout"]')].map((button) => button.getBoundingClientRect());
+      return {
+        overlaps: buttons.some((button) => title.left < button.right && title.right > button.left && title.top < button.bottom && title.bottom > button.top),
+        aboveTitle: buttons.every((button) => button.bottom <= title.top),
+        touchTargets: buttons.every((button) => button.height >= 44 && button.width >= 44),
+      };
+    });
+    expect(geometry.overlaps).toBe(false);
+    if (width === 390) {
+      expect(geometry.aboveTitle).toBe(true);
+      expect(geometry.touchTargets).toBe(true);
+    }
+    await page.screenshot({ path: testInfo.outputPath(`viewer-${width}.png`), animations: "disabled" });
+  });
+}

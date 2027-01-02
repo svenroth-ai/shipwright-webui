@@ -82,7 +82,7 @@ describe("OrgDecisionsProposedModal", () => {
     ]});
     render(<QueryClientProvider client={qc}><OrgDecisionsProposedModal open learningOnly inline assistantId="acme-lead" onOpenChange={()=>{}} /></QueryClientProvider>);
     expect(await screen.findByText("Keep the main action visible.")).toBeVisible();
-    expect(screen.getByText("Apply learning to")).toBeVisible();
+    expect(screen.getByText("Destination")).toBeVisible();
     expect(screen.getByText("Priority",{exact:true})).not.toBeVisible();
     fireEvent.click(screen.getByText("Source and details"));
     expect(screen.getByText("Priority",{exact:true})).toBeVisible();
@@ -113,7 +113,7 @@ describe("OrgDecisionsProposedModal", () => {
     ])));
     fireEvent.click(screen.getByRole("button",{name:"Previous proposal"}));
     expect(await screen.findByText("Keep the changed action visible.")).toBeVisible();
-    expect(screen.getByRole("button",{name:/Confirm learning proposal from/})).toBeDisabled();
+    expect(screen.getByRole("button",{name:/Accept proposal from/})).toBeDisabled();
     expect(screen.getByRole("button",{name:"I have read the new version"})).toBeVisible();
   });
 
