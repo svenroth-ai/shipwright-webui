@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { ChevronRight } from "lucide-react";
 import { MenuSelect } from "../../common/MenuSelect";
 import { DocumentMarkdown } from "../../external/SmartViewer/DocumentMarkdown";
 import { learningLineWords, isConfirmedPersonalLearning } from "../../org/assistant/AssistantLearnedLine";
@@ -60,6 +61,11 @@ export function CaseSetEditor({lines,busy,onFreeze,draft}:{lines:LearningLineVie
 }
 
 const caseVerdict={gain:"Improved",loss:"Regressed",tie:"No change",uncertain:"Uncertain"};
+function resultLabel(row:EvaluationReport["cases"][number]):string {
+  if(row.leftOutcome==="pass"&&row.rightOutcome==="pass")return "Both passed";
+  if(row.leftOutcome==="fail"&&row.rightOutcome==="fail")return "Both failed";
+  return row.verdict?caseVerdict[row.verdict]:"Review result";
+}
 
 function answerLabel(blind:boolean,side:"left"|"right") {
   return blind ? (side==="left"?"Answer A":"Answer B") : (side==="left"?"Current skill":"Proposed skill");
@@ -88,18 +94,19 @@ function EvalJudgement({report,set,busy,onJudge,votes,onVote}:{report:Evaluation
     <button className="btn-primary" type="button" disabled={!checked||busy} onClick={()=>onJudge(human.map(item=>({id:item.id,left:votes[item.id].left!,right:votes[item.id].right!})))}>Submit judgements</button>
   </section>;
 }
-export function EvaluationReportView({report,set,busy,onJudge,onDecline,votes,onVote}:{report:EvaluationReport;set:EvaluationSet;busy:boolean;onJudge:(judgements:EvaluationJudgement[])=>void;onDecline?:()=>void;votes:ComparisonVotes;onVote:(id:string,side:"left"|"right",value:EvaluationVote)=>void}) {
+export function EvaluationReportView({report,set,busy,onJudge,onDecline,votes,onVote,heading}:{report:EvaluationReport;set:EvaluationSet;busy:boolean;onJudge:(judgements:EvaluationJudgement[])=>void;onDecline?:()=>void;heading?:string;votes:ComparisonVotes;onVote:(id:string,side:"left"|"right",value:EvaluationVote)=>void}) {
   const blind=report.status==="blind";
   const resultText=comparisonResultText(report);
   return <section className="creator-section-stack" aria-label="Comparison results">
-    <h3>{evaluationStatusText(report.status)}</h3><p>Claude compared the answers based on the skill instructions. Automatic script examples are checked separately.</p>
-    {!blind&&resultText?<><p>{resultText}</p><details><summary>How this was checked</summary><p>{report.summary}</p></details></>:<p>{report.summary}</p>}
+    <h3>{heading??evaluationStatusText(report.status)}</h3><p>Claude generates answers without tools. Code checks exact answers, and you judge the other results. Automatic script examples are checked separately.</p>
+    {!blind&&resultText?<><p className="font-semibold">{resultText}</p><details><summary>How this was checked</summary><p>{report.summary}</p></details></>:<p>{report.summary}</p>}
     {onDecline&&["eligible","blocked","blind"].includes(report.status)&&<button className="btn-outline" type="button" disabled={busy} onClick={onDecline}>Keep current skill</button>}
-    {blind?<EvalJudgement key={report.comparisonId+":"+report.reportRevision} report={report} set={set} busy={busy} onJudge={onJudge} votes={votes} onVote={onVote}/>:report.cases.map(row=>{
+    {blind?<EvalJudgement key={report.comparisonId+":"+report.reportRevision} report={report} set={set} busy={busy} onJudge={onJudge} votes={votes} onVote={onVote}/>:<div className="creator-evaluation-results">{report.cases.map(row=>{
       const item=set.cases.find(candidate=>candidate.id===row.id);
       if(!item)return null;
-      return <details key={row.id} className="creator-evaluation-case">
-        <summary>{item.id.replace("case-","Case ")}{row.verdict?" · "+(row.leftOutcome==="fail"&&row.rightOutcome==="fail"?"Still failing":caseVerdict[row.verdict]):""}{item.required?" · Required":""}</summary>
+      return <details key={row.id} className="creator-evaluation-result">
+        <summary><span className="min-w-0"><span className="creator-result-input" title={item.input}>{item.input}</span>
+          <span className="org-meta block">{resultLabel(row)}{item.required?" · Required":""}</span></span><ChevronRight size={16} aria-hidden="true"/></summary>
         <p>{item.input}</p><p><strong>{item.assessment==="objective"?"Expected answer":"Review criteria"}</strong> {item.expected}</p>
         <p className="org-meta">{item.reason}</p>
         {(["left","right"] as const).map(side=><div key={side} className="creator-evaluation-answer">
@@ -108,7 +115,7 @@ export function EvaluationReportView({report,set,busy,onJudge,onDecline,votes,on
           <DocumentMarkdown isolatedSnapshot text={row[side]}/>
         </div>)}
       </details>;
-    })}
+    })}</div>}
     {!blind&&report.current&&report.candidate&&<details><summary>Version, timing and model usage</summary>
       <p>Model: {report.model}</p><p>Current version fingerprint: <code>{report.current.digest}</code></p><p>Compared version fingerprint: <code>{report.candidate.digest}</code></p><p>{report.kind==="replay"?"Historical accepted run":"Current version run"}: {(report.current.elapsedMs/1000).toFixed(1)} s · ${report.current.costUsd.toFixed(4)}</p>
       <p>{report.kind==="replay"?"New replay run":"Proposed version run"}: {(report.candidate.elapsedMs/1000).toFixed(1)} s · ${report.candidate.costUsd.toFixed(4)}</p>

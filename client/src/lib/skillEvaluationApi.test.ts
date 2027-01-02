@@ -13,5 +13,5 @@ it("preserves exact operator request and storage-disabled response policy",async
 it("does not turn missing outcomes into known successes",()=>{
   const report={cases:[{id:"A",left:"FLAG",right:"FLAG",verdict:"tie"}]} as EvaluationReport;
   expect(comparisonResultText(report)).toBe("0 improved · 0 regressed · 0 uncertain");
-  expect(comparisonResultText({...report,cases:[{...report.cases[0],leftOutcome:"fail",rightOutcome:"fail"}]})).toBe("0 improved · 0 regressed · 0 uncertain · 1 still failing");
+  expect(comparisonResultText({...report,cases:[{...report.cases[0],leftOutcome:"fail",rightOutcome:"fail"}]})).toBe("0 of 1 passed · 0 improved · 0 regressed · 0 uncertain · 1 still failing");
 });

@@ -20,7 +20,8 @@ export function comparisonResultText(report:EvaluationReport):string|undefined {
   const uncertain=cases.filter(row=>row.verdict==="uncertain").length;
   const unchangedFailures=cases.filter(row=>row.leftOutcome==="fail"&&row.rightOutcome==="fail").length;
   const knownOutcomes=cases.every(row=>row.leftOutcome&&row.rightOutcome);
-  return `${improved} improved · ${regressed} regressed · ${uncertain} uncertain${knownOutcomes?` · ${unchangedFailures} still failing`:""}`;
+  const passed=cases.filter(row=>row.rightOutcome==="pass").length;
+  return `${knownOutcomes?`${passed} of ${cases.length} passed · `:""}${improved} improved · ${regressed} regressed · ${uncertain} uncertain${knownOutcomes?` · ${unchangedFailures} still failing`:""}`;
 }
 export type EvaluationState = {sets:EvaluationSet[];comparisons:EvaluationComparison[];corrections:{skill:string;digest:string;text:string;createdAt:string}[];report?:EvaluationReport};
 export type EvaluationRequest =

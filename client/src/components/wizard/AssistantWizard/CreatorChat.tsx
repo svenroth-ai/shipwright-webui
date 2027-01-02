@@ -366,7 +366,7 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
           <SkillReview draft={d} />
           {evaluationEnabled&&draftId&&learning&&<div ref={evaluationTarget}>
             <details className="creator-overview-row creator-evaluation-overview" open={evaluation.expanded} onToggle={event=>evaluation.setExpanded(event.currentTarget.open)}>
-              <summary>Compare skill versions {evaluation.data?.report&&<small> · {evaluationStatusText(evaluation.data.report.status)}</small>}</summary>
+              <summary>Compare skill versions {!evaluation.expanded&&evaluation.data?.report&&<small> · {evaluationStatusText(evaluation.data.report.status)}</small>}</summary>
               <div className="creator-row-body">{evaluation.unsupported?<p>Update Leadwright to compare skill versions. Ordinary skill improvements remain available.</p>:<>{caseLearnings.isError&&<p role="status">Confirmed learning references are unavailable. <button type="button" className="btn-outline" onClick={()=>void caseLearnings.refetch()}>Check again</button></p>}<SkillEvaluationPanel key={draftId} controller={evaluation} draftId={draftId} revision={d.revision} assistantRevision={learning.assistantRevision} prepared={!!d.ready&&!!d.audit&&!d.folder&&!d.outcome&&!staleRevision&&!unsent.trim()} busy={busy&&!evaluating} lines={caseLearnings.data?.lines??[]}/></>}</div>
             </details>
           </div>}

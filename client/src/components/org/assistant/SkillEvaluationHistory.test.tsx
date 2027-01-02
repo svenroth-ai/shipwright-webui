@@ -32,7 +32,9 @@ it("records a version-bound correction and explicitly replays the selected accep
   await screen.findByRole("menuitemradio",{name:/2027/});
   fireEvent.click(screen.getAllByRole("menuitemradio").at(-1)!);
   fireEvent.click(screen.getByRole("button",{name:"Repeat comparison"}));
-  expect(await screen.findByRole("heading",{name:"Repeat evaluation complete"})).toBeVisible();
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Saved comparison"})).toHaveTextContent("Repeat evaluation complete"));
   await waitFor(()=>expect(vi.mocked(skillEvaluation).mock.calls.filter(([,request])=>request.mode==="replay")).toEqual([["designer",{mode:"replay",comparisonId:"accepted",assistantRevision:9,requestId:expect.any(String)}]]));
-  expect(screen.getByText("0 improved · 0 regressed · 0 uncertain · 0 still failing")).toBeVisible();
+  expect(screen.getByText("2 of 2 passed · 0 improved · 0 regressed · 0 uncertain · 0 still failing")).toBeVisible();
+  expect(screen.getAllByText("Both passed · Required")).toHaveLength(2);
+  expect(screen.getByText("Check an icon",{selector:".creator-result-input"})).toBeVisible();
 });

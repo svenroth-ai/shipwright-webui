@@ -150,3 +150,12 @@ it("cancels revoke confirmation when selecting another set and selects the exact
   fireEvent.click(screen.getByRole("button",{name:"Compare both versions"}));
   await waitFor(()=>expect(vi.mocked(skillEvaluation).mock.calls.some(([,request])=>request.mode==="run"&&request.setId==="new")).toBe(true));
 });
+
+it("distinguishes unchanged failures from unchanged passing cases in collapsed rows",()=>{
+  const outcome:EvaluationReport={...report,status:"blocked",cases:[{id:"C1",left:"OK",right:"OK",verdict:"tie",leftOutcome:"fail",rightOutcome:"fail"},{id:"C2",left:"Meaningful action.",right:"Meaningful action.",verdict:"tie",leftOutcome:"pass",rightOutcome:"pass"}]};
+  render(<EvaluationReportView report={outcome} set={set} busy={false} onJudge={()=>undefined} votes={{}} onVote={()=>undefined}/>);
+  expect(screen.getByText("1 of 2 passed · 0 improved · 0 regressed · 0 uncertain · 1 still failing")).toBeVisible();
+  expect(screen.getByText("Both failed · Required")).toBeVisible();
+  expect(screen.getByText("Both passed · Required")).toBeVisible();
+  expect(screen.getByText("Name: Search icon",{selector:".creator-result-input"})).toBeVisible();
+});

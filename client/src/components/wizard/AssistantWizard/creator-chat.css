@@ -158,3 +158,9 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
 .creator-evaluation-case textarea { white-space:pre-wrap; overflow-wrap:anywhere; }
 
 .creator-evaluation-case[data-expanded="false"] { padding:0; border:0; }
+
+.creator-evaluation-result { border-bottom:1px solid var(--creator-rule,#d6d3d1); min-width:0; overflow-wrap:anywhere; }
+.creator-evaluation-result > summary { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-block:8px; min-height:44px; cursor:pointer; }
+.creator-evaluation-result > summary svg { flex:none; }
+.creator-evaluation-result[open] > summary svg { transform:rotate(90deg); }
+.creator-result-input { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-weight:600; }
