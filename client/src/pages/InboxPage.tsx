@@ -93,8 +93,8 @@ export default function InboxPage() {
   // The app shell already reads the org chart. Observe it without issuing another GET from Inbox.
   const checkLearnings = useOrgChartPresence(false) === "present" && !away;
   const pendingLearnings = usePendingLearnings(checkLearnings);
-  const learningCount = checkLearnings && !pendingLearnings.isError ? pendingLearnings.data?.entries.length ?? 0 : 0;
-  const learningIssue = checkLearnings && (pendingLearnings.isError || (pendingLearnings.data?.ambiguous ?? 0) > 0);
+  const learningCount = checkLearnings && !pendingLearnings.isError ? (pendingLearnings.data?.entries.length ?? 0) + (pendingLearnings.data?.decisionEntries?.length ?? 0) : 0;
+  const learningIssue = checkLearnings && (pendingLearnings.isError || (pendingLearnings.data?.ambiguous ?? 0) > 0 || (pendingLearnings.data?.skipped.count??0)>0);
   const isLoading = !away && (sessionsLoading || tasksLoading || reminders.isLoading || mail.isPending);
   const latePending = !away && (assistantItems.isPending || folds.isPending || (checkLearnings && pendingLearnings.isPending));
   const slot = useLateSlot(isLoading, latePending, away);

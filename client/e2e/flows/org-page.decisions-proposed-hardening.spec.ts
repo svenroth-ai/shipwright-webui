@@ -38,8 +38,8 @@ function writeFixture(proposed: string) {
   writeFileSync(PROPOSED_PATH, proposed, "utf8");
 }
 
-async function openWindow(page: import("@playwright/test").Page) {  await page.goto("/org?tab=shared&shared=decisions");
-  await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
+async function openWindow(page: import("@playwright/test").Page) {  await page.goto("/inbox");
+  await page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/}).click();
 }
 
 test.describe("Org page - proposals window hardening", () => {
@@ -75,7 +75,7 @@ test.describe("Org page - proposals window hardening", () => {
     // Having read the new version, the operator confirms it and a second click approves it.
     await page.getByTestId(`org-decisions-proposed-changed-ack-${row}`).click();
     await page.getByTestId(`org-decisions-proposed-countersign-${row}`).click();
-    await expect(page.getByTestId(`org-decisions-proposed-result-${row}`)).toContainText("Countersigned as ADR-0001");
+    await expect(page.getByTestId(`org-decisions-proposed-result-${row}`)).toContainText("Countersigned as Decision D3F9A1C0E");
   });
 
   // @covers FR-01.71

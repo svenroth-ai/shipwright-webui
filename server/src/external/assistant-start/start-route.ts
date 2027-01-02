@@ -39,8 +39,8 @@
  * freshly checked perimeter). Without a transcript, previously dispatched
  * or uncertain managed input blocks a fresh start to prevent replay.
  */
+import { assistantPath } from "../../core/leadwright-home-paths.js";
 import { realpathSync } from "node:fs";
-import path from "node:path";
 import { Hono, type MiddlewareHandler } from "hono";
 
 import { checkLeadwrightCliContract, leadwrightCliEntry, runLeadwrightCli, type RunLeadwrightCliOptions } from "../../core/leadwright-cli-client.js";
@@ -195,7 +195,7 @@ export function createStartRouter(deps: StartRouteDeps): Hono {
       const sendInitial = task.assistantSession?.initialPrompt === "pending" || (capped && mode === "start");
       const holdInput = capped || sendInitial;
       // Before Leadwright writes any guard file: the trust dialog would stop the session anyway.
-      const trust = trusted(path.join(deps.leadsRoot, claimedBy, "work"));
+      const trust = trusted(assistantPath(deps.leadsRoot, claimedBy, "work"));
       if (!trust.trusted) {
         return c.json({ error: "folder_untrusted", message: `${trust.reason}. Start Claude Code once in '${deps.leadsRoot}' and trust that folder; every assistant's working folder below it is then trusted.` }, 409);
       }

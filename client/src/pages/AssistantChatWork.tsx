@@ -9,8 +9,8 @@ import { useAssistantItems } from "../components/assistant-items/useAssistantIte
 import { DocumentMarkdown } from "../components/external/SmartViewer/DocumentMarkdown";
 import { FormDialog } from "../components/common/FormDialog";
 import {
-  assistantChatId, assignAssistantWork, saveAssistantChatContext,previewAssistantChatOutput,
-  type AssistantChatContext, type AssistantChatRead, type AssistantChatWork,
+  assistantChatId, assignAssistantWork, previewAssistantChatOutput,
+  type AssistantChatRead, type AssistantChatWork,
 } from "../lib/assistantChatApi";
 
 type Assistant = { id: string; name: string };
@@ -106,23 +106,4 @@ export function ConversationWorkUpdates({work,assistants,openDetails,openResult}
       <FileText size={20} aria-hidden="true"/><span><strong>View approved result</strong><small>{assistants.find(assistant=>assistant.id===item.assignee)?.name ?? "Assistant"} · Verified version</small></span><ChevronRight size={17} aria-hidden="true"/>
     </button>)}
   </section>;
-}
-
-export function ContextEditor({context, assistants, onClose, onSaved}: {context?:AssistantChatContext;assistants:Assistant[];onClose:()=>void;onSaved:(context:AssistantChatContext)=>void}) {
-  const [draft,setDraft] = useState<AssistantChatContext>(()=>context ?? {contextId:assistantChatId(),revision:0,name:"",brief:"",assistantIds:[],references:[]});
-  const [references,setReferences] = useState(draft.references.join("\n"));
-  const mutation = useMutation({
-    mutationFn:()=>saveAssistantChatContext({...draft,name:draft.name.trim(),references:references.split(/\r?\n/).map(value=>value.trim()).filter(Boolean)}),
-    onSuccess:result=>onSaved(result.context),
-  });
-  return <FormDialog ground="leadwright" className={dialogClass} open onOpenChange={open=>{if(!open&&!mutation.isPending)onClose();}} title={context ? "Edit context" : "New context"} subtitle="Share useful product or work background with selected assistants." testId="assistant-chat-context">
-    <form className="assistant-chat-new-fields" onSubmit={event=>{event.preventDefault();mutation.mutate();}}>
-      <label>Name<input required value={draft.name} maxLength={120} onChange={event=>setDraft({...draft,name:event.target.value})}/></label>
-      <label>Background<textarea rows={4} value={draft.brief} maxLength={6000} placeholder="Purpose, audience, typical use…" onChange={event=>setDraft({...draft,brief:event.target.value})}/></label>
-      <fieldset><legend>Assistants with this context</legend>{assistants.map(assistant=><label className="assistant-chat-context-checkbox" key={assistant.id}><input type="checkbox" checked={draft.assistantIds.includes(assistant.id)} onChange={event=>setDraft({...draft,assistantIds:event.target.checked?[...draft.assistantIds,assistant.id]:draft.assistantIds.filter(id=>id!==assistant.id)})}/>{assistant.name}</label>)}</fieldset>
-      <label>Reference files (optional)<textarea rows={3} value={references} placeholder="product-brief.md" onChange={event=>setReferences(event.target.value)}/><small>One relative Markdown or text path per line. Existing assistant permissions apply.</small></label>
-      {mutation.isError && <p role="alert">Could not save this context. Check the selected assistants and references or reload the latest version.</p>}
-      <button type="submit" className="btn-primary" disabled={!draft.name.trim()||draft.assistantIds.length===0||mutation.isPending}>Save context</button>
-    </form>
-  </FormDialog>;
 }

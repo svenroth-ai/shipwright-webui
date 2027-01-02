@@ -9,6 +9,7 @@
  * `server/src/types/org-assistant-edit-schema-sync.test.ts`.
  */
 
+import type { LearningFocus } from "./learningFocus";
 import { ApiError, decodeApiError } from "./externalApi";
 import { ORG_API } from "./orgApi";
 import { cliErrorText, type AssistantPageView } from "./assistantApi";
@@ -128,11 +129,11 @@ export function editErrorText(err: unknown): string {
   }
 }
 
-export async function refineFocus(id: string, text: string, turns: { question: string; answer: string }[]) {
+export async function refineFocus(id: string, text: string, turns: { question: string; answer: string }[], assistantRevision?: number) {
   const response = await fetch(`${ORG_API}/leads/${encodeURIComponent(id)}/refine-focus`, {
     method: "POST", cache: "no-store", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text, turns }),
+    body: JSON.stringify({ text, turns, ...(assistantRevision!==undefined?{structured:true,assistantRevision}:{}) }),
   });
   if (!response.ok) throw await decodeApiError(response);
-  return await response.json() as { question: string; draft: string; costUsd: number };
+  return await response.json() as { question: string; draft: string; costUsd: number; learningFocus?: LearningFocus };
 }

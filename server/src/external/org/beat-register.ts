@@ -18,6 +18,7 @@
  * once `registerEntriesGuarded` pushed it past the 300-line ceiling.
  */
 
+import { assistantPath } from "../../core/leadwright-home-paths.js";
 import { readFileSync, writeFileSync, renameSync, existsSync, unlinkSync } from "node:fs";
 import path, { dirname, basename } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -112,11 +113,11 @@ export function evaluateRegisterHealth(file: BeatRegisterFile): RegisterHealth {
 export type LstatFn = (p: string) => { isSymbolicLink(): boolean };
 
 export function registerPathFor(leadsRoot: string, leadId: string): string {
-  return path.join(leadsRoot, leadId, "beat-register.json");
+  return assistantPath(leadsRoot, leadId, "beat-register.json");
 }
 
 export function auditPathFor(leadsRoot: string, leadId: string): string {
-  return path.join(leadsRoot, leadId, "audit.jsonl");
+  return assistantPath(leadsRoot, leadId, "audit.jsonl");
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { LearningFocus } from "../core/learning-focus.js";
 /*
  * types/org-assistant.ts — canonical shapes of the assistant page's three
  * reads (assistant-sessions WU 14B, AS-9). Verbatim client mirror:
@@ -42,6 +43,7 @@ export interface AssistantPageView {
   name: string;
   skill: string;
   watcherFocus?: string;
+  learningFocus?: LearningFocus;
   bundledObserver?: boolean;
   /** null: reports to the operator. */
   reportsTo: AssistantRefView | null;

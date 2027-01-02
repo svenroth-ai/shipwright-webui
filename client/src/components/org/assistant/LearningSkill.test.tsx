@@ -599,3 +599,111 @@ it("keeps the failed audit draft and retries preparation directly", async()=>{
   expect(imports).toBe(2);
   unmount();cache.clear();
 });
+
+
+// @covers FR-01.84
+it("saves and activates a checked learning skill on one explicit confirmation", async () => {
+  const workspace = { id:"01234567-2222-4333-8444-555555555555", directory:"/local/workspace", draft:"draft.json" as const };
+  const current = { ...ready, workspace, creatorPrepareVersion:1 };
+  const requests: DraftRequest[] = [];
+  mockCreatorSocket(() => undefined);
+  vi.stubGlobal("fetch", vi.fn(async (url:string, init?:RequestInit) => {
+    const request = JSON.parse(String(init?.body ?? "{}"));
+    if (url.endsWith("/chat")) return Response.json({id:"creator-test",draft:current});
+    if (url.endsWith("/summary")) return Response.json({summary:null,revision:1,reviewing:false});
+    if (!url.endsWith("/skill-creator")) return Response.json({rev:7,name:"Studio planner",status:"active"});
+    if (request.action === "inspect") return Response.json({problems:[]});
+    if (request.action === "listDrafts") return Response.json({drafts:[]});
+    requests.push(request);
+    if (request.action === "saveAndActivate") return Response.json({...saved,creatorPrepareVersion:1});
+    return Response.json(current);
+  }));
+  const {activated,cache,unmount}=mount();
+  await openCreator();
+  const action=await screen.findByRole("button",{name:"Save and use skill"});
+  await waitFor(()=>expect(action).toBeEnabled());
+  fireEvent.click(action);
+  expect(await screen.findByRole("dialog",{name:"Save and use this skill for Studio planner?"})).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Cancel"}));
+  expect(requests.filter(x=>x.action!=="read")).toEqual([]);
+  fireEvent.click(action);
+  fireEvent.click(screen.getAllByRole("button",{name:"Save and use skill"}).at(-1)!);
+  await waitFor(()=>expect(activated).toHaveBeenCalledOnce());
+  expect(requests.filter(x=>x.action!=="read")).toEqual([{action:"saveAndActivate",revision:1,assistantRevision:7}]);
+  unmount();cache.clear();
+});
+
+
+// @covers FR-01.84
+it("shows the reported preparation phase and returns to review only when preparation completes", async () => {
+  const workspace = { id:"01234567-2222-4333-8444-555555555555", directory:"/local/workspace", draft:"draft.json" as const };
+  let current: Record<string, unknown> & {revision:number} = {...empty,revision:1,workspace,source:ready.source,creatorPrepareVersion:1};
+  let reviewing=false;
+  let release!: () => void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  mockCreatorSocket(()=>undefined);
+  vi.stubGlobal("fetch",vi.fn(async (url:string, init?:RequestInit)=>{
+    const request=JSON.parse(String(init?.body??"{}"));
+    if(url.endsWith("/chat"))return Response.json({id:"creator-test",draft:current});
+    if(url.endsWith("/summary"))return Response.json({summary:null,revision:current.revision,reviewing,...(reviewing?{preparePhase:"auditing"}:{})});
+    if(!url.endsWith("/skill-creator"))return Response.json({rev:7,name:"Studio planner",status:"active"});
+    if(request.action==="inspect")return Response.json({problems:[]});
+    if(request.action==="listDrafts")return Response.json({drafts:[]});
+    if(request.action==="import"){
+      reviewing=true;
+      await gate;
+      reviewing=false;
+      current={...current,...ready,revision:2};
+    }
+    return Response.json(current);
+  }));
+  const {cache,unmount}=mount();await openCreator();
+  const prepare=await screen.findByRole("button",{name:"Prepare skill"});
+  await waitFor(()=>expect(prepare).toBeEnabled());
+  fireEvent.click(prepare);
+  try {
+    await waitFor(()=>expect(screen.getAllByText("Reviewing instructions").length).toBeGreaterThan(0),{timeout:6000});
+    expect(screen.queryByRole("button",{name:"Save and use skill"})).toBeNull();
+    expect(screen.getByText(/You can leave and return while it continues/)).toBeVisible();
+  } finally { release(); }
+  expect(await screen.findByRole("button",{name:"Save and use skill"})).toBeEnabled();
+  await waitFor(()=>expect(screen.queryByText("Reviewing instructions")).toBeNull());
+  unmount();cache.clear();
+});
+// @covers FR-01.84
+it("recovers a saved inactive version and retries only activation after explicit confirmation", async () => {
+  const workspace = { id:"01234567-2222-4333-8444-555555555555", directory:"/local/workspace", draft:"draft.json" as const };
+  const checked = {...ready,workspace,creatorPrepareVersion:1};
+  const inactive = {...saved,creatorPrepareVersion:1};
+  let current:Record<string,unknown> = checked;
+  const writes:DraftRequest[]=[];
+  mockCreatorSocket(()=>undefined);
+  vi.stubGlobal("fetch",vi.fn(async(url:string,init?:RequestInit)=>{
+    const req=JSON.parse(String(init?.body??"{}"));
+    if(url.endsWith("/chat"))return Response.json({id:"creator-test",draft:current});
+    if(url.endsWith("/summary"))return Response.json({summary:null,revision:current.revision,reviewing:false});
+    if(!url.endsWith("/skill-creator"))return Response.json({rev:7,name:"Studio planner",status:"active"});
+    if(req.action==="inspect")return Response.json({problems:[]});
+    if(req.action==="listDrafts")return Response.json({drafts:[]});
+    if(req.action==="saveAndActivate"){
+      writes.push(req);current=inactive;
+      return Response.json({error:"leadwright_failed",reason:"creator-saved-inactive"},{status:502});
+    }
+    if(req.action==="activate")writes.push(req);
+    return Response.json(current);
+  }));
+  const {activated,cache,unmount}=mount();await openCreator();
+  const action=await screen.findByRole("button",{name:"Save and use skill"});
+  await waitFor(()=>expect(action).toBeEnabled());fireEvent.click(action);
+  fireEvent.click(screen.getAllByRole("button",{name:"Save and use skill"}).at(-1)!);
+  expect(await screen.findByText(/revised skill was saved but could not be activated/)).toBeVisible();
+  expect(writes).toHaveLength(1);expect(activated).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Check again"}));
+  const retry=await screen.findByRole("button",{name:"Use skill"});
+  await waitFor(()=>expect(retry).toBeEnabled());expect(writes).toHaveLength(1);
+  fireEvent.click(retry);
+  fireEvent.click(screen.getAllByRole("button",{name:"Use skill"}).at(-1)!);
+  await waitFor(()=>expect(activated).toHaveBeenCalledOnce());
+  expect(writes).toEqual([{action:"saveAndActivate",revision:1,assistantRevision:7},{action:"activate",revision:2,assistantRevision:7}]);
+  unmount();cache.clear();
+});

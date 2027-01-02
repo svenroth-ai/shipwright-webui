@@ -37,6 +37,7 @@ export interface ProposedDecisionEntry {
    *  when the body carries none (the body is opaque, not required to have
    *  one). */
   evidence: string | null;
+  presentation?: {title: string; why: string};
 }
 
 const EVIDENCE_LINE_RE = /^-[ \t]*\*\*Evidence:\*\*([^\r\n]*)\r?$/m;
@@ -68,6 +69,7 @@ export interface ProposedDecisionsResult {
   entries: ProposedDecisionEntry[];
   skipped: SkippedEntries;
   ambiguous?: number;
+  decisionEntries?: ProposedDecisionEntry[];
 }
 
 /** Same listing as `parseProposedDecisions`, plus what was NOT listed (ambiguous fence, damaged or non-canonical

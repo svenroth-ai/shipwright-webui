@@ -1,3 +1,4 @@
+import { assistantPath } from "../../core/leadwright-home-paths.js";
 /*
  * external/org/lead-question-threads.ts — reads leadwright's
  * `<leadsRoot>/<lead-id>/lead-question-threads.json` (FR-04.42, pinned by
@@ -22,7 +23,6 @@
  */
 
 import { readFileSync, lstatSync } from "node:fs";
-import path from "node:path";
 
 import { realPathGuard } from "../../core/path-guard.js";
 import { LEAD_ID_RE } from "./_helpers.js";
@@ -142,7 +142,7 @@ export function readLeadQuestionThreadsCore(
   // the containment check below to be the only guard.
   if (!LEAD_ID_RE.test(leadId)) return { ok: false };
   const lstat = deps.lstatSync ?? ((p: string) => lstatSync(p));
-  const absolute = path.join(leadsRoot, leadId, "lead-question-threads.json");
+  const absolute = assistantPath(leadsRoot, leadId, "lead-question-threads.json");
 
   let lst;
   try {

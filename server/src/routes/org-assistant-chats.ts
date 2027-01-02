@@ -31,6 +31,7 @@ function selected(assistantId: string | undefined, contextId?: string, rawRevisi
 }
 export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps, upgradeWebSocket?: UpgradeWebSocket<WebSocket,{onError:(err:unknown)=>void}>) {
   const guard = every(hostAllowlist(deps.honoHost),deps.operatorGuard,orgWriteGuard,bodyLimit({maxSize:64*1024,onError:c=>c.json({error:"body_too_large"},413)}));
+  const contextGuard = every(hostAllowlist(deps.honoHost),deps.operatorGuard,orgWriteGuard,bodyLimit({maxSize:384*1024,onError:c=>c.json({error:"body_too_large"},413)}));
   app.get(PREFIX+"/options/:assistantId",hostAllowlist(deps.honoHost),deps.operatorGuard,async c=>{
     c.header("Cache-Control","no-store");
     const runtime = assistantConversationRuntime();
@@ -43,11 +44,12 @@ export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps
     const prefs=await runtime?.conversations.defaults();
     return options ? c.json(prefs ? assistantDefaults(options,prefs) : options) : c.json({error:"assistant_options_unavailable"},503);
   });
-  app.post(PREFIX,guard,async c => {
+  app.post(PREFIX,contextGuard,async c => {
     const runtime = assistantConversationRuntime();
     if (!runtime) return c.json({error:"assistant_chat_unavailable"},503);
     const raw: unknown = await c.req.json().catch(()=>null);
     const request = parseBrowserRequest(raw);
+    if (request?.action !== "contextSave" && Buffer.byteLength(JSON.stringify(raw),"utf8") > 64*1024) return c.json({error:"body_too_large"},413);
     if (!request) return c.json({error:"invalid_assistant_chat"},400);
     if(request.action==="refresh" || (request.action==="archive" && request.archived)) {
       const key = conversationKey(request.conversationId);

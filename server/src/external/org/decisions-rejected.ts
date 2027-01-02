@@ -1,3 +1,4 @@
+import { sharedRelative } from "../../core/leadwright-home-paths.js";
 /*
  * external/org/decisions-rejected.ts — the org-wide `<leadsRoot>/decisions-rejected.md`
  * (iterate-2026-11-28-decision-reject-reason): one block per rejected proposal, appended by the
@@ -132,7 +133,7 @@ function sameRejection(b: ParsedRejectedBlock, f: RejectedBlockFacts): boolean {
 
 /** `<leadsRoot>/decisions-rejected.md`, guarded like the two decision files (never a symlink, never outside). */
 export function resolveRejectedPath(leadsRoot: string): string {
-  const guard = pathGuard(leadsRoot, REJECTED_FILE);
+  const guard = pathGuard(leadsRoot, sharedRelative(leadsRoot, REJECTED_FILE));
   if (!guard.ok) throw new Error(`internal invariant violated: ${REJECTED_FILE} failed to resolve under leadsRoot (${guard.reason})`);
   return guard.absolute;
 }
