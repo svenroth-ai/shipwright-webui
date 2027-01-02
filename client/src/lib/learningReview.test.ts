@@ -22,7 +22,7 @@ describe("learning review",()=>{
     expect(parseReviewSummary(reply({recommendations:rows}),items)).toEqual(rows);
     expect(reviewEditedLine(items[0],rows[0].wording)).toBe("Learning (this lead, importance 4, pinned): Keep visible keyboard focus.");
   });
-  it.each([[{id:"L2",action:"accept",reason:"No"}],[],[{id:"L1",action:"accept",reason:"Fine",destination:"all"}],[{id:"L1",action:"edit",reason:"No",wording:"Learning (all leads, importance 5): Other scope."}]])("rejects an incomplete or manipulated summary %j",rows=>{
+  it.each([[{id:"L2",action:"accept",reason:"No"}],[],[{id:"L1",action:"accept",reason:"Fine",destination:"all"}],[{id:"L1",action:"edit",reason:"No",wording:"Learning (all leads, importance 5): Other scope."}]].map(rows=>({rows})))("rejects an incomplete or manipulated summary $rows",({rows})=>{
     expect(parseReviewSummary(reply({recommendations:rows}),items)).toBeUndefined();
   });
 });
