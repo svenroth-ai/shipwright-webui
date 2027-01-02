@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -8,6 +9,7 @@ import { ReviewSummary } from "./ReviewSummary";
 import { reviewItems, type Recommendation } from "../../../lib/learningReview";
 import { ReviewWithAssistant, savedLearningTopics } from "./ReviewWithAssistant";
 import type { LearningReviewController } from "../../../hooks/useLearningReview";
+import type { SavedLearningReview } from "../../../lib/learningReviewApi";
 import type { ReviewSession } from "../../../lib/learningReviewSession";
 
 const {fetchPending,accept,dismiss}=vi.hoisted(()=>({fetchPending:vi.fn(),accept:vi.fn(),dismiss:vi.fn()}));
@@ -147,4 +149,39 @@ it("blocks a selected proposal that was omitted by a fresh native read without d
   expect(accept).not.toHaveBeenCalled();expect(fetchPending).not.toHaveBeenCalled();
   expect(screen.getByRole("checkbox",{name:"Apply recommendation for Use readable labels."})).toBeVisible();
   expect(screen.getByRole("button",{name:"Check saved review"})).toBeVisible();
+});
+
+it("persists the new conversation and completed review, saves edits, and checks storage without applying",async()=>{
+  sessionStorage.clear();vi.resetAllMocks();
+  const initial:SavedLearningReview={revision:0,session:null,stale:false,omitted:0,conversationStarted:false};
+  const writes=vi.fn();let fail=false;
+  function Harness(){
+    const [data,setData]=useState(initial);
+    const save=async(revision:number,next:ReviewSession|null)=>{
+      writes(revision,next);
+      if(fail)throw Error("offline");
+      const saved={revision:revision+1,session:next?.review?{...next,review:{...next.review,chosen:[]}}:next,stale:false,omitted:0,conversationStarted:!!next?.review};
+      setData(saved);return saved;
+    };
+    const persistence:LearningReviewController={data,session:data.session,legacy:undefined,canImport:false,unsupported:false,loading:false,error:false,saving:false,saveError:false,save,readLatest:async()=>data,migrate:vi.fn(),retry:vi.fn()};
+    return <ReviewWithAssistant view={view} entries={entries} close={()=>undefined} persistence={persistence}/>;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Harness/></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button",{name:"Select all"}));
+  fireEvent.click(screen.getByRole("button",{name:"Continue (2)"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Open review summary"}));
+  await waitFor(()=>expect(writes).toHaveBeenCalledTimes(2));
+  expect(await screen.findByText("Review saved for all devices. Selections are local until you confirm.")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Dismissal reason"),{target:{value:"Keep a specific exception."}});
+  fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Use readable labels."}));
+  expect(screen.getByRole("button",{name:"Confirm selected (1)"})).toBeDisabled();
+  fail=true;fireEvent.click(screen.getByRole("button",{name:"Save review for all devices"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not save this review");
+  fireEvent.click(screen.getByRole("button",{name:"Check saved review"}));
+  expect(screen.getByLabelText("Dismissal reason")).toHaveValue("Keep a specific exception.");
+  fail=false;fireEvent.click(await screen.findByRole("button",{name:"Save review for all devices"}));
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Confirm selected (1)"})).toBeEnabled());
+  expect(screen.getByLabelText("Dismissal reason")).toHaveValue("Keep a specific exception.");
+  expect(writes).toHaveBeenCalledTimes(4);
+  expect(accept).not.toHaveBeenCalled();expect(dismiss).not.toHaveBeenCalled();
 });
