@@ -1,7 +1,8 @@
+import { isDeepStrictEqual as sameBudget } from "node:util";
 import { buildChange, settingsSnapshot } from "../routes/org-assistant-edit.js";
 import type { LeadwrightAssistant as Assistant } from "./leadwright-state-reader.js";
 import { record, unavailable, type SettingsSuggestion } from "./creator-settings-contract.js";
-import { models, type SettingsDeps } from "./creator-settings-sources.js";
+import { inheritedModels, models, type SettingsDeps } from "./creator-settings-sources.js";
 
 type Patch={action:string;consequence:string;before:string;after:string;change:Record<string,unknown>;relatedRevisions?:Record<string,number>};
 const invalid=()=>unavailable("Check the requested value and the current assistant settings.");
@@ -75,17 +76,29 @@ export async function settingsChange(deps:SettingsDeps, p:SettingsSuggestion, ro
     case "budget":{
       if(!record(row.budget))return invalid();
       const input={usd:snapshot.budgetUsd,...p.change};
+      if ("launchModel" in p.change && snapshot.learningModel===undefined && !("learningModel" in p.change))
+        return unavailable("Choose a learning model or explicitly use the assistant model when changing legacy model settings.");
       const result=patch("Change models or budget","Both models share one rolling budget. Changing it does not reset spending.",describeBudget(row.budget),"",input);
       if("status" in result||!record(result.change.budget))return invalid();
       const budget=result.change.budget;
+      if(sameBudget(row.budget,budget))return {...result,after:result.before};
       const catalogue=await models(deps);
       if(!catalogue)return unavailable("The current model catalogue could not be verified.");
-      const supported=budget.usd===null?catalogue.models:catalogue.pricedModels;
+      const capped=typeof budget.usd==="number"&&budget.usd>0;
+      const supported=capped?catalogue.pricedModels:catalogue.models;
       for(const model of [budget.launch_model,budget.learning_model]){
         if(model!==undefined&&model!=="inherit"&&model!=="assistant"&&!supported.includes(String(model)))
           return unavailable("Choose a supported model with verified pricing for a capped assistant.");
       }
-      return {...result,after:describeBudget(budget)};
+      const inherited=budget.learning_model==="inherit"||(!budget.launch_model&&budget.learning_model!==undefined);
+      const defaults=inherited?await inheritedModels(deps):null;
+      if(inherited&&!defaults)return unavailable("Check the current inherited model settings before changing this budget.");
+      const work=budget.launch_model??defaults?.assistant;
+      const learn=budget.learning_model==="inherit"?defaults?.learning??work:
+        budget.learning_model==="assistant"||budget.learning_model===undefined?work:budget.learning_model;
+      if(capped&&(!catalogue.pricedModels.includes(String(work))||!catalogue.pricedModels.includes(String(learn))))
+        return unavailable("Choose a priced model version for work and learning before setting a positive budget.");
+      return {...result,after:describeBudget(budget)+(inherited?"\nCurrent defaults: "+(defaults?.assistant??"native")+" / "+(defaults?.learning??"same as assistant"):"")};
     }
     default:return invalid();
   }

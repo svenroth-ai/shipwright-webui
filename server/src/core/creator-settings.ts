@@ -1,5 +1,5 @@
 import { isDeepStrictEqual as same } from "node:util";
-import { runLeadwrightOperatorCli } from "./leadwright-cli-client.js";
+import { runLeadwrightOperatorCli,checkLeadwrightCliContract } from "./leadwright-cli-client.js";
 import { readLeadwrightState } from "./leadwright-state-reader.js";
 import { settingsChange } from "./creator-settings-changes.js";
 import { contexts, shared, type SettingsDeps } from "./creator-settings-sources.js";
@@ -21,8 +21,18 @@ export async function prepareSettings(deps:SettingsDeps,p:SettingsSuggestion,ope
   };
   const all=read(),row=all[id];
   if(!Object.hasOwn(all,id)||!row||row.status==="archived")return missing();
-  const target=row.name+" ("+id+")",run=deps.runOperatorCli??runLeadwrightOperatorCli;
+  const target=Object.values(all).some(other=>other!==row&&other.name.trim().toLowerCase()===row.name.trim().toLowerCase())?
+    row.name+" ("+id+")":row.name;
+  const run=deps.runOperatorCli??runLeadwrightOperatorCli;
   const root=deps.leadsRoot,checkout=deps.leadwrightCheckoutRoot;
+  // The paired CLI added revision-aware trust and relationship checks together.
+  // Older versions must not present a card or retry a write without preconditions.
+  if(["reporting","approver","wake-output","trust","trust-rejections"].includes(p.group)){
+    const contract=await (deps.checkContract??checkLeadwrightCliContract)(checkout,{leadsRoot:root});
+    if(contract.kind!=="ok"||!Array.isArray(contract.reply.commands)||
+       !contract.reply.commands.includes("state trust set <id> --approver <approver> --if-match <rev>"))
+      return unavailable("Update Leadwright to check related assistants before approving this change.");
+  }
   const revision=String(row.rev);
   const stateArgs=["state","update",id,"--group",p.group,"--if-match",revision];
   const verify=(fields:Record<string,unknown>)=>{
@@ -44,7 +54,7 @@ export async function prepareSettings(deps:SettingsDeps,p:SettingsSuggestion,ope
       consequence:"Changes access to this context, its documents and confirmed knowledge. Other members and file permissions remain unchanged.",
       apply:async()=>{
         if(read()[id]?.rev!==row.rev)return false;
-        const result=await run(checkout,["assistant","chat"],{leadsRoot:root,requiredCommandUsage:"assistant chat --stdin",requiredAssistantChatVersion:1,input:{chat}});
+        const result=await run(checkout,["assistant","chat"],{leadsRoot:root,requiredCommandUsage:"assistant chat --stdin",requiredAssistantChatVersion:1,requiredContextDocumentsVersion:1,input:{chat}});
         if(result.kind!=="ok")return false;
         const final=(await contexts(deps))?.contexts.find(item=>item.contextId===contextId);
         return !!final&&final.revision===version+1&&same([...final.assistantIds].sort(),[...members].sort())&&
@@ -64,8 +74,8 @@ export async function prepareSettings(deps:SettingsDeps,p:SettingsSuggestion,ope
     const refs=snapshot.assigned.map(({name,sha256})=>({name,sha256}));
     const sharedSkills=operation==="remove"?refs.filter(s=>s.name!==name):operation==="add"?[...refs,next!]:refs.map(s=>s.name===name?next!:s);
     if(sharedSkills.length>8)return unavailable("Remove an existing shared skill before adding another.");
-    return {target,revision,action:"Change shared skill reference",before:current?name+"\n"+current.sha256:"Not assigned",
-      after:operation==="remove"?"Not assigned":name+"\n"+next!.sha256,
+    return {target,revision,action:"Change shared skill reference",before:current?name+"\nReference version: "+current.sha256:"Not assigned",
+      after:operation==="remove"?"Not assigned":name+"\nReference version: "+next!.sha256,
       consequence:"Only the read-only reference changes. This does not replace or activate an owned skill.",
       apply:async()=>{
         const result=await run(checkout,stateArgs,{leadsRoot:root,requiredSharedSkillsVersion:1,input:{change:{sharedSkills}}});
