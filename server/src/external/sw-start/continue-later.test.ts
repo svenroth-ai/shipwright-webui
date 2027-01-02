@@ -107,7 +107,9 @@ describe("Resume answered before sw ran", () => {
     await settled(busy);
     const seen = views();
     expect(seen.note).toContain("its run stopped at once: no model");
-    expect(seen.inbox).toMatchObject([{ refId: "a-button", notice: "error", text: seen.note }]);
+    const said = 'The run broke off at the step "Plan" (exit code 1).\n\nNo decision is needed. Resume starts a run.';
+    expect(seen.inbox).toMatchObject([{ refId: "a-button", notice: "error", text: said }]);
+    expect(JSON.stringify(seen.inbox)).not.toContain("sw loop");
     expect(seen.card).toBe(seen.note);
     expect(seen.chat).toContain(seen.note);
   });

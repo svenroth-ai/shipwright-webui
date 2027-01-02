@@ -6,7 +6,8 @@ import type { SwChangeDetail, SwStep } from "./sw-change-reader.js";
 import type { SwFeedCard, SwStage } from "./sw-mission.js";
 import { isDigest, text } from "./sw-review-rows.js";
 
-const words = (v: string): string => {
+/** The name of a step or verdict as the feed of a change writes it. */
+export const words = (v: string): string => {
   const plain = v.replace(/[-_]+/g, " ").trim();
   return plain.charAt(0).toUpperCase() + plain.slice(1);
 };

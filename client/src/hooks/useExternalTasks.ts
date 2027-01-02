@@ -54,8 +54,10 @@ export function useExternalTask(taskId: string | undefined) {
     // A Shipwright 2.0 change moves without a transcript to announce it.
     // `swPending`: the server has not read the project yet. `swKept`: it shows what it read before.
     refetchInterval: (query) => {
-      const seen = query.state.data as { swPending?: boolean; swKept?: boolean; swReading?: boolean } | undefined;
-      return isSwTaskId(taskId) ? (seen?.swPending || seen?.swReading ? 1_000 : seen?.swKept ? 2_000 : 10_000) : false;
+      const seen = query.state.data as { swPending?: boolean; swKept?: boolean; swReading?: boolean; state?: string } | undefined;
+      if (!isSwTaskId(taskId)) return false;
+      // A run at work can stop at any moment: the header asks as often as the chat does.
+      return seen?.swPending || seen?.swReading ? 1_000 : seen?.swKept ? 2_000 : seen?.state === "active" ? 3_000 : 10_000;
     },
   });
 }
