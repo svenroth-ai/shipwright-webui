@@ -160,6 +160,7 @@ export function validateExternalTask(
   // shapes drop the offending field only; the rest of the row survives.
   const domain =
     typeof r.domain === "string" && r.domain.length > 0 ? r.domain : undefined;
+  const assistantAssignmentId=domain&&typeof r.assistantAssignmentId==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(r.assistantAssignmentId)?r.assistantAssignmentId:undefined;
   const priority =
     r.priority === "P0" ||
     r.priority === "P1" ||
@@ -280,6 +281,7 @@ export function validateExternalTask(
     // iterate-2026-05-14 lead-foundation — spread only when defined so
     // the on-disk JSON stays quiet for legacy / non-lead tasks.
     ...(domain !== undefined ? { domain } : {}),
+    ...(assistantAssignmentId?{assistantAssignmentId}:{}),
     ...(priority !== undefined ? { priority } : {}),
     ...(complexityHint !== undefined ? { complexityHint } : {}),
     ...(tags !== undefined ? { tags } : {}),

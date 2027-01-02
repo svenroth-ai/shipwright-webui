@@ -1,3 +1,4 @@
+import { isSwDraft } from "../../core/sw-draft.js";
 /*
  * external/tasks/patch.ts — PATCH /api/external/tasks/:id.
  *
@@ -15,7 +16,7 @@
  * on lock contention → 409 `sdk-sessions.json is locked, retry`.
  */
 
-import type { Hono } from "hono";
+import type { Hono, MiddlewareHandler } from "hono";
 
 import { isFieldEditable } from "../../core/task-editability.js";
 import {
@@ -31,6 +32,7 @@ import {
   withLiveSession,
 } from "../_shared/helpers.js";
 import { validatePhaseForProject } from "./_phase-helpers.js";
+import { assignmentGuard, assignmentTarget, assignableDraft, newAssignmentId } from "./assistant-assignment.js";
 import { patchBoardFields } from "./_patch-board-fields.js";
 import { isTaskStateId } from "../../core/task-states.js";
 
@@ -54,6 +56,8 @@ export function registerTasksPatch(
   app: Hono,
   deps: {
     store: SdkSessionsStore;
+    leadsRoot?: string;
+    operatorGuard?: MiddlewareHandler;
     ptyManager: { get(taskId: string): unknown };
     getKnownProjectIds?: () => Set<string>;
     getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
@@ -61,13 +65,13 @@ export function registerTasksPatch(
 ): void {
   const { store, ptyManager, getKnownProjectIds, getProjectById } = deps;
 
-  app.patch("/api/external/tasks/:id", async (c) => {
+  app.patch("/api/external/tasks/:id", assignmentGuard(deps.operatorGuard), async (c) => {
     const rawBody = await c.req.json().catch(() => ({}));
     const body: Record<string, unknown> =
       rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
         ? (rawBody as Record<string, unknown>)
         : {};
-    const task = store.get(c.req.param("id"));
+    const task = body.assignAssistant===true?(await store.refreshRowFromDisk(c.req.param("id"))):store.get(c.req.param("id"));
     if (!task) return c.json({ error: "Task not found" }, 404);
 
     const present = PATCHABLE.filter((f) => f in body);
@@ -199,10 +203,28 @@ export function registerTasksPatch(
       patch.poFeedback = r.value;
     }
 
-    store.patch(task.taskId, patch);
+    const explicit=body.assignAssistant===true;
+    const changesDomain=Object.hasOwn(patch,"domain")&&patch.domain!==task.domain;
+    if(explicit&&(!Object.hasOwn(patch,"domain")||!assignmentTarget(deps.leadsRoot,patch.domain)||!assignableDraft(task)||patch.runtime==="codex"||isSwDraft(task,getProjectById?.(patch.projectId??task.projectId))))
+      return c.json({error:"invalid_assistant_assignment",detail:"Choose an available assistant for an unstarted Claude Board task."},409);
+    if(changesDomain||explicit&&!task.assistantAssignmentId)patch.assistantAssignmentId=explicit?newAssignmentId():undefined;
+    const assignmentChange=changesDomain||explicit&&!task.assistantAssignmentId||patch.runtime==="codex"&&!!task.assistantAssignmentId;
+    if(patch.runtime==="codex")patch.assistantAssignmentId=undefined;
+    const expected={domain:task.domain,assignment:task.assistantAssignmentId};
+    let assignmentBefore:Partial<ExternalTask>|undefined;
     try {
-      await store.persist();
+      if(assignmentChange){
+        await store.persist(sessions=>{
+          const current=sessions.get(task.taskId);
+          if(!current||current.domain!==expected.domain||current.assistantAssignmentId!==expected.assignment||explicit&&(!assignableDraft(current)||!assignmentTarget(deps.leadsRoot,patch.domain)))throw Object.assign(new Error("Assignment changed"),{code:"ASSIGNMENT_CHANGED"});
+          assignmentBefore=Object.fromEntries(Object.keys(patch).map(key=>[key,current[key as keyof ExternalTask]])) as Partial<ExternalTask>;
+          Object.assign(current,patch);
+        });
+      }else{store.patch(task.taskId,patch);await store.persist();}
     } catch (err) {
+      const current=store.get(task.taskId);
+      if(assignmentBefore&&current&&Object.keys(patch).every(key=>current[key as keyof ExternalTask]===patch[key as keyof ExternalTask]))Object.assign(current,assignmentBefore);
+      if((err as NodeJS.ErrnoException)?.code==="ASSIGNMENT_CHANGED")return c.json({error:"assignment_changed",detail:"The task changed. Reopen it before assigning an assistant."},409);
       if ((err as NodeJS.ErrnoException)?.code === "ELOCKED") {
         return c.json({ error: "sdk-sessions.json is locked, retry" }, 409);
       }

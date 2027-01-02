@@ -1,3 +1,4 @@
+import type { SetupSuggestion } from "./setupSuggestions";
 import { decodeApiError } from "./externalApi";
 import { ORG_API } from "./orgApi";
 
@@ -17,7 +18,7 @@ export type MaintenanceFinding = {id:string;kind:string;title:string;recommendat
 export type MaintenanceReview = {reviewed:string[];findings:MaintenanceFinding[]};
 export type MaintenanceState = {sources:MaintenanceSource[];incomplete:boolean;stale?:true;digest:string;choice?:{token:string;revision:number;review:MaintenanceReview;selected:string[]}};
 export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[]; setup?: AssistantCreatorSetup; maintenance?: MaintenanceReview };
-export interface AssistantCreatorSetup {title?:string;name?:string;id?:string;purpose?:string;context?:string;permissions?:string;observation?:string;outputName?:string;approver?:string;reportsTo?:string;skill?:string;stage?:"watches"|"proposes"|"acts";mode?:"assistant"|"watcher"|"skill"|"improve"|"learnings";contextId?:string;contextRevision?:number;wizard?:Record<string,unknown> }
+export interface AssistantCreatorSetup {suggestions?:SetupSuggestion[];title?:string;name?:string;id?:string;purpose?:string;context?:string;permissions?:string;observation?:string;outputName?:string;approver?:string;reportsTo?:string;skill?:string;stage?:"watches"|"proposes"|"acts";mode?:"assistant"|"watcher"|"skill"|"improve"|"learnings";contextId?:string;contextRevision?:number;wizard?:Record<string,unknown> }
 export type PreparePhase = "validating" | "testing" | "auditing" | "verifying" | "reused";
 export type SkillDraft = {
   creatorPrepareVersion?: 1;

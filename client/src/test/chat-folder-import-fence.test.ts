@@ -1,7 +1,7 @@
 /*
  * Fence: nothing outside client/src/components/chat/ imports from it, except the explicitly authorised mount files
  * (FR-01.86, E-13, DO-NOT #3). The message field and the chat- test ids live only inside that
- * folder, mounted only for a task shown as a chat, an operator-owned skill creator or a scoped assistant conversation, including learning-focus consultation.
+ * folder, mounted only for a task shown as a chat, an operator-owned skill creator or a scoped assistant conversation, including focus and learning-review consultation.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -13,7 +13,7 @@ const MOUNT_FILES = [
   join("components", "external", "TaskCenterPane.tsx"),
   join("components", "wizard", "AssistantWizard", "CreatorChat.tsx"),
   join("pages", "AssistantChatPage.tsx"),
-  join("components", "org", "assistant", "FocusAdvice.tsx"),
+  join("components", "org", "assistant", "AssistantAdviceChat.tsx"),
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

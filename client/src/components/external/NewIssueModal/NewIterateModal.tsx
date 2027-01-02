@@ -104,6 +104,7 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
         />
         )}
         <LeadwrightFieldsFragment
+          assignmentHint={form.runtime==="claude"&&form.selectedProject?.settings?.shipwrightVersion!=="2.0"}
           showLeadDomain={form.showLeadDomain}
           showLeadPriority={form.showLeadPriority}
           showLeadComplexityHint={form.showLeadComplexityHint}

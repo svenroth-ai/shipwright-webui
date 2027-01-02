@@ -6,7 +6,7 @@
  * — see inline comments for the contract for each optional field.
  */
 
-import type { Context, Hono } from "hono";
+import type { Context, Hono, MiddlewareHandler } from "hono";
 
 import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { loadActionsForProjectRecord } from "../../core/project-actions-loader.js";
@@ -23,6 +23,7 @@ import {
   withLiveSession,
 } from "../_shared/helpers.js";
 import { resolvePhaseTaskCreateFields } from "./_phase-helpers.js";
+import { assignmentGuard, assignmentTarget, newAssignmentId } from "./assistant-assignment.js";
 import { gateCreate } from "./wake-create.js";
 import { applySwDraftFields, swBoardRefusalFor } from "../../core/sw-draft.js";
 
@@ -35,6 +36,7 @@ export function registerTasksCreate(
     getProjectById?: (id: string) => ExternalRouteProjectView | undefined;
     /** Wake-session WU 4: Leadwright's leads folder, the cwd of a wake task that names none. */
     leadsRoot?: string;
+    operatorGuard?: MiddlewareHandler;
     /** Test seam: the daemon-token check (default: the real one, reading `daemon.token`). */
     verifyToken?: (presented: string) => DaemonTokenCheck;
   },
@@ -45,7 +47,7 @@ export function registerTasksCreate(
   // A create with an idempotency key waits for the one before it: a retry must see the first create's saved row, or its
   // failure, never a row that is still being written (and then taken back out).
   let keyedCreates: Promise<unknown> = Promise.resolve();
-  app.post("/api/external/tasks", async (c) => {
+  app.post("/api/external/tasks", assignmentGuard(deps.operatorGuard), async (c) => {
     const peek = await c.req.json().catch(() => ({}));
     if (typeof peek?.idempotencyKey !== "string") return createTask(c);
     const run = keyedCreates.then(() => createTask(c));
@@ -217,6 +219,9 @@ export function registerTasksCreate(
     // runtime="claude" regardless of what the operator picked).
     const runtime = body.runtime === "codex" ? "codex" : undefined;
 
+    const explicit=body.assignAssistant===true;
+    const swDraft=createActionId==="new-iterate"&&!!projectId&&getProjectById?.(projectId)?.settings?.shipwrightVersion==="2.0";
+    if(explicit&&(gate.wake||swDraft||runtime==="codex"||!assignmentTarget(deps.leadsRoot,leadFields.domain)||phaseTaskRefs.phaseTaskId||phaseTaskRefs.runId))return c.json({error:"invalid_assistant_assignment",detail:"Choose an available assistant for a new Claude Board task."},400);
     const task = store.create({
       title,
       cwd,
@@ -244,10 +249,17 @@ export function registerTasksCreate(
       }
     }
     Object.assign(task, readFixNowTriageId(body), gate.fields);
+    const assignmentId = explicit ? newAssignmentId() : undefined;
     applySwDraftFields(task, body, projectId ? getProjectById?.(projectId) : undefined);
     try {
-      await store.persist();
+      await store.persist(assignmentId ? sessions => {
+        const current = sessions.get(task.taskId);
+        if (!current || current.domain !== leadFields.domain) throw new Error("Assignment changed before saving");
+        current.assistantAssignmentId = assignmentId;
+      } : undefined);
     } catch (err) {
+      const current = store.get(task.taskId);
+      if (assignmentId && current?.assistantAssignmentId === assignmentId) delete current.assistantAssignmentId;
       // Not saved: take the new row back out, so a retry with the same key is not answered "reused" for a row that never reached the disk.
       if ((err as NodeJS.ErrnoException)?.code === "ELOCKED") {
         store.delete(task.taskId);
@@ -263,6 +275,6 @@ export function registerTasksCreate(
       for (const old of stale) store.delete(old.taskId);
       if (stale.length > 0) await store.persist().catch((err) => console.warn(`[wake-retention] prune not saved: ${(err as Error).message}`));
     }
-    return c.json({ task: withLiveSession(task, ptyManager) });
+    return c.json({ task: withLiveSession(store.get(task.taskId) ?? task, ptyManager) });
   };
 }

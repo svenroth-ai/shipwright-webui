@@ -82,6 +82,7 @@ export function NewGenericModal({ form, showRuntime }: {
         onToggle={() => form.setMoreOptionsOpen((v) => !v)}
       >
         <LeadwrightFieldsFragment
+          assignmentHint={form.runtime==="claude"}
           showLeadDomain={form.showLeadDomain}
           showLeadPriority={form.showLeadPriority}
           showLeadComplexityHint={form.showLeadComplexityHint}

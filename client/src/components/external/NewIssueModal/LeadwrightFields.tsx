@@ -1,3 +1,4 @@
+import { useOrgChart } from "../../../hooks/useOrgChart";
 import { MenuSelect } from "../../common/MenuSelect";
 /*
  * 2-column grid of the 5 leadwright-routing inputs.
@@ -28,6 +29,7 @@ import { TagChipsInput } from "../../common/TagChipsInput";
 
 export interface LeadwrightFieldsProps {
   showLeadDomain: boolean;
+  assignmentHint?: boolean;
   showLeadPriority: boolean;
   showLeadComplexityHint: boolean;
   showLeadTags: boolean;
@@ -56,6 +58,8 @@ export function LeadwrightFieldsFragment(props: LeadwrightFieldsProps) {
     showLeadBlockedBy,
   } = props;
   const domainVocabulary = useDomainVocabulary();
+  const chart=useOrgChart(false).data;
+  const assistant=chart?.leads&&Object.hasOwn(chart.leads,props.leadDomain)?chart.leads[props.leadDomain]:undefined;
   const orgPresence = useOrgChartPresence();
 
   if (orgPresence === "absent") return null;
@@ -102,6 +106,7 @@ export function LeadwrightFieldsFragment(props: LeadwrightFieldsProps) {
           </MenuSelect>
         </FieldLabel>
       )}
+      {showLeadDomain&&props.assignmentHint&&assistant&&<p className="col-span-2 m-0 text-xs">Save to Backlog to assign this task to {assistant.name}. Launch starts it directly.</p>}
       {showLeadComplexityHint && (
         <FieldLabel label="Complexity hint" hint="optional">
           <MenuSelect aria-label="Complexity hint"

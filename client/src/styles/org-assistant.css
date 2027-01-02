@@ -471,3 +471,8 @@ html[data-width="compact"] .studio-activity-history > summary { padding:4px 0; }
 .studio-secondary-details:has(details[open]) { grid-template-columns:minmax(0,1fr); }
 .studio-secondary-details:has(details[open]) .studio-note-action { justify-self:end; }
 .studio-secondary-details .studio-note-action:focus-visible { outline:2px solid #0e7a6b; outline-offset:2px; }
+
+.assistant-readiness-details { display:block; min-width:0; width:100%; }
+.assistant-readiness-details > .assistant-summary-row { width:100%; min-width:0; }
+.assistant-readiness-details > summary { cursor:pointer; }
+[data-testid="assistant-readiness"] .org-panel-h h2 { text-transform:none; letter-spacing:normal; }

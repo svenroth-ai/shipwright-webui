@@ -115,6 +115,7 @@ for (const [width, height, touch] of sizes) {
 
       await page.goto("/org/assistants/planner");
     await page.getByRole("radio", { name:/^Learning(?: \(\d+ new\))?$/ }).click();
+      await page.locator("summary").filter({hasText:"Rules and sources"}).click();
       const line = page.getByTestId("assistant-learned-line-1");
       await line.locator("summary").filter({hasText:"Improve using this learning"}).click();
       await line.scrollIntoViewIfNeeded();
@@ -201,6 +202,7 @@ for (const [width, height, touch] of sizes) {
 
       await page.goto("/org/assistants/planner");
     await page.getByRole("radio", { name:/^Learning(?: \(\d+ new\))?$/ }).click();
+      await page.locator("summary").filter({hasText:"Rules and sources"}).click();
       const line = page.getByTestId("assistant-learned-line-1");
       await line.locator("summary").filter({hasText:"Improve using this learning"}).click();
       await line.scrollIntoViewIfNeeded();
@@ -223,6 +225,7 @@ for (const [width, height, touch] of sizes) {
       expect(writes).toEqual([]);
 
       await page.getByRole("radio", { name: "Settings", exact: true }).click();
+      await page.getByRole("link", { name: "Skill details", exact: true }).click();
       const open = page.getByRole("button", { name: "Suggestions", exact: true });
       if (touch) {
         expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(44);

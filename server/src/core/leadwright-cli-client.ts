@@ -271,9 +271,12 @@ export interface RunLeadwrightOperatorCliOptions extends RunLeadwrightCliOptions
   requiredCreatorDraftsVersion?: number;
   requiredCreatorMaintenanceVersion?: number;
   requiredCreatorPrepareVersion?: number;
+  requiredCreatorSuggestionsVersion?: number;
   requiredWorkReviewsVersion?: number;
   requiredSharedSkillsVersion?: number;
   requiredLearningFocusVersion?: number;
+  requiredAssistantSchedulesVersion?: number;
+  requiredAssistantScheduleWeekdayVersion?: number;
   requiredOutputVersion?: number;
   requiredWorkPlanVersion?: number;
   requiredAssistantChatVersion?: number;
@@ -329,12 +332,15 @@ export async function runLeadwrightOperatorCli(
     [options.requiredWorkReviewsVersion, contract.reply.workReviewsVersion],
     [options.requiredSharedSkillsVersion, contract.reply.sharedSkillsVersion],
     [options.requiredLearningFocusVersion, contract.reply.learningFocusVersion],
+    [options.requiredAssistantSchedulesVersion, contract.reply.assistantSchedulesVersion],
+    [options.requiredAssistantScheduleWeekdayVersion, contract.reply.assistantScheduleWeekdayVersion],
     [options.requiredOutputVersion, contract.reply.outputVersion],
     [options.requiredWorkPlanVersion, contract.reply.workPlanVersion],
     [options.requiredAssistantChatVersion, contract.reply.assistantChatVersion],
     [options.requiredCreatorDraftsVersion, contract.reply.creatorDraftsVersion],
     [options.requiredCreatorMaintenanceVersion, contract.reply.creatorMaintenanceVersion],
     [options.requiredCreatorPrepareVersion, contract.reply.creatorPrepareVersion],
+    [options.requiredCreatorSuggestionsVersion, contract.reply.creatorSuggestionsVersion],
     [options.requiredContextDocumentsVersion, contract.reply.contextDocumentsVersion],
   ]) {
     if (required !== undefined && actual !== required) {

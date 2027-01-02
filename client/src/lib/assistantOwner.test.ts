@@ -16,6 +16,14 @@ const handoff = (leadId: string): ExternalTask["leadHandoff"] => ({
 });
 
 describe("assistantOwner (AS-3)", () => {
+  it("uses explicit Board assignment and never treats a legacy domain as a claim", () => {
+    const board = {state:"draft" as const, domain:"editor", assistantAssignmentId:"9ae6aa33-82cf-4c2e-bc02-f3881146c318"};
+    expect(assistantOwner({state:"draft",domain:"editor"})).toBeNull();
+    expect(assistantOwner(board)).toMatchObject({id:"editor",source:"assignment"});
+    expect(assistantOwner({...board,claimedBy:"reviewer"})).toMatchObject({id:"reviewer",source:"claim"});
+    expect(assistantOwner({...board,runtime:"codex"})).toBeNull();
+  });
+
   // @covers FR-01.01
   it("an operator task (no claim, no lead: tag, no handoff) belongs to no assistant", () => {
     expect(assistantOwner({})).toBeNull();
