@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -7,6 +8,9 @@ import { parseProposedDecisions } from "../../../lib/orgDecisionsApi";
 import { ReviewSummary } from "./ReviewSummary";
 import { reviewItems, type Recommendation } from "../../../lib/learningReview";
 import { ReviewWithAssistant, savedLearningTopics } from "./ReviewWithAssistant";
+import type { LearningReviewController } from "../../../hooks/useLearningReview";
+import type { SavedLearningReview } from "../../../lib/learningReviewApi";
+import type { ReviewSession } from "../../../lib/learningReviewSession";
 
 const {fetchPending,accept,dismiss}=vi.hoisted(()=>({fetchPending:vi.fn(),accept:vi.fn(),dismiss:vi.fn()}));
 vi.mock("../../../lib/pendingLearningsApi",()=>({fetchPendingLearnings:fetchPending}));
@@ -61,8 +65,8 @@ describe("Review with assistant",()=>{
     expect(accept).not.toHaveBeenCalled();expect(dismiss).not.toHaveBeenCalled();
     restored.unmount();
     show([entries[0]]);
-    expect(screen.getByRole("button",{name:"Start a fresh review"})).toBeVisible();
-    expect(screen.queryByRole("button",{name:/Confirm selected/})).toBeNull();
+    expect(screen.getByRole("button",{name:"Confirm selected (0)"})).toBeDisabled();
+    expect(screen.getByText(/1 proposal changed/)).toBeVisible();
     expect(dismiss).not.toHaveBeenCalled();
   });
 
@@ -115,8 +119,8 @@ it("recovers a saved selected edit when a proposal was resolved elsewhere",()=>{
   const items=reviewItems(entries,"designer");
   sessionStorage.setItem("assistant-learning-review:designer",JSON.stringify({conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),open:true,chosen:["L2"],recommendations:[{id:"L1",action:"accept",reason:"Useful"},{id:"L2",action:"edit",wording:"Use readable labels on mobile.",reason:"Clarify"}]}}));
   show([entries[0]]);
-  expect(screen.getByRole("button",{name:"Start a fresh review"})).toBeVisible();
-  expect(screen.queryByRole("button",{name:/Confirm selected/})).toBeNull();
+  expect(screen.getByRole("button",{name:"Confirm selected (0)"})).toBeDisabled();
+  expect(screen.queryByLabelText("Edited wording")).toBeNull();
   expect(accept).not.toHaveBeenCalled();
 });
 
@@ -127,5 +131,57 @@ it("recovers only exact saved topics and preserves unclassified recommendations"
   const topics=savedLearningTopics("designer",current)!;
   expect(topics[items[0].fingerprint]).toEqual({title:"Other proposals",action:"accept"});
   expect(topics[items[2].fingerprint]).toEqual({title:undefined,action:"defer"});
-  expect(savedLearningTopics("designer",current.slice(1))).toBeUndefined();
+  expect(savedLearningTopics("designer",current.slice(1))).toEqual({[items[1].fingerprint]:{title:"Other proposals",action:"dismiss"},[items[2].fingerprint]:{title:undefined,action:"defer"}});
+});
+
+it("blocks a selected proposal that was omitted by a fresh native read without discarding the other recommendations",async()=>{
+  sessionStorage.clear();vi.resetAllMocks();
+  const items=reviewItems(entries,"designer");
+  const session:ReviewSession={conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),open:true,chosen:[],recommendations:[{id:"L1",action:"accept",reason:"Useful"},{id:"L2",action:"accept",reason:"Useful"}]}};
+  const data={revision:1,session,stale:false,omitted:0,conversationStarted:true};
+  const readLatest=vi.fn().mockResolvedValue({...data,stale:true,omitted:1,session:{...session,references:session.references.slice(1),review:{...session.review!,recommendations:session.review!.recommendations.slice(1)}}});
+  const persistence:LearningReviewController={data,session,legacy:undefined,canImport:false,unsupported:false,loading:false,error:false,saving:false,saveError:false,save:vi.fn(),readLatest,migrate:vi.fn(),retry:vi.fn()};
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ReviewWithAssistant view={view} entries={entries} close={()=>undefined} persistence={persistence}/></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Keep visible focus."}));
+  fireEvent.click(screen.getByRole("button",{name:"Confirm selected (1)"}));
+  fireEvent.click(screen.getByRole("button",{name:"Apply selected decisions"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The saved review changed");
+  expect(accept).not.toHaveBeenCalled();expect(fetchPending).not.toHaveBeenCalled();
+  expect(screen.getByRole("checkbox",{name:"Apply recommendation for Use readable labels."})).toBeVisible();
+  expect(screen.getByRole("button",{name:"Check saved review"})).toBeVisible();
+});
+
+it("persists the new conversation and completed review, saves edits, and checks storage without applying",async()=>{
+  sessionStorage.clear();vi.resetAllMocks();
+  const initial:SavedLearningReview={revision:0,session:null,stale:false,omitted:0,conversationStarted:false};
+  const writes=vi.fn();let fail=false;
+  function Harness(){
+    const [data,setData]=useState(initial);
+    const save=async(revision:number,next:ReviewSession|null)=>{
+      writes(revision,next);
+      if(fail)throw Error("offline");
+      const saved={revision:revision+1,session:next?.review?{...next,review:{...next.review,chosen:[]}}:next,stale:false,omitted:0,conversationStarted:!!next?.review};
+      setData(saved);return saved;
+    };
+    const persistence:LearningReviewController={data,session:data.session,legacy:undefined,canImport:false,unsupported:false,loading:false,error:false,saving:false,saveError:false,save,readLatest:async()=>data,migrate:vi.fn(),retry:vi.fn()};
+    return <ReviewWithAssistant view={view} entries={entries} close={()=>undefined} persistence={persistence}/>;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Harness/></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button",{name:"Select all"}));
+  fireEvent.click(screen.getByRole("button",{name:"Continue (2)"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Open review summary"}));
+  await waitFor(()=>expect(writes).toHaveBeenCalledTimes(2));
+  expect(await screen.findByText("Review saved for all devices. Selections are local until you confirm.")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Dismissal reason"),{target:{value:"Keep a specific exception."}});
+  fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Use readable labels."}));
+  expect(screen.getByRole("button",{name:"Confirm selected (1)"})).toBeDisabled();
+  fail=true;fireEvent.click(screen.getByRole("button",{name:"Save review for all devices"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not save this review");
+  fireEvent.click(screen.getByRole("button",{name:"Check saved review"}));
+  expect(screen.getByLabelText("Dismissal reason")).toHaveValue("Keep a specific exception.");
+  fail=false;fireEvent.click(await screen.findByRole("button",{name:"Save review for all devices"}));
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Confirm selected (1)"})).toBeEnabled());
+  expect(screen.getByLabelText("Dismissal reason")).toHaveValue("Keep a specific exception.");
+  expect(writes).toHaveBeenCalledTimes(4);
+  expect(accept).not.toHaveBeenCalled();expect(dismiss).not.toHaveBeenCalled();
 });

@@ -1646,6 +1646,8 @@ write surface; gated, path-guarded, and concurrency-safe.
 
 ### FR-01.71 Organization overview for AI leads
 
+- (E) Given a saved learning review, a fresh browser restores matching proposal groups from Leadwright without a new assistant turn. Decided or changed proposals are omitted while unchanged recommendations remain available. Selections stay unconfirmed on the device. An earlier local review can be explicitly imported only into an empty, never-cleared review. Concurrent changes and unavailable storage are surfaced without applying decisions.
+
 - (E) Given an assistant's editable learning focus, when the operator opens Help me refine, then the normal interactive conversation uses the assistant's current eligible models, permission modes and budget; a completed reply can be selected into the editable focus without saving. Reopening the latest unchanged focus idea resumes the conversation, changing the idea opens a separate conversation, and only the existing revision-checked explicit save changes the focus.
 
 - (E) Given multiple learning proposals, when the operator opens the assistant's Learning tab, then the count is readable and accessible, one proposal is visible at a time with its editable destination and source details available on demand, and the arrows traverse proposals and receipts in order. Given a refresh reorders or rewrites a proposal, when the operator returns to that proposal, then its identity and draft note are retained and changed wording requires acknowledgement before confirmation.

@@ -1,0 +1,1 @@
+Keep grouped learning reviews across devices, preserve unchanged recommendations after partial decisions, and allow explicit transfer of an earlier browser-only review without asking the assistant again.
