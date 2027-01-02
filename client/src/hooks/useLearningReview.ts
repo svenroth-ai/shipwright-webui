@@ -29,7 +29,7 @@ export function useLearningReview(id:string,enabled=true) {
     if(!canImport||!local)return;
     try{await save(0,local,true);}catch{/* Keep the original local review; show the failure through mutation state. */}
   }
-  return {data:query.data,session,legacy:local,canImport,unsupported,loading:query.isPending,error:query.isError&&!unsupported,
+  return {data:query.data,session,legacy:local,canImport,unsupported,loading:enabled&&query.isPending,error:enabled&&query.isError&&!unsupported,
     saving:mutation.isPending,saveError:mutation.isError,save,readLatest,migrate,retry:()=>{mutation.reset();void query.refetch();}};
 }
 export type LearningReviewController=ReturnType<typeof useLearningReview>;

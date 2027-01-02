@@ -35,7 +35,7 @@ import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantWorkReviews } from "../components/org/assistant/AssistantWorkReviews";
 import { AssistantJobSummary, LearningAttention } from "../components/org/assistant/AssistantJobSummary";
 import { AssistantReadiness } from "../components/org/assistant/AssistantReadiness";
-import { ReviewWithAssistant, savedLearningTopics } from "../components/org/assistant/ReviewWithAssistant";
+import { ReviewWithAssistant, savedLearningTopics, hasSavedLearningReview } from "../components/org/assistant/ReviewWithAssistant";
 import { LearningFocus } from "../components/org/assistant/LearningFocus";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
 import { AssistantObservationStatus } from "../components/org/assistant/AssistantObservationStatus";
@@ -96,7 +96,8 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
   const confirmedDetail=useRef<HTMLDetailsElement>(null);
 
   const tab = assistantTab(params);
-  const learningReview=useLearningReview(view.id,tab==="learning");
+  const reviewAvailable=tab==="learning"&&(pendingLearnings>0||params.get("review")==="assistant"||hasSavedLearningReview(view.id));
+  const learningReview=useLearningReview(view.id,reviewAvailable);
   function setTab(next: "overview" | "process" | "learning" | "settings") {
     const updated = new URLSearchParams(params);
     updated.delete("observation");
@@ -176,14 +177,14 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
     </div>
     <div hidden={tab !== "learning"} className="assistant-profile-section studio-panel studio-learning">
       {tab==="learning" && params.get("review")==="assistant" && !proposals.isPending && !proposals.isError && !learningReview.loading && (!learningReview.error||!!learningReview.data) && <ReviewWithAssistant key={view.id} view={view} entries={pendingEntries} persistence={learningReview} selectAllInitially close={()=>{const next=new URLSearchParams(params);next.delete("review");setParams(next,{replace:true,state});}}/>}
-      <OrgDecisionsProposedModal open={tab === "learning"} onOpenChange={()=>{}} learningOnly includeDecisions assistantId={view.id} inline savedTopics={savedLearningTopics(view.id,pendingEntries,learningReview.session)} inlineAction={<>
+      <OrgDecisionsProposedModal open={tab === "learning"} onOpenChange={()=>{}} learningOnly includeDecisions assistantId={view.id} inline savedTopics={savedLearningTopics(view.id,pendingEntries,learningReview.session)} inlineAction={reviewAvailable?<>
         {learningReview.loading&&<span className="org-meta" role="status">Checking saved review…</span>}
         {learningReview.error&&<span role="alert">Saved review is unavailable. <button type="button" className="btn-outline" onClick={learningReview.retry}>Try again</button></span>}
         {learningReview.unsupported&&<span className="org-meta">Reviews stay on this device until Leadwright is updated.</span>}
         {learningReview.canImport&&<span className="grid gap-1"><span className="org-meta">This review is saved in this browser tab. Save it before closing the tab to continue on other devices.</span><button type="button" className="btn-outline" disabled={learningReview.saving} onClick={()=>void learningReview.migrate()}>Save review for all devices</button></span>}
         {learningReview.saveError&&<span role="alert" className="org-meta">Could not save the review. Your local copy is retained. <button type="button" className="btn-outline" onClick={learningReview.retry}>Check saved review</button></span>}
         {!learningReview.loading&&!learningReview.error&&(learningReview.session||view.status==="active" && pendingLearnings>0)&&<button type="button" className="btn-primary" onClick={()=>{const next=new URLSearchParams(params);next.set("review","assistant");setParams(next,{replace:true,state});}}>{learningReview.session?"Resume learning review":"Review with assistant"}</button>}
-      </>} hideEmpty={!learnings.isError && !!learnings.data?.lines.length} preferredKind={params.get("review")==="plugin"?"plugin":params.get("review")==="learning"?"learning":undefined} />
+      </>:undefined} hideEmpty={!learnings.isError && !!learnings.data?.lines.length} preferredKind={params.get("review")==="plugin"?"plugin":params.get("review")==="learning"?"learning":undefined} />
       <div className="studio-overview-grid">
         <Sheet title="Confirmed learnings" testId="assistant-confirmed-learning-summary" bare studio>
           <details ref={confirmedDetail} className="assistant-confirmed-detail">
