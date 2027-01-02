@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { afterAll, describe, expect, it } from "vitest";
 
 import type { CliChildSpawnFn } from "../../core/cli-child-spawn.js";
+import type { SwBoardStore } from "../../core/sw-board-store.js";
 import type { SwDocuments } from "../../core/sw-documents.js";
 import type { SwSnapshot } from "../../core/sw-status-reader.js";
 import { createSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
@@ -16,7 +17,7 @@ const change = { id: "invented-change", intent: "Invented", next_step: "plan", r
 
 function app(
   snapshot: SwSnapshot = { status: { schema_version: 1, changes: [change] }, error: null },
-  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string; stops?: SwStopRequests; extra?: object; spawn?: CliChildSpawnFn; startRun?: () => Promise<{ error: null }>; refresher?: { refresh: () => Promise<void> } } = {},
+  run: { active?: boolean; nextStep?: string; stepTime?: string; dataDir?: string; stops?: SwStopRequests; extra?: object; board?: SwBoardStore; spawn?: CliChildSpawnFn; startRun?: () => Promise<{ error: null }>; refresher?: { refresh: () => Promise<void> } } = {},
 ) {
   const read = new Map<string, string | null>();
   const documents = {
@@ -52,6 +53,7 @@ function app(
     turns: { read: () => ({ entries: [], error: null }), forget: () => {} },
     dataDir: run.dataDir,
     stops: run.stops,
+    board: run.board,
     spawn: run.spawn,
     startRun: run.startRun,
     refresher: run.refresher ?? { refresh: async () => {} },
@@ -116,12 +118,53 @@ describe("the task page routes of a 2.0 change", () => {
 
   // @covers FR-01.66
   it("refuses every writing request with a plain reason and lets no other route see the id", async () => {
-    const writes: Array<[string, string]> = [["POST", "/launch"], ["POST", "/fork"], ["PATCH", ""], ["POST", "/close"], ["POST", "/backlog"], ["POST", "/reopen"], ["POST", "/column"], ["DELETE", ""], ["POST", "/view"], ["POST", "/answer"], ["POST", "/start-in-terminal"]];
+    const writes: Array<[string, string]> = [["POST", "/launch"], ["POST", "/fork"], ["PATCH", ""], ["POST", "/close"], ["POST", "/backlog"], ["POST", "/reopen"], ["PUT", "/column"], ["DELETE", ""], ["POST", "/view"], ["POST", "/answer"], ["POST", "/start-in-terminal"]];
     for (const [method, sub] of writes) {
       const res = await app().request(`/api/external/tasks/${ID}${sub}`, { method });
       expect([method, sub, res.status]).toEqual([method, sub, 409]);
       expect(((await res.json()) as { code: string }).code).toBe("sw_read_only");
     }
+  });
+
+  const placing = (column: unknown, board: Map<string, unknown>, a?: Parameters<typeof app>[0], fail?: string) =>
+    app(a, { board: {
+      load: () => ({}),
+      save: async () => {},
+      remove: async () => {},
+      columns: () => Object.fromEntries(board) as never,
+      saveColumn: async (_path, id, placed) => {
+        if (fail) throw new Error(fail);
+        board.set(id, placed);
+      },
+    } }).request(`/api/external/tasks/${ID}/column`, { method: "POST", body: JSON.stringify({ column }) });
+
+  // @covers FR-01.01
+  it("keeps the column a change's card is put in and answers the card with it", async () => {
+    const board = new Map<string, unknown>();
+    const res = await placing("done", board);
+    expect(res.status).toBe(200);
+    expect((await res.json()) as object).toMatchObject({ task: { taskId: ID, boardColumn: "done" } });
+    expect(board.get("invented-change")).toEqual({ column: "done", delivered: false });
+  });
+
+  // @covers FR-01.01
+  it("notes that the change was delivered when its card was placed", async () => {
+    const board = new Map<string, unknown>();
+    const delivered = { ...change, delivery: { status: "delivered", date: null, revision: null } };
+    await placing("backlog", board, { status: { schema_version: 1, changes: [delivered] }, error: null });
+    expect(board.get("invented-change")).toEqual({ column: "backlog", delivered: true });
+  });
+
+  // @covers FR-01.01
+  it("keeps no column for an unknown column or change, a change not read yet, or a failed write", async () => {
+    const board = new Map<string, unknown>();
+    expect((await placing("elsewhere", board)).status).toBe(400);
+    expect((await placing("done", board, { status: { schema_version: 1, changes: [] }, error: null })).status).toBe(404);
+    expect((await placing("done", board, { status: null, error: null })).status).toBe(409);
+    const failed = await placing("done", board, undefined, "disk full");
+    expect(failed.status).toBe(500);
+    expect(((await failed.json()) as { error: string }).error).toContain("disk full");
+    expect(board.size).toBe(0);
   });
 
   // @covers FR-01.66
