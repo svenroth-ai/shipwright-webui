@@ -2,7 +2,8 @@
  * chat-older-route.ts — POST /api/chat/:taskId/older: the next older section of the earlier conversation (FR-01.86).
  *
  * A read route: it only reads the session file (DO-NOT #1) and never starts a Claude process. It sits behind the
- * `/api/chat/*` guard, which checks the origin and the chat setting only, so the task checks are made here. A POST,
+ * `/api/chat/*` guard, which checks the origin and the chat setting only (a change of a 2.0 project passes in terminal
+ * view too), so the task checks are made here. A POST,
  * because a same-origin POST always carries `Origin`, also on a phone over plain http. The session id comes from
  * the task, never from the request. A closed task may be read.
  *
