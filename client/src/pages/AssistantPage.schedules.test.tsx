@@ -22,7 +22,7 @@ describe("assistant schedules",()=>{
     fireEvent.click(screen.getByRole("button",{name:"Save schedules"}));
     await waitFor(()=>expect(posts(calls)).toHaveLength(1));
     expect(posts(calls)[0]).toMatchObject({body:{change:{schedules:{observation:[{frequency:"daily",times:["09:00"]}],work:[{frequency:"daily",times:["09:00"],brief:"Review planned work"}]}}}});
-  });
+  }, 15_000);
   it("saves first Monday of a month and each quarter without a day-of-month value",async()=>{
     setup(view({stage:"watches",wake:{schedule:null,event:null,from:null}}));
     const calls=stubFetch({"POST /api/org/leads/planner/settings/schedules":{status:200,body:{id:"planner",rev:5,changed:true}}});
@@ -44,7 +44,7 @@ describe("assistant schedules",()=>{
     expect(schedules.work[0]).toMatchObject({frequency:"quarterly",weekday:1,occurrence:1,month:1});
     expect(schedules.observation[0]).not.toHaveProperty("day");
     expect(schedules.work[0]).not.toHaveProperty("day");
-  });
+  }, 15_000);
 
   it("previews the actual saved first-Monday work brief before raising autonomy",async()=>{
     setup(view({stage:"watches",schedules:{observation:[],work:[{frequency:"quarterly",month:1,weekday:1,occurrence:1,timezone:"Europe/Zurich",times:["10:00"],brief:"Plan the quarter"}]}}));

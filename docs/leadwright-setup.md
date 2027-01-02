@@ -673,3 +673,5 @@ Open an assistant’s Overview and expand Readiness to see its current role and 
 ### Assign a Board task to an assistant
 
 For a new ordinary Claude Board task, choose a known assistant’s domain and save to Backlog. The task is explicitly assigned to that assistant and appears in its current tasks. Work can start automatically when the assistant is active in Proposes or Acts, has permission and budget, and the runtime is available. Saving legacy or generic domain-only tasks does not opt them into automatic work. A deliberate domain change on an eligible, unstarted task assigns it to the new assistant. Manual launch, Codex and Shipwright 2.0 retain their existing paths.
+
+For a running, explicitly assigned task, an updated title or material feedback is presented at the next guarded tool attempt, in the same session and under its existing access. The description remains the original launch brief. If the assistant finishes without another tool attempt, review its result before relying on the update or send a follow-up. No second task session starts merely to inject the change.
