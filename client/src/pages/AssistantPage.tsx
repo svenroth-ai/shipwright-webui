@@ -33,6 +33,7 @@ import { DetailProvider } from "../components/common/detailSelection";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantWorkReviews } from "../components/org/assistant/AssistantWorkReviews";
 import { AssistantJobSummary, LearningAttention } from "../components/org/assistant/AssistantJobSummary";
+import { ReviewWithAssistant } from "../components/org/assistant/ReviewWithAssistant";
 import { LearningFocus } from "../components/org/assistant/LearningFocus";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
 import { AssistantObservationStatus } from "../components/org/assistant/AssistantObservationStatus";
@@ -167,6 +168,8 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
       <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} onActivity={() => {focusAfterTab.current=true;setTab("overview");}} />
     </div>
     <div hidden={tab !== "learning"} className="assistant-profile-section studio-panel studio-learning">
+      {view.status==="active" && pendingLearnings>0 && <button type="button" className="btn-outline" onClick={()=>{const next=new URLSearchParams(params);next.set("review","assistant");setParams(next,{replace:true,state});}}>Review with assistant</button>}
+      {tab==="learning" && params.get("review")==="assistant" && !proposals.isPending && !proposals.isError && <ReviewWithAssistant key={view.id} view={view} entries={pendingEntries} close={()=>{const next=new URLSearchParams(params);next.delete("review");setParams(next,{replace:true,state});}}/>}
       <OrgDecisionsProposedModal open={tab === "learning"} onOpenChange={()=>{}} learningOnly assistantId={view.id} inline hideEmpty={!learnings.isError && !!learnings.data?.lines.length} preferredKind={params.get("review")==="plugin"?"plugin":params.get("review")==="learning"?"learning":undefined} />
       <div className="studio-overview-grid">
         <Sheet title="Confirmed learnings" testId="assistant-confirmed-learning-summary" bare studio>
