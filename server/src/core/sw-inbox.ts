@@ -114,10 +114,12 @@ function stopEntry(projectId: string, changeId: string, card: Record<string, unk
 }
 
 /** The row of a change `sw` records no stop for, although the run that ended here left it waiting. */
-function endedEntry(projectId: string, changeId: string, { said, run }: SwEndedRun): SwInboxEntry {
-  const body = blocks([`**Stopped:** ${said}`, "No decision is needed. Resume starts a run."]);
+function endedEntry(projectId: string, changeId: string, { said, run }: SwEndedRun, resumeFailed: boolean): SwInboxEntry {
+  // A notice is shown as plain text.
+  const body = blocks([resumeFailed ? said : `**Stopped:** ${said}`, "No decision is needed. Resume starts a run."]);
   const row = entry(projectId, `stop:${changeId}`, changeId, said, body);
-  return { ...row, stop: "other", action: { type: "resume", question: said, run } };
+  const action = { type: "resume" as const, question: said, run };
+  return { ...row, stop: "other", action, ...(resumeFailed ? { notice: "error" as const } : {}) };
 }
 
 /**
@@ -160,10 +162,9 @@ export function swProjectQuestions(
     const card = obj((change as { confirmation?: unknown }).confirmation);
     if (!card) {
       const ended = !stopped && !swIsResuming(projectId, change.id) ? inbox?.ended(change) : null;
-      // A Resume that failed already has its own row: that one keeps its words and gets the way on.
-      if (ended && !note) out.push(endedEntry(projectId, change.id, ended));
-      addNote();
-      if (ended && note) out[first] = { ...out[first]!, action: endedEntry(projectId, change.id, ended).action };
+      if (ended) out.push(endedEntry(projectId, change.id, ended, note !== null));
+      // What a failed Resume kept is the core's words, which this row does not repeat beside its own "Resume".
+      if (!ended) addNote();
       continue;
     }
     const question = text(card.question);

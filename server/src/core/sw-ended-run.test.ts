@@ -98,12 +98,15 @@ describe("a 2.0 change whose run here ended without a recorded stop", () => {
 
 describe("a Resume that failed afterwards", () => {
   // @covers FR-01.04
-  it("keeps its one row with its words, which now resumes", () => {
+  it("has one row, in the WebUI's words, which resumes", () => {
     ran("broke-down", [report("stop", "The client did not start")], 1);
-    swRememberFailure(swRunFolder(dir, "sw", "broke-down"), "The change was not continued.", Date.now() + 60_000);
-    expect(inbox(change("broke-down"))).toMatchObject([
-      { refId: "broke-down", notice: "error", text: "The change was not continued.", action: { type: "resume", run: RUN } },
+    swRememberFailure(swRunFolder(dir, "sw", "broke-down"), "Its run stopped at once.\nRun it again: python -m sw loop broke-down", Date.now() + 60_000);
+    const rows = inbox(change("broke-down"));
+    const said = 'The run broke off at the step "Review cross" (exit code 1).';
+    expect(rows).toMatchObject([
+      { refId: "broke-down", notice: "error", title: said, text: `${said}\n\nNo decision is needed. Resume starts a run.`, action: { type: "resume", run: RUN } },
     ]);
+    expect(JSON.stringify(rows)).not.toContain("sw loop");
   });
 });
 
