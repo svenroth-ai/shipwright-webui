@@ -189,6 +189,15 @@ function deployIdFromArgs(argv) {
   return argv.includes('--deploy-id') && /^[a-f0-9-]{36}$/.test(value) ? value : undefined;
 }
 
+/** Check the new build's storage discovery under the same environment as its server. */
+export function storagePreflight(serverDirectory) {
+  const result = spawnSync(process.execPath, [
+    '--env-file-if-exists=../.env.local', '--input-type=module', '-e',
+    "const { getConfig } = await import('./dist/config.js'); getConfig();",
+  ], { cwd: serverDirectory, windowsHide: true, timeout: 5000, stdio: 'ignore' });
+  return result.status === 0;
+}
+
 async function main() {
   fs.mkdirSync(logDir, { recursive: true });
   capSwapLog();
@@ -207,6 +216,10 @@ async function main() {
 
   log(`swap starting (port ${port}, pid ${process.pid})`);
 
+  if (!storagePreflight(serverDir)) return finish(false, {
+    readiness: 'config',
+    error: 'The new server could not verify its storage configuration. Check Leadwright storage and migration status. The existing server was left running.',
+  });
   const daemonPlan = process.argv.includes('--restart-leadwright') ? daemonStep('probe', port, serverDir) : undefined;
 
   // 1. Stop the old server. From here on the caller may die at any moment — this

@@ -8,7 +8,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { leadwrightCliHttp, runLeadwrightCli } from "./leadwright-cli-client.js";
-import { checkLeadwrightConfigAgreement, samePlace } from "./leadwright-cli-env.js";
+import { checkLeadwrightConfigAgreement, leadwrightChildEnv, samePlace } from "./leadwright-cli-env.js";
 import { CHECKOUT, scriptedSpawn } from "./leadwright-cli-client.test-fixtures.js";
 
 const LEADS = path.resolve("/webui-leads");
@@ -97,4 +97,10 @@ describe("runLeadwrightCli with the WebUI's leads folder", () => {
     const outcome = await runLeadwrightCli(CHECKOUT, ["task-launch-spec", "t1", "--webui-checkout", "C:/w"], { spawn: spawn as never });
     expect(outcome.kind).toBe("ok");
   });
+});
+
+
+it("passes the same resolved root across a changed CLI working directory", () => {
+  const resolved = path.resolve("isolated-leads");
+  expect(leadwrightChildEnv({ leadsRoot: resolved }, { SHIPWRIGHT_LEADS_ROOT: "./isolated-leads" })).toMatchObject({ LEADWRIGHT_LEADS_ROOT: resolved, SHIPWRIGHT_LEADS_ROOT: resolved });
 });

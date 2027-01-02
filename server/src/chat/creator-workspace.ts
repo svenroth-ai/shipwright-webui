@@ -1,3 +1,4 @@
+import { sharedRelative } from "../core/leadwright-home-paths.js";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { UNASSIGNED_PROJECT_ID, type ExternalTask } from "../core/sdk-sessions-store.js";
@@ -24,7 +25,7 @@ function samePath(a: string, b: string): boolean {
 export function authoringDirectory(leadsRoot: string, workspace: CreatorWorkspace): string | null {
   try {
     let dir = realpathSync(leadsRoot);
-    for (const component of [".skill-creator", "workspaces", workspace.id]) {
+    for (const component of [sharedRelative(leadsRoot, ".skill-creator"), "workspaces", workspace.id]) {
       dir = path.join(dir, component);
       const stat = lstatSync(dir);
       if (!stat.isDirectory() || stat.isSymbolicLink() || !samePath(realpathSync(dir), dir)) return null;

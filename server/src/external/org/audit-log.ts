@@ -19,8 +19,8 @@
  * it's a new read only the plain `/api/org/*` surface serves.
  */
 
+import { assistantRelative } from "../../core/leadwright-home-paths.js";
 import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import { LEAD_ID_RE } from "./_helpers.js";
@@ -74,7 +74,7 @@ export function readAuditLinesGuarded(deps: AuditLogDeps, leadId: string | undef
     return { status: 400, body: { error: "invalid_lead_id" } };
   }
 
-  const guard = pathGuard(leadsRoot, join(leadId, AUDIT_FILENAME));
+  const guard = pathGuard(leadsRoot, assistantRelative(leadsRoot, leadId, AUDIT_FILENAME));
   if (!guard.ok) {
     return { status: 400, body: { error: "path_traversal", detail: guard.reason } };
   }

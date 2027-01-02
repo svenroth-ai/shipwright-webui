@@ -34,8 +34,10 @@
  * the fields it shows (WU 4A1+, e.g. never `env` of `task-launch-spec`).
  */
 import path from "node:path";
+import os from "node:os";
+import { usesHomeLayout } from "./leadwright-home.js";
 
-import { checkLeadwrightConfigAgreement, leadwrightChildEnv, type ConfigAgreementDeps, type ConfigMismatchCode } from "./leadwright-cli-env.js";
+import { checkLeadwrightConfigAgreement, leadwrightChildEnv, samePlace, type ConfigAgreementDeps, type ConfigMismatchCode } from "./leadwright-cli-env.js";
 import { runLeadwrightProcess, type LeadwrightProcessOptions } from "./leadwright-process.js";
 import { readOperatorSecret, type OperatorSecretDeps } from "./leadwright-operator-secret.js";
 
@@ -82,7 +84,7 @@ export type LeadwrightCliOutcome =
   /** `outcomeUnknown`: the child ran but gave no usable reply (killed at the
    *  deadline or output cap, or no JSON), so a write may have been applied:
    *  re-read before retrying. */
-  | { kind: "transport_failed"; code: TransportFailure; missingFeature?: "assistantChatOptions"; reason: string; outcomeUnknown: boolean };
+  | { kind: "transport_failed"; code: TransportFailure; missingFeature?: "assistantChatOptions" | "homeLayout"; reason: string; outcomeUnknown: boolean };
 
 export interface RunLeadwrightCliOptions extends LeadwrightProcessOptions {
   /** Fields of the one stdin object (`record`, `change`, `text`, ...). */
@@ -218,6 +220,19 @@ function scrubSecret(outcome: LeadwrightCliOutcome, secret: string): LeadwrightC
   return { ...outcome, reply: JSON.parse(text.split(secret).join("[operator secret]")) as LeadwrightCliReply };
 }
 
+function requiresHomeLayout(options: RunLeadwrightCliOptions): boolean {
+  const root = options.leadsRoot;
+  if (!root) return false;
+  const home = (options.configDeps?.homedir ?? os.homedir)();
+  return samePlace(root, path.join(home, ".leadwright")) || usesHomeLayout(root);
+}
+
+function homeContractRefusal(contract: LeadwrightCliOutcome): LeadwrightCliOutcome {
+  if (contract.kind !== "ok" || contract.reply.homeLayoutVersion === 2) return contract;
+  return { kind: "transport_failed", code: "command_unsupported", outcomeUnknown: false, missingFeature: "homeLayout",
+    reason: "The installed Leadwright version does not support the selected storage layout. Update Leadwright before proceeding." };
+}
+
 /** Runs one CLI command from the configured checkout. Fails closed when unset. */
 export async function runLeadwrightCli(
   checkoutRoot: string | undefined,
@@ -225,6 +240,14 @@ export async function runLeadwrightCli(
   options: RunLeadwrightCliOptions = {},
 ): Promise<LeadwrightCliOutcome> {
   if (!checkoutRoot) return { kind: "not_configured" };
+  if (requiresHomeLayout(options)) {
+    if (args[0] === "contract") return homeContractRefusal(await runCli(checkoutRoot, args, undefined, options));
+    const contract = await checkLeadwrightCliContract(checkoutRoot, { ...options, onClosed: undefined, onStderrLine: undefined });
+    if (contract.kind !== "ok") {
+      options.onClosed?.();
+      return contract;
+    }
+  }
   return runCli(checkoutRoot, args, options.input, options);
 }
 
@@ -322,7 +345,7 @@ export async function runLeadwrightOperatorCli(
   }
   const secretDeps: OperatorSecretDeps = { ...options.secretDeps };
   if (secretDeps.env === undefined && options.leadsRoot !== undefined) {
-    secretDeps.env = { ...process.env, LEADWRIGHT_LEADS_ROOT: options.leadsRoot };
+    secretDeps.env = leadwrightChildEnv(options);
   }
   const secret = readOperatorSecret(secretDeps);
   if (!secret.ok) {

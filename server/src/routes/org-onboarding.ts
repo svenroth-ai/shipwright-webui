@@ -1,3 +1,4 @@
+import { assistantPath } from "../core/leadwright-home-paths.js";
 import path from "node:path";
 import type { Hono, MiddlewareHandler } from "hono";
 import { readLeadwrightState } from "../core/leadwright-state-reader.js";
@@ -41,7 +42,7 @@ function setupView(outcome: LeadwrightCliOutcome) {
     }
   }
   return { setup: "blocked", findings: [outcome.kind === "not_configured" ? "install-missing" :
-    outcome.kind === "transport_failed" ? "setup-call-failed" : "setup-unavailable"] };
+    outcome.kind === "transport_failed" ? (outcome.missingFeature === "homeLayout" ? "setup-unavailable" : "setup-call-failed") : "setup-unavailable"] };
 }
 
 function sourceCatalog(outcome: LeadwrightCliOutcome) {
@@ -108,7 +109,7 @@ export function mountOrgOnboarding(app: Hono, deps: AssistantWizardRouteDeps, ca
     if (!saved.ok && saved.reason !== "absent") return c.json({ state: "unknown", ...guidance });
     const active = Object.entries(saved.ok ? saved.state.assistants ?? {} : {})
       .filter(([id, assistant]) => ID.test(id) && assistant.status === "active");
-    const trusted = active.filter(([id]) => trust(path.join(deps.leadsRoot, id, "work")).trusted).length;
+    const trusted = active.filter(([id]) => trust(assistantPath(deps.leadsRoot, id, "work")).trusted).length;
     const state = active.length === 0 || trusted === 0 ? "needed" : trusted === active.length ? "current_trusted" : "partial";
     return c.json({ state, ...guidance });
   });

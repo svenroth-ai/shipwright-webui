@@ -13,7 +13,7 @@
  */
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { createHash } from "node:crypto";
-import path from "node:path";
+import { assistantPath } from "../core/leadwright-home-paths.js";
 
 const ASSISTANT_RE = /^(?!you$)[a-z0-9][a-z0-9-]*$/;
 const ITEM_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -27,7 +27,7 @@ export function readKeptAnswer(
   expect: { answerLength: number | undefined; answerSha256: string | undefined },
 ): string | null {
   if (expect.answerSha256 === undefined || !ASSISTANT_RE.test(assistant) || !ITEM_ID_RE.test(itemId)) return null;
-  const file = path.join(leadsRoot, assistant, "watcher-answers", `${itemId}.json`);
+  const file = assistantPath(leadsRoot, assistant, "watcher-answers", `${itemId}.json`);
   let fd: number | null = null;
   try {
     // One open handle for the size check and the read: no gap in which the file could be swapped (CodeQL js/file-system-race).

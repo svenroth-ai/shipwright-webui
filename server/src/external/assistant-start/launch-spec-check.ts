@@ -54,6 +54,7 @@
  *   - `firstPromptLine` is ONE skill call `/<skill>` or `/<plugin>:<skill>`
  *     followed by text, on one line (no control character could submit early).
  */
+import { assistantPath, sharedPath } from "../../core/leadwright-home-paths.js";
 import { lstat as realLstat, realpath as realRealpath, stat as realStat } from "node:fs/promises";
 import path from "node:path";
 
@@ -164,14 +165,14 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
     if (expect.kind !== undefined && reply.kind !== expect.kind) refuse(`the reply is for a '${String(reply.kind)}' launch, but the task is of kind '${expect.kind}'`);
 
     const cwd = await real(plainString(reply.cwd, "cwd"), "cwd");
-    const ownWork = await real(path.join(expect.leadsRoot, assistant, "work"), "the assistant's working folder");
+    const ownWork = await real(assistantPath(expect.leadsRoot, assistant, "work"), "the assistant's working folder");
     if (!same(cwd, ownWork)) {
       refuse(`cwd '${cwd}' is not the assistant's own working folder`);
     }
     const settingsDirGiven = plainString(reply.settingsDir, "settingsDir");
     const settingsDir = await real(settingsDirGiven, "settingsDir");
     if ((await lstat(settingsDirGiven)).isSymbolicLink()) refuse(`settingsDir '${settingsDirGiven}' is a link`);
-    if (!same(settingsDir, await real(path.join(expect.leadsRoot, ".task-settings"), "the task settings folder"))) {
+    if (!same(settingsDir, await real(sharedPath(expect.leadsRoot, ".task-settings"), "the task settings folder"))) {
       refuse(`settingsDir '${settingsDir}' is not Leadwright's task settings folder in the leads folder`);
     }
     const settingsGiven = plainString(reply.settingsPath, "settingsPath");
@@ -181,7 +182,7 @@ export async function checkLaunchSpec(reply: Record<string, unknown>, expect: La
     if (!same(path.dirname(settingsPath), settingsDir)) refuse(`settingsPath '${settingsPath}' is outside Leadwright's task settings folder`);
 
     const tools = stringList(reply.tools, "tools");
-    const rules = checkAllowedRules(reply.allowedTools, { allowed: [path.join(expect.leadsRoot, assistant, "work"), ownWork, ...(expect.writeRoots ?? [])], same });
+    const rules = checkAllowedRules(reply.allowedTools, { allowed: [assistantPath(expect.leadsRoot, assistant, "work"), ownWork, ...(expect.writeRoots ?? [])], same });
     if (!rules.ok) return refuse(rules.problem);
     const allowedTools = rules.rules;
     if (reply.permissionMode !== "default" && reply.permissionMode !== "dontAsk") refuse(`permissionMode '${String(reply.permissionMode)}' is neither 'default' nor 'dontAsk'`);

@@ -1,6 +1,7 @@
 import path, { dirname } from "path";
 import { fileURLToPath } from "url";
 import os from "os";
+import { resolveLeadwrightHome } from "./core/leadwright-home.js";
 import { deployedLeadwright } from "./core/leadwright-install.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -129,7 +130,7 @@ function dataRoot(): string {
   return o ? path.resolve(o) : path.join(os.homedir(), ".shipwright-webui");
 }
 
-export function getConfig(): ServerConfig {
+export function getConfig(home = os.homedir()): ServerConfig {
   return {
     port: parseInt(process.env.PORT ?? "3847", 10),
     maxConcurrent: parseInt(
@@ -197,9 +198,7 @@ export function getConfig(): ServerConfig {
     // Issue #37283 remains open; revisit when DECSET 2026 is emitted
     // by Claude itself.
     terminalNoFlicker: process.env.SHIPWRIGHT_TERMINAL_NO_FLICKER !== "0",
-    leadsRoot:
-      process.env.SHIPWRIGHT_LEADS_ROOT ??
-      path.join(os.homedir(), ".claude", "leads"),
+    leadsRoot: resolveLeadwrightHome(process.env, home).root,
     leadsRouteSecret: process.env.SHIPWRIGHT_LEADS_ROUTE_SECRET || undefined,
     leadwrightCheckoutRoot: process.env.SHIPWRIGHT_LEADWRIGHT_CHECKOUT || deployedLeadwright(__dirname)?.root,
   };
