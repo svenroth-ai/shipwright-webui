@@ -33,12 +33,14 @@ export function WakeFields({
   set,
   options,
   currentCron,
+  structured=false,
 }: {
   answers: AssistantWizardAnswers;
   set: Set;
   options: UseQueryResult<WakeOptionsView>;
   /** An Edit's cron that is none of the presets: offered as "Keep the current schedule". */
   currentCron?: string | null;
+  structured?: boolean;
 }) {
   const selectedEvent = answers.wakeEvent ? eventKey(answers.wakeEvent.type, answers.wakeEvent.from) : "";
   const picked = answers.wakeEvent;
@@ -46,11 +48,11 @@ export function WakeFields({
   const pickedListed = picked === null || pickedOption !== undefined;
   const keepLabel = currentCron ? `Keep the current schedule (${currentCron})` : undefined;
   return (
-    <AssistantFormGroup className="aw-fs" title="When it runs">
+    <AssistantFormGroup className="aw-fs" title={structured?"Additional event trigger":"When it runs"}>
       <label className="aw-row">
         <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-schedule" checked={answers.wakeKind === "schedule"} onChange={() => set({ wakeKind: "schedule" })} />
-        <span>On a schedule</span>
-        <MenuSelect className="org-control"
+        <span>{structured?"Only the separate schedules":"On a schedule"}</span>
+        {!structured&&<MenuSelect className="org-control"
           aria-label="Schedule"
           data-testid="assistant-wizard-schedule"
           disabled={answers.wakeKind !== "schedule"}
@@ -63,7 +65,7 @@ export function WakeFields({
               {s.label}
             </option>
           ))}
-        </MenuSelect>
+        </MenuSelect>}
       </label>
       <label className="aw-row">
         <input type="radio" name="aw-wake" data-testid="assistant-wizard-wake-event" checked={answers.wakeKind === "event"} onChange={() => set({ wakeKind: "event" })} />

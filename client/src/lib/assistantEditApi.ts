@@ -1,3 +1,4 @@
+import type { AssistantSchedules } from "./assistantSchedules";
 /*
  * assistantEditApi.ts — the assistant page's Edit dialogs (assistant-sessions
  * WU 9B, AS-14) over `POST /api/org/leads/:id/settings/:group`. Every save
@@ -16,7 +17,7 @@ import { cliErrorText, type AssistantPageView } from "./assistantApi";
 import { NetworkError } from "./assistantWizardApi";
 
 /** One edit dialog: Leadwright's `state update --group` groups. */
-export type AssistantEditGroup = "focus" | "skill" | "approver" | "reporting" | "wake-output" | "stage" | "roots" | "budget" | "status";
+export type AssistantEditGroup = "focus" | "schedules" | "skill" | "approver" | "reporting" | "wake-output" | "stage" | "roots" | "budget" | "status";
 
 /** What a saved edit did: the record's new revision, and whether anything changed. */
 export interface AssistantSettingsSavedView {
@@ -36,6 +37,7 @@ export interface AssistantSettingsSnapshot {
   skill: string;
   stage: "watches" | "proposes" | "acts";
   status: "active" | "inactive" | "archived";
+  schedules?: AssistantSchedules;
   wakeSchedule: string | null;
   wakeEvent: string | null;
   wakeFrom: string | null;
@@ -56,6 +58,7 @@ export function snapshotFromView(view: AssistantPageView): AssistantSettingsSnap
     skill: view.skill,
     stage: view.stage,
     status: view.status,
+    ...(view.schedules?{schedules:view.schedules}:{}),
     wakeSchedule: view.wake.schedule,
     wakeEvent: view.wake.event,
     wakeFrom: view.wake.from?.id ?? null,

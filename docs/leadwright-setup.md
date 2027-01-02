@@ -661,3 +661,7 @@ If a connection drops before confirmation, check the conversation first. Sending
 ### Review learnings with an assistant
 
 On an active assistant's Learning page, choose **Review with assistant** and select the proposals to discuss. This opens the normal resumable assistant chat with its usual model, permission choices and budget. The assistant can discuss the rules and provide a structured review summary. Open that summary, select the recommendations you want, edit any replacement wording or dismissal reason, and explicitly confirm. Each selected proposal is rechecked against its exact current source before the existing decision command runs. If a proposal changed or a decision failed, subsequent items remain pending for review. Reopening the conversation does not replay decisions.
+
+### Separate learning and work timing
+
+In an assistant’s Settings, open Schedule and output, then Observation and work schedules. Save an observation calendar and work calendars independently, including local time zones, multiple times, weekly days, monthly days or a month within each quarter. Short months use their last day. Work entries require a brief and may name a current capability. When the assistant Watches, work entries are saved but inactive. Explicit promotion to Proposes or Acts enables future matching work times under the ordinary access, budget and approval rules. Existing legacy timing remains until explicitly replaced; additional event triggers and delivery settings remain separately editable.
