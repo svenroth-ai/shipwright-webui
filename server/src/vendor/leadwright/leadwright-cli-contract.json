@@ -167,6 +167,10 @@
             "type": "string",
             "const": "contract"
           },
+          "creatorEvaluationVersion": {
+            "type": "number",
+            "const": 1
+          },
           "assistantSchedulesVersion": {
             "type": "number",
             "const": 1
@@ -4417,6 +4421,377 @@
           },
           "creator": {
             "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "evaluation": {
+                    "type": "object",
+                    "properties": {
+                      "sets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "setId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                            },
+                            "revoked": {
+                              "type": "boolean"
+                            },
+                            "cases": {
+                              "minItems": 2,
+                              "maxItems": 8,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_-]{1,40}$"
+                                  },
+                                  "input": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 2000
+                                  },
+                                  "expected": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400
+                                  },
+                                  "reason": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400
+                                  },
+                                  "assessment": {
+                                    "type": "string",
+                                    "enum": [
+                                      "objective",
+                                      "human"
+                                    ]
+                                  },
+                                  "required": {
+                                    "type": "boolean"
+                                  },
+                                  "challenge": {
+                                    "type": "boolean"
+                                  },
+                                  "learning": {
+                                    "type": "object",
+                                    "properties": {
+                                      "line": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "hash": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{16}$"
+                                      }
+                                    },
+                                    "required": [
+                                      "line",
+                                      "hash"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "input",
+                                  "expected",
+                                  "reason",
+                                  "assessment",
+                                  "required",
+                                  "challenge"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "setId",
+                            "revoked",
+                            "cases"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "corrections": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "skill": {
+                              "type": "string"
+                            },
+                            "digest": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{64}$"
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "skill",
+                            "digest",
+                            "text",
+                            "createdAt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "comparisons": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "comparisonId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                            },
+                            "setId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                            },
+                            "draftId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "comparison",
+                                "replay"
+                              ]
+                            },
+                            "reportRevision": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "incomplete",
+                                "blind",
+                                "eligible",
+                                "blocked",
+                                "declined",
+                                "applied",
+                                "replayed",
+                                "stale"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "comparisonId",
+                            "setId",
+                            "kind",
+                            "reportRevision",
+                            "model",
+                            "createdAt",
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "report": {
+                        "type": "object",
+                        "properties": {
+                          "comparisonId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                          },
+                          "setId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                          },
+                          "draftId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "comparison",
+                              "replay"
+                            ]
+                          },
+                          "reportRevision": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "incomplete",
+                              "blind",
+                              "eligible",
+                              "blocked",
+                              "declined",
+                              "applied",
+                              "replayed",
+                              "stale"
+                            ]
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "current": {
+                            "type": "object",
+                            "properties": {
+                              "digest": {
+                                "type": "string"
+                              },
+                              "elapsedMs": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "costUsd": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "digest",
+                              "elapsedMs",
+                              "costUsd"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "candidate": {
+                            "type": "object",
+                            "properties": {
+                              "digest": {
+                                "type": "string"
+                              },
+                              "elapsedMs": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "costUsd": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "digest",
+                              "elapsedMs",
+                              "costUsd"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "cases": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "left": {
+                                  "type": "string"
+                                },
+                                "right": {
+                                  "type": "string"
+                                },
+                                "leftOutcome": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pass",
+                                    "fail",
+                                    "uncertain"
+                                  ]
+                                },
+                                "rightOutcome": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pass",
+                                    "fail",
+                                    "uncertain"
+                                  ]
+                                },
+                                "verdict": {
+                                  "type": "string",
+                                  "enum": [
+                                    "gain",
+                                    "loss",
+                                    "tie",
+                                    "uncertain"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "left",
+                                "right"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "comparisonId",
+                          "setId",
+                          "kind",
+                          "reportRevision",
+                          "model",
+                          "createdAt",
+                          "status",
+                          "summary",
+                          "cases"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "sets",
+                      "corrections",
+                      "comparisons"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "evaluation"
+                ],
+                "additionalProperties": {}
+              },
               {
                 "type": "object",
                 "properties": {
