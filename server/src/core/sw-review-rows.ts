@@ -20,6 +20,9 @@ const REVIEW_TYPES: Record<string, string> = {
   "review-approval": "approval",
 };
 
+/** The review kind of a step the WebUI has a label for; null otherwise. */
+export const swReviewType = (step: string): string | null => (Object.hasOwn(REVIEW_TYPES, step) ? REVIEW_TYPES[step] : null);
+
 /** One row per review kind, as the view has; several records of a kind are read together. */
 export function swReviewRows(reviews: SwReviewRecord[]): ReviewRow[] {
   const rows = new Map<string, SwReviewRecord[]>();

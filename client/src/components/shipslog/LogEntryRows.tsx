@@ -10,6 +10,7 @@
 import { ChevronRight } from "lucide-react";
 
 import { staggerStyle } from "../../lib/motion";
+import { reviewTypeLabel } from "../../lib/missionArtifacts";
 import { sessionBadgeLabel } from "../../lib/sessionStateLabel";
 import type { RunDataJoin, RunGates } from "../../lib/runDataApi";
 import type { ExternalTask } from "../../lib/externalApi";
@@ -19,6 +20,14 @@ const GATES: Array<[keyof Pick<RunGates, "review" | "test" | "security">, string
   ["test", "Tests"],
   ["security", "Security"],
 ];
+
+/** The verdicts behind a 2.0 change's Review lamp, for its tooltip; nothing for a run that names none. */
+function reviewDetail(reviews: RunGates["reviews"]): string {
+  if (!reviews) return "";
+  if (reviews.length === 0) return " (no reviews recorded)";
+  const each = reviews.map((r) => `${r.reviewType ? reviewTypeLabel(r.reviewType) : r.step}: ${r.verdict}`);
+  return ` (${each.join(", ")})`;
+}
 
 /** ISO ts → "Jul 12"; "—" when absent/unparseable. */
 function fmtDate(ts: string | null): string {
@@ -87,13 +96,16 @@ export function LogEntry({ run, onOpen, index }: { run: RunDataJoin; onOpen?: ()
       </span>
       <span className="lb-gates" data-testid={run.gates ? `shipslog-gates-${run.runId}` : undefined}>
         {run.gates &&
-          GATES.map(([key, label]) => (
-            <span key={key} className="lb-gate" data-state={run.gates![key]} title={`${key}: ${run.gates![key]}`}>
-              <i aria-hidden="true" />
-              {label}
-              <span className="sr-only">: {run.gates![key]}</span>
-            </span>
-          ))}
+          GATES.map(([key, label]) => {
+            const state = `${run.gates![key]}${key === "review" ? reviewDetail(run.gates!.reviews) : ""}`;
+            return (
+              <span key={key} className="lb-gate" data-state={run.gates![key]} title={`${key}: ${state}`}>
+                <i aria-hidden="true" />
+                {label}
+                <span className="sr-only">: {state}</span>
+              </span>
+            );
+          })}
       </span>
       <span className="lb-commit">{commit}</span>
       <span className="lb-chev">{clickable && <ChevronRight size={16} aria-hidden="true" />}</span>

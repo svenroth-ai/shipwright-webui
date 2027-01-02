@@ -4,7 +4,8 @@
  * is filled; anything it does not say stays empty, as an absent 1.0 field does.
  * The status parser does not check most of these fields, so each is checked here.
  */
-import type { GateState, RunDataBundle, RunDataJoin, RunTests } from "./run-data-types.js";
+import type { GateState, RunDataBundle, RunDataJoin, RunReview, RunTests } from "./run-data-types.js";
+import { swReviewType } from "./sw-review-rows.js";
 import type { SwChange, SwStatus } from "./sw-status-reader.js";
 
 type ExportedChange = SwChange & {
@@ -13,6 +14,8 @@ type ExportedChange = SwChange & {
   fix?: unknown;
   observed_impact?: unknown;
   evidence?: unknown;
+  /** The latest verdict per review step; null when not determinable; absent from an older core. */
+  reviews?: unknown;
 };
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value : null);
@@ -34,6 +37,22 @@ function testGate({ result, passed, failed }: Record<string, unknown>): GateStat
   return passed > 0 ? "pass" : "unknown";
 }
 
+const isVerdict = (v: unknown): v is { step: string; verdict: string } =>
+  typeof v === "object" && v !== null && text((v as RunReview).step) !== null && text((v as RunReview).verdict) !== null;
+
+/** The recorded verdicts; null when the export cannot tell them (or not in a readable shape) or does not name them. */
+function reviewsOf({ reviews }: ExportedChange): RunReview[] | null {
+  if (!Array.isArray(reviews) || !reviews.every(isVerdict)) return null;
+  return reviews.map(({ step, verdict }) => ({ step, reviewType: swReviewType(step), verdict }));
+}
+
+/** Red for any rejection, green only when every recorded step approved. */
+function reviewGate(reviews: RunReview[] | null): GateState {
+  if (!reviews?.length) return "unknown";
+  if (reviews.some((r) => r.verdict === "rejected")) return "fail";
+  return reviews.every((r) => r.verdict === "approved") ? "pass" : "unknown";
+}
+
 /** The requirement of each `FR-xx.yy/ACn` or bare `FR-xx.yy` identifier, once. */
 function requirements(impact: unknown): string[] {
   if (!Array.isArray(impact)) return [];
@@ -44,6 +63,7 @@ function requirements(impact: unknown): string[] {
 function runOf(change: ExportedChange): RunDataJoin {
   const evidence =
     typeof change.evidence === "object" && change.evidence !== null ? (change.evidence as Record<string, unknown>) : null;
+  const reviews = reviewsOf(change);
   return {
     runId: change.id,
     ts: text(change.delivery?.date),
@@ -58,8 +78,17 @@ function runOf(change: ExportedChange): RunDataJoin {
     affectedFrs: requirements(change.observed_impact),
     newFrs: [],
     tests: evidence ? testsOf(evidence) : null,
-    // The export names no review or security verdict per change.
-    gates: evidence ? { derived: true, test: testGate(evidence), review: "unknown", security: "unknown" } : null,
+    // The export names no security verdict per change.
+    gates:
+      evidence || reviews?.length
+        ? {
+            derived: true,
+            test: evidence ? testGate(evidence) : "unknown",
+            review: reviewGate(reviews),
+            security: "unknown",
+            ...(reviews ? { reviews } : {}),
+          }
+        : null,
     phaseDurations: null,
     campaign: null,
     subIterateId: null,

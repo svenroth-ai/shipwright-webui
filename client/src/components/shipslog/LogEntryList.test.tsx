@@ -4,7 +4,7 @@
  * a joined task is NOT a dead click; gate dots appear only when A02 reports them.
  */
 
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -201,6 +201,37 @@ describe("a Shipwright 2.0 log", () => {
       </MemoryRouter>,
     );
     expect(screen.getByTestId("shipslog-entry-a-change").getAttribute("data-clickable")).toBe("true");
+  });
+});
+
+describe("the Review lamp of a Shipwright 2.0 log", () => {
+  const gates = { derived: true as const, test: "pass" as const, security: "unknown" as const };
+  const lamp = (over: Partial<NonNullable<RunDataJoin["gates"]>>) => {
+    runsMock.mockReturnValue({ data: okRuns([run({ gates: { ...gates, review: "unknown", ...over } })]) });
+    tasksMock.mockReturnValue({ data: [] });
+    renderList();
+    return screen.getByTestId("shipslog-gates-run-1").firstElementChild as HTMLElement;
+  };
+
+  // @covers FR-01.60
+  it("names each step with the task page's label, an unknown step as the core gives it", () => {
+    const reviews = [
+      { step: "review-code", reviewType: "code", verdict: "approved" },
+      { step: "review-later", reviewType: null, verdict: "rejected" },
+    ];
+    const el = lamp({ review: "fail", reviews });
+    const text = "review: fail (Code review: approved, review-later: rejected)";
+    expect(el.getAttribute("title")).toBe(text);
+    expect(el.textContent).toBe("Review: fail (Code review: approved, review-later: rejected)");
+  });
+
+  // @covers FR-01.60
+  it("says that none is recorded for an empty list only, and without verdicts reads as a 1.0 log", () => {
+    expect(lamp({ reviews: [] }).getAttribute("title")).toBe("review: unknown (no reviews recorded)");
+    cleanup();
+    const el = lamp({});
+    expect(el.getAttribute("title")).toBe("review: unknown");
+    expect(el.textContent).toBe("Review: unknown");
   });
 });
 
