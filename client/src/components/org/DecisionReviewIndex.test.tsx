@@ -58,7 +58,7 @@ it("uses saved topics, preserves the residual group and selects original proposa
   const summaries=region.querySelectorAll("summary");
   expect(summaries).toHaveLength(2);
   expect(summaries[0]).toHaveTextContent("2 waiting");
-  expect(summaries[0]).toHaveTextContent("1 suggested improvements");
+  expect(summaries[0]).toHaveTextContent("1 suggested improvement");
   expect(summaries[1]).toHaveTextContent("1 waiting");
   fireEvent.click(summaries[1]);
   fireEvent.click(within(region).getByRole("button",{name:/Third rule/}));

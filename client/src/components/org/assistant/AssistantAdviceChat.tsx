@@ -6,7 +6,7 @@ import { forgetSubmitted, readDraft, rememberSubmitted, saveDraft, submitted } f
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import { useAssistantChatChoices } from "../../../hooks/useAssistantChatChoices";
 
-export function AssistantAdviceChat({view,conversationId,onUse,onGuided,help,emptyHint,suggestionLabel,primarySuggestion,canUseSuggestion,presentAssistantText}:{
+export function AssistantAdviceChat({view,conversationId,onUse,onGuided,help,emptyHint,suggestionLabel,primarySuggestion,canUseSuggestion,presentAssistantText,initialDraft}:{
   view:Pick<AssistantPageView,"id"|"name"|"status">;
   conversationId:string;
   onUse:(text:string)=>void;
@@ -17,6 +17,7 @@ export function AssistantAdviceChat({view,conversationId,onUse,onGuided,help,emp
   primarySuggestion?:boolean;
   canUseSuggestion?:(text:string)=>boolean;
   presentAssistantText?:(text:string,done:boolean)=>string;
+  initialDraft?:string;
 }) {
   const {settings,policy,remembered,selection,staleOptions,unavailableOptions,choices} = useAssistantChatChoices(view.id,conversationId);
   const qc = useQueryClient();
@@ -40,7 +41,7 @@ export function AssistantAdviceChat({view,conversationId,onUse,onGuided,help,emp
     <div className="focus-advice-chat">
       <ChatPane taskId={conversationId} taskState="active" active
         conversation={{assistantId:view.id,assistantName:view.name,choices}}
-        creatorInitialDraft={readDraft(conversationId)} creatorRecovery={submitted(conversationId)}
+        creatorInitialDraft={readDraft(conversationId)||initialDraft} creatorRecovery={submitted(conversationId)}
         creatorInputDisabled={settings.isError || staleOptions || unavailableOptions}
         onCreatorDraft={text=>saveDraft(conversationId,text)}
         onCreatorSubmitted={(text,id,options,images)=>rememberSubmitted(conversationId,text,id,options,images)}

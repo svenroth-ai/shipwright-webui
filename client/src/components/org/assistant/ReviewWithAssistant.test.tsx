@@ -61,8 +61,8 @@ describe("Review with assistant",()=>{
     expect(accept).not.toHaveBeenCalled();expect(dismiss).not.toHaveBeenCalled();
     restored.unmount();
     show([entries[0]]);
-    expect(screen.getByRole("button",{name:"Start a fresh review"})).toBeVisible();
-    expect(screen.queryByRole("button",{name:/Confirm selected/})).toBeNull();
+    expect(screen.getByRole("button",{name:"Confirm selected (0)"})).toBeDisabled();
+    expect(screen.getByText(/1 proposal has changed/)).toBeVisible();
     expect(dismiss).not.toHaveBeenCalled();
   });
 
@@ -115,8 +115,8 @@ it("recovers a saved selected edit when a proposal was resolved elsewhere",()=>{
   const items=reviewItems(entries,"designer");
   sessionStorage.setItem("assistant-learning-review:designer",JSON.stringify({conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),open:true,chosen:["L2"],recommendations:[{id:"L1",action:"accept",reason:"Useful"},{id:"L2",action:"edit",wording:"Use readable labels on mobile.",reason:"Clarify"}]}}));
   show([entries[0]]);
-  expect(screen.getByRole("button",{name:"Start a fresh review"})).toBeVisible();
-  expect(screen.queryByRole("button",{name:/Confirm selected/})).toBeNull();
+  expect(screen.getByRole("button",{name:"Confirm selected (0)"})).toBeDisabled();
+  expect(screen.queryByLabelText("Edited wording")).toBeNull();
   expect(accept).not.toHaveBeenCalled();
 });
 
@@ -127,5 +127,5 @@ it("recovers only exact saved topics and preserves unclassified recommendations"
   const topics=savedLearningTopics("designer",current)!;
   expect(topics[items[0].fingerprint]).toEqual({title:"Other proposals",action:"accept"});
   expect(topics[items[2].fingerprint]).toEqual({title:undefined,action:"defer"});
-  expect(savedLearningTopics("designer",current.slice(1))).toBeUndefined();
+  expect(savedLearningTopics("designer",current.slice(1))).toEqual({[items[1].fingerprint]:{title:"Other proposals",action:"dismiss"},[items[2].fingerprint]:{title:undefined,action:"defer"}});
 });
