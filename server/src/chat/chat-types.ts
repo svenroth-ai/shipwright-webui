@@ -32,8 +32,8 @@ export type ChatItem =
   | { kind: "assistant_text"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "thinking"; id: string; text: string; done: boolean; truncated?: boolean }
   | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: "running" | "done" | "error"; result?: string; truncated?: boolean; task?: ChatTask; resultMissing?: boolean; inputDropped?: boolean; /** The files a send call gave the user, once it succeeded and the copies settled; `file`: the stored picture. */ sent?: ChatSentFile[]; caption?: string; /** The pictures the result carried, one per image block: the stored file, or null. */ resultPictures?: (string | null)[] }
-  | { kind: "permission"; id: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; state: DecisionState; message?: string; truncated?: boolean; remote?: true }
-  | { kind: "question"; id: string; questions: ChatQuestion[]; state: DecisionState; answers?: Record<string, string>; truncated?: boolean; remote?: true }
+  | { kind: "permission"; id: string; toolName: string; input: Record<string, unknown>; description?: string; suggestions?: unknown[]; state: DecisionState; message?: string; truncated?: boolean; remote?: true; /** Absent: Claude asks. */ client?: "codex" }
+  | { kind: "question"; id: string; questions: ChatQuestion[]; state: DecisionState; answers?: Record<string, string>; truncated?: boolean; remote?: true; client?: "codex" }
   | { kind: "plan"; id: string; plan: string; input: Record<string, unknown>; state: DecisionState; truncated?: boolean; remote?: true }
   | { kind: "notice"; id: string; text: string; level: "info" | "warn" | "error"; href?: string };
 
@@ -121,6 +121,8 @@ export interface ChatMeta {
   endedReason?: ChatEndReason;
   /** Counts of CLI lines the engine could not interpret (AC-12). */
   unknownLines: number;
+  /** Set for a Codex chat: controls only Claude has are hidden, texts name Codex. Absent: Claude. */
+  client?: "codex";
   /** The server's own default model (environment, Claude's settings), used while the WebUI's `defaultModel` is unset. */
   hostDefaultModel?: string;
   /** The running process was started without a model chosen by hand. */

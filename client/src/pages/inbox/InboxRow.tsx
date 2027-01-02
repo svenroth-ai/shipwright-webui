@@ -15,6 +15,7 @@ import type { RowAction } from "../../components/common/RowMoreMenu";
 import { formatRelativeTime } from "../../lib/formatTime";
 import type { ExternalTask } from "../../lib/externalApi";
 import { buildTaskTerminalDeepLink } from "../../lib/taskDeepLink";
+import { resumeSessionId } from "../../lib/resumeSessionId";
 import { InboxResumeButton } from "./InboxResumeButton";
 import { RowCard } from "../../components/common/RowCard";
 import type { InboxRowModel } from "./inboxRowModel";
@@ -41,6 +42,10 @@ export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = 
     const stamp = task?.launchedAt ?? task?.createdAt;
     return stamp ? formatRelativeTime(stamp) : null;
   }, [task?.launchedAt, task?.createdAt]);
+
+  // A Codex task without a thread yet has no id to hand out: the row offers none rather than a wrong one.
+  const sessionId = resumeSessionId(task, sessionUuid);
+  const copyId = model.refId ? sessionUuid : sessionId;
 
   const actions: RowAction[] = decision ? [decision.action] : [];
   if (task && model.answeredInTerminal) {
@@ -94,13 +99,15 @@ export function InboxRow({ itemKey, rowId, sessionUuid, model, task, selected = 
       }
       meta={
         <>
-          <TriageIdCopy
-            id={sessionUuid}
-            display={model.refId ?? sessionUuid.slice(0, 8)}
-            testIdBase={`inbox-row-${itemKey}`}
-            title={model.refId ?? `Session ${sessionUuid}`}
-            label={model.refId ? "Copy id" : "Copy session id"}
-          />
+          {copyId && (
+            <TriageIdCopy
+              id={copyId}
+              display={model.refId ?? copyId.slice(0, 8)}
+              testIdBase={`inbox-row-${itemKey}`}
+              title={model.refId ?? `Session ${copyId}`}
+              label={model.refId ? "Copy id" : "Copy session id"}
+            />
+          )}
           {timeAgo && (
             <span className="rowc-age" data-testid={`inbox-row-age-${itemKey}`}>
               {timeAgo}

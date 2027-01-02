@@ -10,6 +10,7 @@
 import type { Context, MiddlewareHandler } from "hono";
 import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import type { ServerStartResult } from "./chat-server-start.js";
+import type { ChatSession } from "./chat-session.js";
 import type { ChatEndReason } from "./chat-types.js";
 
 export interface ChatRuntimeProbe {
@@ -17,6 +18,10 @@ export interface ChatRuntimeProbe {
   isLive(taskId: string): boolean;
   /** End the task's chat, tell its clients why; never throws. */
   endTask(taskId: string, reason: ChatEndReason): void;
+  /** The chat's session of a task, for what the Info panel reads of it. */
+  sessionOf?(taskId: string): Pick<ChatSession, "items" | "driver"> | undefined;
+  /** The task's client changed: drop an idle chat made for the old one. */
+  dropStale?(taskId: string): void;
   /** Remove the deleted task's picture folder. */
   removeTaskPictures?(task: ExternalTask): Promise<void>;
   /** End every chat (the setting was switched away from chat). */
@@ -66,9 +71,23 @@ export function installChatRuntime(probe: ChatRuntimeProbe | null): void {
   installed = probe;
 }
 
+/** The task's chat session (live or ended), or undefined. */
+export function chatSessionOf(taskId: string): Pick<ChatSession, "items" | "driver"> | undefined {
+  return installed?.sessionOf?.(taskId);
+}
+
 /** The 409 code the one-writer rule answers with, or null when no chat runs for the task. */
 export function chatSessionRefusal(taskId: string): "chat_session_running" | null {
   return installed?.isLive(taskId) === true ? "chat_session_running" : null;
+}
+
+/** An edit changed the task's client: its page reconnects to a chat of the new one. Never throws. */
+export function chatClientChanged(taskId: string): void {
+  try {
+    installed?.dropStale?.(taskId);
+  } catch {
+    /* the launch itself still refuses a mismatch */
+  }
 }
 
 /** Close, delete, backlog and the project-delete cascade end the task's chat (E-12). */

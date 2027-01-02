@@ -1,7 +1,6 @@
 /*
  * codex-driver.ts — the native `codex app-server` behind the chat's driver seam (FR-01.86, chat-driver.ts).
- * One driver per chat: it holds that chat's thread and turn ids. Nothing in production asks for it yet
- * (chat-drivers.ts): a Codex task is still refused.
+ * One driver per chat: it holds that chat's thread and turn ids (chat-drivers.ts).
  */
 import type { ChatDriver, ChatLaunchInput, ChatOpened } from "../chat-driver.js";
 import { ChatRefusal } from "../chat-types.js";
@@ -31,7 +30,7 @@ export function codexDriver(ports: CodexPorts): ChatDriver {
     state.write(initialize);
     await ready;
     state.write(initialized);
-    const settings = { cwd: input.task.cwd, ...APPROVAL_DEFAULTS, sandbox: THREAD_SANDBOX, ...(input.model ? { model: input.model } : {}) };
+    const settings = { cwd: input.task.cwd, ...APPROVAL_DEFAULTS, sandbox: THREAD_SANDBOX }; // no model: Codex keeps its own
     // A stored thread is resumed, so the same id comes back.
     // Without the earlier turns, so that a long thread answers in one line that fits.
     const result = input.task.threadId ? await ask("thread/resume", { threadId: input.task.threadId, ...settings, excludeTurns: true }) : await ask("thread/start", settings);
@@ -44,13 +43,19 @@ export function codexDriver(ports: CodexPorts): ChatDriver {
     client: "codex",
     capabilities: { modes: ["default"], planApproval: false, takeBack: false, slashCommands: false, toolAccess: false, remoteControl: false },
 
+    facts: () => ({ model: state.model, tokens: state.contextTokens, compactedSince: state.compacted }),
+
     program: () => codexProgram(exe(), ports.version ?? ((e) => probeCodexVersion(e, ports.env()))),
     // A thread has no file the chat may look at: Codex refuses a second writer itself.
     findConversation: async (_deps, task) => (task.threadId ? { mtimeMs: 0, sizeBytes: 0 } : null),
-    launchArgs: () => ["app-server"],
+    // As the terminal launch (launcher-codex.ts): 1.0 event records are stamped with the task's session id, which
+    // Codex's shell tool only passes on when it inherits the whole environment.
+    launchArgs: () => ["app-server", "-c", "shell_environment_policy.inherit=all"],
+    launchEnv: (task) => ({ SHIPWRIGHT_SESSION_ID: task.sessionUuid }),
     open(_session, write, input) {
       state.reset();
       state.write = write;
+      state.requests.folder = input!.task.cwd;
       return open(input!);
     },
     reader: (session) => new CodexReader(session, state),

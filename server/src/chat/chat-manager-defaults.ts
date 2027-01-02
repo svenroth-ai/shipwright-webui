@@ -6,13 +6,13 @@ import type { ChatDeps } from "./chat-deps.js";
 import { isLiveEntry, type Entry } from "./chat-manager-entry.js";
 import { isSwChatId } from "./chat-sw.js";
 
-/** Every open chat without a process takes the saved default; its own choice or confirmed model stays (chat-session.ts). */
+/** Every open Claude chat without a process takes the saved default; its own choice or confirmed model stays (chat-session.ts). */
 export async function refreshDefaults(deps: ChatDeps, entries: Map<string, Entry>): Promise<void> {
   const prefs = await deps.chatDefaults?.().catch(() => undefined);
   if (!prefs) return;
   for (const e of entries.values()) {
     // A 2.0 chat stays on "Default" and each step reads it anew.
-    if (isConversationKey(e.taskId) || isSwChatId(e.taskId) || isLiveEntry(e) || e.session.isEnded) continue;
+    if (isConversationKey(e.taskId) || isSwChatId(e.taskId) || isLiveEntry(e) || e.session.isEnded || e.session.driver.client !== "claude") continue;
     e.session.applyDefaults(prefs);
   }
 }

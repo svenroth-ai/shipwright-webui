@@ -10,6 +10,7 @@ import type { ExternalTask } from "../core/sdk-sessions-store.js";
 import { PtyStrandedError } from "../terminal/pty-create-gate.js";
 import type { CliChoice } from "./chat-cli.js";
 import { driverFor } from "./chat-drivers.js";
+import { isCodextender } from "./codex-mode.js";
 import { isSwChatId, SW_LOOP_ONLY } from "./chat-sw.js";
 import type { ChatDeps } from "./chat-deps.js";
 import { sessionMayBeLiveElsewhere, type SessionFingerprint } from "./chat-live-elsewhere.js";
@@ -27,6 +28,14 @@ export function realCwdOf(task: Pick<ExternalTask, "cwd">): string | null {
   }
 }
 
+/**
+ * Claude's folder trust guards Claude alone: its headless child reads the folder's settings, hooks and MCP servers without
+ * asking. Codex decides trust itself (an untrusted folder's `.codex` configuration, hooks and rules stay switched off) and
+ * the chat makes it ask before it acts, so a native Codex task needs none. Codextender drives `claude` and does.
+ */
+const needsClaudeTrust = (task: Pick<ExternalTask, "runtime" | "codexIntegrationMode" | "threadId">): boolean =>
+  task.runtime !== "codex" || isCodextender(task);
+
 /** The checks that refuse the WebSocket UPGRADE itself (E-9): unknown task, unusable or untrusted folder. */
 export function upgradeRefusal(deps: Pick<ChatDeps, "getTask" | "folderTrust">, taskId: string): ChatRefusal | null {
   const task = deps.getTask(taskId);
@@ -34,7 +43,7 @@ export function upgradeRefusal(deps: Pick<ChatDeps, "getTask" | "folderTrust">, 
   const cwd = realCwdOf(task);
   if (!cwd) return new ChatRefusal("task_cwd_unresolvable");
   // A 2.0 chat starts no client (checkStart), so reading it asks no trust of the working copy.
-  if (isSwChatId(taskId)) return null;
+  if (isSwChatId(taskId) || !needsClaudeTrust(task)) return null;
   const trust = deps.folderTrust(cwd);
   if (!trust.trusted) return new ChatRefusal("folder_not_trusted", trust.reason);
   return null;
@@ -48,7 +57,7 @@ export function upgradeRefusal(deps: Pick<ChatDeps, "getTask" | "folderTrust">, 
  */
 export function chatIneligibility(task: ExternalTask, classify: ChatDeps["classifyAssistant"]): ChatRefusal | null {
   if (task.claimToken) return new ChatRefusal("assistant_task", "this task is claimed by an assistant; it starts only through its own route");
-  if (task.runtime === "codex") return new ChatRefusal("codex_task", "chat does not run Codex tasks yet");
+  if (isCodextender(task)) return new ChatRefusal("codex_task", "chat does not run Codextender tasks");
   if (!taskCanRunAsChat(task)) return new ChatRefusal("assistant_task", "this task belongs to an assistant; it starts only through its own route");
   if (classify(task).kind !== "not_assistant") return new ChatRefusal("assistant_task", "an assistant's task starts only through its own start route");
   return null;
@@ -87,7 +96,7 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
   if (taskViewOf(setting, task) !== "chat") throw new ChatRefusal("task_view_terminal", "this task is switched to the terminal");
   const cwd = realCwdOf(task);
   if (!cwd) throw new ChatRefusal("task_cwd_unresolvable");
-  if (!deps.folderTrust(cwd).trusted) throw new ChatRefusal("folder_not_trusted");
+  if (needsClaudeTrust(task) && !deps.folderTrust(cwd).trusted) throw new ChatRefusal("folder_not_trusted");
   const ineligible = chatIneligibility(task, deps.classifyAssistant);
   if (ineligible) throw ineligible;
   if (task.state === "done") throw new ChatRefusal("task_done", "a closed task has no chat; reopen it first");
@@ -98,14 +107,19 @@ export async function checkStart(deps: ChatDeps, taskId: string, lastOwn: Sessio
     if (err instanceof PtyStrandedError) throw new ChatRefusal("terminal_session_running", "a terminal of this task may still run in the terminal host");
     throw err;
   }
-  const driver = driverFor(task);
+  const driver = driverFor(task, deps);
+  // A new thread would leave behind what an earlier terminal launch began; a fork has no thread to copy.
+  if (driver.client === "codex" && !task.threadId && (task.launchedAt || task.parentSessionUuid)) {
+    throw new ChatRefusal("no_conversation", "The Codex conversation of this task is not known yet. Use the terminal for this task.");
+  }
   const found = await driver.findConversation(deps, task);
   if (found && sessionMayBeLiveElsewhere(found, deps.now(), lastOwn)) {
     throw new ChatRefusal("session_maybe_live_elsewhere", "this session was written to a moment ago; it may be open in another terminal");
   }
   const {cli,unverified} = driver.program(deps);
-  const prefs = await deps.chatDefaults?.();
-  const defaultMode = prefs?.mode ?? await deps.chatDefaultMode?.().catch(() => undefined);
+  // The default model and mode of the settings are Claude's: none of them is ever sent to another client.
+  const prefs = driver.client === "claude" ? await deps.chatDefaults?.() : undefined;
+  const defaultMode = driver.client === "claude" ? prefs?.mode ?? await deps.chatDefaultMode?.().catch(() => undefined) : undefined;
   // E-12: a hand-edited settings file never reaches the argv unchecked.
   return { task, cwd, cli, ...(prefs?.model ? {defaultModel:prefs.model}:{}), sessionExists: found !== null, unverifiedCli: unverified, ...(isChatMode(defaultMode) ? { defaultMode } : {}) };
 }

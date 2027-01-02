@@ -127,7 +127,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
         (lost.retry || lost===unconfirmed)) {
       setUnconfirmed(lost);
       setPending(null);
-      setProblem({ text:errorTextWith(err.code,err.message) });
+      setProblem({ text:errorTextWith(err.code,err.message,state.meta?.client) });
       return;
     }
     if (managed && lost && err.code === "session_ended") {
@@ -141,7 +141,7 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     }
     if (err.clientId !== undefined && err.clientId === unconfirmed?.clientId) setUnconfirmed(null);
     if (managed && lost && err.code === "assistant_options_refused" && err.clientId === lost.clientId) { onCreatorSent?.(); onManagedRefusal?.(); }
-    setProblem({ text: err.code === "session_maybe_live_elsewhere" && afterTerminal ? AFTER_TERMINAL_TEXT : errorTextWith(err.code, err.message), stopTerminal: err.code === "terminal_session_running", openTerminal: err.code === "folder_not_trusted" });
+    setProblem({ text: err.code === "session_maybe_live_elsewhere" && afterTerminal ? AFTER_TERMINAL_TEXT : errorTextWith(err.code, err.message, state.meta?.client), stopTerminal: err.code === "terminal_session_running", openTerminal: err.code === "folder_not_trusted" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per error frame (nonce); pending / unconfirmed are read as they are then
   }, [state.lastError, onUnsupported]);
 
@@ -161,10 +161,18 @@ export function useChatSend({ taskId, taskState, sock, draft, onUnsupported, onT
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per change of the refusal or of the end reason
   }, [refusalCode, status, endedReason]);
 
+  // The server says "shutting down" while it still runs. "Restarted" is true only once a server answers again.
+  const shutDown = useRef<string | null>(null);
   useEffect(() => {
-    if (status === "ended") setEndedNote(endText(state.meta?.endedReason));
-    else setEndedNote(null); // any other status: a fresh chat has begun (it may go starting -> idle between two renders)
-  }, [status, state.meta?.endedReason]);
+    if (status === "ended" && endedReason === "server_shutdown") {
+      shutDown.current = taskId;
+      setEndedNote(null);
+    } else if (status === "ended") setEndedNote(endText(state.meta?.endedReason, state.meta?.client));
+    else if (shutDown.current === taskId && ready) {
+      shutDown.current = null;
+      setEndedNote(endText("server_shutdown", state.meta?.client));
+    } else if (shutDown.current !== taskId) setEndedNote(null); // any other status: a fresh chat has begun (it may go starting -> idle between two renders)
+  }, [taskId, ready, status, state.meta?.endedReason, state.meta?.client]);
 
   const act = (frame: ChatClientFrame): void => {
     if (!ready || !sock.send(frame)) setProblem({ text: "Not connected to the chat. Wait a moment and try again." });

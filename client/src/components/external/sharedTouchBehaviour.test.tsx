@@ -20,7 +20,7 @@ vi.mock("../../lib/externalApi", async (orig) => ({
   ...(await orig<typeof import("../../lib/externalApi")>()),
   startPreview: () => startPreview(),
 }));
-const PLAIN = { id: "new-plain", label: "Plain Claude", kind: "external_launch", command_template: "p" };
+const PLAIN = { id: "new-plain", label: "Plain session", kind: "external_launch", command_template: "p" };
 vi.mock("../../hooks/useProjectActions", () => ({
   useProjectActions: () => ({ data: { actions: [PLAIN] }, isLoading: false }),
 }));

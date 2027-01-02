@@ -68,6 +68,11 @@ describe("TerminalSettingsCard — appearance selector", () => {
   });
 
   // @covers FR-01.28
+  it("is labelled as Claude's: 'Auto' reads the theme picked in Claude Code", () => {
+    const { getByTestId } = renderCard();
+    expect(getByTestId("settings-terminal-appearance").textContent).toContain("Appearance (Claude)");
+  });
+
   it("offers all four appearance options", () => {
     const { getByTestId } = renderCard();
     const select = getByTestId(

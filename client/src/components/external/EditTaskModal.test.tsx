@@ -40,7 +40,7 @@ const ALL_FIELDS = [
 const ACTIONS: ResolvedProjectActions = {
   actions: [
     { id: "new-task", label: "New task", kind: "external_launch", modal_fields: ALL_FIELDS },
-    { id: "new-plain", label: "Plain Claude", kind: "external_launch", modal_fields: ["title", "description"] },
+    { id: "new-plain", label: "Plain session", kind: "external_launch", modal_fields: ["title", "description"] },
   ],
   phases: [
     { id: "build", label: "Build", supports_autonomy: true },

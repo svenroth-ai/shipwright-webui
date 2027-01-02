@@ -16,7 +16,7 @@ import type { SdkSessionsStore } from "../core/sdk-sessions-store.js";
 import type { SessionWatcher } from "../core/session-watcher.js";
 import { classifyAssistantTask } from "../external/assistant-start/assistant-task.js";
 import { saveThreadId } from "./chat-thread-id.js";
-import { markTaskLaunched } from "../external/launch/launch-mark.js";
+import { markTaskLaunched, markTaskTurn } from "../external/launch/launch-mark.js";
 import { checkFolderTrust } from "../external/assistant-start/folder-trust.js";
 import { createOperatorRouteGuard, sharedOperatorRouteAudit } from "../lib/operator-route-guard.js";
 import type { TrustedOriginPolicy } from "../lib/resolveTrustedOrigins.js";
@@ -51,6 +51,7 @@ import { getSharedSwChangeReader } from "../core/sw-change-reader.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
 import { createSwSend, isSwChatId, isSwChatOf2Project, swChatTask, swPastesDir, pasteRootOf } from "./chat-sw.js";
 import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
+import { noteCodexMode } from "./codex-mode.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
 
 export interface ChatWiringDeps {
@@ -79,6 +80,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
   const readSettings = async () => {
     const settings = await w.readSettings();
     noteTaskViewSetting(settings.taskView);
+    noteCodexMode(settings.codexIntegrationMode);
     remoteStore?.noteSetting(settings.chatRemoteControl === true); // every successful read; the store ignores them once a save happened (R-1)
     return settings;
   };
@@ -93,7 +95,12 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     isSwDraft: (task) => isSwDraft(task, w.projectManager.getAll().find((pr) => pr.id === task.projectId)),
     refreshTask: (id) => (isSwChatId(id) ? Promise.resolve(swTask(id)) : w.store.refreshRowFromDisk(id)), // like the launch route: a claim written by the daemon must be seen
     // E-3: like the launch route, so a later terminal Launch resumes this session instead of re-creating it.
-    markLaunched: (id) => (isSwChatId(id) ? Promise.resolve() : markTaskLaunched(w.store, id)), // a persist failure rejects; the manager turns it into a warning notice
+    markLaunched: async (id, o) => {
+      if (isSwChatId(id)) return;
+      await markTaskLaunched(w.store, id); // a persist failure rejects; the manager turns it into a warning notice
+      if (o?.running !== undefined) await markTaskTurn(w.store, id, o.running);
+    },
+    turnState: (id, running) => void markTaskTurn(w.store, id, running).catch((err) => console.warn(`[chat] task state not saved: ${String((err as Error).message ?? err)}`)),
     saveThreadId: (id, threadId) => saveThreadId(w.store, id, threadId),
     pty,
     sessionHeld: sessionHeldProbe(pty),
@@ -122,7 +129,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     ...deps,
     getTask: (id) => creatorTasks.get(id) ?? deps.getTask(id),
     refreshTask: (id) => Promise.resolve(creatorTasks.get(id) ?? deps.refreshTask?.(id)),
-    markLaunched: (id) => creatorTasks.get(id) ? Promise.resolve() : deps.markLaunched(id),
+    markLaunched: (id, o) => creatorTasks.get(id) ? Promise.resolve() : deps.markLaunched(id, o),
     isCreatorTask: (id) => creatorTasks.get(id) !== undefined,
     pastesDir: task => creatorTasks.get(task.taskId) ? { dir: path.join(task.cwd, PASTES_DIR), central: false } : deps.pastesDir(task),
   };

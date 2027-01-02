@@ -30,8 +30,10 @@ export interface ChatDeps {
   assistantConversations?: import("./assistant-conversation.js").AssistantConversationRuntime;
   /** The row re-read from disk (a claim written by another process never reaches this process's memory); absent in tests. */
   refreshTask?(taskId: string): Promise<ExternalTask | undefined>;
+  /** A turn of a client without a transcript began or ended. */
+  turnState?(taskId: string, running: boolean): void;
   /** Marks the task launched like the launch route does (E-3). */
-  markLaunched(taskId: string): Promise<void>;
+  markLaunched(taskId: string, opts?: { running?: boolean }): Promise<void>;
   /** Keep the id a client gave the conversation (chat-driver.ts) as the task's `threadId`, only while it has none; answers the id the task then has. */
   saveThreadId(taskId: string, threadId: string): Promise<string>;
   /** How long a client's handshake may take (chat-handshake.ts); tests shorten it. */

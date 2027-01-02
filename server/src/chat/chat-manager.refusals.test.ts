@@ -32,8 +32,8 @@ describe("refusals without a spawn (AC-9)", () => {
     expect(h.children).toHaveLength(0);
   });
 
-  it("a Codex-runtime task", async () => { // @covers FR-01.86
-    const { h, mgr } = setup({ runtime: "codex" });
+  it("a Codextender task", async () => { // @covers FR-01.86
+    const { h, mgr } = setup({ runtime: "codex", codexIntegrationMode: "codextender" });
     expect((await send(mgr))?.code).toBe("codex_task");
     expect(h.children).toHaveLength(0);
   });

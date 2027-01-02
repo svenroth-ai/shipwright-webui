@@ -13,6 +13,7 @@
 import { ExternalTask, UNASSIGNED_PROJECT_ID } from "../../core/sdk-sessions-store.js";
 import { workSessionState, type WorkSessionState } from "../assistant-work/session-view.js";
 import { liveChatOf } from "./live-chat.js";
+import { isCodextender } from "../../chat/codex-mode.js";
 
 // ---------------------------------------------------------------------------
 // Thresholds + caps
@@ -87,6 +88,7 @@ export function withLiveSession<T extends ExternalTask | undefined | null>(
     ...task,
     liveSession: ptyManager.get(task.taskId) !== undefined,
     liveChat: liveChatOf(task.taskId), // FR-01.86
+    ...(isCodextender(task) ? { codexIntegrationMode: "codextender" as const } : {}), // the page decides the view by it
     ...(work === undefined ? {} : { assistantWorkSession: work }),
   } as never;
 }

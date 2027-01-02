@@ -36,6 +36,7 @@ import { contextKey } from "../../../hooks/useMissionContext";
 import { isReadOnlyTask } from "../../../lib/swBoard";
 import { stopSwRun } from "../../../lib/swStart";
 import { copyText } from "../../../lib/clipboard";
+import { resumeSessionId } from "../../../lib/resumeSessionId";
 import { ConfirmClearHistoryDialog } from "./ConfirmClearHistoryDialog";
 import { HeaderMenuItems } from "./HeaderMenuItems";
 import { HeaderMenuSheet } from "./HeaderMenuSheet";
@@ -165,7 +166,12 @@ export function HeaderMenu({
 
   const handleCopyUuid = useCallback(async () => {
     try {
-      await copyText(task.sessionUuid);
+      const id = resumeSessionId(task, task.sessionUuid);
+      if (!id) {
+        flashMenuNotice("err", "Codex has not given this task a session id yet");
+        return;
+      }
+      await copyText(id);
       flashMenuNotice("ok", "Session UUID copied");
     } catch (err) {
       flashMenuNotice(
@@ -173,7 +179,7 @@ export function HeaderMenu({
         `Copy failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
-  }, [task.sessionUuid, flashMenuNotice]);
+  }, [task, flashMenuNotice]);
 
   const handleCopyResumeCommand = useCallback(async () => {
     try {

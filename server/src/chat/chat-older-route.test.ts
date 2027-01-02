@@ -102,7 +102,7 @@ describe("POST /api/chat/:taskId/older", () => {
     ["a folder that is gone", { cwd: "/does/not/exist" }, [404, "task_cwd_unresolvable"]],
     ["a task switched to the terminal", { view: "terminal" }, [409, "task_view_terminal"]],
     ["a claimed task", { claimToken: "x" }, [409, "assistant_task"]],
-    ["a Codex task", { runtime: "codex" }, [409, "codex_task"]],
+    ["a Codextender task", { runtime: "codex", codexIntegrationMode: "codextender" }, [409, "codex_task"]],
   ])("refuses %s", async (_n, over, want) => {
     const s = await setup();
     s.h.tasks.set("t1", { ...s.h.tasks.get("t1")!, ...over } as never);

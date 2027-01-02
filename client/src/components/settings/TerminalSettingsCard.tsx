@@ -135,7 +135,7 @@ export function TerminalSettingsCard() {
             className="font-medium settings-label"
             style={{ fontSize: "14px", color: "var(--color-text)" }}
           >
-            Appearance
+            Appearance (Claude)
           </span>
           <span style={{ fontSize: "13px", color: "var(--color-muted)" }} data-settings-help="settings-terminal-appearance-select">
             Light/dark theme of the terminal and of the chat. <strong>Auto</strong> mirrors the theme

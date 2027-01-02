@@ -37,7 +37,7 @@ export function PlainClaudeButton({ actions, onSelect, isLoading = false }: Prop
       onClick={() => onSelect(plain)}
       disabled={isLoading}
       data-testid="plain-claude-button"
-      aria-label="Plain Claude — start a chat in this project's directory"
+      aria-label="Plain session — start a chat in this project's directory"
       className={TOOLBAR_ICON_BUTTON}
     >
       <Terminal size={16} strokeWidth={1.7} />

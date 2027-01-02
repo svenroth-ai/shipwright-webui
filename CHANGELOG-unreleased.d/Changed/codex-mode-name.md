@@ -1,0 +1,1 @@
+- Settings call the native Codex mode "Codex" (was "Codex Light") and label the terminal and chat appearance as Claude's.

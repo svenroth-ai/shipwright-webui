@@ -154,7 +154,7 @@ describe("R-19 final: the task changes while the facts are read; a probe that co
   // @covers FR-01.86
   it.each([
     ["claimedBy", { claimedBy: "a1" }, "assistant_task"],
-    ["runtime codex", { runtime: "codex" }, "codex_task"],
+    ["runtime codex with Codextender", { runtime: "codex", codexIntegrationMode: "codextender" }, "codex_task"],
   ])("a task that becomes %s while the facts read is pending: refused, nothing ended, nothing stored", async (_n, change, code) => {
     for (const dir of ["terminal", "chat"] as const) {
       const r = rig({ view: dir === "chat" ? "terminal" : undefined });

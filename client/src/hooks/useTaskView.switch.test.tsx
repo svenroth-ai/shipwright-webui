@@ -61,7 +61,7 @@ describe("the view follows the stored field", () => {
   // @covers FR-01.86
   it("a task the chat cannot run offers no switch", () => {
     chatSetting();
-    const { result } = renderHook(() => useTaskView({ ...base, runtime: "codex" } as ExternalTask), { wrapper });
+    const { result } = renderHook(() => useTaskView({ ...base, runtime: "codex", codexIntegrationMode: "codextender" } as ExternalTask), { wrapper });
     expect(result.current.canSwitch).toBe(false);
   });
 

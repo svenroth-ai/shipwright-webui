@@ -33,6 +33,7 @@ import {
   withLiveSession,
 } from "../_shared/helpers.js";
 import { isCodexNonCodextenderTask } from "../launch/runtime-chokepoint.js";
+import { liveChatOf } from "../_shared/live-chat.js";
 
 /** Server maximum for `tailBytes`; a larger value is clamped. */
 const MAX_TAIL_BYTES = 8 * 1024 * 1024;
@@ -117,7 +118,8 @@ export function createTranscriptRouter(deps: TranscriptRouterDeps): Hono {
         // that invariant holding forever.
         (task.actionId === "new-plain" || isCodexNonCodextenderTask(task)) &&
         task.state === "active" &&
-        ptyManager.get(task.taskId) === undefined
+        ptyManager.get(task.taskId) === undefined &&
+        !(isCodexNonCodextenderTask(task) && liveChatOf(task.taskId)) // a Codex chat runs without a terminal
       ) {
         store.patch(task.taskId, { state: "idle" });
         await store.persist();

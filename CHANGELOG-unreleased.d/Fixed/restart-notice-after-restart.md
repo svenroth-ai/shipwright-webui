@@ -1,0 +1,1 @@
+- A chat says "The server was restarted" only after a server answers again, not at the moment the connection is lost.

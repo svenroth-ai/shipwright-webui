@@ -4,7 +4,7 @@
  * The chat engine is replaced by a recording port; the command strings of the same launch (a dry run)
  * are the yardstick for the start text (E-5: the text equals the one positional of the command).
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { Hono } from "hono";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +19,12 @@ import type { LaunchChatPort } from "../chat-target.js";
 import { createChatOriginVerdict } from "../../../chat/chat-guard.js";
 import type { TrustedOriginPolicy } from "../../../lib/resolveTrustedOrigins.js";
 import { lastPositionalOfPosix } from "./posix-args.js";
+
+// A Codex launch asks whether `codex --version` runs; no test machine has to have it installed.
+vi.mock("../../../core/readiness-probe-run.js", async (actual) => ({
+  ...(await actual<typeof import("../../../core/readiness-probe-run.js")>()),
+  defaultRunShim: async () => ({ ok: true, stdout: "codex-cli 0.171.0", stderr: "" }),
+}));
 
 function memoryDeps(failPersist?: { on: boolean }): SdkSessionsStoreDeps {
   const files = new Map<string, string>();
@@ -409,5 +415,24 @@ describe("launch route: the chat runs in the folder the terminal command would r
     const t = mk(r, { cwd: path.join(r.projectPath, ".") + path.sep });
     const body = (await (await post(r, t.taskId, { actionId: "new-iterate", description: "Do it" })).json()) as Answer;
     expect(body.target).toBe("chat");
+  });
+});
+
+describe("a Codex task launched into the chat", () => {
+  it.each([
+    ["a fresh one sends Codex's own first message", {}, "fresh"],
+    ["a known thread is resumed with nothing sent", { threadId: "thr-1" }, "resume"],
+  ])("%s", async (_what, over, kind) => { // @covers FR-01.86
+    const r = await rig();
+    const task = mk(r, { runtime: "codex", description: "Do the thing" });
+    r.store.patch(task.taskId, over);
+    const answer = (await (await post(r, task.taskId, { actionId: "new-plain" })).json()) as Answer;
+    expect(answer.target ?? answer.error).toBe("chat");
+    expect(r.starts).toHaveLength(1);
+    if (kind === "resume") expect(r.starts[0]!.text).toBeUndefined();
+    else {
+      expect(r.starts[0]!.text).toContain("Do the thing");
+      expect(r.starts[0]!.text).not.toMatch(/^\//);
+    }
   });
 });

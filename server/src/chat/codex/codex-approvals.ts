@@ -3,11 +3,13 @@
  * permission card, a question the question card. Everything else is declined, never approved. What it sends is
  * untrusted: a card never shows less than "Allow" grants, and an id is never used twice.
  */
+import path from "node:path";
+
 import { REQ_PREFIX } from "../chat-requests.js";
 import type { ChatSession } from "../chat-session.js";
 import type { ChatQuestion } from "../chat-types.js";
 import type { ApprovalReply } from "../chat-driver.js";
-import { cardChanges, changeCard, changeKey, type FileChange } from "./codex-changes.js";
+import { cardChanges, changeCard, writtenBy, changeKey, type FileChange } from "./codex-changes.js";
 import { isObject, rpcError, rpcResult, text, type Json, type RpcId } from "./codex-rpc.js";
 import { visible, visibleCommand } from "./codex-visible.js";
 
@@ -31,6 +33,9 @@ export class CodexRequests {
   private readonly seen = new Set<string>();
   /** The changes of each file item, as last told. */
   private readonly changes = new Map<string, FileChange[] | null>();
+
+  /** The task's folder: a path outside it is marked on the card. */
+  folder = "";
 
   /** Which process this is: the next one starts its ids again, and its cards must not take an old card's id. */
   private process = 0;
@@ -85,20 +90,32 @@ export class CodexRequests {
     if (unknown) return refuse(`unknown field ${unknown}`);
     const reason = optional(p.reason);
     if (reason === false) return refuse("reason");
-    const card = method === "item/commandExecution/requestApproval" ? commandCard(p) : this.fileCard(itemId, p);
-    if ("refused" in card) return refuse(card.refused);
+    const asked = method === "item/commandExecution/requestApproval" ? commandCard(p, this.mark) : this.fileCard(itemId, p);
+    if ("refused" in asked) return refuse(asked.refused);
+    const { scope, ...card } = asked;
     this.open.set(key, { rpcId, method, itemId });
-    s.add({ kind: "permission", id, ...card, state: "pending", suggestions: [{ type: "codex_session" }], ...(reason ? { description: visible(reason) } : {}) });
+    s.add({ kind: "permission", id, client: "codex", ...card, state: "pending", suggestions: [{ type: "codex_session", scope }], ...(reason ? { description: visible(reason) } : {}) });
     return null;
   }
 
-  private fileCard(itemId: string, p: Json): { toolName: string; input: Json } | Refused {
+  /** A path as the card writes it; one outside the task's folder says so. */
+  private readonly mark = (target: string): string => {
+    const rel = this.folder ? path.relative(this.folder, path.resolve(this.folder, target)) : "";
+    const outside = rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+    return outside ? `${visible(target)} (outside the project)` : visible(target);
+  };
+
+  private fileCard(itemId: string, p: Json): Card | Refused {
     const changes = this.changes.get(itemId);
     if (!changes) return { refused: "the files it changes are not fully known" };
     const root = optional(p.grantRoot);
     if (root === false) return { refused: "grantRoot" };
-    const { toolName, lines } = changeCard(changes, visible);
-    return { toolName, input: { file_path: lines, ...(root ? { description: `Also allows writing anywhere under: ${visible(root)}` } : {}) } };
+    if (changes.some((c) => c.diff === undefined)) return { refused: "the content of a change is not given" };
+    const { toolName, lines } = changeCard(changes, this.mark);
+    const written = writtenBy(changes, this.mark);
+    // Above the preview: said where it is read without scrolling.
+    const above = [written.cut ? "Not all of it is shown: the content is cut off." : null, root ? `Also allows writing anywhere under: ${this.mark(root)}` : null].filter(Boolean).join("\n");
+    return { toolName, scope: root ? "folder" : "files", input: { file_path: lines, ...(above ? { description: above } : {}), content: written.text } };
   }
 
   private question(s: ChatSession, open: Open, key: string, p: Json, write: (line: string) => void, notice: (text: string) => void): string | null {
@@ -117,7 +134,7 @@ export class CodexRequests {
       return { question, options, ...(text(q.header) ? { header: q.header as string } : {}) };
     });
     this.open.set(key, { ...open, ids });
-    s.add({ kind: "question", id: `${REQ_PREFIX}${key}`, questions, state: "pending" });
+    s.add({ kind: "question", id: `${REQ_PREFIX}${key}`, client: "codex", questions, state: "pending" });
     return null;
   }
 
@@ -151,8 +168,11 @@ export class CodexRequests {
   }
 }
 
+/** What "for this session" grants, by the kind of the request: Codex's own scope, not ours. */
+type Card = { toolName: string; scope: "command" | "host" | "files" | "folder"; input: Json };
+
 /** The card of a command: the command and, below it, everything else "Allow" covers. */
-function commandCard(p: Json): { toolName: "Bash"; input: Json } | Refused {
+function commandCard(p: Json, mark: (target: string) => string): Card | Refused {
   if (p.kind !== undefined && p.kind !== "command" && p.kind !== "humanCommand") return { refused: typeof p.kind === "string" ? `kind ${p.kind}` : "kind" };
   const command = optional(p.command);
   if (command === false) return { refused: "command" };
@@ -170,8 +190,12 @@ function commandCard(p: Json): { toolName: "Bash"; input: Json } | Refused {
     network = `Allows network access to: ${visible(protocol)} ${visible(host)}`;
   }
   if (!command && !network) return { refused: "no command" };
-  const also = [command ? network : null, cwd ? `In: ${visible(cwd)}` : null, environment ? `Environment: ${visible(environment)}` : null].filter(Boolean).join("\n");
-  return { toolName: "Bash", input: { command: command ? visibleCommand(command) : network!, ...(also ? { description: also } : {}) } };
+  // No context, but Codex proposes to let these hosts through from now on: the command goes to them.
+  const hosts = [...new Set((Array.isArray(p.proposedNetworkPolicyAmendments) ? p.proposedNetworkPolicyAmendments : [])
+    .flatMap((a) => (isObject(a) && a.action === "allow" && typeof a.host === "string" && a.host !== "" ? [visible(a.host)] : [])))];
+  const goes = !network && hosts.length > 0 ? `Goes to the network: ${hosts.join(", ")}` : null;
+  const also = [command ? network : null, goes, cwd ? `In: ${mark(cwd)}` : null, environment ? `Environment: ${visible(environment)}` : null].filter(Boolean).join("\n");
+  return { toolName: "Bash", scope: network ? "host" : "command", input: { command: command ? visibleCommand(command) : network!, ...(also ? { description: also } : {}) } };
 }
 
 /** The refusal in the shape the method answers with; a method nobody knows gets an error. */

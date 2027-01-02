@@ -2,9 +2,11 @@
  * codex-changes.ts — the changes of a Codex `fileChange` item in words (FR-01.86): a deletion reads as a deletion
  * and a rename names its target, on the tool row and on the permission card.
  */
+import { CHAT_LIMITS, clipBytes } from "../chat-limits.js";
 import { isObject, text } from "./codex-rpc.js";
+import { visibleCommand } from "./codex-visible.js";
 
-export interface FileChange { path: string; kind: "add" | "delete" | "update"; movePath: string | null }
+export interface FileChange { path: string; kind: "add" | "delete" | "update"; movePath: string | null; diff?: string }
 
 /** The changes of a list, or null when one of them cannot be told in words (so no card may stand for it). */
 export function fileChanges(changes: unknown): FileChange[] | null {
@@ -34,11 +36,22 @@ const only = (o: unknown, members: string[]): boolean => isObject(o) && Object.k
 /** The changes a card may stand for: none of them says more than the card can show. */
 export function cardChanges(changes: unknown): FileChange[] | null {
   if (Array.isArray(changes) && !changes.every((c) => only(c, ["path", "kind", "diff"]) && only((c as { kind?: unknown }).kind, ["type", "move_path"]))) return null;
-  return fileChanges(changes);
+  // With what each change writes: the card shows it, and a different text is a different thing to allow.
+  return fileChanges(changes)?.map((c, n) => ({ ...c, diff: text((changes as { diff?: unknown }[])[n].diff) ?? undefined })) ?? null;
 }
 
 /** What two lists must agree on to be the same thing to allow. */
 export const changeKey = (changes: FileChange[] | null): string => JSON.stringify(changes);
+
+/** What the changes write, as Codex gives it (the file for a new one, else the diff), cut at the size of a tool result. */
+export function writtenBy(changes: FileChange[], show: (path: string) => string): { text: string; cut: boolean } {
+  const parts = changes.map((c) => {
+    const body = c.diff ? visibleCommand(c.diff.replace(/\r\n/g, "\n")) : "(no content)";
+    return changes.length > 1 ? `--- ${show(c.path)}\n${body}` : body;
+  });
+  const cut = clipBytes(parts.join("\n"), CHAT_LIMITS.toolResultBytes);
+  return { text: cut.truncated ? `${cut.text}\n[Cut off here: the rest is not shown.]` : cut.text, cut: cut.truncated };
+}
 
 /** The card of a list of changes: a deletion or a rename among them is what the title names. `show` writes each path. */
 export function changeCard(changes: FileChange[], show: (path: string) => string): { toolName: string; lines: string } {

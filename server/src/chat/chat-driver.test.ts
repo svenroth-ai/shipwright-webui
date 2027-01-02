@@ -24,7 +24,9 @@ describe("chat driver", () => {
 
   it("a client without a driver is refused, never given Claude's", () => { // @covers FR-01.86
     expect(driverFor({ runtime: "claude" })).toBe(claudeDriver);
-    expect(() => driverFor({ runtime: "codex" })).toThrow(expect.objectContaining({ code: "codex_task" }));
+    expect(driverFor({ runtime: "codex" }).client).toBe("codex");
+    expect(driverFor({ runtime: "codex" })).not.toBe(driverFor({ runtime: "codex" })); // one per chat: it holds the thread
+    expect(() => driverFor({ runtime: "codex", codexIntegrationMode: "codextender" })).toThrow(expect.objectContaining({ code: "codex_task" }));
     expect(() => driverFor({ runtime: "something-else" })).toThrow();
   });
 

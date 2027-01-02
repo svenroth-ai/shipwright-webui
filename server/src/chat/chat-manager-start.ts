@@ -26,7 +26,8 @@ export async function connectBlocker(deps: ChatDeps, ownExit: OwnExitLedger, tas
 }
 
 export interface FinishStartPorts {
-  markLaunched(taskId: string): Promise<void>;
+  /** `running`: set for a client without a transcript file (Codex): whether a turn runs. */
+  markLaunched(taskId: string, opts?: { running?: boolean }): Promise<void>;
   /** Make sure the idle sweep runs. */
   ensureReaper(): void;
   kill(e: Entry): void;
@@ -35,7 +36,7 @@ export interface FinishStartPorts {
 export async function finishStart(e: Entry, plan: StartPlan, ports: FinishStartPorts): Promise<void> {
   try {
     try {
-      await ports.markLaunched(e.taskId);
+      await ports.markLaunched(e.taskId, e.session.driver.client === "codex" ? { running: e.session.isRunning } : {});
     } catch (err) {
       e.session.addNotice(`The task could not be marked as launched (${String((err as Error).message ?? err).slice(0, 120)}); the chat continues.`, "warn");
     }
@@ -67,6 +68,7 @@ export async function runStart(host: StartHost, e: Entry, opts: StartOpts = {}):
   const creator = host.deps.isCreatorTask?.(e.taskId) === true;
   const priorReason = e.session.meta().endedReason;
   let plan: StartPlan;
+  if (!e.proc || e.proc.hasExited) e.reports = false; // a refused start must not rest a task a terminal runs
   try {
     // From here to the first init the chat is `starting`, so stop / end cover a resume too: exactly ONE status frame
     // (an ended session leaves `ended` straight into `starting`; any other goes `idle` -> `starting`).
@@ -99,5 +101,5 @@ export async function runStart(host: StartHost, e: Entry, opts: StartOpts = {}):
     }
     throw err;
   }
-  await finishStart(e, plan, { markLaunched: (id) => host.deps.markLaunched(id), ensureReaper: () => host.ensureReaper(), kill: (x) => host.kill(x) });
+  await finishStart(e, plan, { markLaunched: (id, o) => host.deps.markLaunched(id, o), ensureReaper: () => host.ensureReaper(), kill: (x) => host.kill(x) });
 }

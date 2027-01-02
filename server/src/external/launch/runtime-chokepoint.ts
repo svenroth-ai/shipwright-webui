@@ -23,7 +23,8 @@ import {
   probeCodextenderLiveness,
   resolveCodextenderMaxContextTokens,
 } from "../../core/codextender-proxy-probe.js";
-import { buildCodexCommands } from "../../core/launcher-codex.js";
+import { buildCodexCommands, buildCodexPrompt } from "../../core/launcher-codex.js";
+import type { ChatStartInfo } from "../../core/action-start-text.js";
 import { resolveCodextenderAuthToken } from "../../core/launcher-codextender.js";
 import type { CopyCommandForms } from "../../core/launcher.js";
 import { defaultRunShim } from "../../core/readiness-probe-run.js";
@@ -31,6 +32,7 @@ import type { ExternalTask, Runtime } from "../../core/sdk-sessions-store.js";
 import type { ExternalRouteProjectView } from "../_shared/helpers.js";
 import type { ParsedLaunchBody } from "./parse-body.js";
 import { applyCodextenderChokepoint } from "./runtime-chokepoint-codextender.js";
+import { codexModeOf } from "../../chat/codex-mode.js";
 import { codexCliNotFoundError } from "./runtime-chokepoint-errors.js";
 
 export type CodexIntegrationMode = "light" | "codextender";
@@ -47,7 +49,7 @@ export function resolveCodexIntegrationModeForLaunch(
   task: ExternalTask,
   liveGlobalSetting: CodexIntegrationMode | undefined,
 ): CodexIntegrationMode | undefined {
-  return task.codexIntegrationMode ?? liveGlobalSetting;
+  return codexModeOf(task, liveGlobalSetting); // the chat resolves it through the same function
 }
 
 /**
@@ -146,6 +148,8 @@ export function isCodexCampaignBlocked(
 export interface RuntimeChokepointOk {
   commands: CopyCommandForms;
   taskUpdate: Partial<ExternalTask>;
+  /** Codex only: what the same launch sends as its first message in a chat. Absent: the branch's own start. */
+  start?: ChatStartInfo;
 }
 export interface RuntimeChokepointBlocked {
   error: Record<string, unknown>;
@@ -205,9 +209,8 @@ export async function applyRuntimeChokepoint(args: {
       error: {
         error: "codex_new_pipeline_unsupported",
         detail:
-          "Codex Light doesn't support multi-phase pipeline runs yet (\"Codex " +
-          "Light 2\"). Switch this task's runtime to Claude, or launch each " +
-          "phase as its own task.",
+          "Codex doesn't support multi-phase pipeline runs yet. Switch this " +
+          "task's runtime to Claude, or launch each phase as its own task.",
       },
       status: 400,
     };
@@ -218,9 +221,8 @@ export async function applyRuntimeChokepoint(args: {
       error: {
         error: "codex_campaign_unsupported",
         detail:
-          "Codex Light doesn't support campaign launches yet (\"Codex Light " +
-          "2\"). Switch this task's runtime to Claude to run it as part of a " +
-          "campaign.",
+          "Codex doesn't support campaign launches yet. Switch this task's " +
+          "runtime to Claude to run it as part of a campaign.",
       },
       status: 400,
     };
@@ -261,7 +263,7 @@ export async function applyRuntimeChokepoint(args: {
   );
   // "New campaign" of a 2.0 project: its instruction comes first and alone, without the 1.0 session defaults.
   const campaign = parsed.actionId === CAMPAIGN_ACTION_ID && project !== undefined && isSwProject(project);
-  const codexCommands = buildCodexCommands({
+  const launch = {
     cwd: task.cwd,
     autonomy: parsed.autonomy ?? task.autonomy ?? "guided",
     resume,
@@ -275,9 +277,12 @@ export async function applyRuntimeChokepoint(args: {
     implementationModel: parsed.codexImplementationModel,
     planReviewModel: parsed.codexPlanReviewModel,
     reviewModel: parsed.codexReviewModel,
-  });
+  };
+  const codexCommands = buildCodexCommands(launch);
   return {
     commands: codexCommands,
+    // A resumed thread gets nothing sent, like a resumed Claude session.
+    start: resume ? { reproducible: true } : { reproducible: true, text: buildCodexPrompt(launch) || undefined },
     taskUpdate: {
       ...taskUpdate,
       state: "awaiting_external_start",

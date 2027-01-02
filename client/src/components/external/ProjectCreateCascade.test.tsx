@@ -42,7 +42,7 @@ const ITERATE: ActionDefinition = {
 };
 const PLAIN: ActionDefinition = {
   id: "new-plain",
-  label: "Plain Claude",
+  label: "Plain session",
   kind: "external_launch",
   command_template: "p",
 };

@@ -86,7 +86,7 @@ export function modeHeading(
   if (mode === "new-pipeline") return "New Pipeline";
   if (mode === "new-iterate") return action?.label === "New change" ? "New Change" : "New Iterate";
   if (mode === "new-campaign") return "New Campaign";
-  if (mode === "new-plain") return "Plain Claude";
+  if (mode === "new-plain") return "Plain session";
   if (mode === "generic") return action?.runtime_default ? action.label : action ? `New ${action.label}` : "New Action";
   return "New Task";
 }
@@ -102,7 +102,7 @@ export function modeSubheading(
   if (mode === "new-campaign")
     return "A campaign of this Shipwright 2.0 project. Launch starts a session that plans it with you.";
   if (mode === "new-plain")
-    return "Plain Claude session in this project's directory. No skill, no slash command — just a chat.";
+    return "Plain session in this project's directory. No skill, no slash command — just a chat.";
   if (mode === "generic")
     return (
       action?.description ??

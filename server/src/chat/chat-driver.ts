@@ -119,16 +119,22 @@ export interface ChatOpened {
 export const conversationIdOf = (driver: Pick<ChatDriver, "client">, task: Pick<ExternalTask, "sessionUuid" | "threadId">): string | undefined =>
   driver.client === "claude" ? task.sessionUuid : task.threadId;
 
+export interface ChatContextFacts { model: string | null; tokens: number | null; compactedSince: boolean }
+
 export interface ChatDriver {
   readonly client: "claude" | "codex";
   readonly capabilities: ChatCapabilities;
 
+  /** What the Info panel shows of a conversation whose client writes no file the server reads (Codex). */
+  facts?(): ChatContextFacts;
   /** The program to start, or a `ChatRefusal` (not installed, version too old). */
   program(deps: ChatDeps): ChatProgram;
   /** The task's earlier conversation, or null when it has none. */
   findConversation(deps: ChatDeps, task: ExternalTask): Promise<{ mtimeMs: number; sizeBytes: number; path?: string } | null>;
   /** The arguments that start or resume the conversation, after the program's own prefix. */
   launchArgs(input: ChatLaunchInput): string[];
+  /** What the child gets on top of the chat environment. */
+  launchEnv?(task: ExternalTask): Record<string, string>;
   /** The first words to a new child. A client that needs a handshake before a message resolves when it is done. */
   open(session: ChatSession, write: (line: string) => void, input?: ChatLaunchInput): void | Promise<ChatOpened | void>;
   reader(session: ChatSession): ChatReader;

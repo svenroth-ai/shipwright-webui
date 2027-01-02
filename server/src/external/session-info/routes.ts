@@ -18,6 +18,9 @@
 
 import { Hono } from "hono";
 
+import { chatSessionOf } from "../../chat/chat-registry.js";
+import { codexSessionInfo } from "../../chat/codex/codex-session-info.js";
+import { isCodexNonCodextenderTask } from "../launch/runtime-chokepoint.js";
 import type { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import type { SessionWatcher } from "../../core/session-watcher.js";
 import { readSessionInfo, type SessionInfoDeps } from "../../core/session-info/session-info.js";
@@ -41,6 +44,11 @@ export function createSessionInfoRouter(deps: SessionInfoRouterDeps): Hono {
   app.get("/api/external/tasks/:id/session-info", async (c) => {
     const task = store.get(c.req.param("id"));
     if (!task) return c.json({ error: "Task not found" }, 404);
+    if (isCodexNonCodextenderTask(task)) {
+      // No JSONL to read: the chat's own session is what is known. Without one (terminal task, none opened yet): missing.
+      const info = codexSessionInfo(task, chatSessionOf(task.taskId));
+      return c.json(info ? { status: "ok", info } : { status: "missing" });
+    }
     const loc = await watcher.findByUuid(task.sessionUuid);
     if (!loc) return c.json({ status: "missing" });
     try {

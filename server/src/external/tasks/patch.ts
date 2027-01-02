@@ -35,6 +35,7 @@ import { validatePhaseForProject } from "./_phase-helpers.js";
 import { assignmentGuard, assignmentTarget, assignableDraft, newAssignmentId } from "./assistant-assignment.js";
 import { patchBoardFields } from "./_patch-board-fields.js";
 import { isTaskStateId } from "../../core/task-states.js";
+import { chatClientChanged, chatSessionRefusal } from "../../chat/chat-registry.js";
 
 const PATCHABLE = [
   "title",
@@ -92,6 +93,11 @@ export function registerTasksPatch(
         },
         409,
       );
+    }
+
+    // A live chat runs the client the row names: changing it underneath would leave Codex on a "claude" row.
+    if ("runtime" in body && body.runtime !== (task.runtime ?? "claude") && chatSessionRefusal(task.taskId)) {
+      return c.json({ error: "chat_session_running", detail: "This task's chat is running, so its runtime cannot change now. Switch the task to the terminal view to end the chat, then change it." }, 409);
     }
 
     const patch: Partial<ExternalTask> = {};
@@ -230,6 +236,7 @@ export function registerTasksPatch(
       }
       throw err;
     }
+    if (patch.runtime) chatClientChanged(task.taskId); // an open page may hold a chat of the old client
     return c.json({
       task: withLiveSession(store.get(task.taskId), ptyManager),
     });

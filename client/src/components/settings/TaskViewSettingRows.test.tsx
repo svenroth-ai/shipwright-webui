@@ -24,7 +24,7 @@ describe("TaskViewSettingRows (E-17, E-20)", () => {
     stored = { taskView: "chat", chatDefaultMode: "plan" };
     mount();
     await waitFor(() => expect(screen.getByTestId("settings-task-view-chat")).toHaveAttribute("aria-checked", "true"));
-    expect(screen.getByText(/Tasks on Codex or owned by an assistant always use the terminal/)).toBeInTheDocument();
+    expect(screen.getByText(/Codextender tasks and tasks owned by an assistant always use the terminal/)).toBeInTheDocument();
     expect(screen.getByTestId("settings-chat-mode-plan")).toHaveAttribute("aria-checked", "true");
     expect(screen.getAllByText("Applies on every device.")).toHaveLength(2);
   });

@@ -1,0 +1,1 @@
+- The "Plain Claude" entry is called "Plain session", for every client.

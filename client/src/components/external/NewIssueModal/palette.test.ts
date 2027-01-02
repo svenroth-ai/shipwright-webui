@@ -51,7 +51,7 @@ describe("modeHeading", () => {
     expect(modeHeading("new-task", null)).toBe("New Task");
     expect(modeHeading("new-pipeline", null)).toBe("New Pipeline");
     expect(modeHeading("new-iterate", null)).toBe("New Iterate");
-    expect(modeHeading("new-plain", null)).toBe("Plain Claude");
+    expect(modeHeading("new-plain", null)).toBe("Plain session");
   });
   it("generic mode prefixes 'New ' to the action label", () => {
     expect(modeHeading("generic", action("x", "Content Orchestrator"))).toBe(

@@ -152,14 +152,17 @@ describe("Inbox fence — no control writes into a pty (AC1)", () => {
   // The ONE clipboard write on the Inbox is the row's "copy id" button
   // (shared TriageIdCopy, outside this scan): it copies a SESSION ID, never a
   // command. Pin that: the row is the only Inbox file using it, and it passes
-  // nothing but the session uuid as the copied value.
+  // nothing but a session id as the copied value.
   it("the only clipboard path is the row's copy-session-id button", () => {
     // reminders-webui W3: a reminder / parked-triage row has the same copy-id button; it copies
     // the entry's own id (rem-... / trg-...), never a command, never question text.
     expect(scan(/TriageIdCopy/).map((f) => path.basename(f)).sort()).toEqual(["InboxRow.tsx", "ReminderRow.tsx"]);
     const row = readFileSync(path.join(SRC, "pages", "inbox", "InboxRow.tsx"), "utf8");
     expect(row).not.toMatch(/copyValue/);
-    expect(row).toMatch(/<TriageIdCopy[^>]*id=\{sessionUuid\}/);
+    // The session id its client resumes with: the Codex thread for a Codex task (`resumeSessionId`), else the uuid.
+    expect(row).toMatch(/<TriageIdCopy[^>]*id=\{copyId\}/);
+    expect(row).toMatch(/const sessionId = resumeSessionId\(task, sessionUuid\);/);
+    expect(row).toMatch(/const copyId = model\.refId \? sessionUuid : sessionId;/);
     const rem = readFileSync(path.join(SRC, "pages", "inbox", "ReminderRow.tsx"), "utf8");
     expect(rem).not.toMatch(/copyValue/);
     expect(rem).toMatch(/<TriageIdCopy[^>]*id=\{model\.idText\}/);

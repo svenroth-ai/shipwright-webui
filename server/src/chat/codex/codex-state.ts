@@ -14,6 +14,11 @@ export interface Waiting { resolve(result: Json): void; reject(error: { message:
 export class CodexState {
   threadId: string | null = null;
   turnId: string | null = null;
+  /** For the Info panel: the model Codex said it runs, and how much context its last answer held. Kept across a resume. */
+  model: string | null = null;
+  contextTokens: number | null = null;
+  /** A compaction came after `contextTokens`, so that number is the one before it. */
+  compacted = false;
   readonly requests = new CodexRequests();
   /** The answers `open()` awaits, by request id. */
   readonly waiting = new Map<RpcId, Waiting>();

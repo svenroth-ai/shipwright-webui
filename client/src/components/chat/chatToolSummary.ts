@@ -14,6 +14,8 @@ const TOOLS: Record<string, ToolWords> = {
   NotebookRead: { category: "read", running: "Reading", done: "Read", field: "notebook_path", now: "Read" },
   Write: { category: "edit", running: "Writing", done: "Wrote", field: "file_path", now: "Write" },
   Edit: { category: "edit", running: "Editing", done: "Edited", field: "file_path", now: "Edit" },
+  Delete: { category: "edit", running: "Deleting", done: "Deleted", field: "file_path", now: "Delete" }, // Codex names a deletion and a rename
+  Rename: { category: "edit", running: "Renaming", done: "Renamed", field: "file_path", now: "Rename" },
   MultiEdit: { category: "edit", running: "Editing", done: "Edited", field: "file_path", now: "Edit" },
   NotebookEdit: { category: "edit", running: "Editing", done: "Edited", field: "notebook_path", now: "Edit" },
   Bash: { category: "run", running: "Running", done: "Ran", field: "command", now: "Run" },
@@ -97,7 +99,7 @@ type Of<K extends ChatItem["kind"]> = Extract<ChatItem, { kind: K }>;
 /** The one-line outcome of a decided request. */
 export function decisionLine(item: Of<"permission"> | Of<"question"> | Of<"plan">): string {
   if (item.state === "expired") return "A request expired before it was answered";
-  if (item.state === "withdrawn") return "Claude withdrew this request"; // one line for a permission, a question and a plan (W-c)
+  if (item.state === "withdrawn") return `${item.kind !== "plan" && item.client === "codex" ? "Codex" : "Claude"} withdrew this request`; // one line for a permission, a question and a plan (W-c)
   const known = item.kind === "permission" ? ["allowed", "denied"] : item.kind === "plan" ? ["approved", "rejected"] : ["answered"];
   if (!known.includes(item.state)) return "Closed"; // a state this build does not know never reads as denied
   if (item.kind === "permission") {

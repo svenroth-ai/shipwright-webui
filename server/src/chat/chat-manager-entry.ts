@@ -7,6 +7,7 @@ import type { ChatProcess } from "./chat-process.js";
 import type { HistoryDeps, OwnFingerprint } from "./chat-history-load.js";
 import { conversationIdOf, type ChatHistory } from "./chat-driver.js";
 import { driverFor } from "./chat-drivers.js";
+import { isCodextender } from "./codex-mode.js";
 import { bindPictureSink } from "./chat-picture-live.js";
 import { ChatSession } from "./chat-session.js";
 import type { KeptMessages, TakeBackReply } from "./chat-take-back.js";
@@ -18,6 +19,8 @@ export interface Entry {
   proc: ChatProcess | null;
   starting: Promise<void> | null;
   managedSettling?: Promise<void>;
+  /** The latest start spawned a child: only then do its turns say anything about the task. */
+  reports?: boolean;
   /** An unattended Shipwright step runs in this session (chat-manager-step.ts). */
   step?: import("./turn-runner.js").TurnHandle;
   managedWarm?: {images?:boolean;planApproved?:boolean;native?:boolean;maxUsd?:number|null;available:boolean;model:string;mode?:string;send:(launch:import("../routes/org-assistant-chat-contract.js").TurnLaunch,text:string,turnId:string)=>void};
@@ -45,23 +48,32 @@ export interface Entry {
 
 export const isLiveEntry = (e: Entry): boolean => e.starting !== null || (e.proc !== null && !e.proc.hasExited);
 
+/** The driver a session of the task gets; a Codextender task never launches, so Claude's carries its refusal. */
+const driverOf = (task: ReturnType<ChatDeps["getTask"]>, ports?: Parameters<typeof driverFor>[1]) =>
+  driverFor(task && !isCodextender(task) ? task : undefined, ports);
+
+/** An idle entry made for another client than the task has now (its runtime was edited): it must never start. */
+export const staleClient = (e: Entry | undefined, task: ReturnType<ChatDeps["getTask"]>): e is Entry =>
+  e !== undefined && task !== undefined && !isLiveEntry(e) && !e.holds && e.session.driver.client !== driverOf(task).client;
+
 /**
  * A new entry. Its session is bound to the task's session id (unit 3b, E-7) and starts with the command list
  * the folder's last chat learned (E-6); a list Claude gives this session is remembered for the folder.
  */
-export function newEntry(deps: Pick<ChatDeps, "getTask" | "now"> & HistoryDeps, memory: CommandMemory, taskId: string, endedHint: () => ChatItem | null = () => null, kept: KeptMessages = new Map(), lastOwn?: OwnFingerprint): Entry {
+export function newEntry(deps: Pick<ChatDeps, "getTask" | "now" | "spawn" | "env" | "turnState"> & HistoryDeps, memory: CommandMemory, taskId: string, endedHint: () => ChatItem | null = () => null, kept: KeptMessages = new Map(), lastOwn?: OwnFingerprint): Entry {
   const task = deps.getTask(taskId);
-  // A Codex task still gets a session, which carries the `codex_task` refusal to its sockets; it never launches (chat-checks.ts).
-  const session = new ChatSession(taskId, deps.now, driverFor(task?.runtime === "codex" ? undefined : task));
+  // A Codextender task still gets a session, which carries the `codex_task` refusal to its sockets; it never launches (chat-checks.ts).
+  const session = new ChatSession(taskId, deps.now, driverOf(task, deps));
   bindPictureSink(session, deps); // live results: copy the pictures and patch the item
   if (task) {
     session.boundSessionId = conversationIdOf(session.driver, task) ?? null;
     const key = commandKey(task);
-    const known = memory.recall(key);
+    const known = session.driver.capabilities.slashCommands ? memory.recall(key) : undefined; // a folder's commands are Claude's
     if (known) session.cmds.set(known, false);
     session.cmds.onLearned = (set) => memory.remember(key, set);
     session.cmds.recall = () => memory.recall(key);
   }
+  if (session.driver.client === "codex") session.onTurn = (running) => { if (entry.reports) deps.turnState?.(taskId, running); };
   session.msgs.takeBack.adopt(kept); // before the first seed: a kept message is shown with what can be handed back
   const tail = (): ChatItem[] => [...Array.from(kept.values(), (k) => structuredClone(k.item)), ...[endedHint() ?? []].flat()];
   // The file is read once per session when its entry is made (E-7); a loaded session is never read again (E-8), except a grown cut off one (chat-history-retry.ts).

@@ -1,0 +1,1 @@
+- A Codex task can open as a chat, like a Claude task: messages, approval cards that name the command, files and network target, the context and files in the Info panel, and `codex resume` through "Copy session UUID". Codex decides folder trust itself, so no Claude Code trust is needed.

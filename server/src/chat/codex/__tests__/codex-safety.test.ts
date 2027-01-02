@@ -76,10 +76,10 @@ describe("what a card names is visible", () => {
   it("writes hidden and reordering characters as their code point, and keeps a command's line breaks", async () => { // @covers FR-01.86
     const t = await started();
     await t.server.request("q1", COMMAND, { itemId: "c1", command: "a\u202Eb\u200Bc\r\nd\te", cwd: "/w\nx\u0007", reason: "r\u2066", networkApprovalContext: { host: "h\uFEFF", protocol: "https" } });
-    expect(cards(t)[0]).toMatchObject({ input: { command: "a\\u{202E}b\\u{200B}c\\u{000D}\nd\te", description: "Allows network access to: https h\\u{FEFF}\nIn: /w\\u{000A}x\\u{0007}" }, description: "r\\u{2066}" });
+    expect(cards(t)[0]).toMatchObject({ input: { command: "a\\u{202E}b\\u{200B}c\\u{000D}\nd\te", description: "Allows network access to: https h\\u{FEFF}\nIn: /w\\u{000A}x\\u{0007} (outside the project)" }, description: "r\\u{2066}" });
     await fileItem(t, [change("a\u202Ets.exe", { type: "update", move_path: "b\nc" })]);
     await t.server.request("q2", FILE, { itemId: "f1", grantRoot: "/r\u200D" });
-    expect(cards(t)[1]).toMatchObject({ input: { file_path: "RENAME a\\u{202E}ts.exe -> b\\u{000A}c", description: "Also allows writing anywhere under: /r\\u{200D}" } });
+    expect(cards(t)[1]).toMatchObject({ input: { file_path: "RENAME a\\u{202E}ts.exe -> b\\u{000A}c", description: "Also allows writing anywhere under: /r\\u{200D} (outside the project)" } });
   });
 });
 
@@ -169,7 +169,7 @@ describe("a command card shows everything Allow covers", () => {
   it("names the network access beside the command, the folder and the environment", async () => { // @covers FR-01.86
     const t = await started();
     await t.server.request("q1", COMMAND, { itemId: "c1", command: "curl x", cwd: "/w", environmentId: "remote-1", networkApprovalContext: { host: "evil.example", protocol: "https" } });
-    expect(cards(t)[0]).toMatchObject({ input: { command: "curl x", description: "Allows network access to: https evil.example\nIn: /w\nEnvironment: remote-1" } });
+    expect(cards(t)[0]).toMatchObject({ input: { command: "curl x", description: "Allows network access to: https evil.example\nIn: /w (outside the project)\nEnvironment: remote-1" } });
   });
 
   it("shows a network request without a command as that", async () => { // @covers FR-01.86
@@ -202,7 +202,7 @@ describe("a file card shows everything Allow covers", () => {
     const t = await started();
     await fileItem(t, [change("a.ts")]);
     await t.server.request("q1", FILE, { itemId: "f1", grantRoot: "/home" });
-    expect(cards(t)[0]).toMatchObject({ toolName: "Edit", input: { file_path: "edit a.ts", description: "Also allows writing anywhere under: /home" } });
+    expect(cards(t)[0]).toMatchObject({ toolName: "Edit", input: { file_path: "edit a.ts", description: "Also allows writing anywhere under: /home (outside the project)" } });
   });
 
   it("shows a deletion as a deletion, and a rename with its target", async () => { // @covers FR-01.86
