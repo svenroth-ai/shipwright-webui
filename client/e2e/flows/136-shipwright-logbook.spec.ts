@@ -27,8 +27,14 @@ const change = (id: string, date: string | null, over: Record<string, unknown> =
 const STATUS = {
   schema_version: 1,
   changes: [
-    change("older-change", "2026-12-20T10:00:00Z"),
-    change("newer-repair", "2026-12-21T10:00:00Z", { fix: true }),
+    change("older-change", "2026-12-20T10:00:00Z", { reviews: null }),
+    change("newer-repair", "2026-12-21T10:00:00Z", {
+      fix: true,
+      reviews: [
+        { step: "review-code", verdict: "approved" },
+        { step: "review-doubt", verdict: "approved" },
+      ],
+    }),
     change("open-change", null),
     // Several hundred, as a real project has: the card's bars must stay visible.
     ...Array.from({ length: 300 }, (_, i) => change(`filler-${i}`, new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString())),
@@ -66,6 +72,10 @@ test.describe("Ship's Log of a Shipwright 2.0 project", () => {
     await expect(rows).toHaveCount(302, { timeout: 30_000 });
     await expect(rows.first()).toContainText("Invented newer-repair");
     await expect(rows.first()).toContainText("bug");
+    const review = (id: string) => page.getByTestId(`shipslog-gates-${id}`).locator(".lb-gate").first();
+    await expect(review("newer-repair")).toHaveAttribute("data-state", "pass");
+    await expect(review("newer-repair")).toHaveAttribute("title", "review: pass (Code review: approved, Doubt review: approved)");
+    await expect(review("older-change")).toHaveAttribute("title", "review: unknown");
     await expect(page.getByTestId("shipslog-graduation")).toHaveCount(0);
 
     await page.getByTestId("shipslog-entry-older-change").click();

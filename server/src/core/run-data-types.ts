@@ -47,10 +47,20 @@ export interface RunGates {
    * decides which convention applies, never both.
    */
   test: GateState;
-  /** No per-run review signal in the event log → `"unknown"` today. */
+  /** No per-run review signal in the 1.0 event log → `"unknown"`; a 2.0 change derives it from `reviews`. */
   review: GateState;
   /** No per-run security signal in the event log → `"unknown"` today. */
   security: GateState;
+  /** 2.0 only: the verdicts behind `review`; empty when none is recorded, absent when they cannot be told. */
+  reviews?: RunReview[];
+}
+
+export interface RunReview {
+  /** The step name as the 2.0 core gives it. */
+  step: string;
+  /** The review kind the task page has a label for; null for another step. */
+  reviewType: string | null;
+  verdict: string;
 }
 
 /**

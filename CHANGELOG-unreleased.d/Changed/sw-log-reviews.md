@@ -1,0 +1,1 @@
+- Shipwright 2.0: the Review gate of a Ship's Log entry shows the change's recorded review verdicts, with each step in its tooltip.

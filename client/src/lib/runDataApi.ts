@@ -24,6 +24,14 @@ export interface RunGates {
   test: GateState;
   review: GateState;
   security: GateState;
+  /** 2.0 only: the verdicts behind `review`; empty when none is recorded, absent when they cannot be told. */
+  reviews?: RunReview[];
+}
+
+export interface RunReview {
+  step: string;
+  reviewType: string | null;
+  verdict: string;
 }
 
 export interface RunTests {
