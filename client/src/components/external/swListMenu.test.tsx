@@ -128,6 +128,24 @@ describe.each(LISTS)("a row of $name", ({ compact, draw }) => {
   });
 
   // @covers FR-01.01
+  it.each([
+    ["stop", running, () => stopRun],
+    ["resume", stopped, () => continued],
+  ])("is marked busy and dimmed while its %s is sent, as the card is", async (kind, t, call) => {
+    let answer = () => {};
+    call().mockImplementation(() => new Promise<undefined>((done) => (answer = () => done(undefined))));
+    await openMenu(t);
+    const row = screen.getByTestId(`task-list-row-${ID}`);
+    expect(row).not.toHaveAttribute("aria-busy");
+    await userEvent.click(screen.getByTestId(`task-card-sw-${kind}-${ID}`));
+    await waitFor(() => expect(row).toHaveAttribute("aria-busy", "true"));
+    expect(row.className).toContain("opacity-60");
+    answer();
+    await waitFor(() => expect(row).not.toHaveAttribute("aria-busy"));
+    expect(row.className).not.toContain("opacity-60");
+  });
+
+  // @covers FR-01.01
   it("resumes the change with the stop it was drawn from", async () => {
     await openMenu(stopped);
     await userEvent.click(screen.getByTestId(`task-card-sw-resume-${ID}`));

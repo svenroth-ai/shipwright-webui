@@ -16,6 +16,7 @@ import { orderPhoneList, type PhoneListSort } from "./phoneListSort";
 import { iconClass, StatePill, stateIcon } from "./taskCardState";
 import { isReadOnlyTask, isSwChangeCard, opensTaskPage, swUnavailable } from "../../lib/swBoard";
 import { SwCardMenu } from "./SwCardMenu";
+import { useSwPending } from "../../hooks/useSwCardActions";
 import { useTaskActions } from "./useTaskActions";
 import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
 import { TaskStateBadge } from "./TaskStateBadge";
@@ -32,6 +33,7 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
   const navigate = useNavigate();
   const { menu, primary, dialogs } = useTaskActions(task);
   const readOnly = isReadOnlyTask(task);
+  const swPending = useSwPending(task.taskId);
   // A card without a task page holds no control that opens nothing.
   const opens = opensTaskPage(task);
   const OpenArea = opens ? "button" : "span";
@@ -47,7 +49,8 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
           the task sits beside Launch and the menu, never around them. */}
       <div
         tabIndex={opens ? -1 : undefined}
-        className="phone-list-row"
+        className={"phone-list-row" + (swPending ? " opacity-60" : "")}
+        aria-busy={swPending ? true : undefined}
         onClick={open}
         onKeyDown={(ev) => {
           // Enter on the row itself (list keys); the buttons handle their own.

@@ -13,6 +13,8 @@ import type { ExternalTask } from "../../lib/externalApi";
 const navigate = vi.fn();
 vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
 vi.mock("../../hooks/useProjects", () => ({ useProjects: () => ({ data: [{ id: "p1", name: "Demo" }] }) }));
+// No write runs here; the real hook needs a query client.
+vi.mock("../../hooks/useSwCardActions", () => ({ useSwPending: () => undefined }));
 vi.mock("./useTaskActions", () => ({
   useTaskActions: (t: ExternalTask) => ({
     menu: <button type="button">menu {t.taskId}</button>,

@@ -57,6 +57,7 @@ import { TaskStateBadge } from "./TaskStateBadge";
 import { LaunchOrOpenTerminal } from "./LaunchOrOpenTerminal";
 import { isReadOnlyTask, isSwChangeCard, opensTaskPage, readOnlyNote } from "../../lib/swBoard";
 import { SwCardMenu } from "./SwCardMenu";
+import { useSwPending } from "../../hooks/useSwCardActions";
 import { taskPrimaryAction, useTaskShownAsChat } from "./useTaskActions";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { AssistantAssignmentCard } from "./AssistantAssignmentCard";
@@ -254,6 +255,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
   const deleteMut = useDeleteExternalTask();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const swPending = useSwPending(task.taskId);
   const Icon = stateIcon(task.state);
   const stamp = lastActivity(task);
   const commitMarker = task.sessionUuid.slice(0, 7);
@@ -300,8 +302,10 @@ function TaskListRow({ task }: { task: ExternalTask }) {
         className={
           (opens ? "cursor-pointer " : "") + "border-t border-[var(--color-border)] " +
           "transition-colors hover:bg-[var(--color-muted-bg)] " +
-          "has-[:focus-visible]:bg-[var(--color-muted-bg)]"
+          "has-[:focus-visible]:bg-[var(--color-muted-bg)]" +
+          (swPending ? " opacity-60" : "")
         }
+        aria-busy={swPending ? true : undefined}
         data-testid={`task-list-row-${task.taskId}`}
         data-task-state={task.state}
         data-density-row
