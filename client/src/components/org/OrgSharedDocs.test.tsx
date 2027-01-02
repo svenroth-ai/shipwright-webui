@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 import { OrgSharedDocs } from "./OrgSharedDocs";
+import { AssistantContextAssignments } from "./OrgContexts";
+import { listAssistantChats, saveAssistantChatContext } from "../../lib/assistantChatApi";
 import { fetchOrgChart, fetchOrgFileText } from "../../lib/orgApi";
 import { fetchProposedDecisions } from "../../lib/orgDecisionsApi";
 
@@ -15,6 +17,11 @@ vi.mock("../../lib/orgApi", async (importOriginal) => {
 vi.mock("../../lib/orgDecisionsApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/orgDecisionsApi")>();
   return { ...actual, fetchProposedDecisions: vi.fn() };
+});
+
+vi.mock("../../lib/assistantChatApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/assistantChatApi")>();
+  return { ...actual, listAssistantChats: vi.fn(), saveAssistantChatContext: vi.fn() };
 });
 
 const mockedFetchProposedDecisions = vi.mocked(fetchProposedDecisions);
@@ -37,6 +44,29 @@ function renderTiles(section = "profile") {
 }
 
 describe("OrgSharedDocs", () => {
+  it("edits an owned document from shared settings and saves the exact context revision", async () => {
+    const context = {contextId:"00000000-0000-4000-8000-000000000001",revision:7,name:"Synthetic product",brief:"Background",assistantIds:[],references:[],documents:[{name:"voice.md",text:"Original"}]};
+    mockedFetchOrgChart.mockResolvedValue({version:1,po:"sven",leads:{}});
+    vi.mocked(listAssistantChats).mockResolvedValue({contexts:[context],conversations:[],contextDocumentsVersion:1});
+    vi.mocked(saveAssistantChatContext).mockResolvedValue({context:{...context,revision:8}});
+    renderTiles("contexts");
+    fireEvent.click(await screen.findByRole("button",{name:/Synthetic product/}));
+    fireEvent.click(screen.getByRole("button",{name:"voice.md"}));
+    fireEvent.change(screen.getByLabelText("Contents of voice.md"),{target:{value:"Revised"}});
+    fireEvent.click(screen.getByRole("button",{name:"Save context"}));
+    await waitFor(()=>expect(saveAssistantChatContext).toHaveBeenCalledWith({...context,documents:[{name:"voice.md",text:"Revised"}]}));
+  });
+
+  it("changes membership without submitting or clearing existing documents", async () => {
+    const context = {contextId:"00000000-0000-4000-8000-000000000001",revision:7,name:"Synthetic product",brief:"Background",assistantIds:["designer"],references:["voice.md"],documents:[{name:"note.md",text:"Original"}]};
+    vi.mocked(listAssistantChats).mockResolvedValue({contexts:[context],conversations:[],contextDocumentsVersion:1});
+    vi.mocked(saveAssistantChatContext).mockResolvedValue({context:{...context,revision:8,assistantIds:[]}});
+    const cache = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    render(<QueryClientProvider client={cache}><MemoryRouter><AssistantContextAssignments assistantId="designer"/></MemoryRouter></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button",{name:"Remove Synthetic product"}));
+    await waitFor(()=>expect(saveAssistantChatContext).toHaveBeenCalledWith({...context,assistantIds:[],documents:undefined}));
+  });
+
   // @covers FR-01.71
   it("makes all five document viewers available through the shared groups", () => {
     renderTiles();
