@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BookOpen, ChevronRight, CircleCheck, FileText, Globe, Layers, ListChecks, Paperclip, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronRight, CircleCheck, Circle, LoaderCircle, FileText, Globe, Layers, ListChecks, Paperclip, type LucideIcon } from "lucide-react";
 import type { SkillDraft } from "../../../lib/skillCreatorApi";
 import { compareCapabilities } from "./capabilityComparison";
 
@@ -43,6 +43,27 @@ export function CapabilityRows({ rows, title = "Capabilities" }: {
 
 export function OverviewPhase({ phase, ready }: { phase: string; ready: boolean }) {
   return <span className="creator-phase" role="status">{ready && <CircleCheck size={15} aria-hidden="true" />}{phase}</span>;
+}
+
+const prepareSteps = [
+  ["validating", "Check draft"], ["testing", "Test automatic checks"],
+  ["auditing", "Review instructions"], ["verifying", "Final verification"],
+] as const;
+
+/** Phase states reflect the reported native transition; completion comes only from the verified result. */
+export function CreatorPrepareStatus({phase,title,description}:{phase?:typeof prepareSteps[number][0]|"reused";title:string;description:string}) {
+  const current=prepareSteps.findIndex(([key])=>key===phase);
+  return <section className="creator-prepare-status" aria-label="Skill preparation" data-testid="creator-prepare-status">
+    <div className="creator-prepare-heading" role="status" aria-live="polite"><LoaderCircle className="creator-prepare-spinner" size={24} aria-hidden="true"/><div><h3>{title}</h3><p>{description}</p></div></div>
+    {phase!=="reused"&&<ol className="creator-prepare-steps">{prepareSteps.map(([key,label],index)=>{
+      const completed=current>=0&&index<current;
+      const active=index===current;
+      return <li key={key} data-state={completed?"completed":active?"active":"pending"} aria-current={active?"step":undefined}>
+        {completed?<CircleCheck size={18} aria-hidden="true"/>:active?<LoaderCircle size={18} className="creator-prepare-spinner" aria-hidden="true"/>:<Circle size={18} aria-hidden="true"/>}<span>{label}</span><small>{completed?"Done":active?"In progress":"Pending"}</small>
+      </li>;
+    })}</ol>}
+    <p className="creator-prepare-help">You can leave and return while preparation continues.</p>
+  </section>;
 }
 
 function CapabilityChanges({ before, capabilities }: { before: string; capabilities: string[] }) {
