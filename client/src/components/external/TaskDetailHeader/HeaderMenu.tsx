@@ -35,6 +35,7 @@ import {
 import { contextKey } from "../../../hooks/useMissionContext";
 import { isReadOnlyTask } from "../../../lib/swBoard";
 import { stopSwRun } from "../../../lib/swStart";
+import { requestSwReopen } from "../../../lib/swReopen";
 import { copyText } from "../../../lib/clipboard";
 import { ConfirmClearHistoryDialog } from "./ConfirmClearHistoryDialog";
 import { HeaderMenuItems } from "./HeaderMenuItems";
@@ -122,8 +123,10 @@ export function HeaderMenu({
   // detail-header state badge flips to "Draft" in place via the hook's
   // detail-cache write.
   const handleReopen = useCallback(() => {
+    // A 2.0 change is never altered: "Re-open" starts a new change that refers to it.
+    if (isReadOnlyTask(task)) return requestSwReopen({ projectId: task.projectId, changeId: task.taskId.split(":")[2], title: task.title });
     reopenMut.mutate(task.taskId);
-  }, [reopenMut, task.taskId]);
+  }, [reopenMut, task]);
 
   const handleStopTerminal = useCallback(async () => {
     if (isReadOnlyTask(task)) {

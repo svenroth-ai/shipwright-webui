@@ -15,6 +15,8 @@ export interface SwStartBody {
   mode: "autonomous" | "guided";
   /** "Bug fix": the server runs `sw start --fix`. */
   fix?: boolean;
+  /** "Re-open": the server runs `sw start --reopens`. */
+  reopens?: string;
   /** Board order only; the server keeps them and `sw` never sees them. */
   board?: SwBoardFields;
   /** "Fix now": the server keeps which change the finding became. */

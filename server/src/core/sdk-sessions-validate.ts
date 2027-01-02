@@ -271,6 +271,7 @@ export function validateExternalTask(
     ...(description ? { description } : {}),
     ...(autonomy ? { autonomy } : {}),
     ...(r.swFix === true ? { swFix: true as const } : {}),
+    ...(typeof r.swReopens === "string" ? { swReopens: r.swReopens } : {}),
     ...(phaseTaskId ? { phaseTaskId } : {}),
     ...(runId ? { runId } : {}),
     ...(parentRunMaster !== undefined ? { parentRunMaster } : {}),

@@ -7,8 +7,8 @@ import { createExternalRoutes } from "../routes.js";
 import { SdkSessionsStore } from "../../core/sdk-sessions-store.js";
 import { SessionWatcher } from "../../core/session-watcher.js";
 
-async function setup(version: "1.0" | "2.0") {
-  const store = new SdkSessionsStore(STORE_PATH, inMemoryDeps());
+async function setup(version: "1.0" | "2.0", disk = inMemoryDeps()) {
+  const store = new SdkSessionsStore(STORE_PATH, disk);
   await store.load();
   const project = { id: "p1", name: "p", path: "/p", settings: { shipwrightVersion: version } };
   const app = new Hono().route(
@@ -51,6 +51,26 @@ describe("a saved draft", () => {
       await store.load();
       expect(store.get(task.taskId)?.swFix).toBe(version === "2.0" ? true : undefined);
     }
+  });
+
+  // @covers FR-01.01
+  it("keeps the re-opened change from the create route across a new store, until it is dropped", async () => {
+    const disk = inMemoryDeps();
+    const { app, post, store } = await setup("2.0", disk);
+    const res = await post("/api/external/tasks", { title: "t", projectId: "p1", actionId: "new-iterate", swReopens: "matrix" });
+    const { task } = (await res.json()) as { task: { taskId: string } };
+    const reread = async () => {
+      const next = new SdkSessionsStore(STORE_PATH, disk);
+      await next.load();
+      return next.get(task.taskId)?.swReopens;
+    };
+    expect(await reread()).toBe("matrix");
+    const patch = (swReopens: string) =>
+      app.request(`/api/external/tasks/${task.taskId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ swReopens }) });
+    expect((await patch("other")).status).toBe(400);
+    expect(store.get(task.taskId)?.swReopens).toBe("matrix");
+    expect((await patch("")).status).toBe(200);
+    expect(await reread()).toBeUndefined();
   });
 
   // @covers FR-01.01

@@ -19,6 +19,7 @@ import type { ExternalTask } from "./sdk-sessions-store.js";
 import type { Campaign, CampaignStep, CampaignStepStatus } from "./campaign-types.js";
 import { swApprovalWait } from "./sw-approval.js";
 import { keptTitle } from "./sw-kept-titles.js";
+import { swReopenFields, type SwReopenFields } from "./sw-reopen.js";
 import { swCampaignRun, type SwCampaignLastRun, type SwClient } from "./sw-campaign.js";
 import { hasSwEntry, shipwrightVersionOf } from "./shipwright-version.js";
 import { getSharedSwBoardStore, swCardColumn, type SwBoardStore } from "./sw-board-store.js";
@@ -34,7 +35,7 @@ export interface SwProject {
 }
 
 /** `statusReadAt`: when the status behind the card was read (its age). `swUnavailable`: why `sw` could not read it. */
-export type SwTaskCard = ExternalTask & { readOnly: true; readOnlyNote?: string; statusReadAt?: string; swUnavailable?: string };
+export type SwTaskCard = ExternalTask & SwReopenFields & { readOnly: true; readOnlyNote?: string; statusReadAt?: string; swUnavailable?: string };
 
 export function isSwProject(project: SwProject): boolean {
   return shipwrightVersionOf(project.settings) === "2.0";
@@ -183,15 +184,14 @@ export function swTaskCards(
   }
   const status = snapshot.status;
   if (!status) return notices;
-  for (const campaign of status.campaigns ?? []) {
+  for (const campaign of status.campaigns ?? [])
     if (campaign.reason) notices.push(noticeCard(project, `campaign:${campaign.id}`, campaign.reason, true));
-  }
   const [kept, placed] = [board.load(project.path), board.columns?.(project.path) ?? {}];
   const failed = swLateCardNotes(dataDir, project.id);
   const cards = [...notices, ...status.changes.map((change: ExportedChange) => {
     const built = changeCard(project, change);
     const boardColumn = swCardColumn(placed[change.id], built.state === "done");
-    return { ...built, ...(boardColumn ? { boardColumn } : {}), ...(change.fix === true ? { swFix: true as const } : {}), ...kept[change.id], ...failed(change) };
+    return { ...built, ...(boardColumn ? { boardColumn } : {}), ...(change.fix === true ? { swFix: true as const } : {}), ...swReopenFields(change, status.changes, (c) => keptTitle(project.path, c, swTitle(c))), ...kept[change.id], ...failed(change) };
   })];
   const { readAt } = snapshot;
   return readAt ? cards.map((c) => ({ ...c, statusReadAt: readAt })) : cards;

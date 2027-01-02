@@ -33,6 +33,17 @@ export function swResumable(task: ExternalTask): boolean {
   return (task as ExternalTask & { swResume?: boolean }).swResume === true;
 }
 
+/** A delivered change whose core knows how to re-open it (`swReopen`). */
+export function swReopenable(task: ExternalTask): boolean {
+  return (task as ExternalTask & { swReopen?: boolean }).swReopen === true;
+}
+
+/** The earlier change this one re-opens: its id, and its name where the server could tell it. */
+export function swReopens(task: ExternalTask): { id: string; title: string } | undefined {
+  const { swReopens: id, swReopensTitle: title } = task as ExternalTask & { swReopens?: string; swReopensTitle?: string };
+  return id ? { id, title: title ?? id } : undefined;
+}
+
 /** The stop this card or page was drawn from (`swStopId`), which its "Resume" sends back. */
 export function swStopId(task: ExternalTask): string | undefined {
   return (task as ExternalTask & { swStopId?: string }).swStopId;

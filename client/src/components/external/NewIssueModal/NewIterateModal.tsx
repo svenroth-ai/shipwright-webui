@@ -25,6 +25,7 @@ import {
 import { MoreOptionsDisclosure } from "./MoreOptionsDisclosure";
 import { paramsToPreview } from "./paramHelpers";
 import { SwCommandPreview } from "./SwCommandPreview";
+import { SwReopensLine } from "./SwReopensLine";
 import {
   AdvancedParamsFragment,
   RequiredParamsFragment,
@@ -52,6 +53,7 @@ export function NewIterateModal({ form }: { form: UseNewIssueFormReturn }) {
         setSelectedProjectId={form.setSelectedProjectId}
         realProjects={form.realProjects}
       />
+      {form.swChange && form.reopens && <SwReopensLine title={form.reopens.title} onDrop={() => form.setReopens(undefined)} />}
       <TitleFieldFragment title={form.title} setTitle={form.setTitle} />
       <RuntimeFieldFragment runtime={form.runtime} setRuntime={form.setRuntime} availability={form.runtimeAvailability} codexIntegrationMode={form.codexIntegrationMode} />
 
