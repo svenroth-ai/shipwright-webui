@@ -1,3 +1,5 @@
+import type { AssistantSchedules } from "./assistant-schedules.js";
+import type { SetupSuggestion } from "./setup-suggestions.js";
 /*
  * core/leadwright-state-reader.ts — the ONE server reader for
  * `<leadsRoot>/leadwright.json`, Leadwright's own state file
@@ -66,6 +68,8 @@ export interface LeadwrightAssistant {
   skill: string;
   watcherFocus?: string;
   learningFocus?: LearningFocus;
+  schedules?: AssistantSchedules;
+  setupSuggestions?: SetupSuggestion[];
   reports_to: string | null;
   stage?: AssistantStage;
   wake: AssistantWake;

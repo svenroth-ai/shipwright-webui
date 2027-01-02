@@ -23,7 +23,7 @@
 import type { ExternalTask } from "./externalApi";
 import { leadOriginId } from "./leadTags";
 
-export type AssistantOwnerSource = "claim" | "origin";
+export type AssistantOwnerSource = "claim" | "assignment" | "origin";
 
 export interface AssistantOwner {
   /** The assistant's id (org-chart key). */
@@ -35,7 +35,7 @@ export interface AssistantOwner {
   createdBy: string | null;
 }
 
-type OwnerFields = Pick<ExternalTask, "claimedBy" | "claimedAt" | "tags">;
+type OwnerFields = Pick<ExternalTask, "claimedBy" | "claimedAt" | "tags"> & Partial<Pick<ExternalTask,"domain"|"assistantAssignmentId"|"state"|"runtime">>;
 
 function nonBlank(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -47,9 +47,10 @@ export function assistantOwner(task: OwnerFields): AssistantOwner | null {
   const claimer = nonBlank(task.claimedBy);
   const origin = nonBlank(leadOriginId(task.tags));
 
-  const id = claimer ?? origin;
+  const assigned=task.state==="draft"&&task.runtime!=="codex"&&typeof task.assistantAssignmentId==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(task.assistantAssignmentId)?nonBlank(task.domain):null;
+  const id = claimer ?? assigned ?? origin;
   if (id === null) return null;
-  const source: AssistantOwnerSource = claimer ? "claim" : "origin";
+  const source: AssistantOwnerSource = claimer ? "claim" : assigned?"assignment":"origin";
   return {
     id,
     source,

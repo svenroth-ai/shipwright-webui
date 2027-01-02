@@ -1,3 +1,4 @@
+import { useOrgChart } from "../../hooks/useOrgChart";
 /*
  * useEditTaskForm — state, derivation, and submit logic for EditTaskModal.
  *
@@ -60,6 +61,7 @@ export function useEditTaskForm(
   onOpenChange: (open: boolean) => void,
 ) {
   const updateMut = useUpdateTask();
+  const chart=useOrgChart(false);
   const qc = useQueryClient();
   const { data: settings } = useSettings();
 
@@ -222,7 +224,10 @@ export function useEditTaskForm(
     }
     if (shows("domain") && editable("domain")) {
       const dm = domain.trim();
-      if (dm !== (task.domain ?? "")) patch.domain = dm;
+      if (dm !== (task.domain ?? "")) {
+        patch.domain = dm;
+        if(neverStarted&&runtime==="claude"&&chart.data?.leads&&Object.hasOwn(chart.data.leads,dm))patch.assignAssistant=true;
+      }
     }
     if (shows("tags") && editable("tags")) {
       const parsed = parseList(tagsRaw);

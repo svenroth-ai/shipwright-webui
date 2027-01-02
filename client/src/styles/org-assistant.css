@@ -490,3 +490,7 @@ html[data-width="compact"] .assistant-timeline-item { grid-template-columns:54px
 .assistant-activity-dialog .org-sheet-body > :first-child > .assistant-activity-scroll { flex:1 1 0; }
 .assistant-activity-dialog [data-testid="assistant-finished"] .org-row { flex-wrap:wrap; color:var(--ink); }
 .assistant-activity-dialog [data-testid="assistant-messages"] .org-row { color:var(--ink); }
+.assistant-readiness-details { display:block; min-width:0; width:100%; }
+.assistant-readiness-details > .assistant-summary-row { width:100%; min-width:0; }
+.assistant-readiness-details > summary { cursor:pointer; }
+[data-testid="assistant-readiness"] .org-panel-h h2 { text-transform:none; letter-spacing:normal; }

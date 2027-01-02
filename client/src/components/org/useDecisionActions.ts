@@ -37,6 +37,8 @@ interface Stamped {
   digest: string;
 }
 
+export type DecisionReceipt={status:EntryStatus;learningRecovery?:"complete"|"pending"};
+
 export function useDecisionActions(refetch: () => Promise<unknown>) {
   const queryClient = useQueryClient();
   const [statuses, setStatuses] = useState<Record<string, Stamped>>({});
@@ -68,7 +70,7 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
   const fail = (key: string, entry: ProposedDecisionEntry, err: unknown) =>
     put(key, entry, { kind: "error", message: err instanceof Error ? err.message : "unknown error" });
 
-  async function handleReject(key: string, entry: ProposedDecisionEntry, reason: string) {
+  async function handleReject(key: string, entry: ProposedDecisionEntry, reason: string):Promise<DecisionReceipt|undefined> {
     if (!beginDecision(queryClient, entry)) return;
     let resolved = false;
     setNotice(null); // a new action starts: the previous "Rejected" line no longer describes the window
@@ -87,6 +89,7 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
       if (!keepAsIs) {
         await Promise.all([refreshProposals(), queryClient.invalidateQueries({ queryKey: ["org", "decisions-rejected-keys"] }), queryClient.invalidateQueries({ queryKey: RECORD_EVIDENCE_KEY })]);
       }
+      return {status};
     } catch (err) {
       if (review) put(key, entry, { kind: "blocked", message: "Rejection could not be confirmed. Check the Inbox and rejected decisions before trying again." });
       else fail(key, entry, err);
@@ -95,7 +98,7 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
     }
   }
 
-  async function handleCountersign(key: string, entry: ProposedDecisionEntry, line?: string, note?: string) {
+  async function handleCountersign(key: string, entry: ProposedDecisionEntry, line?: string, note?: string):Promise<DecisionReceipt|undefined> {
     if (!beginDecision(queryClient, entry, { line })) return;
     let resolved = false;
     setNotice(null);
@@ -107,14 +110,18 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
       const result = review || edited ? await countersignDecision(...request, true) : await countersignDecision(...request);
       if (result.ok) {
         resolved = true;
-        settle(key, entry, { kind: "done", alreadyCountersigned: result.alreadyCountersigned, adr: result.decisionLabel ? `Decision ${result.decisionLabel}` : result.adr, edited: result.edited, loggedLineDiffers: result.loggedLineDiffers,
-          approvedLine: result.edited && !result.loggedLineDiffers ? line : undefined });
+        const status:EntryStatus={ kind: "done", alreadyCountersigned: result.alreadyCountersigned, adr: result.decisionLabel ? `Decision ${result.decisionLabel}` : result.adr, edited: result.edited, loggedLineDiffers: result.loggedLineDiffers,
+          approvedLine: result.edited && !result.loggedLineDiffers ? line : undefined };
+        settle(key,entry,status);
+        let learningRecovery=result.learningRecovery;
         if (!review && isLearningEntry(entry.block)) {
           try {
             if (result.learningRecovery === "pending") setNotice("Decision approved. Some learnings still need to be recovered from the assistant’s page.");
             const reconciliation = result.learningRecovery === undefined ? await reconcileLearnings(entry.leadId) : { pending: 0 };
+            if (reconciliation.pending > 0) learningRecovery="pending";
             if (reconciliation.pending > 0) setNotice("Decision approved. Some learnings still need to be recovered from the assistant's page.");
           } catch {
+            learningRecovery="pending";
             setNotice("Decision approved. Its learning is still awaiting recovery from the assistant's page.");
           }
           void queryClient.invalidateQueries({ queryKey: learningKeys.all(entry.leadId) });
@@ -125,7 +132,7 @@ export function useDecisionActions(refetch: () => Promise<unknown>) {
         // Both surfaces observe the same countersign action's effect: refresh the proposed list (the entry is
         // gone) and the decision_log.md tile (the new entry is there), without the PO re-opening either.
         await Promise.all([refreshProposals(), queryClient.invalidateQueries({ queryKey: ["org", "shared-doc", "decision_log.md"] }), queryClient.invalidateQueries({ queryKey: RECORD_EVIDENCE_KEY })]);
-        return;
+        return {status,learningRecovery};
       }
       const blocked = (message: string) => put(key, entry, { kind: "blocked", message });
       switch (result.reason) {

@@ -1,3 +1,4 @@
+import { suggestionLabels, type SetupSuggestion } from "../../../lib/setupSuggestions";
 import { MenuSelect } from "../../common/MenuSelect";
 /*
  * Step 5 — name, place, roots, budget, and Finish (WU 9A, AS-13). Finish is
@@ -33,13 +34,15 @@ interface PlaceStepProps {
   assistants: ExistingAssistant[];
   taskStatus: string | undefined;
   create: ReturnType<typeof useCreateAssistant>;
+  setupSuggestions?: SetupSuggestion[];
   sources: ObservationSources;
   watcher?: { focus: string; validFocus: boolean; back: () => void; count: string; learning: ReactNode };
   setSources: (sources: ObservationSources) => void;
 }
 
-export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, sources, setSources, watcher }: PlaceStepProps) {
+export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, sources, setSources, watcher, setupSuggestions }: PlaceStepProps) {
   const daemon = useDaemonStatus();
+  const [includeReminders,setIncludeReminders]=useState(true);
   const [sharedOpen, setSharedOpen] = useState(false);
   const shared=useQuery({queryKey:sharedSkillKey(),queryFn:()=>fetchSharedSkills(),enabled:!watcher && sharedOpen,retry:false});
   const [startRequested, setStartRequested] = useState(false);
@@ -58,7 +61,7 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
     if (submitting.current || disabled) return;
     submitting.current = true;
     const { id, record } = buildAssistantRecord(answers);
-    create.mutate({ id, record: { ...record, observationSources: sources, ...(watcher ? { watcherFocus: watcher.focus.trim() } : {}) }, startDaemon, ...(watcher ? { watcher: true } : {}) }, { onError: () => { submitting.current = false; } });
+    create.mutate({ id, record: { ...record, observationSources: sources, ...(includeReminders&&setupSuggestions?.length?{setupSuggestions}:{}), ...(watcher ? { watcherFocus: watcher.focus.trim() } : {}) }, startDaemon, ...(watcher ? { watcher: true } : {}) }, { onError: () => { submitting.current = false; } });
   };
 
   const ownReference = answers.sharedSkills?.some(row=>row.name===answers.checkedSkill)??false;
@@ -113,6 +116,7 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
       </MenuSelect>
   </>;
   const schedule = <>
+      {!!setupSuggestions?.length&&<section className="org-form grid gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={includeReminders} onChange={event=>setIncludeReminders(event.target.checked)}/>Keep {setupSuggestions.length} setup reminders</label><ul>{setupSuggestions.map((item,index)=><li key={`${item.target}-${index}`}><strong>{suggestionLabels[item.target]}</strong> {item.text}</li>)}</ul><p className="org-meta">These appear on the assistant’s readiness page. Your explicit settings above determine its access and behavior.</p></section>}
       {watcher && <p className="org-muted">Leadwright checks for new observations about every 10 minutes and schedules a review every 15 minutes.</p>}
       <BudgetField answers={answers} set={set} />
       {stopped ? (

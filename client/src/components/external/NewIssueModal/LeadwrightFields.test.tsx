@@ -12,10 +12,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import { LeadwrightFieldsFragment, type LeadwrightFieldsProps } from "./LeadwrightFields";
+import { useOrgChart } from "../../../hooks/useOrgChart";
 import { useOrgChartPresence } from "../../../hooks/useOrgChartPresence";
 import { useDomainVocabulary } from "../../../hooks/useDomainVocabulary";
 
 vi.mock("../../../hooks/useOrgChartPresence");
+vi.mock("../../../hooks/useOrgChart");
 vi.mock("../../../hooks/useDomainVocabulary");
 // Plain function (not vi.fn): resetAllMocks below must not strip it. The chips input reads the task-list cache, which needs no provider here.
 vi.mock("../../../hooks/useTagSuggestions", () => ({ useTagSuggestions: () => [] }));
@@ -44,6 +46,7 @@ function baseProps(): LeadwrightFieldsProps {
 }
 
 beforeEach(() => {
+  vi.mocked(useOrgChart).mockReturnValue({data:undefined} as unknown as ReturnType<typeof useOrgChart>);
   mockedDomainVocabulary.mockReturnValue({
     data: { domains: [], unclaimedCounts: {} },
     isError: false,
@@ -83,4 +86,14 @@ describe("LeadwrightFieldsFragment — org-chart presence gate", () => {
     render(<LeadwrightFieldsFragment {...baseProps()} />);
     expect(screen.getByTestId("new-issue-lead-fields")).toBeInTheDocument();
   });
+  it("shows the assign-on-save explanation only for an eligible known assistant",()=>{
+    mockedPresence.mockReturnValue("present");
+    vi.mocked(useOrgChart).mockReturnValue({data:{leads:{editor:{name:"Editor"}}}} as unknown as ReturnType<typeof useOrgChart>);
+    const props={...baseProps(),leadDomain:"editor"};
+    const rendered=render(<LeadwrightFieldsFragment {...props} assignmentHint/>);
+    expect(screen.getByText(/Save to Backlog to assign this task to Editor/)).toBeVisible();
+    rendered.rerender(<LeadwrightFieldsFragment {...props} assignmentHint={false}/>);
+    expect(screen.queryByText(/Save to Backlog to assign this task/)).toBeNull();
+  });
+
 });

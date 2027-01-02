@@ -1,3 +1,5 @@
+import type { AssistantSchedules } from "../core/assistant-schedules.js";
+import type { SetupSuggestion } from "../core/setup-suggestions.js";
 import type { LearningFocus } from "../core/learning-focus.js";
 /*
  * types/org-assistant.ts — canonical shapes of the assistant page's three
@@ -44,6 +46,8 @@ export interface AssistantPageView {
   skill: string;
   watcherFocus?: string;
   learningFocus?: LearningFocus;
+  schedules?: AssistantSchedules;
+  setupSuggestions?: SetupSuggestion[];
   bundledObserver?: boolean;
   /** null: reports to the operator. */
   reportsTo: AssistantRefView | null;

@@ -168,7 +168,7 @@ describe("lazy routes bring their own stylesheets", () => {
   it("catches the original defect class: a page without the stylesheets of the classes it uses", () => {
     const { problems } = violations((file) => {
       const code = readDisk(file);
-      return rel(file) === "components/wizard/AssistantWizard/AssistantWizardPage.tsx" ? code.replace(/^import ".*intent-wizard.*$/gm, "") : code;
+      return ["components/wizard/AssistantWizard/AssistantWizardPage.tsx", "components/org/assistant/AssistantEditDialog.tsx"].includes(rel(file)) ? code.replace(/^import ".*intent-wizard.*$/gm, "") : code;
     });
     expect(problems.join("\n")).toContain("uses .wz without components/wizard/IntentWizard/intent-wizard.css");
   });

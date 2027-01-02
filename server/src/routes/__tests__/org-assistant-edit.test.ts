@@ -72,6 +72,25 @@ const saved = (id: string, rev: number, changed = true) => ({
 
 describe("POST /api/org/leads/:id/settings/:group — `leadwright state update --group --if-match`", () => {
   // @covers FR-01.71
+  it("requires the weekday capability without blocking the earlier date calendar", async () => {
+    const contract = contractReply();
+    const original = {...contract,stdout:{...contract.stdout,assistantSchedulesVersion:1}};
+    const current = {...contract,stdout:{...contract.stdout,assistantSchedulesVersion:1,assistantScheduleWeekdayVersion:1}};
+    const { runOperatorCli, calls } = scripted([original,original,saved("planner",4),current,saved("planner",4)]);
+    const route = app({ runOperatorCli });
+    const url = "/api/org/leads/planner/settings/schedules";
+    const base = {frequency:"monthly",timezone:"UTC",times:["09:00"]};
+    const body = (match:Record<string,number>) => ({rev:3,change:{schedules:{observation:[{...base,...match}],work:[]}}});
+    const denied = await route.request(url,post(body({weekday:1,occurrence:1})));
+    expect(denied.status).toBe(503);
+    expect(await denied.json()).toEqual({error:"schedules_update_required"});
+    expect(calls).toHaveLength(1);
+    expect((await route.request(url,post(body({day:1})))).status).toBe(200);
+    expect((await route.request(url,post(body({weekday:1,occurrence:1})))).status).toBe(200);
+    expect(calls).toHaveLength(5);
+  });
+
+  // @covers FR-01.71
   it("refuses unsupported focus changes before invoking an older runtime", async () => {
     const { runOperatorCli, calls } = scripted([contractReply(), contractReply()]);
     const route = app({ runOperatorCli });

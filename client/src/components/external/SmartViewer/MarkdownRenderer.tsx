@@ -93,36 +93,38 @@ export function MarkdownRenderer({
 
   return (
     <div className="relative flex h-full flex-col" data-testid="smart-viewer-markdown-wrap">
-      <div className="sv-actions absolute right-3 top-2 z-10 flex items-center gap-1.5">
-        {canEdit && (
-          <button
-            type="button"
-            onClick={() => (editorHost ? editorHost.open(projectId!, path!) : setEditorOpen(true))}
-            className={TOOLBAR_BTN}
-            style={btnStyle}
-            data-testid="smart-viewer-edit"
-            title="Edit this file in a rich-text editor"
-          >
-            <Pencil size={12} aria-hidden="true" />
-            Edit
-          </button>
-        )}
-        {onPopOut && (
-          <button
-            type="button"
-            onClick={onPopOut}
-            className={TOOLBAR_BTN}
-            style={btnStyle}
-            data-testid="smart-viewer-popout"
-            title="Expand to a larger view"
-          >
-            <ExternalLink size={12} aria-hidden="true" />
-            Pop out
-          </button>
-        )}
-      </div>
+      {(canEdit || onPopOut) && (
+        <div className="sv-actions absolute right-3 top-2 z-10 flex shrink-0 items-center gap-1.5 max-[599px]:static max-[599px]:justify-end max-[599px]:px-3 max-[599px]:py-2">
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => (editorHost ? editorHost.open(projectId!, path!) : setEditorOpen(true))}
+              className={TOOLBAR_BTN + " max-[599px]:min-h-11 max-[599px]:min-w-11"}
+              style={btnStyle}
+              data-testid="smart-viewer-edit"
+              title="Edit this file in a rich-text editor"
+            >
+              <Pencil size={12} aria-hidden="true" />
+              Edit
+            </button>
+          )}
+          {onPopOut && (
+            <button
+              type="button"
+              onClick={onPopOut}
+              className={TOOLBAR_BTN + " max-[599px]:min-h-11 max-[599px]:min-w-11"}
+              style={btnStyle}
+              data-testid="smart-viewer-popout"
+              title="Expand to a larger view"
+            >
+              <ExternalLink size={12} aria-hidden="true" />
+              Pop out
+            </button>
+          )}
+        </div>
+      )}
       <div
-        className="smart-viewer-markdown h-full overflow-auto p-5"
+        className="smart-viewer-markdown min-h-0 flex-1 overflow-auto p-5"
         style={{ background: "var(--color-surface, #ffffff)" }}
         data-testid="smart-viewer-markdown"
         role="region"

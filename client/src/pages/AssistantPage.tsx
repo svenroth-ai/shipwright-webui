@@ -33,6 +33,8 @@ import { DetailProvider } from "../components/common/detailSelection";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantWorkReviews } from "../components/org/assistant/AssistantWorkReviews";
 import { AssistantJobSummary, LearningAttention } from "../components/org/assistant/AssistantJobSummary";
+import { AssistantReadiness } from "../components/org/assistant/AssistantReadiness";
+import { ReviewWithAssistant } from "../components/org/assistant/ReviewWithAssistant";
 import { LearningFocus } from "../components/org/assistant/LearningFocus";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
 import { AssistantObservationStatus } from "../components/org/assistant/AssistantObservationStatus";
@@ -138,6 +140,9 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
       <button type="button" className="btn-outline studio-primary" onClick={()=>{void tasks.refetch();void assignments.refetch();void proposals.refetch();void learnings.refetch();}}>Try again</button>
     </> : tasks.isPending || assignments.isPending || proposals.isPending || learnings.isPending || waiting.isPending ? <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant overview</p><h2>Loading current activity…</h2></div>
+    </> : view.status === "active" && !!view.setupSuggestions?.length ? <>
+      <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Setup guidance</p><h2>Review saved setup guidance</h2><p>Check your current settings against the suggestions you kept.</p></div>
+      <button type="button" className="btn-primary studio-primary" onClick={()=>{const guidance=document.getElementById("assistant-setup-guidance");guidance?.scrollIntoView({block:"start"});guidance?.focus({preventScroll:true});}}>View guidance <ArrowRight size={17}/></button>
     </> : <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant</p><h2>{view.status === "active" ? "Ready for your next conversation" : "Assistant is inactive"}</h2><p>{view.status === "active" ? "Review its work or open a conversation." : "Review its status before starting a conversation."}</p></div>
       {view.status === "active" ? <Link to={"/chat?assistant="+encodeURIComponent(view.id)} className="btn-primary studio-primary">Open chat <ArrowRight size={17}/></Link> : <button type="button" className="btn-primary studio-primary" onClick={()=>setParams({tab:"settings",setting:"status"},{replace:true,state})}>Review status <ArrowRight size={17}/></button>}
@@ -161,6 +166,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
         <AssistantRecentChats id={view.id} active={view.status === "active"} />
         <AssistantJobSummary view={view} onDetails={()=>setParams({tab:"settings",setting:"skill"}, {replace:true,state})} />
       </div>
+      <AssistantReadiness view={view} visible={tab==="overview"}/>
       <footer className="studio-footer">
         <div id="assistant-doing-now-section" tabIndex={-1}><AssistantDoingNow id={view.id} compact studio onActivity={() => setActivity(true)} /></div>
       </footer>
@@ -170,6 +176,8 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
       <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} onActivity={() => setActivity(true)} />
     </div>
     <div hidden={tab !== "learning"} className="assistant-profile-section studio-panel studio-learning">
+      {view.status==="active" && pendingLearnings>0 && <button type="button" className="btn-outline" onClick={()=>{const next=new URLSearchParams(params);next.set("review","assistant");setParams(next,{replace:true,state});}}>Review with assistant</button>}
+      {tab==="learning" && params.get("review")==="assistant" && !proposals.isPending && !proposals.isError && <ReviewWithAssistant key={view.id} view={view} entries={pendingEntries} close={()=>{const next=new URLSearchParams(params);next.delete("review");setParams(next,{replace:true,state});}}/>}
       <OrgDecisionsProposedModal open={tab === "learning"} onOpenChange={()=>{}} learningOnly includeDecisions assistantId={view.id} inline hideEmpty={!learnings.isError && !!learnings.data?.lines.length} preferredKind={params.get("review")==="plugin"?"plugin":params.get("review")==="learning"?"learning":undefined} />
       <div className="studio-overview-grid">
         <Sheet title="Confirmed learnings" testId="assistant-confirmed-learning-summary" bare studio>
