@@ -57,6 +57,8 @@ it.each([{}, { base: "example" }, { source }, { base: "example", source }])(
         draft = { ...empty, ...selection, workspace, revision: 1 };
       }
       if (request.action === "import") {
+        options?.onStderrLine?.('LW_CREATOR {"type":"system","subtype":"status","status":"auditing"}');
+        options?.onStderrLine?.('LW_CREATOR {"type":"system","subtype":"status","status":"private data"}');
         await reviewGate;
         draft = { ...draft, revision: 2, ready: true, audit: "Reviewed", plan: { name: "new-skill", intent: "Review reports",
           capabilities: ["Compare"], scenarios: ["A review"], boundaries: [], instructions: "Read" },
@@ -144,14 +146,17 @@ it.each([{}, { base: "example" }, { source }, { base: "example", source }])(
     const callsBeforeReviewAttach = run.mock.calls.length;
     const reviewingOpen = await post(endpoint, {revision:1,...selection});
     expect(reviewingOpen.status).toBe(200);
-    expect(await reviewingOpen.json()).toMatchObject({id,draft:{reviewing:true}});
+    expect(await reviewingOpen.json()).toMatchObject({id,draft:{reviewing:true,preparePhase:"auditing"}});
     expect((await post(endpoint, {revision:0,...selection})).status).toBe(429);
-    expect(await (await post(endpoint + "/" + id + "/summary", {})).json()).toMatchObject({reviewing:true});
+    expect(await (await post(endpoint + "/" + id + "/summary", {})).json()).toMatchObject({reviewing:true,preparePhase:"auditing"});
+    expect(await (await post("/api/org/skill-creator", {action:"read"})).json()).toMatchObject({revision:1,reviewing:true,preparePhase:"auditing"});
     expect(run.mock.calls).toHaveLength(callsBeforeReviewAttach);
     finishReview();
     const imported = await importing;
     expect(imported.status).toBe(200);
-    expect(await (await post(endpoint + "/" + id + "/summary", {})).json()).toMatchObject({reviewing:false});
+    const finishedSummary = await (await post(endpoint + "/" + id + "/summary", {})).json();
+    expect(finishedSummary).toMatchObject({reviewing:false});
+    expect(finishedSummary.preparePhase).toBeUndefined();
     expect(await imported.json()).toMatchObject({ready:true,revision:2,research:{sources:[{url:"https://www.w3.org/WAI/WCAG22/#contrast-minimum"}]}});
     first.socket.terminate();
     const second = await connect();

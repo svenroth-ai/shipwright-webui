@@ -247,6 +247,7 @@ export interface RunLeadwrightOperatorCliOptions extends RunLeadwrightCliOptions
   requiredCreatorWorkspaceVersion?: number;
   requiredCreatorDraftsVersion?: number;
   requiredCreatorMaintenanceVersion?: number;
+  requiredCreatorPrepareVersion?: number;
   requiredWorkReviewsVersion?: number;
   requiredSharedSkillsVersion?: number;
   requiredOutputVersion?: number;
@@ -307,6 +308,7 @@ export async function runLeadwrightOperatorCli(
     [options.requiredAssistantChatVersion, contract.reply.assistantChatVersion],
     [options.requiredCreatorDraftsVersion, contract.reply.creatorDraftsVersion],
     [options.requiredCreatorMaintenanceVersion, contract.reply.creatorMaintenanceVersion],
+    [options.requiredCreatorPrepareVersion, contract.reply.creatorPrepareVersion],
   ]) {
     if (required !== undefined && actual !== required) {
       options.onClosed?.();

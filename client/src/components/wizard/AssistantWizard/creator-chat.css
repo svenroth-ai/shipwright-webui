@@ -66,6 +66,8 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
 .creator-overview-actions { flex-shrink: 0; padding: 16px 24px 18px; border-top: 1px solid var(--creator-rule); background: var(--creator-white); }
 .creator-overview-actions .ac-save { display: grid; gap: 8px; }
 .creator-overview-actions button { min-height: 44px; width: 100%; justify-content: center; }
+.creator-prepare-status { text-align: center; }
+.creator-prepare-status strong { font-size: 14px; color: var(--creator-text); }
 .creator-overview-actions p { font-size: 12px; color: var(--creator-muted); text-align: center; }
 
 .creator-overview-toggle { display: none; }

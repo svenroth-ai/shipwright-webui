@@ -450,7 +450,7 @@ chat for refining the skill's purpose, capabilities and examples.
 
 When you are satisfied, ask Claude to prepare the skill draft. Open **Skill overview**
 and choose **Prepare skill**. Leadwright validates the draft and the selected
-learning coverage and runs its prompt review. If the draft needs changes, continue
+learning coverage, tests its automatic checks and runs its prompt review. The overview shows the current preparation phase, including on a phone. You may leave and return to the same draft; if preparation was interrupted, check the saved draft before trying again. If the draft needs changes, continue
 the conversation, ask Claude to update it, and review again. A review is required
 before saving. If an automatic check in the draft cannot be validated, **Ask Claude to fix it** adds an editable repair request to the conversation. Send the request when ready and review the updated draft. Saving a separate skill and using it on an assistant remain
 explicit decisions. The original skill stays available.
@@ -540,10 +540,7 @@ target and appended citations, then approve separately. The document stays
 local. A private backup beside it allows a separately previewed restore, even
 after clearing chat. Changed versions require another review.
 
-Compare the original and proposed SKILL.md. Saving publishes a separate version
-with its intent and capabilities. The original is retained as the backup.
-**Use skill** explicitly switches this assistant for future
-sessions. Use **Its job > Previous skill version** even after clearing the conversation.
+Compare the original and proposed skill. For an existing assistant, **Save and use skill** explicitly publishes the reviewed version and switches that assistant for future sessions. The original is retained as the backup. If publication succeeds but activation fails, reopen the same draft, check its saved version, and confirm **Use skill** to retry activation. A new assistant still continues through its setup and skill check. Use **Its job > Previous skill version** even after clearing the conversation.
 Restore checks the original files and assistant revision. Markdown references,
 config.json and verified local step files carry forward. Unsupported dependencies
 block the change. Other
@@ -634,9 +631,9 @@ sources, budget and final creation controls remain in effect. Saving a
 setup does not create an assistant or authorize work.
 
 
-In Assistant Creator, choose an existing assistant to improve its skill or create a skill from its confirmed personal learnings. The same skill conversation is available from Chat and that assistant's page. Each new conversation has a separate saved draft, even for the same assistant; the selected skill and learning revisions remain bound to the conversation. Open earlier drafts by their listed links. Saving a prepared skill keeps the current skill in use until you explicitly confirm Use skill. If the audit cannot finish, return to the same draft and try Prepare skill again.
+In Assistant Creator, choose an existing assistant to improve its skill or create a skill from its confirmed personal learnings. The same skill conversation is available from Chat and that assistant's page. Each new conversation has a separate saved draft, even for the same assistant; the selected skill and learning revisions remain bound to the conversation. Open earlier drafts by their listed links. The current skill remains active until you explicitly confirm Save and use skill (or Use skill for a previously saved version). If the audit cannot finish, return to the same draft and try Prepare skill again.
 
-To review an assistant's current personal skill as a whole, open the skill overview and choose **Review whole skill**. Discuss the review in the existing Creator chat, where Claude explains the material findings, recommendation, open decisions and next action. Skill overview supplements that discussion with selection, sources and details. Saving the setup draft or a prepared skill does not activate an assistant. Select resolved recommendations, then send the prepared request in chat. Incomplete or outdated reviews cannot be used to prepare a skill. You can leave the review without changes. **Prepare skill**, saving and choosing **Use skill** remain separate steps. The previous version and its incorporated learning history remain available for rollback.
+To review an assistant's current personal skill as a whole, open the skill overview and choose **Review whole skill**. Discuss the review in the existing Creator chat, where Claude explains the material findings, recommendation, open decisions and next action. Skill overview supplements that discussion with selection, sources and details. Saving the setup draft or a prepared skill does not activate an assistant. Select resolved recommendations, then send the prepared request in chat. Incomplete or outdated reviews cannot be used to prepare a skill. You can leave the review without changes. **Prepare skill** reviews the draft; **Save and use skill** is a separate explicit decision for the existing assistant. The previous version and its incorporated learning history remain available for rollback.
 
 In Chat, Recent lists conversations. Switch to Assistants to expand an assistant's existing conversations and choose New conversation explicitly. The conversation title and assistant name link to that assistant's profile. A profile chat entry reopens the only conversation when there is one, or lets you choose.
 

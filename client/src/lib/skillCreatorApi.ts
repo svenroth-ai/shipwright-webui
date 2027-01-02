@@ -18,9 +18,12 @@ export type MaintenanceReview = {reviewed:string[];findings:MaintenanceFinding[]
 export type MaintenanceState = {sources:MaintenanceSource[];incomplete:boolean;stale?:true;digest:string;choice?:{token:string;revision:number;review:MaintenanceReview;selected:string[]}};
 export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[]; setup?: AssistantCreatorSetup; maintenance?: MaintenanceReview };
 export interface AssistantCreatorSetup {title?:string;name?:string;id?:string;purpose?:string;context?:string;permissions?:string;observation?:string;outputName?:string;approver?:string;reportsTo?:string;skill?:string;stage?:"watches"|"proposes"|"acts";mode?:"assistant"|"watcher"|"skill"|"improve"|"learnings";contextId?:string;contextRevision?:number;wizard?:Record<string,unknown> }
+export type PreparePhase = "validating" | "testing" | "auditing" | "verifying";
 export type SkillDraft = {
+  creatorPrepareVersion?: 1;
   workspace?: { id: string; directory: string; draft: "draft.json" };
   reviewing?: boolean;
+  preparePhase?: PreparePhase;
   maintenance?: MaintenanceState;
   maintenanceArtifact?: {token:string;changes:string[];remaps:{finding:string;lines:number[];capability:number;scenario:number;treatment:string}[]};
   summary?: CreatorSummary; pendingAction?: CreatorPendingAction; librarySkill?: CreatorLibrarySkill;
@@ -36,7 +39,7 @@ export type SkillDraft = {
 };
 type DraftAction = { action: "read" } | { action: "discard" | "save"; revision: number } |
   { action: "turn"; revision: number; message: string; researchTopic?: string; reference?: string; base?: string; source?: CreatorLearningSource } |
-  { action: "activate" | "restore"; revision: number; assistantRevision: number } |
+  { action: "activate" | "restore" | "saveAndActivate"; revision: number; assistantRevision: number } |
   { action: "import"; revision: number; workspaceId: string } |
   { action: "maintenance-select"; revision:number; workspaceId:string; review:MaintenanceReview; selected:string[] } |
   { action: "attach"; revision: number; workspaceId: string; reference: string } |
@@ -111,12 +114,13 @@ export async function creatorLibrary(): Promise<{ skills: CreatorLibrarySkill[] 
   return response.json();
 }
 
-export async function creatorWorkspaceSummary(id: string): Promise<{ summary: CreatorSummary | null; revision?: number; reviewing?: boolean }> {
+export async function creatorWorkspaceSummary(id: string): Promise<{ summary: CreatorSummary | null; revision?: number; reviewing?: boolean; preparePhase?: PreparePhase }> {
   const response = await fetch(ORG_API + "/skill-creator/chat/" + encodeURIComponent(id) + "/summary", { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: "{}" });
   if (!response.ok) throw await decodeApiError(response);
   const value = await response.json();
   if (!value || typeof value !== "object" || !Number.isSafeInteger(value.revision) ||
       (value.reviewing !== undefined && typeof value.reviewing !== "boolean") ||
+      (value.preparePhase !== undefined && !["validating", "testing", "auditing", "verifying"].includes(value.preparePhase)) ||
       (value.summary !== null && (!value.summary || typeof value.summary.intent !== "string" ||
       !Array.isArray(value.summary.capabilities) || !Array.isArray(value.summary.openQuestions)))) throw new Error("Skill overview unavailable");
   return value;
