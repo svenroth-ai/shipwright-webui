@@ -575,6 +575,43 @@
               },
               "maxItems": 32
             },
+            "learningFocus": {
+              "type": "object",
+              "properties": {
+                "objective": {
+                  "type": "string",
+                  "maxLength": 1500,
+                  "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$",
+                  "minLength": 1,
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                },
+                "include": {
+                  "type": "string",
+                  "maxLength": 1500,
+                  "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$",
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                },
+                "exclude": {
+                  "type": "string",
+                  "maxLength": 1500,
+                  "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$",
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                },
+                "generalization": {
+                  "type": "string",
+                  "maxLength": 1500,
+                  "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$",
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                }
+              },
+              "required": [
+                "objective",
+                "include",
+                "exclude",
+                "generalization"
+              ],
+              "additionalProperties": false
+            },
             "observationSources": {
               "type": "object",
               "properties": {
@@ -1574,6 +1611,43 @@
                 "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
               },
               "maxItems": 32
+            },
+            "learningFocus": {
+              "type": "object",
+              "properties": {
+                "objective": {
+                  "type": "string",
+                  "maxLength": 1500,
+                  "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$",
+                  "minLength": 1,
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                },
+                "include": {
+                  "type": "string",
+                  "maxLength": 1500,
+                  "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$",
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                },
+                "exclude": {
+                  "type": "string",
+                  "maxLength": 1500,
+                  "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$",
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                },
+                "generalization": {
+                  "type": "string",
+                  "maxLength": 1500,
+                  "pattern": "^(?:[^\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cc}]|[\\n\\r\\t])*$",
+                  "$comment": "Additional runtime invariant(s) enforced by the zod schema (lib/leadwright-state-schema.ts, or a schema it imports) via superRefine/refine are NOT enforced by this generated mirror."
+                }
+              },
+              "required": [
+                "objective",
+                "include",
+                "exclude",
+                "generalization"
+              ],
+              "additionalProperties": false
             },
             "observationSources": {
               "type": "object",
