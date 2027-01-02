@@ -156,6 +156,7 @@ export function DecisionEntryRow({
   return (
     <li
       hidden={hidden}
+      tabIndex={profileReview?-1:undefined}
       className="rounded-[8px] border border-[var(--color-border,#e0dbd4)] p-4 sm:p-5 text-[12px]"
       data-testid={`org-decisions-proposed-entry-${rowKey}`}
       aria-label={`Proposal from ${entry.leadId} at ${entry.timestamp}`}

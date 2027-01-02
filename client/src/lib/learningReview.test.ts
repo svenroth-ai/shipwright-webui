@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseProposedDecisions } from "./orgDecisionsApi";
-import { parseReviewSummary, reviewEditedLine, reviewItems, reviewPrompt, reviewTopicGroups } from "./learningReview";
+import { parseReviewSummary, reviewEditedLine, reviewItems, reviewPrompt, reviewReplyDisplay, reviewTopicGroups } from "./learningReview";
 
 const stamp="2026-12-15T10:00:00.000Z";
 const fence="⟦SHIPWRIGHT-FENCE:11111111111111111111111111111111⟧";
@@ -42,4 +42,23 @@ it("groups genuinely labelled recommendations without changing the 31 exact IDs 
   const legacy=rows.map(({topic:_topic,...row})=>row);
   const ungrouped=parseReviewSummary(reply({recommendations:legacy}),many)!;
   expect(reviewTopicGroups(ungrouped)).toEqual([{rows:ungrouped}]);
+});
+
+it("keeps valid recommendation metadata out of the display while preserving invalid text",()=>{
+  const complete=reply({recommendations:[{id:"L1",action:"accept",reason:"Fits current role"}]});
+  expect(reviewReplyDisplay(complete,true,items)).toBe("Review complete.");
+  expect(reviewReplyDisplay(complete.slice(0,-3),false,items)).toBe("Review complete.");
+  const invalid=reply({recommendations:[]});
+  expect(reviewReplyDisplay(invalid,true,items)).toContain("recommendations are incomplete");
+  expect(reviewReplyDisplay(invalid,true,items)).not.toContain("```json");
+  expect(reviewPrompt(items)).toContain("In your first reply");
+});
+
+it("keeps a literal Other proposals topic distinct from the residual group",()=>{
+  const rows=[{id:"L1",action:"accept" as const,reason:"Useful",topic:"Other proposals"},{id:"L2",action:"accept" as const,reason:"Related",topic:"Other proposals"},{id:"L3",action:"dismiss" as const,reason:"Unrelated"}];
+  const groups=reviewTopicGroups(rows);
+  expect(groups).toHaveLength(2);
+  expect(groups[0].residual).toBeUndefined();
+  expect(groups[1].residual).toBe(true);
+  expect(groups.map(group=>group.rows.map(row=>row.id))).toEqual([["L1","L2"],["L3"]]);
 });
