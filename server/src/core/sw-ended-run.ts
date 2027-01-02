@@ -9,8 +9,8 @@ import path from "node:path";
 
 import { swApprovalWait } from "./sw-approval.js";
 import type { SwChangeDetail } from "./sw-change-reader.js";
-import { swLastRunFailure, swNewestRun, swReportedLine, swRunOutcome, swRunTail } from "./sw-last-run.js";
-import { words } from "./sw-mission-steps.js";
+import { swLastRunFailure, swNewestRun, swRunOutcome, swRunTail, swUnrunStep } from "./sw-last-run.js";
+import { swCouldNotRun, words } from "./sw-mission-steps.js";
 import { SW_RUN_EXIT } from "./sw-runner.js";
 
 /** `sw loop` hands back with this code: a review it cannot run itself is pending. */
@@ -55,8 +55,7 @@ function exitCode(folder: string): number | null | undefined {
 function couldNotRun(folder: string, nextStep: string): boolean {
   if (exitCode(folder) !== REVIEW_PENDING_EXIT) return false;
   try {
-    const reports = swRunTail(folder).split("\n").flatMap((line) => swReportedLine(line) ?? []);
-    return reports.at(-1)?.step === nextStep && reports.at(-2)?.step === nextStep;
+    return swUnrunStep(swRunTail(folder)) === nextStep;
   } catch {
     return false; // no log
   }
@@ -77,5 +76,5 @@ export function swEndedRun(runs: string, change: SwChangeDetail): SwEndedRun | n
   }
   const ended = swNewestRunEndedAt(runs);
   if (ended === null || moved.some((time) => Date.parse(time ?? "") > ended + SLACK_MS)) return null;
-  return couldNotRun(folder, change.next_step!) ? { said: `${step.charAt(0).toUpperCase()}${step.slice(1)} could not run.`, run } : null;
+  return couldNotRun(folder, change.next_step!) ? { said: swCouldNotRun(change.next_step!), run } : null;
 }

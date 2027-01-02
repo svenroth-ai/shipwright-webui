@@ -37,7 +37,7 @@ describe("the chat frame of a 2.0 change", () => {
       { lines: [report("plan", "Write the plan"), "client noise", "{not json", report("implement", "Build it"), report("implement", "Build it"), report("implement", "Build it"), report("test", "Run them"), report("Delivered", "Merged")], code: 0 },
       { lines: [report("wait", "Checks"), report("wait", "Checks"), report("Delivered", "Merged")], code: 0 },
     ]);
-    expect(texts(dir)).toEqual(["Plan: Write the plan", "Implement: Build it", "Test: Run them", "Delivered: Merged", "Wait: Checks", "Delivered: Merged"]);
+    expect(texts(dir)).toEqual(["Plan: Write the plan", "Implement: Build it", "Test: Run them", "Delivered", "Wait: Checks", "Delivered"]);
   });
 
   it("gives a stop its own line and leaves the finished step before it as announced", () => {
@@ -96,7 +96,7 @@ describe("the chat frame of a 2.0 change", () => {
       { lines: [report("review-plan", "Review it"), report("review-plan", "Reviewer unavailable: none")], code: 3 },
     ]);
     expect(texts(dir, change({ mode: "guided" }))).toEqual([
-      "Plan: verified", "Implement: failed: red", "Test: passed", "Deliver: auto-merge requested", "Review-plan: Reviewer unavailable: none",
+      "Plan: verified", "Implement: failed: red", "Test: passed", "Deliver: auto-merge requested", 'The step "Review plan" could not run.',
     ]);
   });
 
@@ -149,7 +149,7 @@ describe("waiting messages and restarts", () => {
 
   it("shows nothing of a restart the run went on after", () => {
     const dir = runs("restarted", [{ lines: [report("plan", "Write the plan"), restarted, report("Delivered", "Merged")], code: 0 }]);
-    expect(texts(dir)).toEqual(["Plan: Write the plan", "Delivered: Merged"]);
+    expect(texts(dir)).toEqual(["Plan: Write the plan", "Delivered"]);
   });
 
   it("shows the sentence as an ordinary stop when no further restart is made", () => {

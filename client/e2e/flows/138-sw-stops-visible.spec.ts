@@ -77,6 +77,7 @@ test.describe("Stopped Shipwright 2.0 changes", () => {
   });
 
   test.afterEach(async ({ request }) => {
+    await request.put("/api/settings", { data: { taskView: "terminal" } });
     if (projectId) await request.delete(`/api/projects/${projectId}`);
     projectId = "";
     await cleanupCwd(repo);
@@ -119,6 +120,13 @@ test.describe("Stopped Shipwright 2.0 changes", () => {
       await page.goto(`/tasks/sw:${projectId}:held`);
       await expect(page.getByTestId("cta-sw-resume")).toBeVisible({ timeout: 30_000 });
       await page.screenshot({ path: info.outputPath(`header-${name}.png`) });
+
+      // The chat of the change says the review that could not run in the same words, not in the core's.
+      await request.put("/api/settings", { data: { taskView: "chat" } });
+      await page.goto(`/tasks/sw:${projectId}:no-reviewer`);
+      await expect(page.getByTestId("chat-feed-notice").filter({ hasText: SAID })).toBeVisible({ timeout: 30_000 });
+      await noCommand();
+      await page.screenshot({ path: info.outputPath(`chat-${name}.png`) });
     });
   }
 });

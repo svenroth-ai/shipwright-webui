@@ -8,6 +8,7 @@ import { closeSync, fstatSync, openSync, readdirSync, readFileSync, readSync, st
 import path from "node:path";
 
 import type { SwChangeDetail } from "./sw-change-reader.js";
+import { swCouldNotRun, swStepSaid } from "./sw-mission-steps.js";
 import { ORDERLY_EXITS, SW_RUN_EXIT, SW_RUN_LOG } from "./sw-runner.js";
 
 const TAIL_BYTES = 8 * 1024;
@@ -38,6 +39,23 @@ export function swReportedLine(line: string): { step: string; reason: string } |
   } catch {
     return null;
   }
+}
+
+/**
+ * The step a run could not run: a review announces its step and reports under it again only when it did not run
+ * (`sw loop`, tools/sw_reviewer.py). Null for every other end.
+ */
+export function swUnrunStep(log: string): string | null {
+  const [before, last] = log.split("\n").flatMap((line) => swReportedLine(line) ?? []).slice(-2);
+  return last && before?.step === last.step && last.step.startsWith("review-") ? last.step : null;
+}
+
+/** What to say for the end of a log: the WebUI's sentence where the step tells it, else the reason `sw` reported. */
+function reportedEnd(folder: string, log: string): string | null {
+  const unrun = swUnrunStep(swRunTail(folder));
+  if (unrun) return swCouldNotRun(unrun);
+  const last = swReportedLine(log.trim().split("\n").pop() ?? "");
+  return last && (swStepSaid(last.step) ?? last.reason);
 }
 
 /** The log of a run; the runner empties it at 256 KB, so it is read whole. */
@@ -82,7 +100,7 @@ export function swRunOutcome(folder: string, fromLog?: (log: string) => string):
   let reason = swCleanText(ended.error ?? "");
   try {
     const log = tail(path.join(folder, SW_RUN_LOG));
-    reason ||= swReportedReason(log) ?? swCleanText(fromLog?.(log) ?? "");
+    reason ||= reportedEnd(folder, log) ?? swCleanText(fromLog?.(log) ?? "");
   } catch {
     // no log: the exit code says it
   }

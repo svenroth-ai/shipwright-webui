@@ -21,12 +21,10 @@ import { swKnownChange } from "../../core/sw-known.js";
 import { swLateChangeNote } from "../../core/sw-late-failures.js";
 import { swCurrentTask } from "../../core/sw-current-task.js";
 import { swNewestRunEndedAt } from "../../core/sw-ended-run.js";
-import { swOfferedActions } from "../../core/sw-continue.js";
 import type { SwDocuments } from "../../core/sw-documents.js";
 import { swStandingRunFailure, swNewestRun, swRunFolder } from "../../core/sw-last-run.js";
 import { buildSwMissionContext, SW_SPEC_DOCUMENT_ID } from "../../core/sw-mission.js";
 import { createSwSpecReader, type SwSpecReader } from "../../core/sw-spec-reader.js";
-import { swRunAgain } from "../../core/sw-start.js";
 import type { SwStartRun } from "../../core/sw-runner.js";
 import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
 import { swWarmWorktreeCapabilities } from "../../core/sw-capabilities.js";
@@ -210,10 +208,7 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       // What failed after an early answer says it itself; else why the last run ended.
       const late = quiet ? null : swLateChangeNote(runs, change);
       const failed = quiet || late ? null : swStandingRunFailure(runs, change);
-      // While it stands on a stop a new loop would only stop again.
-      // Where the page offers Resume, that button is the way on; no terminal command is named beside it.
-      const byHand = failed && change && change.next_step !== "stop" && !swOfferedActions(change).swResume;
-      const lastRun = late ?? (byHand ? `${failed}\n${swRunAgain(changeId)}` : failed);
+      const lastRun = late ?? failed;
       const stopping = change ? stops.read(project.path ?? "", change, swNewestRun(runs)) : null;
       const context = buildSwMissionContext(changeId, snapshot, { available: Boolean(text?.body), error: text?.error }, stopping ?? lastRun);
       if (text === null) context.record.pending = true;

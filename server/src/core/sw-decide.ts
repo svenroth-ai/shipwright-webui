@@ -141,7 +141,7 @@ export function createSwRunCommands(spawn: CliChildSpawnFn = defaultCliChildSpaw
         // No command to type: it would resume over whatever stands now.
         if (refused) throw new SwResumeFailed(`The decision is recorded, but the change was not resumed. ${swStopRefusal(reason)}`);
         throw new SwResumeFailed(
-          `The decision is recorded, but resuming the change failed: ${reason}\nResume it with: python -m sw resume ${changeId}`,
+          `The decision is recorded, but resuming the change failed: ${reason}`,
         );
       }
     }

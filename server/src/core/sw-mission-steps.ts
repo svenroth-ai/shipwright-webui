@@ -12,6 +12,15 @@ export const words = (v: string): string => {
   return plain.charAt(0).toUpperCase() + plain.slice(1);
 };
 
+/*
+ * Some sentences of `sw` are instructions for a terminal, which the operator of this page does not have. Where the
+ * step (never the wording) tells what happened, the WebUI says it itself; the core's sentence is then not shown.
+ */
+export const swCouldNotRun = (step: string): string => `The step "${words(step)}" could not run.`;
+/** What the WebUI says instead of the reason `sw` gives for this step; null: that reason is shown. */
+export const swStepSaid = (step: unknown): string | null =>
+  step === "sync" ? `The step "${words(step)}" brings the branch up to date with main.` : null;
+
 const STAGES: Record<string, SwStage> = {
   start: "Analyze",
   plan: "Spec",
@@ -65,7 +74,8 @@ function stepCard(step: SwStep): SwFeedCard {
         : name === "implement" || name === "fix"
           ? "implement"
           : "note";
-  const why = [text(step.reason), ...findingTexts(step.finding), ...findingTexts(step.findings), text(step.model)].filter((v) => v && !isDigest(v));
+  const reason = text(step.reason);
+  const why = [reason && (swStepSaid(name) ?? reason), ...findingTexts(step.finding), ...findingTexts(step.findings), text(step.model)].filter((v) => v && !isDigest(v));
   // A red first test is the expected result, so it carries no pass or fail mark.
   const status =
     kind === "test" && name === "test" ? (word === "verified" ? "ok" : word === "failed" ? "err" : undefined) : undefined;

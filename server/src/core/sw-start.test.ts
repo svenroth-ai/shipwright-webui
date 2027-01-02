@@ -62,10 +62,10 @@ describe("a start that was cut off or left no working copy", () => {
   });
 
   // @covers FR-01.01
-  it("says how to run the change when its run failed or its working copy is missing", async () => {
+  it("says why the run failed or its working copy is missing and names no terminal command", async () => {
     const startRun = vi.fn(async () => ({ error: null }));
     const none: CliChildSpawnFn = async () => ({ code: 0, stdout: "", stderr: "" });
-    await expect(startSwChange("/p", "/d", "a", request, { spawn: none, startRun })).rejects.toThrow("python -m sw loop a");
+    await expect(startSwChange("/p", "/d", "a", request, { spawn: none, startRun })).rejects.toThrow(/its run stopped at once: Its working copy was not found\.$/);
     expect(startRun).not.toHaveBeenCalled();
   });
 });

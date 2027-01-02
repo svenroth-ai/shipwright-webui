@@ -1,0 +1,1 @@
+- A Shipwright 2.0 change no longer asks you to type a command in a terminal: a review that could not run, the sync step and a delivery are said in plain words on the board card, in the chat, the feed and the Inbox, and failed runs and answers no longer add a command line.

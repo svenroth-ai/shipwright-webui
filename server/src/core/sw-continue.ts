@@ -11,7 +11,7 @@ import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
 import { swStopResume } from "./sw-inbox.js";
 import { runSw } from "./sw-status-reader.js";
 import { swStopRefusal } from "./sw-stop-id.js";
-import { runSwLoop, swRunAgain, SwRunFailed, type SwStartDeps } from "./sw-start.js";
+import { runSwLoop, SwRunFailed, type SwStartDeps } from "./sw-start.js";
 
 /** The change was not continued and nothing was written, with the reason to show. */
 export class SwNotContinued extends Error {}
@@ -46,7 +46,7 @@ export function swWhyNotResumable(change: SwChangeDetail): string | null {
   if (approval) return approval;
   // null or absent: liveness is unknown, and it is not guessed.
   if (change.run_active !== false) {
-    return `Shipwright 2.0 cannot tell here whether a run is working on this change. ${swRunAgain(change.id)}`;
+    return "Shipwright 2.0 cannot tell here whether a run is working on this change.";
   }
   if (change.confirmation?.question && !change.confirmation.answer) return IN_INBOX;
   // `clarify` is a step of the loop: until its turn ran nothing is asked, so it is run like any other.
@@ -114,6 +114,6 @@ export async function continueSwChange(
   const { error } = await runSwLoop(worktree, runFolder, change.id, change, deps);
   if (error) {
     const done = stopped ? "The change was resumed, but" : "The change was not continued:";
-    throw new SwRunFailed(`${done} its run stopped at once: ${error}\n${swRunAgain(change.id)}`);
+    throw new SwRunFailed(`${done} its run stopped at once: ${error}`);
   }
 }
