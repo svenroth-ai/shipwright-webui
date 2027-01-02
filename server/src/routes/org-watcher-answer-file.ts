@@ -1,5 +1,5 @@
 /*
- * routes/org-watcher-answer-file.ts — the full text of a watcher's proposed answer, for the Inbox (wake-session WU 5,
+ * routes/org-watcher-answer-file.ts â€” the full text of a watcher's proposed answer, for the Inbox (wake-session WU 5,
  * FR-01.79: "a watcher answer longer than the preview shows its full text, its length and its hash before Approve").
  *
  * The item in leadwright.json holds only a preview (600 characters, in its reason) plus `answerLength` and
@@ -11,9 +11,9 @@
  * folder, and builds the path only from an assistant id and an item id that match Leadwright's own key patterns, so no
  * other file can be reached.
  */
-import { assistantPath } from "../core/leadwright-home-paths.js";
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { assistantPath } from "../core/leadwright-home-paths.js";
 
 const ASSISTANT_RE = /^(?!you$)[a-z0-9][a-z0-9-]*$/;
 const ITEM_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
