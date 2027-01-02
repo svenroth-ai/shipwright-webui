@@ -1,3 +1,4 @@
+import "../../pages/assistant-chat.css";
 import { useState, type ChangeEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { EditDialogFrame, SaveButtons } from "./assistant/AssistantEditDialog";

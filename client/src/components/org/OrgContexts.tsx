@@ -52,7 +52,7 @@ export function AssistantContextAssignments({assistantId}: {assistantId:string})
     {contexts.data.contexts.map(context=>{
       const assigned=context.assistantIds.includes(assistantId);
       const canRemove=supported||context.assistantIds.length>1;
-      return <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dedbd6] py-3" key={context.contextId}><span className="grid min-w-0 gap-1"><strong>{context.name}</strong><small className="org-meta">{assigned?"Assigned":"Available"}</small></span>
+      return <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] py-3" key={context.contextId}><span className="grid min-w-0 gap-1"><strong>{context.name}</strong><small className="org-meta">{assigned?"Assigned":"Available"}</small></span>
         <button type="button" className="btn-outline btn-row-level" disabled={change.isPending||(assigned&&!canRemove)} aria-label={`${assigned?"Remove":"Assign"} ${context.name}`} onClick={()=>change.mutate({context,assigned:!assigned})}>{assigned?"Remove":"Assign"}</button></div>;
     })}
     {change.isError&&<p role="alert">{change.error instanceof ApiError&&change.error.status===412?"The context changed elsewhere. Check the current assignment and try again.":"Could not change this context assignment."} <button type="button" className="btn-outline" onClick={()=>void contexts.refetch()}>Check again</button></p>}
