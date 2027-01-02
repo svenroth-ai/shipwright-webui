@@ -46,6 +46,13 @@ describe("a step whose connection breaks", () => {
   });
 
   // @covers FR-01.86
+  it("writes no model line and names nothing in the outcome for a name that is empty or no string", async () => {
+    const { printed } = await lost([started, { type: "model", models: ["sonnet", "", "  ", 5, null, "opus"], line: true }]);
+    expect(printed.slice(0, -1)).toEqual([started, { type: "model", model: "opus" }]);
+    expect(printed.at(-1)).toMatchObject({ type: "outcome", models: ["sonnet", "opus"] });
+  });
+
+  // @covers FR-01.86
   it("names none where no second model was told", async () => {
     const { printed } = await lost([started]);
     expect(printed.at(-1)).toMatchObject({ ok: false });

@@ -1,0 +1,1 @@
+- Shipwright 2.0: a step whose client switches the model in its first seconds, before the core of the working copy has answered again, goes on where that core was already known to record each model at once. A model name that is empty or no text is never passed to the core (FR-01.86).

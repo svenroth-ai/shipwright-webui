@@ -42,6 +42,8 @@ export interface TurnOptions {
   addDirs?: string[]; // outside the working copy, readable by the step (the chat's pictures)
   /** What the core that reads the step's lines takes of the models that ran; absent: nothing. */
   modelCapabilities?: Promise<ModelCapabilities>;
+  /** What is known of it before that answer; absent or null: nothing, and the step waits for it. */
+  knownModelCapabilities?: ModelCapabilities | null;
   /** A further model has run: every model so far; `line`: the core takes it at once (turn-model-watch.ts). */
   onModels?(models: string[], line: boolean): void;
   /** The chat engine's session of the change (chat-manager-step.ts). */
@@ -78,7 +80,7 @@ export function runTurn(request: TurnRequest, options: TurnOptions = {}): TurnHa
   /** Inputs the client started on that no result has followed yet. */
   let unanswered = 0;
   let mayStillRun = false;
-  const otherModel = modelWatch(options.modelCapabilities ? null : undefined, options.onModels);
+  const otherModel = modelWatch(options.modelCapabilities ? options.knownModelCapabilities ?? null : undefined, options.onModels);
   void options.modelCapabilities?.then((core) => otherModel.answer(core), () => otherModel.answer(NO_MODEL_CAPABILITIES));
   const results: Record<string, unknown>[] = [];
   const declined: string[] = [];

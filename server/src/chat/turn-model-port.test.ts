@@ -20,7 +20,7 @@ const CHAT = "sw:proj:c1";
 let server: ServerType | undefined;
 afterEach(() => { server?.close(); });
 
-async function port(defaultModel?: string, takes?: ModelCapabilities | Promise<ModelCapabilities>) {
+async function port(defaultModel?: string, takes?: ModelCapabilities | Promise<ModelCapabilities>, known?: ModelCapabilities | null) {
   const h = harness();
   h.state.cli = { ok: true, file: path.resolve("claude"), prefix: [], version: null };
   const settings = { model: defaultModel };
@@ -28,7 +28,7 @@ async function port(defaultModel?: string, takes?: ModelCapabilities | Promise<M
   const manager = new ChatManager(h.deps);
   const grants = new SwTurnGrants();
   const modelCapabilities = takes === undefined ? undefined : async () => takes;
-  const app = createSwTurnRoutes({ grants, manager, options: { env: { PATH: "x" } }, ...(modelCapabilities ? { modelCapabilities } : {}) });
+  const app = createSwTurnRoutes({ grants, manager, options: { env: { PATH: "x" } }, ...(modelCapabilities ? { modelCapabilities } : {}), ...(known !== undefined ? { knownModelCapabilities: () => known } : {}) });
   const url = await new Promise<string>((resolve) => {
     server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(loopbackUrl("127.0.0.1", info.port)));
   });
@@ -116,7 +116,7 @@ describe("a step that runs another model than it reported", () => {
   });
 });
 
-/* The lines the runner program prints are what a core reads; no core takes `model` lines yet. */
+/* The lines the runner program prints are what a core reads. */
 describe("a step of a core that takes every model at once and in the outcome", () => {
   const BOTH = { outcomeModels: true, modelLines: true };
   const OUTCOME_ONLY = { outcomeModels: true, modelLines: false };
@@ -138,6 +138,7 @@ describe("a step of a core that takes every model at once and in the outcome", (
   it.each([
     ["takes models only in the outcome", OUTCOME_ONLY, ["sonnet", "opus"]],
     ["takes none", { outcomeModels: false, modelLines: false }, undefined],
+    ["takes model lines and no list in the outcome", { outcomeModels: false, modelLines: true }, undefined],
     ["has not answered yet", new Promise<ModelCapabilities>(() => undefined), ["sonnet", "opus"]],
   ])("stops at a second model and writes no model line where the core %s", async (_what, takes, named) => {
     const p = await port(undefined, takes);
@@ -146,6 +147,53 @@ describe("a step of a core that takes every model at once and in the outcome", (
     expect(lines.at(-1)).toMatchObject(failed("opus"));
     expect(lines.at(-1)!.models).toEqual(named);
   });
+
+  const unread = () => new Promise<ModelCapabilities>(() => undefined);
+
+  // @covers FR-01.86
+  it("goes on with a second model that comes before this step's read has ended, where the copy is known to take it", async () => {
+    const p = await port(undefined, unread(), BOTH);
+    const { lines } = await step(p, "claude-sonnet-5-5", p.request, { more: [answer("claude-opus-5-5"), answer("claude-opus-5-5")] });
+    expect(lines.map((line) => line.type)).toEqual(["started", "model", "output", "output", "outcome"]);
+    expect(lines.at(-1)).toMatchObject({ ok: true, models: ["sonnet", "opus"] });
+  });
+
+  // @covers FR-01.86
+  it("has written the model line when the step is killed before its outcome", async () => {
+    const p = await port(undefined, unread(), BOTH);
+    const runner = spawnProcess(process.execPath, [RUNNER], { env: { ...process.env, ...p.env }, stdio: ["pipe", "pipe", "pipe"], timeout: 30_000 });
+    const lines: Record<string, unknown>[] = [];
+    createInterface({ input: runner.stdout }).on("line", (l) => lines.push(JSON.parse(l) as Record<string, unknown>));
+    const closed = new Promise((resolve) => runner.on("close", resolve));
+    try {
+      runner.stdin.write(`${JSON.stringify(p.request)}\n`);
+      const client = await until(() => p.h.children[0]);
+      const { argv } = p.h.calls[0]!;
+      const session = argv[argv.indexOf("--session-id") + 1];
+      client.line({ type: "system", subtype: "init", model: "claude-sonnet-5-5", permissionMode: "dontAsk", session_id: session });
+      client.line({ ...answer("claude-opus-5-5"), session_id: session });
+      await until(() => lines.some((line) => line.type === "output"));
+      runner.kill();
+      await closed;
+      expect(lines.map((line) => line.type)).toEqual(["started", "model", "output"]);
+      expect(lines[1]).toEqual({ type: "model", model: "opus" });
+    } finally {
+      runner.kill();
+      const client = p.h.children[0];
+      client?.stdout.end();
+      client?.emitExit(1);
+    }
+  });
+
+  // @covers FR-01.86
+  it.each([["an empty name", ""], ["a blank name", "  "], ["a number", 5], ["no name", undefined]])(
+    "writes no model line for an assistant line with %s and goes on", async (_what, model) => {
+      const p = await port(undefined, BOTH);
+      const nameless = { type: "assistant", message: { model, content: [{ type: "text", text: "ok" }] } };
+      const { lines } = await step(p, "claude-sonnet-5-5", p.request, { more: [nameless] });
+      expect(lines.filter((line) => line.type === "model")).toEqual([]);
+      expect(lines.at(-1)).toMatchObject({ ok: true, models: ["sonnet"] });
+    });
 });
 
 describe("the model of a 2.0 step", () => {

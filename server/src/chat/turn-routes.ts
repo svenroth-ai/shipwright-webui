@@ -34,6 +34,8 @@ export interface TurnRouteDeps {
   options?: TurnOptions;
   /** What the core in this grant's working copy takes of a step's models (core/sw-capabilities.ts). */
   modelCapabilities?(grant: SwTurnGrant): Promise<ModelCapabilities>;
+  /** What is known of it without waiting; null: nothing yet. */
+  knownModelCapabilities?(grant: SwTurnGrant): ModelCapabilities | null;
   /** Starts reading whether that core takes a step ended at once (core/sw-stop-now.ts); the answer never waits. */
   canStopNow?(grant: SwTurnGrant): () => boolean;
   turns?: SwRunningTurns;
@@ -73,6 +75,8 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
     request.env = { ...request.env, SW_AUTHOR_CHANGE: grant.changeId };
     // The model is the chat's, as everywhere in the WebUI; none: the client's own default. The core's is not used.
     request.model = await deps.manager.stepModelOf(grant.taskId);
+    // Taken before the read starts, so that it is what was known when the step began.
+    const knownModelCapabilities = deps.knownModelCapabilities?.(grant) ?? null;
     const modelCapabilities = deps.modelCapabilities?.(grant);
 
     const encoder = new TextEncoder();
@@ -85,7 +89,7 @@ export function createSwTurnRoutes(deps: TurnRouteDeps): Hono {
     try {
       handle = deps.manager.runStep(grant.taskId, request, {
         ...deps.options,
-        ...(modelCapabilities ? { modelCapabilities } : {}),
+        ...(modelCapabilities ? { modelCapabilities, knownModelCapabilities } : {}),
         // From the client's reader itself: a promise would let later lines overtake it.
         onStarted: (session, model) => send({ type: "started", session, model: coreModelName(model) }),
         onOutput: (output) => send(outputLine(output)),

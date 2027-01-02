@@ -92,8 +92,20 @@ export async function swWorktreeCapabilities(
   }
 }
 
-/** What the core of a step's working copy takes of the models that ran. */
+/**
+ * What the core of a step's working copy takes of the models that ran. A read that fails takes nothing back: what an
+ * earlier one listed still stands.
+ */
 export async function swStepModelCapabilities(worktree: string, spawn?: CliChildSpawnFn): Promise<{ outcomeModels: boolean; modelLines: boolean }> {
-  const has = await swWorktreeCapabilities(worktree, spawn);
-  return { outcomeModels: has("runner-outcome-models"), modelLines: has("runner-model-lines") };
+  await swWorktreeCapabilities(worktree, spawn);
+  return { outcomeModels: swWorktreeKnows(worktree, "runner-outcome-models"), modelLines: swWorktreeKnows(worktree, "runner-model-lines") };
+}
+
+/**
+ * Both, where the last read of this working copy listed both; else null, and the step waits for the read above.
+ * Never waits: a step moves HEAD, so its next read takes many seconds, in which the client may already switch.
+ */
+export function swKnownStepModelCapabilities(worktree: string): { outcomeModels: true; modelLines: true } | null {
+  const both = swWorktreeKnows(worktree, "runner-outcome-models") && swWorktreeKnows(worktree, "runner-model-lines");
+  return both ? { outcomeModels: true, modelLines: true } : null;
 }
