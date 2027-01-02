@@ -49,7 +49,7 @@ import { swStepModelCapabilities, swWorktreeCapabilities } from "../core/sw-capa
 import { isSwDraft } from "../core/sw-draft.js";
 import { getSharedSwChangeReader } from "../core/sw-change-reader.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
-import { createSwSend, isSwChatId, swChatTask, swPastesDir, pasteRootOf } from "./chat-sw.js";
+import { createSwSend, isSwChatId, isSwChatOf2Project, swChatTask, swPastesDir, pasteRootOf } from "./chat-sw.js";
 import { createSwChatStop } from "./chat-sw-stop.js";
 import { answerOpenOf, createRefusalOf, launchFactsOf, viewFactsOf } from "./chat-facts.js";
 import { lastKnownTaskViewSetting, noteTaskViewSetting, taskShownAsChat } from "./task-view.js";
@@ -156,7 +156,7 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
   createChatRoutes({
     manager,
     deps,
-    guard: createChatGuard({ policy: w.policy, audit, taskView: setting }),
+    guard: createChatGuard({ policy: w.policy, audit, taskView: setting, swChange: (id) => swTask(id) !== undefined, swProjectChange: (id) => isSwChatOf2Project(id, projectById) }),
     upgradeWebSocket: w.upgradeWebSocket,
     centralRootFor,
     pastesKeepLast: w.config.claudePastesKeepLast,
