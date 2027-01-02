@@ -277,7 +277,12 @@ export function mergeRow(
     ...Object.keys(mem),
     ...(base ? Object.keys(base) : []),
   ]);
+  if(mem.domain!==base?.domain||mem.assistantAssignmentId!==base?.assistantAssignmentId){
+    if(mem.domain===undefined)delete out.domain;else out.domain=mem.domain;
+    if(mem.assistantAssignmentId===undefined)delete out.assistantAssignmentId;else out.assistantAssignmentId=mem.assistantAssignmentId;
+  }
   for (const k of keys) {
+    if(k==="domain"||k==="assistantAssignmentId")continue;
     const memVal = (mem as unknown as Record<string, unknown>)[k];
     const baseVal = base ? (base as unknown as Record<string, unknown>)[k] : undefined;
     if (deepEqual(memVal, baseVal)) continue; // this instance did not change it

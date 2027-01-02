@@ -1,3 +1,4 @@
+import { useOrgChart } from "../../../hooks/useOrgChart";
 import { MenuSelect } from "../../common/MenuSelect";
 /*
  * 2-column grid of the 5 leadwright-routing inputs.
@@ -56,6 +57,8 @@ export function LeadwrightFieldsFragment(props: LeadwrightFieldsProps) {
     showLeadBlockedBy,
   } = props;
   const domainVocabulary = useDomainVocabulary();
+  const chart=useOrgChart(false).data;
+  const assistant=chart?.leads&&Object.hasOwn(chart.leads,props.leadDomain)?chart.leads[props.leadDomain]:undefined;
   const orgPresence = useOrgChartPresence();
 
   if (orgPresence === "absent") return null;
@@ -83,6 +86,7 @@ export function LeadwrightFieldsFragment(props: LeadwrightFieldsProps) {
             testIdPrefix="new-issue-domain-input"
             unavailable={domainVocabulary.isError}
           />
+          {assistant&&<p className="text-xs">For ordinary Claude tasks, saving to Backlog assigns this task to {assistant.name}. Launch starts the task directly.</p>}
         </FieldLabel>
       )}
       {showLeadPriority && (
