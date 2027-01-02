@@ -33,7 +33,7 @@
     "state update <id> --group reviews --if-match <rev> --stdin": "operator only; replace change.reviewRules, [] clears; each rule names a distinct reviewer, brief, scope and values",
     "state update <id> --group communication --if-match <rev> --stdin": "operator only; change.communication contains enabled and recipients; empty recipients with enabled permits only authorized direct replies",
     "state update <id> --group focus --if-match <rev> --stdin": "Operator only. Set change.learningFocus with objective, include, exclude and generalization. Null removes the structure. Legacy watcherFocus remains a single line up to 500 characters.",
-    "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog: stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots, writeRoots and writeRootExceptions; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
+    "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog including --group schedules (replace both observation and work lists in change.schedules). stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots, writeRoots and writeRootExceptions; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
     "wake options <id>": "read; the wake picker: one output_approved event per other assistant that is not archived (label 'output approved - assistant', its status) and the fixed events; never the assistant's own output",
     "wake options --new": "read; the same picker for an assistant not created yet: every non-archived assistant's output and the fixed events",
     "skill check-task create <assistant|skill> [--control on] [--require-snapshot]": "operator only; verify a private pre-submission recovery snapshot of the skill folder, then write a draft board task of kind skill-check (leadTaskKind, skillCheckSkill, domain = the assistant) into the task list for the skill check's model step; a skill name stands for the one non-archived assistant with that skill; refused when another assistant's skill lies inside the skill's folder, is the same folder under another name, or cannot be resolved (error.reason skill-nested; task-launch-spec checks it again at the start), for a user skill, or for an archived assistant; --control on asks the session to put the skill under control at the end; audited",
@@ -49,6 +49,7 @@
     "skill show <id>": "read; the SKILL.md text and its hash (SHA-256, lowercase hex, of the file's raw bytes: the --if-match of skill write), resolved inside the daemon config's skillRoots (refused over 128 KiB: error.reason skill-md-too-large)",
     "skill shared [id] --stdin": "operator only; list read-only references and optional advisory process steps",
     "reference read <name> <sha256>": "active task assistant only; read its assigned SKILL.md guidance at the pinned location and version",
+    "state update <id> --group setup-suggestions --if-match <rev> --stdin": "operator only; replace change.setupSuggestions with up to 12 advisory {target,text} reminders. [] clears them without changing permissions or settings",
     "state update <id> --group shared-skills --if-match <rev> --stdin": "operator only; replace change.sharedSkills with up to eight {name,sha256} references from skill shared. [] removes all",
     "skill refine-focus --stdin": "Operator only. Send focus with text and up to three turns of question and answer. For structured:true include an optional role or assistantId and assistantRevision. Returns question or draft, optional learningFocus and costUsd. No write. USD 0.50 estimate cap per call.",
     "skill creator --stdin": "Operator only. Optional creator.draftId scopes an independent draft. Omit it for the original draft. Use listDrafts, setupRead and revision-checked setupSave for inert assistant setup. Send creator with action read, turn (revision, message, optional base or source on the first turn), save or discard (revision), or activate (revision, assistantRevision). Use nativeTurn with mode chat for conversation and mode build for explicit synthesis and audit. Use library for personal skill names and reference choices, librarySkill for read-only context. Only confirm a pending chat action at its exact revision. Use restart true only after restartRequired, researchTopic only to confirm the current candidate. Cancel with action cancel and the pre-turn revision. Source binds one assistant and its confirmed learning line/hash references. Activate checks the saved learning-based skill and assigns it to that same assistant. Base is a skill name or approved absolute skill folder. Use documents for names only, or grantDocument with an absolute existing Markdown target and confirm true. Reference append and restore previews use name, mode and revision. Approve the returned token separately. Explicit public research adds one USD 0.50 request. Each explicit turn uses a USD 0.50 estimate cap plus up to USD 0.50 for auditing a ready draft. A verified audit is required for save. Saving creates a separate skill under the managed Organization folder. Discard does not remove saved files.",
@@ -165,6 +166,14 @@
           "command": {
             "type": "string",
             "const": "contract"
+          },
+          "assistantSchedulesVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "creatorSuggestionsVersion": {
+            "type": "number",
+            "const": 1
           },
           "homeLayoutVersion": {
             "type": "number",
@@ -4557,6 +4566,42 @@
                               "improve",
                               "learnings"
                             ]
+                          },
+                          "suggestions": {
+                            "maxItems": 12,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "target": {
+                                  "type": "string",
+                                  "enum": [
+                                    "context",
+                                    "permissions",
+                                    "observation",
+                                    "focus",
+                                    "skill",
+                                    "stage",
+                                    "communication",
+                                    "reviews",
+                                    "plan",
+                                    "schedule",
+                                    "budget"
+                                  ]
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500,
+                                  "pattern": "^[^\\r\\n\\u2028\\u2029]+$"
+                                }
+                              },
+                              "required": [
+                                "target",
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
                           },
                           "contextId": {
                             "type": "string",
