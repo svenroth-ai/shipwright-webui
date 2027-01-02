@@ -23,8 +23,8 @@ export function ReviewSummary({items,recommendations,selected,receipts,busy,onSe
           <div className="flex gap-3 items-start"><input type="checkbox" className="size-5 shrink-0" aria-label={`Apply recommendation for ${item.rule}`} checked={selected.includes(row.id)} disabled={!editable||row.action==="defer"} onChange={event=>onSelect(event.target.checked?[...selected,row.id]:selected.filter(id=>id!==row.id))}/><div className="min-w-0"><strong>{labels[row.action]}</strong><p className="m-0 break-words">{item.rule}</p></div></div>
           <p className="org-meta m-0">Destination: {item.destination}</p>
           <p className="m-0 break-words"><strong>Why:</strong> {row.reason}</p>
-          {row.action==="edit"&&<label className="grid gap-1">Edited wording<textarea rows={3} value={row.wording??""} disabled={!editable} onChange={event=>update(row.id,{wording:event.target.value})}/></label>}
-          {row.action==="dismiss"&&<label className="grid gap-1">Dismissal reason<textarea rows={2} maxLength={320} value={row.reason} disabled={!editable} onChange={event=>update(row.id,{reason:event.target.value})}/></label>}
+          {row.action==="edit"&&<label className="grid gap-1">Edited wording<textarea className="org-control" rows={3} maxLength={600} value={row.wording??""} disabled={!editable} onChange={event=>update(row.id,{wording:event.target.value})}/></label>}
+          {row.action==="dismiss"&&<label className="grid gap-1">Dismissal reason<textarea className="org-control" rows={2} maxLength={320} value={row.reason} disabled={!editable} onChange={event=>update(row.id,{reason:event.target.value})}/></label>}
           {receipt&&<p role="status">{receipt.status.kind==="done"?receipt.learningRecovery==="pending"?"Accepted; learning recovery is pending.":"Accepted and recorded.":"Dismissed and recorded."}</p>}
         </li>;
       })}

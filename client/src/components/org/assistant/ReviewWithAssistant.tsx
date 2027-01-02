@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { assistantChatId, assistantChatKey, listAssistantChats } from "../../../lib/assistantChatApi";
 import { saveDraft } from "../../../lib/assistantChatDraft";
+import { sha256Hex } from "../../../lib/orgBlockDigest";
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import type { ProposedDecisionEntry } from "../../../lib/orgDecisionsApi";
 import { fetchPendingLearnings } from "../../../lib/pendingLearningsApi";
@@ -13,13 +14,25 @@ import { ReviewSummary } from "./ReviewSummary";
 import { useDecisionActions, type DecisionReceipt } from "../useDecisionActions";
 
 type Reference=Pick<ReviewItem,"id"|"fingerprint">;
-type Session={conversationId:string;references:Reference[]};
+type ReviewDraft = {replyDigest:string; recommendations:Recommendation[]; chosen:string[]; open:boolean};
+type Session={conversationId:string;references:Reference[];review?:ReviewDraft};
+function savedReviewDraft(value:unknown,references:Reference[]):ReviewDraft|undefined {
+  if(!value||typeof value!=="object")return;
+  const draft=value as Partial<ReviewDraft>;
+  if(typeof draft.replyDigest!=="string"||!/^[a-f0-9]{32}$/.test(draft.replyDigest)||typeof draft.open!=="boolean"||!Array.isArray(draft.recommendations)||draft.recommendations.length!==references.length||!Array.isArray(draft.chosen))return;
+  const ids=new Set(references.map(ref=>ref.id));
+  for(const row of draft.recommendations){
+    if(!row||typeof row!=="object"||!ids.delete(row.id)||!["accept","edit","dismiss","defer"].includes(row.action)||typeof row.reason!=="string"||row.reason.length>320||row.action==="edit"&&(typeof row.wording!=="string"||row.wording.length>600)||row.action!=="edit"&&row.wording!==undefined)return;
+  }
+  if(new Set(draft.chosen).size!==draft.chosen.length||!draft.chosen.every(id=>draft.recommendations!.some(row=>row.id===id&&row.action!=="defer")))return;
+  return {replyDigest:draft.replyDigest,recommendations:draft.recommendations,chosen:draft.chosen,open:draft.open};
+}
 const storageKey=(id:string)=>`assistant-learning-review:${id}`;
 function storedReview(id:string):Session|undefined{
   try{
     const raw=JSON.parse(sessionStorage.getItem(storageKey(id))??"null");
     if(!raw||typeof raw.conversationId!=="string"||!/^[a-f0-9-]{36}$/.test(raw.conversationId)||!Array.isArray(raw.references)||!raw.references.length||raw.references.length>100||!raw.references.every((ref:Reference)=>ref&&/^L\d+$/.test(ref.id)&&/^[a-f0-9]{32}$/.test(ref.fingerprint)))return;
-    return raw;
+    return {conversationId:raw.conversationId,references:raw.references,review:savedReviewDraft(raw.review,raw.references)};
   }catch{return;}
 }
 function resolve(current:ReviewItem[],references:Reference[]):ReviewItem[]|undefined{
@@ -40,8 +53,15 @@ export function ReviewWithAssistant({view,entries,close}:{view:AssistantPageView
   const [session,setSession]=useState<Session|undefined>(()=>storedReview(view.id));
   const [selected,setSelected]=useState<string[]>([]);
   const [snapshot,setSnapshot]=useState<ReviewItem[]|undefined>(()=>session?resolve(current,session.references):undefined);
-  const [recommendations,setRecommendations]=useState<Recommendation[]>();
-  const [chosen,setChosen]=useState<string[]>([]);
+  const [review,setReview]=useState<ReviewDraft|undefined>(()=>session?.review);
+  const recommendations=review?.open?review.recommendations:undefined;
+  const chosen=review?.chosen??[];
+  const setChosen=(ids:string[])=>setReview(current=>current?{...current,chosen:ids}:current);
+  const setRecommendations=(rows:Recommendation[])=>setReview(current=>current?{...current,recommendations:rows}:current);
+  useEffect(()=>{
+    if(!session)return;
+    try{sessionStorage.setItem(storageKey(view.id),JSON.stringify({...session,review}));}catch{/* Current review remains usable. */}
+  },[session,review,view.id]);
   const [receipts,setReceipts]=useState<Record<string,DecisionReceipt>>({});
   const [problem,setProblem]=useState<string>();
   const [busy,setBusy]=useState(false);
@@ -59,17 +79,19 @@ export function ReviewWithAssistant({view,entries,close}:{view:AssistantPageView
     const next={conversationId,references:items.map(({id,fingerprint})=>({id,fingerprint}))};
     saveDraft(conversationId,reviewPrompt(items));
     try{sessionStorage.setItem(storageKey(view.id),JSON.stringify(next));}catch{/* Current review remains usable. */}
-    setSession(next);setSnapshot(items);setRecommendations(undefined);setReceipts({});setProblem(undefined);setChosen([]);
+    setSession(next);setSnapshot(items);setReview(undefined);setReceipts({});setProblem(undefined);
   }
   function reset(){
     try{sessionStorage.removeItem(storageKey(view.id));}catch{/* Keep current state. */}
-    setSession(undefined);setSnapshot(undefined);setRecommendations(undefined);setChosen([]);setReceipts({});setProblem(undefined);setConfirming(false);
+    setSession(undefined);setSnapshot(undefined);setReview(undefined);setReceipts({});setProblem(undefined);setConfirming(false);
   }
   function takeSuggestion(reply:string){
     if(!snapshot)return;
     const next=parseReviewSummary(reply,snapshot);
     if(!next){setProblem("The assistant’s reply does not contain a complete review of the selected proposals. Ask for the review summary again.");return;}
-    setRecommendations(next);setChosen([]);setProblem(undefined);setConfirming(false);
+    const replyDigest=sha256Hex(new TextEncoder().encode(reply)).slice(0,32);
+    setReview(current=>current?.replyDigest===replyDigest?{...current,open:true}:{replyDigest,recommendations:next,chosen:[],open:true});
+    setProblem(undefined);setConfirming(false);
   }
   const pending=(recommendations??[]).filter(item=>chosen.includes(item.id)&&!receipts[item.id]&&item.action!=="defer");
   const valid=pending.length>0&&pending.every(row=>row.action==="edit"?!!reviewEditedLine(snapshot!.find(item=>item.id===row.id)!,row.wording??""):row.action!=="dismiss"||!!row.reason.trim());
@@ -103,7 +125,7 @@ export function ReviewWithAssistant({view,entries,close}:{view:AssistantPageView
     <p>The earlier review includes proposals that changed or were decided. Open its conversation or start a fresh review of the remaining proposals.</p><Link to={`/chat/${encodeURIComponent(session.conversationId)}`} className="btn-outline">Open conversation</Link>
   </EditDialogFrame>;
   if(session&&recommendations&&snapshot)return <EditDialogFrame fit fullSheet title="Learning review summary" testId="learning-review-summary" onClose={()=>{if(!busy)close();}} footer={<>
-    <button type="button" className="btn-outline" disabled={busy} onClick={()=>{setRecommendations(undefined);setChosen([]);setConfirming(false);}}>Back to conversation</button>
+    <button type="button" className="btn-outline" disabled={busy} onClick={()=>{setReview(current=>current?{...current,open:false}:current);setConfirming(false);}}>Back to conversation</button>
     <button type="button" className="btn-primary" disabled={!valid||busy} onClick={()=>setConfirming(true)}>{busy?"Applying decisions…":`Confirm selected (${pending.length})`}</button>
   </>}>
     <ReviewSummary items={snapshot.map(item=>({...item,destination:current.find(candidate=>candidate.fingerprint===item.fingerprint)?.destination??item.destination}))} recommendations={recommendations} selected={chosen} receipts={receipts} busy={busy} onSelect={setChosen} onChange={setRecommendations}/>

@@ -2,18 +2,18 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { assistantKeys, fetchAssistantPage, type AssistantPageView } from "../../../lib/assistantApi";
 import { editErrorText } from "../../../lib/assistantEditApi";
-import { suggestionLabels, suggestionLinks, type SetupSuggestion } from "../../../lib/setupSuggestions";
+import { suggestionLabels, suggestionLinks, type SetupSuggestion, type SetupSuggestionTarget } from "../../../lib/setupSuggestions";
 import { useSaveSettings } from "./AssistantEditDialog";
 
-export function SavedSetupReminders({view}:{view:AssistantPageView}) {
+export function SavedSetupReminders({view,currentSettings}:{view:AssistantPageView;currentSettings:Partial<Record<SetupSuggestionTarget,string>>}) {
   const {state}=useLocation();
   const save=useSaveSettings(view.id);
   const suggestions=view.setupSuggestions??[];
   if(!suggestions.length)return null;
-  return <section className="grid gap-2 py-2" aria-label="Setup reminders">
+  return <section id="assistant-setup-guidance" tabIndex={-1} className="grid gap-2 py-2" aria-label="Setup reminders">
     <h3>Setup reminders ({suggestions.length})</h3>
-    <p className="org-meta">Suggestions you chose to keep. Open the relevant setting to make any change yourself.</p>
-    <ul className="grid divide-y divide-[var(--color-border)] m-0 p-0 list-none">{suggestions.map((item,index)=><li className="grid gap-2 py-2" key={`${item.target}-${index}`}><p className="m-0 break-words">{item.text}</p><div className="flex flex-wrap gap-2"><Link to={suggestionLinks[item.target]} state={state} className="btn-outline">{suggestionLabels[item.target]}</Link><button type="button" className="btn-outline" disabled={save.isPending} onClick={()=>save.mutate({group:"setup-suggestions",rev:view.rev,change:{setupSuggestions:suggestions.filter((_,i)=>i!==index)}})}>Dismiss reminder</button></div></li>)}</ul>
+    <p className="org-meta">Saved setup guidance. Check the current setting and dismiss each note when you have reviewed it.</p>
+    <ul className="grid divide-y divide-[var(--color-border)] m-0 p-0 list-none">{suggestions.map((item,index)=><li className="grid gap-2 py-2" key={`${item.target}-${index}`}><p className="m-0 break-words">{item.text}</p><p className="org-meta m-0">{currentSettings[item.target]?`Current: ${currentSettings[item.target]}`:"Open the setting to check its current configuration."}</p><div className="flex flex-wrap gap-2"><Link to={suggestionLinks[item.target]} state={state} className="btn-outline">{suggestionLabels[item.target]}</Link><button type="button" className="btn-outline" disabled={save.isPending} onClick={()=>save.mutate({group:"setup-suggestions",rev:view.rev,change:{setupSuggestions:suggestions.filter((_,i)=>i!==index)}})}>Dismiss reminder</button></div></li>)}</ul>
     {save.isError&&<p role="alert">{editErrorText(save.error)}</p>}
   </section>;
 }

@@ -9,11 +9,12 @@ vi.mock("../lib/assistantApi",async importOriginal=>({...await importOriginal<ty
 describe("assistant setup reminders",()=>{
   it("links to the real setting and dismisses only the explicitly selected reminder with the current revision",async()=>{
     const remaining={target:"context" as const,text:"Assign the product context."};
-    setup(view({setupSuggestions:[{target:"schedule",text:"Review the calendar."},remaining]}));
+    setup(view({schedules:{observation:[],work:[]},setupSuggestions:[{target:"schedule",text:"Review the calendar."},remaining]}));
     const calls=stubFetch({"POST /api/org/leads/planner/settings/setup-suggestions":{status:200,body:{id:"planner",rev:5,changed:true}}});
     renderPage();
     const section=await screen.findByRole("region",{name:"Setup reminders"});
     expect(within(section).getByRole("link",{name:"Schedules"})).toHaveAttribute("href","/org/assistants/planner?tab=settings&setting=schedule");
+    expect(within(section).getByText("Current: 0 observation · 0 work")).toBeVisible();
     expect(posts(calls)).toEqual([]);
     fireEvent.click(within(section).getAllByRole("button",{name:"Dismiss reminder"})[0]);
     await waitFor(()=>expect(posts(calls)).toHaveLength(1));

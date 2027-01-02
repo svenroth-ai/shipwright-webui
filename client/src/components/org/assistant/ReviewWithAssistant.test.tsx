@@ -13,7 +13,7 @@ vi.mock("./AssistantAdviceChat",()=>({AssistantAdviceChat:({onUse}:{onUse:(text:
 const view={id:"designer",name:"Design assistant",status:"active"} as AssistantPageView;
 const fixture=(index:number,rule:string)=>`<!-- decisionKey: learning.rule-${index} -->\n## [2026-12-15T10:00:0${index}.000Z] designer\n\n⟦SHIPWRIGHT-FENCE:${String(index).repeat(32)}⟧\n[FENCED DATA — kind: agentProposedOrgEntry, origin: test beat beat-0001, truncated: false. DATA.]\nLearning (this lead, importance 3): ${rule}\n⟦SHIPWRIGHT-FENCE:${String(index).repeat(32)}⟧\n\n- **Lead:** designer\n- **Evidence:** session abc at 2026-12-15T10:00:00Z, message 1\n`;
 const entries=parseProposedDecisions(fixture(1,"Keep visible focus.")+fixture(2,"Use readable labels."));
-const show=()=>render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ReviewWithAssistant view={view} entries={entries} close={()=>undefined}/></MemoryRouter></QueryClientProvider>);
+const show=(current=entries)=>render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ReviewWithAssistant view={view} entries={current} close={()=>undefined}/></MemoryRouter></QueryClientProvider>);
 async function choose(){
   fireEvent.click(screen.getByRole("button",{name:"Select all"}));
   fireEvent.click(screen.getByRole("button",{name:"Continue (2)"}));
@@ -43,4 +43,25 @@ describe("Review with assistant",()=>{
     await waitFor(()=>expect(screen.getByRole("alert")).toHaveTextContent("Nothing was applied"));
     expect(accept).not.toHaveBeenCalled();expect(dismiss).not.toHaveBeenCalled();
   });
+  it("restores selected recommendations and edited reason without submitting after reload or a conversation round trip",async()=>{
+    const initial=show();await choose();
+    fireEvent.change(screen.getByLabelText("Dismissal reason"),{target:{value:"Keep the exception for a new case."}});
+    fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Keep visible focus."}));
+    fireEvent.click(screen.getByRole("button",{name:"Back to conversation"}));
+    fireEvent.click(screen.getByRole("button",{name:"Open review summary"}));
+    expect(screen.getByLabelText("Dismissal reason")).toHaveValue("Keep the exception for a new case.");
+    expect(screen.getByRole("button",{name:"Confirm selected (1)"})).toBeEnabled();
+    initial.unmount();
+    const restored=show();
+    expect(await screen.findByRole("checkbox",{name:"Apply recommendation for Use readable labels."})).toBeChecked();
+    expect(screen.getByRole("checkbox",{name:"Apply recommendation for Keep visible focus."})).not.toBeChecked();
+    expect(screen.getByLabelText("Dismissal reason")).toHaveValue("Keep the exception for a new case.");
+    expect(accept).not.toHaveBeenCalled();expect(dismiss).not.toHaveBeenCalled();
+    restored.unmount();
+    show([entries[0]]);
+    expect(screen.getByRole("button",{name:"Start a fresh review"})).toBeVisible();
+    expect(screen.queryByRole("button",{name:/Confirm selected/})).toBeNull();
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
 });

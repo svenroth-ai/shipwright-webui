@@ -46,4 +46,20 @@ describe("assistant schedules",()=>{
     expect(schedules.work[0]).not.toHaveProperty("day");
   });
 
+  it("previews the actual saved first-Monday work brief before raising autonomy",async()=>{
+    setup(view({stage:"watches",schedules:{observation:[],work:[{frequency:"quarterly",month:1,weekday:1,occurrence:1,timezone:"Europe/Zurich",times:["10:00"],brief:"Plan the quarter"}]}}));
+    const calls=stubFetch({});
+    renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:"Settings"}));
+    fireEvent.click(await screen.findByTestId("settings-nav-role"));
+    fireEvent.click(await screen.findByTestId("assistant-stage-proposes"));
+    const preview=screen.getByTestId("assistant-stage-confirm");
+    expect(preview).toHaveTextContent("Plan the quarter");
+    expect(preview).toHaveTextContent("Every quarter, first month on the first Monday at 10:00 (Europe/Zurich)");
+    expect(preview).toHaveTextContent("subject to access, runtime and budget");
+    expect(posts(calls)).toEqual([]);
+    fireEvent.click(screen.getByTestId("assistant-stage-confirm-no"));
+    expect(screen.queryByTestId("assistant-stage-confirm")).toBeNull();
+  });
+
 });

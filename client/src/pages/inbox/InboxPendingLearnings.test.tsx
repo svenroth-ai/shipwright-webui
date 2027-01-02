@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -39,7 +40,7 @@ it("lists the actionable learning once and sends one guarded decision from its d
     return <InboxPendingLearnings query={usePendingLearnings(true)} />;
   }
   const client = new QueryClient();
-  render(<QueryClientProvider client={client}><Widget /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter><Widget /></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByText("1 learning proposal needs your review.")).toBeVisible();
   expect(screen.getByText(/Some proposals share an identity/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Review learnings" }));
@@ -97,7 +98,7 @@ it.each(["record", "reject"] as const)("keeps a plugin review distinct and can %
     return <InboxPendingLearnings query={usePendingLearnings(true)} />;
   }
   const client = new QueryClient();
-  render(<QueryClientProvider client={client}><Widget /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter><Widget /></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByText("1 plugin review request is pending.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Review proposals" }));
   const dialog = await screen.findByRole("dialog", { name: "Pending proposals" });
@@ -158,14 +159,14 @@ it("shares an edited draft with Org, and keeps the same wording after a failed a
     return <InboxPendingLearnings query={usePendingLearnings(true)} />;
   }
   const client = new QueryClient();
-  const { rerender } = render(<QueryClientProvider client={client}><Widget /></QueryClientProvider>);
+  const { rerender } = render(<QueryClientProvider client={client}><MemoryRouter><Widget /></MemoryRouter></QueryClientProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Review learnings" }));
   let dialog = within(await screen.findByRole("dialog", { name: "Pending learnings" }));
   fireEvent.click(dialog.getByRole("button", { name: /^Edit line/ }));
   fireEvent.change(dialog.getByLabelText("What should the assistant learn?"), { target: { value: edited } });
   fireEvent.click(dialog.getByRole("button", { name: "Save draft" }));
   expect(writes).toBe(0);
-  rerender(<QueryClientProvider client={client}><OrgDecisionsProposedModal open onOpenChange={() => {}} /></QueryClientProvider>);
+  rerender(<QueryClientProvider client={client}><MemoryRouter><OrgDecisionsProposedModal open onOpenChange={() => {}} /></MemoryRouter></QueryClientProvider>);
   dialog = within(await screen.findByRole("dialog", { name: "Pending decisions" }));
   expect(await dialog.findByText(edited)).toBeVisible();
   fireEvent.click(dialog.getByRole("button", { name: /^Approve edited text/ }));
@@ -185,7 +186,7 @@ it("includes an outstanding organization decision in the same grouped feed witho
     throw Error(url);
   }));
   function Widget(){return <InboxPendingLearnings query={usePendingLearnings(true)}/>;}
-  const client=new QueryClient();render(<QueryClientProvider client={client}><Widget/></QueryClientProvider>);
+  const client=new QueryClient();render(<QueryClientProvider client={client}><MemoryRouter><Widget/></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByText("1 decision proposal needs your review.")).toBeVisible();
   expect(screen.getByText("1 learning proposal needs your review.")).toBeVisible();
   fireEvent.click(screen.getByRole("button",{name:"Review proposals"}));

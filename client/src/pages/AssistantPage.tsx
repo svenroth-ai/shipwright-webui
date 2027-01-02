@@ -140,6 +140,9 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
       <button type="button" className="btn-outline studio-primary" onClick={()=>{void tasks.refetch();void assignments.refetch();void proposals.refetch();void learnings.refetch();}}>Try again</button>
     </> : tasks.isPending || assignments.isPending || proposals.isPending || learnings.isPending || waiting.isPending ? <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant overview</p><h2>Loading current activity…</h2></div>
+    </> : view.status === "active" && !!view.setupSuggestions?.length ? <>
+      <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Setup guidance</p><h2>Review saved setup guidance</h2><p>Check your current settings against the suggestions you kept.</p></div>
+      <button type="button" className="btn-primary studio-primary" onClick={()=>{const guidance=document.getElementById("assistant-setup-guidance");guidance?.scrollIntoView({block:"start"});guidance?.focus({preventScroll:true});}}>View guidance <ArrowRight size={17}/></button>
     </> : <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant</p><h2>{view.status === "active" ? "Ready for your next conversation" : "Assistant is inactive"}</h2><p>{view.status === "active" ? "Review its work or open a conversation." : "Review its status before starting a conversation."}</p></div>
       {view.status === "active" ? <Link to={"/chat?assistant="+encodeURIComponent(view.id)} className="btn-primary studio-primary">Open chat <ArrowRight size={17}/></Link> : <button type="button" className="btn-primary studio-primary" onClick={()=>setParams({tab:"settings",setting:"status"},{replace:true,state})}>Review status <ArrowRight size={17}/></button>}
