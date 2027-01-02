@@ -276,6 +276,7 @@ export async function createTask(args: {
   blockedBy?: string[];
   /** iterate-2026-11-09-triage-fixnow-task — triage item this Fix-now task is started from. */
   fixNowForTriageId?: string;
+  swReopens?: string; // a saved 2.0 draft that re-opens an earlier change
   /**
    * Codex Light §3.5 — the RuntimeToggle's value at creation time. Omitted
    * → server defaults to "claude". NewIssueModal always sends it

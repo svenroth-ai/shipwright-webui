@@ -14,7 +14,7 @@
  *
  * On a phone the same actions open as a bottom sheet (TaskCardActionSheet).
  *
- * A Shipwright 2.0 change card (`sw`) offers Open, Resume, "Stop run" and "Move to…" only.
+ * A Shipwright 2.0 change card (`sw`) offers Open, Resume, "Stop run", "Re-open" (delivered) and "Move to…" only.
  *
  * Every item stops click propagation so the card's navigate-to-detail
  * handler doesn't double-fire. Testids preserved verbatim from TaskCard.tsx
@@ -40,6 +40,7 @@ function SwItems({ taskId, sw }: { taskId: string; sw: SwCardMenuEntries }) {
     { id: "open", label: "Open", Icon: ExternalLink, run: sw.onOpen, busy: false },
     { id: "resume", label: sw.pending === "resume" ? "Preparing…" : "Resume", Icon: Play, run: sw.onResume, busy: sw.pending === "resume" },
     { id: "stop", label: sw.pending === "stop" ? "Stopping…" : "Stop run after this step", Icon: Square, run: sw.onStop, busy: sw.pending === "stop" },
+    { id: "reopen", label: "Re-open", Icon: RotateCcw, run: sw.onReopen, busy: false },
   ];
   return entries.map(({ id, label, Icon, run, busy }) =>
     run ? (

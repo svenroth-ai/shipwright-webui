@@ -10,6 +10,7 @@ import { swRequireCapability, type SwCapabilitySource } from "./sw-capabilities.
 import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
 import { createSwStartRun, type SwStartRun } from "./sw-runner.js";
 import { swPython } from "./sw-python.js";
+import { isSwChangeId, swRequireReopens } from "./sw-reopen.js";
 import { swTurnGrants } from "./sw-turn-grants.js";
 import { runSw } from "./sw-status-reader.js";
 
@@ -23,17 +24,20 @@ export interface SwStartRequest {
   mode: "autonomous" | "guided";
   /** A defect repair: `sw start --fix`. */
   fix?: boolean;
+  /** A delivered change this one re-opens: `sw start --reopens`. */
+  reopens?: string;
 }
 
 export function parseSwStartRequest(body: unknown): SwStartRequest | null {
   const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
-  const { title, description = "", client, mode, fix = false } = b;
+  const { title, description = "", client, mode, fix = false, reopens } = b;
   if (typeof fix !== "boolean") return null;
+  if (reopens !== undefined && !isSwChangeId(reopens)) return null;
   if (typeof title !== "string" || !title.trim() || typeof description !== "string") return null;
   if (client !== "claude" && client !== "codex") return null;
   if (mode !== "autonomous" && mode !== "guided") return null;
   if (title.length + description.length > SW_INTENT_MAX_CHARS) return null;
-  return { title: title.trim(), description: description.trim(), client, mode, ...(fix ? { fix } : {}) };
+  return { title: title.trim(), description: description.trim(), client, mode, ...(fix ? { fix } : {}), ...(reopens ? { reopens } : {}) };
 }
 
 /** The record ID of a title; empty when the title has no letter or digit. */
@@ -48,7 +52,7 @@ export function swIntent({ title, description }: SwStartRequest): string {
 }
 
 const swStartArgs = (changeId: string, request: SwStartRequest): string[] => [
-  "-m", "sw", "--mode", request.mode, "--client", request.client, "start", ...(request.fix ? ["--fix"] : []), changeId, "--", swIntent(request),
+  "-m", "sw", "--mode", request.mode, "--client", request.client, "start", ...(request.reopens ? ["--reopens", request.reopens] : []), ...(request.fix ? ["--fix"] : []), changeId, "--", swIntent(request),
 ];
 
 /* An older core does not refuse `sw start --fix`: it starts an ordinary change with "--fix" in its intent. */
@@ -69,6 +73,7 @@ export function swStartPreview(body: unknown): string {
     client: b.client === "codex" ? "codex" : "claude",
     mode: b.mode === "autonomous" ? "autonomous" : "guided",
     ...(b.fix === true ? { fix: true } : {}),
+    ...(isSwChangeId(b.reopens) ? { reopens: b.reopens } : {}),
   };
   const args = swStartArgs(swChangeId(title) || "<id>", request);
   const shown = args.map((arg, i) => (i === args.length - 1 || /[\s"]/.test(arg) ? JSON.stringify(arg) : arg));
@@ -101,6 +106,7 @@ export async function startSwChange(
 ): Promise<void> {
   const spawn = deps.spawn ?? defaultCliChildSpawn;
   if (request.fix) await requireFixOption(projectPath, deps.statusReader);
+  if (request.reopens) await swRequireReopens(projectPath, deps.statusReader);
   let cutOff = false;
   const watched: CliChildSpawnFn = async (...args) => {
     const result = await spawn(...args);

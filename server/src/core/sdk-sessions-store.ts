@@ -149,6 +149,7 @@ export interface ExternalTask extends ExternalTaskSideFields {
   description?: string;
   autonomy?: "guided" | "autonomous";
   swFix?: true; // 2.0 "Bug fix" (a draft keeps it; a change card says it)
+  swReopens?: string; // 2.0: the delivered change this one re-opens
   /**
    * Codex Light (Spec/codex-light-webui.md §2.1/§3.5) — which CLI this
    * task's launch commands are built for. Set once at creation from the

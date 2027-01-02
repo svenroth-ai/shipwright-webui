@@ -1,0 +1,1 @@
+- Shipwright 2.0: a delivered change can be re-opened from its card menu and its task page. "Re-open" opens "New change", which starts a new change that refers to the earlier one; the earlier change is not altered, and the new change's page names it with a link.

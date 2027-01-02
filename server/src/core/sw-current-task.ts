@@ -5,11 +5,12 @@
 import { swTaskCards, type SwTaskCard } from "./sw-board.js";
 import type { SwChangeSnapshot } from "./sw-change-reader.js";
 import { swOfferedActions } from "./sw-continue.js";
+import type { SwReopenFields } from "./sw-reopen.js";
 import { checkSwStatus, SW_STATUS_SCHEMA_VERSION } from "./sw-status-parse.js";
 import type { ExternalRouteProjectView } from "../external/_shared/helpers.js";
 
 /** `swResume`/`swStop`: the page offers Resume or "Stop run"; `swStopId`: the stop that Resume is for. `swPending`: the change is not read yet; ask again soon. */
-export type SwPageTask = SwTaskCard & { swResume?: boolean; swStop?: boolean; swStopId?: string; swPending?: boolean };
+export type SwPageTask = SwTaskCard & SwReopenFields & { swResume?: boolean; swStop?: boolean; swStopId?: string; swPending?: boolean };
 
 export function swCurrentTask(
   bound: { project: ExternalRouteProjectView; task: SwTaskCard },
@@ -24,7 +25,9 @@ export function swCurrentTask(
     const project = { ...bound.project, path: bound.project.path ?? "" };
     const card = swTaskCards(project, { status, error: null }, undefined, dataDir).find((c) => c.taskId === bound.task.taskId);
     if (!card) return bound.task;
-    return { ...card, ...swOfferedActions(change) };
+    // One change alone cannot name the one it re-opens; the board's card can.
+    const { swReopensTitle } = bound.task as SwPageTask;
+    return { ...card, ...(card.swReopens && swReopensTitle ? { swReopensTitle } : {}), ...swOfferedActions(change) };
   } catch {
     return bound.task; // not in the board's shape: keep what the board shows
   }

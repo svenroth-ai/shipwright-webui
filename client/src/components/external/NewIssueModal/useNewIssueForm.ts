@@ -43,6 +43,7 @@ type HookInput = Pick<
   | "initialDomain"
   | "initialProjectId"
   | "fixNowForTriageId"
+  | "reopens"
 >;
 
 export function useNewIssueForm(props: HookInput) {
@@ -61,6 +62,7 @@ export function useNewIssueForm(props: HookInput) {
     initialDomain,
     initialProjectId,
     fixNowForTriageId,
+    reopens,
   } = props;
 
   const mode = resolveMode(action);
@@ -110,6 +112,7 @@ export function useNewIssueForm(props: HookInput) {
     initialPriority,
     initialDomain,
     initialProjectId,
+    reopens,
     scopedProject: seedScopedProject,
     realProjects: seedRealProjects,
     phases: seedPhases,
@@ -207,6 +210,7 @@ export function useNewIssueForm(props: HookInput) {
     leadTagsRaw: state.leadTagsRaw,
     leadBlockedByRaw: state.leadBlockedByRaw,
     swFix: state.swFix,
+    reopens: state.reopens,
     // Only link when the task lands in the triage item's own project: triage ids
     // are per project, so a link under another project would never be found.
     fixNowForTriageId: derived.selectedProject?.id === initialProjectId ? fixNowForTriageId : undefined,

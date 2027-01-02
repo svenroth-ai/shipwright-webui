@@ -27,6 +27,7 @@ export interface UseNewIssueFormStateInput {
   initialPriority?: "P0" | "P1" | "P2" | "P3";
   initialDomain?: string;
   initialProjectId?: string;
+  reopens?: { id: string; title: string };
   scopedProject: Project | undefined;
   realProjects: Project[];
   phases: PhaseDefinition[];
@@ -65,6 +66,7 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
     initialPriority,
     initialDomain,
     initialProjectId,
+    reopens: initialReopens,
     scopedProject,
     realProjects,
     phases,
@@ -130,6 +132,8 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
   const [leadBlockedByRaw, setLeadBlockedByRaw] = useState("");
   /** "Bug fix" of a 2.0 "New change"; off until ticked. */
   const [swFix, setSwFix] = useState(false);
+  /** "Re-open": the earlier change, until the user drops it. */
+  const [reopens, setReopens] = useState(initialReopens);
 
   // Reset-effect ref pattern (v0.3.0 fix). Read derived inputs through
   // the ref so background refetches don't re-arm the reset effect.
@@ -143,6 +147,7 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
     initialPhaseId?: string;
     initialPriority?: "P0" | "P1" | "P2" | "P3";
     initialDomain?: string;
+    reopens?: { id: string; title: string };
   }>({
     autonomy: projectActions?.defaults.autonomy ?? "guided",
     runtime: resolveSeedRuntime(),
@@ -154,6 +159,7 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
     initialPhaseId,
     initialPriority,
     initialDomain,
+    reopens: initialReopens,
   });
   resetCtxRef.current = {
     autonomy: projectActions?.defaults.autonomy ?? "guided",
@@ -166,6 +172,7 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
     initialPhaseId,
     initialPriority,
     initialDomain,
+    reopens: initialReopens,
   };
 
   // Local PR-review preflight finding — an untouched autonomy/runtime field
@@ -198,6 +205,7 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
     setLeadDomain(ctx.initialDomain ?? "");
     setLeadPriority(ctx.initialPriority ?? "");
     setLeadComplexityHint("");
+    setReopens(ctx.reopens);
     setLeadTagsRaw("");
     setLeadBlockedByRaw("");
     setSwFix(false);
@@ -273,6 +281,8 @@ export function useNewIssueFormState(input: UseNewIssueFormStateInput) {
     setLeadBlockedByRaw,
     swFix,
     setSwFix,
+    reopens,
+    setReopens,
   };
 }
 

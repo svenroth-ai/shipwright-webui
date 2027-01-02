@@ -83,6 +83,8 @@ export interface NewIssueModalProps {
    * started from; sent on create so the card can show the task.
    */
   fixNowForTriageId?: string;
+  /** "Re-open" of a delivered 2.0 change: the new change refers to it; the user can drop the reference. */
+  reopens?: { id: string; title: string };
 }
 
 /** Helper to keep body components decoupled from the shell's children API. */
