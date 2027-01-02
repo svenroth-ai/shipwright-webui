@@ -1,7 +1,7 @@
 /* The Stop of a 2.0 chat: `sw stop` first, then the step's client is ended (FR-01.86). */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import type { SwChangeDetail } from "../core/sw-change-reader.js";
+import { getSharedSwChangeReader, type SwChangeDetail } from "../core/sw-change-reader.js";
 import { createSwRunningTurns } from "../core/sw-stop-now.js";
 import { createSwChatStop, SW_STOP_REASON, SW_STOPPING_AFTER, SW_STOPPING_NOW } from "./chat-sw-stop.js";
 import { SW_STOP_RUN } from "./chat-sw.js";
@@ -99,5 +99,15 @@ describe("stop of a 2.0 chat", () => {
     await Promise.all([t.press(), t.press()]);
     expect(t.log.filter((l) => l === "sw stop")).toHaveLength(1);
     expect(t.log.filter((l) => l.startsWith("interrupt"))).toHaveLength(1);
+  });
+});
+
+describe("stop of a 2.0 chat and what the pages hold", () => {
+  // @covers FR-01.86
+  it("does not drop the held change, so the page never stands empty", async () => {
+    const expire = vi.spyOn(getSharedSwChangeReader(), "expire");
+    await setup().press();
+    expect(expire).not.toHaveBeenCalled();
+    expire.mockRestore();
   });
 });

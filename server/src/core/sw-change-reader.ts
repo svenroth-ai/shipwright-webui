@@ -15,6 +15,9 @@ import { runSw, SW_STATUS_PAUSE_MS, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_
 /** A delivered change hardly moves any more. */
 export const SW_CHANGE_DELIVERED_PAUSE_MS = 5 * 60_000;
 const MAX_ENTRIES = 100;
+/** Following a change: the pause between two reads, and when following is given up. */
+export const SW_FOLLOW_GAP_MS = 500;
+export const SW_FOLLOW_MAX_MS = 60_000;
 const MAX_REASON = 300;
 
 export interface SwStep {
@@ -86,6 +89,11 @@ export interface SwChangeReader {
   expire(projectPath: string, changeId: string): void;
   /** After a write that was followed by a read: that read is the change's state; an older one in flight cannot replace it. */
   replace(projectPath: string, change: SwChangeDetail): void;
+  /**
+   * While a run is ending or starting: reads the change at once and again after a short pause, whatever the pause
+   * between ordinary reads says, until `until` accepts a read or `SW_FOLLOW_MAX_MS` passed. Never waits.
+   */
+  follow?(projectPath: string, changeId: string, until: (change: SwChangeDetail) => boolean): void;
   /** "Read again": starts a read whatever the pause, or joins the one running. Never waits. */
   readNow?(projectPath: string, changeId: string): void;
   /** Whether a read that was asked for runs, or why it failed; both empty once a read succeeded. */
@@ -130,7 +138,13 @@ export function createSwChangeReader(
     ((cwd: string, changeId: string) =>
       runSw(cwd, ["-m", "sw", "status", changeId, "--json"], "status command", defaultCliChildSpawn, SW_STATUS_TIMEOUT_MS));
   const now = opts.now ?? Date.now;
-  type Entry = SwChangeSnapshot & { running: boolean; finishedAt: number | null; took: number; fromDisk?: boolean; asked?: boolean };
+  type Entry = SwChangeSnapshot & {
+    running: boolean; finishedAt: number | null; took: number; fromDisk?: boolean; asked?: boolean;
+    /** The read on its way. */
+    pending?: Promise<void>;
+  };
+  /** The newest `follow` of a change; an older one ends. */
+  const following = new Map<string, symbol>();
   const entries = new Map<string, Entry>();
   /** Written over since it was kept: what is on disk is not shown again. */
   const outdated = new Set<string>();
@@ -192,8 +206,28 @@ export function createSwChangeReader(
     entry.took = entry.finishedAt - started;
     if (!entry.error) await keep(projectPath, changeId, entry);
   };
+  const start = (projectPath: string, changeId: string, entry: Entry): Promise<void> => {
+    entry.running = true;
+    return (entry.pending = refresh(projectPath, changeId, entry));
+  };
 
   return {
+    follow(projectPath, changeId, until) {
+      const key = `${projectPath}\n${changeId}`;
+      const mine = Symbol();
+      following.set(key, mine);
+      const deadline = now() + SW_FOLLOW_MAX_MS;
+      const again = async (): Promise<void> => {
+        if (following.get(key) !== mine) return;
+        const entry = entryFor(projectPath, changeId);
+        await (entry.running ? entry.pending : start(projectPath, changeId, entry));
+        if (following.get(key) !== mine) return;
+        const held = entries.get(key);
+        if ((held?.change && !held.error && until(held.change)) || now() >= deadline) following.delete(key);
+        else setTimeout(() => void again(), SW_FOLLOW_GAP_MS).unref?.();
+      };
+      void again();
+    },
     expire(projectPath, changeId) {
       const key = `${projectPath}\n${changeId}`;
       entries.delete(key);
@@ -208,8 +242,7 @@ export function createSwChangeReader(
       const entry = entryFor(projectPath, changeId);
       entry.asked = true;
       if (entry.running) return; // the read that is on its way is the one
-      entry.running = true;
-      void refresh(projectPath, changeId, entry);
+      void start(projectPath, changeId, entry);
     },
     asked(projectPath, changeId) {
       const entry = entries.get(`${projectPath}\n${changeId}`);
@@ -226,14 +259,12 @@ export function createSwChangeReader(
     },
     forget(projectPath) {
       for (const key of [...entries.keys()]) if (key.startsWith(`${projectPath}\n`)) entries.delete(key);
+      for (const key of [...following.keys()]) if (key.startsWith(`${projectPath}\n`)) following.delete(key);
       void opts.store?.remove(projectPath);
     },
     read(projectPath, changeId) {
       const entry = entryFor(projectPath, changeId);
-      if (!entry.running && due(entry)) {
-        entry.running = true;
-        void refresh(projectPath, changeId, entry);
-      }
+      if (!entry.running && due(entry)) void start(projectPath, changeId, entry);
       return { change: entry.change, error: entry.error, ...(entry.readAt !== undefined ? { readAt: entry.readAt } : {}) };
     },
   };

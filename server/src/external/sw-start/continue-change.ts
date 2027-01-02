@@ -27,7 +27,7 @@ export interface SwContinueDeps extends SwStartDeps {
   adder?: SwStatusAdder;
   refresher?: Pick<SwStatusRefresher, "refresh">;
   stops?: SwStopRequests;
-  changes?: Pick<SwChangeReader, "expire" | "replace" | "readNow">;
+  changes?: Pick<SwChangeReader, "expire" | "replace" | "readNow" | "follow">;
   dataDir?: string;
   /**
    * The change as the operator was shown it, without reading: the Inbox shows the project's status, the task
@@ -85,6 +85,9 @@ export function createSwContinue(deps: SwContinueDeps) {
     (deps.changes ?? getSharedSwChangeReader()).replace(projectPath, change);
     show(projectPath, change);
   };
+  /** Until the change shows it, the task page's reader reads at once and again (core/sw-change-reader.ts). */
+  const follow = (projectPath: string, changeId: string, until: (change: SwChangeDetail) => boolean): void =>
+    (deps.changes ?? getSharedSwChangeReader()).follow?.(projectPath, changeId, until);
   /** After a write: the task page and the board get a fresh read, else they read again. */
   const readAgain = async (projectPath: string, changeId: string): Promise<void> => {
     const changes = deps.changes ?? getSharedSwChangeReader();
@@ -140,6 +143,8 @@ export function createSwContinue(deps: SwContinueDeps) {
     }
     stops.forget(project.path, changeId);
     await readAgain(project.path, changeId);
+    // The loop was only just started: read on until the change shows its run, or that it stands again.
+    if (!failed.error) follow(project.path, changeId, (c) => c.run_active === true || c.next_step === "stop");
     return failed;
   };
 
@@ -225,12 +230,16 @@ export function createSwContinue(deps: SwContinueDeps) {
       await readAgain(project.path, changeId);
       return { error: swReasonOf(err), requested: false, message: null };
     }
+    let ended = false;
     if (answer.requested) {
       answer.message ??= "The stop takes effect after the current step.";
-      const ended = waiting?.endStep?.end() === true;
+      ended = waiting?.endStep?.end() === true;
       stops.remember(project.path, changeId, ended ? waiting!.endStep!.says : waiting?.says ?? answer.message, newestRun, ...(ended ? ([true] as const) : []));
     }
     await readAgain(project.path, changeId);
+    // The step is over and its run is ending: the page follows the change until it has, which is when Resume can be
+    // offered. After the read above, so that an older answer never replaces a newer one.
+    if (ended) follow(project.path, changeId, (c) => c.run_active !== true);
     return { requested: answer.requested, message: answer.message };
   };
 

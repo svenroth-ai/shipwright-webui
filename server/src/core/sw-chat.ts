@@ -68,6 +68,8 @@ export interface SwChatFrame {
   entries: SwInboxEntry[];
   /** The step a run works on now; absent: none is known to. */
   working?: string;
+  /** No run works and the change stands on a stop: a waiting message is taken only once it goes on. */
+  stopped?: boolean;
 }
 
 interface Line {
@@ -192,5 +194,5 @@ export function swChatFrame(
   for (const [id, text] of warnings) if (text) items.push(notice(id, "warn", text));
   const messages = swChatMessages(turns.entries);
   const waiting = swWaitingMessages(change.waiting_messages);
-  return { items, entries, ...(messages.length ? { messages } : {}), ...(waiting ? { waiting, ...(readAt !== undefined ? { waitingAt: readAt } : {}) } : {}), ...(working ? { working: words(working) } : {}) };
+  return { items, entries, ...(messages.length ? { messages } : {}), ...(waiting ? { waiting, ...(readAt !== undefined ? { waitingAt: readAt } : {}) } : {}), ...(working ? { working: words(working) } : {}), ...(change.run_active === false && change.next_step === "stop" ? { stopped: true } : {}) };
 }
