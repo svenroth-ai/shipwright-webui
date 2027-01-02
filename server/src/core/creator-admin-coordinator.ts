@@ -13,7 +13,7 @@ type SchedulePresentation={kind:"schedules";before:AssistantSchedules;after:Assi
 type Presentation=CommunicationPresentation|SchedulePresentation|{kind:"document";addition:string}|{kind:"stage";before:string;after:string};
 export type ApprovalView={id:string;target:string;action:string;before:string;after:string;consequence:string;presentation?:Presentation};
 export type AdminStatus={status:"pending";card:ApprovalView}|{status:"applied"|"declined"|"stale"|"unavailable"|"applying";message:string}|{status:"navigation";assistantId:string;message:string;section?:string};
-type Prepared={target:string;action:string;before:string;after:string;consequence:string;revision:string;presentation?:Presentation;apply:()=>Promise<boolean>};
+type Prepared={target:string;action:string;before:string;after:string;consequence:string;revision:string;presentation?:Presentation;apply:()=>Promise<boolean|{verified:true;notice:string}>};
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const format=(value:unknown)=>JSON.stringify(value,null,2);
 const id=()=>randomBytes(24).toString("base64url");
@@ -144,7 +144,8 @@ export class CreatorAdminCoordinator {
     try{
       const current=await this.prepare(entry.proposal,entry.operatorText);
       if(!("revision" in current)||!stillCurrent()||this.entries.get(key)!==entry||current.revision!==frozen.revision||current.before!==frozen.before||current.after!==frozen.after||current.target!==frozen.target)return entry.status={status:"stale",message:"The setting or conversation changed. Ask for a new preview before approving."};
-      entry.status=await frozen.apply()?{status:"applied",message:"Change saved and verified."}:{status:"unavailable",message:"The change could not be verified. Check the current setting before attempting another change."};
+      const applied=await frozen.apply();
+      entry.status=(applied===true||(typeof applied==="object"&&applied.verified===true))?{status:"applied",message:"Change saved and verified."+(typeof applied==="object"?" "+applied.notice:"")}:{status:"unavailable",message:"The change could not be verified. Check the current setting before attempting another change."};
       return entry.status;
     }catch{return entry.status={status:"unavailable",message:"The change could not be confirmed. Check the current setting before trying again."};}
   }

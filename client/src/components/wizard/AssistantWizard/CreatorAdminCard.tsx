@@ -12,7 +12,14 @@ function PlainChanges({before,after}:{before:string;after:string}){
   const changedAfter=next.filter(value=>!previous.includes(value));
   const compact=common.length>0&&(changedBefore.length>0||changedAfter.length>0)&&new Set(previous).size===previous.length&&new Set(next).size===next.length;
   const block=(label:string,values:string[])=> <div><strong>{label}</strong><p className="whitespace-pre-wrap">{values.join("\n")||"None"}</p></div>;
-  return <div className="creator-admin-diff">{block("Before",compact?changedBefore:previous)}<hr/>{block("After",compact?changedAfter:next)}{compact&&<>{block("Unchanged",common)}</>}</div>;
+  return <div className="creator-admin-diff">
+    {!compact?<>{block("Before",previous)}<hr/>{block("After",next)}</>:<>
+      {changedBefore.length>0&&block(changedAfter.length?"Before":"Removed",changedBefore)}
+      {changedBefore.length>0&&changedAfter.length>0&&<hr/>}
+      {changedAfter.length>0&&block(changedBefore.length?"After":"Added",changedAfter)}
+      {common.join("\n").length>80?<details><summary>Unchanged ({common.length})</summary><p className="whitespace-pre-wrap">{common.join("\n")}</p></details>:block("Unchanged",common)}
+    </>}
+  </div>;
 }
 function Changes({presentation,before,after}:{presentation?:OrganizationPresentation;before:string;after:string}){
   if(presentation?.kind==="communication"){
