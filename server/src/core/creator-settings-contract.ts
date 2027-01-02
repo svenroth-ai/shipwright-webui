@@ -19,7 +19,7 @@ export type SettingsSuggestion = {
 }[keyof Changes];
 export type SettingsPrepared = {
   target:string;action:string;before:string;after:string;consequence:string;revision:string;
-  apply:()=>Promise<boolean>;
+  apply:()=>Promise<boolean|{verified:true;notice:string}>;
 };
 export const unavailable=(message:string)=>({status:"unavailable" as const,message});
 export const unchanged=()=>({status:"applied" as const,message:"The requested setting is already in effect."});
