@@ -29,7 +29,7 @@ function setup({ step = "implement", capable = true, answer = { requested: true 
     flow: {
       readChange: async () => { log.push("read"); return change; },
       requestStop: async (_p, _c, waiting) => {
-        log.push(`sw stop: ${waiting}`);
+        log.push(`sw stop: ${waiting?.says}`);
         await new Promise((r) => setTimeout(r, 5));
         during?.(turns);
         log.push("sw stop answered");

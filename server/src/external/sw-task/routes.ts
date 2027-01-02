@@ -140,7 +140,7 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       if (asked?.reading) Object.assign(current, { swReading: true });
       if (asked?.error) Object.assign(current, { swReadError: asked.error });
       // Asked once: sw holds after the step it works on, and the page says so until the change shows the stop.
-      if (stopping) Object.assign(current, { swStop: false, swStopping: true });
+      if (stopping) Object.assign(current, { swStop: false, swStopping: true, ...(stops.endsStep(project.path ?? "", changeId) ? { swStoppingNow: true } : {}) });
       // "Resume" was answered and `sw` is at it: the change is not idle and is not resumed twice.
       if (writing(project.path, changeId)) Object.assign(current, { swResume: false, state: "active" });
       return c.json(sub === "" ? { task: current } : { status: "missing", task: current });

@@ -210,9 +210,10 @@ export function createSwContinue(deps: SwContinueDeps) {
 
   /**
    * `sw stop` at the change, the one way "Stop run" and the chat's Stop take. `waiting`: what the views say while
-   * a requested stop is not yet in the change, instead of `sw`'s own sentence. `error`: nothing was requested.
+   * a requested stop is not yet in the change, instead of `sw`'s own sentence, and whether the caller ends the
+   * running step for it. `error`: nothing was requested.
    */
-  const requestStop = async (project: { id: string; path: string }, change: SwChangeDetail | string, waiting?: string): Promise<SwStopRequested> => {
+  const requestStop = async (project: { id: string; path: string }, change: SwChangeDetail | string, waiting?: { says: string; endsStep: boolean }): Promise<SwStopRequested> => {
     const changeId = typeof change === "string" ? change : change.id;
     const newestRun = swNewestRun(runsOf(project.id, changeId));
     let answer;
@@ -225,7 +226,7 @@ export function createSwContinue(deps: SwContinueDeps) {
     }
     if (answer.requested) {
       answer.message ??= "The stop takes effect after the current step.";
-      stops.remember(project.path, changeId, waiting ?? answer.message, newestRun);
+      stops.remember(project.path, changeId, waiting?.says ?? answer.message, newestRun, ...(waiting?.endsStep ? ([true] as const) : []));
     }
     await readAgain(project.path, changeId);
     return { requested: answer.requested, message: answer.message };

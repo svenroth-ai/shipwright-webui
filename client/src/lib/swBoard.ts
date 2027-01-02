@@ -44,6 +44,11 @@ export function swStopping(task: ExternalTask): boolean {
   return (task as ExternalTask & { swStopping?: boolean }).swStopping === true;
 }
 
+/** The requested stop ends the running step at once (the chat's Stop), not after it. */
+export function swStoppingNow(task: ExternalTask): boolean {
+  return (task as ExternalTask & { swStoppingNow?: boolean }).swStoppingNow === true;
+}
+
 /** Why `sw` could not read this change, if it could not. */
 export function swUnavailable(task: ExternalTask): string | undefined {
   return (task as ExternalTask & { swUnavailable?: string }).swUnavailable;
