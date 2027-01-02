@@ -26,28 +26,43 @@ const ask = "POST /api/org/leads/planner/refine-focus";
 const save = "POST /api/org/leads/planner/settings/focus";
 const click = (name: string) => fireEvent.click(within(screen.getByTestId("learning-focus-dialog")).getByRole("button", { name }));
 
+/** Opens the focus dialog on a saved focus, with a fresh session and no write made yet. */
+async function openRefinableFocus() {
+  setup(view({ watcherFocus: "Release notes" }));
+  sessionStorage.clear();
+  const calls = stubFetch({
+    "GET /api/org/assistant-chats/options/planner": { status: 200, body: {models:["sonnet"],modes:["dontAsk","default"],defaultModel:"sonnet",defaultMode:"default"} },
+    [save]: { status: 200, body: {} },
+  });
+  renderPage();
+  fireEvent.click(await screen.findByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}));
+  fireEvent.click(await screen.findByTestId("edit-focus"));
+  return calls;
+}
+const backToFocus = () => fireEvent.click(screen.getByRole("button",{name:"Back to focus"}));
+const typeFocus = (value: string) => fireEvent.change(screen.getByLabelText("New focus"),{target:{value}});
+
 describe("Learning focus", () => {
   // @covers FR-01.71
-  it("uses the shared permission policy, resumes the same idea and never saves a selected reply automatically", async () => {
-    setup(view({ watcherFocus: "Release notes" }));
-    sessionStorage.clear();
-    const calls = stubFetch({
-      "GET /api/org/assistant-chats/options/planner": { status: 200, body: {models:["sonnet"],modes:["dontAsk","default"],defaultModel:"sonnet",defaultMode:"default"} },
-      [save]: { status: 200, body: {} },
-    });
-    renderPage();
-    fireEvent.click(await screen.findByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}));
-    fireEvent.click(await screen.findByTestId("edit-focus"));
+  it("uses the shared permission policy and resumes the same idea without saving", async () => {
+    const calls = await openRefinableFocus();
     click("Help me refine");
     const pane=await screen.findByTestId("focus-native-pane");
     const id=pane.getAttribute("data-id");
     expect(pane).toHaveAttribute("data-mode","default");
-    fireEvent.click(screen.getByRole("button",{name:"Back to focus"}));
+    backToFocus();
     expect(posts(calls)).toEqual([]);
     click("Help me refine");
     expect(await screen.findByTestId("focus-native-pane")).toHaveAttribute("data-id",id);
-    fireEvent.click(screen.getByRole("button",{name:"Back to focus"}));
-    fireEvent.change(screen.getByLabelText("New focus"),{target:{value:"Check release dates"}});
+  });
+
+  // @covers FR-01.71
+  it("starts a new conversation for a changed focus text and resumes that one", async () => {
+    const calls = await openRefinableFocus();
+    click("Help me refine");
+    const id=(await screen.findByTestId("focus-native-pane")).getAttribute("data-id");
+    backToFocus();
+    typeFocus("Check release dates");
     click("Help me refine");
     const changed = await screen.findByTestId("focus-native-pane");
     expect(changed).not.toHaveAttribute("data-id",id);
@@ -55,9 +70,21 @@ describe("Learning focus", () => {
     expect(JSON.parse(sessionStorage.getItem("assistant-focus-conversation:planner")!))
       .toEqual({id:changedId,rev:4,text:"Check release dates"});
     expect(Object.keys(sessionStorage).some(key=>key.includes("Check release dates"))).toBe(false);
-    fireEvent.click(screen.getByRole("button",{name:"Back to focus"}));
+    backToFocus();
     click("Help me refine");
     expect(await screen.findByTestId("focus-native-pane")).toHaveAttribute("data-id",changedId);
+    expect(posts(calls)).toEqual([]);
+  });
+
+  // @covers FR-01.71
+  it("never saves a selected reply automatically", async () => {
+    const calls = await openRefinableFocus();
+    typeFocus("Check release dates");
+    click("Help me refine");
+    await screen.findByTestId("focus-native-pane");
+    backToFocus();
+    click("Help me refine");
+    await screen.findByTestId("focus-native-pane");
     fireEvent.click(screen.getByRole("button",{name:"Use reply as focus"}));
     expect(await screen.findByLabelText("Suggested focus (editable)")).toHaveValue("Check plain language.");
     expect(posts(calls)).toEqual([]);
