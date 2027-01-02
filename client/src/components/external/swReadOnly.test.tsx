@@ -86,11 +86,12 @@ describe("card of a 2.0 change", () => {
   });
 
   // @covers FR-01.66
-  it("is a link in the list view", () => {
+  it("is a link in the list view; its one button is the card menu", () => {
     wrap(<TaskList tasks={[card]} />);
     const row = screen.getByTestId(`task-list-row-${ID}`);
     expect(row.querySelector("a")).not.toBeNull();
-    expect(row.querySelector("button")).toBeNull();
+    const buttons = row.querySelectorAll("button");
+    expect([...buttons].map((b) => b.getAttribute("data-testid"))).toEqual([`task-card-menu-${ID}`]);
   });
 
   // @covers FR-01.66
