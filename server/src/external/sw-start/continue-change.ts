@@ -45,6 +45,8 @@ export interface SwContinueRequest extends SwResumeOptions {
   question?: string;
   /** After an answer: a stop that stands now is not resumed over. */
   onlyIfReady?: boolean;
+  /** The operator was shown no stop: one that stands now is not cleared. */
+  noStop?: boolean;
 }
 
 export interface SwContinued {
@@ -111,7 +113,7 @@ export function createSwContinue(deps: SwContinueDeps) {
     }
     const stopped = read.next_step === "stop";
     // The operator acted on a question that is gone: nothing is resumed and no run starts.
-    if (request.stopId && read.next_step && !stopped) {
+    if ((request.stopId && read.next_step && !stopped) || (request.noStop && stopped)) {
       stops.forget(project.path, changeId);
       stands(project.path, read);
       return { error: SW_QUESTION_GONE, stale: true };
@@ -153,12 +155,14 @@ export function createSwContinue(deps: SwContinueDeps) {
   };
 
   /** Why "Resume" is refused at once, from what is held; undefined: nothing is held. */
-  const refusedNow = (projectPath: string, changeId: string, question?: string, stopId?: string): { refused: string | null } | undefined => {
+  const refusedNow = (projectPath: string, changeId: string, question?: string, stopId?: string, noStop?: boolean): { refused: string | null } | undefined => {
     const held = deps.known?.(projectPath, changeId, question !== undefined);
     // A listing that does not say whether a run works (an older core) cannot be judged on: read first.
     if (!held || held.run_active === undefined) return undefined;
     // With an identifier and no stop held, what to say depends on the change now: read first.
     if (stopId && held.next_step !== "stop") return undefined;
+    // Nor, where no stop was shown, with one held: the read says whether it stands.
+    if (noStop && held.next_step === "stop") return undefined;
     const standing = held.next_step === "stop" && held.question ? (swStopResume(held.question as Record<string, unknown>)?.question ?? null) : null;
     return { refused: question !== undefined && standing !== question ? SW_STOP_CHANGED : swWhyNotResumable(held) };
   };

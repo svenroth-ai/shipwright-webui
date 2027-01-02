@@ -17,7 +17,9 @@ import { sendSwAnswer, SwAnswerError, swErrorMayHaveRun, type SwAnswer, type SwI
  *  its identifier: the same words asked again are another question. */
 export function swRevision(action: SwInboxAction | SwAnswer | undefined): string {
   if (!action) return "";
-  const words = action.type === "confirm" ? (action.fingerprint ?? action.digest) : action.question;
+  const words =
+    action.type === "confirm" ? (action.fingerprint ?? action.digest)
+    : action.type === "resume" && action.run ? `${action.question} ${action.run}` : action.question;
   return action.stopId ? `${words} ${action.stopId}` : words;
 }
 

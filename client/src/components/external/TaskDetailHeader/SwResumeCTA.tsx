@@ -10,6 +10,7 @@ import { detailKey } from "../../../hooks/useExternalTasks";
 import { contextKey } from "../../../hooks/useMissionContext";
 import { followSwChange } from "../../../hooks/useSwFollow";
 import { useShownSwStopId } from "../../../hooks/useShownSwStopId";
+import { swNoStop } from "../../../lib/swBoard";
 import { continueSwChange } from "../../../lib/swStart";
 import type { ResumeCTAProps } from "./ResumeCTA";
 
@@ -26,7 +27,7 @@ export function SwResumeCTA({ task, onError, iconOnly = false, className }: Resu
     // The server answers before the run shows: the page reads on until it does.
     followSwChange(queryClient, task.taskId);
     try {
-      await continueSwChange(task.projectId, change, stopId);
+      await continueSwChange(task.projectId, change, stopId, ...(swNoStop(task) ? ([true] as const) : []));
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
     } finally {

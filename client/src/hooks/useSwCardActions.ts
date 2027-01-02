@@ -8,7 +8,7 @@ import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-q
 import type { SwCardMenuEntries } from "../components/external/taskCardMenuModel";
 import type { BoardColumn } from "../lib/boardColumnApi";
 import type { ExternalTask } from "../lib/externalApi";
-import { isSwChangeCard, SW_CARDS_KEY, swResumable, swStopId, swStoppable } from "../lib/swBoard";
+import { isSwChangeCard, SW_CARDS_KEY, swNoStop, swResumable, swStopId, swStoppable } from "../lib/swBoard";
 import { SW_COLUMN_TRIGGERS, type SwColumnTriggers } from "../lib/swColumnTriggers";
 import { continueSwChange, stopSwRun } from "../lib/swStart";
 import { showNotice } from "../lib/undoToast";
@@ -24,6 +24,8 @@ interface SwWrite {
 }
 
 const changeOf = (task: ExternalTask): string => task.taskId.split(":")[2];
+/** Passed on only where the card was drawn without a stop. */
+const noStopShown = (task: ExternalTask): [] | [true] => (swNoStop(task) ? [true] : []);
 
 /** The write that runs for this card now, whoever asked for it (menu or drop). */
 export function useSwPending(taskId: string): SwWriteKind | undefined {
@@ -70,7 +72,7 @@ export function useSwCardActions(task: ExternalTask): SwCardMenuEntries {
     pending,
     onOpen: () => navigate(`/tasks/${task.taskId}`),
     onResume: swResumable(task) || pending === "resume"
-      ? () => run(task, "resume", () => continueSwChange(task.projectId, changeOf(task), swStopId(task)))
+      ? () => run(task, "resume", () => continueSwChange(task.projectId, changeOf(task), swStopId(task), ...noStopShown(task)))
       : undefined,
     onStop: swStoppable(task) || pending === "stop"
       ? () => run(task, "stop", () => stopSwRun(task.projectId, changeOf(task)))
@@ -93,7 +95,7 @@ export function useSwColumnTrigger(
     if (action === "stop" && swStoppable(task)) {
       run(task, "stop", () => stopSwRun(task.projectId, changeOf(task)));
     } else if (action === "resume" && swResumable(task)) {
-      run(task, "resume", () => continueSwChange(task.projectId, changeOf(task), swStopId(task)));
+      run(task, "resume", () => continueSwChange(task.projectId, changeOf(task), swStopId(task), ...noStopShown(task)));
     }
   };
 }

@@ -20,6 +20,7 @@ import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-chan
 import { swKnownChange } from "../../core/sw-known.js";
 import { swLateChangeNote } from "../../core/sw-late-failures.js";
 import { swCurrentTask } from "../../core/sw-current-task.js";
+import { swNewestRunEndedAt } from "../../core/sw-ended-run.js";
 import { swOfferedActions } from "../../core/sw-continue.js";
 import type { SwDocuments } from "../../core/sw-documents.js";
 import { swStandingRunFailure, swNewestRun, swRunFolder } from "../../core/sw-last-run.js";
@@ -156,7 +157,11 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
 
     if (sub === "" || sub === "transcript") {
       // The header reads the change as the feed does, so the page does not contradict itself.
-      const snapshot = (deps.changes ?? getSharedSwChangeReader()).read(project.path, changeId);
+      const reader = deps.changes ?? getSharedSwChangeReader();
+      const snapshot = reader.read(project.path, changeId);
+      // A run that ended after that read began has made it old: read again at once, not after the pause.
+      const ended = swNewestRunEndedAt(swRunFolder(dataDir(), project.id, changeId));
+      if (!snapshot.error && snapshot.readAt !== undefined && ended !== null && snapshot.readAt < ended) reader.readNow?.(project.path, changeId);
       // Any read may be the one that shows a remembered stop as over.
       const stopping = snapshot.change ? stops.read(project.path ?? "", snapshot.change, swNewestRun(swRunFolder(dataDir(), project.id, changeId))) : null;
       const current = swCurrentTask(bound, snapshot, dataDir());
