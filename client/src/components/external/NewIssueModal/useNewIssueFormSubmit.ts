@@ -14,6 +14,7 @@
 
 import { useCallback, useRef, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { useOrgChart } from "../../../hooks/useOrgChart";
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -84,6 +85,7 @@ export interface UseNewIssueFormSubmitInput {
 
 export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
   const qc = useQueryClient();
+  const chart=useOrgChart(false);
   const navigate = useNavigate();
   // Synchronous in-flight guard (Step 3.5 review OpenAI #3 —
   // duplicate-submit protection). The setSubmitting(true) below is async
@@ -131,6 +133,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
           actionId?: string;
           description?: string;
           domain?: string;
+          assignAssistant?: true;
           priority?: "P0" | "P1" | "P2" | "P3";
           complexityHint?: "small" | "medium" | "large";
           tags?: string[];
@@ -154,6 +157,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
           createPayload.description = input.description.trim();
         }
         Object.assign(createPayload, boardFields(input));
+        if(submitAction==="save"&&!swChange&&input.runtime==="claude"&&createPayload.domain&&chart.data?.leads&&Object.hasOwn(chart.data.leads,createPayload.domain))createPayload.assignAssistant=true;
         if (swChange) createPayload.autonomy = input.autonomy;
         if (swChange && input.swFix) createPayload.swFix = true;
         if (input.showLeadComplexityHint && input.leadComplexityHint !== "") {
@@ -257,7 +261,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
         inFlightRef.current = false;
       }
     },
-    [navigate, input],
+    [navigate, input, chart.data],
   );
 
   return { onSubmit };

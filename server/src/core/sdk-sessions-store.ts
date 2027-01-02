@@ -203,6 +203,8 @@ export interface ExternalTask extends ExternalTaskSideFields {
    * blockedBy, leadParentTaskId. PATCH-only: poFeedback, taskStateId. Daemon-owned (MED-4): claim*, leadHandoff, promotedFromTriageId.
    */
   domain?: string;
+  /** Server-generated proof that an operator explicitly assigned this Board task. */
+  assistantAssignmentId?: string;
   priority?: LeadPriority;
   complexityHint?: LeadComplexityHint;
   tags?: string[];
