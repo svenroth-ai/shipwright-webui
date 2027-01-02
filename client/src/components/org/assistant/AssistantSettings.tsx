@@ -29,6 +29,7 @@ import { modelLabel } from "../../../lib/chatModelNames";
 import { useWidthClass } from "../../../hooks/useWidthClass";
 import { SegmentedControl } from "../../common/SegmentedControl";
 import { ProfileRowContent, Sheet } from "./assistantBits";
+import { AssistantScheduleEditor } from "./AssistantScheduleEditor";
 import { AssistantContextAssignments } from "../OrgContexts";
 import { AssistantApprovedRun } from "./AssistantApprovedRun";
 import { ReportingLineDialog } from "./ReportingLineDialog";
@@ -122,7 +123,7 @@ function StageSwitch({ view }: { view: AssistantPageView }) {
       </span>
       {confirming !== null ? (
         <span className="inline-flex flex-wrap items-center gap-2" data-testid="assistant-stage-confirm">
-          <span className="org-meta">{RAISE_TEXT[confirming]}</span>
+          <span className="org-meta">{RAISE_TEXT[confirming] + (view.stage==="watches" && !!view.schedules?.work.length ? " Configured work schedules become active at their next scheduled time." : "")}</span>
           <button type="button" data-testid="assistant-stage-confirm-yes" onClick={() => send(confirming)} className="ax-btn2 ax-btn2-strong">
             Switch to {confirming}
           </button>
@@ -208,6 +209,7 @@ export function AssistantSettings({ view, communication, skillDetails }: { view:
   const [editing, setEditing] = useState<SettingsGroup | "reporting" | null>(null);
   const watches = view.stage === "watches";
   const open = (group: SettingsGroup | "reporting") => () => setEditing(group);
+  const [scheduleEditing,setScheduleEditing]=useState(false);
   const stage = view.stage[0].toUpperCase() + view.stage.slice(1);
   const budget = view.budgetUsd === null ? "No limit set" : view.budgetUsd === 0 ? "$0 · starts stopped" : `$${view.budgetUsd} per 7 days${view.budgetModel ? ` · ${view.budgetModel}` : ""}`;
   const phone = useWidthClass() === "compact";
@@ -237,9 +239,11 @@ export function AssistantSettings({ view, communication, skillDetails }: { view:
         <SettingRow icon={Folder} label="Reads" value={rootsText(view.readRoots, "Only its own folder")} edit="reads" onEdit={open("roots")} />
         <SettingRow icon={Folder} label="Writes" value={rootsText(view.writeRoots, "Only its own folder")} edit="writes" onEdit={open("roots")} />
       </Sheet></div>
+      {scheduleEditing&&<AssistantScheduleEditor view={view} onClose={()=>setScheduleEditing(false)}/>}
       {selected.id === "contexts" && <Sheet title="Contexts" testId="assistant-context-settings" bare><AssistantContextAssignments assistantId={view.id}/></Sheet>}
       <div hidden={selected.id !== "schedule"}><Sheet title="Schedule and output" testId="assistant-operation-settings" bare>
-        <SettingRow icon={Clock} label="Schedule" value={wakeText(view.wake)} edit="wakes" editLabel="Edit when it runs" onEdit={open("wake-output")} />
+        <SettingRow icon={Clock} label="Observation and work schedules" value={view.schedules?`${view.schedules.observation.length} observation · ${view.schedules.work.length} work${view.stage==="watches"&&view.schedules.work.length?" (inactive)":""}`:"Separate custom schedules"} edit="schedules" onEdit={()=>setScheduleEditing(true)} />
+        <SettingRow icon={Clock} label={view.schedules?"Existing trigger and output":"Existing schedule"} value={view.schedules?(view.wake.event?wakeText(view.wake):"Timing uses the separate schedules above"):wakeText(view.wake)} edit="wakes" editLabel="Edit when it runs" onEdit={open("wake-output")} />
         <SettingRow icon={Send} label="Delivers" value={view.output} edit="hands on" editLabel="Edit what it delivers" onEdit={open("wake-output")} />
       </Sheet></div>
       <div hidden={selected.id !== "budget"}><Sheet title="Models and budget" testId="assistant-budget-settings" bare>

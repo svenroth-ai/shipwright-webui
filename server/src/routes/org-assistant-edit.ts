@@ -1,3 +1,4 @@
+import { assistantSchedules } from "../core/assistant-schedules.js";
 /*
  * routes/org-assistant-edit.ts — the assistant page's Edit dialogs and its
  * direct stage switch (assistant-sessions WU 9B, AS-14).
@@ -68,7 +69,7 @@ import { requireChartLead } from "./org-chart-lead-guard.js";
 import { CONTROL_RE, REASON_SLUG, SKILL_NAME_RE } from "./org-assistant-wizard.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 
-export const EDIT_GROUPS: readonly AssistantEditGroup[] = ["focus", "skill", "approver", "reporting", "wake-output", "stage", "roots", "budget", "status"];
+export const EDIT_GROUPS: readonly AssistantEditGroup[] = ["focus", "schedules", "skill", "approver", "reporting", "wake-output", "stage", "roots", "budget", "status"];
 const STAGES = ["watches", "proposes", "acts"] as const;
 const STATUSES = ["active", "inactive", "archived"] as const;
 /** Leadwright's fixed wake events (the state schema's enum) besides `output_approved`. */
@@ -121,6 +122,10 @@ function wakeOf(value: unknown): Record<string, unknown> | null {
 /** The dialog's change, validated, as Leadwright's fields of that group. `record` is the assistant as read now. */
 function buildChange(group: AssistantEditGroup, change: Record<string, unknown>, record: Record<string, unknown>, ledger: SkillCheckLedger): Built {
   switch (group) {
+    case "schedules": {
+      const schedules=assistantSchedules(change.schedules);
+      return Object.keys(change).length===1&&schedules?{ok:true,change:{schedules}}:bad("invalid_schedules");
+    }
     case "focus": {
       const { watcherFocus, learningFocus: rawFocus } = change;
       if (!Object.keys(change).length || Object.keys(change).some(key=>key!=="watcherFocus"&&key!=="learningFocus") ||
@@ -198,6 +203,7 @@ export function settingsSnapshot(record: unknown): AssistantSettingsSnapshot | n
     skill: record.skill,
     stage: stage as AssistantSettingsSnapshot["stage"],
     status: record.status as AssistantSettingsSnapshot["status"],
+    ...(assistantSchedules(record.schedules)?{schedules:assistantSchedules(record.schedules)}:{}),
     wakeSchedule: typeof wake.schedule === "string" ? wake.schedule : null,
     wakeEvent: typeof event?.type === "string" ? event.type : null,
     wakeFrom: typeof event?.from === "string" ? event.from : null,
@@ -304,7 +310,8 @@ export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteD
 
     const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
     const args = ["state", "update", id, "--group", group, "--if-match", String(rev)];
-    const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, input: { change: built.change }, ...(group==="focus" && Object.hasOwn(built.change,"learningFocus")?{requiredLearningFocusVersion:1}:{}), ...(group === "reporting" || group === "focus" ? { requiredCommandUsage: `state update <id> --group ${group} --if-match <rev> --stdin` } : {}) });
+    const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, input: { change: built.change }, ...(group==="focus" && Object.hasOwn(built.change,"learningFocus")?{requiredLearningFocusVersion:1}:{}), ...(group==="schedules"?{requiredAssistantSchedulesVersion:1}:{}), ...(group === "reporting" || group === "focus" ? { requiredCommandUsage: `state update <id> --group ${group} --if-match <rev> --stdin` } : {}) });
+    if (group === "schedules" && outcome.kind === "transport_failed" && outcome.code === "command_unsupported") return c.json({error:"schedules_update_required"},503);
     if (group === "focus" && outcome.kind === "transport_failed" && outcome.code === "command_unsupported") {
       return c.json({ error: "focus_update_required" }, 503);
     }

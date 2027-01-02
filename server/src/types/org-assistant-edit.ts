@@ -1,3 +1,4 @@
+import type { AssistantSchedules } from "../core/assistant-schedules.js";
 /*
  * types/org-assistant-edit.ts — canonical shapes of the assistant page's Edit
  * dialogs (assistant-sessions WU 9B, AS-14). Verbatim client mirror:
@@ -10,7 +11,7 @@
  */
 
 /** One edit dialog: Leadwright's `state update --group` groups. */
-export type AssistantEditGroup = "focus" | "skill" | "approver" | "reporting" | "wake-output" | "stage" | "roots" | "budget" | "status";
+export type AssistantEditGroup = "focus" | "schedules" | "skill" | "approver" | "reporting" | "wake-output" | "stage" | "roots" | "budget" | "status";
 
 /** What a saved edit did: the record's new revision, and whether anything changed. */
 export interface AssistantSettingsSavedView {
@@ -30,6 +31,7 @@ export interface AssistantSettingsSnapshot {
   skill: string;
   stage: "watches" | "proposes" | "acts";
   status: "active" | "inactive" | "archived";
+  schedules?: AssistantSchedules;
   wakeSchedule: string | null;
   wakeEvent: string | null;
   wakeFrom: string | null;

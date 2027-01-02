@@ -1,3 +1,4 @@
+import { assistantSchedules } from "../../core/assistant-schedules.js";
 /*
  * external/org/assistant-page-view.ts — projects one assistant of
  * Leadwright's state file (read by `core/leadwright-state-reader.ts`, WU B1)
@@ -93,6 +94,7 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     stage,
     status: a.status === "inactive" ? "inactive" : "active",
     wake: wakeView(state, a),
+    ...(assistantSchedules(a.schedules)?{schedules:assistantSchedules(a.schedules)}:{}),
     output: a.output.name,
     approver,
     trustsApprover: approver !== null && trustFlag(a, approver.id),
