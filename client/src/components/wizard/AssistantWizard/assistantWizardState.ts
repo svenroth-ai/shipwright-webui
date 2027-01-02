@@ -1,3 +1,4 @@
+import type { LearningFocus } from "../../../lib/learningFocus";
 import type { SharedSkillRef } from "../../../lib/sharedSkillApi";
 /*
  * assistantWizardState — the new-assistant wizard's reducer, flight-plan rows
@@ -71,6 +72,7 @@ export interface AssistantWizardAnswers {
   budgetModel: string;
   learningModel?: string;
   sharedSkills?: SharedSkillRef[];
+  learningFocus?: LearningFocus;
 }
 
 export interface AssistantWizardState {
@@ -236,6 +238,7 @@ export function buildAssistantRecord(a: AssistantWizardAnswers): { id: string; r
     status: "active",
   };
   if (a.sharedSkills?.length) record.sharedSkills = a.sharedSkills;
+  if (a.learningFocus) record.learningFocus = a.learningFocus;
   // Greyed in watches and not sent; otherwise "you" or the assistant above it, never itself.
   if (a.stage !== "watches") record.approver = a.approver === "you" ? "you" : a.reportsTo;
   return { id: a.id, record };

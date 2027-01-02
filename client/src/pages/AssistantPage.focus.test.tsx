@@ -65,6 +65,24 @@ describe("Learning focus", () => {
     expect(posts(calls)).toEqual([]);
   });
 
+  it("refines and edits a detailed learning focus without saving before explicit confirmation", async()=>{
+    const focus={objective:"Improve UX",include:"Contrast",exclude:"Build policy",generalization:"Keep exceptions"};
+    setup(view({watcherFocus:"Release notes",learningFocus:focus}));
+    const suggested={...focus,include:"Contrast and mobile readability"};
+    const calls=stubFetch({[ask]:{status:200,body:{question:"",draft:"",learningFocus:suggested,costUsd:0.01}},[save]:{status:200,body:{}}});
+    renderPage();
+    fireEvent.click(await screen.findByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/}));
+    fireEvent.click(await screen.findByTestId("edit-focus"));
+    expect(screen.getByLabelText("Learning objective")).toHaveValue("Improve UX");
+    click("Guided questions");click("Ask Claude");
+    await waitFor(()=>expect(screen.getByLabelText("What to notice")).toHaveValue(suggested.include));
+    expect(posts(calls)).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText("What to leave out"),{target:{value:"Generic build policy"}});
+    click("Save focus");
+    await waitFor(()=>expect(posts(calls)).toHaveLength(2));
+    expect(posts(calls)[1].body).toMatchObject({rev:4,change:{learningFocus:{...suggested,exclude:"Generic build policy"}}});
+  });
+
   // @covers FR-01.71
   it("sends only the explicit line and turns and saves an edited draft against the original revision", async () => {
     setup(view({ watcherFocus: "Release notes" }));
