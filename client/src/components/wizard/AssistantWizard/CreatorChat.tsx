@@ -11,6 +11,10 @@ import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
 import { ApiError } from "../../../lib/externalApi";
 import { assistantKeys } from "../../../lib/assistantApi";
 import { creatorWorkspaceSummary, openCreatorChat, skillDraft, type DraftRequest, type CreatorLearningSource, type CreatorLibrarySkill } from "../../../lib/skillCreatorApi";
+import { comparisonResultText } from "../../../lib/skillEvaluationApi";
+import { useSkillEvaluation } from "./useSkillEvaluation";
+import { SkillEvaluationPanel, evaluationStatusText } from "./SkillEvaluationPanel";
+import { fetchLearningList, learningKeys } from "../../../lib/learningsApi";
 import { OverviewRow, OverviewPhase, CreatorPrepareStatus, SkillCapabilities, SkillReview, SkillSources } from "./CreatorOverview";
 import { MaintenanceReviewPanel } from "./MaintenanceReview";
 import { CreatorSetupSummary, useCreatorSetupDraft } from "./CreatorSetupSummary";
@@ -80,7 +84,7 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
   const [composer, setComposer] = useState<{ scope: string; text: string }>();
   const [reconciled, setReconciled] = useState<{ scope: string; text: string }>();
   const [insert, setInsert] = useState<{ text: string; key: number }>();
-  const [activation, setActivation] = useState<{ action: "saveAndActivate" | "activate" | "restore"; revision: number; assistantRevision: number }>();
+  const [activation, setActivation] = useState<{ action: "saveAndActivate" | "activate" | "restore"; revision: number; assistantRevision: number; comparisonId?:string; comparisonRevision?:number }>();
   const [activationChanged, setActivationChanged] = useState(false);
   const [resume, setResume] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -192,7 +196,23 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
     if (wasPreparing.current && !preparing && !change.isPending && !read.isFetching) void read.refetch();
     wasPreparing.current = preparing;
   }, [preparing, change.isPending, read.isFetching, read.refetch]);
-  const busy = read.isFetching || change.isPending || open.isPending || (running && !workspaceMismatch) || writing || reviewing;
+  const evaluationEnabled=!!draftId&&!!learning&&!!effectiveBase&&!!d&&!mismatch;
+  const evaluation=useSkillEvaluation(learning?.source.assistantId,draftId,d?.ready||d?.folder?d.revision:0,evaluationEnabled);
+  const caseLearnings=useQuery({queryKey:learningKeys.list(learning?.source.assistantId??""),queryFn:()=>fetchLearningList(learning!.source.assistantId),enabled:evaluationEnabled&&!evaluation.unsupported,retry:false});
+  const evaluating=evaluationEnabled&&(evaluation.change.isPending||evaluation.waiting||evaluation.data?.report?.status==="running");
+  const comparisonBlocksUse=evaluationEnabled&&(!evaluation.permitted||evaluation.adding);
+  const evaluationTarget=useRef<HTMLDivElement>(null);
+  const [showEvaluation,setShowEvaluation]=useState(false);
+  useEffect(()=>{
+    if(showEvaluation&&evaluationTarget.current){
+      const details=evaluationTarget.current.querySelector("details");
+      if(details)evaluation.setExpanded(true);
+      evaluationTarget.current.scrollIntoView({block:"nearest"});
+      evaluationTarget.current.querySelector<HTMLElement>("summary")?.focus({preventScroll:true});
+      setShowEvaluation(false);
+    }
+  },[showEvaluation,overview]);
+  const busy = evaluating || read.isFetching || change.isPending || open.isPending || (running && !workspaceMismatch) || writing || reviewing;
   useEffect(() => { onBusy?.(busy); return () => onBusy?.(false); }, [busy, onBusy]);
   const storedChecked = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -258,20 +278,23 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
   const combinedPublication = !!learning && d?.creatorPrepareVersion === 1 && !d.folder && !d.outcome;
   const restoring = !!d?.before && !!d.folder && learning?.activeSkill === d.plan?.name;
   const requestActivation = (action: "saveAndActivate" | "activate" | "restore") => {
-    if (!d || !learning) return;
+    if (!d || !learning || action!=="restore"&&comparisonBlocksUse) return;
     setActivationChanged(false);
-    setActivation({action, revision:d.revision, assistantRevision:learning.assistantRevision});
+    setActivation({action, revision:d.revision, assistantRevision:learning.assistantRevision,
+      ...(action!=="restore"&&evaluation.comparisonId?{comparisonId:evaluation.comparisonId,comparisonRevision:evaluation.comparisonRevision}:{})});
   };
   const confirmActivation = () => {
     if (!activation || !d || !learning) return;
     setActivation(undefined);
-    if (activation.revision !== d.revision || activation.assistantRevision !== learning.assistantRevision || staleRevision || mismatch || busy) {
+    if (activation.revision !== d.revision || activation.assistantRevision !== learning.assistantRevision || staleRevision || mismatch || busy ||
+        activation.action!=="restore"&&(comparisonBlocksUse||activation.comparisonId!==evaluation.comparisonId||activation.comparisonRevision!==evaluation.comparisonRevision)) {
       setActivationChanged(true);
       return;
     }
-    change.mutate(activation);
+    const {comparisonRevision:_comparisonRevision,...request}=activation;
+    change.mutate(request);
   };
-  const phase = running ? activity ?? "Connecting to Claude Code" : preparing ? prepareLabel : error ? "Action needed" : busy ? "Checking…" : mismatch ? "Choose a conversation" : d?.folder ? "Saved" : d?.outcome === "failed" ? "Request stopped or failed" : d?.outcome === "clarifying" ? "Claude needs your reply" : d?.outcome === "declined" ? "Request declined" : d?.ready ? "Ready for review" : "Waiting for your message";
+  const phase = evaluating?"Comparing both skill versions":running ? activity ?? "Connecting to Claude Code" : preparing ? prepareLabel : error ? "Action needed" : busy ? "Checking…" : mismatch ? "Choose a conversation" : d?.folder ? "Saved" : d?.outcome === "failed" ? "Request stopped or failed" : d?.outcome === "clarifying" ? "Claude needs your reply" : d?.outcome === "declined" ? "Request declined" : d?.ready ? "Ready for review" : "Waiting for your message";
   useEffect(() => {
     if (mismatch || discard) setOverview(false);
     else if (d?.folder) setOverview(true);
@@ -316,7 +339,7 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
     <p>An attachment was selected before you left. You can select it again in Skill overview.</p>
     <button type="button" className="btn-outline" onClick={() => { markCreatorAttachment(unsentScope, false); setAttachmentDismissed(unsentScope); }}>Dismiss</button>
   </div> : null;
-  const conversationPrompt = <>{activationChanged && <p role="alert" className="creator-inline-status">The assistant or draft changed. Check the current skill before confirming again.</p>}{previousSubmission && <p className="creator-inline-status" role="status">An unconfirmed message from the previous conversation is kept in the message field. Review it before sending.</p>}{attachmentPrompt}</>;
+  const conversationPrompt = <>{evaluationEnabled&&evaluation.waiting&&<p role="status" className="creator-inline-status">A comparison is already running. Its saved result will appear here.</p>}{evaluationEnabled&&!evaluation.waiting&&evaluation.data?.report&&<div className="creator-inline-status" role="status"><p>{evaluationStatusText(evaluation.data.report.status)}. {comparisonResultText(evaluation.data.report)&&`${comparisonResultText(evaluation.data.report)}. `}{evaluation.data.report.status==="eligible"?"Review the comparison before you choose whether to use this skill.":evaluation.data.report.status==="blind"?"Review the answers against the agreed criteria.":"Your active skill remains unchanged until an explicit decision."}</p><button className="btn-outline" type="button" onClick={()=>{evaluation.setReportId(undefined);setOverview(true);setShowEvaluation(true);}}>View latest comparison</button></div>}{activationChanged && <p role="alert" className="creator-inline-status">The assistant or draft changed. Check the current skill before confirming again.</p>}{previousSubmission && <p className="creator-inline-status" role="status">An unconfirmed message from the previous conversation is kept in the message field. Review it before sending.</p>}{attachmentPrompt}</>;
   const status = <OverviewPhase phase={preparing?"Preparing skill":phase} ready={phase === "Ready for review"} />;
   const overviewBody = <>
         <div className="creator-overview-content">
@@ -341,6 +364,12 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
             {d.coverage?.map((row,i) => <p key={i}><strong>{labels(row.lines)} · {row.unresolved ? "Unresolved" : d.plan?.capabilities[row.capability - 1] ?? "Unverified"}</strong> {row.treatment}</p>)}
           </SkillSources>
           <SkillReview draft={d} />
+          {evaluationEnabled&&draftId&&learning&&<div ref={evaluationTarget}>
+            <details className="creator-overview-row creator-evaluation-overview" open={evaluation.expanded} onToggle={event=>evaluation.setExpanded(event.currentTarget.open)}>
+              <summary>Compare skill versions {!evaluation.expanded&&evaluation.data?.report&&<small> · {evaluationStatusText(evaluation.data.report.status)}</small>}</summary>
+              <div className="creator-row-body">{evaluation.unsupported?<p>Update Leadwright to compare skill versions. Ordinary skill improvements remain available.</p>:<>{caseLearnings.isError&&<p role="status">Confirmed learning references are unavailable. <button type="button" className="btn-outline" onClick={()=>void caseLearnings.refetch()}>Check again</button></p>}<SkillEvaluationPanel key={draftId} controller={evaluation} draftId={draftId} revision={d.revision} assistantRevision={learning.assistantRevision} prepared={!!d.ready&&!!d.audit&&!d.folder&&!d.outcome&&!staleRevision&&!unsent.trim()} busy={busy&&!evaluating} lines={caseLearnings.data?.lines??[]}/></>}</div>
+            </details>
+          </div>}
           {d.workspace && (d.ready || (maintenance && d.outcome==="failed")) && d.audit && !d.folder && <button type="button" className="btn-outline" disabled={busy} onClick={() => {
             setInsert(previous => ({ key: (previous?.key ?? 0) + 1, text: "Please review the latest feedback and help me refine the draft." }));
             setOverview(false);
@@ -356,8 +385,8 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
 
           {!preparing && !d.ready && !d.folder && (!maintenance || d.maintenance?.choice) && <div className="ac-save"><button type="button" className="btn-primary" disabled={!canReview} onClick={review}>Prepare skill</button><p>{maintenance ? (canReview ? "Check Claude’s drafted changes before reviewing and saving." : "Send the prepared request to Claude, then check the draft here.") : "When Claude has drafted the skill, select Prepare skill to check the instructions, learnings and automatic checks before you review it."}</p></div>}
           {!preparing && d.ready && d.audit && d.plan && !d.folder && <div className="ac-save">
-            <button type="button" className="btn-primary" disabled={busy || staleRevision || !!error || discard || !!unsent.trim()} onClick={() => combinedPublication ? requestActivation("saveAndActivate") : change.mutate({ action: "save", revision: d.revision })}>{d.outcome ? "Save previous reviewed version" : combinedPublication ? "Save and use skill" : learning ? "Save skill" : "Save and check skill"}</button><p>{combinedPublication ? "Review the prepared skill, then confirm to save it and switch your assistant to this version." : learning ? "Your current skill stays active until you switch." : "Review the prepared skill, then save it to continue to the skill check."}</p></div>}
-          {d.folder && d.plan && (learning ? <button type="button" className="btn-primary" disabled={busy || !!error || !!d.maintenance?.stale} onClick={() => requestActivation(restoring ? "restore" : "activate")}>{restoring ? "Restore previous skill" : "Use skill"}</button> : <div className="ac-save">
+            <button type="button" className="btn-primary" disabled={busy || staleRevision || !!error || discard || !!unsent.trim() || comparisonBlocksUse} onClick={() => combinedPublication ? requestActivation("saveAndActivate") : change.mutate({ action: "save", revision: d.revision })}>{d.outcome ? "Save previous reviewed version" : combinedPublication ? "Save and use skill" : learning ? "Save skill" : "Save and check skill"}</button>{comparisonBlocksUse&&<p role="status">{evaluation.adding?"Finish or cancel editing the comparison cases first.":"Check the comparison before using this version."}</p>}<p>{combinedPublication ? "Review the prepared skill, then confirm to save it and switch your assistant to this version." : learning ? "Your current skill stays active until you switch." : "Review the prepared skill, then save it to continue to the skill check."}</p></div>}
+          {d.folder && d.plan && (learning ? <button type="button" className="btn-primary" disabled={busy || !!error || !!d.maintenance?.stale || !restoring&&comparisonBlocksUse} onClick={() => requestActivation(restoring ? "restore" : "activate")}>{restoring ? "Restore previous skill" : "Use skill"}</button> : <div className="ac-save">
             <button type="button" className="btn-primary" disabled={busy || !!error || setupNeedsSave}
               onClick={() => { if (!setupNeedsSave) useSkill?.(d.folder!, d.plan!.intent); }}>Continue to skill check</button>
             {setupNeedsSave && <p role="status">{setupDraft.pending ? "Wait for the setup draft to finish saving." : "Save setup above before continuing to the skill check."}</p>}
@@ -380,7 +409,7 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
           setOverview(false);
           setInsert(previous => ({ key: (previous?.key ?? 0) + 1, text: stepRepairRequest }));
         }}>Ask Claude to fix it</button>}<button className="btn-outline" disabled={repairStep || auditRetry ? !canReview : busy} onClick={repairStep || auditRetry ? review : () => void retry()}>{repairStep ? "Review again" : auditRetry ? "Prepare again" : "Check again"}</button>{!repairStep && !chatId && <button className="btn-outline" type="button" disabled={busy} onClick={back}>Return later</button>}</div></div>}
-        {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={conversationPrompt} creatorInputDisabled={change.isPending || reviewing || !!d?.folder} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorRecovery={recovery} creatorInsert={insert} onCreatorInserted={() => setInsert(undefined)} creatorReconciledText={reconciled?.scope === unsentScope ? reconciled.text : undefined} onCreatorRetry={() => void retry(true)} onCreatorSent={onSent} onCreatorSubmitted={(text, clientId) => storeCreatorUnsent(unsentScope, text, d?.revision, true, clientId, d?.workspace?.id)} onUnsupported={() => void retry(true)} emptyHint={opening} />}
+        {!mismatch && !discard && chatId && <ChatPane key={chatId} taskId={chatId} creator active taskState="active" creatorPrompt={conversationPrompt} creatorInputDisabled={change.isPending || reviewing || evaluating || !!d?.folder} onCreatorActivity={onActivity} onCreatorDraft={onDraft} creatorInitialDraft={unsent} creatorRecovery={recovery} creatorInsert={insert} onCreatorInserted={() => setInsert(undefined)} creatorReconciledText={reconciled?.scope === unsentScope ? reconciled.text : undefined} onCreatorRetry={() => void retry(true)} onCreatorSent={onSent} onCreatorSubmitted={(text, clientId) => storeCreatorUnsent(unsentScope, text, d?.revision, true, clientId, d?.workspace?.id)} onUnsupported={() => void retry(true)} emptyHint={opening} />}
         {!chatId && !mismatch && !discard && !error && (d?.folder ? <p role="status" className="creator-state">Skill saved.</p> : <CenteredChatLoading text="Connecting to your skill conversation…" />)}
       </section>
       {!compact && <aside className="creator-actions creator-overview lw-form-surface lw-task-form" aria-label="Skill overview">

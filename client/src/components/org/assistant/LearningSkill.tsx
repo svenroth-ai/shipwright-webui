@@ -11,6 +11,7 @@ import { ApiError } from "../../../lib/externalApi";
 import { learningKeys, type LearningLineView } from "../../../lib/learningsApi";
 import { skillDraft, listCreatorDrafts, creatorDraftLabel, skillCreatorEntry, type SkillCreatorEntryMode, type LearningProblem, type CreatorLearningRef, type SkillDraft } from "../../../lib/skillCreatorApi";
 import { FormDialog } from "../../common/FormDialog";
+import { SkillEvaluationHistoryButton } from "./SkillEvaluationHistory";
 import { CreatorChat } from "../../wizard/AssistantWizard/CreatorChat";
 import { isConfirmedPersonalLearning, learningLineWords } from "./AssistantLearnedLine";
 
@@ -42,7 +43,7 @@ export function LearningSkillButton({ id, lines, disabled, onActivated, skill, b
     if (!drafts.length && !eligible.length && (!skill || bundledObserver)) return null;
     return <div className="org-row flex flex-wrap gap-2">
       {drafts.map(draft=>disabled?<span key={draft.draftId??"legacy"}>{creatorDraftLabel(draft)}</span>:<Link className="btn-outline" key={draft.draftId??"legacy"} to={skillCreatorEntry(id,draft.draftId,draft.maintenance?"maintenance":draft.learningCount===0?"improve":"learnings")}>{creatorDraftLabel(draft)}</Link>)}
-      {!disabled && skill && !bundledObserver && <><Link className="btn-outline" to={skillCreatorEntry(id,improveId,"improve")}>Improve current skill</Link><Link className="btn-outline" to={skillCreatorEntry(id,maintenanceId,"maintenance")}>Review whole skill</Link></>}
+      {!disabled && skill && !bundledObserver && <><Link className="btn-outline" to={skillCreatorEntry(id,improveId,"improve")}>Improve current skill</Link><Link className="btn-outline" to={skillCreatorEntry(id,maintenanceId,"maintenance")}>Review whole skill</Link><SkillEvaluationHistoryButton assistantId={id} disabled={disabled}/></>}
       {!disabled && eligible.length>0 && <Link className={bundledObserver?"btn-primary":"btn-outline"} to={skillCreatorEntry(id,learningId,"learnings")}>Create a skill from learnings</Link>}
     </div>;
   }

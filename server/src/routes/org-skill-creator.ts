@@ -17,6 +17,7 @@ import type { SkillWriteRouteDeps } from "./org-skill-write.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 import { creatorSetupRequest, creatorSetupReply } from "./org-creator-setup-contract.js";
 import { UUID } from "./org-assistant-chat-contract.js";
+import { evaluationRequest, evaluationReply } from "./org-creator-evaluation-contract.js";
 import { parse, record, rev, sameSelection, view, type CreatorState } from "./org-skill-creator-contract.js";
 
 export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, upgradeWebSocket?: UpgradeWebSocket<WebSocket, { onError: (err: unknown) => void }>) {
@@ -27,7 +28,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
   const args = ["skill", "creator"];
   const invoke = (creator: { action: string }, requireWorkspace = false, timeoutMs = 60_000, draftId?: string, maintenance = false, onStderrLine?: (line: string) => void) =>
     run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, requiredCommandUsage: "skill creator --stdin",
-      ...(requireWorkspace ? { requiredCreatorWorkspaceVersion: 1 } : {}), ...(creator.action === "saveAndActivate" ? { requiredCreatorPrepareVersion: 1 } : {}), ...(draftId ? {requiredCreatorDraftsVersion:1} : {}), ...(maintenance ? {requiredCreatorMaintenanceVersion:1} : {}), timeoutMs, onStderrLine, input: { creator:{...creator,...(draftId ? {draftId} : {})} } });
+      ...(requireWorkspace ? { requiredCreatorWorkspaceVersion: 1 } : {}), ...("comparisonId" in creator ? {requiredCreatorEvaluationVersion:1}:{}), ...(creator.action === "saveAndActivate" ? { requiredCreatorPrepareVersion: 1 } : {}), ...(draftId ? {requiredCreatorDraftsVersion:1} : {}), ...(maintenance ? {requiredCreatorMaintenanceVersion:1} : {}), timeoutMs, onStderrLine, input: { creator:{...creator,...(draftId ? {draftId} : {})} } });
   type Draft = CreatorState & { ready: boolean; workspace?: NonNullable<ReturnType<typeof creatorWorkspace>> };
   const projected = (raw: unknown): Draft | null => {
     const value = view(raw, { action: "read" });
@@ -157,6 +158,23 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
       return c.json({ summary: creatorSummary(creatorSummaryFile(task.cwd, slot.active?.maintenance ? 256 * 1024 : 32768)) ?? null, revision: slot?.active?.revision, reviewing:slot?.reviewing ?? false, preparePhase:slot.preparePhase }, 200, { "Cache-Control": "no-store" });
     });
   }
+  app.post("/api/org/skill-creator/evaluation", guard, async c => {
+    const request=evaluationRequest(await c.req.json().catch(()=>null));
+    if(!request)return c.json({error:"invalid_creator_evaluation"},400);
+    const slot=request.mode==="run"?slotFor(request.draftId):undefined;
+    if(request.mode==="run"&&(!slot||slot.busy||running(slot)))return c.json({error:"creator_busy"},429);
+    if(slot)slot.busy=true;
+    try {
+      const outcome=await run(deps.leadwrightCheckoutRoot,args,{leadsRoot:deps.leadsRoot,
+        requiredCommandUsage:"skill creator --stdin",requiredCreatorEvaluationVersion:1,
+        timeoutMs:request.mode==="run"||request.mode==="replay"?265_000:60_000,input:{creator:request}});
+      if(outcome.kind==="transport_failed"&&outcome.code==="command_unsupported")return c.json({error:"creator_evaluation_unsupported"},503);
+      const response=answerCliOutcome(c,outcome,args,reply=>evaluationReply(reply.creator,request),
+        {checkId:false,privateInput:true,write:request.mode!=="read",tag:"org-creator-evaluation"});
+      return response.ok?c.json(response.value,200,{"Cache-Control":"no-store"}):response.response;
+    } finally {if(slot)slot.busy=false;}
+  });
+
   app.post("/api/org/skill-creator", guard, async c => {
     const raw: unknown = await c.req.json().catch(()=>null);
     if (!record(raw)) return c.json({error:"invalid_creator"},400);

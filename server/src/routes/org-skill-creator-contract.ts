@@ -85,7 +85,13 @@ export function parse(raw: unknown) {
     return { action, name: raw.name, mode: raw.mode, revision, ...(raw.approval ? { approval:raw.approval } : {}) } as const;
   }
   if ((action === "save" || action === "discard") && n === 2) return { action, revision } as const;
-  if ((action === "activate" || action === "restore" || action === "saveAndActivate") && rev(assistantRevision) && n === 3) return { action, revision, assistantRevision } as const;
+  if ((action === "activate" || action === "restore" || action === "saveAndActivate") && rev(assistantRevision)) {
+    const comparisonId=raw.comparisonId;
+    if (n===3 && comparisonId===undefined) return {action,revision,assistantRevision} as const;
+    if (n===4 && action!=="restore" && typeof comparisonId==="string" &&
+        /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(comparisonId)) return {action,revision,assistantRevision,comparisonId} as const;
+    return null;
+  }
   const learning = source === undefined ? undefined : sourceOf(source);
   if (learning === null || (learning && !learning.learnings.length && !base)) return null;
   const { researchTopic, reference } = raw;

@@ -40,7 +40,7 @@ export type SkillDraft = {
 };
 type DraftAction = { action: "read" } | { action: "discard" | "save"; revision: number } |
   { action: "turn"; revision: number; message: string; researchTopic?: string; reference?: string; base?: string; source?: CreatorLearningSource } |
-  { action: "activate" | "restore" | "saveAndActivate"; revision: number; assistantRevision: number } |
+  { action: "activate" | "restore" | "saveAndActivate"; revision: number; assistantRevision: number; comparisonId?:string } |
   { action: "import"; revision: number; workspaceId: string } |
   { action: "maintenance-select"; revision:number; workspaceId:string; review:MaintenanceReview; selected:string[] } |
   { action: "attach"; revision: number; workspaceId: string; reference: string } |
