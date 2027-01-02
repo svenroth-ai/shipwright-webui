@@ -38,7 +38,7 @@ export function AssistantReadiness({view,visible}:{view:AssistantPageView;visibl
   if(!watcher)rows.push({icon:ShieldCheck,title:"Work and reviews",description:work.isError?"Current configuration could not be checked":work.isPending?"Checking process…":work.data?.planCurrent===false?"Process needs review":work.data?`${work.data.reviewRules.length} review rules · ${work.data.workPlan?.length??0} planned steps`:"Work and reviews unavailable",to:"?tab=process",attention:work.isError||work.data?.planCurrent===false});
   const attention=rows.filter(row=>row.attention).length;
   return <Sheet title="Readiness" testId="assistant-readiness" bare studio>
-    <details className="studio-secondary-details" open={attention>0||undefined}>
+    <details className="assistant-readiness-details" open={attention>0||undefined}>
       <summary className="assistant-summary-row"><ProfileRowContent icon={attention?Activity:CircleCheck} title={attention?`${attention} ${attention===1?"setting needs":"settings need"} attention`:"Review current configuration"} description="Readiness depends on current access, runtime and budget."/></summary>
       {rows.map(row=><Link key={row.title} to={row.to} state={state} replace={row.to.startsWith("?")} className="assistant-summary-row"><ProfileRowContent icon={row.icon} title={row.title} description={row.description}/></Link>)}
     </details>

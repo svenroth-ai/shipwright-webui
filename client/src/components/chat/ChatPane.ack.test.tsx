@@ -127,6 +127,21 @@ it("returns only a completed latest reply as a focus suggestion via explicit sel
   expect(screen.queryByRole("button",{name:"Use reply as focus"})).toBeNull();
 });
 
+it("does not offer a structured review action on ordinary prose",()=>{
+  const onUseSuggestion=vi.fn();
+  const userItem=user("u","Review selections");
+  const reply:ChatItem={kind:"assistant_text",id:"a",text:"Ask me for the summary.",done:true};
+  const options={...props,onUseSuggestion,suggestionLabel:"Open review summary",canUseSuggestion:(text:string)=>text.includes("```json")};
+  setSock({state:state([userItem,reply])});
+  const ui=render(<ChatPane {...options}/>);
+  expect(screen.queryByRole("button",{name:"Open review summary"})).toBeNull();
+  const structured={...reply,text:'```json\n[]\n```'};
+  setSock({state:state([userItem,structured])});
+  ui.rerender(<ChatPane {...options}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Open review summary"}));
+  expect(onUseSuggestion).toHaveBeenCalledWith(structured.text);
+});
+
 describe("managed retries",()=>{
   const original={model:"claude-sonnet-5-6",mode:"dontAsk" as const};
   const changed={model:"claude-haiku-5-5",mode:"plan" as const};

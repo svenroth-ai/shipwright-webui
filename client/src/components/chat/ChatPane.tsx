@@ -55,6 +55,7 @@ export interface ChatPaneProps {
   creatorPrompt?: React.ReactNode;
   onUseSuggestion?: (text: string) => void;
   suggestionLabel?: string;
+  canUseSuggestion?: (text:string)=>boolean;
   conversationWork?: React.ReactNode;
   taskState: string;
   /** The pane is visible (another tab of the page may hide it). */
@@ -107,7 +108,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, onUseSuggestion, suggestionLabel="Use reply as focus", conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, onUseSuggestion, suggestionLabel="Use reply as focus", canUseSuggestion, conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId, creator, conversation);
   const managed = conversation !== undefined;
   const controlled = creator || managed;
@@ -176,9 +177,12 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
     for (let index = items.length - 1; index >= 0; index--) {
       const item = items[index];
       if (item.kind === "user" || item.kind === "assistant_text" && (!item.done || item.truncated)) return;
-      if (item.kind === "assistant_text" && item.text.trim()) return item.text.trim();
+      if (item.kind === "assistant_text" && item.text.trim()) {
+        const text=item.text.trim();
+        return !canUseSuggestion||canUseSuggestion(text)?text:undefined;
+      }
     }
-  }, [onUseSuggestion, ready, status, pending, hasUnconfirmed, permission, items]);
+  }, [onUseSuggestion, canUseSuggestion, ready, status, pending, hasUnconfirmed, permission, items]);
 
   useEffect(() => {
     if (controlled) onCreatorActivity?.(status === "running" || status === "starting", state.meta?.creatorRevision, state.meta?.creatorNeedsRefresh, state.meta?.activity);

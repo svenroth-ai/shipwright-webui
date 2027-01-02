@@ -6,7 +6,7 @@ import { forgetSubmitted, readDraft, rememberSubmitted, saveDraft, submitted } f
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import { useAssistantChatChoices } from "../../../hooks/useAssistantChatChoices";
 
-export function AssistantAdviceChat({view,conversationId,onUse,onGuided,help,emptyHint,suggestionLabel}:{
+export function AssistantAdviceChat({view,conversationId,onUse,onGuided,help,emptyHint,suggestionLabel,canUseSuggestion}:{
   view:Pick<AssistantPageView,"id"|"name"|"status">;
   conversationId:string;
   onUse:(text:string)=>void;
@@ -14,6 +14,7 @@ export function AssistantAdviceChat({view,conversationId,onUse,onGuided,help,emp
   help:string;
   emptyHint:string;
   suggestionLabel?:string;
+  canUseSuggestion?:(text:string)=>boolean;
 }) {
   const {settings,policy,remembered,selection,staleOptions,unavailableOptions,choices} = useAssistantChatChoices(view.id,conversationId);
   const qc = useQueryClient();
@@ -43,7 +44,7 @@ export function AssistantAdviceChat({view,conversationId,onUse,onGuided,help,emp
         onCreatorSubmitted={(text,id,options,images)=>rememberSubmitted(conversationId,text,id,options,images)}
         onCreatorSent={()=>forgetSubmitted(conversationId)}
         onCreatorActivity={onActivity}
-        onUseSuggestion={onUse} suggestionLabel={suggestionLabel} onUnsupported={()=>undefined}
+        onUseSuggestion={onUse} suggestionLabel={suggestionLabel} canUseSuggestion={canUseSuggestion} onUnsupported={()=>undefined}
         emptyHint={emptyHint}/>
     </div>
   </>;
