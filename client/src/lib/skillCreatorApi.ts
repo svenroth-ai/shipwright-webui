@@ -18,7 +18,7 @@ export type MaintenanceReview = {reviewed:string[];findings:MaintenanceFinding[]
 export type MaintenanceState = {sources:MaintenanceSource[];incomplete:boolean;stale?:true;digest:string;choice?:{token:string;revision:number;review:MaintenanceReview;selected:string[]}};
 export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[]; setup?: AssistantCreatorSetup; maintenance?: MaintenanceReview };
 export interface AssistantCreatorSetup {title?:string;name?:string;id?:string;purpose?:string;context?:string;permissions?:string;observation?:string;outputName?:string;approver?:string;reportsTo?:string;skill?:string;stage?:"watches"|"proposes"|"acts";mode?:"assistant"|"watcher"|"skill"|"improve"|"learnings";contextId?:string;contextRevision?:number;wizard?:Record<string,unknown> }
-export type PreparePhase = "validating" | "testing" | "auditing" | "verifying";
+export type PreparePhase = "validating" | "testing" | "auditing" | "verifying" | "reused";
 export type SkillDraft = {
   creatorPrepareVersion?: 1;
   workspace?: { id: string; directory: string; draft: "draft.json" };
@@ -120,7 +120,7 @@ export async function creatorWorkspaceSummary(id: string): Promise<{ summary: Cr
   const value = await response.json();
   if (!value || typeof value !== "object" || !Number.isSafeInteger(value.revision) ||
       (value.reviewing !== undefined && typeof value.reviewing !== "boolean") ||
-      (value.preparePhase !== undefined && !["validating", "testing", "auditing", "verifying"].includes(value.preparePhase)) ||
+      (value.preparePhase !== undefined && !["validating", "testing", "auditing", "verifying", "reused"].includes(value.preparePhase)) ||
       (value.summary !== null && (!value.summary || typeof value.summary.intent !== "string" ||
       !Array.isArray(value.summary.capabilities) || !Array.isArray(value.summary.openQuestions)))) throw new Error("Skill overview unavailable");
   return value;

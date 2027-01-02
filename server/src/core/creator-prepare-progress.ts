@@ -1,4 +1,4 @@
-export type PreparePhase = "validating" | "testing" | "auditing" | "verifying";
+export type PreparePhase = "validating" | "testing" | "auditing" | "verifying" | "reused";
 
 /** Project only the fixed phase enum from the authenticated creator subprocess. */
 export function creatorPreparePhase(line: string): PreparePhase | undefined {
@@ -8,6 +8,6 @@ export function creatorPreparePhase(line: string): PreparePhase | undefined {
     const event = JSON.parse(line.slice(prefix.length));
     if (event?.type !== "system" || event.subtype !== "status") return;
     const phase = event.status;
-    if (phase === "validating" || phase === "testing" || phase === "auditing" || phase === "verifying") return phase;
+    if (phase === "validating" || phase === "testing" || phase === "auditing" || phase === "verifying" || phase === "reused") return phase;
   } catch { /* Ignore non-protocol diagnostics. */ }
 }

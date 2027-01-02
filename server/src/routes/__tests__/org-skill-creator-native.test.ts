@@ -56,6 +56,10 @@ it.each([{}, { base: "example" }, { source }, { base: "example", source }])(
         expect(options?.requiredCreatorWorkspaceVersion).toBe(1);
         draft = { ...empty, ...selection, workspace, revision: 1 };
       }
+      if (request.action === "import" && draft.ready) {
+        options?.onStderrLine?.('LW_CREATOR {"type":"system","subtype":"status","status":"reused"}');
+        return { kind: "ok", reply: { ok: true, command: "skill creator", contractVersion: 2, creator: {...draft,creatorPrepareVersion:1} } };
+      }
       if (request.action === "import") {
         options?.onStderrLine?.('LW_CREATOR {"type":"system","subtype":"status","status":"auditing"}');
         options?.onStderrLine?.('LW_CREATOR {"type":"system","subtype":"status","status":"private data"}');
@@ -158,6 +162,9 @@ it.each([{}, { base: "example" }, { source }, { base: "example", source }])(
     expect(finishedSummary).toMatchObject({reviewing:false});
     expect(finishedSummary.preparePhase).toBeUndefined();
     expect(await imported.json()).toMatchObject({ready:true,revision:2,research:{sources:[{url:"https://www.w3.org/WAI/WCAG22/#contrast-minimum"}]}});
+    const reused = await post("/api/org/skill-creator", { action: "import", revision: 2, workspaceId: workspace.id });
+    expect(reused.status).toBe(200);
+    expect(await reused.json()).toMatchObject({ready:true,revision:2,creatorPrepareVersion:1});
     first.socket.terminate();
     const second = await connect();
     second.socket.send(JSON.stringify({ type: "send", clientId: "second", text: "Please refine it." }));

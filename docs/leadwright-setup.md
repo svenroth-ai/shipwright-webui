@@ -450,7 +450,7 @@ chat for refining the skill's purpose, capabilities and examples.
 
 When you are satisfied, ask Claude to prepare the skill draft. Open **Skill overview**
 and choose **Prepare skill**. Leadwright validates the draft and the selected
-learning coverage, tests its automatic checks and runs its prompt review. The overview shows the current preparation phase, including on a phone. You may leave and return to the same draft; if preparation was interrupted, check the saved draft before trying again. If the draft needs changes, continue
+learning coverage, tests its automatic checks and runs its prompt review. The overview shows the current preparation phase, including on a phone. You may leave and return to the same draft; if preparation was interrupted, check the saved draft before trying again. A repeated preparation can reuse the completed review only after verifying that the draft, its inputs and checks still match. If the draft needs changes, continue
 the conversation, ask Claude to update it, and review again. A review is required
 before saving. If an automatic check in the draft cannot be validated, **Ask Claude to fix it** adds an editable repair request to the conversation. Send the request when ready and review the updated draft. Saving a separate skill and using it on an assistant remain
 explicit decisions. The original skill stays available.

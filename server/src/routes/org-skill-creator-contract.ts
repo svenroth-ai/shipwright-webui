@@ -161,8 +161,10 @@ export function view(raw: unknown, request: NonNullable<ReturnType<typeof parse>
   if (source === null ||
       ("source" in request && request.source !== undefined && !sameSelection({ source: request.source }, { source: source ?? undefined })) ||
       ((request.action === "activate" || request.action === "restore" || request.action === "saveAndActivate") && (!source || !folder)) || (request.action === "attach" && ready)) return null;
+  const reusedReview = request.action === "import" && raw.creatorPrepareVersion === 1 && ready === true;
+  const revisionMayStay = request.action === "workspace" || request.action === "attach" || reusedReview;
   if (!rev(revision) || typeof ready !== "boolean" ||
-      (request.revision !== undefined && ((request.action === "activate" || request.action === "restore") ? revision !== request.revision : request.action === "workspace" || request.action === "attach" ? revision < request.revision : revision <= request.revision)) ||
+      (request.revision !== undefined && ((request.action === "activate" || request.action === "restore") ? revision !== request.revision : revisionMayStay ? revision < request.revision : revision <= request.revision)) ||
       !Array.isArray(messages) || messages.length > 512 || !messages.every(m => record(m) && (m.role === "user" || m.role === "assistant") && text(m.text)) ||
       (base !== undefined && !text(base)) ||
       (costUsd !== null && (typeof costUsd !== "number" || !Number.isFinite(costUsd) || costUsd < 0))) return null;

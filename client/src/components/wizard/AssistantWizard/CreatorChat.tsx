@@ -24,12 +24,14 @@ const preparationText = {
   testing: "Testing checks",
   auditing: "Reviewing instructions",
   verifying: "Final verification",
+  reused: "Using the completed review",
 } as const;
 const preparationDetail = {
   validating: "Checking the draft and how it uses the selected learnings.",
   testing: "Running the examples for the skill’s automatic checks.",
   auditing: "Reviewing the proposed instructions and checking their quality.",
   verifying: "Checking that the reviewed material is still current.",
+  reused: "The earlier review still matches the current material.",
 } as const;
 
 const stepRepairRequest = "Please correct the skill’s automatic checks. Give each step a unique name, use at most eight including retained steps, and use one pure JavaScript arrow function (input, config) => string per step. Every example must produce its exact expected output. Preserve the intended behaviour and requirements, then prepare the updated draft for review.";
