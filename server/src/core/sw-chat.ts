@@ -14,8 +14,7 @@ import { swProjectQuestions, type SwInboxEntry } from "./sw-inbox.js";
 import type { SwTurns } from "./sw-turns.js";
 import { swWaitingMessages, type SwWaitingMessage } from "./sw-waiting.js";
 import { swLateChangeNote } from "./sw-late-failures.js";
-import { swReportedLine, swRunTail, swStandingRunFailure, swUnrunStep } from "./sw-last-run.js";
-import { swCouldNotRun, swStepSaid } from "./sw-mission-steps.js";
+import { swReportedLine, swRunTail, swStandingRunFailure } from "./sw-last-run.js";
 import { isDigest } from "./sw-review-rows.js";
 import { SW_RESTART_EXIT, SW_RUN_EMPTIED, SW_RUN_EXIT } from "./sw-runner.js";
 import type { SwStatus } from "./sw-status-reader.js";
@@ -81,8 +80,6 @@ interface Line {
   reason: string;
   /** The run broke down or was killed on it. */
   open?: boolean;
-  /** The whole line in the WebUI's words, where the reason of `sw` is not shown (core/sw-mission-steps.ts). */
-  said?: string;
 }
 
 /** These say how a run ended; every other line announces a step that is about to run, or its result (guided). */
@@ -98,7 +95,13 @@ function exitRecord(folder: string): { code: number | null } | null {
   }
 }
 
-function reports(run: string, text: string): Line[] {
+function reports(folder: string, run: string): Line[] {
+  let text: string;
+  try {
+    text = swRunTail(folder);
+  } catch {
+    return []; // no log
+  }
   return text.split("\n").flatMap((raw, index) => {
     const report = swReportedLine(raw);
     return report ? [{ id: `${run}:${index}`, ...report }] : [];
@@ -108,13 +111,7 @@ function reports(run: string, text: string): Line[] {
 /** One run's steps, one line each. `latest`: it may still be working; `working` is then the step it is on. */
 function runLines(folder: string, run: string, latest: boolean, change: SwChangeDetail): { lines: Line[]; working?: Line } {
   const ended = exitRecord(folder);
-  let log = "";
-  try {
-    log = swRunTail(folder);
-  } catch {
-    // no log
-  }
-  const reported = reports(run, log);
+  const reported = reports(folder, run);
   // A run restarted because Shipwright's own code changed goes on: only the restart that was its last word stays, as a stop.
   const all = reported.flatMap((line, i) =>
     line.step !== "restart" ? [line] : i === reported.length - 1 && ended?.code === SW_RESTART_EXIT ? [{ ...line, step: "stop" }] : []);
@@ -127,12 +124,9 @@ function runLines(folder: string, run: string, latest: boolean, change: SwChange
   const lines: Line[] = [];
   for (const line of all) {
     const before = lines.at(-1);
-    // While a run works, a second report of a review does not replace its announcement: it may be why it cannot run.
-    if (before?.step === line.step && !RESULTS.has(line.step)) lines[lines.length - 1] = !ended && line.step.startsWith("review-") ? before : { ...before, reason: line.reason };
+    if (before?.step === line.step && !RESULTS.has(line.step)) lines[lines.length - 1] = { ...before, reason: line.reason };
     else lines.push(line);
   }
-  const unrun = ended && ended.code !== 0 && ended.code !== 4 ? swUnrunStep(log) : null;
-  if (unrun && lines.at(-1)?.step === unrun) lines[lines.length - 1] = { ...lines.at(-1)!, said: swCouldNotRun(unrun) };
 
   const tail = lines.at(-1);
   if (!tail || RESULTS.has(tail.step) || [0, 2, 3, 4].includes(ended?.code ?? -1)) return { lines };
@@ -143,13 +137,6 @@ function runLines(folder: string, run: string, latest: boolean, change: SwChange
   }
   tail.open = true; // the run broke down or was killed on it
   return { lines };
-}
-
-/** The lines the step alone tells: a delivery names its commit, whatever else the report says. */
-function ownWords(line: Line, change: SwChangeDetail): Line {
-  if (line.step !== "Delivered") return { ...line, said: line.said ?? swStepSaid(line.step) ?? undefined };
-  const revision = change.delivery?.revision;
-  return { ...line, said: revision ? `Delivered: ${revision}` : "Delivered" };
 }
 
 function stepLines(runs: string, change: SwChangeDetail): { lines: Line[]; working?: Line; cut: boolean } {
@@ -163,12 +150,10 @@ function stepLines(runs: string, change: SwChangeDetail): { lines: Line[]; worki
   const read = shown.map((name, i) => runLines(path.join(runs, name), name, i === shown.length - 1, change));
   const lines = read.flatMap((run) => run.lines);
   const cut = names.length > MAX_RUNS || lines.length > MAX_LINES || shown.some((name) => existsSync(path.join(runs, name, SW_RUN_EMPTIED)));
-  const working = read.at(-1)?.working;
-  return { lines: lines.slice(-MAX_LINES).map((line) => ownWords(line, change)), working: working && ownWords(working, change), cut };
+  return { lines: lines.slice(-MAX_LINES), working: read.at(-1)?.working, cut };
 }
 
 const words = (line: Line): string => {
-  if (line.said) return line.said;
   const name = line.open ? swStepName(line.step).replace(/:$/, " (not finished):") : swStepName(line.step);
   // A review step reports the digest it reads as its reason: the row names the step, the digest is its tooltip.
   return isDigest(line.reason) ? name.replace(/:$/, "") : `${name} ${line.reason}`;

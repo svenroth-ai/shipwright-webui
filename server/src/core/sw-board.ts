@@ -18,7 +18,6 @@ import { swLateCardNotes } from "./sw-late-failures.js";
 import type { ExternalTask } from "./sdk-sessions-store.js";
 import type { Campaign, CampaignStep, CampaignStepStatus } from "./campaign-types.js";
 import { swApprovalWait } from "./sw-approval.js";
-import { swStepSaid } from "./sw-mission-steps.js";
 import { keptTitle } from "./sw-kept-titles.js";
 import { swCampaignRun, type SwCampaignLastRun, type SwClient } from "./sw-campaign.js";
 import { hasSwEntry, shipwrightVersionOf } from "./shipwright-version.js";
@@ -129,7 +128,7 @@ function movedMs(change: ExportedChange | undefined): number | undefined {
 
 function changeCard(project: SwProject, change: ExportedChange): SwTaskCard {
   const title = keptTitle(project.path, change, swTitle(change));
-  const base = { key: change.id, title, note: swApprovalWait(change) ?? swStepSaid(change.next_step) ?? change.reason ?? change.intent, activityMs: activityMs(change), client: change.client };
+  const base = { key: change.id, title, note: swApprovalWait(change) ?? change.reason ?? change.intent, activityMs: activityMs(change), client: change.client };
   const delivery = change.delivery;
   if (change.unavailable) {
     const state = delivery?.status === "delivered" ? "done" : "idle";

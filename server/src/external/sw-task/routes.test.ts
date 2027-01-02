@@ -201,12 +201,12 @@ describe("a run of this server that ended early", () => {
   };
 
   // @covers FR-01.01
-  it("is named on the task page of an idle change, without a terminal command", async () => {
+  it("is named on the task page of an idle change, with how to run it again", async () => {
     put("2026-01-01", { code: 2, endedAt: "2026-01-01T10:00:00Z" }, '{"step":"stop","reason":"Claude session did not start"}\n');
     const text = await notes({ active: false });
     expect(text).toContain("The last run stopped: Claude session did not start");
-    expect(text).not.toContain("python -m sw");
-    expect(await notes({ active: false, nextStep: "build" })).not.toContain("python -m sw");
+    expect(text).toContain("python -m sw loop invented-change");
+    expect(await notes({ active: false, nextStep: "build" })).not.toContain("python -m sw"); // Resume is offered there
     expect(await notes({ active: true })).not.toContain("The last run stopped");
     expect(await notes({ active: false, stepTime: "2026-01-02T00:00:00Z" })).not.toContain("The last run stopped");
   });

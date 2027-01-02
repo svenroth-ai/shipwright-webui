@@ -81,6 +81,8 @@ export class SwRunFailed extends Error {}
 /** `sw start` was cut off: a branch or working copy may exist, so this is not a refusal. */
 export class SwStartUnknown extends Error {}
 
+export const swRunAgain = (changeId: string): string => `Run it again in its working copy with: python -m sw loop ${changeId}`;
+
 export interface SwStartDeps {
   spawn?: CliChildSpawnFn;
   startRun?: SwStartRun;
@@ -119,14 +121,17 @@ export async function startSwChange(
     throw new SwStartUnknown(`${reason} It is not known what was recorded; check the change before starting it again.`);
   }
   let error: string | null;
+  // Once the run itself was tried, the change's page offers "Resume"; before that, nothing is known to.
+  let byHand = false;
   try {
     const worktree = await swChangeFolder(projectPath, changeId, spawn);
     if (worktree === projectPath) throw new Error("Its working copy was not found.");
     ({ error } = await runSwLoop(worktree, runFolder, changeId, request, deps));
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
+    byHand = true;
   }
-  if (error) throw new SwRunFailed(`The change "${changeId}" was created, but its run stopped at once: ${error}`);
+  if (error) throw new SwRunFailed(`The change "${changeId}" was created, but its run stopped at once: ${error}${byHand ? `\n${swRunAgain(changeId)}` : ""}`);
 }
 
 /** Starts `sw loop` for a change in its worktree, detached; resolves with why it did not work. */
