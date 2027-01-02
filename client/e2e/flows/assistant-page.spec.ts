@@ -71,7 +71,7 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
   });
 
   // @covers FR-01.71
-  test("opens from the lead card name and lists the five newest finished outputs, More shows all twelve", async ({ page }) => {
+  test("opens from the lead card name and lists all twelve finished outputs in a separate activity view", async ({ page }) => {
     await page.goto("/org");
     await page.getByRole("radio", { name: "List", exact: true }).click();
     await page.locator('[data-testid="lead-card"][data-lead-id="planner"]').getByTestId("lead-page-link").click();
@@ -79,13 +79,10 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await expect(page.getByTestId("assistant-title")).toHaveText("Content planner");
     await expect(page.getByText(/Reports to you/)).toBeVisible();
 
-    await page.locator("summary").filter({hasText:"Activity history"}).click();
-    await page.locator("summary").filter({hasText:"Earlier activity"}).click();
-    const finished = page.getByTestId("assistant-finished");
-    await expect(finished.getByTestId("assistant-finished-row")).toHaveCount(5);
-    await expect(finished.getByText("last 5 of 12")).toBeVisible();
-    await finished.getByTestId("assistant-finished-more").click();
-    const dialog = page.getByTestId("assistant-finished-dialog");
+    await page.getByTestId("assistant-open-activity").click();
+    const dialog = page.getByTestId("assistant-activity-dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("radio", { name: "Outputs" }).click();
     await expect(dialog.getByTestId("assistant-finished-row")).toHaveCount(12);
     await expect(dialog.getByText(/too much video/)).toBeVisible();
     await page.keyboard.press("Escape");
@@ -97,6 +94,37 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await expect(page.getByTestId("assistant-skill-overview-error")).toContainText("Leadwright is not configured");
     await expect(page.getByTestId("assistant-control-hint")).toHaveCount(0);
   });
+
+  for (const width of [390, 820, 1440]) {
+    // @covers FR-01.71
+    test(`activity has a dedicated grouped reading surface at ${width}px`, async ({ page }, info) => {
+      await page.setViewportSize({width,height:900});
+      const entries = [
+        {ts:"2026-12-02T09:00:00Z",kind:"wake_start_refused",data:{reason:"folder_untrusted"}},
+        {ts:"2026-12-02T08:00:00Z",kind:"session_summary",summary:"Prepared the draft and checked the requested audience."},
+        {ts:"2026-12-01T15:00:00Z",kind:"decision_countersigned",summary:"Approved a proposal."},
+      ].map(parsed=>({parsed,raw:JSON.stringify(parsed)}));
+      await page.route("**/api/org/leads/planner/audit?*",route=>route.fulfill({json:{entries,total:entries.length,nextCursor:null}}));
+      await page.goto("/org/assistants/planner");
+      const opener=page.getByTestId("assistant-open-activity");
+      await opener.click();
+      const dialog=page.getByTestId("assistant-activity-dialog");
+      await expect(dialog.getByTestId("assistant-history-event")).toHaveCount(3);
+      await expect(dialog.getByText("Automatic work could not start")).toBeVisible();
+      await expect(dialog.getByText("Prepared the draft and checked the requested audience.", {exact:true})).toBeVisible();
+      await expect(dialog.locator(".assistant-activity-day")).toHaveCount(2);
+      await expect(dialog.getByRole("button",{name:"Back to assistant"})).toBeInViewport();
+      expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+      await page.screenshot({path:info.outputPath(`activity-${width}.png`),animations:"disabled"});
+      await dialog.getByRole("radio",{name:"Outputs"}).click();
+      await expect(dialog.getByTestId("assistant-finished-row")).toHaveCount(12);
+      await expect(dialog.getByRole("button",{name:"Back to assistant"})).toBeInViewport();
+      await page.screenshot({path:info.outputPath(`activity-outputs-${width}.png`),animations:"disabled"});
+      await dialog.getByRole("button",{name:"Back to assistant"}).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    });
+  }
 
   // @covers FR-01.71
   test("on a phone the columns stack and the back arrow returns to the Org page", async ({ page }) => {

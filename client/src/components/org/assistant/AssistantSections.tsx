@@ -28,12 +28,12 @@ import { AssistantItemRow, useOpenAssistantItem } from "../../assistant-items/As
 import { useAssistantItems } from "../../assistant-items/useAssistantItems";
 import { NowLine } from "../leadNowDisplay";
 import { ProfileRowContent, Sheet, SheetNote } from "./assistantBits";
-import { Activity, ArrowRight, ClipboardCheck, History } from "lucide-react";
+import { Activity, ArrowRight, ChevronRight, ClipboardCheck, History } from "lucide-react";
 import { itemChip, itemSentence, itemTitle } from "../../assistant-items/assistantItemModel";
 import { AssistantMessages } from "./AssistantMessages";
 import { AssistantWakeNow } from "./AssistantWakeNow";
 
-export function AssistantDoingNow({ id, compact = false, studio = false, history }: { id: string; compact?: boolean; studio?: boolean; history?: ReactNode }) {
+export function AssistantDoingNow({ id, compact = false, studio = false, onActivity }: { id: string; compact?: boolean; studio?: boolean; onActivity?: () => void }) {
   const roster = useOrgRoster();
   const entry = roster.data?.leads.find((lead) => lead.leadId === id);
   const current = (<div className="org-row assistant-activity-now"><Activity size={18} className="assistant-row-icon" aria-hidden="true"/>
@@ -53,10 +53,7 @@ export function AssistantDoingNow({ id, compact = false, studio = false, history
       </div>);
   if (studio) return <section className="studio-activity-summary" data-testid="assistant-doing-now" aria-label="Activity">
     {current}
-    <details className="studio-activity-history"><summary><History size={16} aria-hidden="true"/> Activity history</summary>
-      <AssistantWakeNow id={id}/><AssistantMessages id={id}/>
-      {history && <details className="assistant-activity-details"><summary className="assistant-summary-row"><ProfileRowContent icon={History} title="Earlier activity" description="Completed work and follow-ups"/></summary>{history}</details>}
-    </details>
+    <button type="button" className="studio-activity-history-button" data-testid="assistant-open-activity" aria-haspopup="dialog" onClick={event => { event.currentTarget.focus(); onActivity?.(); }}><History size={16} aria-hidden="true"/> Activity history <ChevronRight size={16} aria-hidden="true"/></button>
   </section>;
   return (
     <Sheet title={compact ? "Activity" : "Doing now"} testId="assistant-doing-now" bare={compact}>
@@ -64,7 +61,6 @@ export function AssistantDoingNow({ id, compact = false, studio = false, history
       {compact ? <details className="assistant-activity-details"><summary className="assistant-summary-row"><ProfileRowContent icon={Activity} title="Activity details" description="Runs and assistant messages" /></summary>
         <AssistantWakeNow id={id} /><AssistantMessages id={id}/>
       </details> : <><AssistantWakeNow id={id} /><AssistantMessages id={id}/></>}
-      {history && <details className="assistant-activity-details"><summary className="assistant-summary-row"><ProfileRowContent icon={History} title="Earlier activity" description="Completed work and follow-ups" /></summary>{history}</details>}
     </Sheet>
   );
 }
