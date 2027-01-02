@@ -50,6 +50,7 @@ export interface ChatLaunchInput {
   model?: string | null;
   /** Further folders the child may read: the task's pastes folder (E-20). */
   extraAddDirs?: string[];
+  organizationCreator?:boolean;
 }
 
 export type ChatSessionPlan = "fresh" | "resume" | "fork";

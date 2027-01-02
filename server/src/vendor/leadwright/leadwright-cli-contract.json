@@ -31,7 +31,7 @@
     "state update <id> --group reporting --if-match <rev> --stdin": "operator only; change.reports_to is a direct superior id or null for the operator; a move clears direct decision trust and returns approval to the operator; no cycles or archived superiors",
     "state update <id> --group plan --if-match <rev> --stdin": "operator only, replace change.workPlan, [] clears",
     "state update <id> --group reviews --if-match <rev> --stdin": "operator only; replace change.reviewRules, [] clears; each rule names a distinct reviewer, brief, scope and values",
-    "state update <id> --group communication --if-match <rev> --stdin": "operator only; change.communication contains enabled and recipients; empty recipients with enabled permits only authorized direct replies",
+    "state update <id> --group communication --if-match <rev> --stdin": "operator only; optional change.recipientRevisions pins every current and requested recipient revision at commit. change.communication contains enabled and recipients; empty recipients with enabled permits only authorized direct replies",
     "state update <id> --group focus --if-match <rev> --stdin": "Operator only. Set change.learningFocus with objective, include, exclude and generalization. Null removes the structure. Legacy watcherFocus remains a single line up to 500 characters.",
     "state update <id> --group <skill|approver|wake-output|stage|roots|budget|status> --if-match <rev> --stdin": "operator only; one edit dialog including --group schedules (replace both observation and work lists in change.schedules). stdin.change may name only that group's fields (skill; approver; wake and output; stage; readRoots, writeRoots and writeRootExceptions; budget; status), anything else is validation; status follows set-status's rules; a stale revision is a conflict carrying the record as it is now",
     "wake options <id>": "read; the wake picker: one output_approved event per other assistant that is not archived (label 'output approved - assistant', its status) and the fixed events; never the assistant's own output",
@@ -166,6 +166,10 @@
           "command": {
             "type": "string",
             "const": "contract"
+          },
+          "creatorAdminVersion": {
+            "type": "number",
+            "const": 1
           },
           "creatorEvaluationVersion": {
             "type": "number",
@@ -4936,9 +4940,126 @@
               {
                 "type": "object",
                 "properties": {
+                  "teamStatus": {
+                    "type": "object",
+                    "properties": {
+                      "roles": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "roleId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                            },
+                            "assistantId": {
+                              "type": "string",
+                              "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                            },
+                            "revision": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "unlinked",
+                                "missing",
+                                "active",
+                                "inactive",
+                                "archived"
+                              ]
+                            },
+                            "stage": {
+                              "type": "string",
+                              "enum": [
+                                "watches",
+                                "proposes",
+                                "acts"
+                              ]
+                            },
+                            "skill": {
+                              "type": "string"
+                            },
+                            "child": {
+                              "type": "string",
+                              "enum": [
+                                "unlinked",
+                                "reserved",
+                                "started",
+                                "saved",
+                                "mismatch"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "roleId",
+                            "status",
+                            "child"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "handoffs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                            },
+                            "to": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "unlinked",
+                                "inactive",
+                                "watching",
+                                "denied",
+                                "proposes",
+                                "acts"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "roles",
+                      "handoffs"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "teamStatus"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
                   "sourceDrafts": {
                     "type": "boolean",
                     "const": true
+                  },
+                  "creatorAdminVersion": {
+                    "type": "number",
+                    "const": 1
                   },
                   "drafts": {
                     "type": "array",
@@ -4974,6 +5095,14 @@
                           "type": "string",
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "hasTeam": {
+                          "type": "boolean",
+                          "const": true
+                        },
+                        "organization": {
+                          "type": "boolean",
+                          "const": true
                         },
                         "savedSkill": {
                           "type": "string"
@@ -5122,6 +5251,121 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "team": {
+                            "type": "object",
+                            "properties": {
+                              "brief": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 4000
+                              },
+                              "roles": {
+                                "maxItems": 32,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "roleId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 120
+                                    },
+                                    "purpose": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2000
+                                    },
+                                    "approach": {
+                                      "type": "string",
+                                      "enum": [
+                                        "undecided",
+                                        "reuse",
+                                        "improve",
+                                        "create"
+                                      ]
+                                    },
+                                    "assistantId": {
+                                      "type": "string",
+                                      "pattern": "^(?!you$)[a-z0-9][a-z0-9-]*$"
+                                    },
+                                    "childDraftId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                    },
+                                    "needs": {
+                                      "maxItems": 31,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "roleId",
+                                    "label",
+                                    "purpose",
+                                    "approach",
+                                    "needs"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "handoffs": {
+                                "maxItems": 64,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                    },
+                                    "to": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                    },
+                                    "brief": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 1000
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to",
+                                    "brief"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "openQuestions": {
+                                "maxItems": 16,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500
+                                }
+                              }
+                            },
+                            "required": [
+                              "brief",
+                              "roles",
+                              "handoffs",
+                              "openQuestions"
+                            ],
+                            "additionalProperties": false
                           },
                           "contextId": {
                             "type": "string",

@@ -164,3 +164,17 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
 .creator-evaluation-result > summary svg { flex:none; }
 .creator-evaluation-result[open] > summary svg { transform:rotate(90deg); }
 .creator-result-input { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-weight:600; }
+
+.creator-team-plan { display:grid; gap:1rem; }
+.creator-team-plan section { min-width:0; }
+.creator-team-plan h3,.creator-team-plan h4 { font-weight:600; margin:0 0 .5rem; }
+.creator-team-plan p { margin:.375rem 0; overflow-wrap:anywhere; }
+.creator-team-plan ul { padding-inline-start:1.25rem; }
+.creator-team-plan li { margin-block:.5rem; }
+.creator-team-role { border-top:1px solid var(--color-border); padding-block:.85rem; }
+.creator-team-role details { margin-top:.75rem; }
+
+.creator-admin-preview { max-height:min(35vh,15rem); overflow:auto; overflow-wrap:anywhere; white-space:normal; }
+.creator-admin-diff { display:grid; gap:.5rem; }
+.creator-admin-diff p { margin:.25rem 0; overflow-wrap:anywhere; }
+.creator-admin-diff details { margin:.25rem 0; }

@@ -21,6 +21,7 @@ const LeadInventoryPage = lazyPage(() => import('./pages/LeadInventoryPage'));
 const AssistantChatPage = lazyPage(() => import('./pages/AssistantChatPage'));
 const AssistantPage = lazyPage(() => import('./pages/AssistantPage'));
 const AssistantSkillCreatorPage = lazyPage(() => import('./pages/AssistantSkillCreatorPage'));
+const OrganizationCreatorPage = lazyPage(() => import('./pages/OrganizationCreatorPage'));
 const MorePage = lazyPage(() => import('./pages/MorePage'));
 const PreviewPage = lazyPage(() => import('./pages/PreviewPage'));
 const IntentWizardPage = lazyPage(() => import('./components/wizard/IntentWizard/IntentWizardPage'));
@@ -84,6 +85,7 @@ export const router = createBrowserRouter([
       // assistant-sessions WU 14B — one assistant's page, reached from its
       // lead card on the Org page (no `handle.nav`, same reason as above).
       { path: 'org/assistants/:assistantId', element: <AssistantPage /> },
+      { path: 'org/creator/:draftId', element: <OrganizationCreatorPage /> },
       { path: 'org/assistants/:assistantId/creator/:draftId', element: <AssistantSkillCreatorPage /> },
       { path: 'chat', element: <AssistantChatPage />, handle: { nav: { label: 'Chat', order: 1.3 } } },
       { path: 'chat/:conversationId', element: <AssistantChatPage /> },

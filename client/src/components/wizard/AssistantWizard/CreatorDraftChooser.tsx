@@ -5,12 +5,13 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useOrgChart } from "../../../hooks/useOrgChart";
 import { assistantChatId } from "../../../lib/assistantChatApi";
-import { listCreatorDrafts, creatorDraftLabel, skillCreatorEntry } from "../../../lib/skillCreatorApi";
+import { listCreatorDrafts, creatorDraftLabel, skillCreatorEntry, organizationCreatorEntry } from "../../../lib/skillCreatorApi";
 import "../../../pages/assistant-chat.css";
 
 export function CreatorDraftChooser({ compact = false }: { compact?: boolean }) {
   const drafts = useQuery({ queryKey: ["assistant-creator-drafts"], queryFn: listCreatorDrafts, retry: false });
   const [newId] = useState(assistantChatId);
+  const [organizationId] = useState(assistantChatId);
   const [expanded, setExpanded] = useState(!compact);
   const [assistant, setAssistant] = useState("");
   const [choosing, setChoosing] = useState(!compact);
@@ -25,7 +26,7 @@ export function CreatorDraftChooser({ compact = false }: { compact?: boolean }) 
     !draft.savedSkill || chart.data?.leads[draft.sourceAssistantId]?.skill !== draft.savedSkill);
   const draftLinks = savedDrafts.map(draft => {
     const owner = draft.sourceAssistantId;
-    const destination = owner
+    const destination = draft.organization&&draft.draftId ? organizationCreatorEntry(draft.draftId) : owner
       ? skillCreatorEntry(owner, draft.draftId, draft.maintenance ? "maintenance" : draft.learningCount === 0 ? "improve" : "learnings")
       : draft.draftId === null ? "/org/new-lead?legacy=1" : `/org/new-lead?draft=${draft.draftId}`;
     return (
@@ -49,8 +50,9 @@ export function CreatorDraftChooser({ compact = false }: { compact?: boolean }) 
           {compact && draftLinks}
           {compact && <button type="button" className="assistant-chat-topic assistant-chat-topic-new" aria-expanded={choosing} onClick={() => setChoosing(value=>!value)}><Plus size={16} aria-hidden="true"/> New conversation</button>}
           {choosing && <div className="creator-draft-choices">
+          {drafts.data.creatorAdminVersion===1&&<Link className="btn-primary" state={returnState} to={organizationCreatorEntry(organizationId)}>Discuss or manage your team</Link>}
           <p>{drafts.data.sourceDrafts ? "Create an assistant, improve a skill or create one from learnings." : "Discuss a new assistant or continue a saved setup."}</p>
-          <Link className="btn-primary" state={returnState} to={`/org/new-lead?draft=${newId}`}>{compact ? "Create an assistant" : "New creator conversation"}</Link>
+          <Link className={drafts.data.creatorAdminVersion===1?"btn-outline":"btn-primary"} state={returnState} to={`/org/new-lead?draft=${newId}`}>{compact ? "Create an assistant" : "New creator conversation"}</Link>
           {drafts.data.sourceDrafts && assistants.length > 0 && (
             <div className="grid gap-2">
               <label className="grid gap-1">

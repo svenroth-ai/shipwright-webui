@@ -1,6 +1,7 @@
+import { creatorTeam, type TeamPlan } from "./creator-team-contract.js";
 import { maintenanceReview } from "./creator-maintenance-contract.js";
 export type CreatorLibrarySelection = { name: string; references: string[] };
-export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[]; setup?: Record<string,string>; maintenance?: NonNullable<ReturnType<typeof maintenanceReview>> };
+export type CreatorSummary = { intent: string; capabilities: string[]; openQuestions: string[]; setup?: Record<string,string>; maintenance?: NonNullable<ReturnType<typeof maintenanceReview>>; team?: TeamPlan };
 export type CreatorPendingAction = { kind: "research"; topic: string; revision: number } | { kind: "build"; revision: number };
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const bounded = (value: unknown, cap: number): value is string => typeof value === "string" && value.length <= cap;
@@ -12,7 +13,7 @@ export function creatorLibrarySelection(value: unknown): CreatorLibrarySelection
   return { name: value.name, references: value.references };
 }
 export function creatorSummary(value: unknown): CreatorSummary | null {
-  if (!record(value) || Object.keys(value).some(key=>!["intent","capabilities","openQuestions","setup","maintenance"].includes(key)) || !bounded(value.intent, 320) || !strings(value.capabilities, 32, 160) || !strings(value.openQuestions, 6, 240)) return null;
+  if (!record(value) || Object.keys(value).some(key=>!["intent","capabilities","openQuestions","setup","maintenance","team"].includes(key)) || !bounded(value.intent, 320) || !strings(value.capabilities, 32, 160) || !strings(value.openQuestions, 6, 240)) return null;
   let setup:Record<string,string>|undefined;
   if(value.setup!==undefined){
     if(!record(value.setup)) return null;
@@ -27,7 +28,9 @@ export function creatorSummary(value: unknown): CreatorSummary | null {
   }
   const maintenance = value.maintenance === undefined ? undefined : maintenanceReview(value.maintenance);
   if (maintenance === null) return null;
-  return { intent: value.intent, capabilities: value.capabilities, openQuestions: value.openQuestions, ...(setup?{setup}:{}), ...(maintenance ? {maintenance} : {}) };
+  const team=value.team===undefined?undefined:creatorTeam(value.team,true);
+  if(team===null)return null;
+  return { intent: value.intent, capabilities: value.capabilities, openQuestions: value.openQuestions, ...(setup?{setup}:{}), ...(maintenance ? {maintenance} : {}), ...(team?{team}:{}) };
 }
 export function creatorPendingAction(value: unknown, revision: number): CreatorPendingAction | null {
   if (!record(value) || value.revision !== revision) return null;

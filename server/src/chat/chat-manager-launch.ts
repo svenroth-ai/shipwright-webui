@@ -49,7 +49,7 @@ export function launchChild(p: LaunchPorts, e: Entry, plan: StartPlan): void | P
     e.session.noteStart();
     const meta = e.session.meta();
     spawned = { mode: (meta.mode ?? plan.defaultMode ?? "default") as ChatMode, model: meta.model ?? plan.defaultModel ?? null }; // "Default" is the WebUI's default (chat-defaults.ts)
-    input = { task: plan.task, sessionExists: plan.sessionExists, ...spawned, extraAddDirs: central ? [dir] : [] };
+    input = { task: plan.task, sessionExists: plan.sessionExists, ...spawned, extraAddDirs: central ? [dir] : [], organizationCreator: deps.isOrganizationCreatorTask?.(e.taskId)===true };
     const argv = [...plan.cli.prefix, ...e.session.driver.launchArgs(input)];
     proc = new ChatProcess(deps.spawn, plan.cli.file, argv, { cwd: plan.cwd, env: deps.env() }, {
       onLine: (line) => { if (e.proc === proc) p.onLine(e, line); },

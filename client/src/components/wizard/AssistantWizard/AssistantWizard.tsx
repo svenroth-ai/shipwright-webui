@@ -32,6 +32,7 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
   const [state, dispatch] = useReducer(assistantWizardReducer, draftId || resumeLegacy ? {...INITIAL_STATE,step:1} : INITIAL_STATE);
   const navigate=useNavigate();
   const {state: origin}=useLocation();
+  const teamReturn=typeof origin?.from==="string"&&/^\/org\/creator\/[a-f0-9-]{36}$/.test(origin.from)?origin.from:undefined;
   const setup=useQuery({queryKey:["assistant-creator-setup",draftId],queryFn:()=>readCreatorSetup(draftId!),enabled:!!draftId,retry:false});
   const [sources, setSources] = useState(NO_OBSERVATION);
   const queryClient = useQueryClient();
@@ -100,6 +101,7 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
             {!watcher && <Link className="btn-outline btn-row-level" to={`/org/assistants/${encodeURIComponent(create.data.id)}?skill=improve`}>Explore skill improvements</Link>}
             {a.protectedReadRoots.length > 0 && <Link className="btn-outline btn-row-level"
               to={`/org/assistants/${encodeURIComponent(create.data.id)}?observation=edit`}>Choose individual sessions</Link>}
+            {teamReturn&&<Link className="btn-outline btn-row-level" to={teamReturn}>Return to team plan</Link>}
             <Link className="btn-outline btn-row-level" to="/org">{running ? "Back to the org chart" : "Manage Leadwright"}</Link>
             {!running && <button type="button" className="btn-outline btn-row-level" disabled={daemon.isFetching}
               onClick={() => void daemon.refetch()}>Check Leadwright status</button>}
@@ -150,8 +152,8 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
       }} />;
       break;
     case 1:
-      body = creator ? <CreatorChat base={creator.base} draftId={draftId} assistantSetup={!!draftId} onContinueSetup={applySetup}
-        back={() => { if(draftId) navigate(origin?.from === "/org/new-lead" ? "/org/new-lead" : "/chat", {replace:true}); else if (creator.base) setCreator(null); else dispatch({ t: "back" }); }}
+      body = creator ? <CreatorChat base={creator.base} draftId={draftId} initialRequest={teamReturn&&typeof origin?.teamRoleBrief==="string"?origin.teamRoleBrief:undefined} assistantSetup={!!draftId} onContinueSetup={applySetup}
+        back={() => { if(draftId) navigate(teamReturn??(origin?.from === "/org/new-lead" ? "/org/new-lead" : "/chat"), {replace:true}); else if (creator.base) setCreator(null); else dispatch({ t: "back" }); }}
         useSkill={(folder, intent) => {
           if(setup.data?.setup) applySetup(setup.data.setup,false);
           dispatch({ t: "pickSkill", choice: { kind: "folder", folder } });

@@ -1,3 +1,4 @@
+import { organizationUserText } from "../../lib/organizationCreatorText";
 import { ConversationDock, ConversationSurface } from "../common/ConversationSurface";
 /*
  * ChatPane — the chat of one task, in the place of the terminal (FR-01.86, AC-1..AC-10, E-4, E-5, E-8, E-11).
@@ -54,6 +55,8 @@ export interface ChatPaneProps {
   creatorRecovery?: { text: string; clientId: string; assistantOptions?:AssistantOptions;images?:string[] };
   creatorInputDisabled?: boolean;
   creatorPrompt?: React.ReactNode;
+  creatorApproval?:React.ReactNode;
+  organizationCreator?:boolean;
   onUseSuggestion?: (text: string) => void;
   suggestionLabel?: string;
   primarySuggestion?: boolean;
@@ -111,7 +114,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, onUseSuggestion, suggestionLabel="Use reply as focus", primarySuggestion, canUseSuggestion, presentAssistantText, conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, creatorApproval, organizationCreator=false, onUseSuggestion, suggestionLabel="Use reply as focus", primarySuggestion, canUseSuggestion, presentAssistantText, conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId, creator, conversation);
   const managed = conversation !== undefined;
   const controlled = creator || managed;
@@ -123,9 +126,9 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   const items = useMemo(() => {
     if (!creator) return state.items;
     const first = state.items.findIndex(item => item.kind === "user");
-    return state.items.map((item, index) => index === first && item.kind === "user" && item.text.startsWith("/leadwright-skill-creator ")
+    return state.items.map((item, index) => organizationCreator&&item.kind==="user"?{...item,text:organizationUserText(item.text)}:index === first && item.kind === "user" && item.text.startsWith("/leadwright-skill-creator ")
       ? { ...item, text: item.text.slice("/leadwright-skill-creator ".length) } : item);
-  }, [creator, state.items]);
+  }, [creator, organizationCreator, state.items]);
   const lastInsertion = useRef<typeof creatorInsert>(undefined);
   useEffect(() => {
     if (creatorInsert && creatorInsert !== lastInsertion.current) {
@@ -221,9 +224,9 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
     <ConversationSurface testId="chat-pane" status={status} appearance={appearance}>
       {/* A 2.0 chat's waiting message is with `sw`: it cannot be taken back. */}
       <QueuedTextContext.Provider value={isSw ? (stillWaiting.stopped ? SW_HELD_TEXT : SW_WAITING_TEXT) : "Waiting for Claude to finish"}>
-      <TakeBackContext.Provider value={managed || isSw ? null : takeBack.api}>
+      <TakeBackContext.Provider value={managed || isSw || organizationCreator ? null : takeBack.api}>
       <ChatFeed
-        items={presentAssistantText?rows.map(item=>item.kind==="assistant_text"?{...item,text:presentAssistantText(item.text,item.done)}:item):rows}
+        items={presentAssistantText||organizationCreator?rows.map(item=>item.kind==="assistant_text"&&presentAssistantText?{...item,text:presentAssistantText(item.text,item.done)}:organizationCreator&&item.kind==="user"?{...item,text:organizationUserText(item.text)}:item):rows}
         running={status === "running"}
         loading={!closedTask && !problem ? ((!connected && !everConnected.current) || (connected && !state.ready) ? { text: "Connecting…", id: "chat-connecting" } : status === "starting" ? { text: "Starting Claude Code…", id: "chat-starting" } : pending && status === "idle" ? { text: "Waiting for Claude…", id: "chat-sending" } : undefined) : undefined}
         ready={ready}
@@ -251,7 +254,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
         {suggestion && !creatorInputDisabled && <div className="chat-focus-suggestion">
           <button type="button" className={primarySuggestion?"btn-primary min-h-11":"chat-notice-btn"} onClick={() => onUseSuggestion?.(suggestion)}>{suggestionLabel}</button>
         </div>}
-        <ChatToolAccess ready={ready} meta={state.meta} items={items} />
+        {!organizationCreator&&<ChatToolAccess ready={ready} meta={state.meta} items={items} />}
         {!managed && !isSw && ready && prelaunch.notConfirmed && <div className="chat-notice" data-level="warn" role="status" data-testid="chat-choice-unconfirmed">
           <span className="chat-notice-text">Your earlier model or mode selection has not been confirmed. Review the current selection before sending.</span>
           {prelaunch.canApply && <button type="button" className="chat-notice-btn" onClick={prelaunch.apply}>Apply selection</button>}
@@ -272,6 +275,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
             {problem.lost ? (holdUnconfirmed ? WAIT_TEXT : LOST_TEXT) : problem.text}
           </ChatNotice>
         )}
+        {creatorApproval}
         {permission && <ChatPermissionCard item={permission} ready={ready} onDecide={(id, decision, remember) => act({ type: "permission", id, decision, ...(remember ? { remember: true } : {}) })} />}
         {managed && differs && !chat.managedSubmission && !running && effective && policy && <div className="chat-notice" data-level={unresolvedChoice?"warn":"info"} role="status" data-testid="chat-managed-choice-mismatch">
           <span className="chat-notice-text">Claude confirmed {describeOptions(effective)}. {unresolvedChoice ? "Review your selected " : "Next message: "}{describeOptions(policy.selection)}.</span>
@@ -280,6 +284,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
         </div>}
         {unavailable && !pending && <ChatNotice level="warn" testId="chat-retry-unavailable">The original model or mode is unavailable. Check the conversation before editing your message to start a new turn.</ChatNotice>}
         <ChatComposer
+          organizationCreator={organizationCreator}
           unattended={isSw}
           choicesLocked={!!chat.managedSubmission}
           draft={draft}

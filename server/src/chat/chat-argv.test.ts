@@ -37,6 +37,17 @@ describe("chat argv (AC-2, E-1, E-2)", () => {
     expect(at(buildChatArgv({ task, sessionExists: false, mode: "default", model: "haiku" }), "--model")).toEqual(["haiku"]);
   });
 
+  it("keeps organization conversation read-only on both initial launch and resume",()=>{
+    for(const sessionExists of [false,true]){
+      const argv=buildChatArgv({task,sessionExists,mode:"auto",organizationCreator:true});
+      expect(argv).toContain("--safe-mode");
+      expect(at(argv,"--tools")).toEqual([""]);
+      expect(at(argv,"--disallowedTools")).toEqual(["*"]);
+      expect(at(argv,"--permission-mode")).toEqual(["default"]);
+      expect(argv).not.toContain("--add-dir");
+      expect(argv).not.toContain("--plugin-dir");
+    }
+  });
   it("never contains bypassPermissions or --dangerously-skip-permissions", () => { // @covers FR-01.86
     const all = (["fresh", "resume", "fork"] as const).flatMap((p) => buildChatArgv({ task: { ...task, ...(p === "fork" ? { parentSessionUuid: PARENT } : {}) }, sessionExists: p === "resume", mode: "plan" }));
     expect(all.join(" ")).not.toMatch(/bypass|dangerously/i);

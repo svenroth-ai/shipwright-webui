@@ -19,7 +19,8 @@ export default function AssistantSkillCreatorPage() {
   const location=useLocation();
   const cache=useQueryClient();
   const profile="/org/assistants/"+encodeURIComponent(assistantId);
-  const destination=location.state?.from==="/chat"?"/chat":profile;
+  const from=location.state?.from;
+  const destination=typeof from==="string"&&/^\/org\/creator\/[a-f0-9-]{36}$/.test(from)?from:from==="/chat"?"/chat":profile;
   const close=()=>{
     void cache.invalidateQueries({queryKey:["assistant-creator-drafts"]});
     void cache.invalidateQueries({queryKey:["skill-creator-resume"]});
@@ -43,5 +44,5 @@ export default function AssistantSkillCreatorPage() {
   if(!draft.isSuccess || (!maintenance && !list.isSuccess) || (!!scopedId&&!catalogue.isSuccess)) return <p role="status" className="org-note">Checking your skill conversation…</p>;
   const lines=maintenance ? [] : (list.data?.lines ?? []).filter(isConfirmedPersonalLearning);
   return <LearningSkillDialog key={draftId} id={assistantId} draftId={scopedId} initialMode={mode as "improve"|"learnings"|"maintenance"}
-    lines={lines} resumeDraft={hasDraft?data:undefined} close={close} onActivated={()=>undefined}/>;
+    lines={lines} initialRequest={typeof location.state?.teamRoleBrief==="string"?location.state.teamRoleBrief:undefined} resumeDraft={hasDraft?data:undefined} close={close} onActivated={()=>undefined}/>;
 }

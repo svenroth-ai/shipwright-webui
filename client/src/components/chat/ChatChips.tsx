@@ -24,6 +24,7 @@ interface Props {
   meta: ChatMeta | null;
   managed?: ManagedChatChoices;
   unattended?: boolean;
+  organizationCreator?: boolean;
   /** Both are disabled: a turn runs, the chat is starting, or the snapshot is not there yet. */
   disabled: boolean;
   /** `null` = back to the default model (only before a process exists). */
@@ -31,7 +32,7 @@ interface Props {
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatChips({ meta, managed, unattended, disabled, onModel, onMode }: Props) {
+export function ChatChips({ meta, managed, unattended, organizationCreator=false, disabled, onModel, onMode }: Props) {
   const model = managed?.selection.model ?? meta?.model ?? null;
   const mode = meta?.mode ?? null;
   // A 2.0 chat's steps each start a process of their own: nothing of an earlier one holds the model.
@@ -51,6 +52,7 @@ export function ChatChips({ meta, managed, unattended, disabled, onModel, onMode
       onSelect={(value) => { if (!managed) onModel(value); else if (value) managed.onChange({ ...managed.selection, model: value }); }}
     />
   );
+  if(organizationCreator)return <>{modelMenu}<span className="chat-pill" aria-label="Permission mode: Discuss only">Discuss</span></>;
   if (unattended) {
     return (
       <>

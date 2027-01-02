@@ -127,6 +127,8 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
     refreshTask: (id) => Promise.resolve(creatorTasks.get(id) ?? deps.refreshTask?.(id)),
     markLaunched: (id) => creatorTasks.get(id) ? Promise.resolve() : deps.markLaunched(id),
     isCreatorTask: (id) => creatorTasks.get(id) !== undefined,
+    isOrganizationCreatorTask:id=>creatorTasks.isOrganization(id),
+    organizationCreatorInput:(id,message)=>creatorTasks.organizationInput(id,message),
     pastesDir: task => creatorTasks.get(task.taskId) ? { dir: path.join(task.cwd, PASTES_DIR), central: false } : deps.pastesDir(task),
   };
   manager = new ChatManager(managerDeps);

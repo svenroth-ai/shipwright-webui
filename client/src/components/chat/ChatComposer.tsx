@@ -55,12 +55,13 @@ interface Props {
   stopPending?: boolean;
   /** Steps run on their own (a 2.0 change): the mode is shown, not chosen; the model is chosen as in any chat. */
   unattended?: boolean;
+  organizationCreator?: boolean;
   onCancelStart: () => void;
   onModel: (model: string | null) => void;
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatComposer({ draft, unattended, creator = false, conversation, choicesLocked = false, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, stopPending = false, onCancelStart, onModel, onMode }: Props) {
+export function ChatComposer({ draft, unattended, organizationCreator=false, creator = false, conversation, choicesLocked = false, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, stopPending = false, onCancelStart, onModel, onMode }: Props) {
   const files = useRef<HTMLInputElement | null>(null);
   const status = meta?.status ?? "idle";
   const running = status === "running";
@@ -79,7 +80,7 @@ export function ChatComposer({ draft, unattended, creator = false, conversation,
   const showStop = running || starting;
 
   const listId = `${useId()}-cmds`;
-  const mediaEnabled = !conversation || (!!conversation.choices && conversation.choices.modes.includes("default") && conversation.choices.selection.mode!=="dontAsk");
+  const mediaEnabled = !organizationCreator && (!conversation || (!!conversation.choices && conversation.choices.modes.includes("default") && conversation.choices.selection.mode!=="dontAsk"));
   const slash = useSlashSuggest(draft.text, mediaEnabled ? commands : []);
   const pick = (command:ChatCommand) => {
     draft.setText(pickedText(command));
@@ -123,7 +124,7 @@ export function ChatComposer({ draft, unattended, creator = false, conversation,
           <button type="button" className="chat-icon-btn" onClick={() => files.current?.click()} aria-label="Add an image" data-testid="chat-attach"><Plus size={16} aria-hidden="true" /></button>
       </>}
       {conversation && !conversation.choices ? <span className="chat-pill" aria-label="Assistant model">{conversation.model || meta?.model || "Assistant model"}</span> :
-        <ChatChips unattended={unattended} managed={conversation?.choices} meta={meta} disabled={!ready || running || starting || !!conversation && (choicesLocked || sending)} onModel={onModel} onMode={onMode} />}
+        <ChatChips organizationCreator={organizationCreator} unattended={unattended} managed={conversation?.choices} meta={meta} disabled={!ready || running || starting || !!conversation && (choicesLocked || sending)} onModel={onModel} onMode={onMode} />}
     </>}
     stop={<>
             {showStop && (

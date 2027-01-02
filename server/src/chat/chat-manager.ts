@@ -174,8 +174,8 @@ export class ChatManager {
       await handleClientFrame({
         session: e.session, reply,
         ensureProcess: () => this.ensureProcess(e),
-        prepareText: (text) => this.deps.isCreatorTask?.(taskId) && e.freshSpawn && !e.session.hasUserMessage
-          ? "/leadwright-skill-creator " + text : text,
+        prepareText: (text) => this.deps.organizationCreatorInput?.(taskId,text) ?? (this.deps.isCreatorTask?.(taskId) && e.freshSpawn && !e.session.hasUserMessage
+          ? "/leadwright-skill-creator " + text : text),
         confirmed: () => this.lifecycle.sync(e),
         write: (line) => {
           if (e.managedWarm && frame.type==="plan" && frame.decision==="approve" && e.managedWarm.mode==="plan")
