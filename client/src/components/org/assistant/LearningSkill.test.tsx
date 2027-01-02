@@ -523,8 +523,11 @@ it.each([true,false])("reconciles a left-before-ack native submission only with 
   fireEvent.click(await screen.findByRole("button",{name:/Resume skill conversation/}));
   const field=await screen.findByLabelText("Message Claude");
   if (accepted) {
-    await waitFor(()=>expect(field).toHaveValue(""));
-    expect(readCreatorUnsent(scope).text).toBe("");
+    // The controlled field commits before its parent persistence effect.
+    await waitFor(() => {
+      expect(field).toHaveValue("");
+      expect(readCreatorUnsent(scope).text).toBe("");
+    });
   } else {
     expect(field).toHaveValue("Previously submitted message");
     expect(await screen.findByText(/connection was lost before Claude confirmed/)).toBeVisible();
