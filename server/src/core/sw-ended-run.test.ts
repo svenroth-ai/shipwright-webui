@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { swInboxEntries, swProjectQuestions } from "./sw-inbox.js";
 import { swRunFolder } from "./sw-last-run.js";
+import { swRememberFailure } from "./sw-late-failures.js";
 import type { SwSnapshot } from "./sw-status-reader.js";
 
 const RUN = "2027-01-02T10-22-40-724Z";
@@ -89,6 +90,17 @@ describe("a 2.0 change whose run here ended without a recorded stop", () => {
     ran("broke-off");
     expect(inbox(change("broke-off"))).toHaveLength(1);
     expect(swProjectQuestions("sw", snapshot(change("broke-off")))).toEqual([]);
+  });
+});
+
+describe("a Resume that failed afterwards", () => {
+  // @covers FR-01.04
+  it("keeps its one row with its words, which now resumes", () => {
+    ran("broke-down", [report("stop", "The client did not start")], 1);
+    swRememberFailure(swRunFolder(dir, "sw", "broke-down"), "The change was not continued.", Date.now() + 60_000);
+    expect(inbox(change("broke-down"))).toMatchObject([
+      { refId: "broke-down", notice: "error", text: "The change was not continued.", action: { type: "resume", run: RUN } },
+    ]);
   });
 });
 

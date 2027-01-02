@@ -160,8 +160,10 @@ export function swProjectQuestions(
     const card = obj((change as { confirmation?: unknown }).confirmation);
     if (!card) {
       const ended = !stopped && !swIsResuming(projectId, change.id) ? inbox?.ended(change) : null;
-      if (ended) out.push(endedEntry(projectId, change.id, ended));
+      // A Resume that failed already has its own row: that one keeps its words and gets the way on.
+      if (ended && !note) out.push(endedEntry(projectId, change.id, ended));
       addNote();
+      if (ended && note) out[first] = { ...out[first]!, action: endedEntry(projectId, change.id, ended).action };
       continue;
     }
     const question = text(card.question);
