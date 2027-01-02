@@ -142,7 +142,7 @@ export function CreatorChat({ draftId, organization=false, initialRequest, assis
       if (draftId) void queryClient.invalidateQueries({queryKey:["assistant-creator-drafts"]});
     },
   });
-  const open = useMutation({ mutationFn: (request:Parameters<typeof openCreatorChat>[0]) => openCreatorChat({...request,...(draftId?{draftId}:{}),...((assistantSetup||organization)&&draftId?{assistantSetup:true}:{}),...(organization?{organization:true}:{})}), retry: false, onSuccess: ({ id, draft }) => {
+  const open = useMutation({ mutationFn: (request:Parameters<typeof openCreatorChat>[0]) => openCreatorChat({...request,...(draftId?{draftId}:{}),...((assistantSetup||organization)&&draftId?{assistantSetup:true}:{}),...(organization?{organization:true}:{})}), retry: (attempt,error)=>organization&&attempt<2&&error instanceof ApiError&&error.status===429, retryDelay:attempt=>1000*(attempt+1), onSuccess: ({ id, draft }) => {
     if (draft) {
       if (draft.workspace && !d?.workspace && !resume) {
         if(initialRequest&&!readCreatorUnsent(scopeFor(base,learning?.source)).text)

@@ -82,6 +82,12 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
       const invokeDraft = (request:{action:string}, workspace=true) => invoke(request,workspace,60_000,slot.draftId,raw.maintenance === true);
       const request = parse({ action: "workspace", ...selection });
       if (!request || request.action !== "workspace") return c.json({ error: "invalid_creator" }, 400);
+      // A simultaneous first open can wait briefly for the same verified workspace.
+      // The second request never starts another native preparation while the first owns the slot.
+      if(organization===true&&slot.busy&&!slot.active){
+        const deadline=Date.now()+10_000;
+        while(slot.busy&&!slot.active&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,100));
+      }
       if (slot.busy) {
         const id = openId(slot);
         // Reattaching to the same bound session while a send or review is in progress starts nothing.
