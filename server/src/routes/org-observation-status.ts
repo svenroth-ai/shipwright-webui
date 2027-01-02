@@ -1,3 +1,4 @@
+import { assistantPath } from "../core/leadwright-home-paths.js";
 import { realpath } from "node:fs/promises";
 import path from "node:path";
 
@@ -103,7 +104,7 @@ type WakeStatus = { at: string; state: "started" | "unconfirmed" | "refused"; pr
 
 async function lastWake(leadsRoot: string, leadId: string): Promise<WakeStatus | undefined> {
   try {
-    const filename = path.join(await realpath(leadsRoot), leadId, "audit.jsonl");
+    const filename = assistantPath(await realpath(leadsRoot), leadId, "audit.jsonl");
     if (path.relative(filename, await realpath(filename)) !== "") return undefined;
     const lines = await readRegularJsonlTail(filename, MAX_AUDIT_TAIL_BYTES);
     if (lines === null || path.relative(filename, await realpath(filename)) !== "") return undefined;
@@ -129,7 +130,7 @@ async function lastWake(leadsRoot: string, leadId: string): Promise<WakeStatus |
 async function readObservationStatus(leadsRoot: string, leadId: string) {
   try {
     const root = await realpath(leadsRoot);
-    const filename = path.join(root, leadId, "observations", "status.json");
+    const filename = assistantPath(root, leadId, "observations", "status.json");
     // Require the exact canonical location, including the assistant and observations components.
     if (path.relative(filename, await realpath(filename)) !== "") return UNKNOWN;
     const text = await readSmallRegularFile(filename, MAX_STATUS_BYTES);

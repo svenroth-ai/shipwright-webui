@@ -5,10 +5,14 @@
  */
 import { swRefusalWords } from "./swRefusal";
 
-export type SwInboxAction =
+export type SwInboxAction = (
   | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
   | { type: "answer"; decisionId: string; question: string }
-  | { type: "resume"; question: string };
+  | { type: "resume"; question: string }
+) & {
+  /** The stop this entry was drawn from; sent back as it is. */
+  stopId?: string;
+};
 
 export type SwAnswer =
   | Extract<SwInboxAction, { type: "confirm" | "resume" }>
@@ -16,8 +20,9 @@ export type SwAnswer =
 
 export class SwAnswerError extends Error {
   /** `recorded`: the decision is recorded and only resuming failed, so it must not be sent again.
-   *  `outcomeUnknown`: the write did not finish, so it may or may not be recorded. */
-  constructor(message: string, readonly status: number, readonly recorded = false, readonly outcomeUnknown = false, readonly code = "") {
+   *  `outcomeUnknown`: the write did not finish, so it may or may not be recorded.
+   *  `stale`: another stop is open by now; the message says it all. */
+  constructor(message: string, readonly status: number, readonly recorded = false, readonly outcomeUnknown = false, readonly code = "", readonly stale = false) {
     super(message);
   }
 }
@@ -46,8 +51,8 @@ export async function sendSwAnswer(projectId: string, changeId: string, answer: 
     const done = (await r.json().catch(() => null)) as { notice?: unknown } | null;
     return typeof done?.notice === "string" ? done.notice : undefined;
   }
-  const body = (await r.json().catch(() => null)) as { error?: unknown; reason?: unknown; recorded?: unknown; outcomeUnknown?: unknown } | null;
+  const body = (await r.json().catch(() => null)) as { error?: unknown; reason?: unknown; recorded?: unknown; outcomeUnknown?: unknown; stale?: unknown } | null;
   const reason = swRefusalWords(body?.error, body?.reason) ?? [body?.error, body?.reason].filter((v) => typeof v === "string").join(": ");
   const code = typeof body?.error === "string" ? body.error : "";
-  throw new SwAnswerError(reason || `HTTP ${r.status}`, r.status, body?.recorded === true, body?.outcomeUnknown === true, code);
+  throw new SwAnswerError(reason || `HTTP ${r.status}`, r.status, body?.recorded === true, body?.outcomeUnknown === true, code, body?.stale === true);
 }

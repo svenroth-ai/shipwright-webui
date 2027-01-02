@@ -11,7 +11,7 @@ import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-q
 import type { SwCardMenuEntries } from "../components/external/taskCardMenuModel";
 import { resolveBoardColumn, type BoardColumn } from "../lib/boardColumnApi";
 import type { ExternalTask } from "../lib/externalApi";
-import { isSwChangeCard, swResumable, swStoppable } from "../lib/swBoard";
+import { isSwChangeCard, swResumable, swStopId, swStoppable } from "../lib/swBoard";
 import { continueSwChange, startSwDraft, stopSwRun } from "../lib/swStart";
 import { isNeverStarted } from "../lib/taskEditability";
 import { showNotice } from "../lib/undoToast";
@@ -76,7 +76,7 @@ export function useSwCardActions(task: ExternalTask): SwCardMenuEntries {
     pending,
     onOpen: () => navigate(`/tasks/${task.taskId}`),
     onResume: swResumable(task) || pending === "resume"
-      ? () => run(task, "resume", () => continueSwChange(task.projectId, changeOf(task)))
+      ? () => run(task, "resume", () => continueSwChange(task.projectId, changeOf(task), swStopId(task)))
       : undefined,
     onStop: swStoppable(task) || pending === "stop"
       ? () => run(task, "stop", () => stopSwRun(task.projectId, changeOf(task)))

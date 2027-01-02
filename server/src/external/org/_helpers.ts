@@ -22,6 +22,7 @@ import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import type { MiddlewareHandler } from "hono";
 
+import { assistantRelative, sharedRelative } from "../../core/leadwright-home-paths.js";
 import { pathGuard } from "../../core/path-guard.js";
 
 // ---------------------------------------------------------------------------
@@ -196,13 +197,15 @@ export function resolveOrgAllowlistedTarget(
         return { ok: false, reason: "not_allowlisted" };
       }
     }
-    return { ok: true, absolute: guard.absolute, kind: literal.kind };
+    const mapped = pathGuard(leadsRoot, sharedRelative(leadsRoot, literal.path));
+    return mapped.ok ? { ok: true, absolute: mapped.absolute, kind: literal.kind } : { ok: false, reason: "traversal" };
   }
 
   if (normalizedRel.endsWith(CHARTER_SUFFIX)) {
     const leadId = normalizedRel.slice(0, -CHARTER_SUFFIX.length);
     if (LEAD_ID_RE.test(leadId) && !leadId.includes("/")) {
-      return { ok: true, absolute: guard.absolute, kind: "charter" };
+      const mapped = pathGuard(leadsRoot, assistantRelative(leadsRoot, leadId, "charter.md"));
+      return mapped.ok ? { ok: true, absolute: mapped.absolute, kind: "charter" } : { ok: false, reason: "traversal" };
     }
   }
 

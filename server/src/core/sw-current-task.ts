@@ -8,8 +8,8 @@ import { swOfferedActions } from "./sw-continue.js";
 import { checkSwStatus, SW_STATUS_SCHEMA_VERSION } from "./sw-status-parse.js";
 import type { ExternalRouteProjectView } from "../external/_shared/helpers.js";
 
-/** `swResume`/`swStop`: the page offers Resume or "Stop run". `swPending`: the change is not read yet; ask again soon. */
-export type SwPageTask = SwTaskCard & { swResume?: boolean; swStop?: boolean; swPending?: boolean };
+/** `swResume`/`swStop`: the page offers Resume or "Stop run"; `swStopId`: the stop that Resume is for. `swPending`: the change is not read yet; ask again soon. */
+export type SwPageTask = SwTaskCard & { swResume?: boolean; swStop?: boolean; swStopId?: string; swPending?: boolean };
 
 export function swCurrentTask(
   bound: { project: ExternalRouteProjectView; task: SwTaskCard },

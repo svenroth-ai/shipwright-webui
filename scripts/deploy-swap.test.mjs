@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePort, parseArgs, buildStatus } from './deploy-swap.mjs';
+import { resolvePort, parseArgs, buildStatus, storagePreflight } from './deploy-swap.mjs';
 import { killPortsFor } from './deploy-procs.mjs';
 
 // --- resolvePort: parity with the callers' PORT guards -----------------------
@@ -174,4 +174,20 @@ test('the published package stages and ships every module the swapper imports', 
     assert.ok(read('bootstrapper/scripts/build-package.mjs').includes(`"${name}"`), `${name} is not staged`);
     assert.ok(read('bootstrapper/.gitignore').includes(`/scripts/${name}`), `${name} is not ignored`);
   }
+});
+
+
+test('storage preflight uses the new build and launch environment without starting the server', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-home-preflight-'));
+  try {
+    const server = path.join(root, 'server');
+    fs.mkdirSync(path.join(server, 'dist'), { recursive: true });
+    fs.writeFileSync(path.join(server, 'package.json'), '{"type":"module"}');
+    fs.writeFileSync(path.join(root, '.env.local'), 'LW_SYNTHETIC_DEPLOY_HOME=valid\n');
+    const config = path.join(server, 'dist', 'config.js');
+    fs.writeFileSync(config, 'export function getConfig() { if (process.env.LW_SYNTHETIC_DEPLOY_HOME !== "valid") throw Error("invalid"); }');
+    assert.equal(storagePreflight(server), true);
+    fs.writeFileSync(config, 'export function getConfig() { throw Error("ambiguous storage"); }');
+    assert.equal(storagePreflight(server), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

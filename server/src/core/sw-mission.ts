@@ -31,6 +31,8 @@ export interface SwFeedCard {
 }
 
 export interface SwMissionRecord {
+  /** The stop whose words the feed shows (core/sw-stop-id.ts). */
+  swStopId?: string;
   /** True until the first read of this change has finished. */
   pending: boolean;
   summary: string;
@@ -200,6 +202,7 @@ export function buildSwMissionContext(
       pending: false,
       summary: text(change.intent) || changeId,
       stage: swStage(change),
+      ...(change.next_step === "stop" && typeof change.stop_id === "string" ? { swStopId: change.stop_id } : {}),
       feed: { outcome, cards, ...(start ? { sessionStartTimestamp: start } : {}) },
     },
   };

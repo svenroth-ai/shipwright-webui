@@ -37,6 +37,7 @@ export function leadwrightCliHttp(outcome: LeadwrightCliOutcome): LeadwrightCliH
       console.warn(`[leadwright-cli] ${configMismatchLog(outcome.code)}`);
       return { status: 409, body: { error: "leadwright_config_mismatch" } };
     case "transport_failed":
+      if (outcome.missingFeature === "homeLayout") return { status: 502, body: { error: "leadwright_contract_mismatch", expected: 2, actual: null } };
       // The reason (stderr, paths) is neither answered nor logged; the code says which step failed.
       console.warn(`[leadwright-cli] the call failed (${outcome.code})${outcome.outcomeUnknown ? "; it may have run" : ""}`);
       return { status: 502, body: { error: "leadwright_transport_failed", outcomeUnknown: outcome.outcomeUnknown } };

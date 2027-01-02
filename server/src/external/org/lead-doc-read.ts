@@ -1,3 +1,4 @@
+import { assistantPath } from "../../core/leadwright-home-paths.js";
 /*
  * external/org/lead-doc-read.ts — GET-only read for a lead's `learnings.md`.
  *
@@ -29,7 +30,7 @@
  */
 
 import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute } from "node:path";
 
 import { pathGuard, realPathGuard } from "../../core/path-guard.js";
 import { LEAD_ID_RE } from "./_helpers.js";
@@ -60,7 +61,7 @@ export function leadLearningsReadCore(
     return { status: 400, kind: "json", body: { error: "invalid_lead_id" } };
   }
   const relpath = learningsPath;
-  const root = join(leadsRoot, leadId);
+  const root = assistantPath(leadsRoot, leadId);
   if (isAbsolute(relpath) || /^[a-zA-Z]:/.test(relpath)) {
     return { status: 400, kind: "json", body: { error: "path_traversal", detail: "learnings_path must be relative to the assistant's folder" } };
   }

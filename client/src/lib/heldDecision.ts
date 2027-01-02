@@ -123,6 +123,8 @@ export function useHeldDecision<V, R>({ entryKey, mutationKey, listKey, rev, rev
     held,
     /** What this button set sent last. */
     sent: decide.variables,
+    /** The last failure of the entry, over whatever revision is shown. */
+    lastFailure: stored,
     /** As `failure`, and also over the revision the re-read after a plain refusal brought. */
     lingeringFailure: stored !== null && [stored.rev, stored.shown, stored.next].includes(rev) ? stored : null,
     /** A failure belongs to the revisions it happened between: a later one starts clean. */

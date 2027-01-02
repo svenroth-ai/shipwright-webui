@@ -5,7 +5,7 @@
   "description": "The Leadwright CLI, the only writer of <leadsRoot>/leadwright.json. GENERATED from lib/leadwright-cli-contract.ts by scripts/generate-leadwright-cli-contract.ts; do not hand-edit.",
   "invocation": [
     "node <checkout>/bin/leadwright.mjs <command> ... (no shell; on Windows spawn with windowsHide). Inside an assistant's task or wake session the command is lwcli, a shim the launch binds to this CLI and its daemon config (the shell gate admits only that form).",
-    "Global options: --config <daemon-config.json> (else LEADWRIGHT_DAEMON_CONFIG, else, for state/watch/skill inside a session (LEADWRIGHT_TASK_ID or LEADWRIGHT_ASSISTANT set), LEADWRIGHT_CONFIG, else <leadsRoot>/daemon-config.json, else no config; secrets never read LEADWRIGHT_CONFIG and follow schemas/secrets-contract.json's discovery order); --stdin (read ONE JSON object from stdin, UTF-8, ended by end of stdin; without --stdin the CLI never reads stdin).",
+    "Global options: --config <daemon-config.json> (else LEADWRIGHT_DAEMON_CONFIG, else, for state/watch/skill inside a session (LEADWRIGHT_TASK_ID or LEADWRIGHT_ASSISTANT set), LEADWRIGHT_CONFIG, else <leadsRoot>/daemon-config.json (matching root overrides, otherwise ~/.leadwright or the sole existing legacy ~/.claude/leads), else no config; secrets never read LEADWRIGHT_CONFIG and follow schemas/secrets-contract.json's discovery order); --stdin (read ONE JSON object from stdin, UTF-8, ended by end of stdin; without --stdin the CLI never reads stdin).",
     "The WebUI sends --if-match <rev> on every write it makes from a record it showed; set-status and restore without it apply to the current revision. --preview is accepted on state restore only.",
     "An archived assistant is read-only: state update refuses it (validation) until state restore. secrets init|rotate append one cli_write line to <leadsRoot>/leadwright-audit.jsonl, done or refused; with no daemon config and no leads folder there is nowhere to audit, nothing is created and the reply carries audit: 'skipped: ...'; their reply keeps the secrets contract shape (error as text).",
     "When the audit append fails: an applied write answers failed with applied: true; a refused write keeps its own code and adds auditFailed: true. An entry that names no assistant has lead_id '(leadwright)', which no assistant id can be. A caller-supplied name and a refusal reason are cut to 200 and 500 characters in the entry.",
@@ -165,6 +165,10 @@
           "command": {
             "type": "string",
             "const": "contract"
+          },
+          "homeLayoutVersion": {
+            "type": "number",
+            "const": 2
           },
           "secretsContractVersion": {
             "type": "integer",

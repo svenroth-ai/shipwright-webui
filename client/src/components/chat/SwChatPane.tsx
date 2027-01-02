@@ -49,7 +49,7 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
   const newest = [...items].reverse().find((item) => item.kind !== "notice")?.id;
   const cards = data?.entries.map((entry) => (
     // A new question or proposal is a new card: nothing typed for the old one survives.
-    <SwEntry key={`${entry.taskId}:${entry.action?.type === "confirm" ? "confirm" : swRevision(entry.action)}`} entry={entry} client={client} taskId={taskId} />
+    <SwEntry key={`${entry.taskId}:${entry.action?.type === "confirm" ? `confirm:${entry.action.stopId ?? ""}` : swRevision(entry.action)}`} entry={entry} client={client} taskId={taskId} />
   ));
   if (data?.live && live) {
     const waiting = { list: data.waiting, at: data.waitingAt };

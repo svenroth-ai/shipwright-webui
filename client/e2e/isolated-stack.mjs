@@ -372,10 +372,15 @@ export async function main(args = process.argv.slice(2)) {
   let client;
   try {
     const readinessBin = await prepareReadinessPrerequisites(home);
+    const leadsRoot = process.env.SHIPWRIGHT_E2E_HOME_V2 === "1" ? path.join(home, ".leadwright") : path.join(home, ".claude", "leads");
     const commonEnv = {
       ...process.env,
       HOME: home,
       USERPROFILE: home,
+      // Existing fixture specs seed and clean the legacy tree after server startup.
+      // Pin both overrides to that isolated tree so a fresh default cannot switch their storage.
+      SHIPWRIGHT_LEADS_ROOT: leadsRoot,
+      LEADWRIGHT_LEADS_ROOT: leadsRoot,
       SHIPWRIGHT_E2E_ISOLATED: "1",
       // The stack starts from its own newly-created registry, so this is the
       // deliberate empty-install surface used by the First Contact E2E probe.

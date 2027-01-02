@@ -31,13 +31,14 @@ describe("resolveSecretsDir — the contract's discovery order", () => {
   });
 
   // @covers FR-01.70
-  it("<leadsRoot>/daemon-config.json with secretsDir wins over the default; LEADWRIGHT_LEADS_ROOT before SHIPWRIGHT_LEADS_ROOT", () => {
+  it("<leadsRoot>/daemon-config.json with secretsDir wins over the default; conflicting roots are refused", () => {
     const leads = path.join(home, "leads");
     const other = path.join(home, "other-leads");
     const dir = path.join(home, "vault");
     mkdirSync(leads, { recursive: true });
     writeFileSync(path.join(leads, "daemon-config.json"), JSON.stringify({ secretsDir: dir }), "utf8");
-    expect(resolveSecretsDir({ env: { LEADWRIGHT_LEADS_ROOT: leads, SHIPWRIGHT_LEADS_ROOT: other }, homedir: () => home })).toEqual({ ok: true, dir });
+    expect(resolveSecretsDir({ env: { LEADWRIGHT_LEADS_ROOT: leads, SHIPWRIGHT_LEADS_ROOT: leads }, homedir: () => home })).toEqual({ ok: true, dir });
+    expect(resolveSecretsDir({ env: { LEADWRIGHT_LEADS_ROOT: leads, SHIPWRIGHT_LEADS_ROOT: other }, homedir: () => home })).toMatchObject({ ok: false, reason: "config_unreadable" });
   });
 
   // @covers FR-01.70
