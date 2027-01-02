@@ -33,7 +33,7 @@ export function CaseSetEditor({lines,busy,onFreeze,draft}:{lines:LearningLineVie
     <p>Use two to eight small examples to check whether the new skill improves your results. Keep at least one required example that has never been shown to the proposed skill.</p>
     {cases.map((row,index)=><div key={row.id} className="creator-evaluation-case" data-expanded={activeCase===row.id}>
       <button className="btn-outline creator-evaluation-case-heading" type="button" aria-expanded={activeCase===row.id} aria-label={`Case ${index+1}: ${row.input.trim()||"New example"}`} onClick={()=>setActiveCase(current=>current===row.id?undefined:row.id)}>
-        Case {index+1} Â· {row.challenge?"Unseen example":"Regular example"}<span className="block line-clamp-2 min-w-0 whitespace-normal break-words">{row.input.trim()||"Not yet filled in"}</span>
+        Case {index+1} · {row.challenge?"Unseen example":"Regular example"}<span className="block line-clamp-2 min-w-0 whitespace-normal break-words">{row.input.trim()||"Not yet filled in"}</span>
       </button>
       {activeCase===row.id&&<fieldset>
       <legend className="sr-only">Case {index+1}</legend>
@@ -58,6 +58,8 @@ export function CaseSetEditor({lines,busy,onFreeze,draft}:{lines:LearningLineVie
     <button type="button" className="btn-primary" disabled={busy||!ready||!confirmed} onClick={()=>onFreeze(cases)}>Freeze case set</button>
   </section>;
 }
+
+const caseVerdict={gain:"Improved",loss:"Regressed",tie:"No change",uncertain:"Uncertain"};
 
 function answerLabel(blind:boolean,side:"left"|"right") {
   return blind ? (side==="left"?"Answer A":"Answer B") : (side==="left"?"Current skill":"Proposed skill");
@@ -92,11 +94,12 @@ export function EvaluationReportView({report,set,busy,onJudge,onDecline,votes,on
   return <section className="creator-section-stack" aria-label="Comparison results">
     <h3>{evaluationStatusText(report.status)}</h3><p>Claude compared the answers based on the skill instructions. Automatic script examples are checked separately.</p>
     {!blind&&resultText?<><p>{resultText}</p><details><summary>How this was checked</summary><p>{report.summary}</p></details></>:<p>{report.summary}</p>}
+    {onDecline&&["eligible","blocked","blind"].includes(report.status)&&<button className="btn-outline" type="button" disabled={busy} onClick={onDecline}>Keep current skill</button>}
     {blind?<EvalJudgement key={report.comparisonId+":"+report.reportRevision} report={report} set={set} busy={busy} onJudge={onJudge} votes={votes} onVote={onVote}/>:report.cases.map(row=>{
       const item=set.cases.find(candidate=>candidate.id===row.id);
       if(!item)return null;
       return <details key={row.id} className="creator-evaluation-case">
-        <summary>{item.id.replace("case-","Case ")}{row.verdict?" Â· "+row.verdict:""}{item.required?" Â· Required":""}</summary>
+        <summary>{item.id.replace("case-","Case ")}{row.verdict?" · "+(row.leftOutcome==="fail"&&row.rightOutcome==="fail"?"Still failing":caseVerdict[row.verdict]):""}{item.required?" · Required":""}</summary>
         <p>{item.input}</p><p><strong>{item.assessment==="objective"?"Expected answer":"Review criteria"}</strong> {item.expected}</p>
         <p className="org-meta">{item.reason}</p>
         {(["left","right"] as const).map(side=><div key={side} className="creator-evaluation-answer">
@@ -107,10 +110,9 @@ export function EvaluationReportView({report,set,busy,onJudge,onDecline,votes,on
       </details>;
     })}
     {!blind&&report.current&&report.candidate&&<details><summary>Version, timing and model usage</summary>
-      <p>Model: {report.model}</p><p>Current version fingerprint: <code>{report.current.digest}</code></p><p>Compared version fingerprint: <code>{report.candidate.digest}</code></p><p>{report.kind==="replay"?"Historical accepted run":"Current version run"}: {(report.current.elapsedMs/1000).toFixed(1)} s Â· ${report.current.costUsd.toFixed(4)}</p>
-      <p>{report.kind==="replay"?"New replay run":"Proposed version run"}: {(report.candidate.elapsedMs/1000).toFixed(1)} s Â· ${report.candidate.costUsd.toFixed(4)}</p>
+      <p>Model: {report.model}</p><p>Current version fingerprint: <code>{report.current.digest}</code></p><p>Compared version fingerprint: <code>{report.candidate.digest}</code></p><p>{report.kind==="replay"?"Historical accepted run":"Current version run"}: {(report.current.elapsedMs/1000).toFixed(1)} s · ${report.current.costUsd.toFixed(4)}</p>
+      <p>{report.kind==="replay"?"New replay run":"Proposed version run"}: {(report.candidate.elapsedMs/1000).toFixed(1)} s · ${report.candidate.costUsd.toFixed(4)}</p>
     </details>}
-    {onDecline&&["eligible","blocked","blind"].includes(report.status)&&<button className="btn-outline" type="button" disabled={busy} onClick={onDecline}>Keep current skill</button>}
   </section>;
 }
 
@@ -148,31 +150,34 @@ export function SkillEvaluationPanel({controller,draftId,revision,assistantRevis
     const comparisonId=evaluationAttempt(attemptScope,terminal);
     change.mutate({mode:"run",draftId,revision,assistantRevision,setId:selected.setId,comparisonId});
   }
-  return <section className="creator-section-stack" aria-label="Skill comparison">
-    {!adding&&!selected&&<p>Optional. Compare both skill versions on the same examples before choosing whether to use the change.</p>}
-    {controller.waiting?<p role="status">A comparison is already running. You can leave and return. Checking the saved resultâ€¦</p>:read.isPending?<p role="status">Checking saved case setsâ€¦</p>:null}
-    {failure&&<div role="alert"><p>{change.isError?"The last comparison action could not be confirmed. Your existing skill and saved cases are kept. Check the saved state before trying again.":"Could not read the saved comparison."}</p>
-      <button type="button" className="btn-outline" onClick={()=>{void read.refetch();if(controller.reportId)void controller.report.refetch();change.reset();}}>Check again</button></div>}
+  const caseControls=<div className="creator-section-stack">
     {!adding&&<button className="btn-outline" type="button" disabled={working||failure} onClick={()=>setAdding(true)}>Set comparison cases</button>}
     {adding&&<><CaseSetEditor lines={lines} busy={working} draft={caseDraft} onFreeze={freeze}/>
       <button className="btn-outline" type="button" disabled={working} onClick={()=>{setAdding(false);caseDraft.reset();}}>Cancel new case set</button></>}
     {available.length>0&&<label>Frozen case set<MenuSelect aria-label="Frozen case set" value={selected?.setId??""} disabled={working} onChange={id=>{setChosen(id);setRevoke(undefined);}}>
         <option value="" disabled>Choose case set</option>
-        {available.map((item,index)=><option key={item.setId} value={item.setId}>Case set {index+1} Â· {item.cases.length} cases</option>)}
+        {available.map((item,index)=><option key={item.setId} value={item.setId}>Case set {index+1} · {item.cases.length} cases</option>)}
       </MenuSelect></label>}
     {selected&&<>
-      <details><summary>Review the agreed cases ({selected.cases.length})</summary><ol>{selected.cases.map(item=><li key={item.id}><strong>{item.input}</strong><p>{item.expected}</p><p>{item.reason}{item.challenge?" Â· Challenge":""}{item.required?" Â· Required":""}</p></li>)}</ol></details>
+      <details><summary>Review the agreed cases ({selected.cases.length})</summary><ol>{selected.cases.map(item=><li key={item.id}><strong>{item.input}</strong><p>{item.expected}</p><p>{item.reason}{item.challenge?" · Unseen example":""}{item.required?" · Required":""}</p></li>)}</ol></details>
       {!prepared&&<p>Prepare the revised skill before comparing it with the current one.</p>}
-      <p>Claude compares the two versions using the assistantâ€™s rolling budget. No tools are executed.</p>
-      <button className="btn-primary" type="button" disabled={!prepared||working||failure} onClick={run}>{change.isPending&&change.variables?.mode==="run"?"Comparingâ€¦":"Compare both versions"}</button>
+      <p>Claude compares the two versions using the assistant’s rolling budget. No tools are executed.</p>
+      <button className="btn-primary" type="button" disabled={!prepared||working||failure} onClick={run}>{change.isPending&&change.variables?.mode==="run"?"Comparing…":"Compare both versions"}</button>
       {revoke===selected.setId?<div><p>Revoke this case set? Its past reports stay in history but the set may no longer be used.</p><button className="btn-outline" type="button" disabled={working} onClick={()=>{change.mutate({mode:"revoke",setId:selected.setId});setRevoke(undefined);}}>Revoke set</button> <button className="btn-outline" type="button" onClick={()=>setRevoke(undefined)}>Cancel</button></div>:<button className="btn-outline" type="button" disabled={working} onClick={()=>setRevoke(selected.setId)}>Revoke case set</button>}
     </>}
-    {data?.comparisons.length? <label>Saved comparison<MenuSelect aria-label="Saved comparison" value={controller.reportId??report?.comparisonId??""} onChange={controller.setReportId}>
-      <option value="" disabled>Choose a comparison</option>{data.comparisons.map(item=><option key={item.comparisonId} value={item.comparisonId}>{evaluationStatusText(item.status)} Â· {new Date(item.createdAt).toLocaleString()}</option>)}
+  </div>;
+  return <section className="creator-section-stack" aria-label="Skill comparison">
+    {!adding&&!selected&&<p>Optional. Compare both skill versions on the same examples before choosing whether to use the change.</p>}
+    {controller.waiting?<p role="status">A comparison is already running. You can leave and return. Checking the saved result…</p>:read.isPending?<p role="status">Checking saved case sets…</p>:null}
+    {failure&&<div role="alert"><p>{change.isError?"The last comparison action could not be confirmed. Your existing skill and saved cases are kept. Check the saved state before trying again.":"Could not read the saved comparison."}</p>
+      <button type="button" className="btn-outline" onClick={()=>{void read.refetch();if(controller.reportId)void controller.report.refetch();change.reset();}}>Check again</button></div>}
+    {data&&data.comparisons.length>1? <label>Saved comparison<MenuSelect aria-label="Saved comparison" value={controller.reportId??report?.comparisonId??""} onChange={controller.setReportId}>
+      <option value="" disabled>Choose a comparison</option>{data.comparisons.map(item=><option key={item.comparisonId} value={item.comparisonId}>{evaluationStatusText(item.status)} · {new Date(item.createdAt).toLocaleString()}</option>)}
     </MenuSelect></label>:null}
     {controller.linked&&controller.latest&&!controller.showingCurrent&&<button type="button" className="btn-outline" onClick={()=>controller.setReportId(undefined)}>Return to latest comparison</button>}
     {change.isPending&&change.variables?.mode==="run"&&<p role="status">Testing both versions on the same cases. You can leave and come back to the saved result.</p>}
     {report&&reportSet&&<EvaluationReportView report={report} set={reportSet} busy={working||failure} onJudge={judgements=>change.mutate({mode:"judge",comparisonId:report.comparisonId,reportRevision:report.reportRevision,judgements})}
       votes={controller.votesFor(report)} onVote={(id,side,value)=>controller.vote(report,id,side,value)} onDecline={()=>change.mutate({mode:"decline",comparisonId:report.comparisonId,reportRevision:report.reportRevision})}/>}
+    {report&&!adding?<details className="creator-evaluation-controls"><summary>Cases and comparison settings</summary>{caseControls}</details>:caseControls}
   </section>;
 }
