@@ -237,7 +237,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
         livePlace={livePlace}
         emptyHint={emptyHint}
         previews={previews}
-        older={older}
+        older={organizationCreator?{...older,pages:older.pages.map(page=>page.map(item=>item.kind==="user"?{...item,text:organizationUserText(item.text)}:item.kind==="assistant_text"&&presentAssistantText?{...item,text:presentAssistantText(item.text,item.done)}:item))}:older}
         activity={state.meta?.activity}
         compacting={state.meta?.compacting}
         interrupted={state.meta?.interrupted}

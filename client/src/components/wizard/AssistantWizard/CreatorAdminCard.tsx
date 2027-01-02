@@ -10,7 +10,7 @@ function Changes({presentation,before,after}:{presentation?:OrganizationPresenta
     const {before:old,after:next,names}=presentation;
     const label=(id:string)=>names[id]??id;
     const added=next.recipients.filter(id=>!old.recipients.includes(id));const removed=old.recipients.filter(id=>!next.recipients.includes(id));const retained=next.recipients.filter(id=>old.recipients.includes(id));
-    return <div className="creator-admin-diff"><p><strong>Communication</strong> {old.enabled?"Enabled":"Disabled"} → {next.enabled?"Enabled":"Disabled"}</p>{[["Granted",added],["Removed",removed],["Retained",retained]].map(([heading,ids])=><div key={heading as string}><strong>{heading as string}</strong><p>{(ids as string[]).map(label).join(", ")||"None"}</p></div>)}</div>;
+    return <div className="creator-admin-diff">{old.enabled!==next.enabled&&<p><strong>Communication</strong> · {old.enabled?"Enabled → Disabled":"Disabled → Enabled"}</p>}{[["Granted",added],["Removed",removed],["Retained",retained]].filter(([,ids])=>(ids as string[]).length>0).map(([heading,ids])=><p key={heading as string}><strong>{heading as string}</strong> · {(ids as string[]).map(label).join(", ")}</p>)}</div>;
   }
   if(presentation?.kind==="schedules"){
     const matching=(row:ScheduleCalendar|WorkCalendar,others:(ScheduleCalendar|WorkCalendar)[])=>others.some(other=>JSON.stringify(row)===JSON.stringify(other));
@@ -39,7 +39,7 @@ export function CreatorAdminCard({action,chatId,draftId,busy}:{action:Organizati
   if(action.status==="navigation")return <div className="chat-card chat-permission" role="group" aria-label="Skill review"><p>{action.message}</p><button type="button" className="chat-btn chat-btn-primary" disabled={busy} onClick={()=>navigate(action.section?settingsPath(action.assistantId,action.section):skillCreatorEntry(action.assistantId,assistantChatId(),"maintenance"),{state:{from:organizationCreatorEntry(draftId)}})}>{action.section?"Open settings":"Open whole-skill review"}</button></div>;
   if(action.status!=="pending")return <div className="chat-notice" role="status">{action.message}</div>;
   const card=action.card;
-  return <div className="chat-card chat-permission" role="group" aria-label="Organization change approval" data-testid="creator-admin-card">
+  return <div className="chat-card chat-permission creator-admin-card" role="group" aria-label="Organization change approval" data-testid="creator-admin-card">
     <div className="chat-card-head"><strong className="chat-card-title">{card.action} · {card.target}</strong></div>
     <div className="chat-card-preview creator-admin-preview" tabIndex={0}><Changes presentation={card.presentation} before={card.before} after={card.after}/></div>
     <p className="chat-card-desc">{card.consequence}</p>
