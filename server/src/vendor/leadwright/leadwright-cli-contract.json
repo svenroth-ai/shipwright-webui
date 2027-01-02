@@ -4730,6 +4730,22 @@
                                 "right": {
                                   "type": "string"
                                 },
+                                "leftOutcome": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pass",
+                                    "fail",
+                                    "uncertain"
+                                  ]
+                                },
+                                "rightOutcome": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pass",
+                                    "fail",
+                                    "uncertain"
+                                  ]
+                                },
                                 "verdict": {
                                   "type": "string",
                                   "enum": [
