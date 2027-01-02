@@ -33,6 +33,7 @@ import { DetailProvider } from "../components/common/detailSelection";
 import { LeadwrightNotSetUp } from "../components/org/LeadwrightNotSetUp";
 import { AssistantWorkReviews } from "../components/org/assistant/AssistantWorkReviews";
 import { AssistantJobSummary, LearningAttention } from "../components/org/assistant/AssistantJobSummary";
+import { AssistantReadiness } from "../components/org/assistant/AssistantReadiness";
 import { ReviewWithAssistant } from "../components/org/assistant/ReviewWithAssistant";
 import { LearningFocus } from "../components/org/assistant/LearningFocus";
 import { AssistantJob } from "../components/org/assistant/AssistantJob";
@@ -162,6 +163,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
         <AssistantRecentChats id={view.id} active={view.status === "active"} />
         <AssistantJobSummary view={view} onDetails={()=>setParams({tab:"settings",setting:"skill"}, {replace:true,state})} />
       </div>
+      <AssistantReadiness view={view} visible={tab==="overview"}/>
       <footer className="studio-footer">
         <div id="assistant-doing-now-section" tabIndex={-1}><AssistantDoingNow id={view.id} compact studio history={<AssistantFinished view={view} />} /></div>
       </footer>
