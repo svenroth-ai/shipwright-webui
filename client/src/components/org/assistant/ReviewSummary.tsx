@@ -12,7 +12,7 @@ export function ReviewSummary({items,recommendations,selected,receipts,busy,onSe
   const counts=Object.entries(labels).map(([key,label])=>`${label}: ${recommendations.filter(row=>row.action===key).length}`);
   const update=(id:string,change:Partial<Recommendation>)=>onChange(recommendations.map(row=>row.id===id?{...row,...change}:row));
   return <div className="grid gap-3 min-w-0">
-    <DocumentMarkdown isolatedSnapshot text={`**${items.length} proposals reviewed**\n\n${counts.map(count=>`- ${count}`).join("\n")}`}/>
+    <DocumentMarkdown isolatedSnapshot text={`**${items.length} ${items.length===1?"proposal":"proposals"} reviewed**\n\n${counts.map(count=>`- ${count}`).join("\n")}`}/>
     <p>Select the recommendations you want to apply. You can adjust the wording or dismissal reason before confirming.</p>
     <ul className="m-0 list-none p-0 divide-y">
       {recommendations.map(row=>{
