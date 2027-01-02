@@ -413,9 +413,28 @@ for (const [width, height, touch] of sizes) {
       await page.getByRole("button",{name:"Prepare skill",exact:true}).click();
       if (combined) {
         try {
-          await expect(page.getByText("Reviewing instructions",{exact:true}).first()).toBeVisible({timeout:12000});
+          const progress=page.getByTestId("creator-prepare-status");
+          await expect(progress.getByRole("heading",{name:"Reviewing instructions",exact:true})).toBeVisible({timeout:12000});
+          await expect(progress.locator('[data-state="active"]')).toContainText("Review instructions");
+          await expect(progress.locator('[data-state="completed"]')).toHaveCount(2);
+          await expect(progress.locator('[data-state="pending"]')).toHaveCount(1);
+          const titleSize=await progress.getByRole("heading").evaluate(node=>parseFloat(getComputedStyle(node).fontSize));
+          expect(titleSize).toBeGreaterThanOrEqual(18);
+          await page.emulateMedia({reducedMotion:"no-preference"});
+          expect(await progress.locator(".creator-prepare-spinner").first().evaluate(node=>getComputedStyle(node).animationName)).not.toBe("none");
+          await page.emulateMedia({reducedMotion:"reduce"});
+          expect(await progress.locator(".creator-prepare-spinner").first().evaluate(node=>getComputedStyle(node).animationName)).toBe("none");
           await expect(page.getByRole("button",{name:"Save and use skill",exact:true})).toHaveCount(0);
           await page.screenshot({path:info.outputPath("preparing-skill.png"),animations:"disabled"});
+          if(width<1024){
+            await page.getByTestId("creator-overview-sheet").getByRole("button",{name:"Close"}).click();
+            const bar=page.getByRole("button",{name:/Skill overview Reviewing instructions/});
+            await expect(bar).toBeVisible();
+            await expect(bar.locator(".creator-prepare-spinner")).toBeVisible();
+            await page.screenshot({path:info.outputPath("preparing-skill-closed.png"),animations:"disabled"});
+            await bar.click();
+            await expect(progress).toBeVisible();
+          }
         } finally { finishReview(); }
       }
       const save = page.getByRole("button", { name: combined ? "Save and use skill" : "Save skill", exact: true });

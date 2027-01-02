@@ -3,7 +3,7 @@ import { CenteredChatLoading } from "../../common/ChatLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowLeft, ChevronUp, PanelRight, Paperclip, RotateCcw } from "lucide-react";
+import { ArrowLeft, ChevronUp, LoaderCircle, PanelRight, Paperclip, RotateCcw } from "lucide-react";
 import { ChatPane } from "../../chat/ChatPane";
 import { ConfirmDialog } from "../../common/ConfirmDialog";
 import { Sheet } from "../../common/Sheet";
@@ -11,7 +11,7 @@ import { useIsCompactViewport } from "../../../hooks/useIsCompactViewport";
 import { ApiError } from "../../../lib/externalApi";
 import { assistantKeys } from "../../../lib/assistantApi";
 import { creatorWorkspaceSummary, openCreatorChat, skillDraft, type DraftRequest, type CreatorLearningSource, type CreatorLibrarySkill } from "../../../lib/skillCreatorApi";
-import { OverviewRow, OverviewPhase, SkillCapabilities, SkillReview, SkillSources } from "./CreatorOverview";
+import { OverviewRow, OverviewPhase, CreatorPrepareStatus, SkillCapabilities, SkillReview, SkillSources } from "./CreatorOverview";
 import { MaintenanceReviewPanel } from "./MaintenanceReview";
 import { CreatorSetupSummary, useCreatorSetupDraft } from "./CreatorSetupSummary";
 import { CreatorLibraryPicker } from "./CreatorLibraryPicker";
@@ -317,11 +317,12 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
     <button type="button" className="btn-outline" onClick={() => { markCreatorAttachment(unsentScope, false); setAttachmentDismissed(unsentScope); }}>Dismiss</button>
   </div> : null;
   const conversationPrompt = <>{activationChanged && <p role="alert" className="creator-inline-status">The assistant or draft changed. Check the current skill before confirming again.</p>}{previousSubmission && <p className="creator-inline-status" role="status">An unconfirmed message from the previous conversation is kept in the message field. Review it before sending.</p>}{attachmentPrompt}</>;
-  const status = <OverviewPhase phase={phase} ready={phase === "Ready for review"} />;
+  const status = <OverviewPhase phase={preparing?"Preparing skill":phase} ready={phase === "Ready for review"} />;
   const overviewBody = <>
         <div className="creator-overview-content">
         {!busy && (d?.outcome === "failed") && <button className="btn-outline" type="button" onClick={() => void retry()}>Check saved draft</button>}
         {!mismatch && d && <>
+          {preparing&&<CreatorPrepareStatus phase={reportedPreparePhase} title={prepareLabel} description={reportedPreparePhase?preparationDetail[reportedPreparePhase]:"Preparing the draft for your review."}/>}
           {learning && !assistantSetup && !!summary?.setup?.suggestions?.length && <CreatorSetupReminders assistantId={learning.source.assistantId} suggestions={summary.setup.suggestions} busy={busy}/>}
           {assistantSetup && draftId && <CreatorSetupSummary controller={setupDraft} suggestion={summary?.setup} onContinue={onContinueSetup}/>}
           {baseName && <p>Based on <strong title={baseName}>{maintenance ? baseName.replace(/-v-[a-f0-9]{16}$/, "") : baseName}</strong></p>}
@@ -351,8 +352,8 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
           {!maintenance && d.research && d.plan && <ReferenceAmendment key={d.revision} draftId={draftId} revision={d.revision} canAppend={!!d.audit && (d.ready || !!d.folder && !d.outcome)} busy={busy} setWriting={setWriting} />}
         </>}
         </div>
-        {!mismatch && d && (d.workspace || d.messages.length > 0 || d.ready || d.folder) && <footer className="creator-overview-actions">
-          {preparing && <div className="ac-save creator-prepare-status" role="status"><strong>{prepareLabel}</strong><p>{reportedPreparePhase ? preparationDetail[reportedPreparePhase] : "Preparing the draft for your review."} You can leave and return while it continues.</p></div>}
+        {!preparing && !mismatch && d && (d.workspace || d.messages.length > 0 || d.ready || d.folder) && <footer className="creator-overview-actions">
+
           {!preparing && !d.ready && !d.folder && (!maintenance || d.maintenance?.choice) && <div className="ac-save"><button type="button" className="btn-primary" disabled={!canReview} onClick={review}>Prepare skill</button><p>{maintenance ? (canReview ? "Check Claude’s drafted changes before reviewing and saving." : "Send the prepared request to Claude, then check the draft here.") : "When Claude has drafted the skill, select Prepare skill to check the instructions, learnings and automatic checks before you review it."}</p></div>}
           {!preparing && d.ready && d.audit && d.plan && !d.folder && <div className="ac-save">
             <button type="button" className="btn-primary" disabled={busy || staleRevision || !!error || discard || !!unsent.trim()} onClick={() => combinedPublication ? requestActivation("saveAndActivate") : change.mutate({ action: "save", revision: d.revision })}>{d.outcome ? "Save previous reviewed version" : combinedPublication ? "Save and use skill" : learning ? "Save skill" : "Save and check skill"}</button><p>{combinedPublication ? "Review the prepared skill, then confirm to save it and switch your assistant to this version." : learning ? "Your current skill stays active until you switch." : "Review the prepared skill, then save it to continue to the skill check."}</p></div>}
@@ -387,7 +388,7 @@ export function CreatorChat({ draftId, assistantSetup, maintenance = false, onSe
       </aside>}
     </main>
     {compact && !mismatch && !discard && <>
-      <button type="button" className="creator-overview-toggle" aria-haspopup="dialog" aria-expanded={overview} onClick={() => setOverview(true)}><PanelRight size={17} aria-hidden="true" /><strong>Skill overview</strong><span className="creator-toggle-phase" aria-live="polite">{phase}</span><ChevronUp size={17} aria-hidden="true" /></button>
+      <button type="button" className="creator-overview-toggle" aria-haspopup="dialog" aria-expanded={overview} onClick={() => setOverview(true)}><PanelRight size={17} aria-hidden="true" /><strong>Skill overview</strong><span className={"creator-toggle-phase"+(preparing?" creator-toggle-preparing":"")} aria-live="polite">{preparing&&<LoaderCircle className="creator-prepare-spinner" size={19} aria-hidden="true"/>}{phase}</span><ChevronUp size={17} aria-hidden="true" /></button>
       <Sheet open={overview} onOpenChange={open => { if (open || !writing) setOverview(open); }} title="Skill overview" headerAccessory={status} bottom pinned initialDetent="full" contentClassName="creator-overview-sheet creator-actions lw-form-surface lw-task-form" testId="creator-overview-sheet">{overviewBody}</Sheet>
     </>}
     {learning && d && !sourceMismatch && <ConfirmDialog leadwright tone="primary" open={!!activation} title={activation?.action === "saveAndActivate" ? `Save and use this skill for ${learning.assistantName}?` : activation?.action === "restore" ? `Restore the previous skill for ${learning.assistantName}?` : `Use this skill for ${learning.assistantName}?`} testId="learning-skill-confirm" text={activation?.action === "restore" ? "Switch back to the verified original for new sessions. The newer skill stays saved." : "The new skill takes effect in new sessions. The assistant keeps its stage and access. Confirmed learnings incorporated into this version move to its learning history; other learnings stay available."} keepLabel="Cancel" confirmLabel={activation?.action === "saveAndActivate" ? "Save and use skill" : activation?.action === "restore" ? "Restore skill" : "Use skill"} onKeep={() => setActivation(undefined)} onConfirm={confirmActivation} />}

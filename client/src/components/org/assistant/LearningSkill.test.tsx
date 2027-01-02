@@ -664,7 +664,7 @@ it("shows the reported preparation phase and returns to review only when prepara
   try {
     await waitFor(()=>expect(screen.getAllByText("Reviewing instructions").length).toBeGreaterThan(0),{timeout:6000});
     expect(screen.queryByRole("button",{name:"Save and use skill"})).toBeNull();
-    expect(screen.getByText(/You can leave and return while it continues/)).toBeVisible();
+    expect(screen.getByText(/You can leave and return while preparation continues/)).toBeVisible();
   } finally { release(); }
   expect(await screen.findByRole("button",{name:"Save and use skill"})).toBeEnabled();
   await waitFor(()=>expect(screen.queryByText("Reviewing instructions")).toBeNull());
