@@ -175,7 +175,7 @@ test.describe("The page of a 2.0 change follows its run", () => {
         return w.answered - w.pressed;
       });
       console.log(`[sw-follow ${width}] press to pending button ${Math.round(reaction)} ms, press to stopping line ${saidAfter} ms, stop recorded to Resume ${offered - recorded} ms`);
-      expect(reaction).toBeLessThan(1_000);
+      expect(reaction).toBeLessThan(200);
       expect(offered - recorded).toBeLessThan(10_000);
       await expect(page.getByTestId("task-detail-stop-requested")).toHaveCount(0);
       await page.screenshot({ path: `../.shipwright/runtime/sw-follow-stopped-${width}.png` });

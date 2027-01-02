@@ -12,4 +12,4 @@ export const QueuedTextContext = createContext("Waiting for Claude to finish");
 /** The operator messages of the change the chat stands in. */
 export const SwMessagesContext = createContext<SwOperatorMessage[] | undefined>(undefined);
 /** The messages the core says wait, when it was read, and whether the change stands stopped. */
-export const SwWaitingContext = createContext<{ list?: SwWaitingMessage[]; at?: number; stopped?: boolean }>({});
+export const SwWaitingContext = createContext<{ list?: SwWaitingMessage[]; at?: number; stopped?: boolean; idle?: boolean }>({});

@@ -163,7 +163,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   const unresolvedChoice=differs && chosenFor!==selectionKey && !chat.managedSubmission;
   const canUseConfirmed=!!effective && !!policy && policy.models.includes(effective.model) && policy.modes.includes(effective.mode);
   const running=status==="running" || status==="starting";
-  const stopPending=useStopPending(taskId, isSw, running, problem);
+  const stopPending=useStopPending(taskId, isSw, running, problem, connected, stillWaiting.idle);
   const describeOptions=(options:AssistantOptions)=>modelLabel(options.model)+" · "+(options.mode==="dontAsk" ? "Discuss only" : modeLabel(options.mode));
   const shown = conversation && chat.managedSubmission ? {
     ...conversation,

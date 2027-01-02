@@ -23,14 +23,14 @@ vi.mock("../../lib/swChatApi", async (orig) => ({ ...(await orig<typeof import("
 vi.mock("./SwChatPane", () => ({ SwChatPane: ({ live }: { live: (work: null) => React.ReactNode }) => (
   <SwWaitingContext.Provider value={waiting}>{live(null)}</SwWaitingContext.Provider>
 ) }));
-const waiting = vi.hoisted(() => ({ stopped: undefined as boolean | undefined }));
+const waiting = vi.hoisted(() => ({ stopped: undefined as boolean | undefined, idle: undefined as boolean | undefined }));
 
 beforeEach(() => {
   resetPane();
   vi.mocked(getTask).mockReset().mockResolvedValue({ taskId: "sw:p:one" } as never);
   vi.mocked(fetchSwChatFrame).mockReset();
 });
-afterEach(() => { waiting.stopped = undefined; vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { waiting.stopped = undefined; waiting.idle = undefined; vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 function Page({ id = "sw:p:one" }: { id?: string }) {
@@ -77,6 +77,32 @@ describe("Stop in the chat of a 2.0 change", () => {
     expect(screen.getByTestId("chat-stop")).toBeDisabled();
     up([], meta("idle"));
     view.again();
+    up([], meta("running"));
+    view.again();
+    expect(screen.getByTestId("chat-stop")).toBeEnabled();
+  });
+});
+
+describe("a Stop whose answer is lost", () => {
+  // @covers FR-01.86
+  it("is offered again once the chat has reconnected", () => {
+    up([], meta("running"));
+    const view = page();
+    fireEvent.click(screen.getByTestId("chat-stop"));
+    setSock({ connection: "disconnected", state: state([], meta("running"), { ready: false }) });
+    view.again();
+    expect(screen.getByTestId("chat-stop")).toBeDisabled();
+    up([], meta("running"));
+    view.again();
+    expect(screen.getByTestId("chat-stop")).toBeEnabled();
+  });
+
+  // @covers FR-01.86
+  it("is offered again once a read newly shows no run active", () => {
+    up([], meta("running"));
+    const view = page();
+    fireEvent.click(screen.getByTestId("chat-stop"));
+    waiting.idle = true;
     up([], meta("running"));
     view.again();
     expect(screen.getByTestId("chat-stop")).toBeEnabled();

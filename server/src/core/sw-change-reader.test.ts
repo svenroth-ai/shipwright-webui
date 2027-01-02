@@ -64,7 +64,8 @@ describe("expire", () => {
     done[0](JSON.stringify({ schema_version: 1, id: "one", next_step: "old" }));
     await Promise.resolve();
     expect(reader.read("p", "one").change).toBeNull();
-    expect(done).toHaveLength(2);
+    // Behind the read that was running, never beside it.
+    await vi.waitFor(() => expect(done).toHaveLength(2));
   });
 });
 

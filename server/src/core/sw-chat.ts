@@ -70,6 +70,8 @@ export interface SwChatFrame {
   working?: string;
   /** No run works and the change stands on a stop: a waiting message is taken only once it goes on. */
   stopped?: boolean;
+  /** No run works on the change. */
+  idle?: boolean;
 }
 
 interface Line {
@@ -194,5 +196,7 @@ export function swChatFrame(
   for (const [id, text] of warnings) if (text) items.push(notice(id, "warn", text));
   const messages = swChatMessages(turns.entries);
   const waiting = swWaitingMessages(change.waiting_messages);
-  return { items, entries, ...(messages.length ? { messages } : {}), ...(waiting ? { waiting, ...(readAt !== undefined ? { waitingAt: readAt } : {}) } : {}), ...(working ? { working: words(working) } : {}), ...(change.run_active === false && change.next_step === "stop" ? { stopped: true } : {}) };
+  return { items, entries, ...(messages.length ? { messages } : {}), ...(waiting ? { waiting, ...(readAt !== undefined ? { waitingAt: readAt } : {}) } : {}), ...(working ? { working: words(working) } : {}), 
+    // While a write is under way what is held is from before it: nothing is said to be stopped then.
+    ...(!writing && change.run_active === false && change.next_step === "stop" ? { stopped: true } : {}), ...(change.run_active === false ? { idle: true } : {}) };
 }

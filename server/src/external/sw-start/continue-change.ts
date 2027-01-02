@@ -27,7 +27,7 @@ export interface SwContinueDeps extends SwStartDeps {
   adder?: SwStatusAdder;
   refresher?: Pick<SwStatusRefresher, "refresh">;
   stops?: SwStopRequests;
-  changes?: Pick<SwChangeReader, "expire" | "replace" | "readNow" | "follow">;
+  changes?: Pick<SwChangeReader, "expire" | "replace" | "readNow" | "follow" | "readFresh">;
   dataDir?: string;
   /**
    * The change as the operator was shown it, without reading: the Inbox shows the project's status, the task
@@ -68,11 +68,12 @@ export interface SwStopRequested {
 export function createSwContinue(deps: SwContinueDeps) {
   const stops = deps.stops ?? sharedSwStopRequests;
 
-  /** Reads one change now; the single change passes the list's field checks. */
+  /** Reads one change now, through the pages' reader; the single change passes the list's field checks. */
   const readChange = async (projectPath: string, changeId: string): Promise<SwChangeDetail> => {
     const spawn = deps.spawn ?? defaultCliChildSpawn;
-    const stdout = await runSw(projectPath, ["-m", "sw", "status", changeId, "--json"], "status command", spawn, SW_STATUS_TIMEOUT_MS);
-    const change = parseSwChange(stdout, changeId);
+    const run = () => runSw(projectPath, ["-m", "sw", "status", changeId, "--json"], "status command", spawn, SW_STATUS_TIMEOUT_MS);
+    const reader = deps.changes ?? getSharedSwChangeReader();
+    const change = reader.readFresh ? await reader.readFresh(projectPath, changeId, run) : parseSwChange(await run(), changeId);
     checkSwStatus({ schema_version: SW_STATUS_SCHEMA_VERSION, changes: [change] });
     return change;
   };
@@ -143,8 +144,11 @@ export function createSwContinue(deps: SwContinueDeps) {
     }
     stops.forget(project.path, changeId);
     await readAgain(project.path, changeId);
-    // The loop was only just started: read on until the change shows its run, or that it stands again.
-    if (!failed.error) follow(project.path, changeId, (c) => c.run_active === true || c.next_step === "stop");
+    // The loop was only just started: read on until the change shows its run, or that it stands again, or the run
+    // is over without either.
+    const started = swNewestRun(runs);
+    const over = () => !!started && swRunOutcome(path.join(runs, started)) !== null;
+    if (!failed.error) follow(project.path, changeId, (c) => c.run_active === true || c.next_step === "stop" || over());
     return failed;
   };
 
