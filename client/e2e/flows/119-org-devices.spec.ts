@@ -139,7 +139,7 @@ test.describe("org on phone, tablet and desktop", () => {
         await page.route("**/api/org/decisions/pending-learnings",route=>route.fulfill({json:{blocks,ambiguous:0}}));
         await page.route("**/api/org/leads/planner/learnings/list",route=>route.fulfill({json:{lines:[],unfolded:0,listHash:"0123456789abcdef",remind:false}}));
         await page.route("**/api/org/leads/planner/learnings/reconcile",route=>route.fulfill({json:{promoted:0,pending:0,tooLong:0}}));
-        await page.goto("/org/assistants/planner?tab=learning");
+        await page.goto("/org/assistants/planner?tab=learning&review=learning");
         const tab = page.getByRole("radio",{name:/^Learning(?: \(\d+ new\))?$/});
         await expect(tab).toHaveAccessibleName("Learning ("+count+" new)");
         await expect(tab.locator(".assistant-tab-count")).toHaveText(String(count));

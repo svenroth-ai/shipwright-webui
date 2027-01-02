@@ -53,3 +53,12 @@ it("keeps valid recommendation metadata out of the display while preserving inva
   expect(reviewReplyDisplay(invalid,true,items)).not.toContain("```json");
   expect(reviewPrompt(items)).toContain("In your first reply");
 });
+
+it("keeps a literal Other proposals topic distinct from the residual group",()=>{
+  const rows=[{id:"L1",action:"accept" as const,reason:"Useful",topic:"Other proposals"},{id:"L2",action:"accept" as const,reason:"Related",topic:"Other proposals"},{id:"L3",action:"dismiss" as const,reason:"Unrelated"}];
+  const groups=reviewTopicGroups(rows);
+  expect(groups).toHaveLength(2);
+  expect(groups[0].residual).toBeUndefined();
+  expect(groups[1].residual).toBe(true);
+  expect(groups.map(group=>group.rows.map(row=>row.id))).toEqual([["L1","L2"],["L3"]]);
+});

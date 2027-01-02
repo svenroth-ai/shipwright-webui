@@ -43,7 +43,7 @@ export function ReviewSummary({items,recommendations,selected,receipts,busy,onSe
         {list(primary)}
         {other.length>0&&(items.length<=4&&!group.title?list(other):<details className="border-t border-[var(--color-border)]"><summary className="min-h-11 cursor-pointer content-center">Dismiss or discuss later · {other.length}</summary>{list(other)}</details>)}
       </>;
-      return group.title?<details key={title} className="decision-review-jump border-b border-[var(--color-border)] min-w-0 py-1">
+      return group.title?<details key={group.residual?"remaining":"topic:"+title} className="decision-review-jump border-b border-[var(--color-border)] min-w-0 py-1">
         <summary className="cursor-pointer min-h-11 py-2 flex items-center justify-between gap-3"><span className="min-w-0"><span role="heading" aria-level={3} className="text-base font-semibold break-words">{title}</span><span className="org-meta block">{primary.length} suggested {primary.length===1?"improvement":"improvements"} · {group.rows.length} total</span></span><ChevronRight size={16} className="shrink-0" aria-hidden="true"/></summary>{content}
       </details>:<section key={index} aria-label={title}>{content}</section>;
     })}

@@ -55,6 +55,7 @@ export interface ChatPaneProps {
   creatorPrompt?: React.ReactNode;
   onUseSuggestion?: (text: string) => void;
   suggestionLabel?: string;
+  primarySuggestion?: boolean;
   canUseSuggestion?: (text:string)=>boolean;
   presentAssistantText?: (text:string,done:boolean)=>string;
   conversationWork?: React.ReactNode;
@@ -109,7 +110,7 @@ function ChatPaneBody(props: ChatPaneProps) {
   );
 }
 
-function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, onUseSuggestion, suggestionLabel="Use reply as focus", canUseSuggestion, presentAssistantText, conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
+function ChatPaneInner({ taskId, taskState, creator = false, conversation, creatorInsert, onCreatorInserted, onCreatorActivity, onCreatorDraft, creatorInitialDraft, creatorReconciledText, onCreatorRetry, onCreatorSent, onCreatorSubmitted, creatorRecovery, creatorInputDisabled, creatorPrompt, onUseSuggestion, suggestionLabel="Use reply as focus", primarySuggestion, canUseSuggestion, presentAssistantText, conversationWork, active, place, livePlace, onUnsupported, emptyHint, onOpenInTerminal, onTaskViewStale, afterTerminal, appearance }: ChatPaneProps & { appearance: string }) {
   const sock = useChatSocket(taskId, creator, conversation);
   const managed = conversation !== undefined;
   const controlled = creator || managed;
@@ -246,7 +247,7 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
       <ConversationDock task>
         {creatorPrompt}
         {suggestion && !creatorInputDisabled && <div className="chat-focus-suggestion">
-          <button type="button" className="chat-notice-btn" onClick={() => onUseSuggestion?.(suggestion)}>{suggestionLabel}</button>
+          <button type="button" className={primarySuggestion?"btn-primary min-h-11":"chat-notice-btn"} onClick={() => onUseSuggestion?.(suggestion)}>{suggestionLabel}</button>
         </div>}
         <ChatToolAccess ready={ready} meta={state.meta} items={items} />
         {!managed && !isSw && ready && prelaunch.notConfirmed && <div className="chat-notice" data-level="warn" role="status" data-testid="chat-choice-unconfirmed">

@@ -17,16 +17,17 @@ import type { EntryStatus } from "./DecisionEntryRow";
 type Row={entry:ProposedDecisionEntry;status:EntryStatus;reviewId:string};
 type IndexedRow={row:Row;index:number};
 const waiting=(row:Row)=>!["done","rejected","resolved-elsewhere"].includes(row.status.kind);
-export type SavedLearningTopics=Record<string,{title:string;action:Recommendation["action"]}>;
+export type SavedLearningTopics=Record<string,{title?:string;action:Recommendation["action"]}>;
 function groupByTopic(rows:IndexedRow[],topics:SavedLearningTopics) {
   const groups=new Map<string,{label:string;rows:IndexedRow[];suggested:number}>();
   for(const indexed of rows){
     const topic=topics[blockDigest(indexed.row.entry.block)];
     const label=topic?.title??"Other or unclassified proposals";
-    const group=groups.get(label)??{label,rows:[],suggested:0};
+    const key=topic?.title?"topic:"+topic.title:"remaining";
+    const group=groups.get(key)??{label,rows:[],suggested:0};
     group.rows.push(indexed);
     if(waiting(indexed.row)&&(topic?.action==="accept"||topic?.action==="edit"))group.suggested++;
-    groups.set(label,group);
+    groups.set(key,group);
   }
   return [...groups.values()].sort((a,b)=>Number(b.suggested>0)-Number(a.suggested>0));
 }

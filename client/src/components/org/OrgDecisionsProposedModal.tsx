@@ -104,10 +104,10 @@ export function OrgDecisionsProposedModal({ open, onOpenChange, learningOnly = f
   const settledExtras = Object.values(settled).filter(s => liveDigest.get(s.key) !== s.digest && (!assistantId || s.entry.leadId === assistantId));
 
   const [selectedReview, setSelectedReview] = useState<string>();
-  const [drilledIn,setDrilledIn]=useState(!!preferredKind);
+  const [drilledIn,setDrilledIn]=useState(preferredKind==="plugin");
   const inlinePanel=useRef<HTMLElement>(null);
   const [visited, setVisited] = useState<Set<string>>(new Set());
-  useEffect(() => {setSelectedReview(undefined);setDrilledIn(!!preferredKind);}, [preferredKind]);
+  useEffect(() => {setSelectedReview(undefined);setDrilledIn(preferredKind==="plugin");}, [preferredKind]);
   const orderedRows = inline && preferredKind ? [...visibleRows].sort((left,right)=>{
     const preferred=(entry:ProposedDecisionEntry)=>(pluginReviewOf(entry)!==null)===(preferredKind==="plugin");
     return Number(preferred(right.entry))-Number(preferred(left.entry));

@@ -110,3 +110,12 @@ it("shows the learning first and keeps edited wording primary with its original 
   expect(screen.getByRole("checkbox",{name:`Apply recommendation for ${items[1].rule}`})).toBeDisabled();
   expect(screen.getByText(items[1].rule)).toBeVisible();
 });
+
+it("recovers a saved selected edit when a proposal was resolved elsewhere",()=>{
+  const items=reviewItems(entries,"designer");
+  sessionStorage.setItem("assistant-learning-review:designer",JSON.stringify({conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),open:true,chosen:["L2"],recommendations:[{id:"L1",action:"accept",reason:"Useful"},{id:"L2",action:"edit",wording:"Use readable labels on mobile.",reason:"Clarify"}]}}));
+  show([entries[0]]);
+  expect(screen.getByRole("button",{name:"Start a fresh review"})).toBeVisible();
+  expect(screen.queryByRole("button",{name:/Confirm selected/})).toBeNull();
+  expect(accept).not.toHaveBeenCalled();
+});
