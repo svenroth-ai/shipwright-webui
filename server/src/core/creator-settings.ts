@@ -1,6 +1,7 @@
 import { isDeepStrictEqual as same } from "node:util";
 import { runLeadwrightOperatorCli,checkLeadwrightCliContract } from "./leadwright-cli-client.js";
 import { readLeadwrightState } from "./leadwright-state-reader.js";
+import { pickTrust } from "../routes/org-approvals.js";
 import { assistantLabel } from "./creator-settings-labels.js";
 import { settingsChange } from "./creator-settings-changes.js";
 import { contexts, shared, type SettingsDeps } from "./creator-settings-sources.js";
@@ -101,7 +102,14 @@ export async function prepareSettings(deps:SettingsDeps,p:SettingsSuggestion,ope
         const result=await run(checkout,["state",p.group,verb,id,"--approver",approver,"--if-match",revision,"--approver-rev",String(owner.rev)],
           {leadsRoot:root,requiredCommandUsage:"state "+p.group+" "+verb+" <id> --approver <approver> --if-match <rev>"});
         const latest=read()[id],map=latest?.[field]??{};
-        return result.kind==="ok"&&latest?.rev===row.rev+1&&record(map)&&(map[approver]===true)===trusted;
+        const receipt=result.kind==="ok"?pickTrust(id,approver,trusted)(result.reply):null;
+        if(!receipt?.changed||latest?.rev!==row.rev+1||!record(map)||(map[approver]===true)!==trusted)return false;
+        if(positive&&trusted&&receipt.warning!==null){
+          const count=receipt.confirmedUnchanged;
+          return {verified:true,notice:"Approval trust is on. "+(count===0?"No":"Only "+count)+" previous "+
+            (count===1?"approval was":"approvals were")+" confirmed without changes."};
+        }
+        return true;
       }};
   }
   const result=await settingsChange(deps,p,row,all,operatorText);

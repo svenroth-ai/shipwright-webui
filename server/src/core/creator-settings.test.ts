@@ -49,7 +49,8 @@ const invoke=vi.fn(async(_root:unknown,args:string[],options:{input?:Record<stri
   }
   person.rev++;
   flush();
-  return ok({changed:true});
+  return ok({changed:true,id:"author",approver:"manager",trusted:true,confirmedUnchanged:1,
+    ...(args[1]==="trust"?{warning:"private CLI text must not be copied"}:{})});
 });
 beforeEach(()=>{
   root=mkdtempSync(path.join(os.tmpdir(),"creator-settings-"));
@@ -84,7 +85,7 @@ it("rechecks related records and verifies the exact saved settings",async()=>{
     const c=await card(group,change);
     expect(c.before).not.toBe(c.after);
     if(group==="wake-output")expect(c.after).toContain("When manager assistant's output is approved");
-    expect(await c.apply()).toBe(true);
+    expect(await c.apply()).toEqual(group==="trust"?{verified:true,notice:"Approval trust is on. Only 1 previous approval was confirmed without changes."}:true);
     expect(await c.apply()).toBe(false);
   }
   expect(person.output.name).toBe("Report");
@@ -94,6 +95,17 @@ it("rechecks related records and verifies the exact saved settings",async()=>{
   expect(await archive.apply()).toBe(true);
   expect(await preview("status",{status:"active"})).toMatchObject({status:"unavailable"});
 });
+it("refuses a mismatched native trust receipt even after a matching file change",async()=>{
+  const action=await card("trust",{approver:"manager",trusted:true});
+  invoke.mockImplementationOnce(async()=>{
+    person.rev++;
+    person.trustApprovals={manager:true};
+    flush();
+    return ok({id:"author",trusted:true,approver:"other",confirmedUnchanged:1,changed:true});
+  });
+  expect(await action.apply()).toBe(false);
+});
+
 it("renders common schedules and preserves the exact custom expression",async()=>{
   for(const [schedule,expected] of [["0 9 * * 1","Mondays at 09:00"],["0 12 * * 1-5","Weekdays at 12:00"],
       ["*/15 * * * *","Every 15 minutes"],["0 7 * * *","Every day at 07:00"],["0 9 1 * *","Custom schedule (0 9 1 * *)"]]){

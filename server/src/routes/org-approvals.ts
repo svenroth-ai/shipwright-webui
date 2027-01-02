@@ -160,7 +160,7 @@ function pickConfirm(id: string): (reply: LeadwrightCliReply) => OutputConfirmVi
   };
 }
 
-function pickTrust(id: string, approver: string, requested: boolean): (reply: LeadwrightCliReply) => TrustView | null {
+export function pickTrust(id: string, approver: string, requested: boolean): (reply: LeadwrightCliReply) => TrustView | null {
   return (reply) => {
     const { trusted, changed, confirmedUnchanged, warning } = reply;
     // The switch must read as asked: a `set` answered trusted:false (or the reverse) is not trusted (502, re-read).
