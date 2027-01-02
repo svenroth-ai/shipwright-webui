@@ -106,6 +106,21 @@ describe("Settings grouped into General and Clients", () => {
   });
 
   // @covers FR-01.38
+  it("puts each title and its white list or card on one shared panel on a wide screen", async () => {
+    renderAt(1440, "/settings/claude");
+    const nav = await screen.findByTestId("settings-side-nav");
+    for (const name of ["General", "Clients"]) {
+      const panel = within(nav).getByRole("heading", { name }).parentElement!;
+      expect(panel).toHaveClass("settings-group-panel");
+      expect(panel).toContainElement(within(nav).getByRole("list", { name }));
+    }
+    const card = screen.getByTestId("settings-claude");
+    const title = within(screen.getByTestId("settings-card-area")).getByRole("heading", { level: 3, name: "Claude" });
+    expect(card.parentElement).toHaveClass("settings-group-panel");
+    expect(card.parentElement).toContainElement(title);
+  });
+
+  // @covers FR-01.38
   it.each([
     ["claude", "Claude", "settings-claude"],
     ["codex", "Codex", "settings-codex"],

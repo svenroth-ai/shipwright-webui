@@ -162,9 +162,10 @@ export default function SettingsPage() {
           {list && <SettingsPhoneList projects={projects} standaloneView={standaloneView} />}
           {mounted.map((s) => {
             const shown = s.id === active?.id;
-            // `contents` keeps the card the flex child; `hidden` takes it out of view, focus and the a11y tree.
+            // A phone's `contents` keeps the card the flex child; a wide screen puts headings and card on one panel.
+            // `hidden` takes a card out of view, focus and the a11y tree.
             return (
-              <div key={s.id} className={shown ? "contents" : undefined} hidden={!shown}>
+              <div key={s.id} className={shown ? (phone ? "contents" : "settings-group-panel") : undefined} hidden={!shown}>
                 <SectionHeading section={s} phone={phone} />
                 {CARDS[s.id](projects, shown)}
               </div>
