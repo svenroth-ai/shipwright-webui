@@ -37,6 +37,18 @@ describe("Stop run", () => {
   });
 
   // @covers FR-01.01
+  // @covers FR-01.86
+  it("keeps whether the stop ends the running step, as long as it is remembered", () => {
+    const stops = createSwStopRequests();
+    stops.remember("/p", "a", "later", "r1");
+    expect(stops.endsStep("/p", "a")).toBe(false);
+    stops.remember("/p", "a", "now", "r1", true);
+    expect(stops.endsStep("/p", "a")).toBe(true);
+    stops.forget("/p", "a");
+    expect(stops.endsStep("/p", "a")).toBe(false);
+  });
+
+  // @covers FR-01.01
   it("remembers the request until a read shows it as over", () => {
     const over: Array<[Partial<SwChangeDetail>, string | null]> = [
       [{ next_step: "stop" }, "r1"],

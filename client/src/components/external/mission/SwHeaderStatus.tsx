@@ -9,10 +9,11 @@ import { detailKey } from "../../../hooks/useExternalTasks";
 import { contextKey } from "../../../hooks/useMissionContext";
 import type { ExternalTask } from "../../../lib/externalApi";
 import { swChatKey } from "../../../lib/swChatApi";
-import { swReadError, swReading, swStopping, swUnavailable } from "../../../lib/swBoard";
+import { swReadError, swReading, swStopping, swStoppingNow, swUnavailable } from "../../../lib/swBoard";
 import { readSwChange } from "../../../lib/swStart";
 
 export const SW_STOP_REQUESTED = "Stop requested. It takes effect when the running step ends.";
+export const SW_STOPPING_STEP = "Stopping the running step.";
 
 const LINE = "flex flex-wrap items-center gap-2 rounded px-2 py-1 text-[12px] shadow bg-[var(--color-surface,#ffffff)] text-[var(--color-text,#1a1a1a)]";
 
@@ -47,7 +48,7 @@ export function SwHeaderStatus({ task, stopSent, onError }: Props) {
   return (
     <div className="flex w-full flex-col items-start gap-1 px-3 py-1 md:px-[22px]">
       {stopping && (
-        <p className={`${LINE} m-0`} role="status" data-testid="task-detail-stop-requested">{SW_STOP_REQUESTED}</p>
+        <p className={`${LINE} m-0`} role="status" data-testid="task-detail-stop-requested">{swStoppingNow(task) ? SW_STOPPING_STEP : SW_STOP_REQUESTED}</p>
       )}
       {unread && (
         <div className={LINE} data-testid="task-detail-sw-unread">

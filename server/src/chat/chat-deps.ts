@@ -25,6 +25,8 @@ export interface ChatDeps {
   isSwDraft?(task: ExternalTask): boolean;
   /** Hands a message of a 2.0 chat to `sw message` (chat-sw.ts). */
   swSend?: import("./chat-sw.js").SwSend;
+  /** The Stop of a 2.0 chat while a step runs (chat-sw-stop.ts). */
+  swStop?: import("./chat-sw-stop.js").SwChatStop;
   /** Where a 2.0 chat's pictures are stored: central, never the working copy. */
   swPastesDir?(taskId: string): string | undefined;
   assistantConversations?: import("./assistant-conversation.js").AssistantConversationRuntime;

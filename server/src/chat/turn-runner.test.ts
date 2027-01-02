@@ -47,6 +47,22 @@ describe("turn runner", () => {
     expect(t.fake.calls[0].argv).toEqual(expect.arrayContaining(["dontAsk", "stdio", "--strict-mcp-config", "--resume", SESSION]));
   });
 
+  // @covers FR-01.86
+  it("interrupts a working step as a confirmed end, and leaves one that has its result", async () => {
+    const t = start();
+    await t.lines(init);
+    expect(t.handle.interrupt("stopped by the operator")).toBe(true);
+    const outcome = await t.handle.done;
+    expect(outcome).toMatchObject({ ok: false, failure: "stopped by the operator", sessionId: SESSION });
+    expect(outcome).not.toHaveProperty("mayStillRun");
+    expect(t.child().killed).toBe(true);
+
+    const done = start();
+    await done.lines(init, result);
+    expect(done.handle.interrupt("stopped by the operator")).toBe(false);
+    await expect(done.leave()).resolves.toMatchObject({ ok: true });
+  });
+
   it("runs a late input in the client's follow-on turn and sums the usage", async () => {
     const taken: string[] = [];
     const t = start({ onTaken: (id) => taken.push(id) });

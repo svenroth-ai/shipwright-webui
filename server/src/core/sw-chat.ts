@@ -176,6 +176,11 @@ export function swChatFrame(
   items.push(...swTurnItems(turns, SW_EARLIER));
   const status = { schema_version: 1, changes: [change] } as unknown as SwStatus;
   const entries = swProjectQuestions(projectId, { status, error: null }).filter((entry) => entry.refId === change.id);
+  // The card of a stop that only needs Resume gives its reason: the run's last line would say it twice.
+  const last = lines.at(-1);
+  if (last?.step === "stop" && entries.some((entry) => entry.action?.type === "resume" && entry.action.question === last.reason)) {
+    items.splice(items.findIndex((item) => item.id === last.id), 1);
+  }
   // Where a card below says why the change holds, the last run is not reported a second time.
   const late = writing ? null : swLateChangeNote(runs, change);
   const warnings = [

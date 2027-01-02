@@ -47,6 +47,20 @@ describe("the chat frame of a 2.0 change", () => {
     expect(stopped("wording", "review-plan", "Confirm the wording")).toEqual(["Plan: Write the plan", "Review-plan: Do it", "Stop: Confirm the wording"]);
   });
 
+  // @covers FR-01.86
+  it("says a stop once where the card below gives its reason", () => {
+    const dir = runs("once", [{ lines: [report("plan", "Write the plan"), report("stop", "Stopped by the operator")], code: 2 }]);
+    const question = (asked: string) => change({
+      next_step: "stop",
+      question: { stop: "**Stopped:** " + asked, question: asked, answer_kind: "resume" },
+    });
+    const same = frameOf(question("Stopped by the operator"), dir);
+    expect(same.entries.map((entry) => entry.action?.type)).toEqual(["resume"]);
+    expect(same.items.map((i) => i.text)).toEqual(["Plan: Write the plan"]);
+    // A card about something else leaves the line where it is.
+    expect(frameOf(question("Another stop"), dir).items.map((i) => i.text)).toContain("Stop: Stopped by the operator");
+  });
+
   it("names the step a run works on apart, and claims nothing where that is unknown", () => {
     const dir = runs("working", [{ lines: [report("plan", "Write the plan"), report("implement", "Build it")] }]);
     const working = frameOf(change({ run_active: true }), dir);

@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ExternalTask } from "../../../lib/externalApi";
 import { MissionTopRow } from "./MissionTopRow";
-import { SW_STOP_REQUESTED } from "./SwHeaderStatus";
+import { SW_STOPPING_STEP, SW_STOP_REQUESTED } from "./SwHeaderStatus";
 
 vi.mock("../../../hooks/useMissionState", () => ({ useMissionState: () => "running" }));
 
@@ -53,6 +53,13 @@ const clickStop = async () => {
 const requested = () => screen.queryByTestId("task-detail-stop-requested");
 
 describe("a requested stop", () => {
+  // @covers FR-01.86
+  it("says that the running step is stopping where the chat's Stop ends it", () => {
+    server(() => new Promise<Response>(() => {}));
+    page(task({ swStopping: true, swStoppingNow: true }));
+    expect(requested()?.textContent).toBe(SW_STOPPING_STEP);
+  });
+
   // @covers FR-01.01
   it("is said from the click on, until the change no longer carries it", async () => {
     let answer = (_: Response) => {};

@@ -21,7 +21,7 @@ import { swForgetFailure, swMarkResuming, swRememberFailure, swRememberResume } 
 import { runSwLoop, type SwStartDeps } from "../../core/sw-start.js";
 import { checkSwStatus } from "../../core/sw-status-parse.js";
 import { getSharedSwStatusReader, runSw, SW_STATUS_SCHEMA_VERSION, SW_STATUS_TIMEOUT_MS, type SwChange, type SwStatusAdder, type SwStatusRefresher } from "../../core/sw-status-reader.js";
-import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
+import { sharedSwStopRequests, stopSwRun, type SwStopRequests } from "../../core/sw-stop.js";
 
 export interface SwContinueDeps extends SwStartDeps {
   adder?: SwStatusAdder;
@@ -57,6 +57,13 @@ export interface SwContinued {
 }
 
 export const swReasonOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).slice(0, 2000);
+
+export interface SwStopRequested {
+  error?: string;
+  /** The stop waits in the loop; false where `sw` recorded it at once or nothing was requested. */
+  requested: boolean;
+  message: string | null;
+}
 
 export function createSwContinue(deps: SwContinueDeps) {
   const stops = deps.stops ?? sharedSwStopRequests;
@@ -201,5 +208,31 @@ export function createSwContinue(deps: SwContinueDeps) {
     }
   };
 
-  return { wake, readChange, show, readAgain, continueChange, refusedNow, continueLater, forgetFailure: (projectId: string, changeId: string) => swForgetFailure(runsOf(projectId, changeId)) };
+  /**
+   * `sw stop` at the change, the one way "Stop run" and the chat's Stop take. `waiting.says`: what the views say
+   * while a requested stop is not yet in the change, instead of `sw`'s own sentence. `waiting.endStep`: ends the
+   * running step, called as soon as the stop is accepted and before the change is read again; where it did end
+   * it, its sentence is the one said. `error`: nothing was requested.
+   */
+  const requestStop = async (project: { id: string; path: string }, change: SwChangeDetail | string, waiting?: { says?: string; endStep?: { says: string; end(): boolean } }): Promise<SwStopRequested> => {
+    const changeId = typeof change === "string" ? change : change.id;
+    const newestRun = swNewestRun(runsOf(project.id, changeId));
+    let answer;
+    try {
+      answer = await stopSwRun(project.path, typeof change === "string" ? await readChange(project.path, changeId) : change, deps.spawn);
+    } catch (err) {
+      // Also after a refusal: the card that offered the stop was older than this.
+      await readAgain(project.path, changeId);
+      return { error: swReasonOf(err), requested: false, message: null };
+    }
+    if (answer.requested) {
+      answer.message ??= "The stop takes effect after the current step.";
+      const ended = waiting?.endStep?.end() === true;
+      stops.remember(project.path, changeId, ended ? waiting!.endStep!.says : waiting?.says ?? answer.message, newestRun, ...(ended ? ([true] as const) : []));
+    }
+    await readAgain(project.path, changeId);
+    return { requested: answer.requested, message: answer.message };
+  };
+
+  return { wake, requestStop, readChange, show, readAgain, continueChange, refusedNow, continueLater, forgetFailure: (projectId: string, changeId: string) => swForgetFailure(runsOf(projectId, changeId)) };
 }

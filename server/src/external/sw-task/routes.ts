@@ -28,6 +28,7 @@ import { createSwSpecReader, type SwSpecReader } from "../../core/sw-spec-reader
 import { swRunAgain } from "../../core/sw-start.js";
 import type { SwStartRun } from "../../core/sw-runner.js";
 import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
+import { swWarmWorktreeCapabilities } from "../../core/sw-capabilities.js";
 import { getSharedSwTurnReader, type SwTurnReader } from "../../core/sw-turns.js";
 import { swTurnRunnerOn } from "../../core/sw-turn-grants.js";
 import { markSwDelivered, startSwLost, swChatLive } from "../../chat/chat-sw.js";
@@ -165,7 +166,7 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       if (asked?.reading) Object.assign(current, { swReading: true });
       if (asked?.error) Object.assign(current, { swReadError: asked.error });
       // Asked once: sw holds after the step it works on, and the page says so until the change shows the stop.
-      if (stopping) Object.assign(current, { swStop: false, swStopping: true });
+      if (stopping) Object.assign(current, { swStop: false, swStopping: true, ...(stops.endsStep(project.path ?? "", changeId) ? { swStoppingNow: true } : {}) });
       // "Resume" was answered and `sw` is at it: the change is not idle and is not resumed twice.
       if (writing(project.path, changeId)) Object.assign(current, { swResume: false, state: "active" });
       return c.json(sub === "" ? { task: current } : { status: "missing", task: current });
@@ -182,7 +183,11 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       if (snapshot.change && !writing(project.path, changeId)) startSwLost(id, snapshot.change);
       // While `sw` is written to, what the last attempt said is not shown.
       const frame = swChatFrame(project.id, snapshot, runs, stopping, turns, writing(project.path, changeId));
-      if (swChatLive(snapshot.change)) frame.live = true;
+      if (swChatLive(snapshot.change)) {
+        frame.live = true;
+        // The chat is open: what its Stop can do is read before it is pressed.
+        swWarmWorktreeCapabilities(snapshot.change.worktree);
+      }
       else if (swTurnRunnerOn() && snapshot.change?.client === "claude" && snapshot.change.run_active === true) {
         frame.items.push({ kind: "notice", id: "sw-starting", level: "info", text: SW_STARTING });
       }

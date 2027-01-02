@@ -52,7 +52,9 @@ export async function stopSwRun(
 
 export interface SwStopRequests {
   /** `newestRun`: the newest run of this server at the time of the request (`swNewestRun`). */
-  remember(projectPath: string, changeId: string, message: string, newestRun: string | null): void;
+  remember(projectPath: string, changeId: string, message: string, newestRun: string | null, endsStep?: boolean): void;
+  /** Whether the remembered stop ends the running step at once, not after it. */
+  endsStep(projectPath: string, changeId: string): boolean;
   forget(projectPath: string, changeId: string): void;
   /**
    * What to say while the requested stop is not yet in the change. Forgotten on
@@ -64,11 +66,12 @@ export interface SwStopRequests {
 
 /** In memory only: a restart of the server forgets it. */
 export function createSwStopRequests(now: () => number = Date.now): SwStopRequests {
-  const waiting = new Map<string, { message: string; at: number; newestRun: string | null }>();
+  const waiting = new Map<string, { message: string; at: number; newestRun: string | null; endsStep: boolean }>();
   const key = (projectPath: string, changeId: string): string => `${projectPath}\n${changeId}`;
   return {
-    remember: (projectPath, changeId, message, newestRun) =>
-      void waiting.set(key(projectPath, changeId), { message, at: now(), newestRun }),
+    remember: (projectPath, changeId, message, newestRun, endsStep = false) =>
+      void waiting.set(key(projectPath, changeId), { message, at: now(), newestRun, endsStep }),
+    endsStep: (projectPath, changeId) => waiting.get(key(projectPath, changeId))?.endsStep === true,
     forget: (projectPath, changeId) => void waiting.delete(key(projectPath, changeId)),
     read(projectPath, change, newestRun) {
       const held = waiting.get(key(projectPath, change.id));

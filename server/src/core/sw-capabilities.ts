@@ -1,7 +1,7 @@
 /*
  * sw-capabilities.ts — what a Shipwright 2.0 core can do, by the identifiers of `capabilities` in its status
  * (`sw status --json`). An identifier, never a sentence. The core asked is the one that will act:
- * `start-fix` the project's (`sw start` runs there), the two `runner-…` ones the one in the change's working copy
+ * `start-fix` the project's (`sw start` runs there), the `runner-…` ones the one in the change's working copy
  * (its `sw loop` reads the runner's lines).
  */
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
@@ -10,7 +10,7 @@ import {
   type SwStatusFreshness, type SwStatusPeek, type SwStatusRefresher,
 } from "./sw-status-reader.js";
 
-export type SwCapability = "start-fix" | "runner-outcome-models" | "runner-model-lines";
+export type SwCapability = "start-fix" | "runner-outcome-models" | "runner-model-lines" | "runner-stop-now";
 
 export type SwCapabilitySource = SwStatusPeek & SwStatusFreshness & SwStatusRefresher;
 
@@ -44,6 +44,23 @@ export const SW_WORKTREE_STATUS_TIMEOUT_MS = 90_000;
 /** One read per working copy and HEAD: a sync with main moves HEAD, and the core's code with it. */
 const worktreeReads = new Map<string, { head: string; capabilities: Promise<unknown> }>();
 
+/** What the core of a working copy listed when it was last read. */
+const lastListed = new Map<string, unknown>();
+
+/**
+ * Whether the last read of this working copy listed it; false while none has ended. Starts no read and never
+ * waits. A core moves forward with its working copy, so what an earlier HEAD listed still stands while the next
+ * read runs.
+ */
+export function swWorktreeKnows(worktree: string, capability: SwCapability): boolean {
+  return lists(lastListed.get(worktree), capability);
+}
+
+/** Reads a working copy's core once, where nothing is known of it yet; the answer is for `swWorktreeKnows`. */
+export function swWarmWorktreeCapabilities(worktree: string): void {
+  if (!lastListed.has(worktree)) void swWorktreeCapabilities(worktree);
+}
+
 /**
  * What the core in this working copy lists. Read with that core (`sw status --json` there); anything that cannot be
  * read lists nothing.
@@ -68,6 +85,7 @@ export async function swWorktreeCapabilities(
       capabilities.catch(() => { if (worktreeReads.get(worktree)?.capabilities === capabilities) worktreeReads.delete(worktree); });
     }
     const listed = await read.capabilities;
+    lastListed.set(worktree, listed);
     return (capability) => lists(listed, capability);
   } catch {
     return () => false;

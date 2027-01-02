@@ -24,9 +24,9 @@ import { useSlashSuggest } from "./useSlashSuggest";
 
 
 export const START_CANCEL_AFTER_MS = 10_000;
-/** A 2.0 step is not stopped here (the server answers with how): unlike the header's "Stop run after this step". */
-export const SW_COMPOSER_STOP = "How to stop this step";
-export const SW_COMPOSER_STOP_HINT = 'This does not stop the step. Use "Stop run after this step" at the top of the page.';
+/** Of a 2.0 step the server says what Stop does: the step ended, ended after it, or how to stop the run. */
+export const SW_COMPOSER_STOP = "Stop";
+export const SW_COMPOSER_STOP_HINT = "Stop. The page then says what happens to the running step.";
 
 
 interface Props {
