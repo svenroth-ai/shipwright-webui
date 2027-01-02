@@ -665,3 +665,11 @@ On an active assistant's Learning page, choose **Review with assistant** and sel
 ### Separate learning and work timing
 
 In an assistant’s Settings, open Schedule and output, then Observation and work schedules. Save an observation calendar and work calendars independently, including local time zones, multiple times, weekly days, monthly days or a month within each quarter. Short months use their last day. Work entries require a brief and may name a current capability. When the assistant Watches, work entries are saved but inactive. Explicit promotion to Proposes or Acts enables future matching work times under the ordinary access, budget and approval rules. Existing legacy timing remains until explicitly replaced; additional event triggers and delivery settings remain separately editable.
+
+### Readiness and setup reminders
+
+Open an assistant’s Overview and expand Readiness to see its current role and stage, daemon status, configured budget, timing, skill, folder access, observation status, focus, contexts and applicable work and review settings. An unavailable check is shown as such. Folder counts describe configured access, not access to every file. Optional setup reminders suggested in Assistant Creator can be selected and saved with the setup or saved separately on an existing assistant. They link to the relevant settings for your own review. Saving or dismissing them does not grant access, promote the assistant or activate a skill.
+
+### Assign a Board task to an assistant
+
+For a new ordinary Claude Board task, choose a known assistant’s domain and save to Backlog. The task is explicitly assigned to that assistant and appears in its current tasks. Work can start automatically when the assistant is active in Proposes or Acts, has permission and budget, and the runtime is available. Saving legacy or generic domain-only tasks does not opt them into automatic work. A deliberate domain change on an eligible, unstarted task assigns it to the new assistant. Manual launch, Codex and Shipwright 2.0 retain their existing paths.

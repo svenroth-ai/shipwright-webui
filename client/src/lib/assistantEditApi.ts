@@ -111,6 +111,10 @@ export function editErrorText(err: unknown): string {
   if (p.outcomeUnknown === true) return "Leadwright did not answer clearly, so it is not known whether this was saved. The page reads it again; check it before trying again.";
   if (err.status === 412) return "Someone else changed this assistant while the dialog was open. Nothing was saved.";
   switch (err.code) {
+    case "schedules_update_required":
+      return "Update Leadwright to save separate schedules. Nothing was saved.";
+    case "suggestions_update_required":
+      return "Update Leadwright to save setup reminders. Nothing was saved.";
     case "focus_update_required":
       return "Update Leadwright to save learning focus changes. Nothing was saved.";
     case "skill_not_checked":
