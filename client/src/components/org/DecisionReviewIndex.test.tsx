@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { DecisionReviewIndex } from "./DecisionReviewIndex";
 import { parseProposedDecisions } from "../../lib/orgDecisionsApi";
+import { blockDigest } from "../../lib/orgBlockDigest";
 import { listAssistantChats } from "../../lib/assistantChatApi";
 
 vi.mock("../../hooks/useOrgChart",()=>({useOrgChart:()=>({data:{leads:{designer:{name:"Designer"}}}})}));
@@ -42,4 +43,24 @@ describe("Decision review destination index",()=>{
     fireEvent.click(within(stale).getByRole("button"));
     expect(select).toHaveBeenCalledWith(3);
   });
+});
+
+it("uses saved topics, preserves the residual group and selects original proposals",()=>{
+  const entries=parseProposedDecisions([block(1,"Learning (this lead, importance 3): First rule."),block(2,"Learning (this lead, importance 3): Second rule."),block(3,"Learning (all leads, importance 3): Third rule.")].join(""));
+  const topics={
+    [blockDigest(entries[0].block)]:{title:"Other or unclassified proposals",action:"accept" as const},
+    [blockDigest(entries[1].block)]:{title:"Other or unclassified proposals",action:"dismiss" as const},
+    [blockDigest(entries[2].block)]:{action:"defer" as const}
+  };
+  const select=vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><DecisionReviewIndex rows={entries.map((entry,index)=>({entry,status:{kind:"idle"},reviewId:`r${index}`}))} onSelect={select} overview savedTopics={topics}/></MemoryRouter></QueryClientProvider>);
+  const region=screen.getByRole("region",{name:"Proposals by topic"});
+  const summaries=region.querySelectorAll("summary");
+  expect(summaries).toHaveLength(2);
+  expect(summaries[0]).toHaveTextContent("2 waiting");
+  expect(summaries[0]).toHaveTextContent("1 suggested improvements");
+  expect(summaries[1]).toHaveTextContent("1 waiting");
+  fireEvent.click(summaries[1]);
+  fireEvent.click(within(region).getByRole("button",{name:/Third rule/}));
+  expect(select).toHaveBeenCalledWith(2);
 });

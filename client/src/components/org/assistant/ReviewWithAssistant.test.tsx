@@ -6,7 +6,7 @@ import type { AssistantPageView } from "../../../lib/assistantApi";
 import { parseProposedDecisions } from "../../../lib/orgDecisionsApi";
 import { ReviewSummary } from "./ReviewSummary";
 import { reviewItems, type Recommendation } from "../../../lib/learningReview";
-import { ReviewWithAssistant } from "./ReviewWithAssistant";
+import { ReviewWithAssistant, savedLearningTopics } from "./ReviewWithAssistant";
 
 const {fetchPending,accept,dismiss}=vi.hoisted(()=>({fetchPending:vi.fn(),accept:vi.fn(),dismiss:vi.fn()}));
 vi.mock("../../../lib/pendingLearningsApi",()=>({fetchPendingLearnings:fetchPending}));
@@ -118,4 +118,14 @@ it("recovers a saved selected edit when a proposal was resolved elsewhere",()=>{
   expect(screen.getByRole("button",{name:"Start a fresh review"})).toBeVisible();
   expect(screen.queryByRole("button",{name:/Confirm selected/})).toBeNull();
   expect(accept).not.toHaveBeenCalled();
+});
+
+it("recovers only exact saved topics and preserves unclassified recommendations",()=>{
+  const current=[...entries,...parseProposedDecisions(fixture(3,"Keep errors nearby."))];
+  const items=reviewItems(current,"designer");
+  sessionStorage.setItem("assistant-learning-review:designer",JSON.stringify({conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),open:true,chosen:[],recommendations:[{id:"L1",action:"accept",reason:"Useful",topic:"Other proposals"},{id:"L2",action:"dismiss",reason:"Known",topic:"Other proposals"},{id:"L3",action:"defer",reason:"Discuss"}]}}));
+  const topics=savedLearningTopics("designer",current)!;
+  expect(topics[items[0].fingerprint]).toEqual({title:"Other proposals",action:"accept"});
+  expect(topics[items[2].fingerprint]).toEqual({title:undefined,action:"defer"});
+  expect(savedLearningTopics("designer",current.slice(1))).toBeUndefined();
 });
