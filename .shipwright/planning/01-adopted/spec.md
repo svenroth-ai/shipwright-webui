@@ -332,6 +332,7 @@ _Source legend per bullet: **(E)** = enrichment.json acceptance_draft; **(T)** =
 - (E) **(iterate-2027-01-02-sw-stops-visible)** Given a Shipwright 2.0 change whose run started here ended on a step it could not run or broke down, so that no run works on it and no stop is recorded, when the Inbox is shown, then it is listed with what happened and at which step, in the WebUI's own words, and Resume, and it counts in the Inbox badge; a change with a run at work, a delivered change and a change that has moved on since are not listed as stopped
 - (E) **(iterate-2027-01-02-sw-stops-visible)** Given a Shipwright 2.0 change whose run ends while its task page is open, when the run has ended, then the page reads the change again at once, without waiting for the usual pause, and shows the stop and Resume
 - (E) **(iterate-2027-01-02-sw-stops-visible)** Given a Resume pressed where no stop was shown, when a stop has been recorded since, then it is refused as out of date and the recorded stop stays
+- (E) **(iterate-2027-01-02-sw-own-words)** Given a Shipwright 2.0 change whose new run stopped at once, after it was started or continued from the page, when the page says why, then it gives Shipwright's reason and adds no terminal command of its own; where the page offers no action, the text is unchanged
 
 ### FR-01.05 Diagnostics
 - (E) Given a Claude CLI is on PATH, when the user opens `/diagnostics`, then it shows the detected version, profile dir, three sample copy-commands (PowerShell / cmd.exe / POSIX), and the current task list with state.

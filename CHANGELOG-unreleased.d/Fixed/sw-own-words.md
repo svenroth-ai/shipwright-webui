@@ -1,0 +1,1 @@
+- When the run of a Shipwright 2.0 change stops right after you start or resume it, the message no longer adds a terminal command of its own.

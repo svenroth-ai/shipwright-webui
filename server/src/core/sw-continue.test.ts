@@ -62,9 +62,9 @@ describe("continuing", () => {
   });
 
   // @covers FR-01.01
-  it("says how to run it again when the new loop stops at once", async () => {
+  it("says why the new loop stopped at once and names no terminal command", async () => {
     const deps = run({ startRun: vi.fn(async () => ({ error: "no model" })) });
-    await expect(continueSwChange("/p", "/r", change(), deps)).rejects.toThrow("python -m sw loop a");
+    await expect(continueSwChange("/p", "/r", change(), deps)).rejects.toThrow(/its run stopped at once: no model$/);
   });
 });
 

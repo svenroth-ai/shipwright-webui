@@ -68,6 +68,13 @@ describe("a start that was cut off or left no working copy", () => {
     await expect(startSwChange("/p", "/d", "a", request, { spawn: none, startRun })).rejects.toThrow("python -m sw loop a");
     expect(startRun).not.toHaveBeenCalled();
   });
+
+  // @covers FR-01.01
+  it("names no terminal command where the run was tried and the page offers Resume", async () => {
+    const startRun = vi.fn(async () => ({ error: "no model" }));
+    const found: CliChildSpawnFn = async (command) => ({ code: 0, stdout: command === "git" ? listed : "{}", stderr: "" });
+    await expect(startSwChange("/p", "/d", "a", request, { spawn: found, startRun })).rejects.toThrow(/its run stopped at once: no model$/);
+  });
 });
 
 describe("a 2.0 change started as a bug fix", () => {
