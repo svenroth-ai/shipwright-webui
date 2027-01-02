@@ -140,3 +140,21 @@ html[data-width] :is(.creator-head, .creator-actions).lw-task-form { --surface-f
 .maintenance-review > button { justify-self: stretch; white-space: normal; }
 
 .maintenance-other-findings > summary { min-height: 44px; align-content: center; cursor: pointer; }
+
+.creator-evaluation-overview > summary { display:flex; flex-wrap:wrap; padding-inline:0; }
+.creator-evaluation-overview > summary small { color:var(--creator-muted); }
+.creator-evaluation-overview > .creator-row-body { padding-inline:0; }
+.creator-evaluation-case { display:grid; gap:12px; min-width:0; padding:12px; border:1px solid var(--creator-rule,#d6d3d1); border-radius:8px; overflow-wrap:anywhere; }
+.creator-evaluation-case legend { font-weight:600; padding-inline:4px; }
+.creator-evaluation-case label { display:grid; gap:5px; min-width:0; }
+.creator-evaluation-case textarea { width:100%; min-width:0; resize:vertical; }
+.creator-evaluation-check { display:flex !important; align-items:flex-start; gap:10px; min-height:44px; }
+.creator-evaluation-check input { flex:none; width:18px; height:18px; margin-top:2px; }
+.creator-evaluation-answer { padding:10px 0; border-top:1px solid var(--creator-rule,#d6d3d1); overflow-wrap:anywhere; min-width:0; }
+.creator-evaluation-answer h4 { margin-bottom:6px; }
+
+.creator-evaluation-case-heading { display:grid; gap:3px; max-width:100%; min-width:0; text-align:left; justify-content:stretch; white-space:normal; }
+.creator-evaluation-case > fieldset { min-inline-size:0; display:grid; gap:12px; border:0; margin:0; padding:0; }
+.creator-evaluation-case textarea { white-space:pre-wrap; overflow-wrap:anywhere; }
+
+.creator-evaluation-case[data-expanded="false"] { padding:0; border:0; }
