@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { CliChildSpawnFn } from "./cli-child-spawn.js";
-import { swRequireCapability, swStepModelCapabilities, swWorktreeCapabilities } from "./sw-capabilities.js";
+import { swKnownStepModelCapabilities, swRequireCapability, swStepModelCapabilities, swWorktreeCapabilities } from "./sw-capabilities.js";
 import { createSwStatusReader, type SwRun } from "./sw-status-reader.js";
 
 const status = (extra: object = {}) => JSON.stringify({ schema_version: 1, changes: [], ...extra });
@@ -91,6 +91,37 @@ describe("a capability of the core in a change's working copy", () => {
     expect(await swStepModelCapabilities(copy(), core({ head: "a", output: listing }))).toEqual({ outcomeModels: true, modelLines: false });
     const both = status({ capabilities: ["runner-model-lines", "runner-outcome-models"] });
     expect(await swStepModelCapabilities(copy(), core({ head: "a", output: both }))).toEqual({ outcomeModels: true, modelLines: true });
+  });
+
+  // @covers FR-01.86
+  it("knows both without waiting only once listed, and a failed read of a later HEAD takes neither back", async () => {
+    const both = status({ capabilities: ["runner-model-lines", "runner-outcome-models"] });
+    const state = { head: "a", output: both, code: 0 };
+    const spawn = core(state);
+    const worktree = copy();
+    expect(swKnownStepModelCapabilities(worktree)).toBeNull();
+    await swStepModelCapabilities(worktree, spawn);
+    expect(swKnownStepModelCapabilities(worktree)).toEqual({ outcomeModels: true, modelLines: true });
+    Object.assign(state, { head: "b", output: "", code: 1 });
+    expect(await swStepModelCapabilities(worktree, spawn)).toEqual({ outcomeModels: true, modelLines: true });
+    // A read that answers without one does take it back.
+    Object.assign(state, { head: "c", output: listing, code: 0 });
+    expect(await swStepModelCapabilities(worktree, spawn)).toEqual({ outcomeModels: true, modelLines: false });
+    expect(swKnownStepModelCapabilities(worktree)).toBeNull();
+  });
+
+  // @covers FR-01.86
+  it("tells a failed read, which leaves it unknown, from an answer that lists less", async () => {
+    const state = { head: "a", output: "", code: 1 };
+    const spawn = core(state);
+    const worktree = copy();
+    expect(await swStepModelCapabilities(worktree, spawn)).toBeNull();
+    expect(await swStepModelCapabilities(copy(), async () => ({ code: 128, stdout: "", stderr: "" }))).toBeNull();
+    Object.assign(state, { output: status(), code: 0 });
+    expect(await swStepModelCapabilities(worktree, spawn)).toEqual({ outcomeModels: false, modelLines: false });
+    // An earlier answer without the list says nothing about a later HEAD that cannot be read.
+    Object.assign(state, { head: "b", output: "", code: 1 });
+    expect(await swStepModelCapabilities(worktree, spawn)).toBeNull();
   });
 
   // @covers FR-01.86

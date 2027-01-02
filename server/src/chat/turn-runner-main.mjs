@@ -24,7 +24,8 @@ const named = new Set();
 
 /** A further model ran: kept for an outcome of this program, and given to a core that takes it at once. */
 function ran(event) {
-  models = event.models;
+  // The core reads an empty name or another type as a damaged line, in a model line and in the outcome.
+  models = event.models.filter((model) => typeof model === "string" && model.trim() !== "");
   if (!event.line || session === null) return; // no such line before `started`, or for a core that takes none
   for (const model of models.slice(1)) {
     if (named.has(model)) continue;

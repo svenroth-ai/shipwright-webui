@@ -54,6 +54,27 @@ describe("turn port wiring", () => {
     expect(await post({ SHIPWRIGHT_SW_TURN_RUNNER: "0" })).toBe(404);
   });
 
+  it("gives the port what is known of a step's core without waiting", async () => { // @covers FR-01.86
+    let deps: { knownModelCapabilities?(grant: { worktree: string }): unknown } | undefined;
+    vi.resetModules();
+    vi.doMock("./turn-routes.js", async (orig) => {
+      const real = await orig<typeof import("./turn-routes.js")>();
+      return { ...real, createSwTurnRoutes: (given: Parameters<typeof real.createSwTurnRoutes>[0]) => { deps = given; return real.createSwTurnRoutes(given); } };
+    });
+    try {
+      const { wireChat: fresh } = await import("./chat-wiring.js");
+      wired(fresh, {}).manager.killAll();
+      expect(deps?.knownModelCapabilities?.({ worktree: "/never-read" })).toBeNull();
+      const { swStepModelCapabilities } = await import("../core/sw-capabilities.js");
+      const status = JSON.stringify({ schema_version: 1, changes: [], capabilities: ["runner-model-lines", "runner-outcome-models"] });
+      await swStepModelCapabilities("/read-both", async (command) => ({ code: 0, stdout: command === "git" ? "a\n" : status, stderr: "" }));
+      expect(deps?.knownModelCapabilities?.({ worktree: "/read-both" })).toEqual({ outcomeModels: true, modelLines: true });
+    } finally {
+      vi.doUnmock("./turn-routes.js");
+      vi.resetModules();
+    }
+  });
+
   it("starts the chat of a 1.0 task the same with the port on as with it off", async () => { // @covers FR-01.86
     const fake = fakeSpawn();
     vi.resetModules();

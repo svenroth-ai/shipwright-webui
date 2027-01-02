@@ -20,7 +20,7 @@ import { harness } from "../chat/chat-test-deps.js";
 import { createSwTurnRoutes } from "../chat/turn-routes.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
 import { defaultCliChildSpawn, type CliChildSpawnFn } from "./cli-child-spawn.js";
-import { swRequireCapability, swStepModelCapabilities } from "./sw-capabilities.js";
+import { swKnownStepModelCapabilities, swRequireCapability, swStepModelCapabilities } from "./sw-capabilities.js";
 import { swRunFolder } from "./sw-last-run.js";
 import { sendSwMessage, swMessageKey } from "./sw-message.js";
 import { startSwChange } from "./sw-start.js";
@@ -30,6 +30,7 @@ import { loopbackUrl, swTurnGrants } from "./sw-turn-grants.js";
 import { createSwTurnReader } from "./sw-turns.js";
 import { swWaitingMessages } from "./sw-waiting.js";
 
+type RealEvent = { effect: string; model?: string };
 const CORE = process.env.SHIPWRIGHT_SW_CORE;
 const FIXTURE = fileURLToPath(new URL("../test/fixtures/sw-fixture.py", import.meta.url));
 
@@ -47,7 +48,7 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     changes: { expire: () => undefined, replace: () => undefined },
   });
   const run = (args: string[], cwd: string) => {
-    const result = spawnSync(python, args, { cwd, encoding: "utf-8", env: process.env });
+    const result = spawnSync(python, args, { cwd, encoding: "utf-8", env: process.env, timeout: 120_000 });
     expect(result.status, result.stderr + result.stdout).toBe(0);
     return result.stdout;
   };
@@ -158,12 +159,12 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
     expect(code).not.toBe(6);
   }, 180_000);
 
-  /** A copy of the core stops listing the capability; committed, so its HEAD says so. */
-  const unlist = (copy: string) => {
+  /** A copy of the core stops listing a capability; committed, so its HEAD says so. */
+  const unlist = (copy: string, capability = "runner-outcome-models") => {
     const file = path.join(copy, "tools", "sw_status.py");
     const source = readFileSync(file, "utf-8");
-    expect(source).toContain('"runner-outcome-models", ');
-    writeFileSync(file, source.replace('"runner-outcome-models", ', ""));
+    expect(source).toContain(`"${capability}", `);
+    writeFileSync(file, source.replace(`"${capability}", `, ""));
     run(["-c", "import subprocess; subprocess.run(['git', 'commit', '-qam', 'Core without the capability'], check=True)"], copy);
     return () => {
       writeFileSync(file, source);
@@ -172,7 +173,7 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
   };
 
   /** One hosted step whose client also runs a second model; what the core recorded and what the loop printed. */
-  const switched = async (name: string, prepare: (copy: string) => void = () => undefined, ending: "second" | "hang" = "second") => {
+  const switched = async (name: string, prepare: (copy: string) => void = () => undefined, ending: "second" | "hang" | "held" = "second", during: (events: () => RealEvent[]) => Promise<void> = async () => {}) => {
     run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", name, "Change it on the chat engine"], project);
     const copy = path.join(project, ".worktrees", name);
     prepare(copy);
@@ -185,6 +186,8 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
       "import time; time.sleep(10)", // the capability read of this copy is over by then
       ending === "hang" ? "time.sleep(600)"
         : "print(json.dumps({'type': 'assistant', 'session_id': session, 'message': {'model': 'claude-opus-5-5', 'content': [{'type': 'text', 'text': 'ok'}]}}), flush=True)",
+      // "held": the step stays without a result until the test lets go, a minute and a half at most.
+      ...(ending === "held" ? ["import os", `for _ in range(900):\n    if os.path.exists(${JSON.stringify(path.join(stubs, "let-go"))}): break\n    time.sleep(0.1)`] : []),
       "usage = {'input_tokens': 1, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0, 'output_tokens': 1}",
       "print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False, 'session_id': session, 'usage': usage}), flush=True)",
     ].join("\n"));
@@ -195,19 +198,30 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
       grants: swTurnGrants, manager: new ChatManager(h.deps), options: { env: process.env, cli: { file: interpreter, prefix: [client] } },
       // As the server wires it: asked of the core in the grant's working copy.
       modelCapabilities: (grant) => swStepModelCapabilities(grant.worktree),
+      knownModelCapabilities: (grant) => swKnownStepModelCapabilities(grant.worktree),
     });
+    // The outcome line of each step, as the runner program is sent it.
+    const replies: Promise<string>[] = [];
+    const recorded = async (...args: Parameters<typeof app.fetch>) => {
+      const res = await app.fetch(...args);
+      if (res.headers.get("x-sw-turn-id")) replies.push(res.clone().text());
+      return res;
+    };
     let server!: ReturnType<typeof serve>;
-    const port = await new Promise<number>((resolve) => { server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(info.port)); });
+    const port = await new Promise<number>((resolve) => { server = serve({ fetch: recorded, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(info.port)); });
     const setting = process.env.SHIPWRIGHT_SW_TURN_RUNNER;
     process.env.SHIPWRIGHT_SW_TURN_RUNNER = "1";
     swTurnGrants.configure(loopbackUrl("127.0.0.1", port));
     try {
       await flow.wake({ id: "p", path: project }, name);
+      const file = path.join(copy, ".shipwright", "changes", name, "events.jsonl");
+      // Read while the loop writes: a line not yet ended is left out.
+      const events = () => (existsSync(file) ? readFileSync(file, "utf-8").split("\n").slice(0, -1).map((line) => JSON.parse(line) as RealEvent) : []);
+      await during(events);
       const { log } = await ended(1, swRunFolder(dataDir, "p", name));
-      const events = readFileSync(path.join(copy, ".shipwright", "changes", name, "events.jsonl"), "utf-8")
-        .trim().split(/\r?\n/).map((line) => JSON.parse(line) as { effect: string; model?: string });
-      const models = (effect: string) => events.filter((event) => event.effect === effect).map((event) => event.model);
-      return { log, started: models("runner-started"), named: models("runner-outcome-model") };
+      const models = (effect: string) => events().filter((event) => event.effect === effect).map((event) => event.model);
+      const outcomes = (await Promise.all(replies)).map((reply) => JSON.parse(reply.trim().split("\n").at(-1)!) as Record<string, unknown>);
+      return { log, outcomes, started: models("runner-started"), named: models("runner-outcome-model"), atOnce: models("runner-model") };
     } finally {
       if (setting === undefined) delete process.env.SHIPWRIGHT_SW_TURN_RUNNER;
       else process.env.SHIPWRIGHT_SW_TURN_RUNNER = setting;
@@ -223,13 +237,38 @@ describe.skipIf(!CORE)("the chat loop with the real core", () => {
   ].join("\n"), name, model], path.join(project, ".worktrees", name)).trim() === "barred";
 
   // Last: the turn port stays configured for the loops that follow it.
-  it("records the model a hosted step runs, and stops at a second one, which the core records and bars too", async () => {
-    const { log, started, named } = await switched("hosted");
+  it("has the core record a second model while the step still runs, without an outcome", async () => {
+    const letGo = path.join(stubs, "let-go");
+    rmSync(letGo, { force: true });
+    try {
+      const { started } = await switched("held", undefined, "held", async (events) => {
+        const of = (effect: string) => events().filter((event) => event.effect === effect).map((event) => event.model);
+        await expect.poll(() => of("runner-model"), { timeout: 60_000 }).toEqual(["opus"]);
+        expect(of("runner-outcome-model")).toEqual([]);
+        expect(existsSync(path.join(swRunFolder(dataDir, "p", "held"), readdirSync(swRunFolder(dataDir, "p", "held"))[0]!, "exit.json"))).toBe(false);
+        expect([barred("held", "sonnet"), barred("held", "opus"), barred("held", "haiku")]).toEqual([true, true, false]);
+        writeFileSync(letGo, "");
+      });
+      expect(started).toContain("sonnet");
+    } finally {
+      writeFileSync(letGo, "");
+    }
+  }, 180_000);
+
+  it("goes on with a second model, which the core records at once and in the outcome", async () => {
+    const { started, named, atOnce, outcomes } = await switched("hosted");
+    expect(outcomes[0]).toMatchObject({ type: "outcome", ok: true, failure: null, models: ["sonnet", "opus"] });
     expect(started).toContain("sonnet");
-    // Today's core takes `models` of the failed outcome and no `model` line.
+    expect(atOnce).toContain("opus");
+    expect(named.slice(0, 2)).toEqual(["sonnet", "opus"]);
+  }, 180_000);
+
+  it("stops at a second model where the core takes it only in the outcome, which the core records and bars", async () => {
+    const { log, named, atOnce } = await switched("no-model-lines", (copy) => { unlist(copy, "runner-model-lines"); });
+    expect(atOnce).toEqual([]);
     expect(log).toContain("Claude runner turn failed");
     expect(named).toEqual(["sonnet", "opus"]);
-    expect([barred("hosted", "sonnet"), barred("hosted", "opus"), barred("hosted", "haiku")]).toEqual([true, true, false]);
+    expect([barred("no-model-lines", "sonnet"), barred("no-model-lines", "opus"), barred("no-model-lines", "haiku")]).toEqual([true, true, false]);
   }, 180_000);
 
   it("ends a hanging step before the core's deadline, so the core still records its outcome", async () => {
