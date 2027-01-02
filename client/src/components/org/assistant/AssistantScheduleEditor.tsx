@@ -6,19 +6,25 @@ import type { AssistantSchedules, ScheduleCalendar, ScheduleFrequency, WorkCalen
 import { MenuSelect } from "../../common/MenuSelect";
 import { EditDialogFrame, useSaveSettings } from "./AssistantEditDialog";
 
+const weekdayOccurrences=["First","Second","Third","Fourth","Fifth"];
 const weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const frequencies:ScheduleFrequency[]=["daily","weekly","monthly","quarterly"];
 const zone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
 const newCalendar=():ScheduleCalendar=>({frequency:"daily",timezone:zone(),times:["09:00"]});
 function changeFrequency(row:ScheduleCalendar,frequency:ScheduleFrequency):ScheduleCalendar {
-  const {weekdays:_,day:__,month:___,...common}=row;
-  return {...common,frequency,...(frequency==="weekly"?{weekdays:row.weekdays??[1,2,3,4,5]}:frequency==="monthly"?{day:row.day??1}:frequency==="quarterly"?{day:row.day??1,month:row.month??1}:{})};
+  const {weekdays:_,day:__,month:___,weekday:____,occurrence:_____,...common}=row;
+  const monthly = row.weekday !== undefined && row.occurrence !== undefined
+    ? {weekday: row.weekday, occurrence: row.occurrence} : {day: row.day ?? 1};
+  return {...common,frequency,...(frequency==="weekly"?{weekdays:row.weekdays??[1,2,3,4,5]}:frequency==="monthly"?monthly:frequency==="quarterly"?{...monthly,month:row.month??1}:{})};
 }
 function valid(row:ScheduleCalendar):boolean {
   try{new Intl.DateTimeFormat("en",{timeZone:row.timezone});}catch{return false;}
+  const monthlyValid = row.day !== undefined
+    ? Number.isInteger(row.day) && row.day>=1 && row.day<=31 && row.weekday===undefined && row.occurrence===undefined
+    : Number.isInteger(row.weekday) && row.weekday!>=1 && row.weekday!<=7 && Number.isInteger(row.occurrence) && row.occurrence!>=1 && row.occurrence!<=5;
   return row.times.length>0&&row.times.every(time=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))&&new Set(row.times).size===row.times.length&&
     (row.frequency!=="weekly"||!!row.weekdays?.length)&&
-    (row.frequency!=="monthly"&&row.frequency!=="quarterly"||Number.isInteger(row.day)&&row.day!>=1&&row.day!<=31)&&
+    (row.frequency!=="monthly"&&row.frequency!=="quarterly"||monthlyValid)&&
     (row.frequency!=="quarterly"||Number.isInteger(row.month)&&row.month!>=1&&row.month!<=3);
 }
 function CalendarFields({row,label,onChange,remove,children}:{row:ScheduleCalendar;label:string;onChange:(row:ScheduleCalendar)=>void;remove:()=>void;children?:React.ReactNode}) {
@@ -29,7 +35,19 @@ function CalendarFields({row,label,onChange,remove,children}:{row:ScheduleCalend
     <label className="grid gap-1">Repeat<MenuSelect value={row.frequency} aria-label={`${label} repeats`} onChange={frequency=>onChange(changeFrequency(row,frequency as ScheduleFrequency))}>{frequencies.map(item=><option key={item} value={item}>{item[0].toUpperCase()+item.slice(1)}</option>)}</MenuSelect></label>
     <label className="grid gap-1">Time zone<MenuSelect value={row.timezone} aria-label={`${label} time zone`} onChange={timezone=>change({timezone})}>{zones.map(item=><option key={item} value={item}>{item.replaceAll("_"," ")}</option>)}</MenuSelect></label>
     {row.frequency==="weekly"&&<div className="grid gap-1"><span>Days of the week</span><div className="flex flex-wrap gap-2">{weekdays.map((day,index)=><label key={day} className="flex items-center gap-1 min-h-11"><input type="checkbox" checked={row.weekdays?.includes(index+1)??false} onChange={event=>change({weekdays:event.target.checked?[...(row.weekdays??[]),index+1].sort():row.weekdays?.filter(value=>value!==index+1)??[]})}/>{day.slice(0,3)}</label>)}</div></div>}
-    {(row.frequency==="monthly"||row.frequency==="quarterly")&&<label className="grid gap-1">Day of the month<input type="number" min={1} max={31} value={row.day??""} onChange={event=>change({day:event.target.valueAsNumber})}/><small>Shorter months use their last day.</small></label>}
+    {(row.frequency==="monthly"||row.frequency==="quarterly")&&<>
+      <label className="grid gap-1">Repeat on<MenuSelect aria-label={`${label} repeat on`} value={row.weekday===undefined?"date":"weekday"} onChange={kind=>{
+        const {day,weekday,occurrence,...rest}=row;
+        onChange(kind==="weekday"?{...rest,weekday:weekday??1,occurrence:occurrence??1}:{...rest,day:day??1});
+      }}><option value="date">Day of the month</option><option value="weekday">Weekday occurrence</option></MenuSelect></label>
+      {row.weekday===undefined?<label className="grid gap-1">Day of the month<input type="number" min={1} max={31} value={row.day??""} onChange={event=>change({day:event.target.valueAsNumber})}/><small>Shorter months use their last day.</small></label>:<>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="grid gap-1">Occurrence<MenuSelect aria-label={`${label} occurrence`} value={String(row.occurrence??1)} onChange={occurrence=>change({occurrence:Number(occurrence)})}>{weekdayOccurrences.map((name,index)=><option key={name} value={String(index+1)}>{name}</option>)}</MenuSelect></label>
+          <label className="grid gap-1">Weekday<MenuSelect aria-label={`${label} weekday`} value={String(row.weekday)} onChange={weekday=>change({weekday:Number(weekday)})}>{weekdays.map((day,index)=><option key={day} value={String(index+1)}>{day}</option>)}</MenuSelect></label>
+        </div>
+        {row.occurrence===5&&<small>Months without a fifth matching weekday are skipped.</small>}
+      </>}
+    </>}
     {row.frequency==="quarterly"&&<label className="grid gap-1">Month in each quarter<MenuSelect value={String(row.month??1)} onChange={month=>change({month:Number(month)})}>{[1,2,3].map(month=><option key={month} value={String(month)}>{month===1?"First":month===2?"Second":"Third"}</option>)}</MenuSelect></label>}
     <div className="grid gap-2"><span>Times</span>{row.times.map((time,index)=><div className="flex gap-2" key={index}><input aria-label={`${label} time ${index+1}`} type="time" className="min-w-0 flex-1" value={time} onChange={event=>change({times:row.times.map((old,i)=>i===index?event.target.value:old)})}/><button type="button" className="btn-outline" aria-label={`Remove ${label} time ${index+1}`} disabled={row.times.length<=1} onClick={()=>change({times:row.times.filter((_,i)=>i!==index)})}>Remove</button></div>)}<button type="button" className="btn-outline justify-self-start" disabled={row.times.length>=24} onClick={()=>change({times:[...row.times,""]})}>Add time</button></div>
     {children}

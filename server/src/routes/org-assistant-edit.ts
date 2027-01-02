@@ -315,7 +315,16 @@ export function registerAssistantEditRoutes(app: Hono, deps: AssistantEditRouteD
 
     const run = deps.runOperatorCli ?? runLeadwrightOperatorCli;
     const args = ["state", "update", id, "--group", group, "--if-match", String(rev)];
-    const outcome = await run(deps.leadwrightCheckoutRoot, args, { leadsRoot: deps.leadsRoot, input: { change: built.change }, ...(group==="focus" && Object.hasOwn(built.change,"learningFocus")?{requiredLearningFocusVersion:1}:{}), ...(group==="schedules"?{requiredAssistantSchedulesVersion:1}:{}), ...(group==="setup-suggestions"?{requiredCreatorSuggestionsVersion:1}:{}), ...(group === "reporting" || group === "focus" ? { requiredCommandUsage: `state update <id> --group ${group} --if-match <rev> --stdin` } : {}) });
+    const schedules = group === "schedules" ? assistantSchedules(built.change.schedules) : undefined;
+    const requiresWeekday = schedules && [...schedules.observation, ...schedules.work].some(row => row.weekday !== undefined);
+    const outcome = await run(deps.leadwrightCheckoutRoot, args, {
+      leadsRoot: deps.leadsRoot, input: { change: built.change },
+      ...(group === "focus" && Object.hasOwn(built.change,"learningFocus") ? {requiredLearningFocusVersion:1} : {}),
+      ...(group === "schedules" ? {requiredAssistantSchedulesVersion:1} : {}),
+      ...(requiresWeekday ? {requiredAssistantScheduleWeekdayVersion:1} : {}),
+      ...(group === "setup-suggestions" ? {requiredCreatorSuggestionsVersion:1} : {}),
+      ...(group === "reporting" || group === "focus" ? {requiredCommandUsage: `state update <id> --group ${group} --if-match <rev> --stdin`} : {}),
+    });
     if (group === "schedules" && outcome.kind === "transport_failed" && outcome.code === "command_unsupported") return c.json({error:"schedules_update_required"},503);
     if (group === "setup-suggestions" && outcome.kind === "transport_failed" && outcome.code === "command_unsupported") return c.json({error:"suggestions_update_required"},503);
     if (group === "focus" && outcome.kind === "transport_failed" && outcome.code === "command_unsupported") {

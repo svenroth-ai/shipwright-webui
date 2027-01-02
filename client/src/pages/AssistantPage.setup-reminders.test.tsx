@@ -1,0 +1,22 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { setup, view, renderPage, stubFetch, posts } from "./AssistantPage.edit.fixtures";
+
+vi.mock("../lib/orgApi",async importOriginal=>({...await importOriginal<typeof import("../lib/orgApi")>(),fetchOrgChart:vi.fn(),fetchLeadsRoster:vi.fn(),fetchLeadLearnings:vi.fn()}));
+vi.mock("../lib/learningsApi",async importOriginal=>({...await importOriginal<typeof import("../lib/learningsApi")>(),fetchLearningList:vi.fn(),reconcileLearnings:vi.fn().mockResolvedValue({promoted:0,pending:0,tooLong:0})}));
+vi.mock("../lib/assistantApi",async importOriginal=>({...await importOriginal<typeof import("../lib/assistantApi")>(),fetchAssistantPage:vi.fn(),fetchAssistantSkillText:vi.fn(),fetchAssistantControl:vi.fn(),fetchAssistantSkillOverview:vi.fn()}));
+
+describe("assistant setup reminders",()=>{
+  it("links to the real setting and dismisses only the explicitly selected reminder with the current revision",async()=>{
+    const remaining={target:"context" as const,text:"Assign the product context."};
+    setup(view({setupSuggestions:[{target:"schedule",text:"Review the calendar."},remaining]}));
+    const calls=stubFetch({"POST /api/org/leads/planner/settings/setup-suggestions":{status:200,body:{id:"planner",rev:5,changed:true}}});
+    renderPage();
+    const section=await screen.findByRole("region",{name:"Setup reminders"});
+    expect(within(section).getByRole("link",{name:"Schedules"})).toHaveAttribute("href","/org/assistants/planner?tab=settings&setting=schedule");
+    expect(posts(calls)).toEqual([]);
+    fireEvent.click(within(section).getAllByRole("button",{name:"Dismiss reminder"})[0]);
+    await waitFor(()=>expect(posts(calls)).toHaveLength(1));
+    expect(posts(calls)[0].body).toEqual({rev:4,change:{setupSuggestions:[remaining]}});
+  });
+});

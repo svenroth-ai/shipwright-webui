@@ -1,5 +1,5 @@
 export type ScheduleFrequency="daily"|"weekly"|"monthly"|"quarterly";
-export type ScheduleCalendar={timezone:string;times:string[];frequency:ScheduleFrequency;weekdays?:number[];day?:number;month?:number};
+export type ScheduleCalendar={timezone:string;times:string[];frequency:ScheduleFrequency;weekdays?:number[];day?:number;weekday?:number;occurrence?:number;month?:number};
 export type WorkCalendar=ScheduleCalendar & {brief:string;capability?:string};
 export interface AssistantSchedules {observation:ScheduleCalendar[];work:WorkCalendar[]}
 
@@ -14,7 +14,7 @@ function calendar(value:unknown,work:boolean):ScheduleCalendar|WorkCalendar|unde
   if(!record(value)||!timezoneOk(value.timezone)||!Array.isArray(value.times)||value.times.length<1||value.times.length>24||!unique(value.times)||!value.times.every(time=>typeof time==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)))return;
   const frequency=value.frequency;
   if(frequency!=="daily"&&frequency!=="weekly"&&frequency!=="monthly"&&frequency!=="quarterly")return;
-  const keys=["timezone","times","frequency",...(frequency==="weekly"?["weekdays"]:frequency==="monthly"?["day"]:frequency==="quarterly"?["day","month"]:[]),...(work?["brief","capability"]:[])];
+  const keys=["timezone","times","frequency",...(frequency==="weekly"?["weekdays"]:frequency==="monthly"?["day","weekday","occurrence"]:frequency==="quarterly"?["day","weekday","occurrence","month"]:[]),...(work?["brief","capability"]:[])];
   if(Object.keys(value).some(key=>!keys.includes(key)))return;
   const row:ScheduleCalendar={timezone:value.timezone,times:value.times,frequency};
   if(frequency==="weekly"){
@@ -22,7 +22,14 @@ function calendar(value:unknown,work:boolean):ScheduleCalendar|WorkCalendar|unde
     row.weekdays=value.weekdays;
   }
   if(frequency==="monthly"||frequency==="quarterly"){
-    if(!integer(value.day,1,31))return;row.day=value.day;
+    if (value.day !== undefined) {
+      if (!integer(value.day,1,31) || value.weekday !== undefined || value.occurrence !== undefined) return;
+      row.day=value.day;
+    } else {
+      if (!integer(value.weekday,1,7) || !integer(value.occurrence,1,5)) return;
+      row.weekday=value.weekday;
+      row.occurrence=value.occurrence;
+    }
   }
   if(frequency==="quarterly"){
     if(!integer(value.month,1,3))return;row.month=value.month;

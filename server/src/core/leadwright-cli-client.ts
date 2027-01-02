@@ -276,6 +276,7 @@ export interface RunLeadwrightOperatorCliOptions extends RunLeadwrightCliOptions
   requiredSharedSkillsVersion?: number;
   requiredLearningFocusVersion?: number;
   requiredAssistantSchedulesVersion?: number;
+  requiredAssistantScheduleWeekdayVersion?: number;
   requiredOutputVersion?: number;
   requiredWorkPlanVersion?: number;
   requiredAssistantChatVersion?: number;
@@ -332,6 +333,7 @@ export async function runLeadwrightOperatorCli(
     [options.requiredSharedSkillsVersion, contract.reply.sharedSkillsVersion],
     [options.requiredLearningFocusVersion, contract.reply.learningFocusVersion],
     [options.requiredAssistantSchedulesVersion, contract.reply.assistantSchedulesVersion],
+    [options.requiredAssistantScheduleWeekdayVersion, contract.reply.assistantScheduleWeekdayVersion],
     [options.requiredOutputVersion, contract.reply.outputVersion],
     [options.requiredWorkPlanVersion, contract.reply.workPlanVersion],
     [options.requiredAssistantChatVersion, contract.reply.assistantChatVersion],
