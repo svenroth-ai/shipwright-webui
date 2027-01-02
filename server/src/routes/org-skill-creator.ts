@@ -179,11 +179,11 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
             }
             try {
               if(slot.organization){
-                const setup=slot.draftId&&await organizationSetup(slot.draftId);
+                const [setup,catalogue]=await Promise.all([slot.draftId?organizationSetup(slot.draftId):Promise.resolve(null),settingsContext(deps).catch(()=>undefined)]);
                 if(!setup)return new ChatRefusal("invalid_frame","The organization plan could not be verified. Reopen the conversation and try again.");
                 slot.replySetupRevision=setup.setupRevision;
                 rt.tasks.updateTeam(taskId,creatorTeam(setup.setup?.team)??undefined);
-                rt.tasks.updateSettings(taskId,await settingsContext(deps).catch(()=>undefined));
+                rt.tasks.updateSettings(taskId,catalogue);
               }
               if (slot.active.ready) {
                 const request = { action: "invalidate", revision: slot.active.revision, workspaceId: slot.active.workspace.id };

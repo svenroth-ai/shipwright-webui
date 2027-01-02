@@ -41,7 +41,7 @@ export function CreatorAdminCard({action,chatId,draftId,busy}:{action:Organizati
       void cache.invalidateQueries({queryKey:["creator-team-status",draftId]});
     }
   }});
-  if(action.status==="navigation")return <div className="chat-card chat-permission" role="group" aria-label="Skill review"><p>{action.message}</p><button type="button" className="chat-btn chat-btn-primary" disabled={busy} onClick={()=>navigate(action.section?settingsPath(action.assistantId,action.section):skillCreatorEntry(action.assistantId,assistantChatId(),"maintenance"),{state:{from:organizationCreatorEntry(draftId)}})}>{action.section?"Open settings":"Open whole-skill review"}</button></div>;
+  if(action.status==="navigation")return <div className="chat-card chat-permission creator-admin-card" role="group" aria-label="Management workflow"><p>{action.message}</p><button type="button" className="chat-btn chat-btn-primary" disabled={busy} onClick={()=>navigate(action.section?settingsPath(action.assistantId,action.section):skillCreatorEntry(action.assistantId,assistantChatId(),"maintenance"),{state:{from:organizationCreatorEntry(draftId)}})}>{action.section?"Open settings":"Open whole-skill review"}</button></div>;
   if(action.status!=="pending")return <div className="chat-notice" role="status">{action.message}</div>;
   const card=action.card;
   return <div className="chat-card chat-permission creator-admin-card" role="group" aria-label="Organization change approval" data-testid="creator-admin-card">
