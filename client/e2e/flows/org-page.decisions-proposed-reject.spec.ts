@@ -44,8 +44,8 @@ test.describe("Org page - reject a proposal", () => {
   test.afterEach(() => removeLeadsPath(LEADS_ROOT));
 
   // @covers FR-01.71
-  test("rejects once (double click), records the audit entry without the quote, and flags a repeat", async ({ page }) => {    await page.goto("/org?tab=shared&shared=decisions");
-    await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
+  test("rejects once (double click), records the audit entry without the quote, and flags a repeat", async ({ page }) => {    await page.goto("/inbox");
+    await page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/}).click();
     const rowKey = `${TS1}|${LEAD_ID}|0`;
     const row = page.getByTestId(`org-decisions-proposed-entry-${rowKey}`);
     await expect(row).toBeVisible();
@@ -79,8 +79,8 @@ test.describe("Org page - reject a proposal", () => {
     // The lead proposes the same key again later: shown as a repeat.
     writeFileSync(PROPOSED_PATH, entry(TS2, "a1b2c3d4e5f60718293a4b5c6d7e8f90"), "utf8");
     await page.reload(); // a fresh visit reads the new file
-    await page.goto("/org?tab=shared&shared=decisions");
-    await page.getByTestId("org-shared-doc-view-decisions-proposed.md").click();
+    await page.goto("/inbox");
+    await page.getByTestId("inbox-pending-learnings").getByRole("button", {name:/^Review (proposals|learnings|plugin requests)$/}).click();
     await expect(page.getByTestId(`org-decisions-proposed-repeat-${TS2}|${LEAD_ID}|0`)).toBeVisible();
   });
 });

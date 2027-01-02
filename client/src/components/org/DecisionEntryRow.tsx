@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { assistantChatKey, listAssistantChats } from "../../lib/assistantChatApi";
 import { parseLearningLabel } from "../../lib/orgLearningLabel";
 import { normalizeLine } from "../../lib/orgProposedGrammar";
-import { ChevronDown, Folder, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Folder, AlertCircle, CheckCircle2 } from "lucide-react";
 
 import type { ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import { buildEntryView } from "../../lib/orgProposedView";
@@ -81,15 +81,16 @@ export function DecisionEntryRow({
   const typed = draft?.text ?? original ?? "";
   const dirty = !!draft && draft.text !== (draft.saved ?? original);
   const saved = hasLine && !locked ? draft?.saved : undefined;
+  const learningReview=(profileReview||compactLearning)&&isLearningEntry(entry.block);
   const recordText = review ? (pending ? "Recording review request…" : "Record review request")
-    : (pending ? "Approving…" : saved !== undefined ? profileReview && isLearningEntry(entry.block) ? "Confirm edited learning" : "Approve edited text" : profileReview && isLearningEntry(entry.block) ? "Confirm learning" : "Approve");
+    : (pending ? (learningReview?"Accepting…":"Approving…") : saved !== undefined ? learningReview ? "Accept edited" : "Approve edited text" : learningReview ? "Accept" : "Approve");
   const readyNote = !review && noteOpen && note.trim() !== "" ? note : undefined;
   const labelId = `org-proposed-label-${rowKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
   const learning = isLearningEntry(entry.block);
   const [confirmingReject, setConfirmingReject] = useState(false);
   const rejectingLearning = learning && confirmingReject;
   const Note = learning ? "textarea" : "input";
-  const selectedLabel = profileReview && learning && original ? parseLearningLabel(normalizeLine(saved ?? original)) : null;
+  const selectedLabel = (profileReview || compactLearning) && learning && original ? parseLearningLabel(normalizeLine(saved ?? original)) : null;
   const destination = selectedLabel?.ok ? selectedLabel.label : undefined;
   const contexts = useQuery({
     queryKey: [...assistantChatKey, "learning-contexts", entry.leadId],
@@ -117,8 +118,8 @@ export function DecisionEntryRow({
     setDraft(draft?.saved === undefined ? undefined : { digest, text: draft.saved, saved: draft.saved });
     closeEditor();
   }
-  const destinationChoice = profileReview && destination && !rejectingLearning && !showEditor && !settled ? <button type="button" className="profile-learning-destination studio-destination" disabled={pending || locked} onClick={()=>setEditing(true)}>
-    <Folder size={16} aria-hidden="true"/><span><small>Apply learning to</small><strong>{destinationName}</strong></span><ChevronDown size={16} aria-hidden="true"/>
+  const destinationChoice = (profileReview || compactLearning) && destination && !rejectingLearning && !showEditor && !settled ? <button type="button" className="profile-learning-destination studio-destination" aria-label={`Change learning destination: ${destinationName}`} disabled={pending || locked} onClick={()=>setEditing(true)}>
+    <Folder size={16} aria-hidden="true"/><span><small>Destination</small><strong>{destinationName}</strong></span><span className="text-sm font-semibold">Change</span>
   </button> : undefined;
   const noteButton = !rejectingLearning && !settled && !review ? <button
     type="button"
@@ -126,7 +127,7 @@ export function DecisionEntryRow({
     disabled={pending || locked}
     aria-expanded={noteOpen}
     onClick={() => setNoteOpen(on => !on)}
-    className={profileReview ? "studio-note-action" : "btn-outline btn-row-level"}
+    className={profileReview || compactLearning ? "studio-note-action" : "btn-outline btn-row-level"}
   >{noteOpen ? "Hide note" : "Add note"}</button> : undefined;
   const detail = <DecisionEntryDetail
     rowKey={rowKey}
@@ -135,7 +136,7 @@ export function DecisionEntryRow({
     compactLearning={compactLearning}
     profileReview={profileReview}
     destinationSlot={destinationChoice}
-    secondaryAction={profileReview ? noteButton : undefined}
+    secondaryAction={profileReview || compactLearning ? noteButton : undefined}
     showOriginal={!settled && !pending && !locked}
     lineSlot={showEditor ? <DecisionLineEditor rowKey={rowKey} leadId={entry.leadId} value={typed} original={original ?? ""} disabled={pending} learning={learning} compactLearning={compactLearning} profileReview={profileReview}
       onChange={(text) => setDraft(text === original && draft?.saved === undefined
@@ -143,7 +144,7 @@ export function DecisionEntryRow({
       onSave={() => save(false)} onApprove={() => save(true)} onCancel={cancel} />
       : saved !== undefined ? <div className="grid gap-1" data-testid={`org-decisions-proposed-saved-${rowKey}`}>
         <p role="status" className="org-meta">Saved draft · awaiting approval</p>
-        {learning ? <LearningLabelView ruleFirst compactMeta={compactLearning} hideMeta={profileReview} line={saved} testId={`org-decisions-proposed-learning-${rowKey}`} />
+        {learning ? <LearningLabelView ruleFirst compactMeta={compactLearning} hideMeta={profileReview || compactLearning} line={saved} testId={`org-decisions-proposed-learning-${rowKey}`} />
           : <p className="decision-proposal-text whitespace-pre-wrap [overflow-wrap:anywhere]">{saved}</p>}
         <details><summary className="btn-outline btn-row-level cursor-pointer">Original proposal</summary>
           <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{original}</p></details>
@@ -160,7 +161,7 @@ export function DecisionEntryRow({
       aria-label={`Proposal from ${entry.leadId} at ${entry.timestamp}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span id={labelId} className={profileReview ? "sr-only" : "org-meta mr-auto [overflow-wrap:anywhere]"}>
+        <span id={labelId} className={profileReview || compactLearning ? "sr-only" : "org-meta mr-auto [overflow-wrap:anywhere]"}>
           <span className="sr-only">Proposal from </span>
           {entry.leadId}<span className="sr-only"> at {entry.timestamp}</span>
         </span>
@@ -174,7 +175,7 @@ export function DecisionEntryRow({
         )}
       </div>
       {detail}
-      {!settled && <div className={`mt-3 flex flex-wrap items-start gap-2 ${profileReview ? "studio-learning-actions" : ""} ${hasLine && !showEditor ? "max-[479px]:grid max-[479px]:grid-cols-2 max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!" : ""}`}>
+      {!settled && <div className={`mt-3 flex flex-wrap items-start gap-2 ${profileReview ? "studio-learning-actions" : ""} ${hasLine && !showEditor ? `max-[479px]:grid ${compactLearning?"max-[479px]:grid-cols-3":"max-[479px]:grid-cols-2"} max-[479px]:[&>button]:min-w-0! max-[479px]:[&>button]:whitespace-normal!` : ""}`}>
         {!rejectingLearning && !showEditor && (
           <button
             type="button"
@@ -200,8 +201,8 @@ export function DecisionEntryRow({
             {dirty ? "Resume editing" : "Edit"}
           </button>
         )}
-        {!showEditor && <DecisionRejectControl confirming={confirmingReject} setConfirming={setConfirmingReject} learning={learning} rowKey={rowKey} pending={pending} locked={locked || (hasLine && dirty)} onReject={onReject} sharedButtons />}
-        {!profileReview && noteButton}
+        {!showEditor && <DecisionRejectControl confirming={confirmingReject} setConfirming={setConfirmingReject} learning={learning} dismiss={learningReview} rowKey={rowKey} pending={pending} locked={locked || (hasLine && dirty)} onReject={onReject} sharedButtons />}
+        {!profileReview && !compactLearning && noteButton}
       </div>}
       {dirty && !showEditor && !locked && !settled && <p role="status" className="org-meta mt-2">You have unsaved edits. Resume editing to save or cancel them.</p>}
       {!rejectingLearning && noteOpen && !settled && !review && (

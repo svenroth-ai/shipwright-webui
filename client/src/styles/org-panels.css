@@ -155,3 +155,19 @@ html[data-width] .decision-review-surface .btn-outline { font-weight: 500; }
 html:not([data-width="compact"]) .on-photo :is(.org-page, .assistant-page) .org-ground { background-color: rgb(0 0 0 / .25); }
 html[data-width="compact"] .on-photo :is(.org-page, .assistant-page) .org-ground { background: linear-gradient(rgb(0 0 0 / .48), rgb(0 0 0 / .48)), url('/backdrops/deck-golden.jpg') center / cover fixed; }
 :is(.org-page, .assistant-page) .org-stack .org-section-tabs { width: min(100%, 640px); align-self: flex-start; }
+
+.decision-review-index summary { list-style: none; }
+.decision-review-index summary::-webkit-details-marker { display: none; }
+.decision-review-index details[open] > summary > svg { transform: rotate(90deg); }
+.decision-review-surface .studio-destination,
+.decision-review-surface .studio-destination strong,
+.decision-review-surface .learning-review-pagination { color: var(--color-text); }
+.decision-review-surface .studio-destination small { color: var(--color-muted); }
+.decision-review-surface .learning-review-pagination button:hover:not(:disabled) { background: var(--color-muted-bg); }
+.decision-review-surface .studio-note-action { color: var(--link); }
+
+.decision-learning-title { font-size:1.25rem; line-height:1.35; font-weight:650; margin:0; overflow-wrap:anywhere; }
+.decision-learning-rule { font-size:1rem; line-height:1.5; margin:0; font-weight:400; }
+.decision-review-jump summary { list-style:none; }
+.decision-review-jump summary::-webkit-details-marker { display:none; }
+.decision-review-jump[open] > summary > svg { transform:rotate(90deg); }

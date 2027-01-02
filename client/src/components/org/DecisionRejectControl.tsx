@@ -16,6 +16,7 @@ export function DecisionRejectControl({
   onReject,
   sharedButtons = false,
   learning = false,
+  dismiss=false,
   confirming,
   setConfirming,
 }: {
@@ -27,6 +28,7 @@ export function DecisionRejectControl({
   onReject: (reason: string) => void;
   sharedButtons?: boolean;
   learning?: boolean;
+  dismiss?:boolean;
   confirming: boolean;
   setConfirming: (value: boolean) => void;
 }) {
@@ -45,7 +47,7 @@ export function DecisionRejectControl({
         onClick={() => setConfirming(true)}
         className={buttonClass}
       >
-        Reject
+        {dismiss?"Dismiss":"Reject"}
       </button>
     );
   }
@@ -56,9 +58,9 @@ export function DecisionRejectControl({
       className="col-span-full flex w-full flex-col gap-1.5"
       data-testid={`org-decisions-proposed-reject-confirm-${rowKey}`}
     >
-      {learning && <strong>Reject this learning?</strong>}
+      {learning && <strong>{dismiss?"Dismiss this learning?":"Reject this learning?"}</strong>}
       <label className="text-[12px]" style={{ color: "var(--color-muted, #6b7280)" }}>
-        Reason for rejection (optional)
+        {dismiss?"Reason for dismissal (optional)":"Reason for rejection (optional)"}
         <span className="mt-1 block font-normal">Assistants can read the reason. Use your own words.</span>
         <Reason
           autoFocus={learning}
@@ -70,6 +72,9 @@ export function DecisionRejectControl({
           className={learning ? "org-control learning-note mt-1" : sharedButtons ? "org-control mt-1" : "mt-0.5 block w-full rounded-[6px] border border-[var(--color-border,#e0dbd4)] px-2 py-1 text-[12px]"}
         />
       </label>
+      {learning&&<div className="flex flex-wrap gap-2" aria-label="Suggested feedback reasons">
+        {["Already known", "Outside this assistant’s learning focus", "Only applies to this specific situation"].map(suggestion=><button key={suggestion} type="button" className="btn-outline btn-row-level" disabled={pending||locked} onClick={()=>setReason(suggestion)}>{suggestion}</button>)}
+      </div>}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -78,7 +83,7 @@ export function DecisionRejectControl({
           onClick={() => onReject(reason)}
           className={learning ? buttonClass + " btn-outline--danger" : buttonClass}
         >
-          {pending ? "Rejecting…" : learning ? "Reject learning" : "Confirm reject"}
+          {pending ? (dismiss?"Dismissing…":"Rejecting…") : dismiss?"Dismiss learning":learning ? "Reject learning" : "Confirm reject"}
         </button>
         <button type="button" disabled={pending} onClick={() => {
           if (learning) setReason("");
