@@ -22,7 +22,7 @@ function Changes({presentation,before,after}:{presentation?:OrganizationPresenta
   }
   if(presentation?.kind==="document")return <div className="creator-admin-diff"><strong>Text to add</strong><p className="whitespace-pre-wrap">{presentation.addition}</p><details><summary>Before and after</summary><p className="whitespace-pre-wrap">{before||"Empty"}</p><hr/><p className="whitespace-pre-wrap">{after}</p></details></div>;
   if(presentation?.kind==="stage")return <p className="capitalize">{presentation.before} → {presentation.after}</p>;
-  return <dl><dt>Before</dt><dd><pre>{before||"Empty"}</pre></dd><dt>After</dt><dd><pre>{after||"Empty"}</pre></dd></dl>;
+  return <div className="creator-admin-diff"><strong>Before</strong><p className="whitespace-pre-wrap">{before||"Empty"}</p><hr/><strong>After</strong><p className="whitespace-pre-wrap">{after||"Empty"}</p></div>;
 }
 function settingsPath(id:string,section:string):string{
   const base="/org/assistants/"+encodeURIComponent(id);

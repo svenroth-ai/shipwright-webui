@@ -1,3 +1,4 @@
+import type { settingsContext } from "../core/creator-settings.js";
 import { organizationCreatorInput } from "./organization-creator-input.js";
 import type { TeamPlan } from "../core/creator-team-contract.js";
 import { sharedRelative } from "../core/leadwright-home-paths.js";
@@ -44,6 +45,7 @@ export const creatorTaskId = (workspace: CreatorWorkspace) => "creator-" + works
 export class CreatorWorkspaceTasks {
   private readonly current = new Map<string, CreatorWorkspace>();
   private readonly organization = new Map<string,TeamPlan|undefined>();
+  private readonly settings = new Map<string,Awaited<ReturnType<typeof settingsContext>>>();
 
   constructor(private readonly leadsRoot: string) {}
 
@@ -72,10 +74,15 @@ export class CreatorWorkspaceTasks {
 
   updateTeam(id:string,team:TeamPlan|undefined):void { if(this.isOrganization(id))this.organization.set(id.slice(8),team); }
 
-  organizationInput(id:string,text:string):string|undefined { return this.isOrganization(id)?organizationCreatorInput(this.leadsRoot,this.organization.get(id.slice(8)),text):undefined; }
+  updateSettings(id:string,settings:Awaited<ReturnType<typeof settingsContext>>|undefined):void {
+    if(!this.isOrganization(id))return;
+    const key=id.slice(8);
+    if(settings)this.settings.set(key,settings);else this.settings.delete(key);
+  }
+  organizationInput(id:string,text:string):string|undefined { return this.isOrganization(id)?organizationCreatorInput(this.leadsRoot,this.organization.get(id.slice(8)),text,this.settings.get(id.slice(8))):undefined; }
 
   forget(id: string): void {
-    if (id.startsWith("creator-")) { this.current.delete(id.slice(8)); this.organization.delete(id.slice(8)); }
+    if (id.startsWith("creator-")) { this.current.delete(id.slice(8)); this.organization.delete(id.slice(8)); this.settings.delete(id.slice(8)); }
   }
 }
 

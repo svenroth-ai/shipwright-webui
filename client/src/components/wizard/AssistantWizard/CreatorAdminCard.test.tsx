@@ -7,7 +7,7 @@ import { decideCreatorAction,type OrganizationAction } from "../../../lib/skillC
 vi.mock("../../../lib/skillCreatorApi",async original=>({...await original<Record<string,unknown>>(),decideCreatorAction:vi.fn()}));
 afterEach(()=>vi.resetAllMocks());
 const action:OrganizationAction={status:"pending",card:{id:"card-1",target:"Marketing Lead",action:"Change communication permissions",before:"raw",after:"raw",consequence:"One-way communication",presentation:{kind:"communication",before:{enabled:true,recipients:["video"]},after:{enabled:true,recipients:["video","content"]},names:{video:"Creator (video)",content:"Creator (content)"}}}};
-function open(value=action){
+function open(value:OrganizationAction=action){
   const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
   render(<QueryClientProvider client={client}><MemoryRouter><CreatorAdminCard action={value} chatId="chat" draftId="draft" busy={false}/></MemoryRouter></QueryClientProvider>);
   return client;
@@ -30,4 +30,13 @@ it("declines with an explicit card and never invalidates unrelated state on refu
   fireEvent.click(screen.getByRole("button",{name:"Decline"}));
   await waitFor(()=>expect(decideCreatorAction).toHaveBeenCalledWith("chat","card-1","decline"));
   expect(invalidate).not.toHaveBeenCalled();
+});
+
+it("renders complete readable before and after values for additional settings",()=>{
+  const target="C:/Synthetic project/Long input folder requiring an explicit grant";
+  open({status:"pending",card:{id:"roots",target:"Marketing Lead",action:"Add file access",before:"Reads: own folder",after:`Reads: own folder\nAdded: ${target}`,consequence:"The assistant can read this folder."}});
+  expect(screen.getByText("Before")).toBeVisible();
+  expect(screen.getByText("After")).toBeVisible();
+  expect(screen.getByText(/Long input folder requiring an explicit grant/)).toHaveClass("whitespace-pre-wrap");
+  expect(screen.getByRole("button",{name:"Approve"})).toBeEnabled();
 });

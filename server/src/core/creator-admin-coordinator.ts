@@ -1,3 +1,4 @@
+import { prepareSettings } from "./creator-settings.js";
 import { randomBytes } from "node:crypto";
 import { readLeadwrightState } from "./leadwright-state-reader.js";
 import { assistantSchedules, type AssistantSchedules } from "./assistant-schedules.js";
@@ -32,9 +33,9 @@ const communication=(value:unknown):{enabled:boolean;recipients:string[]}|null=>
   return typeof row.enabled==="boolean"&&Array.isArray(row.recipients)&&row.recipients.every(item=>typeof item==="string")?{enabled:row.enabled,recipients:row.recipients}:null;
 };
 export class CreatorAdminCoordinator {
-  private readonly entries=new Map<string,{turnId:string;expires:number;status:AdminStatus;prepared?:Prepared;proposal:AdminSuggestion}>();
+  private readonly entries=new Map<string,{turnId:string;expires:number;status:AdminStatus;prepared?:Prepared;proposal:AdminSuggestion;operatorText:string}>();
   constructor(private readonly deps:SkillWriteRouteDeps,private readonly now=Date.now){}
-  private async prepare(proposal:AdminSuggestion):Promise<Prepared|AdminStatus>{
+  private async prepare(proposal:AdminSuggestion,operatorText:string):Promise<Prepared|AdminStatus>{
     const root=this.deps.leadsRoot;
     if(proposal.kind==="sharedDocument"){
       const document:OrgDocument=proposal.document;
@@ -59,6 +60,7 @@ export class CreatorAdminCoordinator {
     if(!target||target.status==="archived")return {status:"unavailable",message:"This assistant is no longer available. Clarify the target."};
     if(proposal.kind==="skillReview")return target.skill&&target.skill!=="leadwright-observer"?{status:"navigation",assistantId:proposal.assistantId,message:`Open the whole-skill review for ${target.name}. Its active skill remains unchanged.`}:{status:"unavailable",message:"This assistant has no specialized skill available to review."};
     if(proposal.kind==="openSettings")return {status:"navigation",assistantId:proposal.assistantId,section:proposal.section,message:`Open ${proposal.section} settings for ${target.name}.`};
+    if(proposal.kind==="setting")return prepareSettings(this.deps,proposal,operatorText);
     const run=this.deps.runOperatorCli??runLeadwrightOperatorCli;
     const group=proposal.kind;
     let before:unknown,after:unknown,consequence:string,related="";
@@ -109,7 +111,7 @@ export class CreatorAdminCoordinator {
       return !!fresh&&same(group==="communication"?communication(fresh.communication):group==="stage"?fresh.stage:assistantSchedules(fresh.schedules),after);
     }};
   }
-  async preview(browser:string,workspace:string,turnId:string,proposal:AdminSuggestion,createdAt=this.now()):Promise<AdminStatus>{
+  async preview(browser:string,workspace:string,turnId:string,proposal:AdminSuggestion,createdAt=this.now(),operatorText=""):Promise<AdminStatus>{
     const key=browser+":"+workspace;
     for(const [entryKey,entry] of this.entries)if(entry.expires<=this.now()&&entry.status.status!=="applying")this.entries.delete(entryKey);
     if(createdAt+duration<=this.now())return {status:"stale",message:"This approval expired. Ask again for a new preview."};
@@ -120,9 +122,9 @@ export class CreatorAdminCoordinator {
     }
     // Keep bounded state; never evict a current pending action to silently reissue it.
     if(!current&&this.entries.size>=128)return {status:"unavailable",message:"Too many open approval requests. Ask again later."};
-    const entry={turnId,expires:createdAt+duration,status:{status:"unavailable",message:"Checking the current settings…"} as AdminStatus,proposal,prepared:undefined as Prepared|undefined};
+    const entry={turnId,expires:createdAt+duration,status:{status:"unavailable",message:"Checking the current settings…"} as AdminStatus,proposal,operatorText,prepared:undefined as Prepared|undefined};
     this.entries.set(key,entry);
-    let prepared:Prepared|AdminStatus;try{prepared=await this.prepare(proposal);}catch{prepared={status:"unavailable",message:"The current setting could not be verified. Open its settings or ask again."};}
+    let prepared:Prepared|AdminStatus;try{prepared=await this.prepare(proposal,operatorText);}catch{prepared={status:"unavailable",message:"The current setting could not be verified. Open its settings or ask again."};}
     if(this.entries.get(key)!==entry)return {status:"stale",message:"A newer request replaced this suggestion."};
     if("revision" in prepared){const {target,action,before,after,consequence,presentation}=prepared;entry.prepared=prepared;entry.status={status:"pending",card:{id:id(),target,action,before,after,consequence,presentation}};}
     else entry.status=prepared;
@@ -140,7 +142,7 @@ export class CreatorAdminCoordinator {
     if(!approve){entry.status={status:"declined",message:"Change declined. Nothing was changed."};return entry.status;}
     if(entry.proposal.kind==="sharedDocument"&&!sharedAuthorized)return entry.status={status:"unavailable",message:"The operator's shared document access could not be verified."};
     try{
-      const current=await this.prepare(entry.proposal);
+      const current=await this.prepare(entry.proposal,entry.operatorText);
       if(!("revision" in current)||!stillCurrent()||this.entries.get(key)!==entry||current.revision!==frozen.revision||current.before!==frozen.before||current.after!==frozen.after||current.target!==frozen.target)return entry.status={status:"stale",message:"The setting or conversation changed. Ask for a new preview before approving."};
       entry.status=await frozen.apply()?{status:"applied",message:"Change saved and verified."}:{status:"unavailable",message:"The change could not be verified. Check the current setting before attempting another change."};
       return entry.status;
