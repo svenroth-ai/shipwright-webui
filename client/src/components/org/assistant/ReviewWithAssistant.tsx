@@ -7,7 +7,7 @@ import { sha256Hex } from "../../../lib/orgBlockDigest";
 import type { AssistantPageView } from "../../../lib/assistantApi";
 import type { ProposedDecisionEntry } from "../../../lib/orgDecisionsApi";
 import { fetchPendingLearnings } from "../../../lib/pendingLearningsApi";
-import { parseReviewSummary, reviewEditedLine, reviewItems, reviewPrompt, REVIEW_PROMPT_LIMIT, type Recommendation, type ReviewItem } from "../../../lib/learningReview";
+import { parseReviewSummary, reviewEditedLine, reviewItems, reviewPrompt, reviewTopic, REVIEW_PROMPT_LIMIT, type Recommendation, type ReviewItem } from "../../../lib/learningReview";
 import { EditDialogFrame } from "./AssistantEditDialog";
 import { AssistantAdviceChat } from "./AssistantAdviceChat";
 import { ReviewSummary } from "./ReviewSummary";
@@ -25,7 +25,7 @@ function savedReviewDraft(value:unknown,references:Reference[]):ReviewDraft|unde
     if(!row||typeof row!=="object"||!ids.delete(row.id)||!["accept","edit","dismiss","defer"].includes(row.action)||typeof row.reason!=="string"||row.reason.length>320||row.action==="edit"&&(typeof row.wording!=="string"||row.wording.length>600)||row.action!=="edit"&&row.wording!==undefined)return;
   }
   if(new Set(draft.chosen).size!==draft.chosen.length||!draft.chosen.every(id=>draft.recommendations!.some(row=>row.id===id&&row.action!=="defer")))return;
-  return {replyDigest:draft.replyDigest,recommendations:draft.recommendations,chosen:draft.chosen,open:draft.open};
+  return {replyDigest:draft.replyDigest,recommendations:draft.recommendations.map(row=>{const {topic,...rest}=row;const checked=reviewTopic(topic);return checked?{...rest,topic:checked}:rest;}),chosen:draft.chosen,open:draft.open};
 }
 const storageKey=(id:string)=>`assistant-learning-review:${id}`;
 function storedReview(id:string):Session|undefined{

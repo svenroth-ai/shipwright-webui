@@ -15,6 +15,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
 
 import { FolderTree } from "./FolderTree";
+import { UNASSIGNED_PROJECT_ID } from "../../lib/projectIds";
 
 type TreeEntry = { name: string; kind: "file" | "dir"; ignored: boolean };
 
@@ -260,5 +261,39 @@ describe("FolderTree — A18 left card (glass Files card + greyed head)", () => 
     expect(onSelect).toHaveBeenCalledWith("src/index.ts");
     fireEvent.keyDown(file, { key: "F10", shiftKey: true });
     await screen.findByRole("menu");
+  });
+});
+
+describe("FolderTree — unassigned task vs. missing project", () => {
+  // @covers FR-01.02
+  it("shows a neutral empty state without accessing a synthetic project or its files", async () => {
+    const fetchMock = mockTreeFetch(BASE);
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const { rerender } = render(
+      <FolderTree projectId={UNASSIGNED_PROJECT_ID} selectedPath={null} onSelect={() => {}} headBand />,
+    );
+    expect(screen.getByTestId("folder-tree-unassigned")).toHaveTextContent("This task has no assigned project.");
+    expect(screen.queryByTestId("folder-tree-refresh")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    rerender(<FolderTree projectId="proj-a" selectedPath={null} onSelect={() => {}} />);
+    await waitFor(() => expect(screen.getByTestId("folder-tree-row-src")).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    rerender(<FolderTree projectId={UNASSIGNED_PROJECT_ID} selectedPath={null} onSelect={() => {}} />);
+    expect(screen.getByTestId("folder-tree-unassigned")).toBeTruthy();
+    expect(screen.queryByTestId("folder-tree-row-src")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  // @covers FR-01.02
+  it("keeps a real missing project visible as a retryable error", async () => {
+    const fetchMock = mockTreeFetch(BASE, { path: "", status: 404, body: { error: "project_not_found" } });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    render(<FolderTree projectId="deleted-project" selectedPath={null} onSelect={() => {}} />);
+    expect(await screen.findByTestId("folder-tree-error")).toHaveTextContent("This project could not be found. Refresh to try again.");
+    expect(screen.queryByTestId("folder-tree-unassigned")).toBeNull();
+    fireEvent.click(screen.getByTestId("folder-tree-refresh"));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 });

@@ -29,14 +29,14 @@ function directionText(message: AssistantMessageView, id: string): string {
   return message.fromId === id ? `to ${message.toName}` : `from ${message.fromName}`;
 }
 
-function MessageRow({ message, id }: { message: AssistantMessageView; id: string }) {
+function MessageRow({ message, id, history }: { message: AssistantMessageView; id: string; history: boolean }) {
   return (
     <div className="org-row ax-message" data-testid={`assistant-message-${message.id}`} data-state={message.state} data-direction={message.fromId === id ? "sent" : "received"}>
       <span className="ax-state is-idle">{STATE_WORDS[message.state]}</span>
       <span className="org-row-main font-medium">
         Message {directionText(message, id)}
         {message.about !== null && <span className="org-muted font-normal"> about {message.about}</span>}
-        <span className="org-meta block whitespace-pre-wrap font-normal line-clamp-3">{message.text}</span>
+        <span className={history ? "org-meta block break-words whitespace-pre-wrap font-normal" : "org-meta block whitespace-pre-wrap font-normal line-clamp-3"}>{message.text}</span>
       </span>
       <span className="org-meta" title={message.at}>
         {formatRelativeTime(message.at)}
@@ -45,7 +45,7 @@ function MessageRow({ message, id }: { message: AssistantMessageView; id: string
   );
 }
 
-export function AssistantMessages({ id }: { id: string }) {
+export function AssistantMessages({ id, history = false }: { id: string; history?: boolean }) {
   const messages = useQuery({
     queryKey: itemKeys.messages(id),
     queryFn: () => fetchAssistantMessages(id),
@@ -55,20 +55,20 @@ export function AssistantMessages({ id }: { id: string }) {
     refetchInterval: 60_000,
     refetchOnWindowFocus: false,
   });
-  if (messages.isPending) return null;
+  if (messages.isPending) return history ? <p role="status" className="org-muted">Loading messages…</p> : null;
   if (messages.isError) {
     return (
       <div className="org-row org-muted" role="status" data-testid="assistant-messages-error">
-        The messages between assistants could not be read right now.
+        The messages between assistants could not be read right now. {history && <button type="button" className="btn-outline" onClick={() => void messages.refetch()}>Try again</button>}
       </div>
     );
   }
   const { messages: list, total } = messages.data;
-  if (list.length === 0) return null;
+  if (list.length === 0) return history ? <p className="org-muted">No assistant messages yet.</p> : null;
   return (
     <div className="org-rows" data-testid="assistant-messages">
       {list.map((message) => (
-        <MessageRow key={message.id} message={message} id={id} />
+        <MessageRow key={message.id} message={message} id={id} history={history} />
       ))}
       {total > list.length && (
         <div className="org-row org-meta" data-testid="assistant-messages-more">

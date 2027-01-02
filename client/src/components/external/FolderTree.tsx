@@ -16,6 +16,7 @@ import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 
 import { ApiError, fetchProjectTree, type TreeEntry } from "../../lib/externalApi";
 import { useHideIgnored } from "../../hooks/useHideIgnored";
+import { UNASSIGNED_PROJECT_ID } from "../../lib/projectIds";
 import { FolderTreeMenu, type TreeMenuTarget } from "./FolderTreeMenu";
 import { FolderTreeRow, focusRow, type TreeRow } from "./FolderTreeRow";
 import { useCopyToast } from "./useCopyToast";
@@ -49,7 +50,23 @@ function joinPath(parent: string, name: string): string {
   return parent ? `${parent}/${name}` : name;
 }
 
-export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = null, headBand = false, label = null }: Props) {
+export function FolderTree(props: Props) {
+  if (props.projectId === UNASSIGNED_PROJECT_ID) {
+    return (
+      <div className="ft-flat flex h-full min-h-0 flex-col" data-testid="folder-tree">
+        <div className={props.headBand ? "ft-head" : "ft-flat-bar"} data-testid="folder-tree-header">
+          <span className="ft-title flex-1">Files</span>
+        </div>
+        <p className="px-4 py-3 text-[12px] text-[var(--color-muted,#6b7280)]" data-testid="folder-tree-unassigned">
+          This task has no assigned project. Open task outputs from Info.
+        </p>
+      </div>
+    );
+  }
+  return <ProjectFolderTree {...props} />;
+}
+
+function ProjectFolderTree({ projectId, selectedPath, onSelect, projectRoot = null, headBand = false, label = null }: Props) {
   const [cache, setCache] = useState<DirCache>({});
   const [hideIgnored, setHideIgnored, explicitShow] = useHideIgnored(projectId);
   const treeRef = useRef<HTMLDivElement | null>(null);
@@ -257,7 +274,7 @@ export function FolderTree({ projectId, selectedPath, onSelect, projectRoot = nu
             data-testid="folder-tree-error"
           >
             <AlertCircle size={12} className="mr-1 inline" />
-            {rootState.error}
+            {rootState.error === "project_not_found" ? "This project could not be found. Refresh to try again." : rootState.error}
           </div>
         )}
         {visibleRows.map((row) => (

@@ -43,7 +43,7 @@ import { AssistantObservationScope } from "../components/org/AssistantObservatio
 import { AssistantSettings } from "../components/org/assistant/AssistantSettings";
 import { AssistantDoingNow, AssistantWaiting } from "../components/org/assistant/AssistantSections";
 import { AssistantLearned, AssistantLearningArchive } from "../components/org/assistant/AssistantLearned";
-import { AssistantFinished } from "../components/org/assistant/AssistantFinished";
+import { AssistantActivityHistory } from "../components/org/assistant/AssistantActivityHistory";
 import { AssistantAvatar, ProfileRowContent, Sheet } from "../components/org/assistant/assistantBits";
 import { OrgDecisionsProposedModal } from "../components/org/OrgDecisionsProposedModal";
 import { pluginReviewOf } from "../lib/orgPluginReview";
@@ -93,7 +93,6 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
   const [params, setParams] = useSearchParams();
   const {state}=useLocation();
   const confirmedDetail=useRef<HTMLDetailsElement>(null);
-  const focusAfterTab=useRef(false);
 
   const tab = assistantTab(params);
   function setTab(next: "overview" | "process" | "learning" | "settings") {
@@ -101,9 +100,16 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
     updated.delete("observation");
     updated.delete("skill");
     updated.delete("review");
+    updated.delete("activity");
     if (next !== "settings") updated.delete("setting");
     if (next === "overview") updated.delete("tab");
     else updated.set("tab", next);
+    setParams(updated, { replace: true, state });
+  }
+  function setActivity(open: boolean) {
+    const updated = new URLSearchParams(params);
+    if (open) updated.set("activity", "history");
+    else updated.delete("activity");
     setParams(updated, { replace: true, state });
   }
   function openLearning(kind: "confirmed" | "learning" | "plugin") {
@@ -118,12 +124,6 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
       confirmedDetail.current.open=true;
       confirmedDetail.current.scrollIntoView?.({block:"nearest"});
       confirmedDetail.current.querySelector("summary")?.focus();
-    }
-    if(tab==="overview" && focusAfterTab.current) {
-      focusAfterTab.current=false;
-      const section=document.getElementById("assistant-doing-now-section");
-      section?.scrollIntoView?.({block:"start"});
-      section?.focus({preventScroll:true});
     }
   },[tab,params]);
   useEffect(()=>{
@@ -141,7 +141,7 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
     </> : tasks.isPending || assignments.isPending || proposals.isPending || learnings.isPending || waiting.isPending ? <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant overview</p><h2>Loading current activity…</h2></div>
     </> : view.status === "active" && !!view.setupSuggestions?.length ? <>
-      <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Setup guidance</p><h2>Review saved setup guidance</h2><p>Check your current settings against the suggestions you kept.</p></div>
+      <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Setup guidance</p><h2>Saved setup guidance available</h2><p>Review optional notes and the current configuration.</p></div>
       <button type="button" className="btn-primary studio-primary" onClick={()=>{const guidance=document.getElementById("assistant-setup-guidance");guidance?.scrollIntoView({block:"start"});guidance?.focus({preventScroll:true});}}>View guidance <ArrowRight size={17}/></button>
     </> : <>
       <div className="studio-priority-copy"><p className="studio-eyebrow"><Activity size={18} aria-hidden="true"/>Assistant</p><h2>{view.status === "active" ? "Ready for your next conversation" : "Assistant is inactive"}</h2><p>{view.status === "active" ? "Review its work or open a conversation." : "Review its status before starting a conversation."}</p></div>
@@ -168,11 +168,12 @@ function AssistantBody({ view }: { view: AssistantPageView }) {
       </div>
       <AssistantReadiness view={view} visible={tab==="overview"}/>
       <footer className="studio-footer">
-        <div id="assistant-doing-now-section" tabIndex={-1}><AssistantDoingNow id={view.id} compact studio history={<AssistantFinished view={view} />} /></div>
+        <div id="assistant-doing-now-section" tabIndex={-1}><AssistantDoingNow id={view.id} compact studio onActivity={() => setActivity(true)} /></div>
       </footer>
     </div>
+    {params.get("activity")==="history" && <AssistantActivityHistory key={view.id} view={view} onClose={() => setActivity(false)} />}
     <div hidden={tab !== "process"} data-testid="assistant-process-section">
-      <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} onActivity={() => {focusAfterTab.current=true;setTab("overview");}} />
+      <AssistantWorkReviews view={view} processOutline={shared.data?.processOutline} onActivity={() => setActivity(true)} />
     </div>
     <div hidden={tab !== "learning"} className="assistant-profile-section studio-panel studio-learning">
       {view.status==="active" && pendingLearnings>0 && <button type="button" className="btn-outline" onClick={()=>{const next=new URLSearchParams(params);next.set("review","assistant");setParams(next,{replace:true,state});}}>Review with assistant</button>}
