@@ -20,6 +20,7 @@ import { useCloseExternalTask, useSetBoardColumn } from "../../hooks/useExternal
 import { useTouchLayout } from "../../hooks/useTouchLayout";
 import { moveReopensTask, resolveBoardColumn, type BoardColumn } from "../../lib/boardColumnApi";
 import { noteMove, offerMoveUndo } from "../../lib/columnMoveUndo";
+import { isSwChangeCard } from "../../lib/swBoard";
 import { getTask, type ExternalTask } from "../../lib/externalApi";
 import { doneAsksFirst, doneEndsTerminal } from "../../lib/workSession";
 import { ConfirmEndSessionDialog } from "./ConfirmEndSessionDialog";
@@ -51,7 +52,9 @@ export function useDoneGuard(): {
         });
         return;
       }
-      const reopen = moveReopensTask(task.state, column);
+      // A 2.0 change has no reopen: its state is the core's, a move is the column alone.
+      const sw = isSwChangeCard(task);
+      const reopen = !sw && moveReopensTask(task.state, column);
       const from = resolveBoardColumn(task);
       const move = noteMove(taskId);
       if (reopen || !touchLayout || from === column || from === "done") {
@@ -69,7 +72,7 @@ export function useDoneGuard(): {
             to: column,
             // A card finished in the meantime would need a reopen to leave Done.
             currentColumn: () =>
-              getTask(taskId).then((now) => (moveReopensTask(now.state, from) ? null : resolveBoardColumn(now))),
+              getTask(taskId).then((now) => (!sw && moveReopensTask(now.state, from) ? null : resolveBoardColumn(now))),
             undo: () => setColumn.mutateAsync({ taskId, column: from }),
           }),
         () => {},

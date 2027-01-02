@@ -1,15 +1,22 @@
-/* The menu and the drag of a Shipwright 2.0 card (FR-01.01): existing actions only, never a column. */
+/* The menu and the drop of a Shipwright 2.0 card (FR-01.01): a drop sets the column; only the trigger table runs an action. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TaskCard } from "./TaskCard";
-import { SW_NOT_MOVED, useSwCardMove } from "../../hooks/useSwCardActions";
+import { useDoneGuard } from "./useDoneGuard";
+import { useSetBoardColumn } from "../../hooks/useExternalTasks";
+import { useSwColumnTrigger } from "../../hooks/useSwCardActions";
 import * as width from "../../hooks/useWidthClass";
+import * as columnApi from "../../lib/boardColumnApi";
 import type { BoardColumn } from "../../lib/boardColumnApi";
+import { SW_CARDS_KEY } from "../../lib/swBoard";
+import { SW_COLUMN_TRIGGERS, type SwColumnTriggers } from "../../lib/swColumnTriggers";
+import * as externalApi from "../../lib/externalApi";
+import * as reopenApi from "../../lib/taskReopenApi";
 import type { ExternalTask } from "../../lib/externalApi";
 import * as swStart from "../../lib/swStart";
 import * as toasts from "../../lib/undoToast";
@@ -34,17 +41,20 @@ const change = (over: Partial<ExternalTask> & { swResume?: boolean; swStop?: boo
 const running = change({ state: "active", swStop: true, swResume: false });
 const stopped = change({ swResume: true, swStop: false });
 const delivered = change({ state: "done", swResume: false, swStop: false });
-const draft = change({ taskId: "d1", readOnly: undefined, state: "draft", actionId: "new-iterate" } as Partial<ExternalTask>);
 
 let continued: ReturnType<typeof vi.spyOn>;
 let stopRun: ReturnType<typeof vi.spyOn>;
-let startDraft: ReturnType<typeof vi.spyOn>;
+let setColumn: ReturnType<typeof vi.spyOn>;
+let reopened: ReturnType<typeof vi.spyOn>;
+let closed: ReturnType<typeof vi.spyOn>;
 let notice: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   continued = vi.spyOn(swStart, "continueSwChange").mockResolvedValue(undefined);
   stopRun = vi.spyOn(swStart, "stopSwRun").mockResolvedValue("The stop takes effect after the current step.");
-  startDraft = vi.spyOn(swStart, "startSwDraft").mockResolvedValue({ changeId: "x", taskId: "sw:p1:x" });
+  setColumn = vi.spyOn(columnApi, "setBoardColumn").mockResolvedValue(running);
+  reopened = vi.spyOn(reopenApi, "reopenTask").mockResolvedValue(running as never);
+  closed = vi.spyOn(externalApi, "closeTask").mockResolvedValue(running);
   notice = vi.spyOn(toasts, "showNotice");
   vi.spyOn(api, "apiFetch").mockRejectedValue(new Error("offline"));
 });
@@ -147,80 +157,91 @@ describe("while a write runs", () => {
   });
 });
 
-describe("drag of a 2.0 card", () => {
-  const drop = (task: ExternalTask, target: BoardColumn, view?: "chat" | "terminal" | "unread") => {
-    const { result } = renderHook(() => useSwCardMove(), { wrapper: wrapper(view) });
-    return result.current(task, target);
+describe("drop of a 2.0 card", () => {
+  const drop = (task: ExternalTask, target: BoardColumn, triggers?: SwColumnTriggers) => {
+    const { result } = renderHook(
+      () => ({ done: useDoneGuard(), trigger: useSwColumnTrigger(triggers) }),
+      { wrapper: wrapper() },
+    );
+    act(() => {
+      result.current.done.move(task, target);
+      result.current.trigger(task, target);
+    });
   };
   const nothingRan = async () => {
     await new Promise((resolve) => setTimeout(resolve, 20)); // a write would have begun by now
     expect(stopRun).not.toHaveBeenCalled();
     expect(continued).not.toHaveBeenCalled();
-    expect(startDraft).not.toHaveBeenCalled();
+    expect(reopened).not.toHaveBeenCalled();
+    expect(closed).not.toHaveBeenCalled();
   };
 
   // @covers FR-01.01
-  it.each([
-    ["chat", running, "backlog"],
-    ["chat", running, "done"],
-    ["chat", stopped, "backlog"],
-    ["chat", delivered, "in_progress"],
-    ["terminal", running, "done"],
-    ["terminal", stopped, "backlog"],
-    ["terminal", stopped, "done"],
-    ["terminal", delivered, "backlog"],
-    ["terminal", delivered, "in_progress"],
-    ["unread", running, "backlog"],
-  ] as const)("in %s view, a drop with no action leaves the card and says so (%#)", async (view, task, target) => {
-    expect(drop(task, target, view)).toBe(true);
-    await nothingRan();
-    expect(notice).toHaveBeenCalledWith(SW_NOT_MOVED);
-  });
-
-  // @covers FR-01.01
-  it("stops the run when a working change is dropped on Backlog in terminal view", async () => {
-    expect(drop(running, "backlog", "terminal")).toBe(true);
-    await waitFor(() => expect(stopRun).toHaveBeenCalledWith("p1", "matrix"));
-    expect(notice).not.toHaveBeenCalledWith(SW_NOT_MOVED);
-  });
-
-  // @covers FR-01.01
-  it("decides on the setting alone for a Codex change, as its page does", async () => {
-    const codex = change({ ...running, runtime: "codex" });
-    expect(drop(codex, "backlog", "chat")).toBe(true);
-    await nothingRan();
-    expect(notice).toHaveBeenCalledWith(SW_NOT_MOVED);
-    drop(codex, "backlog", "terminal");
-    await waitFor(() => expect(stopRun).toHaveBeenCalledWith("p1", "matrix"));
-  });
-
-  // @covers FR-01.01
-  it("starts a saved 2.0 draft dropped on In Progress in terminal view", async () => {
-    expect(drop(draft, "in_progress", "terminal")).toBe(true);
-    await waitFor(() => expect(startDraft).toHaveBeenCalledWith("p1", "d1"));
+  it("holds no trigger: the 1.0 board's have no 2.0 counterpart", () => {
+    expect(SW_COLUMN_TRIGGERS).toEqual({ backlog: null, in_progress: null, done: null });
   });
 
   // @covers FR-01.01
   it.each([
-    ["before the setting is read", draft, "in_progress", "unread"],
-    ["dropped on Done", draft, "done", "terminal"],
-    ["stored in In Progress and dropped on Backlog", change({ ...draft, boardColumn: "in_progress" }), "backlog", "terminal"],
-    ["stored in Done and dropped on In Progress", change({ ...draft, boardColumn: "done" }), "in_progress", "terminal"],
-  ] as const)("leaves a 2.0 draft and says so when its drop starts nothing: %s", async (_name, task, target, view) => {
-    expect(drop(task, target, view)).toBe(true);
+    [running, "backlog"],
+    [running, "done"],
+    [stopped, "backlog"],
+    [stopped, "done"],
+    [delivered, "backlog"],
+    [delivered, "in_progress"],
+  ] as const)("sets the column and nothing else (%#)", async (task, target) => {
+    drop(task, target);
+    await waitFor(() => expect(setColumn).toHaveBeenCalledWith(ID, target));
     await nothingRan();
-    expect(notice).toHaveBeenCalledWith(SW_NOT_MOVED);
+    expect(notice).not.toHaveBeenCalled();
   });
 
   // @covers FR-01.01
   it.each([
-    ["a 2.0 draft in chat view", draft, "in_progress", "chat"],
-    ["a Codex 2.0 draft in chat view", change({ ...draft, runtime: "codex" }), "in_progress", "chat"],
-    ["a 1.0 draft", change({ ...draft, projectId: "one" }), "in_progress", "terminal"],
-    ["a 1.0 task", change({ taskId: "t1", readOnly: undefined } as Partial<ExternalTask>), "backlog", "terminal"],
-  ] as const)("leaves the 1.0 move to %s", async (_name, task, target, view) => {
-    expect(drop(task, target, view)).toBe(false);
+    ["stop", running],
+    ["resume", stopped],
+  ] as const)("runs %s where the table says so and the card offers it", async (action, task) => {
+    drop(task, "backlog", { ...SW_COLUMN_TRIGGERS, backlog: action });
+    await waitFor(() => expect(action === "stop" ? stopRun : continued).toHaveBeenCalled());
+  });
+
+  // @covers FR-01.01
+  it("runs no action the card does not offer, and none for a 1.0 task", async () => {
+    const all: SwColumnTriggers = { backlog: "stop", in_progress: "resume", done: "resume" };
+    drop(stopped, "backlog", all);
+    drop(running, "in_progress", all);
+    drop(change({ taskId: "t1", readOnly: undefined, swStop: true } as never), "backlog", all);
     await nothingRan();
+  });
+});
+
+describe("the column of a 2.0 card on screen", () => {
+  const cards = (qc: QueryClient) => qc.getQueryData<ExternalTask[]>(SW_CARDS_KEY)!;
+  const moved = () => {
+    const qc = new QueryClient();
+    qc.setQueryData(SW_CARDS_KEY, [stopped]);
+    const hook = renderHook(() => useSetBoardColumn(), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>,
+    });
+    return { qc, hook };
+  };
+
+  // @covers FR-01.01
+  it("shows the move before the server answers, in the 2.0 cards", async () => {
+    setColumn.mockReturnValue(new Promise<never>(() => {}));
+    const { qc, hook } = moved();
+    act(() => hook.result.current.mutate({ taskId: ID, column: "done" }));
+    await waitFor(() => expect(cards(qc)[0].boardColumn).toBe("done"));
+    expect(cards(qc)[0].state).toBe("idle");
+  });
+
+  // @covers FR-01.01
+  it("puts the card back when the column could not be saved", async () => {
+    setColumn.mockRejectedValue(new Error("The column was not saved"));
+    const { qc, hook } = moved();
+    act(() => hook.result.current.mutate({ taskId: ID, column: "done" }));
+    await waitFor(() => expect(hook.result.current.isError).toBe(true));
+    expect(cards(qc)[0].boardColumn).toBeUndefined();
   });
 });
 

@@ -1,0 +1,1 @@
+- A Shipwright 2.0 change card has its own board column, like every card: a drop sets the column and nothing else, the card stays there after a reload, and what Shipwright reports is shown as its state. A change delivered after you placed it moves to Done. A drop no longer stops a run or starts a saved 2.0 draft.
