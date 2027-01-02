@@ -36,8 +36,6 @@ export interface SwChatFrame {
   entries: SwQuestionInboxItem[];
   /** The chat of the change's session is mounted around these. */
   live?: boolean;
-  /** What Stop does for the running step; absent: Stop only says how to stop it. */
-  stopStep?: "now" | "after-step";
   /** The change is not read yet. */
   pending?: boolean;
 }

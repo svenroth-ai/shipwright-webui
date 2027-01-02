@@ -11,7 +11,7 @@ import { useMemo, useRef, type ReactNode } from "react";
 
 import { useExternalTask } from "../../hooks/useExternalTasks";
 import { fetchSwChatFrame, swChatKey, type SwChatItem } from "../../lib/swChatApi";
-import { SW_EARLIER_MESSAGES, SwMessagesContext, SwStopContext, SwWaitingContext } from "./swChat";
+import { SW_EARLIER_MESSAGES, SwMessagesContext, SwWaitingContext } from "./swChat";
 import type { SwQuestionInboxItem } from "../../lib/inboxItemTypes";
 import type { SwInboxAction } from "../../lib/swInboxApi";
 import { SwActionPanel, useSwappedProposal } from "../../pages/inbox/SwActionPanel";
@@ -59,7 +59,6 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
     const trimmed = data.items.some((item) => item.id === "sw-turn-earlier");
     return (
       <>
-        <SwStopContext.Provider value={data.stopStep}>
         <SwMessagesContext.Provider value={data.messages}>
         <SwWaitingContext.Provider value={waiting}>
         {live(
@@ -72,7 +71,6 @@ export function SwChatPane({ taskId, active, appearance, live }: Props) {
         )}
         </SwWaitingContext.Provider>
         </SwMessagesContext.Provider>
-        </SwStopContext.Provider>
       </>
     );
   }

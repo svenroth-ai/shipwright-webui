@@ -48,6 +48,7 @@ describe("Stop run", () => {
     expect(stops.endsStep("/p", "a")).toBe(false);
   });
 
+  // @covers FR-01.01
   it("remembers the request until a read shows it as over", () => {
     const over: Array<[Partial<SwChangeDetail>, string | null]> = [
       [{ next_step: "stop" }, "r1"],

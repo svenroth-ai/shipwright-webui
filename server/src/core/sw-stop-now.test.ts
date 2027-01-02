@@ -9,37 +9,35 @@ const change = (steps: Array<{ step: string; result: string; time: string }>, ov
   ({ schema_version: 1, id: "c", run_active: true, steps, ...over });
 const started = (step: string, time = "2027-01-02T10:00:01+00:00") => ({ step, result: "runner-started", time });
 
-async function turnOf(capable: Promise<boolean> | null = Promise.resolve(true)) {
+function turnOf(capable: boolean | null = true) {
   const turns = createSwRunningTurns(() => AT);
-  const end = turns.begin("t", capable ?? undefined);
-  await capable?.catch(() => undefined);
-  await Promise.resolve();
+  const end = turns.begin("t", capable === null ? undefined : () => capable);
   return { turns, end, turn: turns.get("t") };
 }
 
 describe("swStopKind", () => {
   // @covers FR-01.86
-  it("stops the running step at once, and the sync step after it", async () => {
-    const { turn } = await turnOf();
+  it("stops the running step at once, and the sync step after it", () => {
+    const { turn } = turnOf();
     expect(swStopKind(change([started("implement")]), turn)).toBe("now");
     expect(swStopKind(change([started("implement"), started("sync")]), turn)).toBe("after-step");
   });
 
   // @covers FR-01.86
-  it("offers nothing new while the step is not known: none recorded, or only an earlier turn's", async () => {
-    const { turn } = await turnOf();
+  it("offers nothing new while the step is not known: none recorded, or only an earlier turn's", () => {
+    const { turn } = turnOf();
     expect(swStopKind(change([]), turn)).toBeNull();
     expect(swStopKind(change([started("plan", "2027-01-02T09:00:00+00:00")]), turn)).toBeNull();
     expect(swStopKind(change([{ step: "implement", result: "verified", time: "2027-01-02T10:00:01+00:00" }]), turn)).toBeNull();
   });
 
   // @covers FR-01.86
-  it("offers nothing new without a core that takes it, without a run and without a turn", async () => {
-    for (const capable of [Promise.resolve(false), Promise.reject(new Error("unread")), null]) {
-      const { turn } = await turnOf(capable);
+  it("offers nothing new without a core that takes it, without a run and without a turn", () => {
+    for (const capable of [false, null]) {
+      const { turn } = turnOf(capable);
       expect(swStopKind(change([started("implement")]), turn)).toBeNull();
     }
-    const { turn, turns, end } = await turnOf();
+    const { turn, turns, end } = turnOf();
     expect(swStopKind(change([started("implement")], { run_active: false }), turn)).toBeNull();
     end();
     expect(swStopKind(change([started("implement")]), turns.get("t"))).toBeNull();
@@ -47,8 +45,8 @@ describe("swStopKind", () => {
 
   it("is not ended by the turn before it", () => {
     const turns = createSwRunningTurns(() => AT);
-    const first = turns.begin("t", undefined);
-    turns.begin("t", undefined);
+    const first = turns.begin("t");
+    turns.begin("t");
     const second = turns.get("t");
     first();
     expect(turns.get("t")).toBe(second);

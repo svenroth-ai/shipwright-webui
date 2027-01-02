@@ -24,14 +24,9 @@ import { useSlashSuggest } from "./useSlashSuggest";
 
 
 export const START_CANCEL_AFTER_MS = 10_000;
-/** A 2.0 step is not stopped here (the server answers with how): unlike the header's "Stop run after this step". */
-export const SW_COMPOSER_STOP = "How to stop this step";
-export const SW_COMPOSER_STOP_HINT = 'This does not stop the step. Use "Stop run after this step" at the top of the page.';
-/** Name and tooltip of Stop where it stops a 2.0 step: at once, or (the sync step) after it. */
-export const SW_COMPOSER_STOP_STEP = {
-  now: ["Stop this step now", "Stops the running step now. Resume goes on with this step."],
-  "after-step": ["Stop after this step", "This step is finished first; the run stops after it."],
-} as const;
+/** Of a 2.0 step the server says what Stop does: the step ended, ended after it, or how to stop the run. */
+export const SW_COMPOSER_STOP = "Stop";
+export const SW_COMPOSER_STOP_HINT = "Stop. The page then says what happens to the running step.";
 
 
 interface Props {
@@ -56,14 +51,12 @@ interface Props {
   onStop: () => void;
   /** Steps run on their own (a 2.0 change): the mode is shown, not chosen; the model is chosen as in any chat. */
   unattended?: boolean;
-  /** With `unattended`: what Stop does here (swChat.ts `SwStopContext`). */
-  unattendedStop?: "now" | "after-step";
   onCancelStart: () => void;
   onModel: (model: string | null) => void;
   onMode: (mode: ChatMode) => void;
 }
 
-export function ChatComposer({ draft, unattended, creator = false, conversation, choicesLocked = false, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode, unattendedStop }: Props) {
+export function ChatComposer({ draft, unattended, creator = false, conversation, choicesLocked = false, dictationScope, dictationActive, meta, commands = [], ready, canSubmit = ready, sending, focusKey = 0, onSend, onStop, onCancelStart, onModel, onMode }: Props) {
   const files = useRef<HTMLInputElement | null>(null);
   const status = meta?.status ?? "idle";
   const running = status === "running";
@@ -135,8 +128,8 @@ export function ChatComposer({ draft, unattended, creator = false, conversation,
                 className="chat-stop"
                 onClick={starting ? onCancelStart : onStop}
                 disabled={starting && !canCancelStart}
-                aria-label={starting ? (canCancelStart ? "Cancel start" : "Starting") : unattended ? (unattendedStop ? SW_COMPOSER_STOP_STEP[unattendedStop][0] : SW_COMPOSER_STOP) : "Stop"}
-                title={starting ? "Ending a start discards the conversation held by the server" : unattended ? (unattendedStop ? SW_COMPOSER_STOP_STEP[unattendedStop][1] : SW_COMPOSER_STOP_HINT) : "Stop"}
+                aria-label={starting ? (canCancelStart ? "Cancel start" : "Starting") : unattended ? SW_COMPOSER_STOP : "Stop"}
+                title={starting ? "Ending a start discards the conversation held by the server" : unattended ? SW_COMPOSER_STOP_HINT : "Stop"}
                 data-testid="chat-stop"
               >
                 {starting && canCancelStart ? <span className="chat-stop-text">Cancel start</span> : <Square size={14} aria-hidden="true" />}

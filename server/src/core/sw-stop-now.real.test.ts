@@ -5,6 +5,7 @@
  * work untouched. The copy of the core lists the capability the chat asks for; the behaviour is the core's own.
  * Runs only where SHIPWRIGHT_SW_CORE names a checkout of the core (read only: its sw.py and tools are copied).
  */
+import { realSpawn as realChatSpawn, type ChatChild, type ChatSpawnFn } from "../chat/chat-process.js";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
@@ -20,7 +21,7 @@ import { createSwChatStop } from "../chat/chat-sw-stop.js";
 import { harness } from "../chat/chat-test-deps.js";
 import { createSwTurnRoutes } from "../chat/turn-routes.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
-import { swWorktreeCapabilities } from "./sw-capabilities.js";
+import { swWorktreeCapabilities, swWorktreeKnows } from "./sw-capabilities.js";
 import { swOfferedActions } from "./sw-continue.js";
 import { swRunFolder } from "./sw-last-run.js";
 import { createSwStartRun } from "./sw-runner.js";
@@ -40,7 +41,7 @@ flag = '--session-id' if '--session-id' in sys.argv else '--resume'
 session = sys.argv[sys.argv.index(flag) + 1]
 prompt = sys.stdin.readline()
 with log.open('a', encoding='utf-8') as out:
-    out.write(json.dumps({'flag': flag, 'session': session, 'prompt': prompt, 'pid': os.getpid()}) + '\\n')
+    out.write(json.dumps({'flag': flag, 'session': session, 'prompt': prompt}) + '\\n')
 print(json.dumps({'type': 'system', 'subtype': 'init', 'session_id': session, 'permissionMode': 'dontAsk', 'model': 'claude-sonnet-5-5'}), flush=True)
 if first:
     Path('work-new.txt').write_text('new', encoding='utf-8')
@@ -68,6 +69,13 @@ describe.skipIf(!CORE)("stop now with the real core", () => {
     changes: { expire: () => undefined, replace: () => undefined },
   });
   let server: ServerType | undefined;
+  /** The stand-in clients the step's server started: the only processes this test ends itself. */
+  const clients: ChatChild[] = [];
+  const holdingSpawn: ChatSpawnFn = (file, argv, opts) => {
+    const child = realChatSpawn(file, argv, opts);
+    clients.push(child);
+    return child;
+  };
 
   const run = (args: string[], cwd: string) => {
     const result = spawnSync(python, args, { cwd, encoding: "utf-8", env: process.env, timeout: 120_000 });
@@ -76,7 +84,7 @@ describe.skipIf(!CORE)("stop now with the real core", () => {
   };
   const git = (cwd: string, ...args: string[]) => spawnSync("git", args, { cwd, encoding: "utf-8", timeout: 60_000 }).stdout;
   const clientRuns = () => readFileSync(path.join(stubs, "client.log"), "utf-8").trim().split("\n")
-    .map((line) => JSON.parse(line) as { flag: string; session: string; prompt: string; pid: number });
+    .map((line) => JSON.parse(line) as { flag: string; session: string; prompt: string });
   const record = () => JSON.parse(readFileSync(path.join(copy, ".shipwright", "changes", "halt", "change.json"), "utf-8")) as Record<string, unknown>;
   const events = () => readFileSync(path.join(copy, ".shipwright", "changes", "halt", "events.jsonl"), "utf-8")
     .trim().split(/\r?\n/).map((line) => JSON.parse(line) as { step: string; effect: string });
@@ -103,19 +111,21 @@ describe.skipIf(!CORE)("stop now with the real core", () => {
     run(["-m", "sw", "--client", "claude", "--mode", "guided", "start", "halt", "Change the product"], project);
   }, 120_000);
 
-  afterAll(() => {
-    server?.close();
-    // A failed test may leave the stand-in client working; it ends itself after a minute.
-    if (existsSync(path.join(stubs, "client.log"))) {
-      for (const { pid } of clientRuns()) {
-        try { process.kill(pid); } catch { /* already ended */ }
-      }
+  afterAll(async () => {
+    // The loop is detached: no handle to it. After a failure it is asked to stop the public way, its client is ended
+    // here, and its exit record is awaited while the server that hosts the step still answers.
+    const open = () => (existsSync(runs) ? readdirSync(runs) : []).filter((name) => !existsSync(path.join(runs, name, "exit.json")));
+    if (open().length > 0) {
+      spawnSync(python, ["-m", "sw", "stop", "halt", "test cleanup"], { cwd: copy, env: process.env, timeout: 60_000 });
+      for (const child of clients) if (child.exitCode === null && child.signalCode === null) child.kill();
+      for (let i = 0; i < 150 && open().length > 0; i++) await new Promise((resolve) => setTimeout(resolve, 200));
     }
+    server?.close();
     process.env.PATH = saved.PATH;
     if (saved.runner === undefined) delete process.env.SHIPWRIGHT_SW_TURN_RUNNER;
     else process.env.SHIPWRIGHT_SW_TURN_RUNNER = saved.runner;
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-  });
+  }, 120_000);
 
   // @covers FR-01.86
   it("stops the working step from the chat and resumes that step in its session, the work kept", async () => {
@@ -129,8 +139,11 @@ describe.skipIf(!CORE)("stop now with the real core", () => {
     const interpreter = run(["-c", "import sys; print(sys.executable)"], root).trim();
     const app = createSwTurnRoutes({
       grants: swTurnGrants, manager, turns,
-      options: { env: process.env, cli: { file: interpreter, prefix: [path.join(stubs, "hosted.py")] } },
-      canStopNow: async (grant) => (await swWorktreeCapabilities(grant.worktree))("runner-stop-now"),
+      options: { env: process.env, spawn: holdingSpawn, cli: { file: interpreter, prefix: [path.join(stubs, "hosted.py")] } },
+      canStopNow: (grant) => {
+        void swWorktreeCapabilities(grant.worktree);
+        return () => swWorktreeKnows(grant.worktree, "runner-stop-now");
+      },
     });
     const port = await new Promise<number>((resolve) => { server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (info: AddressInfo) => resolve(info.port)); });
     swTurnGrants.configure(loopbackUrl("127.0.0.1", port));

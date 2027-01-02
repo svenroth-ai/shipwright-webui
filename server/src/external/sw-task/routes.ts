@@ -25,7 +25,7 @@ import { createSwSpecReader, type SwSpecReader } from "../../core/sw-spec-reader
 import { swRunAgain } from "../../core/sw-start.js";
 import type { SwStartRun } from "../../core/sw-runner.js";
 import { sharedSwStopRequests, type SwStopRequests } from "../../core/sw-stop.js";
-import { sharedSwRunningTurns, swStopKind } from "../../core/sw-stop-now.js";
+import { swWarmWorktreeCapabilities } from "../../core/sw-capabilities.js";
 import { getSharedSwTurnReader, type SwTurnReader } from "../../core/sw-turns.js";
 import { swTurnRunnerOn } from "../../core/sw-turn-grants.js";
 import { markSwDelivered, startSwLost, swChatLive } from "../../chat/chat-sw.js";
@@ -157,9 +157,11 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       if (snapshot.change && !writing(project.path, changeId)) startSwLost(id, snapshot.change);
       // While `sw` is written to, what the last attempt said is not shown.
       const frame = swChatFrame(project.id, snapshot, runs, stopping, turns, writing(project.path, changeId));
-      const stopKind = swStopKind(snapshot.change, sharedSwRunningTurns.get(id));
-      if (stopKind) frame.stopStep = stopKind;
-      if (swChatLive(snapshot.change)) frame.live = true;
+      if (swChatLive(snapshot.change)) {
+        frame.live = true;
+        // The chat is open: what its Stop can do is read before it is pressed.
+        swWarmWorktreeCapabilities(snapshot.change.worktree);
+      }
       else if (swTurnRunnerOn() && snapshot.change?.client === "claude" && snapshot.change.run_active === true) {
         frame.items.push({ kind: "notice", id: "sw-starting", level: "info", text: SW_STARTING });
       }

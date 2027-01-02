@@ -15,7 +15,7 @@ import type { ManagedChatChoices } from "./ChatChips";
 import { usePrelaunchChoice } from "./usePrelaunchChoice";
 import { hasLiveProcess, modeLabel, modelLabel } from "./chatModelMode";
 import { ChatComposer } from "./ChatComposer";
-import { QueuedTextContext, SwMessagesContext, SwWaitingContext, SW_WAITING_TEXT, SwStopContext } from "./swChat";
+import { QueuedTextContext, SwMessagesContext, SwWaitingContext, SW_WAITING_TEXT } from "./swChat";
 import { swChatItems } from "./swChatItems";
 import { ChatFeed } from "./ChatFeed";
 import { ChatNotice } from "./ChatNotice";
@@ -117,7 +117,6 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
   const previews = useImagePreviews(taskId, prefix);
   const draft = useChatDraft(taskId, previews, creatorInitialDraft, managed ? creatorRecovery?.images : undefined);
   const isSw = isSwTaskId(taskId);
-  const swStopStep = useContext(SwStopContext);
   const items = useMemo(() => {
     if (!creator) return state.items;
     const first = state.items.findIndex(item => item.kind === "user");
@@ -278,7 +277,6 @@ function ChatPaneInner({ taskId, taskState, creator = false, conversation, creat
         {unavailable && !pending && <ChatNotice level="warn" testId="chat-retry-unavailable">The original model or mode is unavailable. Check the conversation before editing your message to start a new turn.</ChatNotice>}
         <ChatComposer
           unattended={isSw}
-          unattendedStop={swStopStep}
           choicesLocked={!!chat.managedSubmission}
           draft={draft}
           dictationScope={taskId}

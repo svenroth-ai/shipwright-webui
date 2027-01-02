@@ -34,8 +34,8 @@ export interface TurnRouteDeps {
   options?: TurnOptions;
   /** What the core in this grant's working copy takes of a step's models (core/sw-capabilities.ts). */
   modelCapabilities?(grant: SwTurnGrant): Promise<ModelCapabilities>;
-  /** Whether that core takes a step the operator ends at once (core/sw-stop-now.ts). */
-  canStopNow?(grant: SwTurnGrant): Promise<boolean>;
+  /** Starts reading whether that core takes a step ended at once (core/sw-stop-now.ts); the answer never waits. */
+  canStopNow?(grant: SwTurnGrant): () => boolean;
   turns?: SwRunningTurns;
 }
 

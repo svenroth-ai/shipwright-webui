@@ -45,7 +45,7 @@ import { createChatRoutes } from "./routes.js";
 import { swPython } from "../core/sw-python.js";
 import { loopbackUrl, swTurnGrants, swTurnRunnerOn } from "../core/sw-turn-grants.js";
 import { createSwTurnRoutes } from "./turn-routes.js";
-import { swStepModelCapabilities, swWorktreeCapabilities } from "../core/sw-capabilities.js";
+import { swStepModelCapabilities, swWorktreeCapabilities, swWorktreeKnows } from "../core/sw-capabilities.js";
 import { isSwDraft } from "../core/sw-draft.js";
 import { getSharedSwChangeReader } from "../core/sw-change-reader.js";
 import { createSwContinue } from "../external/sw-start/continue-change.js";
@@ -166,7 +166,10 @@ export function wireChat(w: ChatWiringDeps): ChatManager & { reconnectAfterResta
   // The turn port of Shipwright 2.0 loops: not there at all with SHIPWRIGHT_SW_TURN_RUNNER=0.
   if (swTurnRunnerOn(env)) {
     const modelCapabilities = (grant: { worktree: string }) => swStepModelCapabilities(grant.worktree);
-    const canStopNow = async (grant: { worktree: string }) => (await swWorktreeCapabilities(grant.worktree))("runner-stop-now");
+    const canStopNow = (grant: { worktree: string }) => {
+      void swWorktreeCapabilities(grant.worktree);
+      return () => swWorktreeKnows(grant.worktree, "runner-stop-now");
+    };
     w.app.route("/", createSwTurnRoutes({ grants: swTurnGrants, manager, options: { env }, modelCapabilities, canStopNow }));
     swTurnGrants.configure(loopbackUrl(w.honoHost, w.config.port));
   }

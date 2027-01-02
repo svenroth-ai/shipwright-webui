@@ -5,7 +5,6 @@
  * behind it and nothing is run for it.
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import type { SwStopKind } from "./sw-stop-now.js";
 import path from "node:path";
 
 import { swApprovalWait } from "./sw-approval.js";
@@ -65,8 +64,6 @@ export interface SwChatFrame {
   waitingAt?: number;
   /** The chat of the change's session is mounted around these (chat/chat-sw.ts). */
   live?: boolean;
-  /** What the composer's Stop does for the running step; absent: as in any step before (core/sw-stop-now.ts). */
-  stopStep?: SwStopKind;
   items: SwChatItem[];
   entries: SwInboxEntry[];
   /** The step a run works on now; absent: none is known to. */
@@ -179,6 +176,11 @@ export function swChatFrame(
   items.push(...swTurnItems(turns, SW_EARLIER));
   const status = { schema_version: 1, changes: [change] } as unknown as SwStatus;
   const entries = swProjectQuestions(projectId, { status, error: null }).filter((entry) => entry.refId === change.id);
+  // The card of a stop that only needs Resume gives its reason: the run's last line would say it twice.
+  const last = lines.at(-1);
+  if (last?.step === "stop" && entries.some((entry) => entry.action?.type === "resume" && entry.action.question === last.reason)) {
+    items.splice(items.findIndex((item) => item.id === last.id), 1);
+  }
   // Where a card below says why the change holds, the last run is not reported a second time.
   const late = writing ? null : swLateChangeNote(runs, change);
   const warnings = [
