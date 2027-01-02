@@ -287,11 +287,8 @@ html[data-kbd-open] .chat-dock { padding-bottom: 8px; }
    A reading-surface card (.ft-card.ft-term), NOT .mc-op: .mc-op re-points the text tokens to the light set of its dark card.
    The width rules mirror the middle column's: flex 1 and min-width 0 from .ft-term; 360px from 1200px; full width below 1024px. */
 @media (min-width: 1200px) {
-  .on-photo .mc-body .mission-panel > .mc-chat-place, .on-photo .mc-body .mission-panel > .mc-chat-offer { min-width: 360px; }
+  .on-photo .mc-body .mission-panel > .mc-chat-place { min-width: 360px; }
 }
 @media (max-width: 1023px) {
-  .on-photo .mission-panel > .mc-chat-place, .on-photo .mission-panel > .mc-chat-offer { width: 100%; min-width: 0; flex: 1; }
+  .on-photo .mission-panel > .mc-chat-place { width: 100%; min-width: 0; flex: 1; }
 }
-/* A 2.0 change in terminal view: the sentence and "Open as chat" above the feed, in the feed's column. */
-.mc-chat-offer { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; min-height: 0; }
-.mc-chat-offer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; flex-shrink: 0; padding: 10px 16px; border-radius: 16px; font-size: 14px; color: var(--ink); }
