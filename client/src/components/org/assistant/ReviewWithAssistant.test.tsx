@@ -76,9 +76,14 @@ it("renders all 31 individual recommendations under optional topics and selects 
   const change=vi.fn();
   const {rerender}=render(<ReviewSummary items={items} recommendations={recommendations} selected={[]} receipts={{}} busy={false} onSelect={choose} onChange={change}/>);
   expect(screen.getAllByRole("checkbox")).toHaveLength(31);
+  for(const choice of screen.getAllByRole("checkbox"))expect(choice).not.toBeVisible();
   expect(screen.getByRole("heading",{name:/Keyboard access/})).toBeVisible();
   expect(screen.getByRole("heading",{name:/Readable labels/})).toBeVisible();
   expect(screen.getByRole("heading",{name:/Other proposals/})).toBeVisible();
+  for(const name of ["Keyboard access","Readable labels","Other proposals"])fireEvent.click(screen.getByText(name,{exact:true}));
+  expect(screen.getAllByRole("checkbox")).toHaveLength(31);
+  fireEvent.click(screen.getByRole("button",{name:"Select 15 proposed improvements"}));
+  expect(choose).toHaveBeenCalledWith(items.slice(0,15).map(item=>item.id));
   fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Choice 31"}));
   expect(choose).toHaveBeenCalledWith(["L31"]);
   expect(change).not.toHaveBeenCalled();
@@ -95,11 +100,13 @@ it("shows the learning first and keeps edited wording primary with its original 
     {id:items[1].id,action:"defer",reason:"Needs discussion.",topic:"Keyboard access"},
   ];
   render(<ReviewSummary items={items} recommendations={recommendations} selected={[items[0].id]} receipts={{}} busy={false} onSelect={vi.fn()} onChange={vi.fn()}/>);
+  fireEvent.click(screen.getByText("Keyboard access",{exact:true}));
   expect(screen.getByLabelText("Edited wording")).toHaveValue("Keep keyboard focus visible on every control.");
   expect(screen.getByRole("checkbox",{name:"Apply edited learning: Keep keyboard focus visible on every control."})).toBeChecked();
   expect(screen.getByText(items[0].rule)).not.toBeVisible();
   fireEvent.click(screen.getByText("Original learning"));
   expect(screen.getByText(items[0].rule)).toBeVisible();
+  fireEvent.click(screen.getByText("Dismiss or discuss later · 1"));
   expect(screen.getByRole("checkbox",{name:`Apply recommendation for ${items[1].rule}`})).toBeDisabled();
   expect(screen.getByText(items[1].rule)).toBeVisible();
 });

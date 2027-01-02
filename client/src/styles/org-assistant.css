@@ -457,7 +457,14 @@ html[data-width="compact"] .assistant-page .studio-activity-summary { grid-templ
 .learning-review-pagination button:disabled { opacity:.35; }
 .learning-review-pagination button:hover:not(:disabled) { background:#edeae6; }
 .learning-review-pagination button:focus-visible { outline:2px solid #0e7a6b; outline-offset:2px; }
-.assistant-page .studio-learning .profile-learning-review-body li[hidden] { display:none; }
+.assistant-page .studio-learning .profile-learning-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; }
+.assistant-page .studio-learning .profile-learning-header h2 { display:flex; align-items:center; gap:8px; margin:0; font-size:17px; font-weight:600; }
+.assistant-page .studio-learning .profile-learning-header :is(.btn-outline,.btn-primary) { min-height:44px; width:auto; font-weight:500; }
+.assistant-page .studio-learning .learning-review-pagination { justify-content:flex-start; margin-top:4px; }
+.assistant-page .studio-learning .studio-secondary-details { grid-template-columns:minmax(0,max-content) auto; justify-content:start; column-gap:16px; }
+.assistant-page .studio-learning .studio-secondary-details:has(details[open]) { grid-template-columns:minmax(0,1fr); }
+.assistant-page .studio-learning .studio-secondary-details:has(details[open]) .studio-note-action { justify-self:start; }
+.assistant-page .studio-learning .profile-learning-review-body :is(ul,li)[hidden] { display:none; }
 .assistant-page .studio-learning .profile-learning-review-body > ul > li { padding:0; border:0; }
 .assistant-page .studio-learning .profile-learning-review-body .decision-proposal-text { margin:0; font-size:20px; line-height:1.45; }
 

@@ -63,3 +63,19 @@ it("treats unavailable work and an unknown baseline truthfully",async()=>{
   expect(await within(notes).findByText("Current: Skill baseline status unknown")).toBeVisible();
   expect(within(notes).queryByText(/Notes for configured settings/)).toBeNull();
 });
+
+it("does not show a green readiness result when the non-bundled skill baseline is unknown in an otherwise healthy configuration",async()=>{
+  setup(view({stage:"watches",bundledObserver:false}));
+  overview.mockResolvedValueOnce({skill:"content-planner",baseline:"unknown",intent:{purpose:"Plan.",capabilities:[],scenarios:[],nonGoals:[],source:"derived"},capabilitiesExcerpt:false});
+  stubFetch({
+    "GET /api/org/assistants/daemon":{status:200,body:{status:"running"}},
+    "GET /api/org/leads/planner/observation-status":{status:200,body:{claude:null,codex:null}},
+    "POST /api/org/assistant-chats":{status:200,body:{conversations:[],contexts:[]}},
+  });
+  renderPage();
+  const readiness=await screen.findByTestId("assistant-readiness");
+  const issues=await within(readiness).findByRole("region",{name:"Needs attention"});
+  expect(await within(issues).findByText("Skill baseline status unknown")).toBeVisible();
+  expect(within(issues).getAllByRole("link")).toHaveLength(1);
+  expect(within(readiness).queryByText("No outstanding readiness issues found")).toBeNull();
+});

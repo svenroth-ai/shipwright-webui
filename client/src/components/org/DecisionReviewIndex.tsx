@@ -9,11 +9,27 @@ import { pluginReviewOf } from "../../lib/orgPluginReview";
 import { ChevronRight } from "lucide-react";
 import { useOrgChart } from "../../hooks/useOrgChart";
 import { proposalTitle } from "../../lib/proposalPresentation";
+import { blockDigest } from "../../lib/orgBlockDigest";
+import type { Recommendation } from "../../lib/learningReview";
 import type { ProposedDecisionEntry } from "../../lib/orgDecisionsApi";
 import type { EntryStatus } from "./DecisionEntryRow";
 
 type Row={entry:ProposedDecisionEntry;status:EntryStatus;reviewId:string};
 type IndexedRow={row:Row;index:number};
+const waiting=(row:Row)=>!["done","rejected","resolved-elsewhere"].includes(row.status.kind);
+export type SavedLearningTopics=Record<string,{title:string;action:Recommendation["action"]}>;
+function groupByTopic(rows:IndexedRow[],topics:SavedLearningTopics) {
+  const groups=new Map<string,{label:string;rows:IndexedRow[];suggested:number}>();
+  for(const indexed of rows){
+    const topic=topics[blockDigest(indexed.row.entry.block)];
+    const label=topic?.title??"Other or unclassified proposals";
+    const group=groups.get(label)??{label,rows:[],suggested:0};
+    group.rows.push(indexed);
+    if(waiting(indexed.row)&&(topic?.action==="accept"||topic?.action==="edit"))group.suggested++;
+    groups.set(label,group);
+  }
+  return [...groups.values()].sort((a,b)=>Number(b.suggested>0)-Number(a.suggested>0));
+}
 
 function destinationOf(entry: ProposedDecisionEntry, contexts: AssistantChatContext[]) {
   if (!isLearningEntry(entry.block) || pluginReviewOf(entry)) return { key:"other", label:"Other proposals" };
@@ -35,9 +51,9 @@ function groupByDestination(rows: IndexedRow[], contexts: AssistantChatContext[]
     group.rows.push(indexed);
     groups.set(destination.key, group);
   }
-  return [...groups.values()];
+  return [...groups.entries()].sort(([left],[right])=>Number(right==="skill")-Number(left==="skill")).map(([,group])=>group);
 }
-export function DecisionReviewIndex({rows,current,onSelect,compact=false}:{rows:Row[];current?:string;compact?:boolean;onSelect:(index:number)=>void}) {
+export function DecisionReviewIndex({rows,current,onSelect,compact=false,overview=false,savedTopics}:{rows:Row[];current?:string;compact?:boolean;overview?:boolean;savedTopics?:SavedLearningTopics;onSelect:(index:number)=>void}) {
   const chart=useOrgChart(false);
   const contextList=useQuery({queryKey:[...assistantChatKey,"list","",false],queryFn:()=>listAssistantChats(),retry:false,enabled:rows.some(row=>destinationOf(row.entry,[]).key==="context-review")});
   const contexts=contextList.isError?[]:contextList.data?.contexts??[];
@@ -52,6 +68,13 @@ export function DecisionReviewIndex({rows,current,onSelect,compact=false}:{rows:
     <h4 className="org-meta font-semibold px-2 py-1 break-words">{destination.label} · {destination.rows.length}</h4>
     {renderRows(destination.rows)}
   </section>);
+  if(overview)return <div className="grid gap-1" role="region" aria-label={savedTopics?"Proposals by topic":"Proposals by destination"}>
+    <p className="org-meta m-0">{savedTopics?"Topics from your saved review. Open a group to review individual proposals.":"Grouped by their proposed destination. Open a group to review individual proposals."}</p>
+    {[...groups.values()].flatMap(group=>savedTopics?groupByTopic(group,savedTopics):groupByDestination(group,contexts)).map(destination=><details key={destination.rows[0].row.reviewId} className="decision-review-jump border-b border-[var(--color-border)]">
+      <summary className="flex items-center justify-between gap-3 min-h-11 cursor-pointer"><span><strong>{destination.label}</strong> <span className="org-meta">· {destination.rows.filter(({row})=>waiting(row)).length} waiting{destination.rows.some(({row})=>!waiting(row))?` · ${destination.rows.length} total`:""}</span>{"suggested" in destination&&<small className="block org-meta">{String(destination.suggested)} suggested improvements</small>}</span><ChevronRight size={16} aria-hidden="true"/></summary>
+      {renderRows(destination.rows)}
+    </details>)}
+  </div>;
   const list=<div className="decision-review-index grid max-h-[30vh] gap-2 overflow-auto pr-1 mb-3" aria-label="Proposals by assistant">{[...groups].map(([id,group])=><details key={id} className="min-w-0 rounded-lg border border-[var(--color-border)] px-3 py-1" open={compact||group.some(item=>item.row.reviewId===current)||undefined}>
     <summary className="flex items-center justify-between gap-2 cursor-pointer min-h-11 font-semibold text-sm"><span>{chart.data?.leads[id]?.name??id} <span className="font-normal">· {group.length}</span></span><ChevronRight size={16} aria-hidden="true"/></summary>
     {reviewLink(id,group)}
