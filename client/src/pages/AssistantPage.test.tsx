@@ -224,6 +224,34 @@ describe("AssistantPage (assistant-sessions WU 14B, AS-9)", () => {
   });
 
   // @covers FR-01.71
+  it("collapses only consecutive identical no-change records and retains every original timestamp",async()=>{
+    setup();
+    const noChange=(ts:string,command="learning reconcile")=>({ts,kind:"cli_write",data:{command,outcome:"unchanged"}});
+    const entries=[
+      noChange("2026-12-02T09:04:00Z"),
+      noChange("2026-12-02T09:03:00Z"),
+      {kind:"cli_write",ts:"2026-12-02T09:02:00Z",data:{command:"learning reconcile",outcome:"applied"}},
+      noChange("2026-12-02T09:01:00Z"),
+      noChange("2026-12-02T09:00:00Z","state update"),
+      noChange("2026-12-01T09:00:00Z"),
+    ].map(parsed=>({parsed,raw:JSON.stringify(parsed)}));
+    audit.mockResolvedValue({entries,total:entries.length,nextCursor:null});
+    renderPage();
+    fireEvent.click(await screen.findByTestId("assistant-open-activity"));
+    const dialog=await screen.findByTestId("assistant-activity-dialog");
+    const rows=await within(dialog).findAllByTestId("assistant-history-event");
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toHaveTextContent("2 identical entries");
+    expect(rows[0]).toHaveTextContent("Checked learning records");
+    fireEvent.click(within(rows[0]).getByText("Details"));
+    expect(rows[0]).toHaveTextContent("2026-12-02T09:04:00Z");
+    expect(rows[0]).toHaveTextContent("2026-12-02T09:03:00Z");
+    expect(rows[1]).toHaveTextContent("Result: Completed");
+    expect(rows[2]).not.toHaveTextContent("identical entries");
+    expect(rows[3]).toHaveTextContent("Assistant settings update");
+  });
+
+  // @covers FR-01.71
   it("keeps the watcher summary, focus, learnings and detailed skill tools in their own sections", async () => {
     setup({ pageView: view({ skill: "leadwright-observer", bundledObserver: true, stage: "watches", watcherFocus: "Watch for accessible form labels." }) });
     renderPage();

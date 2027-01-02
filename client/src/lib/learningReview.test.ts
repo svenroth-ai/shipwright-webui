@@ -39,7 +39,7 @@ it("groups genuinely labelled recommendations without changing the 31 exact IDs 
   expect(groups.flatMap(group=>group.rows.map(row=>row.id)).sort()).toEqual(many.map(item=>item.id).sort());
   expect(parsed[23].topic).toBeUndefined();
   expect(parsed[24].topic).toBeUndefined();
-  const legacy=rows.map(({topic,...row})=>row);
+  const legacy=rows.map(({topic:_topic,...row})=>row);
   const ungrouped=parseReviewSummary(reply({recommendations:legacy}),many)!;
   expect(reviewTopicGroups(ungrouped)).toEqual([{rows:ungrouped}]);
 });

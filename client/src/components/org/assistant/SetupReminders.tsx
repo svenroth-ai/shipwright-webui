@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
+import { CircleCheck } from "lucide-react";
+import { ProfileRowContent } from "./assistantBits";
 import { assistantKeys, fetchAssistantPage, type AssistantPageView } from "../../../lib/assistantApi";
 import { editErrorText } from "../../../lib/assistantEditApi";
 import { suggestionLabels, suggestionLinks, type SetupSuggestion, type SetupSuggestionTarget } from "../../../lib/setupSuggestions";
@@ -38,7 +40,7 @@ export function SavedSetupReminders({ view, currentSettings }: {
     {open.length > 0 && renderRows(open)}
     {configured.length > 0 && <details className="assistant-configured-reminders">
       <summary className="assistant-summary-row">
-        <span><strong>Notes for configured settings ({configured.length})</strong><small className="block org-meta">Optional to revisit or dismiss.</small></span>
+        <ProfileRowContent icon={CircleCheck} title={`Notes for configured settings (${configured.length})`} description="Optional to revisit or dismiss." />
       </summary>
       {renderRows(configured)}
     </details>}

@@ -7,7 +7,7 @@ import { AUDIT_KIND_LABELS } from "../../../lib/auditKindLabels";
 import { blockDigest } from "../../../lib/orgBlockDigest";
 import { ApiError } from "../../../lib/externalApi";
 import { fetchLeadAuditLog, type AuditLogEntry } from "../../../lib/orgApi";
-import { DEFAULT_WINDOW, MAX_WINDOW, mergeAuditTimelineEntries } from "../../../lib/auditTimelineMerge";
+import { DEFAULT_WINDOW, MAX_WINDOW, mergeAuditTimelineEntries, type AuditTimelineRow } from "../../../lib/auditTimelineMerge";
 import { SegmentedControl } from "../../common/SegmentedControl";
 import { OrgViewerDialog } from "../OrgViewerDialog";
 import { AssistantFinished } from "./AssistantFinished";
@@ -84,8 +84,14 @@ function eventDescription(entry: AuditLogEntry) {
   const data = fields && typeof fields === "object" && !Array.isArray(fields) ? fields as Record<string, unknown> : {};
   const reason = asText(data.reason) ?? asText(data.brake) ?? "";
   const stage = asText(data.stage) ?? "";
+  const command = asText(data.command);
+  const commandTitle = kind === "cli_write" ? ownLabel({
+    "state create-watcher":"Watcher setup",
+    "state update":"Assistant settings update",
+    "learning reconcile":"Checked learning records",
+  }, command ?? "") : undefined;
   const title = kind === "wake_session_started" && data.unconfirmed === true ? "Automatic start requested"
-    : ownLabel(EVENT_LABELS, kind) ?? ownLabel(AUDIT_KIND_LABELS, kind) ?? (parsed ? "Other recorded activity" : "Activity entry could not be read");
+    : commandTitle ?? ownLabel(EVENT_LABELS, kind) ?? ownLabel(AUDIT_KIND_LABELS, kind) ?? (parsed ? "Other recorded activity" : "Activity entry could not be read");
   // Free-form audit summaries often contain technical identifiers. Keep the original
   // under Details and surface only recorded operator-facing facts here.
   const report = kind === "session_summary" ? asText(data.sentence) ?? asText(parsed?.summary)?.replace(/^Session: /, "") : undefined;
@@ -115,6 +121,27 @@ function eventDescription(entry: AuditLogEntry) {
 
 function dayLabel(at: number | null) {
   return at === null ? "Unknown date" : new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+}
+
+function unchangedEntryKey(row: AuditTimelineRow): string | undefined {
+  const parsed = row.entry.parsed;
+  const data = parsed?.data;
+  if (parsed?.kind !== "cli_write" || !data || typeof data !== "object" || (data as Record<string,unknown>).outcome !== "unchanged") return;
+  const { ts: _ts, ...record } = parsed;
+  // Only collapse exactly equal no-op audit records apart from their time.
+  // Changes, failures, different sources and intervening events keep their rows.
+  return JSON.stringify(record);
+}
+
+function consecutiveEntries(rows: AuditTimelineRow[]): AuditTimelineRow[][] {
+  const groups: AuditTimelineRow[][] = [];
+  for (const row of rows) {
+    const previous = groups.at(-1);
+    const key = unchangedEntryKey(row);
+    if (key && previous && unchangedEntryKey(previous[0]) === key) previous.push(row);
+    else groups.push([row]);
+  }
+  return groups;
 }
 
 function Timeline({ id }: { id: string }) {
@@ -148,7 +175,8 @@ function Timeline({ id }: { id: string }) {
     {!query.isPending && !query.isError && rows.length === 0 && <p className="org-muted">No recorded activity yet.</p>}
     {[...grouped].map(([day, entries]) => <section key={day} className="assistant-activity-day" aria-label={day}>
       <h3>{day}</h3>
-      {entries.map(row => {
+      {consecutiveEntries(entries).map(records => {
+        const [row] = records;
         const event = eventDescription(row.entry);
         return <article key={`${row.index}:${blockDigest(row.entry.raw)}`} className="assistant-timeline-item" data-testid="assistant-history-event">
           <time dateTime={row.tsMs === null ? undefined : new Date(row.tsMs).toISOString()}>{row.tsMs === null ? "Unknown time" : new Date(row.tsMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
@@ -156,10 +184,10 @@ function Timeline({ id }: { id: string }) {
             <h4>{event.title}</h4>
             {event.summary && event.summary.replace(/[.!?]$/, "") !== event.title && <p>{event.summary}</p>}
             {event.cause && <p>{event.cause}</p>}
-            {event.status && <p>Result: {event.status}</p>}
+            {event.status && <p>Result: {event.status}{records.length > 1 && <span className="org-meta"> · {records.length} identical entries</span>}</p>}
             {event.next && <p className="org-meta">{event.next}</p>}
             <details className="assistant-timeline-details"><summary><ChevronRight size={14} aria-hidden="true" /> Details</summary>
-              <pre>{row.entry.parsed ? JSON.stringify(row.entry.parsed, null, 2) : row.entry.raw}</pre>
+              <pre>{records.map(record => record.entry.parsed ? JSON.stringify(record.entry.parsed, null, 2) : record.entry.raw).join("\n\n")}</pre>
             </details>
           </div>
         </article>;

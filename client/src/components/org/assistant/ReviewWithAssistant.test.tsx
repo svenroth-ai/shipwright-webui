@@ -82,7 +82,7 @@ it("renders all 31 individual recommendations under optional topics and selects 
   fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Choice 31"}));
   expect(choose).toHaveBeenCalledWith(["L31"]);
   expect(change).not.toHaveBeenCalled();
-  rerender(<ReviewSummary items={items} recommendations={recommendations.map(({topic,...row})=>row)} selected={["L31"]} receipts={{}} busy={false} onSelect={choose} onChange={change}/>);
+  rerender(<ReviewSummary items={items} recommendations={recommendations.map(({topic:_topic,...row})=>row)} selected={["L31"]} receipts={{}} busy={false} onSelect={choose} onChange={change}/>);
   expect(screen.getAllByRole("checkbox")).toHaveLength(31);
   expect(screen.queryByRole("heading",{name:/Keyboard access/})).toBeNull();
   expect(screen.getByRole("checkbox",{name:"Apply recommendation for Choice 31"})).toBeChecked();

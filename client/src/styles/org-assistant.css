@@ -496,3 +496,4 @@ html[data-width="compact"] .assistant-timeline-item { grid-template-columns:54px
 [data-testid="assistant-readiness"] .org-panel-h h2 { text-transform:none; letter-spacing:normal; }
 
 .assistant-configured-reminders > summary { cursor:pointer; padding-block:8px; }
+.assistant-configured-reminders[open] > summary .assistant-row-chevron { transform:rotate(90deg); }

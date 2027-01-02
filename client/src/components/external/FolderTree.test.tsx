@@ -264,7 +264,7 @@ describe("FolderTree — A18 left card (glass Files card + greyed head)", () => 
   });
 });
 
-describe("FolderTree � unassigned task vs. missing project", () => {
+describe("FolderTree — unassigned task vs. missing project", () => {
   // @covers FR-01.02
   it("shows a neutral empty state without accessing a synthetic project or its files", async () => {
     const fetchMock = mockTreeFetch(BASE);
