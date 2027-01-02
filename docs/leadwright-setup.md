@@ -136,7 +136,7 @@ available.
 
 ## Edit the learning focus
 
-Open **Its job > Learning focus** on any assistant. Set a priority for learning from authorized work, or clear it. It stays with the assistant across changes of skill or stage and never changes its job or permissions.
+Open **Learning > Observation > Learning focus** on an assistant. Set a priority for learning from authorized work, or define a detailed focus with its learning objective, what to notice, what to leave out and when to generalize. Include genuine context-specific exceptions. **Help me refine** opens the assistant’s normal conversation; the guided questions also consider its current role and active skill. Review and edit all suggested fields before you choose **Save focus**. The previous focus remains until you save. A focus stays with the assistant across skill or stage changes and never changes its job or permissions. Existing simple priorities remain supported.
 
 **Help me refine** opens the regular conversation with this assistant with its usual budget, available models and permission choices. Send your question, discuss the focus, and choose **Use reply as focus** when the reply is ready. Edit the proposal and save explicitly. You can return to the conversation without saving the focus. **Use guided questions** is also available: up to three answers, an estimated cap of USD 0.50 per explicit request outside the assistant budget. You can always edit manually. Update Leadwright if the focus command is unavailable.
 
@@ -152,7 +152,7 @@ After setup, open **Org** from the sidebar, **More** on mobile, or the command p
 
 1. **Access.** Allow the folders the watcher may read. Give separate approval for any protected folder it needs.
 2. **Sources.** Search recent sessions by title, project or full session ID, or filter by Claude Code or Codex. When a title is unavailable, use the project, date and short session ID to identify it. Confirm each whole-project choice. It includes future sessions and can replace individual selections for that client. Choosing a source never grants folder access.
-3. **Settings.** Choose **Learn from me**, **Follow the work**, or both for each client. Use **Learning focus** to tell the watcher what to pay attention to, such as how you review releases.
+3. **Settings.** Choose **Learn from me**, **Follow the work**, or both for each client. Use **Learning focus** or **Define a detailed focus** to describe what the watcher should learn, the boundaries and which observations transfer to other work.
 
 Name the watcher, choose its reporting line and set its weekly budget. Expand **Folder identifier** if you need to change the identifier generated from its name. If Leadwright is stopped, you may opt to start it after saving. A running daemon picks up the watcher automatically. It checks for new observations about every ten minutes and schedules a watcher review every fifteen minutes, subject to its budget.
 

@@ -1,3 +1,4 @@
+import type { LearningFocus } from "./learningFocus";
 /*
  * assistantApi.ts — the assistant page's reads (assistant-sessions WU 14B,
  * AS-9) over `/api/org/leads/:id/{page,skill,control-status}`.
@@ -43,6 +44,7 @@ export interface AssistantPageView {
   name: string;
   skill: string;
   watcherFocus?: string;
+  learningFocus?: LearningFocus;
   bundledObserver?: boolean;
   /** null: reports to the operator. */
   reportsTo: AssistantRefView | null;

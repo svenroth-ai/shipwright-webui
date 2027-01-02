@@ -23,6 +23,8 @@ import { useAssistantModelCatalogue } from "../../../hooks/useAssistantModelCata
 import { useSettings } from "../../../hooks/useSettings";
 import { buildAssistantRecord, finishCheck, modelBudgetBlocker, type AssistantWizardAction, type AssistantWizardAnswers } from "./assistantWizardState";
 import type { useCreateAssistant } from "./useAssistantWizardQueries";
+import { LearningFocusFields } from "../../org/assistant/LearningFocusFields";
+import { emptyLearningFocus, validLearningFocus } from "../../../lib/learningFocus";
 import { BudgetField, RootsFields } from "./wizardFields";
 
 interface PlaceStepProps {
@@ -60,10 +62,11 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
   };
 
   const ownReference = answers.sharedSkills?.some(row=>row.name===answers.checkedSkill)??false;
-  const disabled = ownReference || unknown || !!modelBlocker || !check.ok || !completeObservationChoice(sources) || watcher?.validFocus === false || create.isPending || create.isSuccess;
-  const blocker = ownReference ? "Remove the assistant’s own skill from its shared references." : unknown ? "Check the Org page before creating another assistant." : create.isPending
+  const invalidFocus=answers.learningFocus!==undefined&&!validLearningFocus(answers.learningFocus);
+  const disabled = invalidFocus || ownReference || unknown || !!modelBlocker || !check.ok || !completeObservationChoice(sources) || watcher?.validFocus === false || create.isPending || create.isSuccess;
+  const blocker = invalidFocus ? "Enter a learning objective or remove the detailed focus." : ownReference ? "Remove the assistant’s own skill from its shared references." : unknown ? "Check the Org page before creating another assistant." : create.isPending
     ? "Checking access and creating the assistant. Large histories can take longer." : watcher?.validFocus === false
-    ? "Use one line for the learning focus." : !completeObservationChoice(sources) ? "Choose what to learn for each selected client." : modelBlocker ?? check.blocker;
+    ? "Enter a valid learning focus before continuing." : !completeObservationChoice(sources) ? "Choose what to learn for each selected client." : modelBlocker ?? check.blocker;
   const nameField = <>
       <label className="aw-label" htmlFor="assistant-wizard-name">
         Name
@@ -157,6 +160,10 @@ export function PlaceStep({ answers, dispatch, assistants, taskStatus, create, s
       <section className="org-fieldset mt-4" aria-label="Observation access">
         <h2 className="font-semibold">Observation access</h2>
         <ObservationSourceFields value={sources} set={setSources} />
+        {answers.learningFocus ? <>
+          <LearningFocusFields value={answers.learningFocus} onChange={learningFocus=>set({learningFocus})}/>
+          <button type="button" className="btn-outline btn-row-level" onClick={()=>set({learningFocus:undefined})}>Remove detailed focus</button>
+        </> : <button type="button" className="btn-outline btn-row-level" onClick={()=>set({learningFocus:{...emptyLearningFocus}})}>Define a detailed learning focus</button>}
       </section>
       {!watcher&&<details className="org-fieldset" onToggle={event=>setSharedOpen(event.currentTarget.open)}>
         <summary>Shared skills (optional){answers.sharedSkills?.length ? ` · ${answers.sharedSkills.length} selected` : ""}</summary>

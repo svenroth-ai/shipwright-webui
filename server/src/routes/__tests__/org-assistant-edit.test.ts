@@ -102,6 +102,26 @@ describe("POST /api/org/leads/:id/settings/:group — `leadwright state update -
     expect(JSON.parse(calls[1].stdin)).toEqual({ operatorSecret: SECRET, focus });
   });
 
+  it("requires the structured focus capability and binds refinement and saving to the displayed assistant revision", async()=>{
+    const fields={objective:"Improve accessibility",include:"Contrast\nMobile labels",exclude:"Release policy",generalization:"Keep product exceptions"};
+    const contract=contractReply();
+    const {runOperatorCli,calls}=scripted([
+      {...contract,stdout:{...contract.stdout,commands:["skill refine-focus --stdin"],learningFocusVersion:1}},
+      {code:0,stdout:{contractVersion:2,ok:true,command:"skill refine-focus",question:"",draft:"",learningFocus:fields,costUsd:0.01}},
+      {...contract,stdout:{...contract.stdout,commands:["state update <id> --group focus --if-match <rev> --stdin"],learningFocusVersion:1}},
+      saved("planner",4),
+    ]);
+    const route=app({runOperatorCli});
+    const refine="/api/org/leads/planner/refine-focus", focus="/api/org/leads/planner/settings/focus";
+    const request={text:"Objective: Improve accessibility\nInclude: Contrast",turns:[],structured:true,assistantRevision:3};
+    expect((await route.request(refine,post({...request,assistantId:"writer"}))).status).toBe(400);
+    expect(await (await route.request(refine,post(request))).json()).toMatchObject({learningFocus:fields,draft:""});
+    expect(JSON.parse(calls[1].stdin).focus).toEqual({...request,assistantId:"planner"});
+    expect((await route.request(focus,post({rev:3,change:{learningFocus:{...fields,unexpected:"invalid"}}}))).status).toBe(400);
+    expect((await route.request(focus,post({rev:3,change:{learningFocus:fields}}))).status).toBe(200);
+    expect(JSON.parse(calls[3].stdin).change).toEqual({learningFocus:fields});
+  });
+
   // @covers FR-01.71
   it("negotiates reporting support and forwards an explicit move to You with the displayed revision", async () => { // @covers FR-01.71
     const contract = contractReply();
