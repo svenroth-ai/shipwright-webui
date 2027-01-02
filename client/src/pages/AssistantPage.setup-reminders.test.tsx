@@ -34,3 +34,18 @@ it("keeps an assigned context reminder optional and tucked away without deleting
   expect(within(section).getByText("Current: 1 assigned")).toBeVisible();
   expect(posts(calls)).toEqual([]);
 });
+
+it("keeps actual readiness issues ahead of optional notes without presenting the latter as an operating blocker",async()=>{
+  setup(view({status:"inactive",budgetUsd:0,setupSuggestions:[{target:"communication",text:"Consider a different reporting style."}]}));
+  stubFetch({});
+  renderPage();
+  const readiness=await screen.findByTestId("assistant-readiness");
+  const issues=within(readiness).getByRole("region",{name:"Needs attention"});
+  expect(within(issues).getByText("Inactive · starts are paused")).toBeVisible();
+  expect(within(issues).getByText("Starts stopped by the configured budget")).toBeVisible();
+  const notes=within(readiness).getByRole("region",{name:"Setup reminders"});
+  expect(issues.compareDocumentPosition(notes)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(notes).getByText("Consider a different reporting style.")).toBeVisible();
+  expect(within(notes).getByRole("link",{name:"Communication"})).toBeVisible();
+  expect(within(readiness).queryByText("No outstanding readiness issues found")).toBeNull();
+});

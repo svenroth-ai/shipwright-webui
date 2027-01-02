@@ -87,3 +87,18 @@ it("renders all 31 individual recommendations under optional topics and selects 
   expect(screen.queryByRole("heading",{name:/Keyboard access/})).toBeNull();
   expect(screen.getByRole("checkbox",{name:"Apply recommendation for Choice 31"})).toBeChecked();
 });
+
+it("shows the learning first and keeps edited wording primary with its original recoverable",()=>{
+  const items=reviewItems(entries,"designer");
+  const recommendations:Recommendation[]=[
+    {id:items[0].id,action:"edit",wording:"Keep keyboard focus visible on every control.",reason:"Clarify the scope.",topic:"Keyboard access"},
+    {id:items[1].id,action:"defer",reason:"Needs discussion.",topic:"Keyboard access"},
+  ];
+  render(<ReviewSummary items={items} recommendations={recommendations} selected={[items[0].id]} receipts={{}} busy={false} onSelect={vi.fn()} onChange={vi.fn()}/>);
+  expect(screen.getByLabelText("Edited wording")).toHaveValue("Keep keyboard focus visible on every control.");
+  expect(screen.getByText(items[0].rule)).not.toBeVisible();
+  fireEvent.click(screen.getByText("Original learning"));
+  expect(screen.getByText(items[0].rule)).toBeVisible();
+  expect(screen.getByRole("checkbox",{name:`Apply recommendation for ${items[1].rule}`})).toBeDisabled();
+  expect(screen.getByText(items[1].rule)).toBeVisible();
+});

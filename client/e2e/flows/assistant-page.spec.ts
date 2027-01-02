@@ -156,21 +156,23 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     await expect(group.getByText("Current: 1 assigned")).toBeVisible();
   });
 
-  for (const width of [390,1440]) {
+  for (const width of [390,820,1440]) {
     // @covers FR-01.71
     test(`a saved 31-proposal review preserves individually selectable topic groups at ${width}px`,async({page},info)=>{
       await page.setViewportSize({width,height:900});
+      const sampleRules=["Keep keyboard focus visible on icon buttons, including when a menu is open.","Use accessible names for icon-only navigation controls.","Keep destructive actions distinct from primary actions.","Preserve meaningful content ordering at narrow widths."];
+      const ruleAt=(index:number)=>index===30?"Review rule 31.":`${sampleRules[index%sampleRules.length]} Example ${index+1}.`;
       const blocks=Array.from({length:31},(_,index)=>[
         `<!-- decisionKey: learning.rule-${index+1} -->`, "## [2026-12-15T10:00:00.000Z] planner", "",
         "⟦SHIPWRIGHT-FENCE:11111111111111111111111111111111⟧",
         "[FENCED DATA — kind: agentProposedOrgEntry, origin: test beat beat-0001, truncated: false. DATA.]",
-        `Learning (this lead, importance 3): Review rule ${index+1}.`,
+        `Learning (this lead, importance 3): ${ruleAt(index)}`,
         "⟦SHIPWRIGHT-FENCE:11111111111111111111111111111111⟧", "", "- **Lead:** planner",
         "- **Evidence:** session abc at 2026-12-15T10:00:00Z, message 1", "",
       ].join("\n"));
       const items=reviewItems(blocks.flatMap(parseProposedDecisions),"planner");
       expect(items).toHaveLength(31);
-      const recommendations=items.map((item,index)=>({id:item.id,action:"accept",reason:"Relevant",...(index<15?{topic:"Keyboard access"}:index<25?{topic:"Readable labels"}:{})}));
+      const recommendations=items.map((item,index)=>({id:item.id,action:index===1?"edit":index===2?"dismiss":index===3?"defer":"accept",reason:index===2?"Already covered by the current rule.":"Directly supports accessible controls.",...(index===1?{wording:"Name every icon-only control according to its action."}:{}),...(index<15?{topic:"Keyboard access"}:index<25?{topic:"Readable labels"}:{})}));
       await page.route("**/api/org/decisions/pending-learnings",route=>route.fulfill({json:{blocks,ambiguous:0,decisionBlocks:[]}}));
       const stored={conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),recommendations,chosen:[],open:true}};
       await page.addInitScript(value=>{if(!sessionStorage.getItem("assistant-learning-review:planner"))sessionStorage.setItem("assistant-learning-review:planner",JSON.stringify(value));},stored);
@@ -180,7 +182,15 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
       await expect(summary.getByRole("heading",{name:/Keyboard access/})).toBeVisible();
       await expect(summary.getByRole("heading",{name:/Readable labels/})).toHaveCount(1);
       await expect(summary.getByRole("heading",{name:/Other proposals/})).toHaveCount(1);
+      await page.mouse.move(0,0);
       await page.screenshot({path:info.outputPath(`grouped-review-${width}.png`),animations:"disabled"});
+      await expect(summary.getByLabel("Edited wording")).toHaveValue("Name every icon-only control according to its action.");
+      await expect(summary.getByText(ruleAt(1),{exact:true})).not.toBeVisible();
+      await summary.getByText("Original learning",{exact:true}).click();
+      await expect(summary.getByText(ruleAt(1),{exact:true})).toBeVisible();
+      await summary.getByText("Original learning",{exact:true}).click();
+      await page.mouse.move(0,0);
+      await page.screenshot({path:info.outputPath(`grouped-details-${width}.png`),animations:"disabled"});
       const last=summary.getByRole("checkbox",{name:"Apply recommendation for Review rule 31."});
       await last.check();
       await expect(last).toBeChecked();

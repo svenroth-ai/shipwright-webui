@@ -28,7 +28,7 @@ export function AssistantReadiness({view,visible}:{view:AssistantPageView;visibl
   const baseline=overview.data?.skill===view.skill?overview.data.baseline:undefined;
   const rows:Row[]=[
     {icon:ShieldCheck,title:"Role and status",targets:["stage"],description:view.status==="inactive"?"Inactive · starts are paused":watcher?"Active · Watches":view.stage==="acts"?"Active · Acts":"Active · Proposes",to:view.status==="inactive"?"?tab=settings&setting=status":"?tab=settings&setting=role",attention:view.status==="inactive"},
-    {icon:Activity,title:"Leadwright",description:daemon.isError?"Status could not be checked":daemon.isPending?"Checking status…":daemonStatusLabel(daemon.data),to:"/org",attention:daemon.isError||!!daemon.data&&daemon.data.status!=="running"},
+    {icon:Activity,title:"Leadwright",description:daemon.isError?"Status could not be checked":daemon.isPending?"Checking status…":daemonStatusLabel(daemon.data),to:"/org",attention:daemon.isError||!!daemon.data&&(daemon.data.status!=="running"||!!daemon.data.transition||!!daemon.data.startFailed)},
     {icon:Wallet,title:"Budget",targets:["budget"],description:view.budgetUsd===0?"Starts stopped by the configured budget":view.budgetUsd===null?"No weekly cap configured":`$${view.budgetUsd} per 7 days configured`,to:"?tab=settings&setting=budget",attention:view.budgetUsd===0},
     {icon:Clock,title:"Timing",targets:["schedule"],description:view.schedules?`${view.schedules.observation.length} observation · ${view.schedules.work.length} work${watcher&&view.schedules.work.length?" (inactive)":""}`:wakeText(view.wake),to:"?tab=settings&setting=schedule"},
     {icon:BookOpen,title:"Skill",targets:["skill"],description:watcher&&view.bundledObserver?"Bundled observer · specialised skill optional":overview.isError?"Skill could not be checked":overview.isPending?"Checking skill…":baseline==="present"?"Skill and recorded baseline available":baseline==="absent"?"Skill available · no recorded baseline":"Skill baseline status unknown",to:"?tab=settings&setting=skill",attention:overview.isError&&!view.bundledObserver},
@@ -48,10 +48,13 @@ export function AssistantReadiness({view,visible}:{view:AssistantPageView;visibl
       [observation.data?.claude, observation.data?.codex].some(source => !!source && source.problem === null),
     focus: !!(view.learningFocus?.objective || view.watcherFocus),
     skill: !view.bundledObserver && overview.isSuccess && !!baseline,
-    stage: view.status === "active",
+    // Active status alone cannot prove the role mentioned in a free-text note.
+    stage: false,
     reviews: work.isSuccess && !!work.data?.reviewRules.length,
     plan: work.isSuccess && work.data?.planCurrent !== false && !!work.data?.workPlan?.length,
-    schedule: view.schedules ? view.schedules.observation.length + view.schedules.work.length > 0 : !!(view.wake.schedule || view.wake.event),
+    // A generic schedule note may describe either observation or work. A
+    // single configured schedule cannot prove that both are covered.
+    schedule: !!(view.schedules?.observation.length && view.schedules?.work.length),
     budget: view.budgetUsd !== null && view.budgetUsd > 0,
   };
   const currentSettings: Partial<Record<SetupSuggestionTarget, CurrentSetting>> = {};
@@ -62,12 +65,22 @@ export function AssistantReadiness({view,visible}:{view:AssistantPageView;visibl
     currentSettings.plan = { description:"Work stays inactive while the assistant Watches.", configured:false };
     currentSettings.reviews = { description:"Review activity applies when the assistant handles work.", configured:false };
   }
-  const attention=rows.filter(row=>row.attention).length;
+  const attention=rows.filter(row=>row.attention);
+  const checking=daemon.isPending||observation.isPending||overview.isPending||chats.isPending||(!watcher&&work.isPending);
+  const operatingTitles=new Set(["Role and status","Leadwright","Budget"]);
+  const operating=rows.filter(row=>operatingTitles.has(row.title));
+  const configuration=rows.filter(row=>!operatingTitles.has(row.title));
+  const renderRow=(row:Row)=><Link key={row.title} to={row.to} state={state} replace={row.to.startsWith("?")} className="assistant-summary-row"><ProfileRowContent icon={row.icon} title={row.title} description={row.description}/></Link>;
   return <Sheet title="Readiness" testId="assistant-readiness" bare studio>
-    <SavedSetupReminders view={view} currentSettings={currentSettings}/>
-    <details className="assistant-readiness-details" open={attention>0||undefined}>
-      <summary className="assistant-summary-row"><ProfileRowContent icon={attention?Activity:CircleCheck} title={attention?`${attention} ${attention===1?"setting needs":"settings need"} attention`:"Review current configuration"} description="Readiness depends on current access, runtime and budget."/></summary>
-      {rows.map(row=><Link key={row.title} to={row.to} state={state} replace={row.to.startsWith("?")} className="assistant-summary-row"><ProfileRowContent icon={row.icon} title={row.title} description={row.description}/></Link>)}
+    {attention.length>0?<section aria-label="Needs attention"><h3 className="text-base font-semibold">Needs attention</h3>{attention.map(renderRow)}</section>:<p className="flex items-center gap-2 py-2 m-0" role="status">{checking?<Activity size={18} aria-hidden="true"/>:<CircleCheck size={18} aria-hidden="true"/>}{checking?"Checking current readiness…":"No outstanding readiness issues found"}</p>}
+    <details className="assistant-readiness-details">
+      <summary className="assistant-summary-row"><ProfileRowContent icon={Activity} title="Operating status" description="Stage, runtime and budget"/></summary>
+      {operating.map(renderRow)}
     </details>
+    <details className="assistant-readiness-details">
+      <summary className="assistant-summary-row"><ProfileRowContent icon={ShieldCheck} title="Current configuration" description="Skill, access, timing and other settings"/></summary>
+      {configuration.map(renderRow)}
+    </details>
+    <SavedSetupReminders view={view} currentSettings={currentSettings}/>
   </Sheet>;
 }
