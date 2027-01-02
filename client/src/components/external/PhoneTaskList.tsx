@@ -14,7 +14,8 @@ import { taskLastModifiedMs } from "../../lib/taskSort";
 import { groupByColumn } from "./boardGrouping";
 import { orderPhoneList, type PhoneListSort } from "./phoneListSort";
 import { iconClass, StatePill, stateIcon } from "./taskCardState";
-import { isReadOnlyTask, opensTaskPage, swUnavailable } from "../../lib/swBoard";
+import { isReadOnlyTask, isSwChangeCard, opensTaskPage, swUnavailable } from "../../lib/swBoard";
+import { SwCardMenu } from "./SwCardMenu";
 import { useTaskActions } from "./useTaskActions";
 import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
 import { TaskStateBadge } from "./TaskStateBadge";
@@ -88,7 +89,11 @@ function PhoneListRow({ task, project }: { task: ExternalTask; project: string }
             {primary}
           </span>
         )}
-        {!readOnly && <span className="phone-list-menu" onClick={(ev) => ev.stopPropagation()}>{menu}</span>}
+        {(!readOnly || isSwChangeCard(task)) && (
+          <span className="phone-list-menu" onClick={(ev) => ev.stopPropagation()}>
+            {readOnly ? <SwCardMenu task={task} /> : menu}
+          </span>
+        )}
       </div>
       {dialogs}
     </li>

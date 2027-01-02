@@ -55,7 +55,8 @@ import {
 import { TaskCardPhaseBadge } from "./TaskCardPhaseBadge";
 import { TaskStateBadge } from "./TaskStateBadge";
 import { LaunchOrOpenTerminal } from "./LaunchOrOpenTerminal";
-import { isReadOnlyTask, opensTaskPage, readOnlyNote } from "../../lib/swBoard";
+import { isReadOnlyTask, isSwChangeCard, opensTaskPage, readOnlyNote } from "../../lib/swBoard";
+import { SwCardMenu } from "./SwCardMenu";
 import { taskPrimaryAction, useTaskShownAsChat } from "./useTaskActions";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { AssistantAssignmentCard } from "./AssistantAssignmentCard";
@@ -271,7 +272,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
     }
   };
 
-  // A read-only row (Shipwright 2.0) has no menu or buttons; only a change has a task page.
+  // A read-only row (Shipwright 2.0) has no buttons; a change has a task page and its card's menu.
   const readOnly = isReadOnlyTask(task);
   const opens = opensTaskPage(task);
   const go = () => {
@@ -367,6 +368,7 @@ function TaskListRow({ task }: { task: ExternalTask }) {
           onKeyDown={(ev) => ev.stopPropagation()}
         >
           <div className="flex shrink-0 items-center justify-end gap-1">
+            {isSwChangeCard(task) && <SwCardMenu task={task} />}
             {!readOnly && (
               <>
                 {(isDraft || isInProgress) && (

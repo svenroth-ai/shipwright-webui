@@ -1,0 +1,1 @@
+- The row of a Shipwright 2.0 change in the list view and the phone list has the same menu as its board card (Open, Resume, Stop run).
