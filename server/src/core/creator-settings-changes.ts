@@ -1,3 +1,4 @@
+import { assistantLabel,triggerLabel,modelLabel } from "./creator-settings-labels.js";
 import { isDeepStrictEqual as sameBudget } from "node:util";
 import { buildChange, settingsSnapshot } from "../routes/org-assistant-edit.js";
 import type { LeadwrightAssistant as Assistant } from "./leadwright-state-reader.js";
@@ -14,8 +15,8 @@ function literal(text:string,path:string){
 }
 const describeBudget=(b:Record<string,unknown>)=>[
   "Rolling 7 days: "+(b.usd==null?"Uncapped":"USD "+b.usd),
-  "Assistant: "+(b.launch_model??(b.learning_model===undefined?"Existing default":"Inherit")),
-  "Learning: "+(b.learning_model??"Legacy settings"),
+  "Assistant: "+modelLabel(b.launch_model??(b.learning_model===undefined?"Existing default":"Inherit")),
+  "Learning: "+modelLabel(b.learning_model??"Legacy settings"),
 ].join("\n");
 
 export async function settingsChange(deps:SettingsDeps, p:SettingsSuggestion, row:Assistant,
@@ -29,7 +30,7 @@ export async function settingsChange(deps:SettingsDeps, p:SettingsSuggestion, ro
     pins[id]=assistants[id].rev;
     return true;
   }
-  const label=(id:string|null)=>id===null?"Nobody":id==="you"?"You":assistants[id].name+" ("+id+")";
+  const label=(id:string|null)=>id===null?"Nobody":id==="you"?"You":assistantLabel(assistants,id);
   const patch=(action:string,consequence:string,before:string,after:string,input:Record<string,unknown>)=>{
     if(p.group==="context"||p.group==="trust"||p.group==="trust-rejections"||p.group==="shared-skills")return invalid();
     const built=buildChange(p.group,input,row);
@@ -64,7 +65,7 @@ export async function settingsChange(deps:SettingsDeps, p:SettingsSuggestion, ro
     }
     case "wake-output":{
       const wake=p.change.wake??row.wake;
-      const describe=(value:Record<string,unknown>)=>record(value.event)?String(value.event.type)+(value.event.from?" from "+value.event.from:""):String(value.schedule);
+      const describe=(value:Record<string,unknown>)=>triggerLabel(value,label);
       for(const value of [row.wake as Record<string,unknown>,wake as Record<string,unknown>]){
         if(record(value.event)&&typeof value.event.from==="string"&&!contact(value.event.from))return invalid();
       }
@@ -98,7 +99,7 @@ export async function settingsChange(deps:SettingsDeps, p:SettingsSuggestion, ro
         budget.learning_model==="assistant"||budget.learning_model===undefined?work:budget.learning_model;
       if(capped&&(!catalogue.pricedModels.includes(String(work))||!catalogue.pricedModels.includes(String(learn))))
         return unavailable("Choose a priced model version for work and learning before setting a positive budget.");
-      return {...result,after:describeBudget(budget)+(inherited?"\nCurrent defaults: "+(defaults?.assistant??"native")+" / "+(defaults?.learning??"same as assistant"):"")};
+      return {...result,after:describeBudget(budget)+(inherited?"\nCurrent defaults: "+modelLabel(defaults?.assistant??"native")+" / "+modelLabel(defaults?.learning??"same as assistant"):"")};
     }
     default:return invalid();
   }

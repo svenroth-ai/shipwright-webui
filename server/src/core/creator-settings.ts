@@ -1,6 +1,7 @@
 import { isDeepStrictEqual as same } from "node:util";
 import { runLeadwrightOperatorCli,checkLeadwrightCliContract } from "./leadwright-cli-client.js";
 import { readLeadwrightState } from "./leadwright-state-reader.js";
+import { assistantLabel } from "./creator-settings-labels.js";
 import { settingsChange } from "./creator-settings-changes.js";
 import { contexts, shared, type SettingsDeps } from "./creator-settings-sources.js";
 import { record,settingsSuggestion,unavailable,unchanged,type SettingsSuggestion,type SettingsPrepared } from "./creator-settings-contract.js";
@@ -21,8 +22,7 @@ export async function prepareSettings(deps:SettingsDeps,p:SettingsSuggestion,ope
   };
   const all=read(),row=all[id];
   if(!Object.hasOwn(all,id)||!row||row.status==="archived")return missing();
-  const target=Object.values(all).some(other=>other!==row&&other.name.trim().toLowerCase()===row.name.trim().toLowerCase())?
-    row.name+" ("+id+")":row.name;
+  const target=assistantLabel(all,id);
   const run=deps.runOperatorCli??runLeadwrightOperatorCli;
   const root=deps.leadsRoot,checkout=deps.leadwrightCheckoutRoot;
   // The paired CLI added revision-aware trust and relationship checks together.
@@ -47,10 +47,12 @@ export async function prepareSettings(deps:SettingsDeps,p:SettingsSuggestion,ope
     const {revision:version,name,brief,references,assistantIds}=current;
     if(assistantIds.includes(id)===assigned)return unchanged();
     if(assigned&&assistantIds.length>=64)return unavailable("This context is at its assistant limit.");
+    const title=list.contexts.some(c=>c.contextId!==contextId&&c.name.trim().toLowerCase()===name.trim().toLowerCase())?
+      name+" ("+contextId+")":name;
     const members=assigned?[...assistantIds,id]:assistantIds.filter(member=>member!==id);
     const chat={action:"contextSave",contextId,revision:version,name,brief,references,assistantIds:members};
     return {target,revision:revision+":"+contextId+":"+version,action:"Change context assignment",
-      before:name+" ("+contextId+")\nAssigned: "+toggle(!assigned),after:name+" ("+contextId+")\nAssigned: "+toggle(assigned),
+      before:title+"\nAssigned: "+toggle(!assigned),after:title+"\nAssigned: "+toggle(assigned),
       consequence:"Changes access to this context, its documents and confirmed knowledge. Other members and file permissions remain unchanged.",
       apply:async()=>{
         if(read()[id]?.rev!==row.rev)return false;
@@ -91,7 +93,7 @@ export async function prepareSettings(deps:SettingsDeps,p:SettingsSuggestion,ope
     if(!record(previous))return missing();
     if((previous[approver]===true)===trusted)return unchanged();
     const verb=trusted?"set":"clear";
-    const label=owner.name+" ("+approver+")";
+    const label=assistantLabel(all,approver);
     return {target,revision:revision+":"+owner.rev,action:positive?"Change approval trust":"Change rejection trust",
       before:label+"\n"+toggle(!trusted),after:label+"\n"+toggle(trusted),
       consequence:trusted?"While acting, this approver can "+(positive?"approve":"reject")+" outputs without your confirmation. Review the approver's track record first.":"Future decisions in this direction require human review.",
