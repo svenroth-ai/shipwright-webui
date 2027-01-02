@@ -136,7 +136,8 @@ export function MissionTopRow({ task, modelName }: Props) {
         <LaunchCTA task={task} onError={setCtaError} />
       )}
       {missionState !== "designgate" && cta === "resume" && (
-        <ResumeCTA task={task} onError={setCtaError} iconOnly={narrow} />
+        // A 2.0 refusal outlives the state changes its own request causes, as a refused "Stop run" does.
+        <ResumeCTA task={task} onError={readOnly ? onStopError : setCtaError} iconOnly={narrow} />
       )}
       {missionState !== "designgate" && cta === "terminal" && <OpenTerminalButton taskId={task.taskId} iconOnly={narrow} />}
       {(!readOnly || swStoppable(task)) && <HeaderMenu
@@ -261,8 +262,8 @@ export function MissionTopRow({ task, modelName }: Props) {
         </>
       )}
 
-      {ctaError && (
-        <span role="alert" className={`absolute z-10 right-6 top-full mt-1 rounded px-2 py-0.5 text-[12px] ${readOnly ? "w-max max-w-[min(32rem,calc(100%-3rem))] bg-white shadow" : "bg-[var(--color-error,#DC2626)]/10"}`} style={{ color: "var(--color-error, #DC2626)" }} data-testid="task-detail-cta-error">
+      {!readOnly && ctaError && (
+        <span role="alert" className="absolute z-10 right-6 top-full mt-1 rounded px-2 py-0.5 text-[12px] bg-[var(--color-error,#DC2626)]/10" style={{ color: "var(--color-error, #DC2626)" }} data-testid="task-detail-cta-error">
           {ctaError}
         </span>
       )}
@@ -285,6 +286,14 @@ export function MissionTopRow({ task, modelName }: Props) {
 
       <EditTaskModal open={editOpen} onOpenChange={setEditOpen} task={task} />
     </header>
+    {/* A 2.0 change: in the flow below the header, so it covers neither its status line nor the Shiplog button. */}
+    {readOnly && ctaError && (
+      <div className="flex w-full justify-end px-3 py-1 md:px-[22px]">
+        <span role="alert" className="min-w-0 break-words rounded bg-white px-2 py-0.5 text-[12px] shadow" style={{ color: "var(--color-error, #DC2626)" }} data-testid="task-detail-cta-error">
+          {ctaError}
+        </span>
+      </div>
+    )}
     {readOnly && <SwHeaderStatus task={task} stopSent={stopSentFor === task.taskId} onError={setCtaError} />}
     {/* Launch failure (FR-01.61, A17): a launch_failed / jsonl_missing task is
         no longer silent in the header — the SAME words as the board surfaces,

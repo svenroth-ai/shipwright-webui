@@ -45,6 +45,8 @@ export interface SwChangeDetail {
   id: string;
   intent?: string | null;
   next_step?: string | null;
+  /** Identifier of the open stop; null without one, absent from an older core. */
+  stop_id?: string | null;
   /** "guided": a run does one step and hands back. */
   mode?: string | null;
   open_decisions?: string[] | null;

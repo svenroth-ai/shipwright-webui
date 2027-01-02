@@ -10,10 +10,14 @@ import type { SwChangeDetail } from "./sw-change-reader.js";
 import { swChangeFolder, SW_WRITE_TIMEOUT_MS } from "./sw-decide.js";
 import { swStopResume } from "./sw-inbox.js";
 import { runSw } from "./sw-status-reader.js";
+import { swStopRefusal } from "./sw-stop-id.js";
 import { runSwLoop, swRunAgain, SwRunFailed, type SwStartDeps } from "./sw-start.js";
 
 /** The change was not continued and nothing was written, with the reason to show. */
 export class SwNotContinued extends Error {}
+
+/** `sw resume` failed with the identifier of the stop the operator was shown: the change is read again. */
+export class SwStopRefused extends SwNotContinued {}
 
 /** `sw resume` was cut off: it may or may not have cleared the stop, so this is not a refusal. */
 export class SwResumeUnknown extends Error {}
@@ -50,8 +54,10 @@ export function swWhyNotResumable(change: SwChangeDetail): string | null {
 }
 
 /** What "Resume" and "Stop run" are offered for, on the task page and on the board card alike. */
-export function swOfferedActions(change: SwChangeDetail): { swResume: boolean; swStop: boolean } {
+export function swOfferedActions(change: SwChangeDetail): { swResume: boolean; swStop: boolean; swStopId?: string } {
   return {
+    // The stop this page or card is drawn from: "Resume" sends it back.
+    ...(typeof change.stop_id === "string" ? { swStopId: change.stop_id } : {}),
     swResume: change.run_active === false && swWhyNotResumable(change) === null,
     swStop: change.run_active === true && change.next_step !== "stop" && change.delivery?.status !== "delivered",
   };
@@ -63,12 +69,20 @@ export function swWhyNothingStarts(change: SwChangeDetail): string | null {
   return whyStopStays(change) ?? `Stopped: ${String(change.reason ?? "")}`;
 }
 
+export interface SwResumeOptions {
+  /** The stop the operator was shown (core/sw-stop-id.ts). */
+  stopId?: string;
+  /** Told once no `sw resume` is left to run, before the run starts. */
+  beforeRun?: () => void;
+}
+
 /** Resumes where a stop asks for it and starts one new loop; `runFolder` holds the runs of this change. */
 export async function continueSwChange(
   projectPath: string,
   runFolder: string,
   change: SwChangeDetail,
   deps: SwStartDeps = {},
+  { stopId, beforeRun }: SwResumeOptions = {},
 ): Promise<void> {
   const why = swWhyNotResumable(change);
   if (why) throw new SwNotContinued(why);
@@ -84,13 +98,16 @@ export async function continueSwChange(
       return result;
     };
     try {
-      await runSw(worktree, ["-m", "sw", "resume", change.id], "resume command", watched, SW_WRITE_TIMEOUT_MS);
+      const args = ["-m", "sw", "resume", change.id, ...(stopId ? ["--stop-id", stopId] : [])];
+      await runSw(worktree, args, "resume command", watched, SW_WRITE_TIMEOUT_MS);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       if (cutOff) throw new SwResumeUnknown(`${reason} It is not known whether it resumed; check the change.`);
+      if (stopId) throw new SwStopRefused(swStopRefusal(reason));
       throw new SwNotContinued(reason);
     }
   }
+  beforeRun?.();
   const { error } = await runSwLoop(worktree, runFolder, change.id, change, deps);
   if (error) {
     const done = stopped ? "The change was resumed, but" : "The change was not continued:";

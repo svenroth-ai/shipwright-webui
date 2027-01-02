@@ -14,6 +14,7 @@ import {
   SW_CHANGE_ID,
   swAnswerCommands,
   SwOutcomeUnknown,
+  SwStopRefused,
   SwResumeFailed,
   type SwRunCommands,
 } from "../../core/sw-decide.js";
@@ -118,7 +119,8 @@ export function createSwAnswerRouter(deps: SwAnswerRouterDeps): SwAnswerRouter {
         const error = said.includes("Confirm the reviewed proposal against the current delta")
           ? "The proposal has changed. Read it again and confirm." : said;
         const unknown = err instanceof SwOutcomeUnknown ? { outcomeUnknown: true } : {};
-        return c.json({ error, ...(half ? { recorded: true } : {}), ...unknown }, 409);
+        const stale = err instanceof SwStopRefused ? { stale: true } : {};
+        return c.json({ error, ...(half ? { recorded: true } : {}), ...unknown, ...stale }, 409);
       }
       recorded.delete(key);
       expireChange(); // the task page reads its change on its own

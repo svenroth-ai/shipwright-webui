@@ -24,8 +24,8 @@ export function withSwCardActions<T extends SwTaskCard>(
   cards: T[],
   reader: SwStatusReader,
   deps: SwCardActionDeps = {},
-): Array<T & { swResume?: boolean; swStop?: boolean }> {
-  const offered = new Map<string, { swResume: boolean; swStop: boolean }>();
+): Array<T & { swResume?: boolean; swStop?: boolean; swStopId?: string }> {
+  const offered = new Map<string, ReturnType<typeof swOfferedActions>>();
   for (const project of projects.filter(isSwProject)) {
     try {
       for (const listed of readSwSnapshot(project, reader, undefined, true).status?.changes ?? []) {

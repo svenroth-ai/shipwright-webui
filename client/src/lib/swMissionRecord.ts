@@ -11,6 +11,8 @@ export interface SwMissionRecord {
   summary: string;
   stage: LifecycleStage | null;
   feed: ActivityFeed;
+  /** The stop whose words the feed shows. */
+  swStopId?: string;
 }
 
 export type SwRecordContext = MissionContext & { record?: SwMissionRecord };

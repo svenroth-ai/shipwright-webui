@@ -93,7 +93,14 @@ describe("menu of a 2.0 card", () => {
   it("resumes the change", async () => {
     await openMenu(stopped);
     await userEvent.click(screen.getByTestId(`task-card-sw-resume-${ID}`));
-    await waitFor(() => expect(continued).toHaveBeenCalledWith("p1", "matrix"));
+    await waitFor(() => expect(continued).toHaveBeenCalledWith("p1", "matrix", undefined));
+  });
+
+  // @covers FR-01.04
+  it("resumes with the identifier of the stop the card was drawn with", async () => {
+    await openMenu(change({ swResume: true, swStop: false, swStopId: "a".repeat(32) } as never));
+    await userEvent.click(screen.getByTestId(`task-card-sw-resume-${ID}`));
+    await waitFor(() => expect(continued).toHaveBeenCalledWith("p1", "matrix", "a".repeat(32)));
   });
 
   // @covers FR-01.01
@@ -118,7 +125,7 @@ describe("menu of a 2.0 card", () => {
     await openMenu(stopped);
     expect(entries()).toEqual(["open", "resume"]);
     fireEvent.click(screen.getByTestId(`task-card-sw-resume-${ID}`));
-    await waitFor(() => expect(continued).toHaveBeenCalledWith("p1", "matrix"));
+    await waitFor(() => expect(continued).toHaveBeenCalledWith("p1", "matrix", undefined));
   });
 });
 
