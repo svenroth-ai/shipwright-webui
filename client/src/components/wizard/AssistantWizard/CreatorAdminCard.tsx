@@ -34,7 +34,12 @@ export function CreatorAdminCard({action,chatId,draftId,busy}:{action:Organizati
   const navigate=useNavigate();
   const decide=useMutation({mutationFn:({cardId,decision}:{cardId:string;decision:"approve"|"decline"})=>decideCreatorAction(chatId,cardId,decision),onSuccess:result=>{
     cache.setQueryData(["creator-workspace-summary",chatId],(previous:unknown)=>previous&&typeof previous==="object"?{...previous,organizationAction:result}:previous);
-    void cache.invalidateQueries({queryKey:["assistant-creator-drafts"]});void cache.invalidateQueries({queryKey:["org-chart"]});
+    if(result.status==="applied"){
+      void cache.invalidateQueries({queryKey:["org"]});
+      void cache.invalidateQueries({queryKey:["assistant-communication"]});
+      void cache.invalidateQueries({queryKey:["assistant-chats"]});
+      void cache.invalidateQueries({queryKey:["creator-team-status",draftId]});
+    }
   }});
   if(action.status==="navigation")return <div className="chat-card chat-permission" role="group" aria-label="Skill review"><p>{action.message}</p><button type="button" className="chat-btn chat-btn-primary" disabled={busy} onClick={()=>navigate(action.section?settingsPath(action.assistantId,action.section):skillCreatorEntry(action.assistantId,assistantChatId(),"maintenance"),{state:{from:organizationCreatorEntry(draftId)}})}>{action.section?"Open settings":"Open whole-skill review"}</button></div>;
   if(action.status!=="pending")return <div className="chat-notice" role="status">{action.message}</div>;

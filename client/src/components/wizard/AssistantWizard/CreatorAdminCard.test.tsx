@@ -1,0 +1,33 @@
+import { fireEvent,render,screen,waitFor } from "@testing-library/react";
+import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach,expect,it,vi } from "vitest";
+import { CreatorAdminCard } from "./CreatorAdminCard";
+import { decideCreatorAction,type OrganizationAction } from "../../../lib/skillCreatorApi";
+vi.mock("../../../lib/skillCreatorApi",async original=>({...await original<Record<string,unknown>>(),decideCreatorAction:vi.fn()}));
+afterEach(()=>vi.resetAllMocks());
+const action:OrganizationAction={status:"pending",card:{id:"card-1",target:"Marketing Lead",action:"Change communication permissions",before:"raw",after:"raw",consequence:"One-way communication",presentation:{kind:"communication",before:{enabled:true,recipients:["video"]},after:{enabled:true,recipients:["video","content"]},names:{video:"Creator (video)",content:"Creator (content)"}}}};
+function open(value=action){
+  const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
+  render(<QueryClientProvider client={client}><MemoryRouter><CreatorAdminCard action={value} chatId="chat" draftId="draft" busy={false}/></MemoryRouter></QueryClientProvider>);
+  return client;
+}
+it("shows only real human-readable changes and submits the exact card once",async()=>{
+  const client=open();const invalidate=vi.spyOn(client,"invalidateQueries");
+  expect(screen.getByText(/Creator \(content\)/)).toBeInTheDocument();
+  expect(screen.getByText(/Creator \(video\)/)).toBeInTheDocument();
+  expect(screen.queryByText(/Enabled → Enabled/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Removed")).not.toBeInTheDocument();
+  expect(decideCreatorAction).not.toHaveBeenCalled();
+  vi.mocked(decideCreatorAction).mockResolvedValue({status:"applied",message:"Change saved and verified."});
+  fireEvent.click(screen.getByRole("button",{name:"Approve"}));
+  await waitFor(()=>expect(decideCreatorAction).toHaveBeenCalledWith("chat","card-1","approve"));
+  await waitFor(()=>expect(invalidate).toHaveBeenCalledWith({queryKey:["org"]}));
+});
+it("declines with an explicit card and never invalidates unrelated state on refusal",async()=>{
+  const client=open();const invalidate=vi.spyOn(client,"invalidateQueries");
+  vi.mocked(decideCreatorAction).mockResolvedValue({status:"declined",message:"Nothing changed."});
+  fireEvent.click(screen.getByRole("button",{name:"Decline"}));
+  await waitFor(()=>expect(decideCreatorAction).toHaveBeenCalledWith("chat","card-1","decline"));
+  expect(invalidate).not.toHaveBeenCalled();
+});

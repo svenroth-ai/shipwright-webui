@@ -51,7 +51,7 @@ export function CreatorTeamPlan({draftId,suggestion,busy}:{draftId:string;sugges
     const destination=linked.approach==="improve"&&linked.assistantId?skillCreatorEntry(linked.assistantId,linked.childDraftId,"improve"):`/org/new-lead?draft=${linked.childDraftId}`;
     navigate(destination,{state:{from:organizationCreatorEntry(draftId),teamDraftId:draftId,teamRoleId:linked.roleId,teamRoleBrief:`Help me ${linked.approach==="create"?"create":"improve"} the ${linked.label} assistant. Its purpose: ${linked.purpose}\nTeam goal: ${brief}`}});
   }
-  const disabled=busy||saved.isPending||link.isPending||read.isError;
+  const disabled=busy||saved.isPending||link.isPending||!read.isSuccess||read.data.setup?.purpose!=="organization";
   const people=chart.data?.leads??{};
   const childLabel={unlinked:"Role setup not started",reserved:"Role draft reserved",started:"Role setup started",saved:"Skill saved; check actual assistant and settings",mismatch:"Role draft no longer matches"};
   const handoffLabel={unlinked:"Link both assistants",inactive:"An assistant is inactive",watching:"Sender is in Watches",denied:"Direct communication is not allowed",proposes:"May propose communication; approval is required",acts:"Initial communication allowed; work permissions still apply"};

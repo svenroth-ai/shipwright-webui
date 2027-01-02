@@ -85,7 +85,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
       if (slot.busy) {
         const id = openId(slot);
         // Reattaching to the same bound session while a send or review is in progress starts nothing.
-        if ((slot.reviewing || slot.sending) && id && slot.active?.workspace && slot.active.revision === request.revision &&
+        if ((slot.reviewing || slot.sending || slot.organization&&organization===true) && id && slot.active?.workspace && slot.active.revision === request.revision &&
             slot.organization===!!organization && slot.active.source?.assistantId === request.source?.assistantId && !!slot.active.maintenance === !!request.maintenance &&
             (resume || sameSelection(slot.active, { base: request.base, source: request.source, maintenance:request.maintenance })) &&
             !upgradeRefusal(rt.deps, id))
