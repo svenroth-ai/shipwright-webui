@@ -616,9 +616,7 @@ existing read permissions. If the context or guidance changes, review and
 select **Update guidance** before continuing. Earlier dialogue remains in the
 conversation, and a new Claude session uses the current authorized guidance.
 
-Use **New context** to give a name and background, select the relevant
-assistants, and optionally select relative Markdown or text references.
-Contexts do not grant file or project access. Each message is admitted
+Manage contexts under **Org > Shared settings > Contexts** or choose **New context** in Chat. Give each context a name and background. Add or import up to 12 Markdown documents (16 KB each, 48 KB total) and optionally enter relative Markdown or text references. Assign the relevant assistants here or in each assistant’s **Settings > Contexts**. Assigned contexts are available in its task and wake sessions; chat uses the selected context. Contexts do not grant file or project access. Unavailable references are identified in the session. Each message is admitted
 against the assistant's current budget and scope. The conversation can
 resume after disconnect or restart. If a turn was interrupted, check its saved
 state before resending. Stop does not discard the conversation.

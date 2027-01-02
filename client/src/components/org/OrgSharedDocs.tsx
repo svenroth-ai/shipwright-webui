@@ -13,13 +13,14 @@
  */
 
 import { useRef, useState } from "react";
-import { BookOpen, Files, Inbox, User } from "lucide-react";
+import { BookOpen, Files, Inbox, User, Folder } from "lucide-react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useWidthClass } from "../../hooks/useWidthClass";
 import { NavList } from "../common/NavList";
 import { SettingsSideNav } from "../settings/SettingsSideNav";
 
-import { fetchOrgChart, fetchOrgFileText } from "../../lib/orgApi";
+import { fetchOrgChart, fetchOrgFileText, type OrgChartView } from "../../lib/orgApi";
+import { OrgContexts } from "./OrgContexts";
 import { PrincipalEditorButton } from "./PrincipalEditor";
 import { OrgDocViewerModal } from "./OrgDocViewerModal";
 import { OrgDecisionsProposedModal } from "./OrgDecisionsProposedModal";
@@ -70,11 +71,12 @@ const TILES: Tile[] = [
 const sections = [
   {id:"profile",label:"Shared profile",icon:User},
   {id:"practices",label:"Working practices",icon:BookOpen},
+  {id:"contexts",label:"Contexts",icon:Folder},
   {id:"decisions",label:"Decisions",icon:Inbox},
   {id:"files",label:"Organization files",icon:Files},
 ] as const;
 
-export function OrgSharedDocs() {
+export function OrgSharedDocs({chart}: {chart?:OrgChartView} = {}) {
   const [openTile, setOpenTile] = useState<Tile | null>(null);
   const [decisionsProposedOpen, setDecisionsProposedOpen] = useState(false);
   // No Dialog.Trigger, so Radix has nothing to return focus to on close: hand it back to the opener.
@@ -104,6 +106,7 @@ export function OrgSharedDocs() {
               <p>Shared working practices describe how your assistants work together.</p>
               <div className="org-studio-shared-actions"><PrincipalEditorButton conventions primary/>{tileButton(TILES[1])}</div>
             </>}
+            {selected.id==="contexts" && <OrgContexts chart={chart} />}
             {selected.id==="decisions" && <>
               <p>Review pending decisions and see the decisions that have already been made.</p>
               <div className="org-studio-shared-actions">{proposedButton}{tileButton(TILES[3])}</div>

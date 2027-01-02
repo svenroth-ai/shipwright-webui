@@ -144,7 +144,7 @@ export default function OrgPage() {
             {chart.data && <OrgArchivedList />}
           </>}
           {present && tab === "activity" && roster && <AuditTimelineModal inline open onOpenChange={()=>{}} leads={roster.leads.map(l=>({leadId:l.leadId,name:l.name}))} />}
-          {chart.data && tab === "shared" && <OrgSharedDocs />}
+          {chart.data && tab === "shared" && <OrgSharedDocs chart={chart.data} />}
         </div>
       </div>
     </div>
