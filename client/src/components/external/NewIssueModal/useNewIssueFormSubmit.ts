@@ -58,6 +58,8 @@ export interface UseNewIssueFormSubmitInput {
   leadBlockedByRaw: string;
   /** "Bug fix"; read for a 2.0 project only. */
   swFix: boolean;
+  /** "Re-open"; read for a 2.0 project only. */
+  reopens?: { id: string };
   /** iterate-2026-11-09-triage-fixnow-task — triage item this task is started from. */
   fixNowForTriageId?: string;
   paramValues: Record<string, string | boolean>;
@@ -112,6 +114,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
             client: input.runtime,
             mode: input.autonomy,
             ...(input.swFix ? { fix: true } : {}),
+            ...(input.reopens ? { reopens: input.reopens.id } : {}),
             findingId: input.fixNowForTriageId, // "Fix now": the server keeps which change it became
             board: boardFields(input),
           });
@@ -141,6 +144,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
           fixNowForTriageId?: string;
           autonomy?: AutonomyValue;
           swFix?: true;
+          swReopens?: string;
         } = {
           title: input.title.trim(),
           cwd: input.selectedProject.path,
@@ -160,6 +164,7 @@ export function useNewIssueFormSubmit(input: UseNewIssueFormSubmitInput) {
         if(submitAction==="save"&&!swChange&&input.runtime==="claude"&&createPayload.domain&&chart.data?.leads&&Object.hasOwn(chart.data.leads,createPayload.domain))createPayload.assignAssistant=true;
         if (swChange) createPayload.autonomy = input.autonomy;
         if (swChange && input.swFix) createPayload.swFix = true;
+        if (swChange && input.reopens) createPayload.swReopens = input.reopens.id;
         if (input.showLeadComplexityHint && input.leadComplexityHint !== "") {
           createPayload.complexityHint = input.leadComplexityHint;
         }

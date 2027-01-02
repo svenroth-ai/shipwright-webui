@@ -11,6 +11,8 @@
  */
 
 
+import { Link } from "react-router-dom";
+
 import type { ExternalTask } from "../../../lib/externalApi";
 import { useTaskViewContext } from "../../../contexts/TaskViewContext";
 import { useSessionInfo } from "../../../hooks/useSessionInfo";
@@ -22,7 +24,7 @@ import type { MissionAgents } from "../../../hooks/useMissionAgents";
 import { AgentsPill } from "./AgentsPill";
 import { RemoteControlRow } from "./RemoteControlRow";
 import { ViewRow } from "./ViewRow";
-import { isReadOnlyTask } from "../../../lib/swBoard";
+import { isReadOnlyTask, swReopens } from "../../../lib/swBoard";
 import { MissionInfoOutputs } from "./MissionInfoOutputs";
 
 interface Props {
@@ -54,6 +56,7 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
   // inside/outside is only known once the project has loaded (or there is none)
   const rootReady = unassigned || projectQ.isSuccess;
   const info = q.data?.status === "ok" ? q.data.info : null;
+  const earlier = swReopens(task);
   // After a failed refetch the cached On/Off may be stale (session ended): show Unknown.
   const remote: boolean | null = info && !q.isError ? info.remoteControl.active : null;
   const missing = q.data?.status === "missing";
@@ -100,6 +103,11 @@ export function MissionInfoPanel({ task, onOpenOutput, active = true, agents }: 
         </Row>
         {task.swFix ? (
           <Row k="Change" testId="env-change-kind">Bug fix</Row>
+        ) : null}
+        {earlier ? (
+          <Row k="Re-opens" testId="env-reopens" title={earlier.title}>
+            <Link className="underline break-words" to={`/tasks/sw:${task.projectId}:${earlier.id}`}>{earlier.title}</Link>
+          </Row>
         ) : null}
         <Row k="Project folder" testId="env-folder">
           <span className="env-mono" title={task.cwd}>{task.cwd}</span>

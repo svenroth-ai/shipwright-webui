@@ -8,6 +8,8 @@ export interface SwCardMenuEntries {
   onOpen: () => void;
   onResume?: () => void;
   onStop?: () => void;
+  /** "Re-open": a delivered change. */
+  onReopen?: () => void;
   /** Being sent now: its entry says so and cannot be chosen again. */
   pending?: "resume" | "stop";
 }

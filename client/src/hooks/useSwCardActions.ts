@@ -8,7 +8,8 @@ import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-q
 import type { SwCardMenuEntries } from "../components/external/taskCardMenuModel";
 import type { BoardColumn } from "../lib/boardColumnApi";
 import type { ExternalTask } from "../lib/externalApi";
-import { isSwChangeCard, SW_CARDS_KEY, swNoStop, swResumable, swStopId, swStoppable } from "../lib/swBoard";
+import { isSwChangeCard, SW_CARDS_KEY, swNoStop, swReopenable, swResumable, swStopId, swStoppable } from "../lib/swBoard";
+import { requestSwReopen } from "../lib/swReopen";
 import { SW_COLUMN_TRIGGERS, type SwColumnTriggers } from "../lib/swColumnTriggers";
 import { continueSwChange, stopSwRun } from "../lib/swStart";
 import { showNotice } from "../lib/undoToast";
@@ -76,6 +77,9 @@ export function useSwCardActions(task: ExternalTask): SwCardMenuEntries {
       : undefined,
     onStop: swStoppable(task) || pending === "stop"
       ? () => run(task, "stop", () => stopSwRun(task.projectId, changeOf(task)))
+      : undefined,
+    onReopen: swReopenable(task)
+      ? () => requestSwReopen({ projectId: task.projectId, changeId: changeOf(task), title: task.title })
       : undefined,
   };
 }

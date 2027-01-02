@@ -22,6 +22,7 @@ import { sharedSwFindingLinks, SW_FINDING_ID_RE, type SwFindingLinks } from "../
 import { sharedSwStopRequests } from "../../core/sw-stop.js";
 import { swRunFolder } from "../../core/sw-last-run.js";
 import { isSwDraft } from "../../core/sw-draft.js";
+import { isSwChangeId } from "../../core/sw-reopen.js";
 import type { ExternalTask } from "../../core/sdk-sessions-store.js";
 import { parseSwStartRequest, startSwChange, swChangeId, swStartPreview, SwRunFailed, SwStartUnknown } from "../../core/sw-start.js";
 import { getSharedSwStatusReader } from "../../core/sw-status-reader.js";
@@ -78,8 +79,10 @@ export function createSwStartRouter(deps: SwStartRouterDeps): Hono {
     }
     const tooLarge = swBoardFieldsRefusal(draft ?? body?.board);
     if (tooLarge) return c.json({ error: tooLarge }, 400);
+    const reopens = draft ? draft.swReopens : (body as { reopens?: unknown } | null)?.reopens;
+    if (reopens !== undefined && !isSwChangeId(reopens)) return c.json({ error: "The change to re-open is not valid." }, 400);
     const request = parseSwStartRequest(
-      draft ? { title: draft.title, description: draft.description, client: draft.runtime, mode: draft.autonomy ?? "guided", fix: draft.swFix } : body,
+      draft ? { title: draft.title, description: draft.description, client: draft.runtime, mode: draft.autonomy ?? "guided", fix: draft.swFix, reopens } : body,
     );
     if (!request) return c.json({ error: "Give a title, and keep title and description short." }, 400);
     const changeId = swChangeId(request.title);

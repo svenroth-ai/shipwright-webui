@@ -8,6 +8,7 @@ import { RouteFallback } from '../components/common/RouteFallback';
 import { SceneBackdrop } from '../components/common/SceneBackdrop';
 import { IconTooltipLayer } from '../components/common/IconTooltip';
 import { ToastRegion } from '../components/common/ToastRegion';
+import { SwReopenHost } from '../components/external/SwReopenHost';
 import { CommandCenter } from '../components/command/CommandCenter';
 import { useExternalInbox } from '../hooks/useExternalInbox';
 import { useTriageCounts } from '../hooks/useTriage';
@@ -116,6 +117,7 @@ export function MainLayout() {
       </main>
     </div>
     <ToastRegion />
+    <SwReopenHost />
     <IconTooltipLayer />
     </>
   );
