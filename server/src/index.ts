@@ -611,6 +611,7 @@ if (isMainModule) {
             // Codextender B.6 — fresh reads, never cached on the task.
             getCodexIntegrationMode: async () => (await readSettings()).codexIntegrationMode,
             getCodextenderPort: async () => (await readSettings()).codextenderPort,
+            getCodexDefaultModel: async () => (await readSettings()).codexDefaultModel,
           }),
         ),
       );

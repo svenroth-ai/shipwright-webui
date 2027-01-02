@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, fireEvent, cleanup } from "@testing-library/react";
 import { TerminalSettingsCard } from "./TerminalSettingsCard";
+import { ClaudeSettingsCard } from "./ClaudeSettingsCard";
 import {
   TERMINAL_APPEARANCE_KEY,
   TERMINAL_PREFS_CHANGED_EVENT,
@@ -17,9 +18,10 @@ import { RENDERER_STORAGE_KEY } from "../terminal/terminal-renderer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // The card now holds the server-backed task-view rows (FR-01.86), so it needs a query client.
+// The Appearance selector sits on the Claude card; both render here.
 function renderCard() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><TerminalSettingsCard /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><TerminalSettingsCard /><ClaudeSettingsCard /></QueryClientProvider>);
 }
 
 beforeEach(() => {
@@ -30,6 +32,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
   cleanup();
   localStorage.clear();
+});
+
+describe("Terminal and Claude cards", () => {
+  // @covers FR-01.38
+  it("keeps 'Open tasks as' and GPU on Terminal, and Claude's own settings on the Claude card", () => {
+    const { getByTestId } = renderCard();
+    const terminal = getByTestId("settings-terminal");
+    const claude = getByTestId("settings-claude");
+    expect(terminal).toContainElement(getByTestId("settings-task-view"));
+    expect(terminal).toContainElement(getByTestId("settings-terminal-gpu"));
+    for (const id of ["settings-default-model", "settings-chat-mode", "settings-terminal-appearance"]) {
+      expect(claude).toContainElement(getByTestId(id));
+      expect(terminal).not.toContainElement(getByTestId(id));
+    }
+    expect(claude.querySelector("h2")).toBeNull();
+  });
 });
 
 describe("TerminalSettingsCard — appearance selector", () => {

@@ -10,6 +10,7 @@ import { useReminderMail } from "../../hooks/useReminderMail";
 import { useSettings } from "../../hooks/useSettings";
 import { useStackProfiles } from "../../hooks/useStackProfiles";
 import { useTaskStates } from "../../hooks/useTaskStates";
+import { CLAUDE_DEFAULT_LABEL, modelLabel } from "../../lib/chatModelNames";
 import { getAppearancePref } from "../../lib/terminalPrefs";
 import type { Project } from "../../types";
 import { isGpuAccelerationEnabled } from "../terminal/terminal-renderer";
@@ -31,14 +32,18 @@ export function useSettingsSummaries(
   const actions = useQueries({ queries: real.map((p) => actionsQueryOptions(p.id)) });
 
   const out: Partial<Record<SettingsSectionId, string>> = {
-    terminal: `${APPEARANCE[getAppearancePref()]} · GPU ${isGpuAccelerationEnabled() ? "on" : "off"}${settings ? ` · Opens as ${settings.taskView === "chat" ? "Chat" : "Terminal"}` : ""}`,
+    terminal: `GPU ${isGpuAccelerationEnabled() ? "on" : "off"}${settings ? ` · Opens as ${settings.taskView === "chat" ? "Chat" : "Terminal"}` : ""}`,
+    claude: `${settings?.defaultModel ? `${modelLabel(settings.defaultModel)} · ` : settings ? `${CLAUDE_DEFAULT_LABEL} · ` : ""}Appearance ${APPEARANCE[getAppearancePref()]}`,
     leadwright: "Setup and organisation",
     "install-app": "Add Shipwright to your Home Screen",
     "standalone-view": standaloneView ? "On: Triage and Ship's Log hidden" : "Off",
   };
   if (mail) out["reminder-mail"] = mail.enabled ? `On · ${MAIL_FORMAT[mail.format]}` : "Off";
   if (states) out["task-states"] = `${states.filter((s) => !s.builtin).length} of your own`;
-  if (settings) out.codex = RUNTIMES[settings.codexAvailability ?? "both"];
+  if (settings) {
+    out.clients = RUNTIMES[settings.codexAvailability ?? "both"];
+    out.codex = settings.codexIntegrationMode === "codextender" ? "Codextender" : settings.codexDefaultModel || "Codex's default";
+  }
   if (profiles?.status === "ok") {
     const count = (source: string) => profiles.report.profiles.filter((p) => p.source === source).length;
     out["stack-profiles"] = `${count("bundled")} built-in · ${count("user")} yours`;

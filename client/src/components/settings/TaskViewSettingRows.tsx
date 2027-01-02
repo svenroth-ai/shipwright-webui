@@ -1,8 +1,8 @@
 /*
- * The task-view rows of the Terminal card (FR-01.86 unit 3, E-17, E-20): which surface a task opens
- * in (terminal or chat), the default model and how a new chat starts. Server-backed (GET/PUT /api/settings), so they are the
- * same on every device; applied at once, no Save button. Switching a stored "chat" back to "terminal"
- * asks once, inline, because running chats are ended by it.
+ * The chat settings rows (FR-01.86 unit 3, E-17, E-20): which surface a task opens in (terminal or chat, on the
+ * Terminal card) and, on the Claude card, the Remote Control switch, the default model and how a new chat starts.
+ * Server-backed (GET/PUT /api/settings), so they are the same on every device; applied at once, no Save button.
+ * Switching a stored "chat" back to "terminal" asks once, inline, because running chats are ended by it.
  */
 import { useState } from "react";
 import { useSettings, useSaveSettings } from "../../hooks/useSettings";
@@ -40,8 +40,6 @@ export function TaskViewSettingRows() {
   const save = useSaveSettings();
   const [confirmTerminal, setConfirmTerminal] = useState(false);
   const view: View = settings?.taskView === "chat" ? "chat" : "terminal";
-  const mode: Mode = settings?.chatDefaultMode ?? "default";
-  const model = settings?.defaultModel ?? "";
 
   const chooseView = (next: View) => {
     if (next === view) return;
@@ -74,7 +72,19 @@ export function TaskViewSettingRows() {
         )}
         <span style={help} data-testid="settings-task-view-scope">Applies on every device.</span>
       </div>
-      {view === "chat" && (
+    </>
+  );
+}
+
+export function ClaudeChatSettingRows() {
+  const settings = useSettings().data;
+  const save = useSaveSettings();
+  const mode: Mode = settings?.chatDefaultMode ?? "default";
+  const model = settings?.defaultModel ?? "";
+
+  return (
+    <>
+      {settings?.taskView === "chat" && (
         <div className="flex flex-col gap-[6px]" data-testid="settings-chat-remote">
           <label className="sw-switch-row flex items-center gap-2 font-medium settings-label" style={{ ...title, minHeight: "44px" }}>
             <input type="checkbox" role="switch" className="sw-switch" checked={settings?.chatRemoteControl === true} disabled={save.isPending} aria-busy={save.isPending} data-testid="settings-chat-remote-switch" onChange={(e) => save.mutate({ chatRemoteControl: e.target.checked })} />

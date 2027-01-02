@@ -49,6 +49,7 @@ export interface TasksRouterDeps {
   snapshotClearBestEffort?: (taskId: string) => Promise<void>;
   /** Codextender integration Part B.6 — see `CreateExternalRoutesArgs`. */
   getCodextenderPort?: () => Promise<number | undefined>;
+  getCodexDefaultModel?: () => Promise<string | undefined>;
   /** WU 4A2 — the same refusal as the ordinary launch: no fork of an assistant's task. */
   launchRefusal?: (task: ExternalTask) => string | null;
   /** Wake-session WU 4: Leadwright's leads folder (a wake task's default cwd). */
@@ -107,6 +108,7 @@ export function createTasksRouter(deps: TasksRouterDeps): Hono {
     ptyManager: deps.ptyManager,
     getProjectById: deps.getProjectById,
     getCodextenderPort: deps.getCodextenderPort,
+    getCodexDefaultModel: deps.getCodexDefaultModel,
     launchRefusal: deps.launchRefusal,
   });
   return app;

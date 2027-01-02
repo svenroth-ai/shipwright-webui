@@ -12,6 +12,28 @@
    title bar, so the title bar still reaches the edge (the shell scroller must not reserve width: DO-NOT #27). */
 .settings-scroll-body { scrollbar-gutter: stable; }
 
+/* Group and client headings stand above the white lists and cards, never inside one. On a wide screen each group (and the
+   chosen card) sits with its headings on one dark glass panel over the photo, so a title needs no shadow. The group caption
+   is `.more-group`. */
+.settings-group-panel {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 8px 8px; border-radius: 18px;
+  background: color-mix(in srgb, var(--color-sidebar-bg) 75%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.05); backdrop-filter: blur(14px) saturate(1.05);
+  border: 1px solid var(--glass-dark-line); box-shadow: var(--sh-photo);
+}
+.settings-group-panel .more-group { margin: 0; padding: 0 8px; text-shadow: none; }
+.settings-group-panel .settings-client-title { padding: 0 8px; }
+.settings-side-nav .settings-group-panel + .settings-group-panel { margin-top: 16px; }
+.settings-section-head { display: flex; flex-direction: column; gap: 4px; }
+.settings-section-head .more-group { margin: 0; }
+.settings-client-title {
+  margin: 0; padding: 0 4px; font-size: 18px; line-height: 24px; font-weight: 600;
+  color: #fff;
+}
+html[data-width="compact"] .settings-client-title { color: var(--g700); }
+/* The phone has no panel: its card page keeps the small gap between caption and card. */
+html[data-width="compact"] .settings-section-head { margin-bottom: -8px; }
+
 /* navigation and card sit centred together; the card is at most 720px wide */
 html:not([data-width="compact"]) .settings-cards { justify-content: center; }
 .settings-card-area { display: flex; flex-direction: column; flex: 0 1 720px; min-width: 0; gap: 16px; }

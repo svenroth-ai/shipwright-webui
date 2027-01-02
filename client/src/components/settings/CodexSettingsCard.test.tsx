@@ -6,10 +6,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { render, screen, waitFor, cleanup, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 
 import { server } from "../../test/mocks/server";
 import { CodexSettingsCard } from "./CodexSettingsCard";
+import { ClientsSettingsCard } from "./ClientsSettingsCard";
 
 afterEach(() => cleanup());
 
@@ -17,7 +19,11 @@ function renderCard() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <CodexSettingsCard />
+      <MemoryRouter>
+        {/* The runtime choice sits on the Clients card; the Codex card reads what it saves. */}
+        <ClientsSettingsCard />
+        <CodexSettingsCard />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -111,7 +117,7 @@ describe("CodexSettingsCard", () => {
       expect(screen.getByTestId("settings-codex-light-limitation-hint")).toBeInTheDocument(),
     );
     expect(screen.getByTestId("settings-codex-light-limitation-hint")).toHaveTextContent(
-      "Codex Light doesn't support campaign or multi-phase pipeline launches yet. Use Claude or Codex over Codextender for those.",
+      "The Codex mode doesn't support campaign or multi-phase pipeline launches yet. Use Claude or Codex over Codextender for those.",
     );
   });
 
@@ -127,7 +133,7 @@ describe("CodexSettingsCard", () => {
     // that transient first paint.
     await waitFor(() =>
       expect(screen.getByTestId("settings-codex-light-limitation-hint")).toHaveTextContent(
-        "Codex Light doesn't support campaign or multi-phase pipeline launches yet. Use Codex over Codextender for those.",
+        "The Codex mode doesn't support campaign or multi-phase pipeline launches yet. Use Codex over Codextender for those.",
       ),
     );
   });
@@ -143,6 +149,77 @@ describe("CodexSettingsCard", () => {
       ).toBe("claude_only"),
     );
     expect(screen.queryByTestId("settings-codex-light-limitation-hint")).not.toBeInTheDocument();
+  });
+
+  // @covers FR-01.38
+  it("hides the default model row when availability is 'claude_only'", async () => {
+    server.use(
+      http.get("/api/settings", () => HttpResponse.json({ data: { codexAvailability: "claude_only" } })),
+    );
+    renderCard();
+    await waitFor(() =>
+      expect(screen.queryByTestId("settings-codex-default-model")).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId("settings-codex-integration-mode")).not.toBeInTheDocument();
+    expect(screen.getByTestId("settings-codex")).toHaveTextContent(
+      "Codex is switched off. Switch it on under Clients.",
+    );
+    expect(screen.getByRole("link", { name: "Clients" })).toHaveAttribute("href", "/settings/clients");
+  });
+
+  // @covers FR-01.38
+  it("shows no switched-off line while the card has rows", async () => {
+    server.use(http.get("/api/settings", () => HttpResponse.json({ data: {} })));
+    renderCard();
+    await screen.findByTestId("settings-codex-default-model");
+    expect(screen.getByTestId("settings-codex")).not.toHaveTextContent("Codex is switched off");
+  });
+
+  // @covers FR-01.38
+  it("offers the mode as 'Codex', never 'Codex Light', and keeps the runtime choice off the Codex card", async () => {
+    server.use(http.get("/api/settings", () => HttpResponse.json({ data: {} })));
+    renderCard();
+    const mode = (await screen.findByTestId("settings-codex-integration-mode-select")) as HTMLSelectElement;
+    expect(Array.from(mode.options).map((o) => o.textContent)).toEqual(["Codex", "Codextender"]);
+    expect(screen.getByTestId("settings-codex")).not.toHaveTextContent("Codex Light");
+    expect(screen.getByTestId("settings-codex")).not.toContainElement(screen.getByTestId("settings-codex-availability"));
+    expect(screen.getByTestId("settings-clients")).toContainElement(screen.getByTestId("settings-codex-availability"));
+  });
+
+  // @covers FR-01.38
+  it("stores a chosen Codex default model and clears it again with Codex's default", async () => {
+    let stored: Record<string, unknown> = {};
+    const putBodies: Record<string, unknown>[] = [];
+    server.use(
+      http.get("/api/settings", () => HttpResponse.json({ data: stored })),
+      http.put("/api/settings", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        putBodies.push(body);
+        stored = { ...stored, ...body };
+        return HttpResponse.json({ data: stored });
+      }),
+      http.get("/api/codex-models", () => HttpResponse.json({ status: "ok", models: [{ slug: "gpt-a", display_name: "GPT A" }] })),
+    );
+    const user = userEvent.setup();
+    renderCard();
+    const select = (await screen.findByTestId("settings-codex-default-model-select")) as HTMLSelectElement;
+    await screen.findByRole("option", { name: "GPT A" });
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(["Codex's default", "GPT A"]);
+    await user.selectOptions(select, "gpt-a");
+    await waitFor(() => expect(select.value).toBe("gpt-a"));
+    await user.selectOptions(select, "");
+    await waitFor(() => expect(putBodies).toEqual([{ codexDefaultModel: "gpt-a" }, { codexDefaultModel: "" }]));
+  });
+
+  // @covers FR-01.38
+  it("keeps a stored model the catalogue does not list, and says when there is no list", async () => {
+    server.use(
+      http.get("/api/settings", () => HttpResponse.json({ data: { codexDefaultModel: "gpt-old" } })),
+      http.get("/api/codex-models", () => HttpResponse.json({ status: "unavailable", models: [] })),
+    );
+    renderCard();
+    expect(await screen.findByText(/The model list is not available right now/)).toBeInTheDocument();
+    expect((screen.getByTestId("settings-codex-default-model-select") as HTMLSelectElement).value).toBe("gpt-old");
   });
 
   it("does not render the Codextender port input while integration mode is 'light'", async () => {

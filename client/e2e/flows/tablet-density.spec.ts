@@ -57,10 +57,11 @@ test.describe("title bar, pills and switches", () => {
     await setView(request, "chat");
     try {
       await page.setViewportSize(TABLET);
-      await page.goto("/settings/terminal");
+      await page.goto("/settings/claude");
       const sw = page.getByTestId("settings-chat-remote-switch");
       await drawn(sw, "settings switch", 22);
       expect((await touchOf(sw)).w).toBeCloseTo(36, 0);
+      await page.goto("/settings/terminal");
       await drawn(page.getByTestId("settings-task-view-chat"), "settings segment", 32, "13px");
     } finally {
       await setView(request, "terminal");

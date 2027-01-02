@@ -22,6 +22,7 @@ import {
 import { buildCopyCommands } from "../../core/launcher.js";
 import { SW_DRAFT_REFUSAL, isSwDraft } from "../../core/sw-draft.js";
 import { buildCodexCommands } from "../../core/launcher-codex.js";
+import { usableCodexModel } from "../../core/settings-reader.js";
 import {
   buildCodextenderCommands,
   resolveCodextenderAuthToken,
@@ -52,6 +53,8 @@ export function registerTasksFork(
     checkCodextenderProxyAvailable?: () => Promise<boolean>;
     /** The `codextenderPort` global setting; defaults to 4000. */
     getCodextenderPort?: () => Promise<number | undefined>;
+    /** The `codexDefaultModel` global setting, for a Codex fork. */
+    getCodexDefaultModel?: () => Promise<string | undefined>;
     /** Test seam — defaults to `resolveCodextenderAuthToken()` (reads
      *  `process.env.CODEXTENDER_AUTH_TOKEN`, no built-in fallback). */
     getCodextenderAuthToken?: () => string | undefined;
@@ -71,6 +74,7 @@ export function registerTasksFork(
     checkCodexCliAvailable = isCodexCliAvailable,
     checkCodextenderProxyAvailable,
     getCodextenderPort,
+    getCodexDefaultModel,
     getCodextenderMaxContextTokens = (port: number) =>
       resolveCodextenderMaxContextTokens(port, undefined),
     getCodextenderAuthToken = resolveCodextenderAuthToken,
@@ -203,6 +207,7 @@ export function registerTasksFork(
         phase: parent.phase,
         description: parent.description,
         hasAgentsMd,
+        implementationModel: usableCodexModel(await getCodexDefaultModel?.()),
       });
     } else {
       commands = buildCopyCommands({

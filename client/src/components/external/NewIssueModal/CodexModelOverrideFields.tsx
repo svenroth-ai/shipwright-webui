@@ -10,8 +10,9 @@
  * for Codex runtime, no exceptions). The model that actually runs is now
  * decided outside webui's launch body entirely: Codex Light inherits
  * whatever model the `codex` CLI itself has configured (its own `/model`
- * selection persists across launches — `launcher-codex.ts` already emits no
- * `-c model=` flag when no override is supplied); Codextender falls back to
+ * selection persists across launches). `launcher-codex.ts` emits `-c model=`
+ * only when a model is named: on a new start or fork the server names the
+ * Codex default model of the Settings, if one is set. Codextender falls back to
  * `DEFAULT_CODEXTENDER_MODEL_ALIAS` ("sol") in `launcher-codextender.ts`,
  * unchanged. Neither launcher needed a code change — both already handled
  * "no override" correctly; only the UI path that could set one is gone.

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TaskViewSettingRows } from "./TaskViewSettingRows";
+import { ClaudeChatSettingRows, TaskViewSettingRows } from "./TaskViewSettingRows";
 
 let stored: Record<string, unknown>;
 const puts: Array<Record<string, unknown>> = [];
@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TaskViewSettingRows /></QueryClientProvider>);
+const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TaskViewSettingRows /><ClaudeChatSettingRows /></QueryClientProvider>);
 
 describe("TaskViewSettingRows (E-17, E-20)", () => {
   // @covers FR-01.86

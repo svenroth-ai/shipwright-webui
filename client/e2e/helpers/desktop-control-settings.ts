@@ -22,10 +22,11 @@ export async function verifySettingsControls(page: Page) {
       await verifySelectKeyboard(page, page.locator("#reminder-mail-summary-time"));
       await verifySelectKeyboard(page, page.locator("#reminder-mail-interval"));
     }
-    if (group === "codex") await verifySettingsRuntime(page);
+    if (group === "clients") await verifySettingsRuntime(page);
+    if (group === "codex") await verifyPersistedSettingsSelect(page, page.getByTestId("settings-codex-integration-mode-select"));
+    if (group === "claude") await verifyTerminalAppearance(page, page.getByTestId("settings-terminal-appearance-select"));
     if (group === "terminal") {
       await verifySwitchKeyboard(page, page.getByTestId("settings-terminal-gpu-checkbox"), /^Use GPU acceleration(?: Off by default\..+)?$/, false);
-      await verifyTerminalAppearance(page, page.getByTestId("settings-terminal-appearance-select"));
     }
     if (group === "task-states") for (const select of await page.getByTestId(/^task-state-color-/).all()) await verifySelectKeyboard(page, select);
     if (group === "standalone-view") await verifySwitchKeyboard(page, page.getByTestId("standalone-view-toggle"), /^Hide Triage and Ship's Log$/, false);
@@ -54,6 +55,5 @@ async function verifySettingsRuntime(page: Page) {
   expect((await pointerSave).ok()).toBe(true);
   await page.reload();
   await expect(claude).toBeChecked();
-  await verifyPersistedSettingsSelect(page, page.getByTestId("settings-codex-integration-mode-select"));
   await verifyPersistedSettingsSelect(page, page.getByTestId("settings-codex-availability-select"));
 }

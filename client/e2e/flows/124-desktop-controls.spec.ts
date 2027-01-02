@@ -270,9 +270,9 @@ test.describe("wide touch uses the desktop palette", { tag: "@FR-01.38" }, () =>
   // @covers FR-01.38
   test("the default Runtime is independent of pointer mode at the same width", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/settings/codex");
+    await page.goto("/settings/clients");
     await expect(page.locator("html")).toHaveAttribute("data-input", "touch");
-    const runtime = page.getByTestId("settings-codex").getByRole("radiogroup", { name: "Runtime", exact: true });
+    const runtime = page.getByTestId("settings-clients").getByRole("radiogroup", { name: "Runtime", exact: true });
     await captureVisible(runtime.getByRole("radio", { checked: true }), "wide-touch-default-runtime");
     await capture(page, "wide-touch-default-runtime", runtime);
   });

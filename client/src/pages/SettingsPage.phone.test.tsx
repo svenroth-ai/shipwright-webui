@@ -66,16 +66,21 @@ function renderAt(width: number, path: string) {
   return router;
 }
 
-const GROUPS = ["Reminder mail", "Task states", "Terminal", "Standalone view", "Codex", "Stack profiles", "Configure actions", "Dictation", "Leadwright"];
+const GENERAL = ["Reminder mail", "Task states", "Terminal", "Standalone view", "Stack profiles", "Configure actions", "Dictation", "Leadwright"];
+const CLIENTS = ["Clients", "Claude", "Codex"];
 
 describe("Settings on a phone", () => {
   // @covers FR-01.38
   it("lists every card of the page with what is currently set, and shows no card yet", async () => {
     renderAt(390, "/settings");
-    const list = screen.getByRole("list", { name: "Settings groups" });
-    expect(within(list).getAllByRole("link").map((l) => l.querySelector("span > span")!.textContent)).toEqual(GROUPS);
+    const names = (label: string) => within(screen.getByRole("list", { name: label })).getAllByRole("link").map((l) => l.querySelector("span > span")!.textContent);
+    expect(names("General")).toEqual(GENERAL);
+    expect(names("Clients")).toEqual(CLIENTS);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["General", "Clients"]);
+    for (const heading of screen.getAllByRole("heading", { level: 2 })) expect(heading.closest("ul")).toBeNull();
     expect(screen.queryByTestId("settings-terminal")).toBeNull();
-    expect(screen.getByRole("link", { name: /^Terminal/ })).toHaveAccessibleName(/Auto · GPU off/);
+    expect(screen.getByRole("link", { name: /^Terminal/ })).toHaveAccessibleName(/GPU off/);
+    expect(screen.getByRole("link", { name: /^Claude/ })).toHaveAccessibleName(/Appearance Auto/);
     expect(screen.getByRole("link", { name: /^Standalone view/ })).toHaveAccessibleName(/Off/);
     await waitFor(() =>
       expect(screen.getByRole("link", { name: /^Configure actions/ })).toHaveAccessibleName(/1 custom · 0 bundled/),
@@ -90,7 +95,7 @@ describe("Settings on a phone", () => {
     expect(screen.queryByTestId("standalone-view-card")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Terminal");
     fireEvent.click(screen.getByRole("button", { name: "Back to Settings" }));
-    expect(await screen.findByRole("list", { name: "Settings groups" })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "General" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/settings");
     expect(router.state.historyAction).toBe("POP");
   });
@@ -122,7 +127,7 @@ describe("Settings on a phone", () => {
         return HttpResponse.json({ data: body });
       }),
     );
-    renderAt(390, "/settings/codex");
+    renderAt(390, "/settings/clients");
     const group = await screen.findByRole("radiogroup", { name: "Runtime" });
     expect(group).toHaveClass("sw-seg");
     fireEvent.click(within(group).getByRole("radio", { name: "Codex" }));
@@ -133,7 +138,7 @@ describe("Settings on a phone", () => {
   it("the standalone view hides Stack profiles, also by address", () => {
     setStandaloneViewEnabled(true);
     renderAt(390, "/settings/stack-profiles");
-    expect(screen.getByRole("list", { name: "Settings groups" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "General" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Stack profiles" })).toBeNull();
   });
 

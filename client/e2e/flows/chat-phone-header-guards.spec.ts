@@ -97,7 +97,7 @@ test.describe("phone and header guards", () => {
       await page.getByTestId("pane-tab-info").click();
       await expectKnobInPlace(page.locator('[data-testid="env-rc-switch"]:visible'), "Remote Control row");
       // Settings shows the chat's Remote Control switch only while tasks are shown as chats.
-      await page.goto(`${serverBase()}/settings/terminal`);
+      await page.goto(`${serverBase()}/settings/claude`);
       await expectKnobInPlace(page.getByTestId("settings-chat-remote-switch"), "Settings, chat Remote Control");
       await page.goto(`${serverBase()}/settings/standalone-view`);
       await expectKnobInPlace(page.getByTestId("standalone-view-toggle"), "Settings, standalone view");

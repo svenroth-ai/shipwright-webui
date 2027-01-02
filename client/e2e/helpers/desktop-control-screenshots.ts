@@ -33,7 +33,9 @@ const settingsCards = {
   "task-states": ["task-states-card", "select"],
   "terminal": ["settings-terminal", "input[type=checkbox], select"],
   "standalone-view": ["standalone-view-card", "input[type=checkbox]"],
-  "codex": ["settings-codex", "[role=radiogroup], select"],
+  "claude": ["settings-claude", "input[type=checkbox], select"],
+  "clients": ["settings-clients", "[role=radiogroup], select"],
+  "codex": ["settings-codex", "select"],
   "stack-profiles": ["settings-stack-profiles", "select"],
 } as const;
 

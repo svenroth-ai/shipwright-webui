@@ -1,0 +1,1 @@
+- Settings are grouped into "General" and "Clients", with one section per client ("Claude", "Codex"). Leadwright and Configure actions are under General. "Codex Light" is now called "Codex".

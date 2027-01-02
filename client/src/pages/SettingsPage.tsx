@@ -27,6 +27,9 @@
  * them. A phone shows the list as a page, with a back arrow; a tablet or desktop
  * shows the same list as a side navigation beside the chosen card (the first
  * card when no id is given).
+ *
+ * The cards are grouped "General" and "Clients", with one section per client.
+ * Those headings stand on the page, above the white cards.
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
@@ -37,6 +40,8 @@ import { TerminalSettingsCard } from "../components/settings/TerminalSettingsCar
 import { StandaloneViewCard } from "../components/settings/StandaloneViewCard";
 import { ReminderMailCard } from "../components/settings/ReminderMailCard";
 import { CodexSettingsCard } from "../components/settings/CodexSettingsCard";
+import { ClientsSettingsCard } from "../components/settings/ClientsSettingsCard";
+import { ClaudeSettingsCard } from "../components/settings/ClaudeSettingsCard";
 import { InstallAppCard } from "../components/settings/InstallAppCard";
 import { StackProfilesCard } from "../components/settings/StackProfilesCard";
 import { TaskStatesCard } from "../components/settings/TaskStatesCard";
@@ -44,7 +49,7 @@ import { DictationSettingsCard } from "../components/settings/DictationSettingsC
 import { LeadwrightSettingsCard } from "../components/settings/LeadwrightSettingsCard";
 import { SettingsPhoneList } from "../components/settings/SettingsPhoneList";
 import { SettingsSideNav } from "../components/settings/SettingsSideNav";
-import { visibleSettingsSections, type SettingsSectionId } from "../components/settings/settingsSections";
+import { SETTINGS_GROUPS, visibleSettingsSections, type SettingsSection, type SettingsSectionId } from "../components/settings/settingsSections";
 import { useWidthClass } from "../hooks/useWidthClass";
 import { useStandaloneView } from "../lib/standaloneView";
 import { useInstallMode } from "../lib/installApp";
@@ -60,8 +65,10 @@ const CARDS: Record<SettingsSectionId, (projects: Project[], active: boolean) =>
   terminal: () => <TerminalSettingsCard />,
   // Standalone view — hide Triage + Ship's Log (per browser).
   "standalone-view": () => <StandaloneViewCard />,
-  // Global runtime and Codex integration settings.
-  codex: () => <CodexSettingsCard />,
+  // Which clients a task can use, then one card per client.
+  clients: () => <ClientsSettingsCard />,
+  claude: () => <ClaudeSettingsCard />,
+  codex: (_projects, active) => <CodexSettingsCard active={active} />,
   // Custom stack profiles (project / user / built-in) via the resolver.
   "stack-profiles": (projects) => <StackProfilesCard projects={projects} />,
   // FR-01.27 — per-project actions.json upload + reset.
@@ -71,6 +78,21 @@ const CARDS: Record<SettingsSectionId, (projects: Project[], active: boolean) =>
   // Installing the app (unit pwa): offered only where the browser can install it.
   "install-app": () => <InstallAppCard />,
 };
+
+/** The headings above a card: its group on a wide screen, and the client it belongs to (or "Clients"). */
+function SectionHeading({ section, phone }: { section: SettingsSection; phone: boolean }) {
+  const group = SETTINGS_GROUPS.find((g) => g.id === section.group)!;
+  // A phone names the General group in its list already; its card page needs no second caption.
+  const showGroup = !phone || section.id === "clients";
+  if (!showGroup && !section.client) return null;
+  const Client = showGroup ? "h3" : "h2";
+  return (
+    <div className="settings-section-head">
+      {showGroup && <h2 className="more-group">{group.label}</h2>}
+      {section.client && <Client className="settings-client-title">{section.label}</Client>}
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const { data: projects = [] } = useProjects();
@@ -135,14 +157,16 @@ export default function SettingsPage() {
           className={`page-container phone-gutter settings-cards ${phone ? "flex flex-col gap-4" : "flex items-start gap-6"}`}
           style={{ paddingTop: "24px", paddingBottom: "24px" }}
         >
-          {!phone && <SettingsSideNav sections={sections} activeId={active?.id} />}
+          {!phone && <SettingsSideNav sections={sections} activeId={active?.id} groupLabels={Object.fromEntries(SETTINGS_GROUPS.map((g) => [g.id, g.label]))} />}
           <div className={phone ? "contents" : "settings-card-area"} data-testid="settings-card-area">
           {list && <SettingsPhoneList projects={projects} standaloneView={standaloneView} />}
           {mounted.map((s) => {
             const shown = s.id === active?.id;
-            // `contents` keeps the card the flex child; `hidden` takes it out of view, focus and the a11y tree.
+            // A phone's `contents` keeps the card the flex child; a wide screen puts headings and card on one panel.
+            // `hidden` takes a card out of view, focus and the a11y tree.
             return (
-              <div key={s.id} className={shown ? "contents" : undefined} hidden={!shown}>
+              <div key={s.id} className={shown ? (phone ? "contents" : "settings-group-panel") : undefined} hidden={!shown}>
+                <SectionHeading section={s} phone={phone} />
                 {CARDS[s.id](projects, shown)}
               </div>
             );

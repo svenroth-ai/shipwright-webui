@@ -131,6 +131,7 @@ export interface CreateExternalRoutesArgs {
    */
   getCodexIntegrationMode?: () => Promise<"light" | "codextender" | undefined>;
   getCodextenderPort?: () => Promise<number | undefined>;
+  getCodexDefaultModel?: () => Promise<string | undefined>;
   /**
    * assistant-sessions WU 4A1 — the assistant start route and the launch
    * route's "is this an assistant's task?" refusal, built by

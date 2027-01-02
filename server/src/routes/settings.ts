@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { GlobalSettings } from "../types/settings.js";
-import { migrateLegacyRuntimeDefault, withoutRetiredSettings } from "../core/settings-reader.js";
+import { migrateLegacyRuntimeDefault, usableCodexModel, withoutRetiredSettings } from "../core/settings-reader.js";
 import { isValidCodextenderPort } from "../core/codextender-proxy-probe.js";
 import { chatDefaultModelSaved, chatRemoteSettingSaved, endAllChats } from "../chat/chat-registry.js";
 import { noteTaskViewSetting } from "../chat/task-view.js";
@@ -72,6 +72,9 @@ export function createSettingsRoutes(
     if ("defaultLearningModel" in body && (typeof body.defaultLearningModel !== "string" ||
         (body.defaultLearningModel !== "" && !/^claude-(?:sonnet|opus|haiku)-[0-9]{1,2}-[0-9]{1,2}$/.test(body.defaultLearningModel)))) {
       return c.json({ error: "invalid_learning_model", detail: "Choose a valid learning model or use the assistant's model." }, 400);
+    }
+    if ("codexDefaultModel" in body && body.codexDefaultModel !== "" && !usableCodexModel(body.codexDefaultModel)) {
+      return c.json({ error: "invalid_codex_default_model", detail: "codexDefaultModel must be a Codex model slug, or empty for Codex's own." }, 400);
     }
     if ("chatDefaultMode" in body && !CHAT_DEFAULT_MODES.includes(body.chatDefaultMode)) {
       return c.json({ error: "invalid_chat_default_mode", detail: 'chatDefaultMode must be "default", "acceptEdits", "auto" or "plan".' }, 400);

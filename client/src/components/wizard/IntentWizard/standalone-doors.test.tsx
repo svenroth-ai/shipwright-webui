@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DoorGrid } from "./DoorGrid";
 import { GuidedWizardSection } from "../../external/CreateMenuIntentItems";
 import { CodexSettingsCardFields } from "../../settings/CodexSettingsCardFields";
+import { ClientsSettingsFields } from "../../settings/ClientsSettingsCard";
 import { setStandaloneViewEnabled } from "../../../lib/standaloneView";
 import type { ReadinessState } from "./useReadiness";
 
@@ -88,9 +89,6 @@ describe("Standalone view hides the Intent Wizard", () => {
 
 describe("Codex settings on Claude only", () => {
   const props = {
-    runtime: "claude" as const,
-    changeRuntime: () => {},
-    changeAvailability: () => {},
     integrationMode: "light" as const,
     changeIntegrationMode: () => {},
     port: 1,
@@ -100,7 +98,10 @@ describe("Codex settings on Claude only", () => {
 
   // @covers FR-01.51 FR-01.74
   it("hides the Codex integration mode", () => {
-    render(<CodexSettingsCardFields {...props} availability="claude_only" />);
+    render(<>
+      <ClientsSettingsFields runtime="claude" changeRuntime={() => {}} availability="claude_only" changeAvailability={() => {}} />
+      <CodexSettingsCardFields {...props} availability="claude_only" />
+    </>);
     expect(screen.getByTestId("settings-codex-availability")).toBeTruthy();
     expect(screen.queryByTestId("settings-codex-integration-mode")).toBeNull();
     expect(screen.queryByTestId("settings-codex-stall-timeout")).toBeNull();
