@@ -6,10 +6,14 @@
  * (core/sw-decide.ts runs it).
  */
 import { createHash } from "node:crypto";
+import { readdirSync } from "node:fs";
+import path from "node:path";
 
 import { getConfig } from "../config.js";
+import { swEndedRun, type SwEndedRun } from "./sw-ended-run.js";
 import { swRunFolder } from "./sw-last-run.js";
 import { swIsResuming, swLateChangeNote, swLateIds } from "./sw-late-failures.js";
+import type { SwChangeDetail } from "./sw-change-reader.js";
 import { isSwProject, readSwSnapshot, type SwProject } from "./sw-board.js";
 import type { SwChange, SwSnapshot, SwStatusReader } from "./sw-status-reader.js";
 
@@ -17,7 +21,8 @@ import type { SwChange, SwSnapshot, SwStatusReader } from "./sw-status-reader.js
 export type SwInboxAction = (
   | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
   | { type: "answer"; decisionId: string; question: string }
-  | { type: "resume"; question: string }
+  /** `run`: no stop is recorded, a run of this server ended here (core/sw-ended-run.ts); nothing to compare then. */
+  | { type: "resume"; question: string; run?: string }
 ) & {
   /** The stop of the status this was drawn from (core/sw-stop-id.ts); absent without one. */
   stopId?: string;
@@ -108,11 +113,27 @@ function stopEntry(projectId: string, changeId: string, card: Record<string, unk
   return { ...row, stop, ...(action ? { action } : {}) };
 }
 
+/** The row of a change `sw` records no stop for, although the run that ended here left it waiting. */
+function endedEntry(projectId: string, changeId: string, { reason, run }: SwEndedRun): SwInboxEntry {
+  const body = blocks([`**Stopped:** ${reason}`, "No decision is needed. Resume starts a run."]);
+  const row = entry(projectId, `stop:${changeId}`, changeId, reason, body);
+  return { ...row, stop: "other", action: { type: "resume", question: reason, run } };
+}
+
+/**
+ * What the Inbox adds to the entries the chat of a change shows too: it lists no resume while a run works,
+ * and it does list a change whose run ended here without a recorded stop.
+ */
+export interface SwInboxOnly {
+  ended(change: SwChange): SwEndedRun | null;
+}
+
 /** `late`: what failed after an early answer, per change; it goes into the change's entry, else into one of its own. */
 export function swProjectQuestions(
   projectId: string,
   snapshot: SwSnapshot,
   late: (change: SwChange) => string | null = () => null,
+  inbox?: SwInboxOnly,
 ): SwInboxEntry[] {
   const out: SwInboxEntry[] = [];
   if (snapshot.error) {
@@ -133,9 +154,13 @@ export function swProjectQuestions(
     };
     const asked = obj((change as { question?: unknown }).question);
     const stopped = asked && stopEntry(projectId, change.id, asked);
-    if (stopped) out.push(stopped.action ? { ...stopped, action: onStop(stopped.action, change) } : stopped);
+    // A run still at work clears or records the stop itself: there is nothing to resume yet.
+    const working = inbox && stopped?.action?.type === "resume" && (change as { run_active?: unknown }).run_active === true;
+    if (stopped && !working) out.push(stopped.action ? { ...stopped, action: onStop(stopped.action, change) } : stopped);
     const card = obj((change as { confirmation?: unknown }).confirmation);
     if (!card) {
+      const ended = !stopped && !swIsResuming(projectId, change.id) ? inbox?.ended(change) : null;
+      if (ended) out.push(endedEntry(projectId, change.id, ended));
       addNote();
       continue;
     }
@@ -170,6 +195,15 @@ export function swProjectQuestions(
   return out;
 }
 
+/** The changes of a project a run was started for here, so only those are looked into. */
+function swIds(dataDir: string, projectId: string): Set<string> {
+  try {
+    return new Set(readdirSync(path.join(dataDir, "sw-runs", path.basename(projectId))));
+  } catch {
+    return new Set();
+  }
+}
+
 interface Deps {
   getKnownProjectIds?: () => Iterable<string>;
   getProjectById?: (id: string) => object | undefined;
@@ -185,8 +219,13 @@ export function swInboxEntries(deps: Deps, reader: SwStatusReader, open = false)
     if (!project || !isSwProject(project)) return [];
     try {
       const late = swLateIds(dataDir, "sw-runs", id);
-      return swProjectQuestions(id, readSwSnapshot(project, reader, undefined, open), (change) =>
-        late.has(change.id) ? swLateChangeNote(swRunFolder(dataDir, id, change.id), change) : null);
+      const ran = swIds(dataDir, id);
+      return swProjectQuestions(
+        id,
+        readSwSnapshot(project, reader, undefined, open),
+        (change) => (late.has(change.id) ? swLateChangeNote(swRunFolder(dataDir, id, change.id), change) : null),
+        { ended: (change) => (ran.has(change.id) ? swEndedRun(swRunFolder(dataDir, id, change.id), change as unknown as SwChangeDetail) : null) },
+      );
     } catch {
       return [];
     }

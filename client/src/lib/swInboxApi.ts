@@ -8,7 +8,8 @@ import { swRefusalWords } from "./swRefusal";
 export type SwInboxAction = (
   | { type: "confirm"; decisionId: string; digest: string; shown: string; fingerprint?: string }
   | { type: "answer"; decisionId: string; question: string }
-  | { type: "resume"; question: string }
+  /** `run`: no stop is recorded, so no question is sent back; it tells one such entry from the next. */
+  | { type: "resume"; question: string; run?: string }
 ) & {
   /** The stop this entry was drawn from; sent back as it is. */
   stopId?: string;
@@ -45,7 +46,7 @@ export async function sendSwAnswer(projectId: string, changeId: string, answer: 
   const r = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(answer),
+    body: JSON.stringify(answer.type === "resume" && answer.run ? { type: "resume" } : answer),
   });
   if (r.ok) {
     const done = (await r.json().catch(() => null)) as { notice?: unknown } | null;
