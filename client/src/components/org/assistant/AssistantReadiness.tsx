@@ -1,3 +1,4 @@
+import { SavedSetupReminders } from "./SetupReminders";
 import { Activity, BookOpen, CircleCheck, Clock, Folder, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
@@ -42,5 +43,6 @@ export function AssistantReadiness({view,visible}:{view:AssistantPageView;visibl
       <summary className="assistant-summary-row"><ProfileRowContent icon={attention?Activity:CircleCheck} title={attention?`${attention} ${attention===1?"setting needs":"settings need"} attention`:"Review current configuration"} description="Readiness depends on current access, runtime and budget."/></summary>
       {rows.map(row=><Link key={row.title} to={row.to} state={state} replace={row.to.startsWith("?")} className="assistant-summary-row"><ProfileRowContent icon={row.icon} title={row.title} description={row.description}/></Link>)}
     </details>
+    <SavedSetupReminders view={view}/>
   </Sheet>;
 }

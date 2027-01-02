@@ -1,3 +1,4 @@
+import type { SetupSuggestion } from "./setupSuggestions";
 import type { LearningFocus } from "./learningFocus";
 /*
  * assistantApi.ts — the assistant page's reads (assistant-sessions WU 14B,
@@ -45,6 +46,7 @@ export interface AssistantPageView {
   skill: string;
   watcherFocus?: string;
   learningFocus?: LearningFocus;
+  setupSuggestions?: SetupSuggestion[];
   bundledObserver?: boolean;
   /** null: reports to the operator. */
   reportsTo: AssistantRefView | null;

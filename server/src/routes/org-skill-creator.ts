@@ -164,7 +164,7 @@ export function registerSkillCreatorRoute(app: Hono, deps: SkillWriteRouteDeps, 
     if (draftId!==undefined && (typeof draftId!=="string" || !UUID.test(draftId))) return c.json({error:"invalid_creator"},400);
     const setup = creatorSetupRequest(selection,draftId);
     if (setup) {
-      const outcome = await run(deps.leadwrightCheckoutRoot,args,{leadsRoot:deps.leadsRoot,requiredCommandUsage:"skill creator --stdin",requiredCreatorDraftsVersion:1,input:{creator:setup}});
+      const outcome = await run(deps.leadwrightCheckoutRoot,args,{leadsRoot:deps.leadsRoot,requiredCommandUsage:"skill creator --stdin",requiredCreatorDraftsVersion:1,...(setup.action==="setupSave"&&Object.hasOwn(setup.setup,"suggestions")?{requiredCreatorSuggestionsVersion:1}:{}),input:{creator:setup}});
       if (setup.action==="listDrafts" && outcome.kind==="transport_failed" && outcome.code==="command_unsupported") return c.json({error:"creator_drafts_unsupported"},503);
       const response = answerCliOutcome(c,outcome,args,reply=>creatorSetupReply(reply.creator,setup),{checkId:false,privateInput:true,write:setup.action==="setupSave",tag:"org-creator-setup"});
       return response.ok ? c.json(response.value,200,{"Cache-Control":"no-store"}) : response.response;

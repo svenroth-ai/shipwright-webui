@@ -1,3 +1,4 @@
+import { setupSuggestions } from "../../core/setup-suggestions.js";
 /*
  * external/org/assistant-page-view.ts — projects one assistant of
  * Leadwright's state file (read by `core/leadwright-state-reader.ts`, WU B1)
@@ -86,6 +87,7 @@ export function toAssistantPageView(state: LeadwrightState, id: string): Assista
     name: a.name,
     skill: a.skill,
     ...(a.skill === "leadwright-observer" && a.watcherFocus !== undefined && state.localObservers?.[id] !== true ? { bundledObserver: true } : {}),
+    ...(setupSuggestions(a.setupSuggestions)?{setupSuggestions:setupSuggestions(a.setupSuggestions)}:{}),
     ...(learningFocus(a.learningFocus) ? { learningFocus: learningFocus(a.learningFocus) } : {}),
     ...(typeof a.watcherFocus === "string" ? { watcherFocus: a.watcherFocus } : {}),
     reportsTo: parent === null ? null : ref(state, parent),

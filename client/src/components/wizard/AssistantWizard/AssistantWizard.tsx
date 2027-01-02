@@ -176,7 +176,7 @@ export function AssistantWizard({ firstAssistant = false, onWatcherMode, draftId
       body = <WakeStep answers={a} dispatch={dispatch} />;
       break;
     default:
-      body = <PlaceStep answers={a} dispatch={dispatch} assistants={assistants} taskStatus={undefined} create={create} sources={sources} setSources={setSources} />;
+      body = <PlaceStep answers={a} dispatch={dispatch} assistants={assistants} taskStatus={undefined} create={create} sources={sources} setSources={setSources} setupSuggestions={setupSnapshot?.suggestions} />;
   }
 
   return (
