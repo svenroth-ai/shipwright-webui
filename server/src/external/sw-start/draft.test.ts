@@ -87,6 +87,33 @@ describe("launching a 2.0 draft", () => {
   });
 
   // @covers FR-01.01
+  it.each(["in_progress", "backlog", "done"] as const)("puts the change's card where the user had moved the draft (%s)", async (column) => {
+    const { post, board } = setup({ row: { boardColumn: column } });
+    expect((await post({ draftTaskId: "t1" })).status).toBe(201);
+    expect(board.columns("/p")).toEqual({ "a-button": { column, delivered: false } });
+  });
+
+  // @covers FR-01.01
+  it.each([
+    ["an untouched draft", { draftTaskId: "t1" }],
+    ["a direct start", { title: "A button", client: "claude", mode: "guided" }],
+  ])("forgets the column an earlier change of that id had, for %s", async (_name, body) => {
+    const { post, board } = setup();
+    await board.saveColumn("/p", "a-button", { column: "done", delivered: true });
+    await board.saveColumn("/p", "other", { column: "backlog", delivered: false });
+    expect((await post(body)).status).toBe(201);
+    expect(board.columns("/p")).toEqual({ other: { column: "backlog", delivered: false } });
+  });
+
+  // @covers FR-01.01
+  it("keeps the column when sw refuses the start", async () => {
+    const { post, board } = setup({ start: () => answer('{"step":"stop","reason":"The change exists already"}', 2) });
+    await board.saveColumn("/p", "a-button", { column: "done", delivered: false });
+    expect((await post({ draftTaskId: "t1" })).status).toBe(409);
+    expect(board.columns("/p")).toEqual({ "a-button": { column: "done", delivered: false } });
+  });
+
+  // @covers FR-01.01
   it("starts a draft saved as a bug fix with --fix", async () => {
     const { post, spawn } = setup({ row: { swFix: true } });
     expect((await post({ draftTaskId: "t1" })).status).toBe(201);

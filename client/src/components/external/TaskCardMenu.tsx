@@ -14,7 +14,7 @@
  *
  * On a phone the same actions open as a bottom sheet (TaskCardActionSheet).
  *
- * A Shipwright 2.0 change card (`sw`) offers Open, Resume and "Stop run" only.
+ * A Shipwright 2.0 change card (`sw`) offers Open, Resume, "Stop run" and "Move to…" only.
  *
  * Every item stops click propagation so the card's navigate-to-detail
  * handler doesn't double-fire. Testids preserved verbatim from TaskCard.tsx
@@ -76,6 +76,42 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
   stateSubmenu,
   } = props;
 
+  // iterate-2026-06-17 — accessible "Move to column" submenu: the keyboard /
+  // touch / screen-reader path for the board DnD. Pure boardColumn move
+  // (decoupled from session state). Hidden when no handler is wired.
+  const moveSubmenu = onMoveColumn && (
+    <DropdownMenu.Sub>
+      <DropdownMenu.SubTrigger
+        onClick={(ev) => ev.stopPropagation()}
+        className={`${ITEM_CLASS} flex items-center justify-between data-[state=open]:bg-[var(--color-muted-bg)]`}
+        data-testid={`task-card-movecol-trigger-${taskId}`}
+      >
+        <Move size={16} aria-hidden="true" />
+        <span className="flex-1">Move to…</span>
+        <ChevronRight size={14} aria-hidden="true" />
+      </DropdownMenu.SubTrigger>
+      <DropdownMenu.Portal container={menuLayer()}>
+        <DropdownMenu.SubContent
+          sideOffset={2}
+          className="task-card-menu z-50 min-w-[140px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
+        >
+          {MOVE_COLUMNS.map(({ col, label }) => (
+            <DropdownMenu.Item
+              key={col}
+              onClick={(ev) => ev.stopPropagation()}
+              onSelect={() => onMoveColumn(col)}
+              disabled={col === currentColumn}
+              className={`${ITEM_CLASS} data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40`}
+              data-testid={`task-card-movecol-${col}-${taskId}`}
+            >
+              {label}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.SubContent>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Sub>
+  );
+
   if (compact) {
     return (
       // React bubbles portal events to the card, which would open the task.
@@ -115,7 +151,7 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
           sideOffset={4}
           className="task-card-menu z-50 min-w-[160px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
         >
-          {props.sw ? <SwItems taskId={taskId} sw={props.sw} /> : <>
+          {props.sw ? <><SwItems taskId={taskId} sw={props.sw} />{moveSubmenu}</> : <>
           {/* Edit a task's fields. Available in every state; the dialog
               itself greys out the launch-shaping fields once started. */}
           <DropdownMenu.Item
@@ -126,42 +162,7 @@ export function TaskCardMenu(props: TaskCardMenuProps) {
           >
             <Pencil size={16} aria-hidden="true" /> Edit task
           </DropdownMenu.Item>
-          {/* iterate-2026-06-17 — accessible "Move to column" submenu: the
-              keyboard / touch / screen-reader path for the board DnD. Pure
-              boardColumn move (decoupled from session state). Hidden when no
-              handler is wired (back-compat with TaskCardMenu's old callers). */}
-          {onMoveColumn && (
-            <DropdownMenu.Sub>
-              <DropdownMenu.SubTrigger
-                onClick={(ev) => ev.stopPropagation()}
-                className={`${ITEM_CLASS} flex items-center justify-between data-[state=open]:bg-[var(--color-muted-bg)]`}
-                data-testid={`task-card-movecol-trigger-${taskId}`}
-              >
-                <Move size={16} aria-hidden="true" />
-                <span className="flex-1">Move to…</span>
-                <ChevronRight size={14} aria-hidden="true" />
-              </DropdownMenu.SubTrigger>
-              <DropdownMenu.Portal container={menuLayer()}>
-                <DropdownMenu.SubContent
-                  sideOffset={2}
-                  className="task-card-menu z-50 min-w-[140px] rounded-[var(--radius-button)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-sm shadow-[var(--shadow-card)]"
-                >
-                  {MOVE_COLUMNS.map(({ col, label }) => (
-                    <DropdownMenu.Item
-                      key={col}
-                      onClick={(ev) => ev.stopPropagation()}
-                      onSelect={() => onMoveColumn(col)}
-                      disabled={col === currentColumn}
-                      className={`${ITEM_CLASS} data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40`}
-                      data-testid={`task-card-movecol-${col}-${taskId}`}
-                    >
-                      {label}
-                    </DropdownMenu.Item>
-                  ))}
-                </DropdownMenu.SubContent>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Sub>
-          )}
+          {moveSubmenu}
           {stateSubmenu}
           {/* iterate-2026-05-17-move-to-backlog (FR-01.32): In-Progress → draft. */}
           {canMoveToBacklog && (

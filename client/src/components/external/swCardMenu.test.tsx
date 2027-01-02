@@ -81,19 +81,19 @@ const openMenu = async (task: ExternalTask) => {
   render(<TaskCard task={task} />, { wrapper: wrapper() });
   await userEvent.click(screen.getByTestId(`task-card-menu-${task.taskId}`));
 };
-const ONE_ZERO = ["edit", "movecol-trigger", "backlog", "reopen", "close", "delete"];
+const ONE_ZERO = ["edit", "backlog", "reopen", "close", "delete"];
 const entries = () => [
   ...["open", "resume", "stop"].filter((id) => screen.queryByTestId(`task-card-sw-${id}-${ID}`)),
-  ...ONE_ZERO.filter((id) => screen.queryByTestId(`task-card-${id}-${ID}`)),
+  ...["movecol-trigger", ...ONE_ZERO].filter((id) => screen.queryByTestId(`task-card-${id}-${ID}`)),
 ];
 
 describe("menu of a 2.0 card", () => {
   // @covers FR-01.01
   it.each([
-    ["a change a run works on", running, ["open", "stop"]],
-    ["a stopped change that can be resumed", stopped, ["open", "resume"]],
-    ["a delivered change", delivered, ["open"]],
-    ["a change that waits for an answer", change({ taskStateId: "waiting" }), ["open"]],
+    ["a change a run works on", running, ["open", "stop", "movecol-trigger"]],
+    ["a stopped change that can be resumed", stopped, ["open", "resume", "movecol-trigger"]],
+    ["a delivered change", delivered, ["open", "movecol-trigger"]],
+    ["a change that waits for an answer", change({ taskStateId: "waiting" }), ["open", "movecol-trigger"]],
   ])("of %s", async (_name, task, expected) => {
     await openMenu(task);
     expect(entries()).toEqual(expected);
@@ -133,9 +133,40 @@ describe("menu of a 2.0 card", () => {
   it("has the same entries in the phone sheet", async () => {
     vi.spyOn(width, "useWidthClass").mockReturnValue("compact");
     await openMenu(stopped);
-    expect(entries()).toEqual(["open", "resume"]);
+    expect(entries()).toEqual(["open", "resume", "movecol-trigger"]);
     fireEvent.click(screen.getByTestId(`task-card-sw-resume-${ID}`));
     await waitFor(() => expect(continued).toHaveBeenCalledWith("p1", "matrix", undefined));
+  });
+});
+
+describe("\"Move to\u2026\" of a 2.0 card", () => {
+  // @covers FR-01.01
+  it.each([
+    ["the dropdown", "wide"],
+    ["the phone sheet", "compact"],
+  ] as const)("sets the column and nothing else, from %s", async (_name, size) => {
+    vi.spyOn(width, "useWidthClass").mockReturnValue(size as never);
+    await openMenu(delivered);
+    const trigger = screen.getByTestId(`task-card-movecol-trigger-${ID}`);
+    expect(trigger).toHaveTextContent("Move to\u2026");
+    if (size === "compact") fireEvent.click(trigger);
+    else {
+      trigger.focus();
+      await userEvent.keyboard("{ArrowRight}");
+    }
+    // The card of a delivered change stands in Done: that entry cannot be chosen.
+    const here = await screen.findByTestId(`task-card-movecol-done-${ID}`);
+    expect(here.hasAttribute("disabled") || here.hasAttribute("data-disabled")).toBe(true);
+    const target = screen.getByTestId(`task-card-movecol-backlog-${ID}`);
+    if (size === "compact") fireEvent.click(target);
+    else {
+      target.focus();
+      await userEvent.keyboard("{Enter}");
+    }
+    await waitFor(() => expect(setColumn).toHaveBeenCalledWith(ID, "backlog"));
+    expect(reopened).not.toHaveBeenCalled();
+    expect(stopRun).not.toHaveBeenCalled();
+    expect(continued).not.toHaveBeenCalled();
   });
 });
 

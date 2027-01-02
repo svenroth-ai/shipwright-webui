@@ -72,8 +72,8 @@ export interface SwBoardStore {
   save(projectPath: string, changeId: string, fields: SwBoardFields): Promise<void>;
   /** Change ID → where its card was put; empty without a usable file. */
   columns(projectPath: string): Record<string, SwColumnPlacement>;
-  /** Puts one card; rejects when it could not be kept. */
-  saveColumn(projectPath: string, changeId: string, placed: SwColumnPlacement): Promise<void>;
+  /** Puts one card, or with null forgets where it was put; rejects when it could not be kept. */
+  saveColumn(projectPath: string, changeId: string, placed: SwColumnPlacement | null): Promise<void>;
   /** Everything kept for this project. */
   remove(projectPath: string): Promise<void>;
 }
@@ -132,7 +132,13 @@ export function createSwBoardStore(dir?: string): SwBoardStore {
         await write(projectPath, changes, columns(projectPath));
       }),
     saveColumn: (projectPath, changeId, placed) =>
-      inTurn(() => write(projectPath, load(projectPath), { ...columns(projectPath), [changeId]: placed })),
+      inTurn(async () => {
+        const kept = columns(projectPath);
+        if (placed) kept[changeId] = placed;
+        else if (changeId in kept) delete kept[changeId];
+        else return;
+        await write(projectPath, load(projectPath), kept);
+      }),
     remove: (projectPath) => serial("removed", () => rm(file(projectPath), { force: true })),
   };
 }

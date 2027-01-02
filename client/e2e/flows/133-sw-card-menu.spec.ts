@@ -95,11 +95,11 @@ test.describe("Card of a Shipwright 2.0 change: menu and column", () => {
     await page.keyboard.press("Escape");
 
     await open(page, "shipped");
-    await expect(page.getByRole("menuitem")).toHaveText(["Open"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Open", "Move to…"]);
     await page.keyboard.press("Escape");
 
     await open(page, "resting");
-    await expect(page.getByRole("menuitem")).toHaveText(["Open", "Resume"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Open", "Resume", "Move to…"]);
     await entry(page, "resume", "resting").click();
     await expect.poll(() => writes).toEqual(["resting/continue"]);
 
@@ -161,6 +161,25 @@ test.describe("Card of a Shipwright 2.0 change: menu and column", () => {
       await page.reload();
       await expect(inColumn(page, "column-done", "resting")).toBeVisible({ timeout: 5_000 });
     }).toPass({ timeout: 90_000 });
+  });
+
+  // @covers FR-01.01
+  test("phone: a card is moved by its menu, and stays there after a reload", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/?view=board&projectId=${projectId}`);
+    const tab = (name: RegExp) => page.getByRole("radio", { name });
+    await tab(/In progress/).click();
+    await expect(page.getByTestId(`task-card-${id("working")}`)).toBeVisible({ timeout: 30_000 });
+    await open(page, "working");
+    await page.getByTestId(`task-card-movecol-trigger-${id("working")}`).click();
+    const saved = page.waitForResponse((res) => res.request().method() === "POST" && res.url().endsWith("/column"));
+    await page.getByTestId(`task-card-movecol-done-${id("working")}`).click();
+    expect((await saved).status()).toBe(200);
+    await page.reload();
+    await tab(/Done/).click();
+    await expect(page.getByTestId(`task-card-${id("working")}`)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId(`task-card-${id("working")}`)).toHaveAttribute("data-task-state", "active");
+    expect(writes).toEqual([]);
   });
 
   // @covers FR-01.01

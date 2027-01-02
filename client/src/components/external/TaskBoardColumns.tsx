@@ -196,7 +196,7 @@ export function TaskBoardColumns({ tasks, assignments = [] }: { tasks: ExternalT
   const touchDrag = useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } });
 
   // On the paged portrait board, a finger belongs to scrolling and paging.
-  // A delayed swipe must not lift a card; explicit moves remain in its menu.
+  // A delayed swipe must not lift a card; every card, a 2.0 change's too, moves by its menu's "Move to…" there.
   // Wide layouts keep press-hold drag; mouse and keyboard work in both layouts.
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),

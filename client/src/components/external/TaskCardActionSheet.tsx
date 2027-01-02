@@ -45,26 +45,29 @@ export function TaskCardActionSheet(p: Props) {
 
   const title = view === "move" ? "Move to" : view === "state" ? "Task state" : (p.title ?? "Task actions");
 
+  const moveEntry = p.onMoveColumn && (
+    <button type="button" className="sw-action" onClick={() => setView("move")} data-testid={`task-card-movecol-trigger-${p.taskId}`}>
+      <span className="sw-action-icon" aria-hidden="true"><Move size={20} /></span>
+      <span className="sw-action-label">Move to…</span>
+    </button>
+  );
+
   return (
     <Sheet open={p.open} onOpenChange={p.onOpenChange} title={title} testId="task-card-action-sheet">
       <TaskSheetViewContext.Provider value={{ view, setView }}>
         <div className="sw-actions">
-          {p.sw ? (
+          {p.sw ? view === "root" && (
             <>
               {item("task-card-sw-open", <ExternalLink size={20} />, "Open", p.sw.onOpen)}
               {p.sw.onResume && item("task-card-sw-resume", <Play size={20} />, p.sw.pending === "resume" ? "Preparing…" : "Resume", p.sw.onResume, { disabled: p.sw.pending === "resume" })}
               {p.sw.onStop && item("task-card-sw-stop", <Square size={20} />, p.sw.pending === "stop" ? "Stopping…" : "Stop run after this step", p.sw.onStop, { disabled: p.sw.pending === "stop" })}
+              {moveEntry}
             </>
           ) : <>
           {view === "root" && (
             <>
               {item("task-card-edit", <Pencil size={20} />, "Edit task", p.onEdit)}
-              {p.onMoveColumn && (
-                <button type="button" className="sw-action" onClick={() => setView("move")} data-testid={`task-card-movecol-trigger-${p.taskId}`}>
-                  <span className="sw-action-icon" aria-hidden="true"><Move size={20} /></span>
-                  <span className="sw-action-label">Move to…</span>
-                </button>
-              )}
+              {moveEntry}
             </>
           )}
           {/* the task-state entry draws its own row here and its choices on the "state" page */}
@@ -78,6 +81,7 @@ export function TaskCardActionSheet(p: Props) {
               {item("task-card-delete", <Trash2 size={20} />, "Delete (remove from board)", p.onDelete, { danger: true })}
             </>
           )}
+          </>}
           {view === "move" &&
             MOVE_COLUMNS.map(({ col }) => (
               <div key={col}>
@@ -87,7 +91,6 @@ export function TaskCardActionSheet(p: Props) {
                 })}
               </div>
             ))}
-          </>}
         </div>
         <div className="sw-sheet-cancel">
           <button type="button" className="btn-outline" onClick={() => p.onOpenChange(false)} data-testid="task-card-action-cancel">
