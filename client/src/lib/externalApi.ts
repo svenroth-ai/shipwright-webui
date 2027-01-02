@@ -429,7 +429,7 @@ export interface TaskUpdatePatch {
   autonomy?: "guided" | "autonomous"; // always set; no clear-to-empty
   poFeedback?: string;
   /** Codex Light §3.5 — editable only pre-start; see lib/taskEditability.ts. */
-  runtime?: "claude" | "codex";
+  runtime?: "claude" | "codex"; swReopens?: ""; // "" drops a 2.0 draft's reference
 }
 
 /**

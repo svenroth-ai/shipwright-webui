@@ -2,7 +2,7 @@
  * SwReopenHost — the "New change" dialog of a project, opened by "Re-open" on a delivered Shipwright 2.0 change
  * (lib/swReopen). Mounted once in the shell; nothing runs until it is asked for.
  */
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { useProjectActions } from "../../hooks/useProjectActions";
 import { closeSwReopen, useSwReopenRequest, type SwReopenRequest } from "../../lib/swReopen";
@@ -11,8 +11,12 @@ import { NewIssueModal } from "./NewIssueModal";
 
 function ReopenDialog({ request }: { request: SwReopenRequest }) {
   const actions = useProjectActions(request.projectId);
-  const action = actions.data?.actions.find((a) => a.id === "new-iterate") ?? null;
-  const missing = actions.isError || (actions.data !== undefined && !action);
+  const found = actions.data?.actions.find((a) => a.id === "new-iterate") ?? null;
+  // Once open, the dialog keeps its action: no refetch, failed or changed, closes it over typed text.
+  const opened = useRef(found);
+  if (found) opened.current = found;
+  const action = opened.current;
+  const missing = !action && (actions.data !== undefined || actions.isError);
 
   useEffect(() => {
     if (!missing) return;

@@ -25,6 +25,7 @@ import { useTaskStates } from "../../hooks/useTaskStates";
 import { resolveTaskState, selectableTaskStates } from "../../lib/taskStates";
 import { isFieldEditable, isNeverStarted } from "../../lib/taskEditability";
 import { useIsSwDraft } from "../../hooks/useSwDraft";
+import { parseList, sameList } from "./editTaskLists";
 import type { AutonomyValue } from "./AutonomyToggle";
 import type { RuntimeAvailability, RuntimeValue } from "./RuntimeToggle";
 import { resolveMode } from "./NewIssueModal/palette";
@@ -39,20 +40,6 @@ const FALLBACK_FIELDS = [
   "tags",
   "blockedBy",
 ];
-
-/** "a, b, ,a" → ["a","b"] — trim, drop empties, dedupe. */
-function parseList(raw: string): string[] {
-  const out: string[] = [];
-  for (const part of raw.split(",")) {
-    const t = part.trim();
-    if (t.length > 0 && !out.includes(t)) out.push(t);
-  }
-  return out;
-}
-
-function sameList(a: string[], b: string[]): boolean {
-  return a.length === b.length && a.every((x, i) => x === b[i]);
-}
 
 export function useEditTaskForm(
   task: ExternalTask,
@@ -123,6 +110,7 @@ export function useEditTaskForm(
     (task.blockedBy ?? []).join(", "),
   );
   const [error, setError] = useState<string | null>(null);
+  const [reopensDropped, setReopensDropped] = useState(false);
 
   // Mode + phase-aware autonomy visibility — the same VISIBILITY RULE
   // NewTaskModal uses (useNewIssueFormDerived.ts `showAutonomyToggle`), so
@@ -171,6 +159,7 @@ export function useEditTaskForm(
     setTagsRaw((t.tags ?? []).join(", "));
     setBlockedByRaw((t.blockedBy ?? []).join(", "));
     setError(null);
+    setReopensDropped(false);
   }, [open]);
 
   // Local PR-review preflight finding (iterate-2026-09-23) — a modal already
@@ -238,6 +227,7 @@ export function useEditTaskForm(
       const parsed = parseList(blockedByRaw);
       if (!sameList(parsed, task.blockedBy ?? [])) patch.blockedBy = parsed;
     }
+    if (reopensDropped && neverStarted) patch.swReopens = "";
     if (Object.keys(patch).length === 0) {
       onOpenChange(false);
       return;
@@ -297,6 +287,8 @@ export function useEditTaskForm(
     shows,
     editable,
     onSubmit,
+    showsReopens: swDraft && !reopensDropped,
+    dropReopens: () => setReopensDropped(true),
     isPending: updateMut.isPending,
   };
 }

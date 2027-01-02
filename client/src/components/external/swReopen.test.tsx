@@ -5,8 +5,10 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ITERATE_ACTION, makeFetchMock, renderModal } from "./NewIssueModal/__testFixtures";
+import { ITERATE_ACTION, makeFetchMock, renderModal, SAMPLE_ACTIONS } from "./NewIssueModal/__testFixtures";
 import { MissionInfoPanel } from "./mission/MissionInfoPanel";
+import { EditTaskModal } from "./EditTaskModal";
+import { SwReopenHost } from "./SwReopenHost";
 import { TaskCard } from "./TaskCard";
 import { headerMenuEntries, type HeaderMenuItemsProps } from "./TaskDetailHeader/headerMenuModel";
 import * as width from "../../hooks/useWidthClass";
@@ -142,5 +144,58 @@ describe("the page of the new change", () => {
       }
       view.unmount();
     }
+  });
+});
+
+describe("the open dialog and refetches", () => {
+  // @covers FR-01.01
+  it("stays, with the typed text, when a refetch of the actions fails or no longer has the action", async () => {
+    let answer: () => Response = () => new Response(JSON.stringify(SAMPLE_ACTIONS));
+    const base = makeFetchMock({});
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith("/actions") ? answer() : base(input as never, init as never)));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter><SwReopenHost /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    act(() => reopen.requestSwReopen({ projectId: "p1", changeId: "matrix", title: "matrix" }));
+    fireEvent.change(await screen.findByTestId("new-issue-title-input"), { target: { value: "Typed" } });
+    for (const next of [
+      () => new Response(JSON.stringify({ error: "down" }), { status: 500 }),
+      () => new Response(JSON.stringify({ ...SAMPLE_ACTIONS, actions: [] })),
+    ]) {
+      answer = next;
+      await act(() => qc.refetchQueries({ queryKey: ["project-actions", "p1"] }));
+      await act(() => new Promise((r) => setTimeout(r, 20)));
+      expect((screen.getByTestId("new-issue-title-input") as HTMLInputElement).value).toBe("Typed");
+    }
+    act(() => reopen.closeSwReopen());
+  });
+});
+
+describe("a saved draft that re-opens one", () => {
+  // @covers FR-01.01
+  it("shows the same line in its edit dialog and saves the drop", async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "PATCH") sent.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ task: {}, ...SAMPLE_ACTIONS }));
+    }));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    qc.setQueryData(["settings"], {});
+    qc.setQueryData(queryKeys.projects.all, [SW_PROJECT]);
+    const draft = change({ taskId: "t1", state: "draft", readOnly: false, actionId: "new-iterate", swReopens: "gone" });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter><EditTaskModal open onOpenChange={() => undefined} task={draft} /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByTestId("new-issue-reopens")).toHaveTextContent("Re-opens gone");
+    await press("new-issue-reopens-drop");
+    expect(screen.queryByTestId("new-issue-reopens")).toBeNull();
+    await press("edit-task-save");
+    await waitFor(() => expect(sent).toEqual([{ swReopens: "" }]));
   });
 });

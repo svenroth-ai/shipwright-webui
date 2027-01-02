@@ -18,7 +18,7 @@ import { isSwDraft } from "../../core/sw-draft.js";
 
 import type { Hono, MiddlewareHandler } from "hono";
 
-import { isFieldEditable } from "../../core/task-editability.js";
+import { isFieldEditable, isNeverStarted } from "../../core/task-editability.js";
 import {
   SdkSessionsStore,
   type ExternalTask,
@@ -50,6 +50,7 @@ const PATCHABLE = [
   "autonomy",
   "runtime",
   "poFeedback",
+  "swReopens",
 ];
 
 export function registerTasksPatch(
@@ -193,6 +194,12 @@ export function registerTasksPatch(
           400,
         );
       }
+    }
+
+    // A draft's reference to the change it re-opens can only be dropped, and only before its start.
+    if ("swReopens" in body) {
+      if (body.swReopens !== "" || !isNeverStarted(task)) return c.json({ error: "invalid_reopens" }, 400);
+      patch.swReopens = undefined;
     }
 
     if ("poFeedback" in body) {

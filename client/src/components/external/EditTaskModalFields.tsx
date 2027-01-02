@@ -11,6 +11,7 @@ import type { ExternalTask, PhaseDefinition } from "../../lib/externalApi";
 import { AutonomyToggle } from "./AutonomyToggle";
 import { RuntimeToggle } from "./RuntimeToggle";
 import { FieldLabel as Field } from "./NewIssueModal/FieldLabel";
+import { SwDraftReopensLine } from "./SwDraftReopensLine";
 import { DESCRIPTION_MAX_LENGTH } from "./NewIssueModal/SimpleFields";
 import { WrappedSelect } from "../common/WrappedSelect";
 import { TagChipsInput } from "../common/TagChipsInput";
@@ -67,6 +68,7 @@ export function EditTaskModalFields({
   const tagSuggestions = useTagSuggestions(task.projectId);
   return (
     <>
+      {form.showsReopens && <SwDraftReopensLine task={task} onDrop={form.dropReopens} />}
       <Field label="Title" required>
         <input
           type="text"
