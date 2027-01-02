@@ -219,8 +219,22 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
       const recommendations=items.map((item,index)=>({id:item.id,action:index===1?"edit":index===2?"dismiss":index===3?"defer":"accept",reason:index===2?"Already covered by the current rule.":"Directly supports accessible controls.",...(index===1?{wording:"Name every icon-only control according to its action."}:{}),...(index<15?{topic:"Keyboard access"}:index<25?{topic:"Readable labels"}:{})}));
       await page.route("**/api/org/decisions/pending-learnings",route=>route.fulfill({json:{blocks,ambiguous:0,decisionBlocks:[]}}));
       const stored={conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),recommendations,chosen:[],open:true}};
-      await page.addInitScript(value=>{if(!sessionStorage.getItem("assistant-learning-review:planner"))sessionStorage.setItem("assistant-learning-review:planner",JSON.stringify(value));},stored);
+      const {chosen:_chosen,...review}=stored.review;
+      let saved={revision:0,session:null as null|{conversationId:string;references:typeof stored.references;review:typeof review},stale:false,omitted:0,conversationStarted:false};
+      await page.context().route("**/api/org/assistant-chats/review",async route=>{
+        const request=route.request().postDataJSON();
+        if(request.action==="reviewSave"){
+          expect(request.revision).toBe(saved.revision);
+          expect(request.session.review).not.toHaveProperty("chosen");
+          saved={...saved,revision:saved.revision+1,session:request.session,conversationStarted:true};
+        }
+        await route.fulfill({json:saved});
+      });
       await page.goto("/org/assistants/planner?tab=learning");
+      await page.evaluate(value=>sessionStorage.setItem("assistant-learning-review:planner",JSON.stringify(value)),stored);
+      await page.reload();
+      await page.getByRole("button",{name:"Save review for all devices"}).click();
+      await expect(page.getByRole("button",{name:"Save review for all devices"})).toHaveCount(0);
       await expect(page.getByRole("region",{name:"Proposals by topic"})).toBeVisible();
       await expect(page.getByTestId("org-decisions-proposed-list").locator(":scope > li:visible")).toHaveCount(0);
       await page.getByRole("button",{name:"Resume learning review"}).click();
@@ -253,6 +267,19 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
       await expect(last).toBeChecked();
       await expect(summary.getByRole("button",{name:"Confirm selected (1)"})).toBeEnabled();
       await expect(summary.getByRole("button",{name:"Apply selected decisions"})).toHaveCount(0);
+      // A second tab has no sessionStorage; one proposal has meanwhile been decided.
+      saved={...saved,session:{...stored,references:stored.references.slice(1),review:{...review,recommendations:recommendations.slice(1)}},stale:true,omitted:1};
+      const second=await page.context().newPage();
+      await second.setViewportSize({width,height:width===390?844:width===820?1180:900});
+      await second.route("**/api/org/decisions/pending-learnings",route=>route.fulfill({json:{blocks:blocks.slice(1),ambiguous:0,decisionBlocks:[]}}));
+      await second.goto("/org/assistants/planner?tab=learning");
+      await second.getByRole("button",{name:"Resume learning review"}).click();
+      const restored=second.getByTestId("learning-review-summary");
+      await expect(restored.getByText(/1 proposal changed/)).toBeVisible();
+      await expect(restored.getByRole("button",{name:"Confirm selected (0)"})).toBeDisabled();
+      await expect(restored.getByRole("heading",{name:/Keyboard access/})).toBeVisible();
+      await second.screenshot({path:info.outputPath(`grouped-restored-${width}.png`),animations:"disabled"});
+      await second.close();
     });
   }
 

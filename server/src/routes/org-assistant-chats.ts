@@ -14,6 +14,7 @@ import { chatOriginAllows } from "../chat/chat-registry.js";
 import { answerCliOutcome } from "../core/leadwright-cli-answer.js";
 import { hostAllowlist, LEAD_ID_RE } from "../external/org/_helpers.js";
 import type { SkillWriteRouteDeps } from "./org-skill-write.js";
+import { registerLearningReviewRoute } from "./org-learning-review.js";
 import { orgWriteGuard } from "./org-write-guard.js";
 import { assistantDefaults } from "../chat/chat-defaults.js";
 import { assistantOptionsReply, parseBrowserRequest, viewReply, UUID, type ConversationScope } from "./org-assistant-chat-contract.js";
@@ -30,6 +31,7 @@ function selected(assistantId: string | undefined, contextId?: string, rawRevisi
   return Number.isSafeInteger(contextRevision) ? {assistantId,contextId,contextRevision} : null;
 }
 export function registerAssistantChatRoutes(app: Hono, deps: SkillWriteRouteDeps, upgradeWebSocket?: UpgradeWebSocket<WebSocket,{onError:(err:unknown)=>void}>) {
+  registerLearningReviewRoute(app,deps);
   const guard = every(hostAllowlist(deps.honoHost),deps.operatorGuard,orgWriteGuard,bodyLimit({maxSize:64*1024,onError:c=>c.json({error:"body_too_large"},413)}));
   const contextGuard = every(hostAllowlist(deps.honoHost),deps.operatorGuard,orgWriteGuard,bodyLimit({maxSize:384*1024,onError:c=>c.json({error:"body_too_large"},413)}));
   app.get(PREFIX+"/options/:assistantId",hostAllowlist(deps.honoHost),deps.operatorGuard,async c=>{

@@ -191,6 +191,10 @@
             "type": "number",
             "const": 1
           },
+          "learningReviewVersion": {
+            "type": "number",
+            "const": 1
+          },
           "learningFocusVersion": {
             "type": "number",
             "const": 1
@@ -374,6 +378,143 @@
                   "learningModel",
                   "assessmentModel",
                   "pricedModels"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "session": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "conversationId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                          },
+                          "references": {
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^L(?:[1-9]\\d?|100)$"
+                                },
+                                "fingerprint": {
+                                  "type": "string",
+                                  "pattern": "^[a-f0-9]{32}$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "fingerprint"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "review": {
+                            "type": "object",
+                            "properties": {
+                              "replyDigest": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{32}$"
+                              },
+                              "recommendations": {
+                                "minItems": 1,
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^L(?:[1-9]\\d?|100)$"
+                                    },
+                                    "topic": {
+                                      "type": "string",
+                                      "minLength": 2,
+                                      "maxLength": 60,
+                                      "pattern": "[\\p{N}\\p{L}]"
+                                    },
+                                    "reason": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 320
+                                    },
+                                    "action": {
+                                      "type": "string",
+                                      "enum": [
+                                        "accept",
+                                        "edit",
+                                        "dismiss",
+                                        "defer"
+                                      ]
+                                    },
+                                    "wording": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 600
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "reason",
+                                    "action"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "open": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "replyDigest",
+                              "recommendations",
+                              "open"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "conversationId",
+                          "references"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "stale": {
+                    "type": "boolean"
+                  },
+                  "omitted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "conversationStarted": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "revision",
+                  "session",
+                  "stale",
+                  "omitted",
+                  "conversationStarted"
                 ],
                 "additionalProperties": false
               },
