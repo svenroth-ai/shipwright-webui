@@ -34,7 +34,13 @@ export function ReviewWithAssistant({view,entries,close,selectAllInitially=false
   const [selected,setSelected]=useState<string[]>(()=>selectAllInitially&&reviewPrompt(current).length<=REVIEW_PROMPT_LIMIT?current.map(item=>item.fingerprint):[]);
   const [snapshot,setSnapshot]=useState<ReviewItem[]|undefined>(()=>session?.review?matchingReviewItems(current,session.references):session?exactReviewItems(current,session.references):undefined);
   const [review,setReview]=useState<ReviewDraft|undefined>(()=>session?.review);
-  const remaining= session ? matchingReviewItems(current,session.references) : [];
+  const authoritative=persistence?.data?.session;
+  const sameRevision=durable&&baseRevision===persistence?.data?.revision;
+  const remaining=session?matchingReviewItems(current,session.references).filter(item=>{
+    if(!sameRevision||persistence?.canImport)return true;
+    if(authoritative?.conversationId===session.conversationId)return authoritative.references.some(ref=>ref.id===item.id&&ref.fingerprint===item.fingerprint);
+    return !persistence?.data?.stale;
+  }):[];
   const recommendations=review?.open?review.recommendations.filter(row=>remaining.some(item=>item.id===row.id)):undefined;
   const chosen=review?.chosen??[];
   const setChosen=(ids:string[])=>setReview(current=>current?{...current,chosen:ids}:current);
@@ -79,10 +85,10 @@ export function ReviewWithAssistant({view,entries,close,selectAllInitially=false
     }catch{if(live.current)setProblem("Could not save this review for all devices. Your current draft is kept here. Check the saved review before trying again.");return false;}
     finally{savingRef.current=false;if(live.current)setSaving(false);}
   }
-  async function reloadSaved() {
+  async function reloadSaved(replace=false) {
     if(!persistence||savingRef.current)return;
     setSaving(true);setProblem(undefined);
-    try{adopt(await persistence.readLatest());}catch{setProblem("Saved review could not be loaded. Your current draft is kept here.");}
+    try{const saved=await persistence.readLatest();if(replace||!session)adopt(saved);}catch{setProblem("Saved review could not be loaded. Your current draft is kept here.");}
     finally{setSaving(false);}
   }
   function start(){
@@ -112,7 +118,7 @@ export function ReviewWithAssistant({view,entries,close,selectAllInitially=false
     if(durable)void persist({...session,review:summary});
   }
   const saveStatus=durable?<div className="grid gap-2 org-meta" role="status">
-    {persistence?.error?<><p>Saved review is unavailable. Your draft is kept here.</p><button type="button" className="btn-outline" onClick={()=>void reloadSaved()}>Try again</button></>:remoteChanged?<><p>This review changed on another device. Reload the saved review before applying any decisions.</p><button type="button" className="btn-outline" disabled={saving} onClick={()=>void reloadSaved()}>Reload saved review</button></>:saving?<p>Saving review…</p>:dirty?<><p>Changes are on this device. Save them to continue on another device.</p>{!saveValid&&<p>Complete the edited wording and dismissal reasons before saving.</p>}<button type="button" className="btn-outline" disabled={!saveValid} onClick={()=>{if(projected)void persist(projected,review?.chosen);}}>Save review for all devices</button>{problem&&<button type="button" className="btn-outline" onClick={()=>void reloadSaved()}>Check saved review</button>}</>:session?<p>Review saved for all devices. Selections are local until you confirm.</p>:null}
+    {persistence?.error?<><p>Saved review is unavailable. Your draft is kept here.</p><button type="button" className="btn-outline" onClick={()=>void reloadSaved()}>Try again</button></>:remoteChanged?<><p>This review changed on another device. Reload the saved review before applying any decisions.</p><button type="button" className="btn-outline" disabled={saving} onClick={()=>void reloadSaved(true)}>Reload saved review</button></>:saving?<p>Saving review…</p>:dirty?<><p>Changes are on this device. Save them to continue on another device.</p>{!saveValid&&<p>Complete the edited wording and dismissal reasons before saving.</p>}<button type="button" className="btn-outline" disabled={!saveValid} onClick={()=>{if(projected)void persist(projected,review?.chosen);}}>Save review for all devices</button>{problem&&<button type="button" className="btn-outline" onClick={()=>void reloadSaved()}>Check saved review</button>}</>:session?<><p>Review saved for all devices. Selections are local until you confirm.</p>{problem&&<button type="button" className="btn-outline" onClick={()=>void reloadSaved()}>Check saved review</button>}</>:null}
   </div>:persistence?.unsupported?<p className="org-meta">This review is saved only on this device.</p>:null;
   const omitted=Math.max((session?.references.length??0)-remaining.length,persistence?.data?.omitted??0);
   const pending=(recommendations??[]).filter(item=>chosen.includes(item.id)&&!receipts[item.id]&&item.action!=="defer");
@@ -157,7 +163,7 @@ export function ReviewWithAssistant({view,entries,close,selectAllInitially=false
     <button type="button" className="btn-outline" disabled={busy} onClick={()=>{setReview(current=>current?{...current,open:false}:current);setConfirming(false);}}>Back to conversation</button>
     <button type="button" className="btn-primary" disabled={!valid||busy} onClick={()=>setConfirming(true)}>{busy?"Applying decisions…":`Confirm selected (${pending.length})`}</button>
   </>}>
-    {saveStatus}{omitted>0&&<p role="status">{omitted} {omitted===1?"proposal has changed or was already decided":"proposals have changed or were already decided"}. The remaining exact proposals are still available here.</p>}
+    {saveStatus}{omitted>0&&<p role="status">{omitted} {omitted===1?"proposal changed or was already decided":"proposals changed or were already decided"}. {remaining.length===0?"No proposals remain in this review.":remaining.length===1?"The other proposal is ready to review.":`The other ${remaining.length} are ready to review.`}</p>}
     <ReviewSummary items={remaining.map(item=>({...item,destination:current.find(candidate=>candidate.fingerprint===item.fingerprint)?.destination??item.destination}))} recommendations={recommendations} selected={chosen} receipts={receipts} busy={busy} onSelect={setChosen} onChange={setRecommendations}/>
     {problem&&<p role="alert">{problem}</p>}
     {confirming&&<div role="group" aria-label="Confirm selected learning decisions" className="grid gap-2 border-t pt-3"><strong>Apply {pending.length} selected decisions?</strong><p>Each decision is checked and recorded separately. If one cannot be confirmed, the remaining items wait for your review.</p><div className="flex gap-2"><button type="button" className="btn-outline" onClick={()=>setConfirming(false)}>Cancel</button><button type="button" className="btn-primary" onClick={()=>void apply()}>Apply selected decisions</button></div></div>}

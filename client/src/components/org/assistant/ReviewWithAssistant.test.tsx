@@ -7,6 +7,8 @@ import { parseProposedDecisions } from "../../../lib/orgDecisionsApi";
 import { ReviewSummary } from "./ReviewSummary";
 import { reviewItems, type Recommendation } from "../../../lib/learningReview";
 import { ReviewWithAssistant, savedLearningTopics } from "./ReviewWithAssistant";
+import type { LearningReviewController } from "../../../hooks/useLearningReview";
+import type { ReviewSession } from "../../../lib/learningReviewSession";
 
 const {fetchPending,accept,dismiss}=vi.hoisted(()=>({fetchPending:vi.fn(),accept:vi.fn(),dismiss:vi.fn()}));
 vi.mock("../../../lib/pendingLearningsApi",()=>({fetchPendingLearnings:fetchPending}));
@@ -62,7 +64,7 @@ describe("Review with assistant",()=>{
     restored.unmount();
     show([entries[0]]);
     expect(screen.getByRole("button",{name:"Confirm selected (0)"})).toBeDisabled();
-    expect(screen.getByText(/1 proposal has changed/)).toBeVisible();
+    expect(screen.getByText(/1 proposal changed/)).toBeVisible();
     expect(dismiss).not.toHaveBeenCalled();
   });
 
@@ -128,4 +130,21 @@ it("recovers only exact saved topics and preserves unclassified recommendations"
   expect(topics[items[0].fingerprint]).toEqual({title:"Other proposals",action:"accept"});
   expect(topics[items[2].fingerprint]).toEqual({title:undefined,action:"defer"});
   expect(savedLearningTopics("designer",current.slice(1))).toEqual({[items[1].fingerprint]:{title:"Other proposals",action:"dismiss"},[items[2].fingerprint]:{title:undefined,action:"defer"}});
+});
+
+it("blocks a selected proposal that was omitted by a fresh native read without discarding the other recommendations",async()=>{
+  sessionStorage.clear();vi.resetAllMocks();
+  const items=reviewItems(entries,"designer");
+  const session:ReviewSession={conversationId:"11111111-1111-4111-8111-111111111111",references:items.map(({id,fingerprint})=>({id,fingerprint})),review:{replyDigest:"a".repeat(32),open:true,chosen:[],recommendations:[{id:"L1",action:"accept",reason:"Useful"},{id:"L2",action:"accept",reason:"Useful"}]}};
+  const data={revision:1,session,stale:false,omitted:0,conversationStarted:true};
+  const readLatest=vi.fn().mockResolvedValue({...data,stale:true,omitted:1,session:{...session,references:session.references.slice(1),review:{...session.review!,recommendations:session.review!.recommendations.slice(1)}}});
+  const persistence:LearningReviewController={data,session,legacy:undefined,canImport:false,unsupported:false,loading:false,error:false,saving:false,saveError:false,save:vi.fn(),readLatest,migrate:vi.fn(),retry:vi.fn()};
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ReviewWithAssistant view={view} entries={entries} close={()=>undefined} persistence={persistence}/></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("checkbox",{name:"Apply recommendation for Keep visible focus."}));
+  fireEvent.click(screen.getByRole("button",{name:"Confirm selected (1)"}));
+  fireEvent.click(screen.getByRole("button",{name:"Apply selected decisions"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The saved review changed");
+  expect(accept).not.toHaveBeenCalled();expect(fetchPending).not.toHaveBeenCalled();
+  expect(screen.getByRole("checkbox",{name:"Apply recommendation for Use readable labels."})).toBeVisible();
+  expect(screen.getByRole("button",{name:"Check saved review"})).toBeVisible();
 });

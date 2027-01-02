@@ -270,11 +270,12 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
       // A second tab has no sessionStorage; one proposal has meanwhile been decided.
       saved={...saved,session:{...stored,references:stored.references.slice(1),review:{...review,recommendations:recommendations.slice(1)}},stale:true,omitted:1};
       const second=await page.context().newPage();
+      await second.setViewportSize({width,height:width===390?844:width===820?1180:900});
       await second.route("**/api/org/decisions/pending-learnings",route=>route.fulfill({json:{blocks:blocks.slice(1),ambiguous:0,decisionBlocks:[]}}));
       await second.goto("/org/assistants/planner?tab=learning");
       await second.getByRole("button",{name:"Resume learning review"}).click();
       const restored=second.getByTestId("learning-review-summary");
-      await expect(restored.getByText(/1 proposal has changed/)).toBeVisible();
+      await expect(restored.getByText(/1 proposal changed/)).toBeVisible();
       await expect(restored.getByRole("button",{name:"Confirm selected (0)"})).toBeDisabled();
       await expect(restored.getByRole("heading",{name:/Keyboard access/})).toBeVisible();
       await second.screenshot({path:info.outputPath(`grouped-restored-${width}.png`),animations:"disabled"});
