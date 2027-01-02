@@ -1,4 +1,4 @@
-import { isSwTaskId } from "../lib/swBoard";
+import { isSwTaskId, SW_CARDS_KEY } from "../lib/swBoard";
 import {
   useMutation,
   useQuery,
@@ -24,6 +24,8 @@ import { currentMove, noteMove } from "../lib/columnMoveUndo";
 
 const LIST_KEY = ["external-tasks"] as const;
 export const detailKey = (taskId: string) => ["external-task", taskId] as const;
+/** The card list a task lives in: a 2.0 change is not among the stored tasks. */
+const listKeyOf = (taskId: string) => (isSwTaskId(taskId) ? SW_CARDS_KEY : LIST_KEY);
 
 /**
  * List external tasks, optionally filtered by projectId (section 02).
@@ -169,7 +171,8 @@ export function useUpdateTask() {
  * state → draft so the card lands UNLOCKED in the dropped column instead of
  * stranded "done" + locked (board-drag-done-reopen). `close` (FR-01.82, a card
  * whose session an assistant started moved INTO Done) routes to /close, which
- * ends its terminal.
+ * ends its terminal. A Shipwright 2.0 card lives in the query of the 2.0 cards,
+ * so its move is shown, rolled back and refreshed there.
  */
 export function useSetBoardColumn() {
   const qc = useQueryClient();
@@ -184,8 +187,9 @@ export function useSetBoardColumn() {
     onMutate: async ({ taskId, column, reopen, close }) => {
       // before the await: a second move made meanwhile must count as newer
       const move = currentMove(taskId);
-      await qc.cancelQueries({ queryKey: LIST_KEY });
-      const snapshot = qc.getQueriesData<ExternalTask[]>({ queryKey: LIST_KEY });
+      const queryKey = listKeyOf(taskId);
+      await qc.cancelQueries({ queryKey });
+      const snapshot = qc.getQueriesData<ExternalTask[]>({ queryKey });
       for (const [key, list] of snapshot) {
         if (!list) continue;
         // On reopen, optimistically flip state→draft too so the card un-locks
@@ -219,10 +223,12 @@ export function useSetBoardColumn() {
       });
     },
     onSuccess: (task) => {
-      qc.setQueryData(detailKey(task.taskId), task);
+      // A 2.0 card lacks what its task page adds to it: that page reads itself.
+      if (isSwTaskId(task.taskId)) void qc.invalidateQueries({ queryKey: detailKey(task.taskId) });
+      else qc.setQueryData(detailKey(task.taskId), task);
     },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: LIST_KEY });
+    onSettled: (_task, _err, { taskId }) => {
+      void qc.invalidateQueries({ queryKey: listKeyOf(taskId) });
     },
   });
 }

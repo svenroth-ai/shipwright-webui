@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import type { ExternalTask } from "../lib/externalApi";
-import { listSwCards, swFetchFailedCard } from "../lib/swBoard";
+import { listSwCards, SW_CARDS_KEY, swFetchFailedCard } from "../lib/swBoard";
 import { useProjects } from "./useProjects";
 
 const NONE: ExternalTask[] = [];
@@ -21,7 +21,7 @@ export function useWithSwCards(stored: ExternalTask[] | undefined, wanted = true
   const swIds = (projects ?? []).filter((p) => p.settings?.shipwrightVersion === "2.0").map((p) => p.id).join("\n");
   const enabled = wanted && swIds !== "";
   const { data: cards = NONE, error } = useQuery({
-    queryKey: ["external-tasks-sw-cards"],
+    queryKey: SW_CARDS_KEY,
     queryFn: listSwCards,
     enabled,
     // Until a project's first read has ended its card says so: ask again every second.

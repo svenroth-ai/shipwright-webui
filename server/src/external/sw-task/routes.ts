@@ -4,15 +4,18 @@
  * A change is not a stored task: its id is `sw:<project>:<change>`. This router
  * is mounted BEFORE the task routers and answers every such id; all other ids
  * pass through untouched. Reading works from the project snapshot, the change
- * export and the document command; every writing method is refused, so no
- * route that launches, forks, moves or deletes ever sees such an id.
+ * export and the document command. The one write here is the card's board
+ * column (WebUI data only); every other writing method is refused, so no route
+ * that launches, forks, closes or deletes ever sees such an id.
  */
 
 import { Hono, type Context, type Next } from "hono";
 
 import { getConfig } from "../../config.js";
 import { swChatFrame } from "../../core/sw-chat.js";
+import { isBoardColumn } from "../../core/board-column.js";
 import { isSwProject, readSwSnapshot, swTaskCards, type SwTaskCard } from "../../core/sw-board.js";
+import { getSharedSwBoardStore, type SwBoardStore } from "../../core/sw-board-store.js";
 import { getSharedSwChangeReader, type SwChangeReader } from "../../core/sw-change-reader.js";
 import { swKnownChange } from "../../core/sw-known.js";
 import { swLateChangeNote } from "../../core/sw-late-failures.js";
@@ -58,6 +61,8 @@ export interface SwTaskRouterDeps {
   operatorGuard?: SwStartRouterDeps["operatorGuard"];
   /** The changes being written to; shared with the Inbox answer route. */
   busy?: Set<string>;
+  /** The WebUI's own board data of 2.0 changes. */
+  board?: SwBoardStore;
 }
 
 export const SW_STARTING = "The change is starting. The chat opens once its author session exists.";
@@ -90,7 +95,7 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
     const project = parsed ? deps.getProjectById?.(parsed.projectId) : undefined;
     if (!parsed || !project?.path || !isSwProject(project)) return null;
     const snapshot = readSwSnapshot(project, deps.status ?? getSharedSwStatusReader(), hasEntry);
-    const card = swTaskCards(project, snapshot).find((c) => c.taskId === taskId);
+    const card = swTaskCards(project, snapshot, deps.board).find((c) => c.taskId === taskId);
     const started = `${parsed.projectId}:${parsed.changeId}`;
     if (card) {
       unread.delete(started);
@@ -110,6 +115,25 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
     return { project, changeId: parsed.changeId, task: waiting };
   };
 
+  const placeCard = async (c: Context, id: string): Promise<Response> => {
+    const body = (await c.req.json().catch(() => null)) as { column?: unknown } | null;
+    const column = body?.column;
+    if (!isBoardColumn(column)) return c.json({ error: "invalid_column", column: column ?? null }, 400);
+    const bound = bind(id);
+    if (!bound) return c.json({ error: "Task not found" }, 404);
+    if ((bound.task as SwTaskCard & { swPending?: boolean }).swPending) {
+      return c.json({ error: "The change is not read yet. Try again in a moment." }, 409);
+    }
+    const board = deps.board ?? getSharedSwBoardStore();
+    try {
+      // Delivered as the card shows it now: a later delivery moves the card to Done.
+      await board.saveColumn(bound.project.path!, bound.changeId, { column, delivered: bound.task.state === "done" });
+    } catch (err) {
+      return c.json({ error: `The column was not saved: ${err instanceof Error ? err.message : String(err)}` }, 500);
+    }
+    return c.json({ task: { ...bound.task, boardColumn: column } });
+  };
+
   const handle = async (c: Context, next: Next): Promise<Response | void> => {
     const id = c.req.param("id") ?? "";
     if (!id.startsWith("sw:")) return next();
@@ -120,6 +144,8 @@ export function createSwTaskRouter(deps: SwTaskRouterDeps): Hono {
       const paths = Array.isArray(body?.paths) ? body.paths : [];
       return c.json({ results: paths.map(() => ({ openable: false, reason: "not_found" })) });
     }
+    // The card's board column: the user's own, as for every card (CLAUDE.md rule 23). No `sw` command.
+    if (sub === "column" && c.req.method === "POST") return placeCard(c, id);
     if (c.req.method !== "GET" && c.req.method !== "HEAD") {
       return c.json({ error: SW_READ_ONLY_REASON, code: "sw_read_only" }, 409);
     }
