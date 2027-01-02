@@ -149,6 +149,17 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     const box=await text.boundingBox();
     expect(box!.width).toBeGreaterThan(160);
     expect(box!.height).toBeLessThan(50);
+    const history=page.getByTestId("assistant-open-activity");
+    const contrast=await history.evaluate(el=>{
+      const colors=[getComputedStyle(el).color,getComputedStyle(el.closest("footer")!).backgroundColor];
+      const luminance=(color:string)=>{
+        const rgb=color.match(/\d+/g)!.slice(0,3).map(value=>Number(value)/255).map(value=>value<=0.04045?value/12.92:((value+0.055)/1.055)**2.4);
+        return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2];
+      };
+      const [a,b]=colors.map(luminance);
+      return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+    });
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
     await group.scrollIntoViewIfNeeded();
     await page.screenshot({path:info.outputPath("guidance-configured-390.png"),animations:"disabled"});
     await summary.click();
@@ -160,8 +171,41 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
     // @covers FR-01.71
     test(`a saved 31-proposal review preserves individually selectable topic groups at ${width}px`,async({page},info)=>{
       await page.setViewportSize({width,height:900});
-      const sampleRules=["Keep keyboard focus visible on icon buttons, including when a menu is open.","Use accessible names for icon-only navigation controls.","Keep destructive actions distinct from primary actions.","Preserve meaningful content ordering at narrow widths."];
-      const ruleAt=(index:number)=>index===30?"Review rule 31.":`${sampleRules[index%sampleRules.length]} Example ${index+1}.`;
+      const sampleRules=
+[
+  "Keep keyboard focus visible on icon buttons when a menu is open.",
+  "Name icon-only navigation controls according to their action.",
+  "Keep destructive actions distinct from the primary action.",
+  "Move focus to the new dialog heading when it opens.",
+  "Return focus to the invoking control when a dialog closes.",
+  "Support Escape to dismiss a plain menu without changing selection.",
+  "Keep the keyboard focus ring outside rounded input borders.",
+  "Preserve natural tab order on forms and toolbars.",
+  "Let users move through menus with arrow keys.",
+  "Avoid keyboard traps when the mobile overview is expanded.",
+  "Make the active menu choice apparent to screen reader users.",
+  "Do not rely on pointer hover to expose required actions.",
+  "Keep the send action reachable with a hardware keyboard.",
+  "Show selected text clearly without losing the surrounding context.",
+  "Do not move focus unexpectedly when background work completes.",
+  "Keep navigation labels readable on phone-sized screens.",
+  "Allow long assistant names to wrap at word boundaries.",
+  "Use sentence case for readable section headings.",
+  "Keep menu labels distinct from their selected values.",
+  "Label dates and times consistently in the chosen locale.",
+  "Use plain language for access and connection failures.",
+  "Show the current owner and status together on work items.",
+  "Keep unavailable choices visible with a meaningful reason.",
+  "Use an accessible name for each standalone icon button.",
+  "Keep error descriptions close to their affected input.",
+  "Use sufficient contrast for secondary metadata on light surfaces.",
+  "Keep the primary action visible with the mobile keyboard open.",
+  "Ensure recorded audio can be discarded before sending.",
+  "Show pending review counts without clipped digits.",
+  "Keep the original wording available when a recommendation changes it.",
+  "Preserve the complete task brief when its board card is shortened."
+];
+      const ruleAt=(index:number)=>sampleRules[index];
       const blocks=Array.from({length:31},(_,index)=>[
         `<!-- decisionKey: learning.rule-${index+1} -->`, "## [2026-12-15T10:00:00.000Z] planner", "",
         "⟦SHIPWRIGHT-FENCE:11111111111111111111111111111111⟧",
@@ -182,6 +226,7 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
       await expect(summary.getByRole("heading",{name:/Keyboard access/})).toBeVisible();
       await expect(summary.getByRole("heading",{name:/Readable labels/})).toHaveCount(1);
       await expect(summary.getByRole("heading",{name:/Other proposals/})).toHaveCount(1);
+      await summary.getByRole("checkbox").first().focus();
       await page.mouse.move(0,0);
       await page.screenshot({path:info.outputPath(`grouped-review-${width}.png`),animations:"disabled"});
       await expect(summary.getByLabel("Edited wording")).toHaveValue("Name every icon-only control according to its action.");
@@ -191,7 +236,7 @@ test.describe("Assistant page (assistant-sessions WU 14B)", () => {
       await summary.getByText("Original learning",{exact:true}).click();
       await page.mouse.move(0,0);
       await page.screenshot({path:info.outputPath(`grouped-details-${width}.png`),animations:"disabled"});
-      const last=summary.getByRole("checkbox",{name:"Apply recommendation for Review rule 31."});
+      const last=summary.getByRole("checkbox",{name:`Apply recommendation for ${ruleAt(30)}`});
       await last.check();
       await expect(last).toBeChecked();
       await expect(summary.getByRole("button",{name:"Confirm selected (1)"})).toBeEnabled();

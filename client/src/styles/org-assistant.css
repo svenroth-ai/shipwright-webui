@@ -468,6 +468,7 @@ html[data-width="compact"] .assistant-page .studio-activity-summary { grid-templ
 
 /* The overview footer remains a compact link; the history has its own scrollable view. */
 .studio-activity-history-button { display:flex; align-items:center; justify-content:flex-start; gap:7px; padding:4px 0; font-weight:600; min-height:32px; color:var(--ink); }
+.assistant-page .studio-footer .studio-activity-history-button { color:inherit; }
 html[data-width="compact"] .studio-activity-history-button { min-height:44px; }
 .assistant-activity-dialog .assistant-activity-controls { padding:12px 20px; flex:none; border-bottom:1px solid var(--line); }
 .assistant-activity-dialog .assistant-activity-controls .sw-seg { max-width:100%; width:340px; }

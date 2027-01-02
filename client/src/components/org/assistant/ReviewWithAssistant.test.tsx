@@ -96,6 +96,7 @@ it("shows the learning first and keeps edited wording primary with its original 
   ];
   render(<ReviewSummary items={items} recommendations={recommendations} selected={[items[0].id]} receipts={{}} busy={false} onSelect={vi.fn()} onChange={vi.fn()}/>);
   expect(screen.getByLabelText("Edited wording")).toHaveValue("Keep keyboard focus visible on every control.");
+  expect(screen.getByRole("checkbox",{name:"Apply edited learning: Keep keyboard focus visible on every control."})).toBeChecked();
   expect(screen.getByText(items[0].rule)).not.toBeVisible();
   fireEvent.click(screen.getByText("Original learning"));
   expect(screen.getByText(items[0].rule)).toBeVisible();

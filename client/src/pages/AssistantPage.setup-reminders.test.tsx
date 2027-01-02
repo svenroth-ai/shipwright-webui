@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { setup, view, renderPage, stubFetch, posts } from "./AssistantPage.edit.fixtures";
+import { setup, view, renderPage, stubFetch, posts, overview } from "./AssistantPage.edit.fixtures";
 
 vi.mock("../lib/orgApi",async importOriginal=>({...await importOriginal<typeof import("../lib/orgApi")>(),fetchOrgChart:vi.fn(),fetchLeadsRoster:vi.fn(),fetchLeadLearnings:vi.fn()}));
 vi.mock("../lib/learningsApi",async importOriginal=>({...await importOriginal<typeof import("../lib/learningsApi")>(),fetchLearningList:vi.fn(),reconcileLearnings:vi.fn().mockResolvedValue({promoted:0,pending:0,tooLong:0})}));
@@ -48,4 +48,18 @@ it("keeps actual readiness issues ahead of optional notes without presenting the
   expect(within(notes).getByText("Consider a different reporting style.")).toBeVisible();
   expect(within(notes).getByRole("link",{name:"Communication"})).toBeVisible();
   expect(within(readiness).queryByText("No outstanding readiness issues found")).toBeNull();
+});
+
+it("treats unavailable work and an unknown baseline truthfully",async()=>{
+  setup(view({setupSuggestions:[{target:"skill",text:"Check the active skill."}]}));
+  overview.mockResolvedValueOnce({skill:"content-planner",baseline:"unknown",intent:{purpose:"Plan.",capabilities:[],scenarios:[],nonGoals:[],source:"derived"},capabilitiesExcerpt:false});
+  stubFetch({});
+  renderPage();
+  const readiness=await screen.findByTestId("assistant-readiness");
+  const needs=await within(readiness).findByRole("region",{name:"Needs attention"});
+  expect(await within(needs).findByText("Work and reviews unavailable")).toBeVisible();
+  expect(within(readiness).queryByText("No outstanding readiness issues found")).toBeNull();
+  const notes=within(readiness).getByRole("region",{name:"Setup reminders"});
+  expect(await within(notes).findByText("Current: Skill baseline status unknown")).toBeVisible();
+  expect(within(notes).queryByText(/Notes for configured settings/)).toBeNull();
 });
