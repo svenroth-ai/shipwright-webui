@@ -83,6 +83,7 @@ it("rechecks related records and verifies the exact saved settings",async()=>{
   ] as const){
     const c=await card(group,change);
     expect(c.before).not.toBe(c.after);
+    if(group==="wake-output")expect(c.after).toContain("When manager assistant's output is approved");
     expect(await c.apply()).toBe(true);
     expect(await c.apply()).toBe(false);
   }
@@ -93,6 +94,14 @@ it("rechecks related records and verifies the exact saved settings",async()=>{
   expect(await archive.apply()).toBe(true);
   expect(await preview("status",{status:"active"})).toMatchObject({status:"unavailable"});
 });
+it("renders common schedules and preserves the exact custom expression",async()=>{
+  for(const [schedule,expected] of [["0 9 * * 1","Mondays at 09:00"],["0 12 * * 1-5","Weekdays at 12:00"],
+      ["*/15 * * * *","Every 15 minutes"],["0 7 * * *","Every day at 07:00"],["0 9 1 * *","Custom schedule (0 9 1 * *)"]]){
+    expect((await card("wake-output",{wake:{schedule}})).after).toContain(expected);
+  }
+  expect((await card("wake-output",{wake:{event:{type:"task_done"}}})).after).toContain("When a task is done");
+});
+
 it("requires the exact user-provided folder, preserves other grants and omits paths from the model",async()=>{
   const grant={operation:"add",scope:"read",path:"/new"};
   for(const text of ["Please give access","Read /new/child","Read /new-folder"])expect(await preview("roots",grant,text)).toMatchObject({status:"unavailable"});
@@ -129,6 +138,7 @@ it("validates both model choices and rejects unverified writes",async()=>{
   expect(await preview("budget",{usd:10,launchModel:model,learningModel:"claude-opus-99-9"})).toMatchObject({status:"unavailable"});
   const change={usd:10,launchModel:model,learningModel:"assistant"};
   const first=await card("budget",change);
+  expect(first.after).toContain("Sonnet 5.6");
   invoke.mockResolvedValueOnce(ok({changed:true}));
   expect(await first.apply()).toBe(false);
   expect(await (await card("budget",change)).apply()).toBe(true);
